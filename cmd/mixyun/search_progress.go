@@ -21,6 +21,33 @@ type interactiveSearch struct {
 	failed          map[media.Source]error
 	retrying        map[media.Source]bool
 	result          *loaded[app.SearchResponse]
+	activePlay      searchPlayTarget
+}
+
+type searchPlayTarget struct {
+	trackID string
+	index   int
+	pivot   string
+}
+
+func (target searchPlayTarget) keepPosition(tracks []media.Track, pivot string) {
+	if target.trackID == "" || target.pivot != pivot || target.index >= len(tracks) {
+		return
+	}
+	if tracks[target.index].ID == target.trackID {
+		return
+	}
+	index := slices.IndexFunc(tracks, func(track media.Track) bool { return track.ID == target.trackID })
+	if index < 0 {
+		return
+	}
+	track := tracks[index]
+	if index > target.index {
+		copy(tracks[target.index+1:index+1], tracks[target.index:index])
+	} else {
+		copy(tracks[index:target.index], tracks[index+1:target.index+1])
+	}
+	tracks[target.index] = track
 }
 
 func (s *shell) stopSearch() {

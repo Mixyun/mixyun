@@ -217,19 +217,31 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			}
 		}
 		pivot := searchPivots[s.searchPivot]
+		var target searchPlayTarget
+		if run != nil {
+			target, run.activePlay = run.activePlay, searchPlayTarget{}
+		}
 		sectionGap := float32(48)
 		if s.phone.on {
 			sectionGap = 24
 		}
 		if pivot == "all" || pivot == "songs" {
 			tracks := r.Tracks
+			var activePlay *searchPlayTarget
+			if run != nil && order == sortMostPlayed && s.searchScope == allScope {
+				target.keepPosition(tracks, pivot)
+				activePlay = &run.activePlay
+			}
 			if pivot == "all" {
 				s.sectionTitle(c, locales.SearchSongs())
 				tracks = tracks[:min(len(tracks), 10)]
 			}
 			ui.Column(c).Margin(0, 0, sectionGap).Children(func() {
-				s.trackList(c, "results", tracks, trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs()})
+				s.trackList(c, "results", tracks, trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay})
 			})
+			if activePlay != nil && target.trackID != "" && target != *activePlay {
+				c.Invalidate()
+			}
 		}
 		// Videos are YouTube's own, as DJ sets and live recordings, which
 		// aren't songs of YouTube Music's catalog: All shows the first few,

@@ -21,8 +21,9 @@ type trackListOptions struct {
 	// onto another or presses Alt+Up or Alt+Down on it (movable).
 	move func(from, to int)
 	// menu adds items to a track's menu, as removing it from a playlist.
-	menu  func(m *ui.Menu, i int, t media.Track)
-	empty string
+	menu       func(m *ui.Menu, i int, t media.Track)
+	empty      string
+	activePlay *searchPlayTarget
 }
 
 // trackList lists tracks: number or art, title and artists, album, source,
@@ -152,6 +153,9 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			label = locales.TracksPause(t.Title)
 		}
 		lead.Label(label)
+		if o.activePlay != nil && (lead.Pressed() || lead.FocusVisible()) {
+			*o.activePlay = searchPlayTarget{trackID: t.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		}
 		if lead.Clicked() {
 			play()
 		}
