@@ -218,7 +218,7 @@ func (h remoteHost) Do(c remote.Command) {
 	case remote.OpPause:
 		p.Pause()
 	case remote.OpNext:
-		p.Next()
+		p.RemoteNext()
 	case remote.OpPrevious:
 		p.Previous()
 	case remote.OpSeek:

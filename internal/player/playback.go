@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
@@ -166,7 +167,14 @@ func (p *Player) Seek(t time.Duration) {
 }
 
 // Next skips to the next track.
-func (p *Player) Next() { p.do(func() { p.advance(false) }) }
+func (p *Player) Next() {
+	p.do(func() {
+		if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
+			p.finishListening(recommend.UserSkip)
+		}
+		p.advance(false)
+	})
+}
 
 // Previous goes back to the start of the track, or to the one before
 // early in it.
@@ -197,6 +205,10 @@ func (p *Player) ToggleMute() {
 // the speed of its kind.
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
+		if (p.s.Learning || p.s.LearnedPlays > 0) && !s.SourceOn(settings.SourceNetEase) {
+			p.s.Learning = false
+			p.clearLearning()
+		}
 		if s.Surround != p.surround {
 			p.switchAudio(s.Surround)
 		}
@@ -340,6 +352,7 @@ func (p *Player) playAt(i int, start time.Duration, autoplay bool) {
 		return
 	}
 	entry := p.s.Queue[i]
+	p.finishListening(recommend.Interrupted)
 	if cur, ok := p.s.Current(); !ok || cur.UID != entry.UID {
 		p.s.Live = false // until its stream is found
 		// An episode that becomes current goes on where the user left it.
@@ -531,6 +544,7 @@ func (p *Player) fellBack(why string) {
 // next track, or to a radio when it was the last. After maxFailures in a
 // row it stops, as nothing seems to play.
 func (p *Player) fail(message string) {
+	p.finishListening(recommend.PlaybackError)
 	cur, ok := p.s.Current()
 	p.askedAt = time.Time{}
 	p.unsounded = false
@@ -568,6 +582,7 @@ func (p *Player) fail(message string) {
 // onStreamError takes in a stream the engine can't play on, and tries it
 // again where it stopped.
 func (p *Player) onStreamError(message string) {
+	p.listening.resetInterval()
 	if _, ok := p.s.Current(); !ok || !p.loaded {
 		return // of a stream a load, or a try, took over from
 	}
@@ -816,6 +831,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 			return // gone, or labeled meanwhile: it's passed over in turn
 		}
 		p.fadingInto(next)
+		p.finishListening(recommend.NaturalEnd)
 		p.loadToken++
 		p.retry = retryState{}
 		p.stereoOnly = false
@@ -892,6 +908,7 @@ func (p *Player) play() {
 }
 
 func (p *Player) pause() {
+	p.listening.resetInterval()
 	if p.s.Waiting {
 		p.s.WillPlay = false
 		p.emit(StateChange)
@@ -917,6 +934,7 @@ func (p *Player) toggle() {
 }
 
 func (p *Player) seek(t time.Duration) {
+	p.listening.resetInterval()
 	if p.s.Live {
 		return // a live stream plays on where it is
 	}
@@ -1157,6 +1175,7 @@ func (p *Player) onEnded() {
 		p.retryStream(p.retry.why)
 		return
 	}
+	p.finishListening(recommend.NaturalEnd)
 	p.advance(true)
 }
 
@@ -1181,6 +1200,7 @@ func (p *Player) Playing(playing bool) { p.do(func() { p.onPlaying(playing) }) }
 // Buffering takes in the stream waiting for its audio.
 func (p *Player) Buffering(buffering bool) {
 	p.do(func() {
+		p.listening.resetInterval()
 		p.s.Buffering = buffering
 		p.emit(StateChange)
 		p.watchStall(buffering)
@@ -1221,10 +1241,14 @@ func (p *Player) onTime(position, duration time.Duration) {
 			p.emit(StateChange)
 		}
 	}
+	p.observeListening()
 	p.onProgress()
 }
 
 func (p *Player) onPlaying(playing bool) {
+	if !playing {
+		p.listening.resetInterval()
+	}
 	p.s.Playing = playing
 	// A stream not heard yet still loads, until its time moves (onTime).
 	if playing && !p.unsounded {

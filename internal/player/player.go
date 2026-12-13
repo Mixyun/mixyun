@@ -98,6 +98,9 @@ const (
 
 // State is what the player does. Its Queue is shared: don't change it.
 type State struct {
+	Learning     bool `json:"-"`
+	LearnedPlays int  `json:"-"`
+
 	Queue []Item
 	// Index is the current entry's, or -1.
 	Index     int
@@ -426,6 +429,8 @@ func savedWindow(n, index int) (from, to int) {
 // Player plays the queue. Its methods are safe for concurrent use, and
 // return at once: the player does what they ask on its own goroutine.
 type Player struct {
+	listening listening
+
 	svc     Services
 	stream  Stream
 	connect *connectEngine
@@ -575,6 +580,7 @@ type Player struct {
 // device. It doesn't play until asked.
 func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 	p := &Player{
+		listening: listening{clock: time.Now},
 		svc:       svc,
 		stream:    stream,
 		wake:      make(chan struct{}, 1),

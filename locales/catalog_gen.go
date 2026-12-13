@@ -18164,6 +18164,16 @@ func (msgs Messages) RoamByLanguage() string {
 	return Catalog.Format(msgs.locale, "roamByLanguage", nil)
 }
 
+// RoamClear says "Clear records"
+// in the language the app shows.
+func RoamClear() string { return In(i18n.Locale()).RoamClear() }
+
+// RoamClear says "Clear records"
+// in the language of msgs.
+func (msgs Messages) RoamClear() string {
+	return Catalog.Format(msgs.locale, "roamClear", nil)
+}
+
 // RoamForYou says "For you"
 // in the language the app shows.
 func RoamForYou() string { return In(i18n.Locale()).RoamForYou() }
@@ -18174,6 +18184,16 @@ func (msgs Messages) RoamForYou() string {
 	return Catalog.Format(msgs.locale, "roamForYou", nil)
 }
 
+// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// in the language the app shows.
+func RoamLearn() string { return In(i18n.Locale()).RoamLearn() }
+
+// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// in the language of msgs.
+func (msgs Messages) RoamLearn() string {
+	return Catalog.Format(msgs.locale, "roamLearn", nil)
+}
+
 // RoamLiked says "Your likes"
 // in the language the app shows.
 func RoamLiked() string { return In(i18n.Locale()).RoamLiked() }
@@ -18182,6 +18202,16 @@ func RoamLiked() string { return In(i18n.Locale()).RoamLiked() }
 // in the language of msgs.
 func (msgs Messages) RoamLiked() string {
 	return Catalog.Format(msgs.locale, "roamLiked", nil)
+}
+
+// RoamLocal says "Recent plays recorded (up to 100)"
+// in the language the app shows.
+func RoamLocal() string { return In(i18n.Locale()).RoamLocal() }
+
+// RoamLocal says "Recent plays recorded (up to 100)"
+// in the language of msgs.
+func (msgs Messages) RoamLocal() string {
+	return Catalog.Format(msgs.locale, "roamLocal", nil)
 }
 
 // RoamNothing says "NetEase Cloud Music has no songs to roam in {tag} right now."
