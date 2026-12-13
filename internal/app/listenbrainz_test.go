@@ -210,7 +210,14 @@ func TestListenBrainzSendsAndKeeps(t *testing.T) {
 	l := a.listenbrainz.conn
 	l.scrobbler.SetQueue([]scrobble.Play{{Track: scrobble.Track{Artist: "A", Title: "One"}, Start: time.Unix(1_790_000_000, 0)}})
 	a.sendScrobbles(&l.scrobbling)
-	eventually(t, "the listen going", func() bool { got, _ := f.took(); return len(got) == 1 })
+	waitForDelivery := func(count int) {
+		t.Helper()
+		eventually(t, "the server taking the listens and the client clearing its queue", func() bool {
+			got, _ := f.took()
+			return len(got) == count && a.listenbrainzAccount().Waiting == 0
+		})
+	}
+	waitForDelivery(1)
 	if _, types := f.took(); len(types) != 1 || types[0] != "single" {
 		t.Errorf("submitted %q", types)
 	}
@@ -231,7 +238,7 @@ func TestListenBrainzSendsAndKeeps(t *testing.T) {
 	if err := acc.ListenBrainzReconnect(ctx, "newer"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the waiting listens going", func() bool { got, _ := f.took(); return len(got) == 3 })
+	waitForDelivery(3)
 	if got, types := f.took(); got[1] != "Two" || got[2] != "Three" || types[1] != "import" {
 		t.Errorf("took %q as %q", got, types)
 	}
