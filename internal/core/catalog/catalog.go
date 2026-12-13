@@ -7,7 +7,6 @@ import (
 	"context"
 	"math"
 	"strings"
-	"sync"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -47,9 +46,19 @@ type SearchFuncs struct {
 	Navidrome       func(ctx context.Context, query string) (media.SearchResults, error)
 }
 
+type SearchUpdate struct {
+	Source  media.Source
+	Results media.SearchResults
+	Err     error
+}
+
 // Search queries enabled services concurrently and merges errors so partial
 // results still return when at least one service succeeds.
 func Search(ctx context.Context, query string, fn SearchFuncs) (SearchResponse, error) {
+	return SearchProgress(ctx, query, fn, nil)
+}
+
+func SearchProgress(ctx context.Context, query string, fn SearchFuncs, publish func(SearchUpdate)) (SearchResponse, error) {
 	query = strings.TrimSpace(query)
 	res := SearchResponse{
 		YouTube:         EmptyResults(),
@@ -64,32 +73,62 @@ func Search(ctx context.Context, query string, fn SearchFuncs) (SearchResponse, 
 		return res, nil
 	}
 
-	var (
-		wg                        sync.WaitGroup
-		neErr, ytErr, spErr, nErr error
-	)
+	var neErr, ytErr, spErr, nErr error
 	ne := fn.NetEase != nil && fn.Settings.SourceOn(settings.SourceNetEase)
 	yt := fn.YouTube != nil && fn.Settings.SourceOn(settings.SourceYouTubeMusic)
 	sp := fn.Spotify != nil && fn.SpotifySignedIn && fn.Settings.SourceOn(settings.SourceSpotify)
 	nd := fn.Navidrome != nil
 	loc := fn.Local != nil
 
-	if ne {
-		wg.Go(func() { res.NetEase, neErr = fn.NetEase(ctx, query) })
+	updates := make(chan SearchUpdate, 5)
+	pending := 0
+	start := func(enabled bool, source media.Source, search func(context.Context, string) (media.SearchResults, error)) {
+		if !enabled {
+			return
+		}
+		pending++
+		go func() {
+			results, err := search(ctx, query)
+			if err != nil {
+				results = EmptyResults()
+			}
+			updates <- SearchUpdate{Source: source, Results: results, Err: err}
+		}()
 	}
-	if yt {
-		wg.Go(func() { res.YouTube, ytErr = fn.YouTube(ctx, query) })
+	start(ne, media.SourceNetEase, fn.NetEase)
+	start(yt, media.SourceYouTube, fn.YouTube)
+	start(sp, media.SourceSpotify, fn.Spotify)
+	start(nd, media.SourceNavidrome, fn.Navidrome)
+	start(loc, media.SourceFile, func(_ context.Context, query string) (media.SearchResults, error) { return fn.Local(query), nil })
+	var canceled <-chan struct{}
+	if publish != nil {
+		canceled = ctx.Done()
 	}
-	if sp {
-		wg.Go(func() { res.Spotify, spErr = fn.Spotify(ctx, query) })
+	for range pending {
+		select {
+		case <-canceled:
+			return res, ctx.Err()
+		case update := <-updates:
+			if publish != nil && ctx.Err() != nil {
+				return res, ctx.Err()
+			}
+			switch update.Source {
+			case media.SourceNetEase:
+				res.NetEase, neErr = update.Results, update.Err
+			case media.SourceYouTube:
+				res.YouTube, ytErr = update.Results, update.Err
+			case media.SourceSpotify:
+				res.Spotify, spErr = update.Results, update.Err
+			case media.SourceNavidrome:
+				res.Navidrome, nErr = update.Results, update.Err
+			case media.SourceFile:
+				res.Local = update.Results
+			}
+			if publish != nil {
+				publish(update)
+			}
+		}
 	}
-	if nd {
-		wg.Go(func() { res.Navidrome, nErr = fn.Navidrome(ctx, query) })
-	}
-	if loc {
-		wg.Go(func() { res.Local = fn.Local(query) })
-	}
-	wg.Wait()
 
 	if neErr != nil {
 		res.NetEase = EmptyResults()

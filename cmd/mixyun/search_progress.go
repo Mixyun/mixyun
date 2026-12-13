@@ -1,0 +1,190 @@
+package main
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/locales"
+)
+
+type interactiveSearch struct {
+	query, location string
+	ctx             context.Context
+	cancel          context.CancelFunc
+	partial         app.SearchResponse
+	sources, order  []media.Source
+	failed          map[media.Source]error
+	retrying        map[media.Source]bool
+	result          *loaded[app.SearchResponse]
+}
+
+func (s *shell) stopSearch() {
+	run := s.searchRun
+	if run == nil {
+		return
+	}
+	run.cancel()
+	key := "search:" + run.query
+	if s.loads[key] == run.result && (!run.result.done || len(run.failed) > 0 || len(run.retrying) > 0 || run.result.refreshing) {
+		s.forget(key)
+	}
+	s.searchRun = nil
+}
+
+func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *interactiveSearch) {
+	key := "search:" + query
+	cached, _ := s.loads[key].(*loaded[app.SearchResponse])
+	if !s.collecting {
+		if cached == nil {
+			cached = &loaded[app.SearchResponse]{}
+		}
+		return cached, nil
+	}
+	if cached != nil && !cached.again {
+		s.showing[key] = true
+		if s.searchRun != nil && s.searchRun.result == cached {
+			return cached, s.searchRun
+		}
+		return cached, nil
+	}
+	if cached != nil && s.searchRun != nil && s.searchRun.result == cached {
+		s.searchRun.cancel()
+		s.searchRun = nil
+	} else {
+		s.stopSearch()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	run := &interactiveSearch{query: query, location: s.router.Location(), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
+	run.partial.SpotifySignedIn = s.accounts().Spotify.SignedIn
+	for _, source := range []media.Source{media.SourceNetEase, media.SourceYouTube, media.SourceSpotify} {
+		if s.sourceOn(source) && (source != media.SourceSpotify || run.partial.SpotifySignedIn) {
+			run.sources = append(run.sources, source)
+		}
+	}
+	s.searchRun = run
+	run.result = fetch(s, key, func(parent context.Context) (app.SearchResponse, error) {
+		request, stop := context.WithCancel(parent)
+		defer stop()
+		detach := context.AfterFunc(ctx, stop)
+		defer detach()
+		response, err := s.svc.Catalog.SearchProgress(request, query, func(update catalog.SearchUpdate) {
+			s.update(func() {
+				if s.searchRun == run {
+					run.accept(update)
+				}
+			})
+		})
+		if request.Err() == context.DeadlineExceeded {
+			s.update(func() {
+				if s.searchRun != run {
+					return
+				}
+				for _, source := range run.sources {
+					if !slices.Contains(run.order, source) && run.failed[source] == nil {
+						run.failed[source] = context.DeadlineExceeded
+					}
+				}
+			})
+		}
+		return response, err
+	})
+	return run.result, run
+}
+
+func (run *interactiveSearch) accept(update catalog.SearchUpdate) {
+	if !slices.Contains(run.sources, update.Source) {
+		run.sources = append(run.sources, update.Source)
+	}
+	if update.Err != nil {
+		run.failed[update.Source] = update.Err
+		return
+	}
+	delete(run.failed, update.Source)
+	if !slices.Contains(run.order, update.Source) {
+		run.order = append(run.order, update.Source)
+	}
+	switch update.Source {
+	case media.SourceNetEase:
+		run.partial.NetEase = update.Results
+	case media.SourceSpotify:
+		run.partial.Spotify = update.Results
+		run.partial.SpotifySignedIn = true
+	case media.SourceYouTube:
+		run.partial.YouTube = update.Results
+	}
+}
+
+func sourceResults(response app.SearchResponse, source media.Source) media.SearchResults {
+	switch source {
+	case media.SourceNetEase:
+		return response.NetEase
+	case media.SourceSpotify:
+		return response.Spotify
+	default:
+		return response.YouTube
+	}
+}
+
+func (run *interactiveSearch) ordered(response app.SearchResponse) media.SearchResults {
+	var merged media.SearchResults
+	for _, source := range run.order {
+		found := sourceResults(response, source)
+		merged.Tracks = append(merged.Tracks, found.Tracks...)
+		merged.Videos = append(merged.Videos, found.Videos...)
+		merged.Albums = append(merged.Albums, found.Albums...)
+		merged.Artists = append(merged.Artists, found.Artists...)
+		merged.Playlists = append(merged.Playlists, found.Playlists...)
+	}
+	return merged
+}
+
+func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
+	for _, source := range run.sources {
+		if !s.sourceOn(source) {
+			continue
+		}
+		label := sourceName(source)
+		if err := run.failed[source]; err != nil {
+			ui.Text(c, label+" · "+err.Error()).TextColor(s.lk.danger)
+			if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Disabled(!run.result.done).Clicked() {
+				s.retrySearchSource(run, source)
+			}
+			continue
+		}
+		if !slices.Contains(run.order, source) {
+			if !run.result.done || run.retrying[source] {
+				ui.Text(c, label+" · "+locales.WidgetsLoading()).TextColor(s.lk.muted)
+			}
+			continue
+		}
+		found := sourceResults(run.partial, source)
+		total := len(found.Tracks) + len(found.Videos) + len(found.Artists) + len(found.Albums) + len(found.Playlists)
+		ui.Text(c, label+" · "+count(total)).TextColor(s.lk.muted)
+	}
+}
+
+func (s *shell) retrySearchSource(run *interactiveSearch, source media.Source) {
+	delete(run.failed, source)
+	run.retrying[source] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(run.ctx, time.Minute)
+		defer cancel()
+		results, err := s.svc.Catalog.RetrySource(ctx, run.query, source)
+		s.update(func() {
+			if s.searchRun != run {
+				return
+			}
+			delete(run.retrying, source)
+			run.accept(catalog.SearchUpdate{Source: source, Results: results, Err: err})
+			if err == nil {
+				run.result.value = run.partial
+				run.result.err = nil
+			}
+		})
+	}()
+}
