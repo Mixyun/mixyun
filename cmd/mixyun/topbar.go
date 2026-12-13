@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -193,9 +194,22 @@ func typedChoice(v, query string, changed bool) string {
 // pauses; or the recent searches while nothing is typed.
 func (s *shell) suggestions(c *ui.Context) (searches []string, items []media.Item) {
 	q := strings.TrimSpace(s.query)
+	if s.suggestContext == nil {
+		s.suggestContext, s.cancelSuggestions = context.WithCancel(context.Background())
+	}
+	sources := s.suggestContext
 	if wait := suggestPause - c.Now().Sub(s.queryAt); wait > 0 {
 		c.After(wait)
-	} else if l := fetch(s, "suggest:"+q, func(ctx context.Context) (media.Suggestions, error) { return s.svc.Catalog.Suggestions(ctx, q) }); l.done {
+	} else if l := fetch(s, "suggest:"+q, func(ctx context.Context) (media.Suggestions, error) {
+		if sources.Err() != nil {
+			return media.Suggestions{}, sources.Err()
+		}
+		request, cancel := context.WithCancel(ctx)
+		defer cancel()
+		detach := context.AfterFunc(sources, cancel)
+		defer detach()
+		return s.svc.Catalog.Suggestions(request, q)
+	}); l.done {
 		s.suggestedFor, s.suggested = q, l.value
 	}
 	if q != "" {
@@ -217,6 +231,22 @@ func (s *shell) suggestions(c *ui.Context) (searches []string, items []media.Ite
 		}
 	}
 	return searches, items
+}
+
+func (s *shell) resetSuggestionSources(old, next settings.Settings) {
+	if old.SourceOn(settings.SourceNetEase) == next.SourceOn(settings.SourceNetEase) && old.SourceOn(settings.SourceYouTubeMusic) == next.SourceOn(settings.SourceYouTubeMusic) {
+		return
+	}
+	if s.cancelSuggestions != nil {
+		s.cancelSuggestions()
+	}
+	s.suggestContext, s.cancelSuggestions = nil, nil
+	s.suggestedFor, s.suggested = "", media.Suggestions{}
+	for key := range s.loads {
+		if strings.HasPrefix(key, "suggest:") {
+			s.forget(key)
+		}
+	}
 }
 
 // suggestedKey is the value of an item's row among the suggestions, which

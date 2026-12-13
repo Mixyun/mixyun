@@ -16,6 +16,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/youtube"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -89,19 +90,34 @@ func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.Search
 // Suggestions returns what to suggest for what the user typed: the
 // searches, songs, albums, artists and playlists of NetEase Cloud Music and
 // YouTube Music in turn, NetEase's first, or the recent searches while
-// nothing is typed. It fails only when both did.
-// shortcut: it asks both services, those turned off too; skip them as search does once users see it.
+// nothing is typed.
 func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggestions, error) {
 	if strings.TrimSpace(input) == "" {
 		return media.Suggestions{Searches: c.a.library.Searches()}, nil
+	}
+	return sourceSuggestions(ctx, input, c.a.settings.Get(), c.a.netease.Suggestions, c.a.youtube.Suggestions)
+}
+
+type suggestFunc func(context.Context, string) (media.Suggestions, error)
+
+func sourceSuggestions(ctx context.Context, input string, config settings.Settings, netease, youtubeMusic suggestFunc) (media.Suggestions, error) {
+	useNetEase := config.SourceOn(settings.SourceNetEase)
+	useYouTube := config.SourceOn(settings.SourceYouTubeMusic)
+	switch {
+	case !useNetEase && !useYouTube:
+		return media.Suggestions{}, nil
+	case !useNetEase:
+		return youtubeMusic(ctx, input)
+	case !useYouTube:
+		return netease(ctx, input)
 	}
 	var (
 		wg           sync.WaitGroup
 		ne, yt       media.Suggestions
 		neErr, ytErr error
 	)
-	wg.Go(func() { ne, neErr = c.a.netease.Suggestions(ctx, input) })
-	wg.Go(func() { yt, ytErr = c.a.youtube.Suggestions(ctx, input) })
+	wg.Go(func() { ne, neErr = netease(ctx, input) })
+	wg.Go(func() { yt, ytErr = youtubeMusic(ctx, input) })
 	wg.Wait()
 	if neErr != nil && ytErr != nil {
 		return media.Suggestions{}, neErr

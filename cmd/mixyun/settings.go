@@ -395,6 +395,7 @@ func (s *shell) save() {
 		s.notes = append(s.notes, noticeOf(err))
 		return
 	}
+	s.resetSuggestionSources(s.base, next)
 	s.base = next
 }
 
