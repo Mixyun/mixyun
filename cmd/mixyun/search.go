@@ -134,11 +134,15 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			s.searchScope = scopes[0]
 		}
 		var counts []int
+		var nasTracks []media.Track
+		if s.searchScope == allScope {
+			nasTracks = s.nasMatches(q)
+		}
 		if !s.phone.on && res.done && res.err == nil && s.searchScope != youtubeScope {
 			r := s.shownResults(mergeResults(found, s.searchScope))
 			// An album counts once, however many versions it has.
 			albums := len(s.albumGroups("album", r.Albums))
-			counts = []int{-1, len(r.Tracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
+			counts = []int{-1, len(r.Tracks) + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
 		}
 		// YouTube's own search lists videos only, so it has no pivots.
 		pivots, pivotSel := searchPivotLabels(), &s.searchPivot
@@ -163,6 +167,13 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		}
 		if s.searchScope == allScope && s.sourceOn(media.SourceFile) {
 			s.computerResults(c, q, searchPivots[s.searchPivot])
+		}
+		if len(nasTracks) > 0 && s.searchPivot <= 1 {
+			if s.searchPivot == 0 {
+				nasTracks = nasTracks[:min(5, len(nasTracks))]
+			}
+			s.sectionTitle(c, locales.AccountSettingsNasTitle())
+			s.trackList(c, "nas-results", nasTracks, trackListOptions{album: true})
 		}
 		switch {
 		case !res.done:

@@ -312,6 +312,19 @@ func (x *Index) Search(q string, limit int) media.SearchResults {
 	return res
 }
 
+func TrackSearchText(track media.Track) string {
+	text := track.Title + " " + track.ArtistNames()
+	if track.Album != nil {
+		text += " " + track.Album.Name
+	}
+	return fold(text)
+}
+
+func TrackFilter(query string) func(string) bool {
+	words := strings.Fields(fold(query))
+	return func(text string) bool { return len(words) > 0 && allIn(words, text) }
+}
+
 func names(rs []media.Ref) string {
 	out := make([]string, len(rs))
 	for i, r := range rs {

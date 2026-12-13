@@ -566,6 +566,106 @@ func (msgs Messages) AccountSettingsLastfmWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmWaiting", map[string]any{"count": count})
 }
 
+// AccountSettingsNasAccess says "Check the NAS username, password and folder permissions."
+// in the language the app shows.
+func AccountSettingsNasAccess() string { return In(i18n.Locale()).AccountSettingsNasAccess() }
+
+// AccountSettingsNasAccess says "Check the NAS username, password and folder permissions."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasAccess() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasAccess", nil)
+}
+
+// AccountSettingsNasAddress says "Enter an HTTPS folder URL, username and password."
+// in the language the app shows.
+func AccountSettingsNasAddress() string { return In(i18n.Locale()).AccountSettingsNasAddress() }
+
+// AccountSettingsNasAddress says "Enter an HTTPS folder URL, username and password."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasAddress() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasAddress", nil)
+}
+
+// AccountSettingsNasBrowse says "Browse folders"
+// in the language the app shows.
+func AccountSettingsNasBrowse() string { return In(i18n.Locale()).AccountSettingsNasBrowse() }
+
+// AccountSettingsNasBrowse says "Browse folders"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasBrowse() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasBrowse", nil)
+}
+
+// AccountSettingsNasEmpty says "No subfolders or supported audio files."
+// in the language the app shows.
+func AccountSettingsNasEmpty() string { return In(i18n.Locale()).AccountSettingsNasEmpty() }
+
+// AccountSettingsNasEmpty says "No subfolders or supported audio files."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasEmpty() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasEmpty", nil)
+}
+
+// AccountSettingsNasFailure says "Could not read this WebDAV folder. Check the address, certificate and network."
+// in the language the app shows.
+func AccountSettingsNasFailure() string { return In(i18n.Locale()).AccountSettingsNasFailure() }
+
+// AccountSettingsNasFailure says "Could not read this WebDAV folder. Check the address, certificate and network."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasFailure() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasFailure", nil)
+}
+
+// AccountSettingsNasHint says "Browse music on your NAS over HTTPS with read-only WebDAV access."
+// in the language the app shows.
+func AccountSettingsNasHint() string { return In(i18n.Locale()).AccountSettingsNasHint() }
+
+// AccountSettingsNasHint says "Browse music on your NAS over HTTPS with read-only WebDAV access."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasHint() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasHint", nil)
+}
+
+// AccountSettingsNasNext says "Next page"
+// in the language the app shows.
+func AccountSettingsNasNext() string { return In(i18n.Locale()).AccountSettingsNasNext() }
+
+// AccountSettingsNasNext says "Next page"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasNext() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasNext", nil)
+}
+
+// AccountSettingsNasPrevious says "Previous page"
+// in the language the app shows.
+func AccountSettingsNasPrevious() string { return In(i18n.Locale()).AccountSettingsNasPrevious() }
+
+// AccountSettingsNasPrevious says "Previous page"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasPrevious() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasPrevious", nil)
+}
+
+// AccountSettingsNasTitle says "NAS music · WebDAV"
+// in the language the app shows.
+func AccountSettingsNasTitle() string { return In(i18n.Locale()).AccountSettingsNasTitle() }
+
+// AccountSettingsNasTitle says "NAS music · WebDAV"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasTitle() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasTitle", nil)
+}
+
+// AccountSettingsNasUp says "Parent folder"
+// in the language the app shows.
+func AccountSettingsNasUp() string { return In(i18n.Locale()).AccountSettingsNasUp() }
+
+// AccountSettingsNasUp says "Parent folder"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasUp() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasUp", nil)
+}
+
 // AccountSettingsNavidromeConnect says "Connect to Navidrome"
 // in the language the app shows.
 func AccountSettingsNavidromeConnect() string {

@@ -31,11 +31,12 @@ const (
 // file goes to the cache, as any whole download does. Its methods but
 // Close are not safe for concurrent use.
 type Ranges struct {
-	p       *Proxy
-	videoID string
-	ctx     context.Context
-	cancel  context.CancelFunc
-	closed  atomic.Bool
+	p         *Proxy
+	videoID   string
+	ctx       context.Context
+	cancel    context.CancelFunc
+	closed    atomic.Bool
+	readBlock func(context.Context, int64, int64) ([]byte, int64, error)
 
 	size, pos int64
 	// blocks are the last blocks that came, the latest last, and next the
@@ -132,6 +133,17 @@ func (r *Ranges) block(off int64) (rangeBlock, error) {
 
 // fetch asks the proxy for n bytes of the audio from off.
 func (r *Ranges) fetch(off, n int64) (rangeBlock, error) {
+	if r.readBlock != nil {
+		data, size, err := r.readBlock(r.ctx, off, n)
+		if err != nil {
+			return rangeBlock{}, err
+		}
+		if off >= size || len(data) == 0 || int64(len(data)) > min(n, size-off) || (r.size >= 0 && size != r.size) {
+			return rangeBlock{}, errLoad
+		}
+		r.size = size
+		return rangeBlock{off: off, data: data}, nil
+	}
 	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, Path(r.videoID), nil)
 	if err != nil {
 		return rangeBlock{}, err
@@ -164,6 +176,16 @@ func (r *Ranges) fetch(off, n int64) (rangeBlock, error) {
 		return rangeBlock{}, errors.New(why)
 	}
 	return rangeBlock{}, errLoad
+}
+
+func OpenRangeReader(ctx context.Context, readBlock func(context.Context, int64, int64) ([]byte, int64, error)) (*Ranges, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	reader := &Ranges{readBlock: readBlock, ctx: ctx, cancel: cancel, size: -1, next: rangeFirst}
+	if _, err := reader.block(0); err != nil {
+		cancel()
+		return nil, err
+	}
+	return reader, nil
 }
 
 // blockWriter is the response the proxy writes a block to.

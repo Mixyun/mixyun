@@ -325,6 +325,9 @@ type shell struct {
 	lastfmKey, lastfmSecret string
 	// The Navidrome connection's fields.
 	navidromeServer, navidromeUser, navidromePassword string
+	nas                                               nasBrowser
+	nasScanCancel                                     context.CancelFunc
+	nasResults                                        nasSearchResults
 	signingIn                                         string
 	// llmCustom is Translate with's Custom, chosen while its server is
 	// yet to be typed.
@@ -858,7 +861,7 @@ type loaded[T any] struct {
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
 	// What the page shown fetches, a refresh asks again for. The accounts
 	// follow the app's changes (refresh): no page refreshes them.
-	if s.collecting && key != "accounts" {
+	if s.collecting && key != "accounts" && key != "nas-index" && key != "nas-account" {
 		s.showing[key] = true
 	}
 	l, ok := s.loads[key].(*loaded[T])
