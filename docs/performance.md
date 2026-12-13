@@ -14,6 +14,8 @@ python3 scripts/a1.py --play
 go test ./cmd/mixyun -run '^$' -bench '^BenchmarkNASScroll10000$' -benchtime=240x -benchmem -count=5
 ```
 
+测量构建通过 Go overlay 为所有 `newSecretStore` 使用进程内存，进程退出即丢弃。冷、热启动只复用各自的测试文件，热启动也从空凭据开始。这样可避免重复编译的测试程序访问 macOS 登录钥匙串并触发授权弹窗。下方历史数据采自隔离前，包含系统凭据访问的影响，登录状态下的实际启动耗时需另测。
+
 ## 启动分段与字体枚举
 
 基准 `a64d8214`，同一台 M1 Pro，默认主题，独立配置。两组均在运行 A1 静音长测时使用相同分段 overlay，按新配置、热启动交替各测五次。`stages_ms` 是从 Python 创建子进程前开始的累计毫秒数，`main` 标记进入 Go 主函数，`new` 到 `initialized` 为 `app.New`，`bind` 到 `ready` 包含绑定与框架就绪，第一对 `look` 到 `appearance` 为首次 `newLook`，`window` 到 `created` 为创建和挂接窗口，`view` 标记首次主窗口构建入口。`focus_ms` 沿用搜索框获得内部焦点的口径。超时也输出已有分段。
