@@ -1,4 +1,5 @@
 # Mixyun 桌面体验基线 · 2026-12-13
+<!-- docs: group=inside order=60 -->
 
 基准提交 `51631063`，macOS 27.2.1 arm64，M1 Pro（8 逻辑核、16 GiB），主屏 4096×2304、144 Hz。Go 1.27.3 默认优化构建，使用 `go build -overlay` 临时插桩。每个新配置使用独立的 `MIXMUSIC_DATA_DIR`。本地库含两首 48 kHz 单声道 16 位 WAV 和同名逐秒 LRC，仅启用本地来源。在线组通过系统当前网络使用网易云及 YouTube Music；带宽、RTT 和服务端缓存没有控制。
 
