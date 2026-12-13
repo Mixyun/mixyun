@@ -58,6 +58,11 @@ def patch(name, old, new):
 
 
 patch(
+    "cmd/mixyun/main.go",
+    "if !mygo.App.RequestSingleInstanceLock() {",
+    'mygo.App.SetName("Mixyun A1")\n\tif !mygo.App.RequestSingleInstanceLock() {',
+)
+patch(
     "cmd/mixyun/native.go",
     "s.captureFromEnv()",
     "s.captureFromEnv()\n\tgo s.measureA1()",
@@ -101,7 +106,53 @@ patch("internal/app/native.go", '"sync"', '"sync"\n "sync/atomic"')
 patch(
     "internal/app/native.go",
     "var errNoNative",
-    "var A1Sign,A1Time,A1Samples atomic.Int64\nvar errNoNative",
+    """var A1Sign,A1Time,A1Samples atomic.Int64
+func (a *App) A1Engine() *audio.Engine { return a.nativeEngine() }
+var errNoNative""",
+)
+patch(
+    "internal/app/native.go",
+    "chosen := a.chosenOutput()",
+    '''chosen := a.chosenOutput()
+    log.Printf("A1 output open rate=%d channels=%d default=%t", rate, channels, chosen.ID == "")''',
+)
+patch(
+    "internal/app/native.go",
+    "a.outputMoved(chosen, fallback)",
+    'log.Printf("A1 output moved fallback=%t", fallback); a.outputMoved(chosen, fallback)',
+)
+patch("internal/player/playback.go", '"log"', '"log"\n "runtime"')
+patch(
+    "internal/player/playback.go",
+    "func (p *Player) Seek(t time.Duration) {",
+    '''func (p *Player) Seek(t time.Duration) {
+    pc, _, line, _ := runtime.Caller(1)
+    log.Printf("A1 seek requested target=%v caller=%s:%d", t, runtime.FuncForPC(pc).Name(), line)''',
+)
+patch("internal/audio/deck.go", '"fmt"', '"fmt"\n "log"')
+patch(
+    "internal/audio/deck.go",
+    "d.seekTo = t",
+    'log.Printf("A1 deck seek target=%v", t)\n d.seekTo = t',
+)
+patch(
+    "internal/audio/deck.go",
+    "d.hz.Store(Rate)",
+    'log.Printf("A1 deck start=%v", start)\n d.hz.Store(Rate)',
+)
+patch(
+    "internal/audio/engine.go",
+    "func (e *Engine) Position() time.Duration {",
+    '''func (e *Engine) A1Clock() (position time.Duration, start, read, heard, rate int64) {
+        e.mu.Lock()
+        defer e.mu.Unlock()
+        if deck := e.decks[e.active]; deck != nil {
+            ring := deck.ring.Load()
+            return e.position(), ring.start, ring.read.Load(), deck.heard(), deck.hz.Load()
+        }
+        return
+    }
+    func (e *Engine) Position() time.Duration {''',
 )
 overlay[str(root / "cmd/mixyun/a1.go")] = str(root / "scripts/a1.go.txt")
 manifest = run / "overlay.json"

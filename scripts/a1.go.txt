@@ -13,11 +13,55 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/audio/output"
 )
 
 var a1Frames, a1Line atomic.Int64
 var a1Focus atomic.Bool
 var a1Row atomic.Value
+
+func (shell *shell) traceA1(clock *os.File, origin time.Time, initialSamples int64, stop <-chan struct{}) bool {
+	engine := shell.a.A1Engine()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	var deviceID string
+	var anomaly bool
+	for {
+		select {
+		case <-stop:
+			return anomaly
+		case <-ticker.C:
+		}
+		devices, deviceErr := output.Devices()
+		defaultID := ""
+		for _, device := range devices {
+			if device.Default {
+				defaultID = device.ID
+				break
+			}
+		}
+		known := deviceErr == nil && defaultID != ""
+		changed := known && deviceID != "" && defaultID != deviceID
+		if known {
+			deviceID = defaultID
+		}
+		deviceRate := output.DeviceRate("")
+		state := shell.p.State()
+		position, start, read, heard, rate := engine.A1Clock()
+		frames := app.A1Samples.Load() - initialSamples
+		now := time.Now()
+		elapsed := now.Sub(origin).Seconds()
+		callback := float64(frames) / audio.Rate
+		drift := math.Abs(position.Seconds()-elapsed) > 1 || math.Abs(state.Position.Seconds()-elapsed) > 1 || math.Abs(callback-elapsed) > 1
+		anomaly = anomaly || drift || !state.Playing
+		_, err := fmt.Fprintf(clock, "%s elapsed=%.6f player=%.9f engine=%.9f start=%d read=%d heard=%d rate=%d frames=%d default_changed=%t device_known=%t device_hz=%.0f index=%d speed=%g playing=%t buffering=%t drift=%t\n",
+			now.Format(time.RFC3339Nano), elapsed, state.Position.Seconds(), position.Seconds(), start, read, heard, rate, frames, changed, known, deviceRate, state.Index, state.Speed, state.Playing, state.Buffering, drift)
+		if err != nil {
+			panic(err)
+		}
+	}
+}
 
 func (shell *shell) measureA1() {
 	log, err := os.Create(os.Getenv("A1_LOG"))
@@ -95,7 +139,7 @@ func (shell *shell) measureA1() {
 	sample := func(label string) {
 		stats, _ := exec.Command("ps", "-p", strconv.Itoa(os.Getpid()), "-o", "%cpu=,rss=").Output()
 		state := shell.p.State()
-		fmt.Fprintln(log, time.Now().Format(time.RFC3339), label, strings.TrimSpace(string(stats)), a1Frames.Load(), state.Playing, state.Position.Seconds(), shell.win.IsMinimized(), a1Line.Load(), float64(app.A1Samples.Load()-initialSamples)/48000)
+		fmt.Fprintln(log, time.Now().Format(time.RFC3339), label, strings.TrimSpace(string(stats)), a1Frames.Load(), state.Playing, state.Position.Seconds(), shell.win.IsMinimized(), a1Line.Load(), float64(app.A1Samples.Load()-initialSamples)/audio.Rate)
 	}
 	time.Sleep(2 * time.Second)
 	sample("idle-start")
@@ -120,6 +164,14 @@ func (shell *shell) measureA1() {
 	}
 	origin := time.Now()
 	initialSamples = app.A1Samples.Load()
+	clock, err := os.Create(filepath.Join(filepath.Dir(log.Name()), "clock.log"))
+	if err != nil {
+		panic(err)
+	}
+	defer clock.Close()
+	stop := make(chan struct{})
+	traced := make(chan bool, 1)
+	go func() { traced <- shell.traceA1(clock, origin, initialSamples, stop) }()
 	sample("front-start")
 	time.Sleep(30 * time.Second)
 	sample("front-end")
@@ -140,10 +192,14 @@ func (shell *shell) measureA1() {
 		sample(fmt.Sprintf("minute-%d", minute))
 		state := shell.p.State()
 		elapsed := time.Since(origin).Seconds()
-		output := float64(app.A1Samples.Load()-initialSamples) / 48000
-		if !state.Playing || math.Abs(state.Position.Seconds()-elapsed) > 1 || math.Abs(output-elapsed) > 1 {
+		callback := float64(app.A1Samples.Load()-initialSamples) / audio.Rate
+		if !state.Playing || math.Abs(state.Position.Seconds()-elapsed) > 1 || math.Abs(callback-elapsed) > 1 {
 			fmt.Fprintln(log, "timing anomaly", minute)
 		}
+	}
+	close(stop)
+	if <-traced {
+		fmt.Fprintln(log, "timing anomaly in clock.log")
 	}
 	fmt.Fprintln(log, "complete")
 }
