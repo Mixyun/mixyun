@@ -1,4 +1,4 @@
-// Command mixyun-tui is a terminal interface for Mixyun sharing the same core,
+// Command mixyun is a terminal interface for Mixyun sharing the same core,
 // library, settings, credential store, and lyrics sources without MyGo or a GPU.
 package main
 
@@ -23,13 +23,14 @@ import (
 	"github.com/fzn0x/mixmusic/internal/tui"
 )
 
-const version = "0.9.1"
+var version = "0.9.1"
 
 func main() {
-	showVersion := flag.Bool("version", false, "print mixyun-tui version and exit")
-	flag.Parse()
+	flags := flag.NewFlagSet("mixyun", flag.ExitOnError)
+	showVersion := flags.Bool("version", false, "print mixyun version and exit")
+	flags.Parse(os.Args[1:])
 	if *showVersion {
-		fmt.Printf("mixyun-tui %s\n", version)
+		fmt.Printf("mixyun %s\n", version)
 		return
 	}
 
@@ -37,7 +38,7 @@ func main() {
 	log.SetOutput(io.Discard)
 
 	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "mixyun-tui: %v\n", err)
+		fmt.Fprintf(os.Stderr, "mixyun: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -88,7 +89,7 @@ func run() error {
 			}
 			backend = rb
 		} else {
-			return fmt.Errorf("another mixyun-tui (PID %d) is already using %s", holder.PID, dirs.Data)
+			return fmt.Errorf("another mixyun (PID %d) is already using %s", holder.PID, dirs.Data)
 		}
 	default:
 		return err

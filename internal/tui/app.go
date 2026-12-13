@@ -70,8 +70,9 @@ type lyricsEntry struct {
 }
 
 type drillLevel struct {
-	title  string
-	tracks []media.Track
+	parentCursor int
+	title        string
+	tracks       []media.Track
 }
 
 // App is the event-driven Mixyun terminal UI.
@@ -83,14 +84,16 @@ type App struct {
 	msg     *Messages
 	theme   Theme
 
-	view     View
-	showHelp bool
+	view       View
+	showHelp   bool
+	helpOffset int
 
 	snap Snapshot
 
 	// Lyrics cache: bounded to current + next track (at most 2 entries).
-	lyricsCache  map[string]*lyricsEntry
-	lyricsScroll int
+	lyricsCache     map[string]*lyricsEntry
+	lyricsScroll    int
+	lyricsMaxScroll int
 
 	// Queue cursor.
 	queueCursor int
@@ -103,14 +106,17 @@ type App struct {
 	servicesLoading bool
 	servicesErr     string
 	libDrill        *drillLevel
-	drillLoading    bool
+	drillCancel     context.CancelFunc
+	drillID         int
 
 	// Search state.
 	searchInput   []rune
 	searchTyping  bool
 	searchTab     SearchTab
 	searchCursor  int
-	searchPage    int
+	searchCaret   int
+	searchCancel  context.CancelFunc
+	searchID      int
 	searchLoading bool
 	searchQuery   string
 	searchRes     catalog.SearchResponse
@@ -218,6 +224,9 @@ func (a *App) Run(ctx context.Context) error {
 			timer = nil
 			timerC = nil
 		}
+		if a.showHelp {
+			return
+		}
 		var curLyr *lyrics.Lyrics
 		var offMs int
 		if a.snap.Track != nil {
@@ -227,7 +236,7 @@ func (a *App) Run(ctx context.Context) error {
 			}
 		}
 		barW := a.progressBarWidth()
-		if d, ok := NextWakeup(a.snap, curLyr, offMs, barW, a.view == ViewLyrics && !a.showHelp, a.clock.Now()); ok {
+		if d, ok := NextWakeup(a.snap, curLyr, offMs, barW, a.view == ViewLyrics, a.clock.Now()); ok {
 			timer = a.clock.NewTimer(d)
 			timerC = timer.C()
 		}
@@ -276,6 +285,10 @@ func (a *App) flushOnce() {
 	}
 	a.flushed = true
 	a.stopQRPoll()
+	a.cancelDrill()
+	if a.searchCancel != nil {
+		a.searchCancel()
+	}
 	_ = a.backend.Flush()
 }
 
@@ -304,7 +317,7 @@ func (a *App) postAsync(fn func(*App)) {
 }
 
 func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
-	// Help overlay intercepts all keys cleanly.
+	a.toast = ""
 	if a.showHelp {
 		if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyCtrlC ||
 			(ev.Key() == tcell.KeyRune && (ev.Rune() == '?' || ev.Rune() == 'q')) {
@@ -313,6 +326,9 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 				return
 			}
 			a.showHelp = false
+		} else {
+			_, rows, limit := a.helpLayout()
+			a.helpOffset = listPosition(ev, a.helpOffset, rows, limit)
 		}
 		return
 	}
@@ -325,6 +341,10 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 
 	// Esc / Backspace closes drill-downs or active QR modal.
 	if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyBackspace || ev.Key() == tcell.KeyBackspace2 {
+		if a.drillCancel != nil {
+			a.cancelDrill()
+			return
+		}
 		if a.view == ViewAccounts && a.qrActive {
 			a.stopQRPoll()
 			a.qrActive = false
@@ -332,19 +352,20 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 			return
 		}
 		if a.view == ViewLibrary && a.libDrill != nil {
+			a.libCursor = a.libDrill.parentCursor
 			a.libDrill = nil
-			a.libCursor = 0
 			return
 		}
 		if a.view == ViewSearch && a.searchDrill != nil {
+			a.searchCursor = a.searchDrill.parentCursor
 			a.searchDrill = nil
-			a.searchCursor = 0
 			return
 		}
 	}
 
 	// Tab / Shift+Tab switch sub-sections in Library & Search.
 	if ev.Key() == tcell.KeyTab || ev.Key() == tcell.KeyBacktab {
+		a.cancelDrill()
 		dir := 1
 		if ev.Key() == tcell.KeyBacktab {
 			dir = -1
@@ -361,7 +382,6 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 			a.searchDrill = nil
 			a.searchTab = SearchTab((int(a.searchTab) + dir + 4) % 4)
 			a.searchCursor = 0
-			a.searchPage = 0
 		}
 		return
 	}
@@ -372,34 +392,23 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		return
 	}
 
-	// Search result paging keys '[' and ']'.
-	if a.view == ViewSearch && a.searchDrill == nil && ev.Key() == tcell.KeyRune {
-		switch ev.Rune() {
-		case '[':
-			if a.searchPage > 0 {
-				a.searchPage--
-				a.searchCursor = 0
-			}
-			return
-		case ']':
-			if a.searchPage+1 < a.searchTotalPages() {
-				a.searchPage++
-				a.searchCursor = 0
-			}
-			return
-		}
+	if ev.Key() == tcell.KeyHome || ev.Key() == tcell.KeyEnd || ev.Key() == tcell.KeyPgUp || ev.Key() == tcell.KeyPgDn ||
+		(a.view == ViewSearch && ev.Key() == tcell.KeyRune && (ev.Rune() == '[' || ev.Rune() == ']')) {
+		a.navigate(ev)
+		return
 	}
 
 	act, ok := MatchKey(ev)
 	if !ok {
 		return
 	}
-	a.toast = ""
+	previous := a.view
 	switch act {
 	case ActionQuit:
 		a.quit = true
 	case ActionHelp:
 		a.showHelp = true
+		a.helpOffset = 0
 	case ActionPlayPause:
 		a.backend.Toggle()
 	case ActionNext:
@@ -435,9 +444,13 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 	case ActionSearch:
 		a.view = ViewSearch
 		a.searchTyping = !a.snap.RemoteMode
+		a.searchCaret = len(a.searchInput)
 	case ActionViewLyrics:
 		a.view = ViewLyrics
 	case ActionViewQueue:
+		if a.view != ViewQueue {
+			a.queueCursor = max(0, a.snap.Index)
+		}
 		a.view = ViewQueue
 	case ActionViewLibrary:
 		a.view = ViewLibrary
@@ -451,10 +464,8 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		if !a.accountsLoaded && !a.accountsLoading {
 			a.loadAccounts(ctx)
 		}
-	case ActionMoveUp:
-		a.moveCursor(-1)
-	case ActionMoveDown:
-		a.moveCursor(1)
+	case ActionMoveUp, ActionMoveDown:
+		a.navigate(ev)
 	case ActionReorderUp:
 		a.reorderQueue(-1)
 	case ActionReorderDown:
@@ -466,6 +477,9 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 			a.backend.ClearUpcoming()
 		}
 	}
+	if a.view != previous {
+		a.cancelDrill()
+	}
 }
 
 func (a *App) handleSearchInputKey(ctx context.Context, ev *tcell.EventKey) {
@@ -474,51 +488,93 @@ func (a *App) handleSearchInputKey(ctx context.Context, ev *tcell.EventKey) {
 		a.quit = true
 	case tcell.KeyEscape:
 		a.searchTyping = false
+		a.searchInput = []rune(a.searchQuery)
 	case tcell.KeyEnter:
 		a.searchTyping = false
 		q := strings.TrimSpace(string(a.searchInput))
-		if q != "" {
-			a.startSearch(ctx, q)
+		a.searchInput = []rune(q)
+		a.startSearch(ctx, q)
+	case tcell.KeyLeft:
+		a.searchCaret = max(0, a.searchCaret-1)
+	case tcell.KeyRight:
+		a.searchCaret = min(len(a.searchInput), a.searchCaret+1)
+	case tcell.KeyHome, tcell.KeyCtrlA:
+		a.searchCaret = 0
+	case tcell.KeyEnd, tcell.KeyCtrlE:
+		a.searchCaret = len(a.searchInput)
+	case tcell.KeyDelete:
+		if a.searchCaret < len(a.searchInput) {
+			a.searchInput = slices.Delete(a.searchInput, a.searchCaret, a.searchCaret+1)
 		}
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if len(a.searchInput) > 0 {
-			a.searchInput = a.searchInput[:len(a.searchInput)-1]
+		if a.searchCaret > 0 {
+			a.searchCaret--
+			a.searchInput = slices.Delete(a.searchInput, a.searchCaret, a.searchCaret+1)
 		}
 	case tcell.KeyCtrlU:
 		a.searchInput = nil
+		a.searchCaret = 0
 	case tcell.KeyRune:
-		a.searchInput = append(a.searchInput, ev.Rune())
+		a.searchInput = slices.Insert(a.searchInput, a.searchCaret, ev.Rune())
+		a.searchCaret++
 	}
 }
 
-func (a *App) moveCursor(delta int) {
+func listPosition(ev *tcell.EventKey, pos, page, last int) int {
+	switch ev.Key() {
+	case tcell.KeyHome:
+		pos = 0
+	case tcell.KeyEnd:
+		pos = last
+	case tcell.KeyPgUp:
+		pos -= page
+	case tcell.KeyPgDn:
+		pos += page
+	case tcell.KeyUp:
+		pos--
+	case tcell.KeyDown:
+		pos++
+	case tcell.KeyRune:
+		switch ev.Rune() {
+		case 'k':
+			pos--
+		case 'j':
+			pos++
+		case '[':
+			pos -= page
+		case ']':
+			pos += page
+		}
+	}
+	return clamp(pos, 0, max(0, last))
+}
+
+func (a *App) navigate(ev *tcell.EventKey) {
+	if a.drillCancel != nil {
+		return
+	}
+	_, h := a.canvas.Size()
+	body := h - 6
 	switch a.view {
 	case ViewLyrics:
-		a.lyricsScroll = max(0, a.lyricsScroll+delta)
+		a.lyricsScroll = listPosition(ev, a.lyricsScroll, max(1, body-1), a.lyricsMaxScroll)
 	case ViewQueue:
-		n := len(a.snap.Queue)
-		if n > 0 {
-			a.queueCursor = clamp(a.queueCursor+delta, 0, n-1)
-		}
+		a.queueCursor = listPosition(ev, a.queueCursor, max(1, body-1), len(a.snap.Queue)-1)
 	case ViewLibrary:
-		n := a.libraryItemCount()
-		if n > 0 {
-			a.libCursor = clamp(a.libCursor+delta, 0, n-1)
-		}
+		a.libCursor = listPosition(ev, a.libCursor, max(1, body-3), a.libraryItemCount()-1)
 	case ViewSearch:
-		n := a.searchVisibleCount()
-		if n > 0 {
-			a.searchCursor = clamp(a.searchCursor+delta, 0, n-1)
-		}
+		a.searchCursor = listPosition(ev, a.searchCursor, max(1, body-4), a.searchTotalCount()-1)
 	case ViewAccounts:
-		n := len(a.accounts)
-		if n > 0 {
-			a.accountCursor = clamp(a.accountCursor+delta, 0, n-1)
+		if !a.qrActive {
+			a.accountCursor = listPosition(ev, a.accountCursor, max(1, (body-2)/2), len(a.accounts)-1)
 		}
 	}
 }
 
 func (a *App) handleEnter(ctx context.Context) {
+	if a.drillCancel != nil {
+		return
+	}
 	switch a.view {
 	case ViewQueue:
 		if a.queueCursor >= 0 && a.queueCursor < len(a.snap.Queue) {
@@ -549,13 +605,13 @@ func (a *App) handleEnter(ctx context.Context) {
 			pls := a.backend.MixyunPlaylists()
 			if a.libCursor >= 0 && a.libCursor < len(pls) {
 				pl := pls[a.libCursor]
-				a.openPlaylistDrill(ctx, &a.libDrill, pl.Title, pl.ID)
+				a.openDrill(ctx, pl.Title, pl.ID, a.backend.PlaylistTracks)
 			}
 		case LibServices:
 			pls := a.flatServicePlaylists()
 			if a.libCursor >= 0 && a.libCursor < len(pls) {
 				pl := pls[a.libCursor]
-				a.openPlaylistDrill(ctx, &a.libDrill, pl.Title, pl.ID)
+				a.openDrill(ctx, pl.Title, pl.ID, a.backend.PlaylistTracks)
 			}
 		}
 	case ViewSearch:
@@ -568,7 +624,7 @@ func (a *App) handleEnter(ctx context.Context) {
 			}
 			return
 		}
-		idx := a.searchPage*a.searchPageSize() + a.searchCursor
+		idx := a.searchCursor
 		switch a.searchTab {
 		case SearchSongs:
 			tracks := a.allSearchTracks()
@@ -579,19 +635,19 @@ func (a *App) handleEnter(ctx context.Context) {
 			albums := a.allSearchAlbums()
 			if idx >= 0 && idx < len(albums) {
 				al := albums[idx]
-				a.openAlbumDrill(ctx, al.Title, al.ID)
+				a.openDrill(ctx, al.Title, al.ID, a.backend.AlbumTracks)
 			}
 		case SearchArtists:
 			artists := a.allSearchArtists()
 			if idx >= 0 && idx < len(artists) {
 				ar := artists[idx]
-				a.openArtistDrill(ctx, ar.Name, ar.ID)
+				a.openDrill(ctx, ar.Name, ar.ID, a.backend.ArtistTracks)
 			}
 		case SearchPlaylists:
 			pls := a.allSearchPlaylists()
 			if idx >= 0 && idx < len(pls) {
 				pl := pls[idx]
-				a.openPlaylistDrill(ctx, &a.searchDrill, pl.Title, pl.ID)
+				a.openDrill(ctx, pl.Title, pl.ID, a.backend.PlaylistTracks)
 			}
 		}
 	case ViewAccounts:
@@ -610,6 +666,9 @@ func (a *App) handleEnter(ctx context.Context) {
 }
 
 func (a *App) selectedTrack() (media.Track, bool) {
+	if a.drillCancel != nil {
+		return media.Track{}, false
+	}
 	switch a.view {
 	case ViewQueue:
 		if a.queueCursor >= 0 && a.queueCursor < len(a.snap.Queue) {
@@ -643,14 +702,15 @@ func (a *App) selectedTrack() (media.Track, bool) {
 		}
 		if a.searchTab == SearchSongs {
 			tracks := a.allSearchTracks()
-			idx := a.searchPage*a.searchPageSize() + a.searchCursor
+			idx := a.searchCursor
 			if idx >= 0 && idx < len(tracks) {
 				return tracks[idx], true
 			}
 		}
-	}
-	if a.snap.Track != nil {
-		return *a.snap.Track, true
+	case ViewLyrics, ViewAccounts:
+		if a.snap.Track != nil {
+			return *a.snap.Track, true
+		}
 	}
 	return media.Track{}, false
 }
@@ -700,12 +760,20 @@ func (a *App) reorderQueue(delta int) {
 	if from < 0 || from >= len(a.snap.Queue) || to < 0 || to >= len(a.snap.Queue) {
 		return
 	}
+	if from <= a.snap.Index || to <= a.snap.Index {
+		a.toast = a.msg.T("queue.upcoming")
+		return
+	}
 	a.backend.MoveEntry(a.snap.Queue[from].UID, a.snap.Queue[to].UID)
 	a.queueCursor = to
 }
 
 func (a *App) removeQueueItem() {
 	if a.view != ViewQueue || a.queueCursor < 0 || a.queueCursor >= len(a.snap.Queue) {
+		return
+	}
+	if a.queueCursor <= a.snap.Index {
+		a.toast = a.msg.T("queue.upcoming")
 		return
 	}
 	a.backend.RemoveEntry(a.snap.Queue[a.queueCursor].UID)
@@ -768,20 +836,32 @@ func (a *App) ensureLyrics(t media.Track) {
 }
 
 func (a *App) startSearch(ctx context.Context, query string) {
+	a.cancelDrill()
+	if a.searchCancel != nil {
+		a.searchCancel()
+		a.searchCancel = nil
+	}
+	a.searchID++
+	id := a.searchID
 	a.searchQuery = query
-	a.searchLoading = true
+	a.searchRes = catalog.SearchResponse{}
+	a.searchLoading = query != ""
 	a.searchErr = ""
 	a.searchCursor = 0
-	a.searchPage = 0
 	a.searchDrill = nil
+	if query == "" {
+		return
+	}
+	sctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	a.searchCancel = cancel
 	go func() {
-		sctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		res, err := a.backend.Search(sctx, query)
 		a.postAsync(func(a *App) {
-			if a.searchQuery != query {
+			if a.searchID != id {
 				return
 			}
+			a.searchCancel = nil
 			a.searchLoading = false
 			a.searchRes = res
 			if err != nil {
@@ -809,60 +889,37 @@ func (a *App) loadServicePlaylists(ctx context.Context) {
 	}()
 }
 
-func (a *App) openPlaylistDrill(ctx context.Context, dst **drillLevel, title, id string) {
-	a.drillLoading = true
-	go func() {
-		dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		defer cancel()
-		tracks, err := a.backend.PlaylistTracks(dctx, id)
-		a.postAsync(func(a *App) {
-			a.drillLoading = false
-			if err != nil {
-				a.toast = err.Error()
-				return
-			}
-			*dst = &drillLevel{title: title, tracks: tracks}
-			if dst == &a.libDrill {
-				a.libCursor = 0
-			} else {
-				a.searchCursor = 0
-			}
-		})
-	}()
+func (a *App) cancelDrill() {
+	if a.drillCancel != nil {
+		a.drillCancel()
+		a.drillCancel = nil
+		a.drillID++
+	}
 }
 
-func (a *App) openAlbumDrill(ctx context.Context, title, id string) {
-	a.drillLoading = true
+func (a *App) openDrill(ctx context.Context, title, id string, load func(context.Context, string) ([]media.Track, error)) {
+	request := a.drillID
+	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	a.drillCancel = cancel
+	cursor, dst := &a.searchCursor, &a.searchDrill
+	if a.view == ViewLibrary {
+		cursor, dst = &a.libCursor, &a.libDrill
+	}
+	parent := *cursor
 	go func() {
-		dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		tracks, err := a.backend.AlbumTracks(dctx, id)
+		tracks, err := load(dctx, id)
 		a.postAsync(func(a *App) {
-			a.drillLoading = false
+			if request != a.drillID {
+				return
+			}
+			a.drillCancel = nil
 			if err != nil {
 				a.toast = err.Error()
 				return
 			}
-			a.searchDrill = &drillLevel{title: title, tracks: tracks}
-			a.searchCursor = 0
-		})
-	}()
-}
-
-func (a *App) openArtistDrill(ctx context.Context, name, id string) {
-	a.drillLoading = true
-	go func() {
-		dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		defer cancel()
-		tracks, err := a.backend.ArtistTracks(dctx, id)
-		a.postAsync(func(a *App) {
-			a.drillLoading = false
-			if err != nil {
-				a.toast = err.Error()
-				return
-			}
-			a.searchDrill = &drillLevel{title: name, tracks: tracks}
-			a.searchCursor = 0
+			*dst = &drillLevel{title: title, tracks: tracks, parentCursor: parent}
+			*cursor = 0
 		})
 	}()
 }
@@ -1008,12 +1065,10 @@ func (a *App) allSearchPlaylists() []media.Playlist {
 	)
 }
 
-func (a *App) searchPageSize() int {
-	_, h := a.canvas.Size()
-	return max(5, h-10)
-}
-
 func (a *App) searchTotalCount() int {
+	if a.searchDrill != nil {
+		return len(a.searchDrill.tracks)
+	}
 	switch a.searchTab {
 	case SearchSongs:
 		return len(a.allSearchTracks())
@@ -1025,28 +1080,6 @@ func (a *App) searchTotalCount() int {
 		return len(a.allSearchPlaylists())
 	}
 	return 0
-}
-
-func (a *App) searchTotalPages() int {
-	total := a.searchTotalCount()
-	ps := a.searchPageSize()
-	if total == 0 {
-		return 1
-	}
-	return (total + ps - 1) / ps
-}
-
-func (a *App) searchVisibleCount() int {
-	if a.searchDrill != nil {
-		return len(a.searchDrill.tracks)
-	}
-	total := a.searchTotalCount()
-	ps := a.searchPageSize()
-	start := a.searchPage * ps
-	if start >= total {
-		return 0
-	}
-	return min(ps, total-start)
 }
 
 func (a *App) progressBarWidth() int {
@@ -1120,6 +1153,3 @@ func repeatLabel(r player.Repeat, m *Messages) string {
 		return ""
 	}
 }
-
-// Keep slices import used for helpers if needed.
-var _ = slices.Contains[[]string, string]

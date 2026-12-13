@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mattn/go-runewidth"
+
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -16,6 +18,12 @@ func (a *App) render() {
 		return
 	}
 	a.canvas.Clear(a.theme.Base)
+	if a.showHelp {
+		a.renderHelpOverlay(w, h)
+		a.canvas.Flush()
+		a.DrawCount++
+		return
+	}
 
 	// Top header (row 0) + divider (row 1).
 	a.renderHeader(w)
@@ -46,61 +54,68 @@ func (a *App) render() {
 	if h >= footerH+1 {
 		a.renderFooter(w, h-footerH)
 	}
-	if a.showHelp {
-		a.renderHelpOverlay(w, h)
-	}
 
 	a.canvas.Flush()
 	a.DrawCount++
 }
 
 func (a *App) renderHeader(w int) {
-	x := 1
-	title := a.msg.T("app.title")
+	tabs := []string{a.msg.T("tab.lyrics"), a.msg.T("tab.queue"), a.msg.T("tab.library"), a.msg.T("tab.search"), a.msg.T("tab.accounts")}
+	for i, label := range tabs {
+		tabs[i] = fmt.Sprintf("%d %s", i+1, label)
+	}
+	brand := a.msg.T("app.title")
 	if a.snap.RemoteMode {
-		title += " [" + a.msg.T("app.remote")
-		if a.snap.RemoteName != "" {
-			title += ": " + a.snap.RemoteName
+		brand += " · " + a.msg.T("app.remote")
+		if name := a.snap.RemoteName; name != "" && DisplayWidth(brand+name)+DisplayWidth(tabs[a.view])+15 <= w {
+			brand += " " + name
 		}
-		title += "]"
 	}
-	x += a.canvas.DrawText(x, 0, w-x, title, a.theme.AccentBold)
-	x += 2
+	help := "? " + a.msg.T("tab.help")
+	if DisplayWidth(brand+tabs[a.view]+help)+6 > w {
+		help = "?"
+	}
+	if DisplayWidth(brand+tabs[a.view]+help)+6 > w {
+		brand = ""
+	}
+	x := 1
+	if brand != "" {
+		x += a.canvas.DrawText(x, 0, w-2, brand, a.theme.AccentBold) + 2
+	}
+	right := w - DisplayWidth(help) - 1
+	a.canvas.DrawText(right, 0, w, help, a.theme.Dim)
+	a.drawTabs(x, 0, right-x-1, tabs, int(a.view))
+}
 
-	tabs := []struct {
-		v   View
-		key string
-		lbl string
-	}{
-		{ViewLyrics, "1", a.msg.T("tab.lyrics")},
-		{ViewQueue, "2", a.msg.T("tab.queue")},
-		{ViewLibrary, "3", a.msg.T("tab.library")},
-		{ViewSearch, "4", a.msg.T("tab.search")},
-		{ViewAccounts, "5", a.msg.T("tab.accounts")},
+// Keep the active label intact when the full row of tabs won't fit.
+func (a *App) drawTabs(x, y, width int, labels []string, active int) {
+	if DisplayWidth(strings.Join(labels, "  ")) > width {
+		a.canvas.DrawText(x, y, width, labels[active], a.theme.TabActive)
+		return
 	}
-	for _, t := range tabs {
-		if x >= w-8 {
-			break
+	for i, label := range labels {
+		style := a.theme.TabInactive
+		if i == active {
+			style = a.theme.TabActive
 		}
-		label := fmt.Sprintf("[%s]%s", t.key, t.lbl)
-		st := a.theme.TabInactive
-		if a.view == t.v {
-			st = a.theme.TabActive
-		}
-		x += a.canvas.DrawText(x, 0, w-x-8, label, st)
-		x += 1
+		x += a.canvas.DrawText(x, y, width, label, style) + 2
 	}
+}
 
-	helpLbl := "[?]" + a.msg.T("tab.help")
-	hw := DisplayWidth(helpLbl)
-	if w-hw-1 > x {
-		a.canvas.DrawText(w-hw-1, 0, hw, helpLbl, a.theme.Dim)
+func (a *App) hint(y, w int, key string) {
+	hint := a.msg.T(key)
+	if DisplayWidth(hint) > w-2 {
+		hint = a.msg.T(key + ".short")
 	}
+	a.canvas.DrawText(1, y, w-2, hint, a.theme.Dim)
 }
 
 func (a *App) renderLyrics(w, top, h int) {
 	if a.snap.Track == nil {
-		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("lyrics.empty"), a.theme.Dim)
+		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("lyrics.empty"), a.theme.Bold)
+		if !a.snap.RemoteMode && h >= 5 {
+			a.canvas.DrawCentered(0, top+h/2+2, w, a.msg.T("lyrics.start"), a.theme.Accent)
+		}
 		return
 	}
 	entry, ok := a.lyricsCache[a.snap.Track.ID]
@@ -158,6 +173,14 @@ func (a *App) renderLyrics(w, top, h int) {
 	pos := EffectivePosition(a.snap, a.clock.Now())
 	adjPosMs := pos.Milliseconds() + int64(b.OffsetMs)
 
+	// Reserve last row for source attribution if space allows.
+	drawH := h
+	if b.Lyrics.Source != "" && h >= 4 {
+		drawH = h - 1
+		src := b.Lyrics.Source
+		a.canvas.DrawText(max(1, w-DisplayWidth(src)-1), top+h-1, w-2, src, a.theme.Dim)
+	}
+
 	activeLine := -1
 	startRow := 0
 	if b.Lyrics.Synced {
@@ -168,17 +191,9 @@ func (a *App) renderLyrics(w, top, h int) {
 		}
 		startRow = anchorRow - h/2
 	} else {
-		maxScroll := max(0, len(rows)-h)
-		a.lyricsScroll = clamp(a.lyricsScroll, 0, maxScroll)
+		a.lyricsMaxScroll = max(0, len(rows)-drawH)
+		a.lyricsScroll = clamp(a.lyricsScroll, 0, a.lyricsMaxScroll)
 		startRow = a.lyricsScroll
-	}
-
-	// Reserve last row for source attribution if space allows.
-	drawH := h
-	if b.Lyrics.Source != "" && h >= 4 {
-		drawH = h - 1
-		src := b.Lyrics.Source
-		a.canvas.DrawText(max(1, w-DisplayWidth(src)-1), top+h-1, w-2, src, a.theme.Dim)
 	}
 
 	for r := 0; r < drawH; r++ {
@@ -255,36 +270,9 @@ func (a *App) renderQueue(w, top, h int) {
 		if i == a.snap.Index {
 			prefix = "▸ "
 		}
-		heart := " "
-		if !a.snap.RemoteMode && a.backend.IsLiked(item.Track.ID) {
-			heart = "♥"
-		}
-		dur := ""
-		if item.Track.DurationMs > 0 {
-			dur = formatDuration(time.Duration(item.Track.DurationMs) * time.Millisecond)
-		}
-		src := sourceBadge(item.Track.Source)
-		right := strings.TrimSpace(fmt.Sprintf("%s %s %s", heart, src, dur))
-		rw := DisplayWidth(right)
-		leftW := max(10, w-rw-3)
-		label := fmt.Sprintf("%s%d. %s", prefix, i+1, item.Track.Title)
-		if ar := formatArtists(item.Track.Artists); ar != "" {
-			label += " — " + ar
-		}
-		st := a.theme.Base
-		if i == a.snap.Index {
-			st = a.theme.AccentBold
-		}
-		if i == a.queueCursor {
-			st = a.theme.Selected
-			a.canvas.FillLine(0, y, w, st)
-		}
-		a.canvas.DrawText(1, y, leftW, label, st)
-		if rw > 0 && w-rw-1 > leftW {
-			a.canvas.DrawText(w-rw-1, y, rw, right, st)
-		}
+		a.renderTrackRow(item.Track, fmt.Sprintf("%s%d. ", prefix, i+1), i == a.queueCursor, i == a.snap.Index, y, w)
 	}
-	a.canvas.DrawText(1, top+h-1, w-2, a.msg.T("queue.hint"), a.theme.Dim)
+	a.hint(top+h-1, w, "queue.hint")
 }
 
 func (a *App) renderLibrary(w, top, h int) {
@@ -292,33 +280,18 @@ func (a *App) renderLibrary(w, top, h int) {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("library.remote"), a.theme.Dim)
 		return
 	}
-	// Sub-tab header row.
-	secs := []struct {
-		sec LibrarySection
-		lbl string
-	}{
-		{LibLiked, a.msg.T("library.liked")},
-		{LibMixes, a.msg.T("library.mixes")},
-		{LibServices, a.msg.T("library.services")},
-		{LibHistory, a.msg.T("library.history")},
-	}
-	x := 1
-	for _, s := range secs {
-		st := a.theme.TabInactive
-		if a.libSection == s.sec {
-			st = a.theme.TabActive
-		}
-		x += a.canvas.DrawText(x, top, w-x, s.lbl, st) + 2
-	}
 	if a.libDrill != nil {
-		a.canvas.DrawText(x, top, max(0, w-x-1), "› "+a.libDrill.title, a.theme.Bold)
+		a.canvas.DrawText(1, top, w-2, "‹ Esc  "+a.libDrill.title, a.theme.Bold)
+	} else {
+		labels := []string{a.msg.T("library.liked"), a.msg.T("library.mixes"), a.msg.T("library.services"), a.msg.T("library.history")}
+		a.drawTabs(1, top, w-2, labels, int(a.libSection))
 	}
-
+	a.libCursor = clamp(a.libCursor, 0, max(0, a.libraryItemCount()-1))
 	bodyTop := top + 2
 	bodyH := max(1, h-3)
-	if a.drillLoading || (a.libSection == LibServices && a.servicesLoading) {
+	if a.drillCancel != nil || (a.libSection == LibServices && a.servicesLoading) {
 		a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("library.loading"), a.theme.Dim)
-		a.canvas.DrawText(1, top+h-1, w-2, a.msg.T("library.hint"), a.theme.Dim)
+		a.hint(top+h-1, w, "library.hint")
 		return
 	}
 
@@ -341,7 +314,7 @@ func (a *App) renderLibrary(w, top, h int) {
 			}
 		}
 	}
-	a.canvas.DrawText(1, top+h-1, w-2, a.msg.T("library.hint"), a.theme.Dim)
+	a.hint(top+h-1, w, "library.hint")
 }
 
 func (a *App) renderSearch(w, top, h int) {
@@ -349,96 +322,83 @@ func (a *App) renderSearch(w, top, h int) {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("search.remote"), a.theme.Dim)
 		return
 	}
-	// Row 0: Search input bar.
 	prompt := a.msg.T("search.prompt")
-	px := a.canvas.DrawText(1, top, w-2, prompt, a.theme.AccentBold)
-	inputStr := string(a.searchInput)
-	stInput := a.theme.Base
+	x := 1 + a.canvas.DrawText(1, top, w-2, prompt, a.theme.AccentBold)
 	if a.searchTyping {
-		stInput = a.theme.Bold
-	}
-	iw := a.canvas.DrawText(1+px, top, max(1, w-2-px), inputStr, stInput)
-	if a.searchTyping {
-		a.canvas.SetCursor(min(w-1, 1+px+iw), top)
-	}
-
-	// Row 1: Category tabs + page indicator.
-	tabs := []struct {
-		t   SearchTab
-		lbl string
-		n   int
-	}{
-		{SearchSongs, a.msg.T("search.songs"), len(a.allSearchTracks())},
-		{SearchAlbums, a.msg.T("search.albums"), len(a.allSearchAlbums())},
-		{SearchArtists, a.msg.T("search.artists"), len(a.allSearchArtists())},
-		{SearchPlaylists, a.msg.T("search.playlists"), len(a.allSearchPlaylists())},
-	}
-	x := 1
-	for _, tb := range tabs {
-		st := a.theme.TabInactive
-		if a.searchTab == tb.t {
-			st = a.theme.TabActive
-		}
-		lbl := fmt.Sprintf("%s(%d)", tb.lbl, tb.n)
-		x += a.canvas.DrawText(x, top+1, max(0, w-x-12), lbl, st) + 2
+		a.renderQuery(x, top, w-x-1)
+		a.hint(top+h-1, w, "search.edit")
+	} else {
+		a.canvas.DrawText(x, top, w-x-1, a.searchQuery, a.theme.Bold)
+		a.hint(top+h-1, w, "search.hint")
 	}
 	if a.searchDrill != nil {
-		a.canvas.DrawText(x, top+1, max(0, w-x-1), "› "+a.searchDrill.title, a.theme.Bold)
-	} else if a.searchTotalPages() > 1 {
-		pg := fmt.Sprintf("%d/%d", a.searchPage+1, a.searchTotalPages())
-		pw := DisplayWidth(pg)
-		a.canvas.DrawText(w-pw-1, top+1, pw, pg, a.theme.Dim)
+		a.canvas.DrawText(1, top+1, w-2, "‹ Esc  "+a.searchDrill.title, a.theme.Bold)
+	} else {
+		labels := []string{a.msg.T("search.songs"), a.msg.T("search.albums"), a.msg.T("search.artists"), a.msg.T("search.playlists")}
+		counts := []int{len(a.allSearchTracks()), len(a.allSearchAlbums()), len(a.allSearchArtists()), len(a.allSearchPlaylists())}
+		for i, count := range counts {
+			if count > 0 {
+				labels[i] += fmt.Sprintf(" %d", count)
+			}
+		}
+		width := w - 2
+		if total := counts[a.searchTab]; total > max(1, h-4) {
+			position := fmt.Sprintf("%d/%d", a.searchCursor+1, total)
+			width -= DisplayWidth(position) + 1
+			a.canvas.DrawText(width+2, top+1, w, position, a.theme.Dim)
+		}
+		a.drawTabs(1, top+1, width, labels, int(a.searchTab))
 	}
 
 	bodyTop := top + 3
 	bodyH := max(1, h-4)
+	middle := bodyTop + bodyH/2
 	switch {
-	case a.searchLoading || a.drillLoading:
-		a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.searching"), a.theme.Dim)
+	case a.searchLoading || a.drillCancel != nil:
+		a.canvas.DrawCentered(0, middle, w, a.msg.T("search.searching"), a.theme.Dim)
 	case a.searchDrill != nil:
 		a.renderTrackList(a.searchDrill.tracks, a.searchCursor, w, bodyTop, bodyH)
 	case a.searchQuery == "":
-		a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.empty"), a.theme.Dim)
-	case a.searchErr != "" && a.searchTotalCount() == 0:
-		a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.searchErr, a.theme.Error)
+		if !a.searchTyping {
+			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.empty"), a.theme.Dim)
+		}
+	case a.searchTotalCount() == 0:
+		if a.searchErr != "" {
+			a.canvas.DrawCentered(0, middle, w, a.searchErr, a.theme.Error)
+		} else {
+			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.none"), a.theme.Dim)
+		}
 	default:
-		ps := a.searchPageSize()
-		start := a.searchPage * ps
 		switch a.searchTab {
 		case SearchSongs:
-			all := a.allSearchTracks()
-			if start < len(all) {
-				a.renderTrackList(all[start:min(len(all), start+ps)], a.searchCursor, w, bodyTop, bodyH)
-			} else {
-				a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.none"), a.theme.Dim)
-			}
+			a.renderTrackList(a.allSearchTracks(), a.searchCursor, w, bodyTop, bodyH)
 		case SearchAlbums:
-			all := a.allSearchAlbums()
-			if start < len(all) {
-				slice := all[start:min(len(all), start+ps)]
-				a.renderAlbumList(slice, a.searchCursor, w, bodyTop, bodyH)
-			} else {
-				a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.none"), a.theme.Dim)
-			}
+			a.renderAlbumList(a.allSearchAlbums(), a.searchCursor, w, bodyTop, bodyH)
 		case SearchArtists:
-			all := a.allSearchArtists()
-			if start < len(all) {
-				slice := all[start:min(len(all), start+ps)]
-				a.renderArtistList(slice, a.searchCursor, w, bodyTop, bodyH)
-			} else {
-				a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.none"), a.theme.Dim)
-			}
+			a.renderArtistList(a.allSearchArtists(), a.searchCursor, w, bodyTop, bodyH)
 		case SearchPlaylists:
-			all := a.allSearchPlaylists()
-			if start < len(all) {
-				slice := all[start:min(len(all), start+ps)]
-				a.renderPlaylistList(slice, a.searchCursor, w, bodyTop, bodyH)
-			} else {
-				a.canvas.DrawCentered(0, bodyTop+bodyH/2, w, a.msg.T("search.none"), a.theme.Dim)
-			}
+			a.renderPlaylistList(a.allSearchPlaylists(), a.searchCursor, w, bodyTop, bodyH)
 		}
 	}
-	a.canvas.DrawText(1, top+h-1, w-2, a.msg.T("search.hint"), a.theme.Dim)
+}
+
+// Scroll the text by whole runes, reserving a cell for the insertion point.
+func (a *App) renderQuery(x, y, width int) {
+	if width < 1 {
+		return
+	}
+	start, offset := a.searchCaret, 0
+	for start > 0 {
+		size := runewidth.RuneWidth(a.searchInput[start-1])
+		if offset+size >= width {
+			break
+		}
+		offset += size
+		start--
+	}
+	a.canvas.DrawText(x, y, offset, string(a.searchInput[start:a.searchCaret]), a.theme.Bold)
+	a.canvas.DrawText(x+offset, y, width-offset, string(a.searchInput[a.searchCaret:]), a.theme.Bold)
+	a.canvas.SetCursor(x+offset, y)
 }
 
 func (a *App) renderAccounts(w, top, h int) {
@@ -467,8 +427,11 @@ func (a *App) renderAccounts(w, top, h int) {
 		return
 	}
 	a.canvas.DrawText(1, top, w-2, a.msg.T("accounts.title"), a.theme.Bold)
-	for i, acc := range a.accounts {
-		y := top + 2 + i*2
+	rows := max(1, (h-2)/2)
+	start := listStart(a.accountCursor, len(a.accounts), rows)
+	for i := start; i < len(a.accounts); i++ {
+		acc := a.accounts[i]
+		y := top + 2 + (i-start)*2
 		if y >= top+h-1 {
 			break
 		}
@@ -508,32 +471,44 @@ func (a *App) renderTrackList(tracks []media.Track, cursor, w, top, h int) {
 	start := listStart(cursor, len(tracks), h)
 	for row := 0; row < h && start+row < len(tracks); row++ {
 		i := start + row
-		t := tracks[i]
-		y := top + row
-		heart := " "
-		if a.backend.IsLiked(t.ID) {
-			heart = "♥"
+		a.renderTrackRow(tracks[i], "", i == cursor, false, top+row, w)
+	}
+}
+
+func (a *App) renderTrackRow(track media.Track, prefix string, selected, playing bool, y, w int) {
+	title, detail := a.theme.Base, a.theme.Dim
+	if playing {
+		title = a.theme.AccentBold
+	}
+	if selected {
+		title, detail = a.theme.Selected.Bold(true), a.theme.Selected
+		a.canvas.FillLine(0, y, w, detail)
+	}
+	right := w - 1
+	if track.DurationMs > 0 && w >= 26 {
+		duration := formatDuration(time.Duration(track.DurationMs) * time.Millisecond)
+		right -= DisplayWidth(duration)
+		a.canvas.DrawText(right, y, w, duration, detail)
+		right -= 2
+	}
+	if src := sourceBadge(track.Source); src != "" && right >= 30 {
+		a.canvas.DrawText(right-DisplayWidth(src), y, 10, src, detail)
+		right -= 11
+	}
+	if !a.snap.RemoteMode && a.backend.IsLiked(track.ID) {
+		a.canvas.DrawText(right-1, y, 1, "♥", title)
+	}
+	artist := formatArtists(track.Artists)
+	label := prefix + track.Title
+	if right >= 46 {
+		split := right * 3 / 5
+		a.canvas.DrawText(1, y, split-2, label, title)
+		a.canvas.DrawText(split, y, right-split-3, artist, detail)
+	} else {
+		if artist != "" {
+			label += " — " + artist
 		}
-		dur := ""
-		if t.DurationMs > 0 {
-			dur = formatDuration(time.Duration(t.DurationMs) * time.Millisecond)
-		}
-		right := strings.TrimSpace(fmt.Sprintf("%s %s %s", heart, sourceBadge(t.Source), dur))
-		rw := DisplayWidth(right)
-		leftW := max(10, w-rw-3)
-		label := t.Title
-		if ar := formatArtists(t.Artists); ar != "" {
-			label += " — " + ar
-		}
-		st := a.theme.Base
-		if i == cursor {
-			st = a.theme.Selected
-			a.canvas.FillLine(0, y, w, st)
-		}
-		a.canvas.DrawText(1, y, leftW, label, st)
-		if rw > 0 && w-rw-1 > leftW {
-			a.canvas.DrawText(w-rw-1, y, rw, right, st)
-		}
+		a.canvas.DrawText(1, y, right-4, label, title)
 	}
 }
 
@@ -652,6 +627,9 @@ func (a *App) renderFooter(w, top int) {
 	}
 	rightStr := strings.Join(badges, " ")
 	rw := DisplayWidth(rightStr)
+	if w-rw < 18 {
+		rw = 0
+	}
 
 	leftStr := a.msg.T("np.nothing")
 	if a.snap.Track != nil {
@@ -664,7 +642,7 @@ func (a *App) renderFooter(w, top int) {
 		}
 	}
 	a.canvas.DrawText(1, y1, 3, icon, a.theme.AccentBold)
-	a.canvas.DrawText(4, y1, max(8, w-rw-6), leftStr, a.theme.Bold)
+	a.canvas.DrawText(4, y1, max(0, w-rw-6), leftStr, a.theme.Bold)
 	if rw > 0 && w-rw-1 > 4 {
 		a.canvas.DrawText(w-rw-1, y1, rw, rightStr, a.theme.Badge)
 	}
@@ -685,7 +663,11 @@ func (a *App) renderFooter(w, top int) {
 
 	rightMeta := " " + timeStr + "  " + volStr
 	rmw := DisplayWidth(rightMeta)
-	barW := max(6, w-rmw-2)
+	if rmw+6 > w {
+		rightMeta = " " + timeStr
+		rmw = DisplayWidth(rightMeta)
+	}
+	barW := max(0, w-rmw-2)
 	filled := 0
 	if a.snap.Live {
 		filled = barW
@@ -710,70 +692,56 @@ func (a *App) renderFooter(w, top int) {
 	// Row 3: Toast / error or subtle key hints.
 	y3 := top + 3
 	switch {
+	case a.searchTyping:
+		a.hint(y3, w, "search.editKeys")
 	case a.toast != "":
 		a.canvas.DrawText(1, y3, w-2, a.toast, a.theme.Accent)
 	case a.snap.Error != "":
 		a.canvas.DrawText(1, y3, w-2, a.snap.Error, a.theme.Error)
 	default:
-		a.canvas.DrawText(1, y3, w-2, a.msg.T("footer.hint"), a.theme.Dim)
+		a.hint(y3, w, "footer.hint")
 	}
 }
 
+func (a *App) helpLayout() (columns, rows, limit int) {
+	w, h := a.canvas.Size()
+	columns = 1
+	if w >= 78 {
+		columns = 2
+	}
+	total := (len(DefaultBindings) + columns - 1) / columns
+	rows = clamp(h-4, 1, total)
+	return columns, rows, total - rows
+}
+
 func (a *App) renderHelpOverlay(w, h int) {
-	twoCol := w >= 72
-	rowsNeeded := len(DefaultBindings)
-	boxW := min(w-4, 62)
-	if twoCol {
-		rowsNeeded = (len(DefaultBindings) + 1) / 2
-		boxW = min(w-2, 76)
-	}
-	boxH := min(h-2, rowsNeeded+4)
-	if boxW < 24 || boxH < 8 {
-		return
-	}
-	x0 := (w - boxW) / 2
-	y0 := (h - boxH) / 2
-
-	for y := y0; y < y0+boxH; y++ {
-		a.canvas.FillLine(x0, y, boxW, a.theme.Base)
-	}
-	a.canvas.SetCell(x0, y0, '┌', a.theme.Accent)
-	a.canvas.DrawHLine(x0+1, y0, boxW-2, '─', a.theme.Accent)
-	a.canvas.SetCell(x0+boxW-1, y0, '┐', a.theme.Accent)
-	a.canvas.SetCell(x0, y0+boxH-1, '└', a.theme.Accent)
-	a.canvas.DrawHLine(x0+1, y0+boxH-1, boxW-2, '─', a.theme.Accent)
-	a.canvas.SetCell(x0+boxW-1, y0+boxH-1, '┘', a.theme.Accent)
-	for y := y0 + 1; y < y0+boxH-1; y++ {
-		a.canvas.SetCell(x0, y, '│', a.theme.Accent)
-		a.canvas.SetCell(x0+boxW-1, y, '│', a.theme.Accent)
-	}
-
-	a.canvas.DrawCentered(x0+1, y0+1, boxW-2, a.msg.T("help.title"), a.theme.AccentBold)
-	maxRows := boxH - 3
-	if twoCol {
-		half := (len(DefaultBindings) + 1) / 2
-		colW := (boxW - 4) / 2
-		keyW := 14
-		for i := 0; i < half && i < maxRows; i++ {
-			y := y0 + 2 + i
-			b1 := DefaultBindings[i]
-			a.canvas.DrawText(x0+2, y, keyW, b1.Display, a.theme.AccentBold)
-			a.canvas.DrawText(x0+2+keyW, y, max(4, colW-keyW-1), a.msg.T(b1.LabelKey), a.theme.Base)
-			if j := i + half; j < len(DefaultBindings) {
-				b2 := DefaultBindings[j]
-				x2 := x0 + 2 + colW + 1
-				a.canvas.DrawText(x2, y, keyW, b2.Display, a.theme.AccentBold)
-				a.canvas.DrawText(x2+keyW, y, max(4, boxW-4-colW-1-keyW), a.msg.T(b2.LabelKey), a.theme.Base)
+	cols, rows, limit := a.helpLayout()
+	a.helpOffset = clamp(a.helpOffset, 0, limit)
+	width := min(w, cols*44)
+	x0, y0 := (w-width)/2, max(0, (h-rows-4)/2)
+	a.canvas.DrawText(x0+1, y0, width-2, a.msg.T("help.title"), a.theme.AccentBold)
+	a.canvas.DrawHLine(x0, y0+1, width, '─', a.theme.Border)
+	colWidth := width / cols
+	keyWidth := min(13, colWidth/2)
+	for row := 0; row < rows; row++ {
+		for col := 0; col < cols; col++ {
+			i := (a.helpOffset+row)*cols + col
+			if i >= len(DefaultBindings) {
+				break
 			}
+			b := DefaultBindings[i]
+			x, y := x0+col*colWidth+1, y0+2+row
+			a.canvas.DrawText(x, y, keyWidth-1, b.Display, a.theme.AccentBold)
+			a.canvas.DrawText(x+keyWidth, y, colWidth-keyWidth-2, a.msg.T(b.LabelKey), a.theme.Base)
 		}
-		return
 	}
-	for i := 0; i < len(DefaultBindings) && i < maxRows; i++ {
-		b := DefaultBindings[i]
-		y := y0 + 2 + i
-		a.canvas.DrawText(x0+3, y, 16, b.Display, a.theme.AccentBold)
-		a.canvas.DrawText(x0+20, y, boxW-22, a.msg.T(b.LabelKey), a.theme.Base)
+	y := y0 + rows + 2
+	a.canvas.DrawHLine(x0, y, width, '─', a.theme.Border)
+	hint := a.msg.T("help.close")
+	if limit > 0 {
+		hint = fmt.Sprintf("%s  ↑↓  %d/%d", hint, a.helpOffset+rows, limit+rows)
 	}
+	a.canvas.DrawText(x0+1, y+1, width-2, hint, a.theme.Dim)
 }
 
 func listStart(cursor, total, height int) int {

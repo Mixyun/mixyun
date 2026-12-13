@@ -37,13 +37,15 @@ func (a cell) equal(b cell) bool {
 // Only cells that changed since the previous Flush are written to the screen,
 // and real terminals are wrapped in DEC mode 2026 synchronized output.
 type Canvas struct {
-	screen     tcell.Screen
-	syncOut    io.Writer
-	w, h       int
-	curr, prev []cell
-	forceFull  bool
-	cursorOn   bool
-	curX, curY int
+	screen         tcell.Screen
+	syncOut        io.Writer
+	w, h           int
+	curr, prev     []cell
+	forceFull      bool
+	cursorOn       bool
+	shownCursor    bool
+	shownX, shownY int
+	curX, curY     int
 }
 
 // NewCanvas creates a Canvas targeting screen. If syncOut is non-nil (e.g.
@@ -221,7 +223,9 @@ func (c *Canvas) Flush() int {
 	} else {
 		c.screen.HideCursor()
 	}
-	if changed > 0 || c.forceFull {
+	cursorChanged := c.cursorOn != c.shownCursor || (c.cursorOn && (c.curX != c.shownX || c.curY != c.shownY))
+	if changed > 0 || c.forceFull || cursorChanged {
+		c.shownCursor, c.shownX, c.shownY = c.cursorOn, c.curX, c.curY
 		if c.syncOut != nil {
 			_, _ = io.WriteString(c.syncOut, syncBegin)
 		}

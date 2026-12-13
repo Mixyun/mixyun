@@ -326,7 +326,7 @@ jobs:
   # for Linux, macOS and Windows (pure Go, no MyGo/GTK/WebView).
   tui:
     needs: check
-    name: TUI (mixyun-tui)
+    name: Terminal client (mixyun)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -337,7 +337,7 @@ jobs:
           go-version-file: go.mod
       - name: Go's modules
         run: bash .github/scripts/retry.sh 45 go mod download
-      - name: Build and archive mixyun-tui
+      - name: Build and archive the mixyun terminal client
         run: |
           set -euo pipefail
           v="${TAG#v}"
@@ -346,13 +346,21 @@ jobs:
             os="${target%/*}"
             arch="${target#*/}"
             stage="$(mktemp -d)"
-            bin="mixyun-tui"
-            [ "$os" = "windows" ] && bin="mixyun-tui.exe"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/$bin" ./cmd/mixyun-tui
-            if [ "$os" = "windows" ]; then
-              (cd "$stage" && zip -q "$GITHUB_WORKSPACE/tui-release/mixyun-tui-$v-$os-$arch.zip" "$bin")
+            name=mixyun
+            archive="$GITHUB_WORKSPACE/tui-release/$name-$v-$os-$arch"
+            bin="$name"
+            if [ "$os" = windows ]; then bin+=.exe; fi
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=$v" -o "$stage/$bin" ./cmd/mixyun-tui
+            # Keep the previous command for scripts upgrading from v0.9.1.
+            if [ "$os" = windows ]; then
+              cp "$stage/$bin" "$stage/mixyun-tui.exe"
+              (cd "$stage" && zip -q "$archive.zip" "$bin" mixyun-tui.exe)
             else
-              tar -C "$stage" -czf "tui-release/mixyun-tui-$v-$os-$arch.tar.gz" "$bin"
+              ln -s "$bin" "$stage/mixyun-tui"
+              tar -C "$stage" -czf "$archive.tar.gz" "$bin" mixyun-tui
+              if [ "$target" = linux/amd64 ]; then
+                test "$("$stage/mixyun-tui" -version)" = "$name $v"
+              fi
             fi
             rm -rf "$stage"
           done

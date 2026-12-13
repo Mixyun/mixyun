@@ -8,7 +8,7 @@
 
 <p align="center"><strong>网易云音乐、YouTube Music、Spotify、本地音乐和 Navidrome，放进同一个播放器。</strong></p>
 
-<p align="center">适用于 macOS、Windows、Linux 和 Android 的原生音乐播放器，另提供纯 Go 终端客户端 <code>mixyun-tui</code>：中文界面、无损无缝播放、逐字歌词与翻译、多端同步，以及悬浮、刘海和任务栏歌词。</p>
+<p align="center">适用于 macOS、Windows、Linux 和 Android 的原生音乐播放器，另提供纯 Go 终端客户端 <code>mixyun</code>：中文界面、无损无缝播放、逐字歌词与翻译、多端同步，以及悬浮、刘海和任务栏歌词。</p>
 
 <p align="center">
   <a href="https://github.com/Shizuku11451/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Shizuku11451/mixyun" alt="最新版本" /></a>
@@ -27,7 +27,7 @@
   <img src="docs/mixyun/now-playing.webp" alt="混云的正在播放页：播放 secret base，封面的颜色铺满窗口，右边日文歌词逐字亮起，每行下面是中文翻译，封面下标着 FLAC 24 位 44.1 kHz" />
 </p>
 
-> 混云源自 [MixMusic](https://github.com/fzn0x/mixmusic)，一个把 YouTube Music 和 Spotify 放在一起的播放器。混云在它的基础上加入网易云音乐、Navidrome、简体中文界面、更多面向中文用户的桌面与全屏歌词功能、GitHub 私有仓库多端同步、Android 手机端与终端客户端 `mixyun-tui`，现已独立开发，不再跟随 MixMusic。感谢 MixMusic 的作者和贡献者。
+> 混云源自 [MixMusic](https://github.com/fzn0x/mixmusic)，一个把 YouTube Music 和 Spotify 放在一起的播放器。混云在它的基础上加入网易云音乐、Navidrome、简体中文界面、更多面向中文用户的桌面与全屏歌词功能、GitHub 私有仓库多端同步、Android 手机端与终端客户端 `mixyun`，现已独立开发，不再跟随 MixMusic。感谢 MixMusic 的作者和贡献者。
 
 ## 功能
 
@@ -68,11 +68,12 @@
 - **系统与本地集成**：锁屏、通知栏、蓝牙与耳机线控播放，来电或拔出耳机自动暂停，切到后台自动保存当前页面和队列；授权后直接播放手机 `Music` 文件夹里的本地歌曲；通过系统分享面板分享链接、封面或歌词卡片。
 - **省流量与便捷登录**：支持移动数据自动降质（省流量模式）和默认仅 Wi-Fi 下载；网易云音乐支持直接唤起手机 App 授权登录，Spotify 在内置窗口完成授权；外观支持跟随系统或按每日时间段自动切换深浅色。
 
-### 终端客户端（`mixyun-tui`）
+### 终端客户端（`mixyun`）
 
 - **轻量纯终端运行**：基于同一套 Go 核心构建，不依赖 GPU、GTK 或 WebView，共享电脑版的音乐库、设置、系统钥匙串凭据和歌词来源。
 - **独立播放 / 自动联动**：电脑版未运行时可独立解码播放（Linux 支持 MPRIS 媒体控制）；电脑版正在运行时自动作为本地遥控器接入，无需额外配置。
-- **终端专属体验**：支持在终端内直接用半块字符渲染网易云音乐登录二维码，提供同步逐字歌词、队列管理、搜索、账户管理和全键盘操作（按 `?` 查看快捷键）。
+- **终端专属体验**：支持在终端内直接用半块字符渲染网易云音乐登录二维码，提供同步逐字歌词、队列管理、搜索、账户管理和全键盘操作。
+- **键盘操作**：按 `/` 编辑搜索词，`Enter` 提交，`Esc` 撤销输入。用 `Tab` 切换分类，`↑` / `↓` 选歌，`PgUp` / `PgDn` 翻页，`Home` / `End` 跳到首尾。按 `Enter` 播放或打开，`a` 加入队列，`?` 查看全部快捷键。
 
 ### 多端同步与备份
 
@@ -127,9 +128,11 @@
 | Fedora / openSUSE（x64 和 ARM64） | `.rpm` |
 | 任意 Linux（x64 和 ARM64） | `.AppImage`、`.flatpak`，或 `.tar.gz` 配合 `install.sh` |
 | Android 8 及以上（手机和平板） | `mixyun-版本号-android.apk`（全架构通用）；或对应芯片、更小的 APK：`-arm64-v8a.apk`（2017 年以来几乎所有手机）、`-armeabi-v7a.apk`（较旧和低价手机）、`-x86_64.apk`（Chromebook / 模拟器） |
-| 终端客户端（Linux / macOS / Windows，x64 和 ARM64） | `mixyun-tui-版本号-系统-架构.tar.gz`（Windows 为 `.zip`） |
+| 终端客户端（Linux / macOS / Windows，x64 和 ARM64） | `mixyun-版本号-系统-架构.tar.gz`（Windows 为 `.zip`） |
 
 > 桌面端安装包文件名暂时沿用 `mixmusic-` 开头，装好后应用名就是混云（Mixyun）。
+
+**终端客户端**：解压后运行 `./mixyun`（Windows 用 `.\mixyun.exe`）。从 v0.9.1 升级时，旧脚本仍可用 `mixyun-tui`，请将包中的两个入口一起放入 `PATH` 所在目录。Linux 上使用 `playerctl -p mixyun` 控制播放。
 
 **macOS 首次打开**：应用还没有经过 Apple 公证，第一次需要在 系统设置 › 隐私与安全性 里点"仍要打开"，或者在终端运行：
 
@@ -169,14 +172,14 @@ bun run build   # 构建安装包，输出到 build/
 
 Linux 运行还需要 GTK 3、PulseAudio（或 PipeWire / ALSA）、WebKitGTK 4.1 等运行库，详见[英文 README](README.en.md#linux)。
 
-### 终端客户端（`mixyun-tui`）
+### 终端客户端（`mixyun`）
 
 仅需 Go 1.27.3 或更高版本，无需 Bun 或图形库：
 
 ```sh
 go run ./cmd/mixyun-tui
 # 或编译二进制：
-go build -o mixyun-tui ./cmd/mixyun-tui
+go build -o mixyun ./cmd/mixyun-tui
 ```
 
 ### Android

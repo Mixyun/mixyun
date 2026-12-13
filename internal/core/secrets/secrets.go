@@ -110,7 +110,7 @@ func (s *Store) Load() ([]byte, error) {
 		case rerr == nil:
 			if s.seal != nil || notFound {
 				if serr := s.save(data); serr != nil {
-					log.Printf("mixyun-tui: moving %s: %v", filepath.Base(s.plain), serr)
+					log.Printf("mixyun: moving %s: %v", filepath.Base(s.plain), serr)
 				}
 			}
 			return data, nil

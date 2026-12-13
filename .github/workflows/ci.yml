@@ -132,11 +132,15 @@ jobs:
           name: timings-${{ runner.os }}
           path: ${{ runner.temp }}/mixyun-tests/*.jsonl
           retention-days: 8
-      - name: Build mixyun-tui
+      - name: Check the mixyun terminal command
         if: env.CHECKS == 'full'
         shell: bash
         run: |
-          go build -o "${RUNNER_TEMP}/mixyun-tui" ./cmd/mixyun-tui
+          bin="$RUNNER_TEMP/mixyun"
+          if [[ "$RUNNER_OS" == Windows ]]; then bin+=.exe; fi
+          go build -o "$bin" ./cmd/mixyun-tui
+          test "$("$bin" -version)" = "mixyun $(jq -r .version package.json)"
+          "$bin" -help 2>&1 | grep -F 'Usage of mixyun:'
           go test ./cmd/mixyun-tui -run TestNoMyGoOrGUIDeps -count=1
       # The tests of the packages that read what changed: the website's
       # tools for site/ and the docs, internal/colorfile for docs/themes.md,

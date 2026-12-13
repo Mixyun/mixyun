@@ -483,7 +483,8 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 		t.Fatalf("seek right = %v, want 15s", fb.lastSeek)
 	}
 
-	// Switch to Queue view ('2'), reorder second track up, remove, etc.
+	// Only upcoming entries may be moved or removed, as in player.MoveEntry.
+	fb.snap.Queue = append(fb.snap.Queue, QueueItem{UID: "q3", Track: fb.history[1]})
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, '2', tcell.ModNone))
 	app.RenderNow()
 	if qtxt := screenText(sim); !strings.Contains(qtxt, "Midnight City") {
@@ -492,8 +493,13 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModNone))
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, 'K', tcell.ModNone))
 	app.RenderNow()
-	if fb.Snapshot().Queue[0].UID != "q2" {
-		t.Fatalf("expected q2 moved to index 0, got %+v", fb.Snapshot().Queue)
+	if app.queueCursor != 1 || fb.Snapshot().Queue[0].UID != "q1" {
+		t.Fatal("reordering into the current track changed the selection or queue")
+	}
+	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, 'J', tcell.ModNone))
+	app.RenderNow()
+	if fb.Snapshot().Queue[2].UID != "q2" {
+		t.Fatalf("expected q2 moved to index 2, got %+v", fb.Snapshot().Queue)
 	}
 
 	// Switch to Search ('/'), type query, press Enter, check results & enqueue ('a').
@@ -599,5 +605,104 @@ func TestZeroWakeupsWhenPausedAndExactLyricTimers(t *testing.T) {
 	}
 	if fb.flushed != 1 {
 		t.Fatalf("expected Flush called once on quit, got %d", fb.flushed)
+	}
+}
+
+func TestNarrowSearchEditorAndHelp(t *testing.T) {
+	sim := newSimScreen(t, 32, 12)
+	app := New(Options{Screen: sim, Backend: newFakeBackend(time.Now()), Locale: "zh-Hans"})
+	key := func(k tcell.Key, r rune) {
+		app.HandleEvent(t.Context(), tcell.NewEventKey(k, r, 0))
+		app.RenderNow()
+	}
+	app.searchQuery = "晴天"
+	app.searchInput = []rune(app.searchQuery)
+	key(tcell.KeyRune, '/')
+	x, _, _ := sim.GetCursor()
+	key(tcell.KeyLeft, 0)
+	if cx, _, visible := sim.GetCursor(); !visible || cx != x-2 {
+		t.Fatalf("cursor moved from %d to %d, visible=%t", x, cx, visible)
+	}
+	key(tcell.KeyRune, 'q')
+	key(tcell.KeyDelete, 0)
+	if app.quit || string(app.searchInput) != "晴q" {
+		t.Fatal("key interpreted as a shortcut or wrong character deleted")
+	}
+	key(tcell.KeyCtrlU, 0)
+	for _, r := range "这是很长很长的一首歌的名字123" {
+		key(tcell.KeyRune, r)
+	}
+	if text := screenText(sim); !strings.Contains(text, "名字123") || !strings.Contains(text, "4 搜索") || !strings.Contains(text, "Esc 取消") {
+		t.Fatal(text)
+	}
+	key(tcell.KeyEscape, 0)
+	if string(app.searchInput) != "晴天" {
+		t.Fatal("canceled query replaced the active query")
+	}
+	key(tcell.KeyRune, '?')
+	key(tcell.KeyEnd, 0)
+	if text := screenText(sim); !strings.Contains(text, "q / Ctrl+C") || !strings.Contains(text, "Esc 关闭") {
+		t.Fatal(text)
+	}
+	key(tcell.KeyHome, 0)
+	if text := screenText(sim); !strings.Contains(text, "Space") {
+		t.Fatal(text)
+	}
+}
+
+func TestSearchSelectionSurvivesResizeAndDrill(t *testing.T) {
+	sim := newSimScreen(t, 44, 14)
+	fb := newFakeBackend(time.Now())
+	app := New(Options{Screen: sim, Backend: fb})
+	app.view = ViewSearch
+	app.searchQuery = "test"
+	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		app.searchRes.Local.Tracks = append(app.searchRes.Local.Tracks, media.Track{ID: id, Title: id})
+		app.searchRes.Local.Albums = append(app.searchRes.Local.Albums, media.Album{ID: id, Title: id})
+	}
+	key := func(k tcell.Key) { app.HandleEvent(t.Context(), tcell.NewEventKey(k, 0, 0)) }
+	key(tcell.KeyPgDn)
+	sim.SetSize(80, 24)
+	app.RenderNow()
+	key(tcell.KeyEnter)
+	if got := fb.Snapshot().Track.ID; got != "e" {
+		t.Fatalf("played %s after resize, want e", got)
+	}
+	key(tcell.KeyTab)
+	key(tcell.KeyEnd)
+	key(tcell.KeyEnter)
+	(<-app.asyncCh).fn(app)
+	if app.searchDrill == nil || app.searchDrill.title != "g" {
+		t.Fatal("wrong album")
+	}
+	key(tcell.KeyEscape)
+	if app.searchCursor != 6 || app.searchDrill != nil {
+		t.Fatal("lost parent selection")
+	}
+	key(tcell.KeyEnter)
+	key(tcell.KeyTab)
+	(<-app.asyncCh).fn(app)
+	if app.searchDrill != nil || app.searchTab != SearchArtists {
+		t.Fatal("late album replaced artists")
+	}
+}
+
+func TestNewSearchDiscardsOldActionsAndSameQueryReplies(t *testing.T) {
+	fb := newFakeBackend(time.Now())
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb})
+	app.view = ViewSearch
+	app.searchRes = fb.searchRes
+	app.startSearch(t.Context(), "jay")
+	first := <-app.asyncCh
+	app.startSearch(t.Context(), "jay")
+	first.fn(app)
+	app.HandleEvent(t.Context(), tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	app.HandleEvent(t.Context(), tcell.NewEventKey(tcell.KeyRune, 'a', 0))
+	if !app.searchLoading || len(fb.enqueued) > 0 || fb.Snapshot().Playing {
+		t.Fatal("acted on a stale result")
+	}
+	(<-app.asyncCh).fn(app)
+	if app.searchLoading || app.searchTotalCount() != 2 {
+		t.Fatal("missing current results")
 	}
 }
