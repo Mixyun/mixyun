@@ -49,13 +49,13 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 	if err != nil {
 		return nil, fmt.Errorf("loading local remote identity: %w", err)
 	}
-	host, _ := os.Hostname()
-	if host == "" {
-		host = "mixyun-tui"
+	name := "Mixyun"
+	if host, _ := os.Hostname(); host != "" {
+		name = host + " (Mixyun)"
 	}
 	dialer := remote.Dialer{
 		Identity: id,
-		Name:     host + " (TUI)",
+		Name:     name,
 	}
 	dialCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

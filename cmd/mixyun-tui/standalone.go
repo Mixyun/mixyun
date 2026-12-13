@@ -46,7 +46,7 @@ type navidromeLogin struct {
 }
 
 // StandaloneBackend runs Mixyun's own core (player, audio engine, services,
-// library, lyrics) directly inside mixyun-tui with lazy initialization so the
+// library, lyrics) directly inside the terminal client with lazy initialization so the
 // first frame renders before any network or keyring call.
 type StandaloneBackend struct {
 	dirs   paths.Dirs
@@ -732,7 +732,7 @@ func (b *StandaloneBackend) getLocalFiles() *localfiles.Index {
 			audio.Probe,
 		)
 		if err != nil {
-			log.Printf("mixyun-tui: opening local files index: %v", err)
+			log.Printf("mixyun: opening local files index: %v", err)
 			return
 		}
 		b.localFiles = idx
@@ -1161,5 +1161,5 @@ func (d tuiConnectDevice) State(ctx context.Context) (*player.DeviceState, error
 }
 
 func tuiUserAgent() string {
-	return "Mixyun-TUI/" + version + " (https://github.com/Shizuku11451/mixyun)"
+	return "Mixyun/" + version + " (https://github.com/Shizuku11451/mixyun)"
 }

@@ -81,7 +81,7 @@ func main() {
 		if errors.Is(err, datalock.ErrLocked) {
 			msg := "Mixyun's data folder is already in use by another process."
 			if holder.Kind == datalock.KindTUI {
-				msg = fmt.Sprintf("mixyun-tui (PID %d) is currently playing from this data folder.\nQuit mixyun-tui before opening Mixyun.", holder.PID)
+				msg = fmt.Sprintf("The Mixyun terminal client (PID %d) is using this data folder.\nQuit the terminal client before opening the desktop app.", holder.PID)
 			}
 			fmt.Fprintln(os.Stderr, msg)
 			mygo.App.WhenReady(func() {

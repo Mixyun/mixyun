@@ -20,7 +20,7 @@ const (
 	objectPath    = dbus.ObjectPath("/org/mpris/MediaPlayer2")
 	ifaceRoot     = "org.mpris.MediaPlayer2"
 	ifacePlayer   = "org.mpris.MediaPlayer2.Player"
-	baseBusName   = "org.mpris.MediaPlayer2.mixyun_tui"
+	baseBusName   = "org.mpris.MediaPlayer2.mixyun"
 	trackIDPrefix = "/org/mpris/MediaPlayer2/mixyun/track/"
 )
 
@@ -123,8 +123,8 @@ func Start(h Handlers) (*Server, error) {
 			"CanQuit":             {Value: true, Writable: false, Emit: prop.EmitTrue},
 			"CanRaise":            {Value: false, Writable: false, Emit: prop.EmitTrue},
 			"HasTrackList":        {Value: false, Writable: false, Emit: prop.EmitTrue},
-			"Identity":            {Value: "Mixyun TUI", Writable: false, Emit: prop.EmitTrue},
-			"DesktopEntry":        {Value: "mixyun-tui", Writable: false, Emit: prop.EmitTrue},
+			"Identity":            {Value: "Mixyun", Writable: false, Emit: prop.EmitTrue},
+			"DesktopEntry":        {Value: "mixyun", Writable: false, Emit: prop.EmitTrue},
 			"SupportedUriSchemes": {Value: []string{}, Writable: false, Emit: prop.EmitTrue},
 			"SupportedMimeTypes":  {Value: []string{}, Writable: false, Emit: prop.EmitTrue},
 		},
