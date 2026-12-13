@@ -36,6 +36,7 @@ all() {
 
 [ "${GITHUB_EVENT_NAME:-}" = pull_request ] || all "a ${GITHUB_EVENT_NAME:-run} that isn't a pull request's"
 [ -n "${PR:-}" ] || all "no pull request number"
+[[ ${PREVIEW:-false} != true ]] || all "preview requested"
 
 # The files changed, by their new name and, renamed, their old one.
 files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \

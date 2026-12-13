@@ -13,7 +13,7 @@ name: Rerun
 
 on:
   workflow_run:
-    workflows: [Linux app, Site pages, Pages, Cloudflare]
+    workflows: [Linux tools, Site pages, Pages, Cloudflare]
     types: [completed]
 
 permissions:

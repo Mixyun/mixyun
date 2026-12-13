@@ -119,13 +119,36 @@ same lines, as below, or waits for the other to merge.
   Split a file when two features that have nothing to do with each other
   keep editing it.
 
-## When CI fails
+## CI and previews
 
 App-only pull requests (`cmd/mixyun/*.go`, `internal/app/*.go`, and
-catalogs) run the three desktop Go checks, audio and Android. Documentation
+catalogs) run the three desktop Go checks, audio, both Linux desktop
+checks and Android (ARM64 plus the emulator debug build). Documentation
 changes also select the website checks. Packaging, CI, unclassified paths,
 merge queues and pushes to main run the full matrix. A newer push cancels
 the previous CI run for that pull request.
+
+- Add `preview` before pushing the next PR commit, or dispatch CI on the
+  branch manually. Both select full packaging. Open **CI summary** for the
+  artifact links. These builds are for testing, not signed releases.
+- Go runs non-UI packages alongside two isolated UI processes on each
+  runner. The next run uses cached test durations to balance the groups.
+  Missing UI results fail the job. Inspect `timings-*` for per-test data.
+- `visual-comparison` contains the base, merge result and pixel diffs for
+  light and dark layouts at three widths plus recap and stats examples.
+  These are rendered fixtures, not device screenshots. Pixel changes are
+  for review; missing views and failed assertions are errors.
+- Site pages distributes the complete Playwright suite over three shards
+  using the same built site. Linux desktop checks use the Nix build and
+  the very same amd64 archive that Flatpak consumes.
+- The Monday CI health report updates issue #124. For a read-only report
+  run `GITHUB_REPOSITORY=owner/repo python3 .github/scripts/health.py`.
+- `bash .github/scripts/merge-reviewed.sh NUMBER` is an opt-in local gate
+  for approved, same-repository docs, translation or stylesheet PRs on a
+  protected main branch. It refuses other paths, pending checks and changed
+  heads. No unattended merge or branch deletion is enabled by this PR.
+
+## When CI fails
 
 CI tries again what fails for a reason that isn't the change's, so that
 a red check means something is wrong:
@@ -149,7 +172,7 @@ a red check means something is wrong:
   the image, installing only the Node extension. Keep the versions in
   `.github/scripts/flatpak-build.sh` in sync with the manifest and image.
 - **Whole runs.** CI itself does not automatically rerun failed jobs.
-  A run of Linux app, Site pages, Pages or Cloudflare
+  A run of Linux tools, Site pages, Pages or Cloudflare
   that fails retries its failed jobs once after a minute (`rerun.yml`).
 
 Check the first error before rerunning a job. An unavailable device does

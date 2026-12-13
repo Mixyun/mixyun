@@ -1,33 +1,13 @@
-name: Linux app
-
-# MixMusic started as Linux users start it, and checked from outside as a
-# desktop sees it (#146): the build from flake.nix, and the release's
-# linux/amd64 archive on plain Ubuntu, each on a virtual X display and a
-# session bus of its own. .github/scripts/linux-app.py checks that it
-# shows its window, registers its tray icon, answers the media keys and
-# MPRIS, follows settings.json and colour files as they change, and zooms
-# with Ctrl and the keypad's +. Its frames, logs and D-Bus answers are the
-# jobs' artifacts. It isn't a required check: it reads the network, and
-# the runner's display and sound server.
-
+name: Linux tools
 on:
   workflow_dispatch:
   push:
     branches: [main]
   pull_request:
     paths:
-      - "**.go"
+      - internal/tools/**
       - go.mod
       - go.sum
-      - flake.nix
-      - flake.lock
-      - nix/**
-      - package.json
-      - bun.lock
-      - mygo.config.ts
-      - resources/**
-      - brand/**
-      - .github/scripts/**
       - .github/workflows/linux-app.yml
 
 permissions:
@@ -41,125 +21,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # `nix build`, as PR #133 has Linux users build MixMusic from source,
-  # started on Ubuntu, outside NixOS, with Nix's libraries.
-  #
-  # A Nix build finds no OpenGL driver outside NixOS: its libglvnd looks in
-  # /run/opengl-driver, which only NixOS has. MixMusic needs none here:
-  # MyGo draws the windows on the CPU when the machine has no GPU device,
-  # as runners have none, and MixMusic opens no WebKitGTK page until the
-  # user signs in or watches a music video.
-  nix:
-    name: The Nix build
-    runs-on: ubuntu-latest
-    # A run takes about 4 minutes, more when apt's mirror is slow or a
-    # download tries again; one that hangs gives up long before GitHub's 6
-    # hours.
-    timeout-minutes: 200
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/install-nix
-        with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: MixMusic, from source
-        run: bash .github/scripts/nix-retry.sh nix build --print-build-logs
-      # FFmpeg grabs the display's frames and makes the tone the checks
-      # play. It comes from Nix's binary cache, in nixpkgs' full build, the
-      # one with x11grab: from Ubuntu's archive its libraries were 74 MB,
-      # which the runner's mirror once took more than 10 minutes for.
-      - name: FFmpeg
-        # nix-retry.sh tries again for up to 45 minutes.
-        timeout-minutes: 50
-        run: |
-          bash .github/scripts/nix-retry.sh nix build --no-link --inputs-from . 'nixpkgs#ffmpeg-full^bin'
-          ffmpeg="$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#ffmpeg-full^bin')"
-          echo "$ffmpeg/bin" >> "$GITHUB_PATH"
-          "$ffmpeg/bin/ffmpeg" -hide_banner -version | head -n 1
-      # The tools alone, without what apt recommends with them. xauth (for
-      # xvfb-run), the X fonts and PulseAudio's pactl, parec and pacat came
-      # as recommendations, so they are named. apt-install.sh goes on from
-      # Ubuntu's own archive when the runner's mirror is slow.
-      - name: A display, a sound server, and the checks' tools
-        timeout-minutes: 15
-        run: |
-          bash .github/scripts/apt-install.sh --no-install-recommends \
-            xvfb xauth xfonts-base xdotool x11-utils dbus pulseaudio pulseaudio-utils python3-gi gir1.2-glib-2.0
-          # Ubuntu's archive out of reach: apt-install.sh said so, and the
-          # steps after this one skip, as APT_SKIPPED says.
-          [ -f "$RUNNER_TEMP/apt-skipped" ] && exit 0
-          pulseaudio --start --exit-idle-time=-1
-      - name: Start it, and check it
-        if: env.APT_SKIPPED != '1'
-        run: |
-          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
-            /usr/bin/python3 .github/scripts/linux-app.py --libs nix result/bin/mixmusic linux-app
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && env.APT_SKIPPED != '1' }}
-        with:
-          name: linux-app-nix
-          path: linux-app/
-          if-no-files-found: error
-
-  # The linux/amd64 archive, built as release.yml builds it, started on
-  # Ubuntu with the libraries the docs have users install: it asks for the
-  # system's loader, not Nix's (#166).
-  release:
-    name: The release build on Ubuntu
-    runs-on: ubuntu-latest
-    # A run takes about 7 minutes, more when apt's mirror is slow or a
-    # download tries again.
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/install-nix
-        with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      # The shell's tools, fetched once, again if a download breaks off.
-      - name: The Nix shell
-        run: bash .github/scripts/nix-retry.sh nix develop --command true
-      # Bun's and Go's packages, again if a download breaks off.
-      - run: nix develop --command bash .github/scripts/retry.sh 45 bun install --frozen-lockfile
-      - run: nix develop --command bash .github/scripts/retry.sh 45 go mod download
-      - run: nix develop --command bash .github/scripts/build.sh linux/amd64
-      - name: Unpack the archive
-        run: |
-          mkdir app
-          tar -xzf build/linux-amd64/mixmusic-*-linux-amd64.tar.gz -C app
-          find app -type f | head -n 20
-      # FFmpeg as the Nix build's job gets it.
-      - name: FFmpeg
-        timeout-minutes: 50
-        run: |
-          bash .github/scripts/nix-retry.sh nix build --no-link --inputs-from . 'nixpkgs#ffmpeg-full^bin'
-          ffmpeg="$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#ffmpeg-full^bin')"
-          echo "$ffmpeg/bin" >> "$GITHUB_PATH"
-          "$ffmpeg/bin/ffmpeg" -hide_banner -version | head -n 1
-      # docs/getting-started.md's line for Debian and Ubuntu.
-      # The libraries as the docs' line installs them, with what apt
-      # recommends; the checks' tools as the Nix build's job installs them.
-      - name: The libraries the docs name, a display, a sound server, and the checks' tools
-        timeout-minutes: 25
-        run: |
-          bash .github/scripts/apt-install.sh libgtk-3-0 libpulse0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libsecret-1-0
-          bash .github/scripts/apt-install.sh --no-install-recommends \
-            xvfb xauth xfonts-base xdotool x11-utils dbus pulseaudio pulseaudio-utils python3-gi gir1.2-glib-2.0
-          # Ubuntu's archive out of reach: apt-install.sh said so, and the
-          # steps after this one skip, as APT_SKIPPED says.
-          [ -f "$RUNNER_TEMP/apt-skipped" ] && exit 0
-          pulseaudio --start --exit-idle-time=-1
-      - name: Start it, and check it
-        if: env.APT_SKIPPED != '1'
-        run: |
-          app="$(find app -type f -name mixmusic -perm -u+x | head -n 1)"
-          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
-            /usr/bin/python3 .github/scripts/linux-app.py --libs system "$app" linux-app
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && env.APT_SKIPPED != '1' }}
-        with:
-          name: linux-app-release
-          path: linux-app/
-          if-no-files-found: error
-
   # The yt-dlp MixMusic installs on Linux, and how long it takes to start
   # (#245). yt-dlp_linux, the single file, unpacks Python into a new folder
   # at each start, as yt-dlp_macos did in 8 s, which made macOS install the

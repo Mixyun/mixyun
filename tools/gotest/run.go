@@ -18,6 +18,7 @@ type event struct {
 	Test        string
 	Output      string
 	FailedBuild string // set on a package's fail when it didn't build
+	Elapsed     float64
 }
 
 // result is what a run of go test came to in one package.
@@ -240,6 +241,15 @@ func (s *session) run(verbose bool, args []string) ([]*result, error) {
 // goTest runs go with args, its errors going to gotest's, and hands each
 // line it prints to line.
 func goTest(args []string, line func([]byte)) error {
+	var timings *os.File
+	if path := os.Getenv("MIXYUN_TEST_TIMINGS"); path != "" {
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		timings = file
+	}
 	cmd := exec.Command("go", args...)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()
@@ -253,6 +263,14 @@ func goTest(args []string, line func([]byte)) error {
 	for {
 		b, err := r.ReadBytes('\n')
 		if len(b) > 0 {
+			if timings != nil {
+				var record event
+				if json.Unmarshal(b, &record) == nil && (record.Action == "pass" || record.Action == "fail" || record.Action == "skip") && !strings.Contains(record.Test, "/") {
+					if err := json.NewEncoder(timings).Encode(record); err != nil {
+						return err
+					}
+				}
+			}
 			line(b)
 		}
 		if err != nil {

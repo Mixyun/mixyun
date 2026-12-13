@@ -46,6 +46,7 @@ import sys
 import threading
 import time
 import urllib.request
+import wave
 import zlib
 
 import gi
@@ -312,7 +313,7 @@ def monitor():
     return sink + ".monitor" if sink else ""
 
 
-def listen(source, seconds=1.5):
+def listen(source, seconds=1.5, recording=None):
     """Records the sound server's output for seconds, and returns its level
     in dBFS and its frequency, from its rising zero crossings."""
     p = subprocess.Popen(["parec", "-d", source, "--raw", "--format=s16le", "--rate=48000", "--channels=1",
@@ -332,8 +333,12 @@ def listen(source, seconds=1.5):
     p.wait()
     t.join(5)
     samples = array.array("h", bytes(data[:len(data) // 2 * 2]))[48000 * 3 // 10:]  # past parec's start
-    if not samples:
-        return -math.inf, 0.0
+    if len(samples) < 48000 * seconds * 0.8:
+        raise RuntimeError(f"Incomplete monitor capture: {len(samples)} samples at 48000 Hz")
+    if recording:
+        with wave.open(recording, "wb") as clip:
+            clip.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
+            clip.writeframes(samples.tobytes())
     rms = math.sqrt(sum(s * s for s in samples) / len(samples)) / 32768
     rising = sum(1 for a, b in zip(samples, samples[1:]) if a < 0 <= b)
     return (20 * math.log10(rms) if rms > 0 else -math.inf), rising / (len(samples) / 48000)
@@ -747,14 +752,16 @@ class Session:
                   "not in now-playing" if kept is None else
                   f"{len(kept)} bytes, {'the' if kept == self.cover else 'not the'} cover's, "
                   f"{'as' if in_store else 'not as'} the store keeps it"))
-        level, hz = listen(self.source) if self.source else (-math.inf, 0)
-        c.add("The track sounds from the sound server", level > -60 and abs(hz - TONE_HZ) < 15,
-              f"{level:.1f} dBFS at {hz:.0f} Hz" if self.source else "no sound server")
+        until(lambda: (get(MPRIS, MPRIS_PATH, PLAYER, "Position") or 0) >= 500_000, 5)
         p1 = get(MPRIS, MPRIS_PATH, PLAYER, "Position")
         time.sleep(1)
         p2 = get(MPRIS, MPRIS_PATH, PLAYER, "Position")
         c.add("MPRIS's position moves on as it plays", p1 is not None and p2 is not None and p2 > p1,
               f"{(p1 or 0) / 1e6:.2f} s, then {(p2 or 0) / 1e6:.2f} s")
+        recording = os.path.join(self.out, "check-tone.wav") if os.environ.get("GITHUB_ACTIONS") == "true" else None
+        level, hz = listen(self.source, recording=recording) if self.source else (-math.inf, 0)
+        c.add("The track sounds from the sound server", level > -60 and abs(hz - TONE_HZ) < 15,
+              f"{level:.1f} dBFS at {hz:.0f} Hz" if self.source else "no sound server")
         self.grab("08-playing")
 
     def controls(self):

@@ -1,0 +1,64 @@
+name: Build desktop
+on:
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        required: true
+      archive:
+        type: string
+        required: true
+      preview:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The tools of flake.nix's shell, at the versions of flake.lock.
+      - uses: ./.github/actions/install-nix
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      # The shell's tools, fetched once, again if a download breaks off.
+      - name: The Nix shell
+        run: bash .github/scripts/nix-retry.sh nix develop --command true
+      # Bun's and Go's packages, again if a download breaks off.
+      - run: nix develop --command bash .github/scripts/retry.sh 45 bun install --frozen-lockfile
+      - run: nix develop --command bash .github/scripts/retry.sh 45 go mod download
+      - run: nix develop --command bash .github/scripts/build.sh "${{ inputs.platform }}"
+      # Nix's own loader would keep it from starting outside NixOS (#166).
+      - name: The Linux build asks for the system's loader
+        if: startsWith(inputs.platform, 'linux/')
+        run: nix develop --command go run ./tools/elfloader build/linux-*
+      # release.yml finds the installer by this name.
+      - name: The installer has the name the release looks for
+        if: startsWith(inputs.platform, 'windows/')
+        run: ls build/windows-*/*-setup-*.exe
+      # The release makes these from the builds too: try it on every change.
+      - name: Package the portable zip, the RPM and the AppImage
+        if: ${{ !startsWith(inputs.platform, 'darwin/') }}
+        run: |
+          nix develop --command bash .github/scripts/package.sh "$(jq -r .version package.json)" packages
+          ls -l packages
+      - name: Upload Linux archive
+        if: startsWith(inputs.platform, 'linux/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.archive }}
+          path: build/${{ inputs.archive }}/mixmusic-*-${{ inputs.archive }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload preview installer
+        if: inputs.preview && !startsWith(inputs.platform, 'linux/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.archive }}
+          path: |
+            build/${{ inputs.archive }}/*-setup-*.exe
+            build/${{ inputs.archive }}/*.dmg
+            build/${{ inputs.archive }}/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
