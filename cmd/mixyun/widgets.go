@@ -584,7 +584,7 @@ func (s *shell) nearRows(c *ui.Context, key string, e ui.Element, n int, row flo
 	previous, known := s.listTops[key]
 	top := s.followMoves(c, key, e)
 	margin := h
-	if known && e.Bounds().H > 0 {
+	if known && float32(n)*row > h && e.Bounds().H > 0 {
 		travel := float32(math.Abs(float64(top - previous)))
 		margin = min(h, max(3*row, 2*travel))
 	}
