@@ -5306,8 +5306,11 @@
   "roamByEra": "By era",
   "roamByGenre": "By genre",
   "roamByLanguage": "By language",
+  "roamClear": "Clear records",
   "roamForYou": "For you",
+  "roamLearn": "Record NetEase listening and skips on this device until exit",
   "roamLiked": "Your likes",
+  "roamLocal": "Recent plays recorded (up to 100)",
   "roamNothing": "NetEase Cloud Music has no songs to roam in {tag} right now.",
   "@roamNothing": {
     "placeholders": {

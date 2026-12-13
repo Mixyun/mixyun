@@ -8,8 +8,27 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/netease"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/locales"
 )
+
+func TestRoamLearningControls(t *testing.T) {
+	for _, width := range []int{360, 1280} {
+		shell := newTestShell(t)
+		window := testerOf(t, shell, width, 900)
+		show(shell, window, "/roam")
+		if window.HasText(locales.RoamClear()) || shell.p.State().Learning {
+			t.Fatalf("%d: learning enabled before opt-in", width)
+		}
+		click(t, shell, window, locales.RoamLearn())
+		shell.settle(t, func(state player.State) bool { return state.Learning })
+		window.Frame()
+		click(t, shell, window, locales.RoamClear())
+		click(t, shell, window, locales.RoamLearn())
+		shell.settle(t, func(state player.State) bool { return !state.Learning && state.LearnedPlays == 0 })
+	}
+}
 
 // TestRoamPage shows the Roam page of the rail: a tile for each tag, by
 // era, language and genre, and one for what the user liked once they

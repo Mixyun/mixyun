@@ -42,6 +42,7 @@ func (p *Player) setOutput(o Output) {
 	if o.Stream == p.out.Stream {
 		return
 	}
+	p.listening.resetInterval()
 	if p.out.Stream == nil {
 		p.home = homeVolume{volume: p.s.Volume, muted: p.s.Muted}
 		p.engine = p.stream

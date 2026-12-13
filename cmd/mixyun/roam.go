@@ -17,6 +17,22 @@ import (
 func (s *shell) roamPage(c *ui.Context) {
 	s.pageScroll(c, func() {
 		s.pageHeader(c, locales.RoamTitle(), nil, nil)
+		ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 16).Children(func() {
+			learning := s.st.Learning
+			label := locales.RoamLearn()
+			if s.switchOf(c.Key("roam-learn"), &learning).Label(label).Changed() {
+				s.p.SetLearning(learning)
+			}
+			ui.Text(c, label).Grow(1).MinWidth(0).TextColor(s.lk.text)
+		})
+		if s.st.Learning || s.st.LearnedPlays > 0 {
+			ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 16).Children(func() {
+				ui.Text(c, locales.RoamLocal()+" · "+count(s.st.LearnedPlays)).Grow(1).MinWidth(0).TextColor(s.lk.muted)
+				if s.button(c, "roam-clear", locales.RoamClear(), false).Clicked() {
+					s.p.ClearLearning()
+				}
+			})
+		}
 		s.roamTags(c)
 	})
 }
