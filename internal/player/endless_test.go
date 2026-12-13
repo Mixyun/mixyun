@@ -4,9 +4,40 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 )
+
+func TestLateEndlessBatchAfterQueueReplacement(t *testing.T) {
+	harness := newHarness(t, Saved{})
+	release := make(chan struct{})
+	harness.p.PlayEndless(tracks("first"), func(ctx context.Context) ([]media.Track, error) {
+		select {
+		case <-release:
+			return tracks("late"), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	})
+	harness.wait("initial roam", playing("first"))
+	finished := make(chan bool, 1)
+	harness.on(func(player *Player) {
+		seed, _ := player.radioSeed()
+		player.extendWithRadio(seed, func(added bool, err error) { finished <- added })
+	})
+	harness.p.PlayTracks(tracks("chosen"), 0)
+	harness.wait("manual selection", playing("chosen"))
+	close(release)
+	select {
+	case added := <-finished:
+		if got := queueIDs(harness.p.State()); added || !slices.Equal(got, []string{"chosen"}) {
+			t.Fatalf("late batch added=%v, queue=%v", added, got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the delayed request did not finish")
+	}
+}
 
 // TestPlayEndless has an endless queue go on with more of its own where
 // it runs out, again and again, in the radio's place; a queue played

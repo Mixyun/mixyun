@@ -386,7 +386,12 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 	if endless {
 		find = p.more
 	}
+	token := p.loadToken
 	await(p, find, func(found []media.Track, err error) {
+		if token != p.loadToken {
+			then(false, context.Canceled)
+			return
+		}
 		if err != nil {
 			then(false, err)
 			return
