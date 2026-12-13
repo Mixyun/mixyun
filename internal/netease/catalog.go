@@ -370,6 +370,10 @@ func (c *Client) SearchSongs(ctx context.Context, query string) ([]media.Track, 
 
 // songs reads the songs of ids, 500 at a time as the weapi takes them.
 func (c *Client) songs(ctx context.Context, ids []int64) ([]media.Track, error) {
+	return c.songDetails(ctx, ids, false)
+}
+
+func (c *Client) songDetails(ctx context.Context, ids []int64, roam bool) ([]media.Track, error) {
 	out := []media.Track{}
 	for start := 0; start < len(ids); start += 500 {
 		batch := ids[start:min(start+500, len(ids))]
@@ -379,10 +383,23 @@ func (c *Client) songs(ctx context.Context, ids []int64) ([]media.Track, error) 
 		}
 		c2, _ := json.Marshal(list)
 		var r struct {
-			Songs []song `json:"songs"`
+			Songs      []song `json:"songs"`
+			Privileges []struct {
+				ID          int64 `json:"id"`
+				PlayBitrate *int  `json:"pl"`
+			} `json:"privileges"`
 		}
 		if err := c.call(ctx, "/v3/song/detail", map[string]any{"c": string(c2)}, &r); err != nil {
 			return nil, err
+		}
+		if roam {
+			unavailable := make(map[int64]bool)
+			for _, privilege := range r.Privileges {
+				if privilege.PlayBitrate != nil && *privilege.PlayBitrate == 0 {
+					unavailable[privilege.ID] = true
+				}
+			}
+			r.Songs = slices.DeleteFunc(r.Songs, func(item song) bool { return unavailable[item.ID] })
 		}
 		out = append(out, toTracks(r.Songs)...)
 	}
@@ -673,7 +690,8 @@ func (c *Client) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 		}
 	}
 	rand.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
-	return c.songs(ctx, ids[:min(100, len(ids))])
+	tracks, err := c.songDetails(ctx, ids[:min(200, len(ids))], true)
+	return tracks[:min(100, len(tracks))], err
 }
 
 // RoamLiked is the tag of Roam that roams after what the user liked,
