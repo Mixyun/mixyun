@@ -45,6 +45,7 @@ func (s *shell) showSettingsFile() {
 // themselves: in settings.json, or by another service. old are the
 // settings the window had.
 func (s *shell) followSettings(old settings.Settings) {
+	s.resetSuggestionSources(old, s.set)
 	if old.Panel != s.set.Panel {
 		s.panel = shownPanel(s.set.Panel)
 	}

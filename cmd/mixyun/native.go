@@ -180,10 +180,12 @@ type shell struct {
 	mini miniState
 	// query is what the search box holds, typed last at queryAt; suggested
 	// is what it suggested for suggestedFor.
-	query        string
-	queryAt      time.Time
-	suggested    media.Suggestions
-	suggestedFor string
+	query             string
+	queryAt           time.Time
+	suggested         media.Suggestions
+	suggestedFor      string
+	suggestContext    context.Context
+	cancelSuggestions context.CancelFunc
 	// showSuggestions, set by capture mode, opens the box's suggestions
 	// once it has the focus, or, set false, closes them.
 	showSuggestions *bool

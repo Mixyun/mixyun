@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -17,6 +18,24 @@ func customize(t *testing.T, s *shell, change func(c *settings.Customize)) {
 		t.Fatal(err)
 	}
 	s.refresh()
+}
+
+func TestSuggestionSourceChange(t *testing.T) {
+	shell := newTestShell(t)
+	active, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	shell.suggestContext, shell.cancelSuggestions = active, cancel
+	shell.suggestedFor = "snow"
+	shell.suggested = media.Suggestions{Searches: []string{"old snow"}}
+	shell.loads["suggest:snow"] = &loaded[media.Suggestions]{done: true, value: shell.suggested}
+	shell.loads["suggest:pending"] = &loaded[media.Suggestions]{}
+	customize(t, shell, func(config *settings.Customize) { config.SourcesOff = []string{settings.SourceNetEase} })
+	if active.Err() != context.Canceled {
+		t.Fatal("source change kept pending requests active")
+	}
+	if shell.loads["suggest:snow"] != nil || shell.loads["suggest:pending"] != nil || shell.suggestedFor != "" || len(shell.suggested.Searches) > 0 {
+		t.Fatal("source change retained old suggestions")
+	}
 }
 
 // TestSourcesOff leaves the services turned off out of Home, unfetched,
