@@ -206,9 +206,9 @@ func newLook(s settings.Settings, themes []addons.Theme, dark bool, artwork stri
 	k.raised = col(over(p.surface2, bg))
 	k.radius = cssLength(th.Radius)
 	k.body = fontFamily(th.Fonts.Body)
-	k.display = fontFamily(th.Fonts.Display)
-	if th.Fonts.Display == "" {
-		k.display = k.body
+	k.display = k.body
+	if th.Fonts.Display != "" && th.Fonts.Display != th.Fonts.Body {
+		k.display = fontFamily(th.Fonts.Display)
 	}
 	k.layoutOf(design)
 	k.selected, k.selectedText, k.selectedSub = k.accent, k.accentText, k.accentText.Alpha(0.78)
@@ -289,13 +289,11 @@ func cssLength(s string) float32 {
 // fontFamily picks the first family of a CSS font stack that MixMusic or
 // the system has, or the system's font.
 func fontFamily(stack string) string {
-	have := map[string]bool{}
-	for _, f := range ui.FontFamilies() {
-		have[strings.ToLower(f.Name)] = true
-	}
+	var have map[string]bool
 	for _, name := range strings.Split(stack, ",") {
 		name = strings.Trim(strings.TrimSpace(name), `'"`)
-		switch strings.ToLower(name) {
+		family := strings.ToLower(name)
+		switch family {
 		case "":
 			continue
 		case "selawik":
@@ -305,7 +303,13 @@ func fontFamily(stack string) string {
 		case "monospace", "ui-monospace":
 			return monospace()
 		}
-		if have[strings.ToLower(name)] {
+		if have == nil {
+			have = make(map[string]bool)
+			for _, font := range ui.FontFamilies() {
+				have[strings.ToLower(font.Name)] = true
+			}
+		}
+		if have[family] {
 			return name
 		}
 	}

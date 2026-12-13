@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -20,6 +21,22 @@ import (
 var a1Frames, a1Line atomic.Int64
 var a1Focus atomic.Bool
 var a1Row atomic.Value
+
+var a1Stages struct {
+	sync.Mutex
+	times []string
+}
+
+func a1Mark(stage string) {
+	at := time.Now().UnixNano()
+	start, err := strconv.ParseInt(os.Getenv("A1_START"), 10, 64)
+	if err != nil {
+		panic(err)
+	}
+	a1Stages.Lock()
+	defer a1Stages.Unlock()
+	a1Stages.times = append(a1Stages.times, fmt.Sprintf("%s=%.3f", stage, float64(at-start)/1e6))
+}
 
 func (shell *shell) traceA1(clock *os.File, origin time.Time, initialSamples int64, stop <-chan struct{}) bool {
 	engine := shell.a.A1Engine()
@@ -70,6 +87,11 @@ func (shell *shell) measureA1() {
 	}
 	defer mygo.App.Quit()
 	defer log.Close()
+	defer func() {
+		a1Stages.Lock()
+		defer a1Stages.Unlock()
+		fmt.Fprintln(log, "stages_ms", strings.Join(a1Stages.times, " "))
+	}()
 	start, _ := strconv.ParseInt(os.Getenv("A1_START"), 10, 64)
 	wait := func(ok func() bool) bool {
 		deadline := time.Now().Add(15 * time.Second)
