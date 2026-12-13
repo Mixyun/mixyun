@@ -579,18 +579,17 @@ func (s *shell) inView(c *ui.Context, e ui.Element) bool {
 	return false
 }
 
-// nearRows returns the rows, of the n rows of height row of the list e
-// keyed key, that showed in the window in the frame before, or within a
-// window's height of it: a long list builds only those, and takes their
-// room with the others, so that a frame of a list of thousands takes about
-// as long as of a few. A list new to the window starts at its top.
-//
-// The rows near are told from where the list was, as followMoves says.
 func (s *shell) nearRows(c *ui.Context, key string, e ui.Element, n int, row float32) (from, to int) {
 	_, h := c.Size()
+	previous, known := s.listTops[key]
 	top := s.followMoves(c, key, e)
-	from = min(max(int((-h-top)/row), 0), n)
-	to = min(max(int(math.Ceil(float64((2*h-top)/row))), from), n)
+	margin := h
+	if known && e.Bounds().H > 0 {
+		travel := float32(math.Abs(float64(top - previous)))
+		margin = min(h, max(3*row, 2*travel))
+	}
+	from = min(max(int((-margin-top)/row), 0), n)
+	to = min(max(int(math.Ceil(float64((h+margin-top)/row))), from), n)
 	return from, to
 }
 
