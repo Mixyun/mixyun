@@ -101,6 +101,7 @@ type fakeBackend struct {
 	playlists  []media.Playlist
 	lyricsByID map[string]LyricsBundle
 	searchRes  catalog.SearchResponse
+	queries    []string
 	accounts   []AccountStatus
 	qrMatrix   [][]bool
 	qrStatus   netease.QRStatus
@@ -379,8 +380,25 @@ func (f *fakeBackend) AlbumTracks(context.Context, string) ([]media.Track, error
 func (f *fakeBackend) ArtistTracks(context.Context, string) ([]media.Track, error) {
 	return f.history, nil
 }
-func (f *fakeBackend) Search(context.Context, string) (catalog.SearchResponse, error) {
-	return f.searchRes, nil
+func (f *fakeBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
+	return catalog.SearchFuncs{Settings: f.set,
+		NetEase: func(context.Context, string) (media.SearchResults, error) { return f.searchRes.NetEase, nil },
+		YouTube: func(context.Context, string) (media.SearchResults, error) { return f.searchRes.YouTube, nil },
+	}
+}
+func (f *fakeBackend) RecordSearch(q string) { f.queries = append(f.queries, q) }
+
+func finishSearch(t *testing.T, app *App) {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for app.searchPending > 0 {
+		select {
+		case msg := <-app.asyncCh:
+			msg.fn(app)
+		case <-timeout:
+			t.Fatal("search did not finish")
+		}
+	}
 }
 func (f *fakeBackend) Lyrics(_ context.Context, t media.Track) (LyricsBundle, error) {
 	if b, ok := f.lyricsByID[t.ID]; ok {
@@ -508,9 +526,7 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 		app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
 	}
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
-	// Drain async search callback.
-	msg := <-app.asyncCh
-	msg.fn(app)
+	finishSearch(t, app)
 	app.RenderNow()
 	if stxt := screenText(sim); !strings.Contains(stxt, "晴天") || !strings.Contains(stxt, "Midnight City") {
 		t.Fatalf("search view missing results:\n%s", stxt)
@@ -657,8 +673,8 @@ func TestSearchSelectionSurvivesResizeAndDrill(t *testing.T) {
 	app.view = ViewSearch
 	app.searchQuery = "test"
 	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
-		app.searchRes.Local.Tracks = append(app.searchRes.Local.Tracks, media.Track{ID: id, Title: id})
-		app.searchRes.Local.Albums = append(app.searchRes.Local.Albums, media.Album{ID: id, Title: id})
+		app.searchRes.Tracks = append(app.searchRes.Tracks, media.Track{ID: id, Title: id})
+		app.searchRes.Albums = append(app.searchRes.Albums, media.Album{ID: id, Title: id})
 	}
 	key := func(k tcell.Key) { app.HandleEvent(t.Context(), tcell.NewEventKey(k, 0, 0)) }
 	key(tcell.KeyPgDn)
@@ -691,18 +707,19 @@ func TestNewSearchDiscardsOldActionsAndSameQueryReplies(t *testing.T) {
 	fb := newFakeBackend(time.Now())
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb})
 	app.view = ViewSearch
-	app.searchRes = fb.searchRes
+	app.searchRes = fb.searchRes.NetEase
 	app.startSearch(t.Context(), "jay")
+	(<-app.asyncCh).fn(app) // enabled sources
 	first := <-app.asyncCh
 	app.startSearch(t.Context(), "jay")
 	first.fn(app)
 	app.HandleEvent(t.Context(), tcell.NewEventKey(tcell.KeyEnter, 0, 0))
 	app.HandleEvent(t.Context(), tcell.NewEventKey(tcell.KeyRune, 'a', 0))
-	if !app.searchLoading || len(fb.enqueued) > 0 || fb.Snapshot().Playing {
+	if app.searchPending == 0 || len(fb.enqueued) > 0 || fb.Snapshot().Playing {
 		t.Fatal("acted on a stale result")
 	}
-	(<-app.asyncCh).fn(app)
-	if app.searchLoading || app.searchTotalCount() != 2 {
+	finishSearch(t, app)
+	if app.searchPending > 0 || app.searchTotalCount() != 2 {
 		t.Fatal("missing current results")
 	}
 }

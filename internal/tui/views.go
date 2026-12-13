@@ -12,6 +12,7 @@ import (
 )
 
 func (a *App) render() {
+	a.targets = a.targets[:0]
 	a.canvas.Resize()
 	w, h := a.canvas.Size()
 	if w <= 0 || h <= 0 {
@@ -84,11 +85,16 @@ func (a *App) renderHeader(w int) {
 	}
 	right := w - DisplayWidth(help) - 1
 	a.canvas.DrawText(right, 0, w, help, a.theme.Dim)
+	a.target(right, 0, DisplayWidth(help), clickHelp, 0)
 	a.drawTabs(x, 0, right-x-1, tabs, int(a.view))
 }
 
 // Keep the active label intact when the full row of tabs won't fit.
 func (a *App) drawTabs(x, y, width int, labels []string, active int) {
+	kind := clickCategory
+	if y == 0 {
+		kind = clickView
+	}
 	if DisplayWidth(strings.Join(labels, "  ")) > width {
 		a.canvas.DrawText(x, y, width, labels[active], a.theme.TabActive)
 		return
@@ -98,7 +104,9 @@ func (a *App) drawTabs(x, y, width int, labels []string, active int) {
 		if i == active {
 			style = a.theme.TabActive
 		}
-		x += a.canvas.DrawText(x, y, width, label, style) + 2
+		n := a.canvas.DrawText(x, y, width, label, style)
+		a.target(x, y, n, kind, i)
+		x += n + 2
 	}
 }
 
@@ -264,6 +272,7 @@ func (a *App) renderQueue(w, top, h int) {
 	start := listStart(a.queueCursor, len(a.snap.Queue), listH)
 	for row := 0; row < listH && start+row < len(a.snap.Queue); row++ {
 		i := start + row
+		a.rowTarget(top+row, w, i)
 		item := a.snap.Queue[i]
 		y := top + row
 		prefix := "  "
@@ -282,6 +291,7 @@ func (a *App) renderLibrary(w, top, h int) {
 	}
 	if a.libDrill != nil {
 		a.canvas.DrawText(1, top, w-2, "‹ Esc  "+a.libDrill.title, a.theme.Bold)
+		a.target(1, top, 5, clickBack, 0)
 	} else {
 		labels := []string{a.msg.T("library.liked"), a.msg.T("library.mixes"), a.msg.T("library.services"), a.msg.T("library.history")}
 		a.drawTabs(1, top, w-2, labels, int(a.libSection))
@@ -322,6 +332,7 @@ func (a *App) renderSearch(w, top, h int) {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("search.remote"), a.theme.Dim)
 		return
 	}
+	a.target(1, top, w-2, clickSearch, 0)
 	prompt := a.msg.T("search.prompt")
 	x := 1 + a.canvas.DrawText(1, top, w-2, prompt, a.theme.AccentBold)
 	if a.searchTyping {
@@ -333,9 +344,10 @@ func (a *App) renderSearch(w, top, h int) {
 	}
 	if a.searchDrill != nil {
 		a.canvas.DrawText(1, top+1, w-2, "‹ Esc  "+a.searchDrill.title, a.theme.Bold)
+		a.target(1, top+1, 5, clickBack, 0)
 	} else {
 		labels := []string{a.msg.T("search.songs"), a.msg.T("search.albums"), a.msg.T("search.artists"), a.msg.T("search.playlists")}
-		counts := []int{len(a.allSearchTracks()), len(a.allSearchAlbums()), len(a.allSearchArtists()), len(a.allSearchPlaylists())}
+		counts := []int{len(a.searchRes.Tracks), len(a.searchRes.Albums), len(a.searchRes.Artists), len(a.searchRes.Playlists)}
 		for i, count := range counts {
 			if count > 0 {
 				labels[i] += fmt.Sprintf(" %d", count)
@@ -348,13 +360,16 @@ func (a *App) renderSearch(w, top, h int) {
 			a.canvas.DrawText(width+2, top+1, w, position, a.theme.Dim)
 		}
 		a.drawTabs(1, top+1, width, labels, int(a.searchTab))
+		if h >= 5 {
+			a.renderSources(w, top+2)
+		}
 	}
 
 	bodyTop := top + 3
 	bodyH := max(1, h-4)
 	middle := bodyTop + bodyH/2
 	switch {
-	case a.searchLoading || a.drillCancel != nil:
+	case a.drillCancel != nil || (a.searchPending > 0 && a.searchTotalCount() == 0):
 		a.canvas.DrawCentered(0, middle, w, a.msg.T("search.searching"), a.theme.Dim)
 	case a.searchDrill != nil:
 		a.renderTrackList(a.searchDrill.tracks, a.searchCursor, w, bodyTop, bodyH)
@@ -363,21 +378,58 @@ func (a *App) renderSearch(w, top, h int) {
 			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.empty"), a.theme.Dim)
 		}
 	case a.searchTotalCount() == 0:
-		if a.searchErr != "" {
-			a.canvas.DrawCentered(0, middle, w, a.searchErr, a.theme.Error)
+		if a.failedSource() != "" && resultCount(a.searchRes) == 0 && !a.searchTyping {
+			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.failed"), a.theme.Error)
 		} else {
 			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.none"), a.theme.Dim)
 		}
 	default:
 		switch a.searchTab {
 		case SearchSongs:
-			a.renderTrackList(a.allSearchTracks(), a.searchCursor, w, bodyTop, bodyH)
+			a.renderTrackList(a.searchRes.Tracks, a.searchCursor, w, bodyTop, bodyH)
 		case SearchAlbums:
-			a.renderAlbumList(a.allSearchAlbums(), a.searchCursor, w, bodyTop, bodyH)
+			a.renderAlbumList(a.searchRes.Albums, a.searchCursor, w, bodyTop, bodyH)
 		case SearchArtists:
-			a.renderArtistList(a.allSearchArtists(), a.searchCursor, w, bodyTop, bodyH)
+			a.renderArtistList(a.searchRes.Artists, a.searchCursor, w, bodyTop, bodyH)
 		case SearchPlaylists:
-			a.renderPlaylistList(a.allSearchPlaylists(), a.searchCursor, w, bodyTop, bodyH)
+			a.renderPlaylistList(a.searchRes.Playlists, a.searchCursor, w, bodyTop, bodyH)
+		}
+	}
+}
+
+func (a *App) renderSources(w, y int) {
+	x := 1
+	// Failed sources come first so the retry action fits narrow screens.
+	for _, failures := range []bool{true, false} {
+		for i, status := range a.searchSources {
+			if (status.err != nil) != failures {
+				continue
+			}
+			style := a.theme.Dim
+			label := sourceBadge(status.source)
+			switch {
+			case status.loading:
+				label += " …"
+			case status.err != nil:
+				style = a.theme.Error
+				label += " !"
+				if !a.searchTyping && status.source == a.failedSource() {
+					label += " " + a.msg.T("search.retry")
+				}
+			default:
+				label += fmt.Sprintf(" %d", status.count)
+			}
+			if x+DisplayWidth(label) > w-1 && x > 1 {
+				if x <= w {
+					a.canvas.DrawText(w-2, y, 1, "…", a.theme.Dim)
+				}
+				return
+			}
+			n := a.canvas.DrawText(x, y, w-x-1, label, style)
+			if failures && !a.searchTyping {
+				a.target(x, y, n, clickRetry, i)
+			}
+			x += n + 2
 		}
 	}
 }
@@ -451,6 +503,7 @@ func (a *App) renderAccounts(w, top, h int) {
 			a.canvas.FillLine(0, y, w, st)
 		}
 		n := a.canvas.DrawText(2, y, w/2, acc.Name, st)
+		a.rowTarget(y, w, i)
 		a.canvas.DrawText(4+n, y, max(0, w-n-5), status, stStatus)
 		if y+1 < top+h-1 {
 			note := a.msg.T("accounts.desktop")
@@ -468,9 +521,10 @@ func (a *App) renderTrackList(tracks []media.Track, cursor, w, top, h int) {
 		return
 	}
 	cursor = clamp(cursor, 0, len(tracks)-1)
-	start := listStart(cursor, len(tracks), h)
+	start := a.firstRow(cursor, len(tracks), h)
 	for row := 0; row < h && start+row < len(tracks); row++ {
 		i := start + row
+		a.rowTarget(top+row, w, i)
 		a.renderTrackRow(tracks[i], "", i == cursor, false, top+row, w)
 	}
 }
@@ -518,9 +572,10 @@ func (a *App) renderPlaylistList(pls []media.Playlist, cursor, w, top, h int) {
 		return
 	}
 	cursor = clamp(cursor, 0, len(pls)-1)
-	start := listStart(cursor, len(pls), h)
+	start := a.firstRow(cursor, len(pls), h)
 	for row := 0; row < h && start+row < len(pls); row++ {
 		i := start + row
+		a.rowTarget(top+row, w, i)
 		pl := pls[i]
 		y := top + row
 		right := sourceBadge(pl.Source)
@@ -551,9 +606,10 @@ func (a *App) renderAlbumList(albums []media.Album, cursor, w, top, h int) {
 		return
 	}
 	cursor = clamp(cursor, 0, len(albums)-1)
-	start := listStart(cursor, len(albums), h)
+	start := a.firstRow(cursor, len(albums), h)
 	for row := 0; row < h && start+row < len(albums); row++ {
 		i := start + row
+		a.rowTarget(top+row, w, i)
 		al := albums[i]
 		y := top + row
 		right := sourceBadge(al.Source)
@@ -580,9 +636,10 @@ func (a *App) renderArtistList(artists []media.Artist, cursor, w, top, h int) {
 		return
 	}
 	cursor = clamp(cursor, 0, len(artists)-1)
-	start := listStart(cursor, len(artists), h)
+	start := a.firstRow(cursor, len(artists), h)
 	for row := 0; row < h && start+row < len(artists); row++ {
 		i := start + row
+		a.rowTarget(top+row, w, i)
 		ar := artists[i]
 		y := top + row
 		right := sourceBadge(ar.Source)
@@ -642,6 +699,7 @@ func (a *App) renderFooter(w, top int) {
 		}
 	}
 	a.canvas.DrawText(1, y1, 3, icon, a.theme.AccentBold)
+	a.target(1, y1, 3, clickToggle, 0)
 	a.canvas.DrawText(4, y1, max(0, w-rw-6), leftStr, a.theme.Bold)
 	if rw > 0 && w-rw-1 > 4 {
 		a.canvas.DrawText(w-rw-1, y1, rw, rightStr, a.theme.Badge)
@@ -666,8 +724,12 @@ func (a *App) renderFooter(w, top int) {
 	if rmw+6 > w {
 		rightMeta = " " + timeStr
 		rmw = DisplayWidth(rightMeta)
+	} else {
+		a.target(w-1-DisplayWidth(volStr), y2, DisplayWidth(volStr), clickVolume, 0)
 	}
 	barW := max(0, w-rmw-2)
+	a.barWidth = barW
+	a.target(1, y2, barW, clickSeek, 0)
 	filled := 0
 	if a.snap.Live {
 		filled = barW
@@ -742,6 +804,16 @@ func (a *App) renderHelpOverlay(w, h int) {
 		hint = fmt.Sprintf("%s  ↑↓  %d/%d", hint, a.helpOffset+rows, limit+rows)
 	}
 	a.canvas.DrawText(x0+1, y+1, width-2, hint, a.theme.Dim)
+	a.target(x0+1, y+1, DisplayWidth(a.msg.T("help.close")), clickHelp, 0)
+}
+
+// Appending another search source must not recenter the viewport.
+func (a *App) firstRow(cursor, total, height int) int {
+	if a.view != ViewSearch || a.searchDrill != nil {
+		return listStart(cursor, total, height)
+	}
+	a.searchTop = clamp(a.searchTop, max(0, cursor-height+1), min(cursor, max(0, total-height)))
+	return a.searchTop
 }
 
 func listStart(cursor, total, height int) int {

@@ -231,9 +231,8 @@ func (r *RemoteBackend) AlbumTracks(context.Context, string) ([]media.Track, err
 func (r *RemoteBackend) ArtistTracks(context.Context, string) ([]media.Track, error) {
 	return nil, nil
 }
-func (r *RemoteBackend) Search(context.Context, string) (catalog.SearchResponse, error) {
-	return catalog.SearchResponse{}, nil
-}
+func (r *RemoteBackend) SearchFuncs(media.Source) catalog.SearchFuncs { return catalog.SearchFuncs{} }
+func (r *RemoteBackend) RecordSearch(string)                          {}
 
 func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
 	r.lyricsOnce.Do(func() {

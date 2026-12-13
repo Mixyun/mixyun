@@ -11,7 +11,6 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -87,6 +86,9 @@ type App struct {
 	view       View
 	showHelp   bool
 	helpOffset int
+	targets    []mouseTarget
+	mouseDown  bool
+	barWidth   int
 
 	snap Snapshot
 
@@ -110,18 +112,21 @@ type App struct {
 	drillID         int
 
 	// Search state.
-	searchInput   []rune
-	searchTyping  bool
-	searchTab     SearchTab
-	searchCursor  int
-	searchCaret   int
-	searchCancel  context.CancelFunc
-	searchID      int
-	searchLoading bool
-	searchQuery   string
-	searchRes     catalog.SearchResponse
-	searchErr     string
-	searchDrill   *drillLevel
+	searchInput    []rune
+	searchTyping   bool
+	searchTab      SearchTab
+	searchCursor   int
+	searchCaret    int
+	searchCancel   context.CancelFunc
+	searchID       int
+	searchPending  int
+	searchContext  context.Context
+	searchQuery    string
+	searchRes      media.SearchResults
+	searchSources  []sourceStatus
+	searchTop      int
+	searchRecorded bool
+	searchDrill    *drillLevel
 
 	// Accounts / NetEase QR state.
 	accounts        []AccountStatus
@@ -181,6 +186,8 @@ func New(opts Options) *App {
 // It flushes backend state before returning.
 func (a *App) Run(ctx context.Context) error {
 	defer a.flushOnce()
+	a.screen.EnableMouse(tcell.MouseButtonEvents)
+	defer a.screen.DisableMouse()
 
 	// Draw the first frame immediately before any network call or subscription wait.
 	a.render()
@@ -235,8 +242,7 @@ func (a *App) Run(ctx context.Context) error {
 				offMs = e.bundle.OffsetMs
 			}
 		}
-		barW := a.progressBarWidth()
-		if d, ok := NextWakeup(a.snap, curLyr, offMs, barW, a.view == ViewLyrics, a.clock.Now()); ok {
+		if d, ok := NextWakeup(a.snap, curLyr, offMs, a.barWidth, a.view == ViewLyrics, a.clock.Now()); ok {
 			timer = a.clock.NewTimer(d)
 			timerC = timer.C()
 		}
@@ -286,9 +292,7 @@ func (a *App) flushOnce() {
 	a.flushed = true
 	a.stopQRPoll()
 	a.cancelDrill()
-	if a.searchCancel != nil {
-		a.searchCancel()
-	}
+	a.stopSearch()
 	_ = a.backend.Flush()
 }
 
@@ -306,6 +310,8 @@ func (a *App) HandleEvent(ctx context.Context, ev tcell.Event) {
 		a.screen.Sync()
 	case *tcell.EventKey:
 		a.handleKey(ctx, e)
+	case *tcell.EventMouse:
+		a.handleMouse(ctx, e)
 	}
 }
 
@@ -365,24 +371,21 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 
 	// Tab / Shift+Tab switch sub-sections in Library & Search.
 	if ev.Key() == tcell.KeyTab || ev.Key() == tcell.KeyBacktab {
-		a.cancelDrill()
 		dir := 1
 		if ev.Key() == tcell.KeyBacktab {
 			dir = -1
 		}
 		switch a.view {
 		case ViewLibrary:
-			a.libDrill = nil
-			a.libSection = LibrarySection((int(a.libSection) + dir + 4) % 4)
-			a.libCursor = 0
-			if a.libSection == LibServices && !a.servicesLoaded && !a.servicesLoading {
-				a.loadServicePlaylists(ctx)
-			}
+			a.selectCategory(ctx, (int(a.libSection)+dir+4)%4)
 		case ViewSearch:
-			a.searchDrill = nil
-			a.searchTab = SearchTab((int(a.searchTab) + dir + 4) % 4)
-			a.searchCursor = 0
+			a.selectCategory(ctx, (int(a.searchTab)+dir+4)%4)
 		}
+		return
+	}
+
+	if a.view == ViewSearch && ev.Key() == tcell.KeyRune && ev.Rune() == 'R' {
+		a.retrySearch(ctx, a.failedSource())
 		return
 	}
 
@@ -478,7 +481,27 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		}
 	}
 	if a.view != previous {
+		if previous == ViewSearch {
+			a.stopSearch()
+		}
 		a.cancelDrill()
+	}
+}
+
+func (a *App) selectCategory(ctx context.Context, index int) {
+	a.cancelDrill()
+	switch a.view {
+	case ViewLibrary:
+		a.libDrill = nil
+		a.libSection = LibrarySection(index)
+		a.libCursor = 0
+		if a.libSection == LibServices && !a.servicesLoaded && !a.servicesLoading {
+			a.loadServicePlaylists(ctx)
+		}
+	case ViewSearch:
+		a.searchDrill = nil
+		a.searchTab = SearchTab(index)
+		a.searchCursor, a.searchTop = 0, 0
 	}
 }
 
@@ -627,24 +650,24 @@ func (a *App) handleEnter(ctx context.Context) {
 		idx := a.searchCursor
 		switch a.searchTab {
 		case SearchSongs:
-			tracks := a.allSearchTracks()
+			tracks := a.searchRes.Tracks
 			if idx >= 0 && idx < len(tracks) {
 				a.backend.PlayTracks(tracks, idx)
 			}
 		case SearchAlbums:
-			albums := a.allSearchAlbums()
+			albums := a.searchRes.Albums
 			if idx >= 0 && idx < len(albums) {
 				al := albums[idx]
 				a.openDrill(ctx, al.Title, al.ID, a.backend.AlbumTracks)
 			}
 		case SearchArtists:
-			artists := a.allSearchArtists()
+			artists := a.searchRes.Artists
 			if idx >= 0 && idx < len(artists) {
 				ar := artists[idx]
 				a.openDrill(ctx, ar.Name, ar.ID, a.backend.ArtistTracks)
 			}
 		case SearchPlaylists:
-			pls := a.allSearchPlaylists()
+			pls := a.searchRes.Playlists
 			if idx >= 0 && idx < len(pls) {
 				pl := pls[idx]
 				a.openDrill(ctx, pl.Title, pl.ID, a.backend.PlaylistTracks)
@@ -701,7 +724,7 @@ func (a *App) selectedTrack() (media.Track, bool) {
 			return media.Track{}, false
 		}
 		if a.searchTab == SearchSongs {
-			tracks := a.allSearchTracks()
+			tracks := a.searchRes.Tracks
 			idx := a.searchCursor
 			if idx >= 0 && idx < len(tracks) {
 				return tracks[idx], true
@@ -830,42 +853,6 @@ func (a *App) ensureLyrics(t media.Track) {
 				trackID: t.ID,
 				bundle:  bundle,
 				err:     err,
-			}
-		})
-	}()
-}
-
-func (a *App) startSearch(ctx context.Context, query string) {
-	a.cancelDrill()
-	if a.searchCancel != nil {
-		a.searchCancel()
-		a.searchCancel = nil
-	}
-	a.searchID++
-	id := a.searchID
-	a.searchQuery = query
-	a.searchRes = catalog.SearchResponse{}
-	a.searchLoading = query != ""
-	a.searchErr = ""
-	a.searchCursor = 0
-	a.searchDrill = nil
-	if query == "" {
-		return
-	}
-	sctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	a.searchCancel = cancel
-	go func() {
-		defer cancel()
-		res, err := a.backend.Search(sctx, query)
-		a.postAsync(func(a *App) {
-			if a.searchID != id {
-				return
-			}
-			a.searchCancel = nil
-			a.searchLoading = false
-			a.searchRes = res
-			if err != nil {
-				a.searchErr = err.Error()
 			}
 		})
 	}()
@@ -1027,65 +1014,21 @@ func (a *App) libraryItemCount() int {
 	return 0
 }
 
-func (a *App) allSearchTracks() []media.Track {
-	return catalog.Interleave(200,
-		a.searchRes.Local.Tracks,
-		a.searchRes.Navidrome.Tracks,
-		a.searchRes.NetEase.Tracks,
-		a.searchRes.YouTube.Tracks,
-		a.searchRes.Spotify.Tracks,
-	)
-}
-
-func (a *App) allSearchAlbums() []media.Album {
-	return catalog.Interleave(100,
-		a.searchRes.Local.Albums,
-		a.searchRes.Navidrome.Albums,
-		a.searchRes.NetEase.Albums,
-		a.searchRes.YouTube.Albums,
-		a.searchRes.Spotify.Albums,
-	)
-}
-
-func (a *App) allSearchArtists() []media.Artist {
-	return catalog.Interleave(100,
-		a.searchRes.Local.Artists,
-		a.searchRes.Navidrome.Artists,
-		a.searchRes.NetEase.Artists,
-		a.searchRes.YouTube.Artists,
-		a.searchRes.Spotify.Artists,
-	)
-}
-
-func (a *App) allSearchPlaylists() []media.Playlist {
-	return catalog.Interleave(100,
-		a.searchRes.NetEase.Playlists,
-		a.searchRes.YouTube.Playlists,
-		a.searchRes.Spotify.Playlists,
-	)
-}
-
 func (a *App) searchTotalCount() int {
 	if a.searchDrill != nil {
 		return len(a.searchDrill.tracks)
 	}
 	switch a.searchTab {
 	case SearchSongs:
-		return len(a.allSearchTracks())
+		return len(a.searchRes.Tracks)
 	case SearchAlbums:
-		return len(a.allSearchAlbums())
+		return len(a.searchRes.Albums)
 	case SearchArtists:
-		return len(a.allSearchArtists())
+		return len(a.searchRes.Artists)
 	case SearchPlaylists:
-		return len(a.allSearchPlaylists())
+		return len(a.searchRes.Playlists)
 	}
 	return 0
-}
-
-func (a *App) progressBarWidth() int {
-	w, _ := a.canvas.Size()
-	// Reserve time " 00:00/00:00 " (13) + vol " Vol 100%" (11) + padding (4)
-	return max(8, w-28)
 }
 
 func clamp(v, lo, hi int) int {
