@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -14,6 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -325,6 +327,9 @@ func (c *Collection) NetEaseLiked(ctx context.Context) (media.Playlist, error) {
 // after what the user liked for netease.RoamLiked, but those the settings
 // hide, as a radio leaves them out.
 func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
+	if !c.a.settings.Get().SourceOn(settings.SourceNetEase) {
+		return nil, context.Canceled
+	}
 	var tracks []media.Track
 	var err error
 	if tag != netease.RoamLiked {
@@ -343,7 +348,52 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 	if c.a.settings.Get().SkipDisliked {
 		tracks = withoutDisliked(tracks, c.a.library.Disliked())
 	}
-	return tracks, nil
+	return orderRoam(tracks), nil
+}
+
+func orderRoam(candidates []media.Track) []media.Track {
+	tracks := player.RadioTracks(candidates, nil)
+	artists := make([]string, len(tracks))
+	remaining := make(map[string]int)
+	for index, track := range tracks {
+		if len(track.Artists) > 0 {
+			artist := track.Artists[0]
+			artists[index] = cmp.Or(artist.ID, strings.ToLower(strings.TrimSpace(artist.Name)))
+		}
+		if artists[index] == "" {
+			artists[index] = track.ID
+		}
+		remaining[artists[index]]++
+	}
+	played := make(map[string]int)
+	previous := ""
+	for position := range tracks {
+		best := -1
+		for index := position; index < len(tracks); index++ {
+			artist := artists[index]
+			if artist == previous {
+				continue
+			}
+			if remaining[artist]*2 > len(tracks)-position {
+				best = index
+				break
+			}
+			if best < 0 || played[artist] < played[artists[best]] {
+				best = index
+			}
+		}
+		if best < 0 {
+			break
+		}
+		track, artist := tracks[best], artists[best]
+		copy(tracks[position+1:best+1], tracks[position:best])
+		copy(artists[position+1:best+1], artists[position:best])
+		tracks[position], artists[position] = track, artist
+		played[artist]++
+		remaining[artist]--
+		previous = artist
+	}
+	return tracks
 }
 
 // wikiWait is how long a play waits for its song's 音乐百科.
