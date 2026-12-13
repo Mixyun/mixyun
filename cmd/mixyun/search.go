@@ -127,8 +127,14 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			s.recentSearches(c)
 			return
 		}
-		res := fetch(s, "search:"+q, func(ctx context.Context) (app.SearchResponse, error) { return s.svc.Catalog.Search(ctx, q) })
+		res, run := s.searchResults(q)
+		if run != nil && (res.refreshing || (res.done && len(run.order) == 0 && len(run.failed) == 0 && len(run.retrying) == 0)) {
+			run = nil
+		}
 		found := s.ofSourcesOn(res.value)
+		if run != nil && (!res.done || res.err != nil) {
+			found = s.ofSourcesOn(run.partial)
+		}
 		scopes := s.searchScopes()
 		if !slices.Contains(scopes, s.searchScope) {
 			s.searchScope = scopes[0]
@@ -138,7 +144,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		if s.searchScope == allScope {
 			nasTracks = s.nasMatches(q)
 		}
-		if !s.phone.on && res.done && res.err == nil && s.searchScope != youtubeScope {
+		if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
 			r := s.shownResults(mergeResults(found, s.searchScope))
 			// An album counts once, however many versions it has.
 			albums := len(s.albumGroups("album", r.Albums))
@@ -176,6 +182,11 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			s.trackList(c, "nas-results", nasTracks, trackListOptions{album: true})
 		}
 		switch {
+		case run != nil:
+			defer s.searchStatus(c, run)
+			if len(run.order) == 0 {
+				return
+			}
 		case !res.done:
 			s.loading(c)
 			return
@@ -190,10 +201,13 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 				ui.Text(c, locales.SearchSignInTail())
 			})
 		}
-		if len(found.Errors) > 0 {
+		if len(found.Errors) > 0 && run == nil {
 			ui.Text(c, strings.Join(found.Errors, " · ")).FontSize(k.smallSize()).TextColor(k.danger).Margin(0, 0, 16)
 		}
 		r := s.shownResults(mergeResults(found, s.searchScope))
+		if run != nil && s.searchScope == allScope {
+			r = s.shownResults(run.ordered(found))
+		}
 		if order == sortMostPlayed {
 			r = playedResults(found, s.searchScope, s.shownResults)
 			// NetEase Cloud Music's songs have no counts either, signed in to

@@ -184,6 +184,7 @@ type shell struct {
 	queryAt           time.Time
 	suggested         media.Suggestions
 	suggestedFor      string
+	searchRun         *interactiveSearch
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
 	// showSuggestions, set by capture mode, opens the box's suggestions

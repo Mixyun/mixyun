@@ -46,7 +46,11 @@ func emptyResults() media.SearchResults {
 // Search searches NetEase Cloud Music, and Spotify when the user signed in, and
 // keeps the query among the recent searches.
 func (c *Catalog) Search(ctx context.Context, query string) (SearchResponse, error) {
-	res, err := c.search(ctx, query)
+	return c.SearchProgress(ctx, query, nil)
+}
+
+func (c *Catalog) SearchProgress(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
+	res, err := c.runSearch(ctx, query, publish)
 	if query = strings.TrimSpace(query); err == nil && query != "" {
 		c.a.library.AddSearch(query)
 	}
@@ -57,7 +61,11 @@ func (c *Catalog) Search(ctx context.Context, query string) (SearchResponse, err
 // the user signed in: an AI assistant's searches aren't the user's own. It
 // fails only when every service searched did.
 func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, error) {
-	coreRes, err := catalog.Search(ctx, query, catalog.SearchFuncs{
+	return c.runSearch(ctx, query, nil)
+}
+
+func (c *Catalog) searchFuncs() catalog.SearchFuncs {
+	return catalog.SearchFuncs{
 		Settings:        c.a.settings.Get(),
 		SpotifySignedIn: c.a.spotify.SignedIn(),
 		NetEase:         c.a.netease.Search,
@@ -65,7 +73,30 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 		Spotify: func(ctx context.Context, q string) (media.SearchResults, error) {
 			return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
 		},
-	})
+	}
+}
+
+func (c *Catalog) RetrySource(ctx context.Context, query string, source media.Source) (media.SearchResults, error) {
+	functions := c.searchFuncs()
+	switch source {
+	case media.SourceNetEase:
+		if functions.Settings.SourceOn(settings.SourceNetEase) {
+			return functions.NetEase(ctx, query)
+		}
+	case media.SourceYouTube:
+		if functions.Settings.SourceOn(settings.SourceYouTubeMusic) {
+			return functions.YouTube(ctx, query)
+		}
+	case media.SourceSpotify:
+		if functions.SpotifySignedIn && functions.Settings.SourceOn(settings.SourceSpotify) {
+			return functions.Spotify(ctx, query)
+		}
+	}
+	return emptyResults(), context.Canceled
+}
+
+func (c *Catalog) runSearch(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
+	coreRes, err := catalog.SearchProgress(ctx, query, c.searchFuncs(), publish)
 	return SearchResponse{
 		YouTube:         coreRes.YouTube,
 		NetEase:         coreRes.NetEase,
