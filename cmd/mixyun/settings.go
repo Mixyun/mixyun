@@ -227,10 +227,16 @@ const settingsSideMin = 680
 // that searches them, as wide. It stays where it is while the section
 // scrolls, and its list scrolls on its own in a window too short for it.
 func (s *shell) settingsSide(c *ui.Context, tab, q string, current bool, tabs []string, selected *int) {
-	ui.Column(c).Width(settingsSideWidth).Shrink(0).MinHeight(0).Margin(0, 0, 0, s.lk.gutter).
+	theme := c.Theme()
+	scrollbarRoom := theme.ScrollbarStyle.Resolve(theme).TrackWidth + 4
+	ui.Column(c).Width(settingsSideWidth+scrollbarRoom).Shrink(0).MinHeight(0).Margin(0, 0, 0, s.lk.gutter).
 		Padding(settingsSideTop, 0, settingsSideInset).Children(func() {
-		s.findBox(c, tab, q, current, 16)
-		ui.Scroll(c.Key("settings-sections")).Grow(1).MinHeight(0).Children(func() { s.sectionTabs(c, tabs, selected) })
+		ui.Column(c).Width(settingsSideWidth).Children(func() {
+			s.findBox(c, tab, q, current, 16)
+		})
+		ui.Scroll(c.Key("settings-sections")).Grow(1).MinHeight(0).PaddingEnd(scrollbarRoom).Children(func() {
+			s.sectionTabs(c, tabs, selected)
+		})
 	})
 }
 

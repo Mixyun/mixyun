@@ -177,3 +177,37 @@ func TestSettingsSectionsStill(t *testing.T) {
 		t.Errorf("scrolling moved the search box %+v to %+v, the sections %+v to %+v", box, b, tab, tb)
 	}
 }
+
+func TestSettingsSectionScrollbar(t *testing.T) {
+	app := newTestShell(t)
+	app.panel = ""
+	window := testerOf(t, app, 1280, 720)
+	show(app, window, "/settings/playback")
+	general, found := window.AccessByRole(ui.RoleTab, "general")
+	if !found {
+		t.Fatal("missing General tab")
+	}
+	tab := general.Bounds
+	edge, middle := tab.X+tab.W-5, tab.Y+tab.H/2
+	window.Move(edge, middle)
+	window.Frame()
+	window.ClickAt(edge, middle)
+	app.drain()
+	window.Frame()
+	if got := app.router.Path(); got != "/settings/general" {
+		t.Errorf("clicking the General tab near the scrollbar went to %q", got)
+	}
+	window.Advance(time.Second)
+	track := tab.X + tab.W + 10
+	window.Move(track, middle)
+	window.Frame()
+	window.Press(track, middle)
+	window.Move(track, middle+16)
+	window.Frame()
+	window.Release(track, middle+16)
+	window.Frame()
+	after, found := window.AccessByRole(ui.RoleTab, "general")
+	if !found || after.Bounds.Y >= tab.Y || app.pageY() != 0 {
+		t.Errorf("dragging the sidebar scrollbar moved General from %v to %v, page to %v", tab.Y, after.Bounds.Y, app.pageY())
+	}
+}
