@@ -33,17 +33,21 @@ func BenchmarkNASScroll10000(bench *testing.B) {
 	if window.HasText(tracks[0].Title) {
 		bench.Fatal("NAS list did not scroll")
 	}
-	visible := false
-	for _, track := range tracks[1:] {
-		if bounds, ok := window.Find(track.Title); ok && bounds.Y > 0 && bounds.Y < 820 {
-			bench.Logf("visible after scroll: %s", track.Title)
-			visible = true
-			break
+	checkRow := func() (int, float32) {
+		bench.Helper()
+		for index, track := range tracks {
+			bounds, found := window.Find(track.Title)
+			if found && bounds.W > 0 && bounds.Y >= 300 && bounds.Y < 500 {
+				bench.Logf("center row: %s at %.1f, offset %.1f", track.Title, bounds.Y, shell.pageY())
+				return index, bounds.Y
+			}
 		}
+		bench.Fatal("no NAS song near the center of the window")
+		return -1, 0
 	}
-	if !visible {
-		bench.Fatal("no NAS row in view")
-	}
+	warm, warmTop := checkRow()
+	startY := shell.pageY()
+	var downY, upY float32
 	times := make([]time.Duration, bench.N)
 	bench.ResetTimer()
 	for frame := range bench.N {
@@ -55,8 +59,22 @@ func BenchmarkNASScroll10000(bench *testing.B) {
 		window.Wheel(640, 400, 0, distance)
 		window.Advance(16 * time.Millisecond)
 		times[frame] = time.Since(started)
+		if frame == 59 {
+			downY = shell.pageY()
+		} else if frame == 119 {
+			upY = shell.pageY()
+		}
 	}
 	bench.StopTimer()
+	window.Advance(time.Second)
+	end, endTop := checkRow()
+	if bench.N >= 60 && downY <= startY || bench.N >= 120 && upY >= downY {
+		bench.Fatalf("NAS scroll offsets: start %.1f, down %.1f, up %.1f", startY, downY, upY)
+	}
+	wantTop := warmTop + float32(end-warm)*shell.lk.row - (shell.pageY() - startY)
+	if endTop < wantTop-1 || endTop > wantTop+1 {
+		bench.Fatalf("row %d at %.1f, want %.1f after scrolling", end, endTop, wantTop)
+	}
 	slices.Sort(times)
 	bench.ReportMetric(float64(times[(len(times)*95-1)/100])/float64(time.Millisecond), "ms/p95")
 }
