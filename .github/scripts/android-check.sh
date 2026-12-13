@@ -72,8 +72,19 @@ fail() {
 
 # session prints MixMusic's media session, as Android tells it.
 session() {
-	local all
-	all=$(timeout 10 adb shell dumpsys media_session) || return 1
+	local all code
+	all=$(timeout 10 adb shell dumpsys media_session) || {
+		code=$?
+		printf 'dumpsys media_session exited %s\n' "$code" >>"$diagnostics/media-session.log"
+		if [[ $code != 124 ]] || crashed >&2; then
+			return 1
+		fi
+		echo '::warning::Reading the Android media session timed out. Retrying once on the same emulator.' >&2
+		all=$(timeout 10 adb shell dumpsys media_session) || {
+			printf 'retry exited %s\n' "$?" >>"$diagnostics/media-session.log"
+			return 1
+		}
+	}
 	grep -A 30 -F "$pkg/MixMusic" <<<"$all" || true
 }
 
