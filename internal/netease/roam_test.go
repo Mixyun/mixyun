@@ -12,6 +12,40 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 )
 
+func TestRoamPlaybackPrivileges(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/weapi/playlist/list":
+			fmt.Fprint(response, `{"code":200,"playlists":[{"id":1}]}`)
+		case "/weapi/v6/playlist/detail":
+			fmt.Fprint(response, `{"code":200,"playlist":{"trackIds":[{"id":1},{"id":2},{"id":3},{"id":4}]}}`)
+		case "/weapi/v3/song/detail":
+			fmt.Fprint(response, `{"code":200,"songs":[{"id":1},{"id":2},{"id":3},{"id":4}],
+				"privileges":[{"id":3},{"id":2,"pl":320000,"fee":1},{"id":1,"pl":0}]}`)
+		default:
+			http.NotFound(response, request)
+		}
+	}))
+	defer server.Close()
+	client := New()
+	client.BaseURL = server.URL
+	tracks, err := client.Roam(t.Context(), "摇滚")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, track := range tracks {
+		ids = append(ids, track.ID)
+	}
+	if !slices.Equal(ids, []string{id(2), id(3), id(4)}) {
+		t.Fatalf("roam IDs %v", ids)
+	}
+	all, err := client.songs(t.Context(), []int64{1, 2, 3, 4})
+	if err != nil || len(all) != 4 || all[0].ID != id(1) {
+		t.Fatalf("ordinary song details: %v, %v", all, err)
+	}
+}
+
 // TestRoam plays the songs of three of a tag's playlists, each once, at
 // most 100 of them.
 func TestRoam(t *testing.T) {
