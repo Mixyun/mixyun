@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -163,6 +164,12 @@ type App struct {
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
+	nasStore       jsonSecret[davCredential]
+	nasTransport   http.RoundTripper
+	nasMu          sync.Mutex
+	nasScanMu      sync.Mutex
+	nasSession     context.Context
+	nasStop        context.CancelFunc
 
 	auth         *spotify.Auth
 	spotify      *spotify.Client
@@ -375,6 +382,7 @@ func New(opts Options) (*App, error) {
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{newSecretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
+	a.nasStore = jsonSecret[davCredential]{newSecretStore(opts.DataDir, "webdav-music", "", "webdav-music.dpapi")}
 	a.auth = spotify.NewAuth(s.SpotifyClientID)
 	a.spotify = spotify.NewClient(a.auth)
 	a.tokens = tokenStore{newSecretStore(opts.DataDir, tokenSecret, "spotify-token.json", "spotify-token.dpapi")}

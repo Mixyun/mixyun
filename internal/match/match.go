@@ -56,7 +56,7 @@ func (m *Matcher) Match(ctx context.Context, t media.Track) (media.Track, error)
 	switch t.Source {
 	case media.SourceYouTube, media.SourceNetEase, media.SourceNavidrome:
 		return t, nil
-	case media.SourceFile:
+	case media.SourceFile, media.SourceNAS:
 		return media.Track{}, ErrLocal
 	}
 	if found, ok := m.known(t.ID); ok {
@@ -122,7 +122,7 @@ func (m *Matcher) Matched(t media.Track) (media.Track, bool) {
 	switch t.Source {
 	case media.SourceYouTube, media.SourceNetEase, media.SourceNavidrome:
 		return t, true
-	case media.SourceFile:
+	case media.SourceFile, media.SourceNAS:
 		return media.Track{}, false
 	}
 	return m.known(t.ID)

@@ -92,6 +92,16 @@
       }
     }
   },
+  "accountSettingsNasAccess": "Check the NAS username, password and folder permissions.",
+  "accountSettingsNasAddress": "Enter an HTTPS folder URL, username and password.",
+  "accountSettingsNasBrowse": "Browse folders",
+  "accountSettingsNasEmpty": "No subfolders or supported audio files.",
+  "accountSettingsNasFailure": "Could not read this WebDAV folder. Check the address, certificate and network.",
+  "accountSettingsNasHint": "Browse music on your NAS over HTTPS with read-only WebDAV access.",
+  "accountSettingsNasNext": "Next page",
+  "accountSettingsNasPrevious": "Previous page",
+  "accountSettingsNasTitle": "NAS music · WebDAV",
+  "accountSettingsNasUp": "Parent folder",
   "accountSettingsNavidromeConnect": "Connect to Navidrome",
   "accountSettingsNavidromeConnectButton": "connect to navidrome",
   "accountSettingsNavidromeConnected": "Connected to Navidrome",

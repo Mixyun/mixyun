@@ -24,6 +24,7 @@ const (
 	// SourceNavidrome is the user's own Navidrome server, through its
 	// Subsonic API.
 	SourceNavidrome Source = "navidrome"
+	SourceNAS       Source = "nas"
 	// SourceLocal is MixMusic itself: playlists made in the app.
 	SourceLocal Source = "local"
 	// SourceFile is the music kept on the user's computer, which MixMusic
@@ -37,6 +38,7 @@ var prefixes = map[Source]string{
 	SourceSpotify:   "sp",
 	SourceNetEase:   "ne",
 	SourceNavidrome: "nd",
+	SourceNAS:       "nas",
 	SourceLocal:     "mx",
 	SourceFile:      "file",
 }

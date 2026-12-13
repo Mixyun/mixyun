@@ -186,7 +186,7 @@ func (p *Player) pastEnd(m *move) {
 	// A podcast's episode has no radio: YouTube Music's of one is of songs
 	// unlike it. Nor has a track on this computer, which goes to no
 	// service.
-	if !ok || spoken(seed.Track) || seed.Track.Source == media.SourceFile {
+	if !ok || spoken(seed.Track) || seed.Track.Source == media.SourceFile || seed.Track.Source == media.SourceNAS {
 		p.stopMove(m, "")
 		return
 	}

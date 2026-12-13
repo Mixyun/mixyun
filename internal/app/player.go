@@ -101,6 +101,13 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // only when it was found before: searching for it would wait for the
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
+	if track.Source == media.SourceNAS {
+		_, native, err := p.a.nasFile(track.ID)
+		if err != nil {
+			return PlaybackSource{}, err
+		}
+		return PlaybackSource{Mode: PlaybackStream, URL: schemeURL(streamScheme) + "nas/" + native, Track: track}, nil
+	}
 	if track.Source == media.SourceFile {
 		return p.a.prepareFile(track)
 	}

@@ -13,18 +13,18 @@ import (
 )
 
 // librarySections are the library's pivots, by their paths' last part.
-var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "netease", "navidrome"}
+var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "netease", "navidrome", "nas"}
 
 var phoneLibraryGroups = [][]string{
 	{"liked", "mixes", "artists", "podcasts"},
 	{"downloads", "computer", "history", "disliked"},
-	{"spotify", "youtube", "netease", "navidrome"},
+	{"spotify", "youtube", "netease", "navidrome", "nas"},
 }
 
 var libraryIcons = map[string]string{
 	"liked": "heart", "mixes": "queue", "artists": "user", "podcasts": "mic",
 	"downloads": "download", "computer": "folder", "history": "clock", "disliked": "dislike",
-	"spotify": "disc", "youtube": "video", "netease": "disc", "navidrome": "speaker",
+	"spotify": "disc", "youtube": "video", "netease": "disc", "navidrome": "speaker", "nas": "folder",
 }
 
 // librarySectionLabel is the label of the pivot id of the library.
@@ -54,6 +54,8 @@ func librarySectionLabel(id string) string {
 		return "网易云音乐"
 	case "navidrome":
 		return "Navidrome"
+	case "nas":
+		return "NAS"
 	}
 	return id
 }
@@ -70,9 +72,13 @@ func (s *shell) libraryLabel(id string) string {
 // user signed in to.
 func (s *shell) libraryPage(c *ui.Context, tab string) {
 	accounts := s.accounts()
+	nas := s.nasIndex()
 	disliked := s.svc.Collection.Disliked()
 	var ids, labels []string
 	for _, sec := range librarySections {
+		if sec == "nas" && nas == nil {
+			continue
+		}
 		if (sec == "spotify" && !accounts.Spotify.SignedIn) || (sec == "youtube" && !accounts.YouTube.SignedIn) || (sec == "netease" && !accounts.NetEase.SignedIn) || (sec == "navidrome" && !accounts.Navidrome.SignedIn) ||
 			(sec == "disliked" && len(disliked) == 0) || !s.librarySectionOn(sec) {
 			continue
@@ -106,6 +112,8 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 					counts[i] = s.kept.Status().Tracks
 				case "computer":
 					counts[i] = len(s.svc.LocalFiles.Tracks())
+				case "nas":
+					counts[i] = len(nas.Tracks)
 				case "disliked":
 					counts[i] = len(disliked)
 				default:
@@ -142,6 +150,8 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 			s.neteaseLibrary(c)
 		case "navidrome":
 			s.navidromeLibrary(c)
+		case "nas":
+			s.nasLibrary(c, nas)
 		}
 	})
 }

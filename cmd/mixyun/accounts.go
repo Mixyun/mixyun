@@ -35,6 +35,7 @@ func (s *shell) accountSettings(c *ui.Context) {
 	}
 	// shortcut: Navidrome has no switch in Settings › Sources; add one if asked.
 	s.navidromeAccount(c, st.Navidrome)
+	s.nasSettings(c)
 	s.lastfmAccount(c, st.Lastfm)
 }
 
