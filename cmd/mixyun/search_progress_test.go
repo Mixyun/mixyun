@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -41,7 +42,9 @@ func TestProgressiveSearchPlayBeforeCompletion(t *testing.T) {
 		run.result.value, run.result.done = run.partial, true
 		window.Frame()
 		after, ok := window.Find(locales.TracksPause(first.Title))
-		if !ok || before.Y != after.Y || !window.HasText(late.Title) || shell.p.State().Queue[0].Track.ID != first.ID {
+		moved := math.Abs(float64(before.Y-after.Y)) > 0.001 || math.Abs(float64(before.X-after.X)) > 0.001
+		state := shell.p.State()
+		if !ok || moved || !window.HasText(late.Title) || !state.Playing || len(state.Queue) == 0 || state.Queue[0].Track.ID != first.ID {
 			t.Fatalf("late result moved first row or changed queue: %v %v", before, after)
 		}
 		show(shell, window, "/library/liked")
