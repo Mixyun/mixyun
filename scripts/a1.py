@@ -57,10 +57,37 @@ def patch(name, old, new):
     overlay[original] = str(copy)
 
 
+for name, anchor, stage in [
+    ("main", "func main() {", "main"),
+    ("main", "a, err := app.New(app.Options{", "new"),
+    ("main", "if stop, err := a.StartPerformance(); err != nil {", "initialized"),
+    ("main", "a.Bind()", "bind"),
+    ("main", "a.Start()", "ready"),
+    ("native", "registerFonts()", "fonts"),
+    ("native", "s := newShell(a, a.GoPlayer())", "shell"),
+    ("native", "s.inv = s.svc.Addons.List()", "addons"),
+    ("native", "s.themeCommands = s.themeCommands[:0]", "inventory"),
+    ("native", "s.restyle()\n\ts.syncPlugins()", "style"),
+    ("native", "s.syncPlugins()", "plugins"),
+    ("native", "s.lk = newLook(s.set, s.inv.Themes, dark, s.artColor, file)", "look"),
+    ("native", "switch {\n\tcase follow:", "appearance"),
+    ("native", "s.art.phosphor = s.lk.fx.phosphor", "styled"),
+    ("native", "s.panel = shownPanel(s.set.Panel)", "panel"),
+    ("native", "s.attach(mygo.NewWindow(mygo.WindowOptions{", "window"),
+    ("native", "fitOnScreen(s.win)", "created"),
+]:
+    marker = f'a1Mark("{stage}")'
+    if stage in {"addons", "inventory", "style", "plugins"}:
+        marker = f"if first {{ {marker} }}"
+    if stage in {"look", "appearance", "styled"}:
+        marker = f"if a1Frames.Load() == 0 {{ {marker} }}"
+    replacement = anchor + "\n" + marker if stage == "main" else marker + "\n" + anchor
+    patch(f"cmd/mixyun/{name}.go", anchor, replacement)
+
 patch(
     "cmd/mixyun/main.go",
     "if !mygo.App.RequestSingleInstanceLock() {",
-    'mygo.App.SetName("Mixyun A1")\n\tif !mygo.App.RequestSingleInstanceLock() {',
+    'mygo.App.SetName("Mixyun A1 " + os.Getenv("A1_MODE"))\n\tif !mygo.App.RequestSingleInstanceLock() {',
 )
 patch(
     "cmd/mixyun/native.go",
@@ -68,7 +95,7 @@ patch(
     "s.captureFromEnv()\n\tgo s.measureA1()",
 )
 patch(
-    "cmd/mixyun/shell.go", "s.art.startFrame()", "a1Frames.Add(1)\n\ts.art.startFrame()"
+    "cmd/mixyun/shell.go", "s.art.startFrame()", 'if a1Frames.Add(1)==1 { a1Mark("view") }\n\ts.art.startFrame()'
 )
 patch(
     "cmd/mixyun/topbar.go",
