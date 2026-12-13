@@ -199,3 +199,44 @@ type failingKeeper struct{}
 func (failingKeeper) Get(string) ([]byte, error) { return nil, errors.ErrUnsupported }
 func (failingKeeper) Set(string, []byte) error   { return errors.ErrUnsupported }
 func (failingKeeper) Delete(string) error        { return errors.ErrUnsupported }
+
+func TestVolumeAndMuteRefreshWhileIdle(t *testing.T) {
+	dirs, err := paths.ResolveWith("linux", t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Flush()
+	updates := make(chan struct{}, 1)
+	cancel := b.Subscribe(func() {
+		select {
+		case updates <- struct{}{}:
+		default:
+		}
+	})
+	defer cancel()
+	wait := func(wantVolume float64, wantMuted bool) {
+		t.Helper()
+		timeout := time.After(3 * time.Second)
+		for {
+			select {
+			case <-updates:
+				s := b.Snapshot()
+				if s.Volume == wantVolume && s.Muted == wantMuted {
+					return
+				}
+			case <-timeout:
+				t.Fatalf("missing update for volume %v, muted %t", wantVolume, wantMuted)
+			}
+		}
+	}
+	b.SetVolume(0.5)
+	wait(0.5, false)
+	b.ToggleMute()
+	wait(0.5, true)
+	b.ChangeVolume(-0.05)
+	wait(0.45, false)
+}

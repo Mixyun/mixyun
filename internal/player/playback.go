@@ -1033,6 +1033,7 @@ func (p *Player) apply() {
 	}
 	p.setStreamVolume()
 	p.connect.setVolume(v)
+	p.emit(StateChange)
 	p.report()
 }
 
