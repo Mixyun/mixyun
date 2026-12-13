@@ -57,6 +57,35 @@ def patch(name, old, new):
     overlay[original] = str(copy)
 
 
+patch("internal/app/secrets.go", '"sync"', '"sync"\n "bytes"')
+patch("internal/app/secrets.go", "keep: mygo.Secrets,", "keep: &a1Secrets,")
+patch(
+    "internal/app/secrets.go",
+    "type keeper = SecretKeeper",
+    """type keeper = SecretKeeper
+
+type a1Keeper struct { entries sync.Map }
+var a1Secrets a1Keeper
+
+func (store *a1Keeper) Get(key string) ([]byte, error) {
+    value, ok := store.entries.Load(key)
+    if !ok {
+        return nil, mygo.ErrSecretNotFound
+    }
+    return bytes.Clone(value.([]byte)), nil
+}
+
+func (store *a1Keeper) Set(key string, value []byte) error {
+    store.entries.Store(key, bytes.Clone(value))
+    return nil
+}
+
+func (store *a1Keeper) Delete(key string) error {
+    store.entries.Delete(key)
+    return nil
+}""",
+)
+
 for name, anchor, stage in [
     ("main", "func main() {", "main"),
     ("main", "a, err := app.New(app.Options{", "new"),
