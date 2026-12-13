@@ -71,3 +71,23 @@ func TestPlayEndless(t *testing.T) {
 		t.Errorf("more was asked %d times, the last for a queue of others", n)
 	}
 }
+
+func TestEndlessExhausted(t *testing.T) {
+	for _, candidates := range [][]media.Track{nil, tracks("first", "first")} {
+		harness := newHarness(t, Saved{}, func(services *fakeServices) {
+			services.settings.Autoplay = true
+		})
+		requests := 0
+		harness.p.PlayEndless(tracks("first"), func(context.Context) ([]media.Track, error) {
+			requests++
+			return candidates, nil
+		})
+		harness.wait("first song", playing("first"))
+		harness.p.Ended()
+		harness.wait("exhausted queue", func(player *Player) bool { return player.atEnd })
+		state := harness.p.State()
+		if requests != 1 || state.Playing || len(state.Queue) != 1 {
+			t.Errorf("requests=%d playing=%v tracks=%d", requests, state.Playing, len(state.Queue))
+		}
+	}
+}
