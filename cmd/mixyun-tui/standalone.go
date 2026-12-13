@@ -386,35 +386,45 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 	return nil, fmt.Errorf("unknown artist %s", id)
 }
 
-func (b *StandaloneBackend) Search(ctx context.Context, query string) (catalog.SearchResponse, error) {
-	sp := b.getSpotify()
-	nd := b.getNavidrome()
-	fn := catalog.SearchFuncs{
-		Settings:        b.Settings(),
-		SpotifySignedIn: sp.SignedIn(),
-		NetEase:         b.getNetEase().Search,
-		YouTube:         b.getYouTube().SearchAll,
-		Spotify: func(ctx context.Context, q string) (media.SearchResults, error) {
-			return sp.Search(ctx, q, b.spotifyUserID(ctx))
-		},
-		Local: func(q string) media.SearchResults {
+// SearchFuncs initializes only enabled clients. A retry asks for one source.
+func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
+	set := b.Settings()
+	fn := catalog.SearchFuncs{Settings: set}
+	want := func(source media.Source) bool { return only == "" || only == source }
+	if want(media.SourceNetEase) && set.SourceOn(settings.SourceNetEase) {
+		fn.NetEase = b.getNetEase().Search
+	}
+	if want(media.SourceYouTube) && set.SourceOn(settings.SourceYouTubeMusic) {
+		fn.YouTube = b.getYouTube().SearchAll
+	}
+	if want(media.SourceSpotify) && set.SourceOn(settings.SourceSpotify) {
+		sp := b.getSpotify()
+		if sp.SignedIn() {
+			fn.SpotifySignedIn = true
+			fn.Spotify = func(ctx context.Context, q string) (media.SearchResults, error) {
+				return sp.Search(ctx, q, b.spotifyUserID(ctx))
+			}
+		}
+	}
+	if want(media.SourceFile) && set.SourceOn(settings.SourceFiles) {
+		fn.Local = func(q string) media.SearchResults {
 			if lf := b.getLocalFiles(); lf != nil {
 				return lf.Search(q, 30)
 			}
 			return catalog.EmptyResults()
-		},
-	}
-	if navidromeSignedIn(nd) {
-		fn.Navidrome = func(ctx context.Context, q string) (media.SearchResults, error) {
-			return searchNavidrome(ctx, nd, q)
 		}
 	}
-	res, err := catalog.Search(ctx, query, fn)
-	if q := strings.TrimSpace(query); err == nil && q != "" {
-		b.library.AddSearch(q)
+	if want(media.SourceNavidrome) {
+		if nd := b.getNavidrome(); navidromeSignedIn(nd) {
+			fn.Navidrome = func(ctx context.Context, q string) (media.SearchResults, error) {
+				return searchNavidrome(ctx, nd, q)
+			}
+		}
 	}
-	return res, err
+	return fn
 }
+
+func (b *StandaloneBackend) RecordSearch(query string) { _ = b.library.AddSearch(query) }
 
 func searchNavidrome(ctx context.Context, nd *subsonic.Client, query string) (media.SearchResults, error) {
 	q := strings.ToLower(strings.TrimSpace(query))

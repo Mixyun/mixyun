@@ -56,6 +56,7 @@ var DefaultBindings = []KeyBinding{
 	{Display: "l", LabelKey: "key.like", Action: ActionLike},
 	{Display: "a", LabelKey: "key.enqueue", Action: ActionEnqueue},
 	{Display: "/", LabelKey: "key.search", Action: ActionSearch},
+	{Display: "R", LabelKey: "key.retry"},
 	{Display: "1", LabelKey: "key.viewLyrics", Action: ActionViewLyrics},
 	{Display: "2", LabelKey: "key.viewQueue", Action: ActionViewQueue},
 	{Display: "3", LabelKey: "key.viewLibrary", Action: ActionViewLibrary},

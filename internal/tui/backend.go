@@ -108,7 +108,8 @@ type Backend interface {
 	AlbumTracks(ctx context.Context, id string) ([]media.Track, error)
 	ArtistTracks(ctx context.Context, id string) ([]media.Track, error)
 
-	Search(ctx context.Context, query string) (catalog.SearchResponse, error)
+	SearchFuncs(only media.Source) catalog.SearchFuncs
+	RecordSearch(query string)
 	Lyrics(ctx context.Context, t media.Track) (LyricsBundle, error)
 
 	AccountStatuses(ctx context.Context) []AccountStatus
