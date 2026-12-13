@@ -1,0 +1,149 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/fzn0x/mixmusic/internal/app"
+)
+
+var a1Frames, a1Line atomic.Int64
+var a1Focus atomic.Bool
+var a1Row atomic.Value
+
+func (shell *shell) measureA1() {
+	log, err := os.Create(os.Getenv("A1_LOG"))
+	if err != nil {
+		panic(err)
+	}
+	defer mygo.App.Quit()
+	defer log.Close()
+	start, _ := strconv.ParseInt(os.Getenv("A1_START"), 10, 64)
+	wait := func(ok func() bool) bool {
+		deadline := time.Now().Add(15 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				fmt.Fprintln(log, "timeout", "frames", a1Frames.Load(), "visible", shell.win.IsVisible(), "focused", shell.win.IsFocused(), "minimized", shell.win.IsMinimized())
+				return false
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return true
+	}
+	if !wait(func() bool { return a1Frames.Load() > 0 }) {
+		return
+	}
+	shell.win.Show()
+	shell.win.Focus()
+	nextFocus := time.Now()
+	if !wait(func() bool {
+		if time.Now().After(nextFocus) {
+			shell.update(func() { shell.searchBox.Focus() })
+			nextFocus = time.Now().Add(50 * time.Millisecond)
+		}
+		return a1Focus.Load()
+	}) {
+		return
+	}
+	fmt.Fprintln(log, "focus_ms", float64(time.Now().UnixNano()-start)/1e6)
+	if os.Getenv("A1_MODE") == "online" {
+		for _, query := range []string{"晴天", "稻香", "夜曲", "七里香", "青花瓷"} {
+			location := searchPath(query)
+			started := time.Now()
+			shell.update(func() { shell.open(location) })
+			if wait(func() bool { return a1Row.Load() == location }) {
+				fmt.Fprintln(log, query, "online_search_ms", time.Since(started).Milliseconds())
+			}
+			time.Sleep(time.Second)
+		}
+		fmt.Fprintln(log, "complete")
+		return
+	}
+	if os.Getenv("A1_MODE") != "play" {
+		fmt.Fprintln(log, "complete")
+		return
+	}
+	music := os.Getenv("A1_MUSIC")
+	tracks := shell.svc.LocalFiles.Open([]string{filepath.Join(music, "Baseline0.wav"), filepath.Join(music, "Baseline1.wav")}).Tracks
+	if len(tracks) != 2 {
+		fmt.Fprintln(log, "missing tracks")
+		return
+	}
+	if !wait(func() bool { return len(shell.svc.LocalFiles.Tracks()) >= 2 }) {
+		return
+	}
+	for index := range 5 {
+		location := searchPath([]string{"Baseline0", "Baseline1", "Base", "Baseline", "line1"}[index])
+		started := time.Now()
+		shell.update(func() { shell.open(location) })
+		if !wait(func() bool { return a1Row.Load() == location }) {
+			return
+		}
+		fmt.Fprintln(log, "local_search_ms", time.Since(started).Milliseconds())
+		time.Sleep(time.Second)
+	}
+	shell.update(func() { shell.navigate("/library/computer") })
+	var initialSamples int64
+	sample := func(label string) {
+		stats, _ := exec.Command("ps", "-p", strconv.Itoa(os.Getpid()), "-o", "%cpu=,rss=").Output()
+		state := shell.p.State()
+		fmt.Fprintln(log, time.Now().Format(time.RFC3339), label, strings.TrimSpace(string(stats)), a1Frames.Load(), state.Playing, state.Position.Seconds(), shell.win.IsMinimized(), a1Line.Load(), float64(app.A1Samples.Load()-initialSamples)/48000)
+	}
+	time.Sleep(2 * time.Second)
+	sample("idle-start")
+	time.Sleep(30 * time.Second)
+	sample("idle-end")
+	shell.p.PlayTracks(tracks, 0)
+	if !wait(func() bool { return app.A1Sign.Load() == 1 }) {
+		return
+	}
+	for index := range 5 {
+		time.Sleep(time.Second)
+		target := int64(-1)
+		if index%2 == 1 {
+			target = 1
+		}
+		started := time.Now().UnixNano()
+		shell.p.PlayTracks(tracks, (index+1)%2)
+		if !wait(func() bool { return app.A1Sign.Load() == target && app.A1Time.Load() > started }) {
+			return
+		}
+		fmt.Fprintln(log, "switch_ms", float64(app.A1Time.Load()-started)/1e6)
+	}
+	origin := time.Now()
+	initialSamples = app.A1Samples.Load()
+	sample("front-start")
+	time.Sleep(30 * time.Second)
+	sample("front-end")
+	shell.update(shell.toggleStage)
+	time.Sleep(3 * time.Second)
+	sample("lyrics-start")
+	time.Sleep(30 * time.Second)
+	sample("lyrics-end")
+	shell.update(shell.toggleStage)
+	time.Sleep(time.Second)
+	shell.win.Minimize()
+	time.Sleep(3 * time.Second)
+	sample("min-start")
+	time.Sleep(30 * time.Second)
+	sample("min-end")
+	for minute := 5; minute <= 60; minute += 5 {
+		time.Sleep(time.Until(origin.Add(time.Duration(minute) * time.Minute)))
+		sample(fmt.Sprintf("minute-%d", minute))
+		state := shell.p.State()
+		elapsed := time.Since(origin).Seconds()
+		output := float64(app.A1Samples.Load()-initialSamples) / 48000
+		if !state.Playing || math.Abs(state.Position.Seconds()-elapsed) > 1 || math.Abs(output-elapsed) > 1 {
+			fmt.Fprintln(log, "timing anomaly", minute)
+		}
+	}
+	fmt.Fprintln(log, "complete")
+}
