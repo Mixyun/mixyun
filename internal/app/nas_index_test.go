@@ -3,9 +3,11 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -18,7 +20,8 @@ import (
 func TestNASIncrementalLibrary(t *testing.T) {
 	var version, rootReads, childReads atomic.Int32
 	var offline, removed, partial atomic.Bool
-	first := flacTagged(t, "TITLE=初雪", "ARTIST=Winter", "ALBUM=冬日")
+	cover := pngCover(32)
+	first := flacTagged(t, "TITLE=初雪", "ARTIST=Winter", "ALBUM=冬日", "COVERARTMIME=image/png", "COVERART="+base64.StdEncoding.EncodeToString(cover))
 	revised := flacTagged(t, "TITLE=新雪", "ARTIST=Winter", "ALBUM=冬日")
 	item := func(name string, revision int32) string {
 		return strings.Replace(davItem(name, false), "</d:prop>", fmt.Sprintf("<d:getetag>\"%d\"</d:getetag></d:prop>", revision), 1)
@@ -61,6 +64,11 @@ func TestNASIncrementalLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	application := &App{opts: Options{CacheDir: t.TempDir()}, library: collection, nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
+	application.opts.DataDir = t.TempDir()
+	if err := application.openLocalFiles(); err != nil {
+		t.Fatal(err)
+	}
+	defer application.localScans.cancel()
 	accounts := Accounts{application}
 	account := NASAccount{server.URL + "/music/", "test"}
 	ctx := t.Context()
@@ -74,11 +82,26 @@ func TestNASIncrementalLibrary(t *testing.T) {
 		}
 		return index
 	}
+	cache, err := accounts.nasCache(account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A previous build saved the same ETag without extracting artwork.
+	if err := cache.Set([]nasRecord{{Version: `"0"`, Track: account.Track("", "a.flac")}}); err != nil {
+		t.Fatal(err)
+	}
 	index := scan()
 	if len(index.Tracks) != 2 || len(index.Search("WINter 冬日 初雪")) != 2 || index.Tracks[0].DurationMs <= 0 {
 		t.Fatalf("metadata: %+v", index.Tracks)
 	}
 	track := index.Track("专辑", "b.flac")
+	if len(track.Artwork) != 1 {
+		t.Fatal("missing embedded artwork")
+	}
+	file, ok := application.localFiles.ArtFile(track.Artwork[0].URL)
+	if data, err := os.ReadFile(file); !ok || err != nil || !bytes.Equal(data, cover) {
+		t.Fatal("wrong cached picture", err)
+	}
 	likes := Collection{application}
 	if err := likes.SetLiked(ctx, track, true); err != nil {
 		t.Fatal(err)
@@ -88,10 +111,21 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	if rootReads.Load() != beforeRoot || childReads.Load() != beforeChild {
 		t.Fatal("unchanged files downloaded again")
 	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	scan()
+	if _, err := os.Stat(file); err != nil {
+		t.Fatal("missing cover was not restored", err)
+	}
+	beforeRoot, beforeChild = rootReads.Load(), childReads.Load()
 	version.Add(1)
 	index = scan()
 	if rootReads.Load() != beforeRoot || childReads.Load() <= beforeChild || len(index.Search("新雪")) != 1 || index.Track("专辑", "b.flac").ID != track.ID {
 		t.Fatal("changed track not refreshed in isolation")
+	}
+	if len(index.Track("专辑", "b.flac").Artwork) != 0 {
+		t.Fatal("stale cover after tag change")
 	}
 	offline.Store(true)
 	if _, err := accounts.ScanNAS(ctx, account); err == nil {
