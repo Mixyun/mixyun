@@ -11,6 +11,7 @@ package player
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -642,7 +643,7 @@ func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 			p.unshuffled = ordered(p.s.Queue, saved.Order)
 		}
 	}
-	p.snap = p.s
+	p.snap = p.snapshot()
 	go p.run()
 	p.do(p.apply)
 	return p
@@ -775,13 +776,24 @@ func (p *Player) run() {
 	}
 }
 
+// snapshot is the state as it stands, for readers of it, as a state of its
+// own: its queue is copied, so that neither the player's goroutine changing
+// it later, nor the write of the queue that reads it beside it, races with
+// the other. Its unshuffled and played are copied with it, in publish.
+func (p *Player) snapshot() State {
+	st := p.s
+	st.Queue = slices.Clone(p.s.Queue)
+	return st
+}
+
 // publish shows readers the state, and tells subscribers what changed.
 func (p *Player) publish() {
 	events, notices := p.events, p.notices
 	p.events, p.notices = nil, nil
 	p.mu.Lock()
-	p.snap = p.s
-	p.snapOrder, p.snapPlayed = p.unshuffled, p.played
+	p.snap = p.snapshot()
+	p.snapOrder = slices.Clone(p.unshuffled)
+	p.snapPlayed = maps.Clone(p.played)
 	p.snapHome = p.home.volume
 	p.version++
 	subs, noticed := p.subs, p.noticed

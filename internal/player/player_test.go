@@ -1683,6 +1683,27 @@ func (h *harness) saves() int {
 	return n
 }
 
+// TestStateIsItsOwn keeps a change the player makes after it published the
+// state from showing through it: the queue it published is its own, as the
+// write of the queue reads it beside the player.
+func TestStateIsItsOwn(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	st := h.p.State()
+	if len(st.Queue) != 2 {
+		t.Fatalf("the state holds %d entries", len(st.Queue))
+	}
+	before := st.Queue[1].UID
+	h.on(func(p *Player) {
+		p.s.Queue[0].Skip = SkipDisliked
+		p.s.Queue[1].UID = "changed"
+	})
+	if st.Queue[0].Skip != "" || st.Queue[1].UID != before {
+		t.Errorf("the published state changed with the player: %q, %q", st.Queue[0].Skip, st.Queue[1].UID)
+	}
+}
+
 // TestQueueEditsSaved edits the queue while paused, when nothing plays to
 // report it: each edit is kept.
 func TestQueueEditsSaved(t *testing.T) {
