@@ -1,0 +1,89 @@
+package bilibili
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+)
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func fixture(t *testing.T, reply func(*http.Request) string) {
+	t.Helper()
+	old := client
+	t.Cleanup(func() { client = old })
+	client = &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(reply(r)))}, nil
+	})}
+}
+
+func TestSearchAndParts(t *testing.T) {
+	const bv = "BV1Yiz3YxEJM"
+	fixture(t, func(r *http.Request) string {
+		switch r.URL.Path {
+		case "/x/web-interface/search/all/v2":
+			if r.URL.Query().Get("keyword") != "A & B" {
+				t.Fatal(r.URL)
+			}
+			return `{"code":0,"data":{"result":[{"result_type":"live","data":{}},{"result_type":"video","data":[{"bvid":"BV1Yiz3YxEJM","author":"Band","title":"<em class=\"keyword\">A</em> &amp; B","play":123,"duration":"120:2","pic":"//i0.hdslb.com/cover"},{"bvid":"BV1Yiz3YxEJM"},{"bvid":"bad"}]}]}}`
+		case "/x/web-interface/view":
+			return `{"code":0,"data":{"bvid":"BV1Yiz3YxEJM","title":"Album","owner":{"name":"Band"},"pages":[{"page":1,"cid":27041204717,"part":"One","duration":120},{"page":2,"cid":27041205413,"part":"Two","duration":130}]}}`
+		case "/x/player/playurl":
+			if r.URL.Query().Get("cid") != "27041205413" || r.URL.Query().Get("bvid") != bv {
+				t.Fatal(r.URL)
+			}
+			return `{"code":0,"data":{"timelength":130000,"dash":{"audio":[{"baseUrl":"https://a.bilivideo.cn/audio?deadline=2000000000","codecs":"mp4a.40.2","bandwidth":160000},{"base_url":"https://b.bilivideo.com/audio","codecs":"mp4a.40.2","bandwidth":64000}]}}}`
+		}
+		t.Fatal(r.URL)
+		return ""
+	})
+	ctx := t.Context()
+	result, err := Search(ctx, " A & B ")
+	if err != nil || len(result.Tracks) != 1 {
+		t.Fatal(result, err)
+	}
+	tr := result.Tracks[0]
+	if tr.Title != "A & B" || tr.DurationMs != 7202000 || tr.Source != media.SourceBilibili || tr.ID != "bv:"+bv || tr.Plays != 123 || tr.Artwork[0].URL != "https://i0.hdslb.com/cover" {
+		t.Fatal(tr)
+	}
+	result, err = Search(ctx, bv)
+	if err != nil || len(result.Tracks) != 2 {
+		t.Fatal(result, err)
+	}
+	id := bv + ".27041205413"
+	part, err := Lookup(ctx, id)
+	if err != nil || part.ID != result.Tracks[1].ID || part.ID != "bv:"+id || !strings.Contains(part.Title, "P2 Two") || !strings.HasSuffix(part.URL, "?p=2") {
+		t.Fatal(part, err)
+	}
+	if _, err := Lookup(ctx, bv+".999"); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+	for saver, want := range map[bool]int{true: 64000, false: 160000} {
+		a, err := Resolve(ctx, id, saver)
+		if err != nil || a.Bandwidth != want || a.Duration != 130*time.Second || !saver && a.Expires.Unix() != 2000000000 {
+			t.Fatal(a, err)
+		}
+	}
+}
+
+func TestUnavailable(t *testing.T) {
+	for _, id := range []string{"BV1Yiz3YxEJM.0", "BV1Yiz3YxEJM.-1", "BV1Yiz3YxEJM.1/2", "BV1Yiz3YxEJM.", "bad"} {
+		if ValidID(id) {
+			t.Fatal(id)
+		}
+	}
+	fixture(t, func(*http.Request) string { return `{"code":-403,"data":null}` })
+	if _, err := Search(t.Context(), "denied"); err == nil {
+		t.Fatal("expected API error")
+	}
+	if _, err := selectAudio([]representation{{BaseURL: "https://other.example/audio", Codecs: "mp4a.40.2", Bandwidth: 120000}}, 1, false); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+}

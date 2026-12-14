@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
@@ -68,6 +69,7 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
 	fn.Register(media.SourceNetEase, c.a.netease.Search)
+	fn.Register(media.SourceBilibili, bilibili.Search)
 	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
 	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
@@ -622,6 +624,9 @@ func (c *Catalog) youtubeLyrics(ctx context.Context, track media.Track) (lyrics.
 	_, videoID, err := media.ParseID(yt.ID)
 	if err != nil {
 		return lyrics.Lyrics{}, err
+	}
+	if yt.Source != media.SourceYouTube {
+		return lyrics.Lyrics{}, lyrics.ErrNotFound
 	}
 	text, source, err := c.a.youtube.Lyrics(ctx, videoID)
 	if err != nil {

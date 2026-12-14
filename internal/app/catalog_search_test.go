@@ -45,6 +45,7 @@ func TestSearchListsSpotifyPlaylistsItOpens(t *testing.T) {
 	a.netease = netease.New()
 	a.netease.BaseURL = yt.URL
 	set := settings.Default()
+	set.SourcesOff = []string{settings.SourceBilibili}
 	st, err := store.Open(filepath.Join(t.TempDir(), "settings.json"), set)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +61,7 @@ func TestSearchListsSpotifyPlaylistsItOpens(t *testing.T) {
 	}
 
 	// Spotify turned off isn't asked: the others failing, the search does.
-	set.SourcesOff = []string{settings.SourceSpotify}
+	set.SourcesOff = append(set.SourcesOff, settings.SourceSpotify)
 	if err := st.Set(set); err != nil {
 		t.Fatal(err)
 	}

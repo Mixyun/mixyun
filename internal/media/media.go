@@ -25,6 +25,7 @@ const (
 	// Subsonic API.
 	SourceNavidrome Source = "navidrome"
 	SourceNAS       Source = "nas"
+	SourceBilibili  Source = "bilibili"
 	// SourceLocal is MixMusic itself: playlists made in the app.
 	SourceLocal Source = "local"
 	// SourceFile is the music kept on the user's computer, which MixMusic

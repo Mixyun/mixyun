@@ -25,7 +25,7 @@ const usage = `Usage of mixyun:
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, file, navidrome (when available). A query plays the first result.
+spotify, bilibili, file, navidrome (when available). A query plays the first result.
 `
 
 func parseCommand(args []string) (control.Request, error) {

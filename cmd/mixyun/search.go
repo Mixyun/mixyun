@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -33,17 +34,17 @@ const (
 	// youtubeScope is YouTube's own search: the website's videos, which
 	// YouTube Music doesn't list.
 	youtubeScope
+	bilibiliScope
 )
 
-// searchScopeLabels are the names of the services a search covers: all of
-// them, Spotify, NetEase Cloud Music, YouTube Music, and YouTube itself.
+// searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube"}
+	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -75,6 +76,10 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
 	}
+	if !s.sourceOn(media.SourceBilibili) && r.Additional != nil {
+		r.Additional = maps.Clone(r.Additional)
+		delete(r.Additional, media.SourceBilibili)
+	}
 	return r
 }
 
@@ -101,6 +106,8 @@ func interleave[T any](lists ...[]T) []T {
 // is asked apart, by youtubeResults.
 func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 	switch scope {
+	case bilibiliScope:
+		return r.Additional[media.SourceBilibili]
 	case spotifyScope:
 		return r.Spotify
 	case neteaseScope:
@@ -109,7 +116,7 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 		return r.YouTube
 	}
 	return media.SearchResults{
-		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks),
+		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks),
 		Videos:    interleave(r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos),
 		Albums:    interleave(r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums),
 		Artists:   interleave(r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists),

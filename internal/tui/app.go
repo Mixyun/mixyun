@@ -1066,6 +1066,8 @@ func formatDuration(d time.Duration) string {
 
 func sourceBadge(src media.Source) string {
 	switch src {
+	case media.SourceBilibili:
+		return "Bilibili"
 	case media.SourceNetEase:
 		return "NetEase"
 	case media.SourceYouTube:

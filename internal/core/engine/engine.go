@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -57,6 +58,11 @@ func StreamKey(t media.Track) (string, error) {
 		return "", media.ErrBadID
 	}
 	switch source {
+	case media.SourceBilibili:
+		if !bilibili.ValidID(native) {
+			return "", media.ErrBadID
+		}
+		return stream.BilibiliKey(native), nil
 	case media.SourceYouTube:
 		return native, nil
 	case media.SourceNetEase:
