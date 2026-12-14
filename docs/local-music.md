@@ -42,6 +42,17 @@ in base64, so that they name the same files after a restart.
 
 ## Feiniu (fnOS) and other NAS shares
 
+For direct access, open **Settings → Accounts → NAS music · WebDAV** and
+enter the music folder URL and a read-only account. Use HTTPS. For a private
+IP address with an untrusted certificate, compare the SHA-256 fingerprint
+with the certificate on the NAS before choosing **Trust and connect**.
+This trusts that exact certificate, including its name and validity dates.
+After certificate renewal, disconnect and verify the new fingerprint.
+HTTP is available only for literal private IPv4 or IPv6 addresses and sends
+credentials in clear text. Use it only on a trusted LAN.
+
+To use a mounted share instead:
+
 1. Share a music folder on the NAS. Give the listening account read-only
    access. Keep SMB/NFS on your LAN or VPN.
 2. Mount the share in your operating system. On Windows, map a network

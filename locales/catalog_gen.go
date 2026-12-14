@@ -630,11 +630,11 @@ func (msgs Messages) AccountSettingsNasAccess() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasAccess", nil)
 }
 
-// AccountSettingsNasAddress says "Enter an HTTPS folder URL, username and password."
+// AccountSettingsNasAddress says "Enter a folder URL, username and password. HTTP requires a private IP address."
 // in the language the app shows.
 func AccountSettingsNasAddress() string { return In(i18n.Locale()).AccountSettingsNasAddress() }
 
-// AccountSettingsNasAddress says "Enter an HTTPS folder URL, username and password."
+// AccountSettingsNasAddress says "Enter a folder URL, username and password. HTTP requires a private IP address."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsNasAddress() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasAddress", nil)
@@ -648,6 +648,16 @@ func AccountSettingsNasBrowse() string { return In(i18n.Locale()).AccountSetting
 // in the language of msgs.
 func (msgs Messages) AccountSettingsNasBrowse() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasBrowse", nil)
+}
+
+// AccountSettingsNasCertificate says "The certificate failed verification. Check this SHA-256 fingerprint on your NAS before trusting it."
+// in the language the app shows.
+func AccountSettingsNasCertificate() string { return In(i18n.Locale()).AccountSettingsNasCertificate() }
+
+// AccountSettingsNasCertificate says "The certificate failed verification. Check this SHA-256 fingerprint on your NAS before trusting it."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasCertificate() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasCertificate", nil)
 }
 
 // AccountSettingsNasEmpty says "No subfolders or supported audio files."
@@ -670,14 +680,24 @@ func (msgs Messages) AccountSettingsNasFailure() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasFailure", nil)
 }
 
-// AccountSettingsNasHint says "Browse music on your NAS over HTTPS with read-only WebDAV access."
+// AccountSettingsNasHint says "Browse music on your NAS with read-only WebDAV access."
 // in the language the app shows.
 func AccountSettingsNasHint() string { return In(i18n.Locale()).AccountSettingsNasHint() }
 
-// AccountSettingsNasHint says "Browse music on your NAS over HTTPS with read-only WebDAV access."
+// AccountSettingsNasHint says "Browse music on your NAS with read-only WebDAV access."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsNasHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasHint", nil)
+}
+
+// AccountSettingsNasHttp says "HTTP sends your username and password in plain text. Use only on a trusted LAN."
+// in the language the app shows.
+func AccountSettingsNasHttp() string { return In(i18n.Locale()).AccountSettingsNasHttp() }
+
+// AccountSettingsNasHttp says "HTTP sends your username and password in plain text. Use only on a trusted LAN."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasHttp() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasHttp", nil)
 }
 
 // AccountSettingsNasNext says "Next page"
@@ -708,6 +728,16 @@ func AccountSettingsNasTitle() string { return In(i18n.Locale()).AccountSettings
 // in the language of msgs.
 func (msgs Messages) AccountSettingsNasTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNasTitle", nil)
+}
+
+// AccountSettingsNasTrust says "Trust and connect"
+// in the language the app shows.
+func AccountSettingsNasTrust() string { return In(i18n.Locale()).AccountSettingsNasTrust() }
+
+// AccountSettingsNasTrust says "Trust and connect"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsNasTrust() string {
+	return Catalog.Format(msgs.locale, "accountSettingsNasTrust", nil)
 }
 
 // AccountSettingsNasUp says "Parent folder"

@@ -60,7 +60,7 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	application := &App{opts: Options{CacheDir: t.TempDir()}, library: collection, nasStore: jsonSecret[davCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
+	application := &App{opts: Options{CacheDir: t.TempDir()}, library: collection, nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
 	accounts := Accounts{application}
 	account := NASAccount{server.URL + "/music/", "test"}
 	ctx := t.Context()

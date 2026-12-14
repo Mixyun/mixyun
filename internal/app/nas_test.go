@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -41,7 +43,7 @@ func TestNASReadOnly(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	login := davCredential{server.URL + "/音乐", "user", "secret"}
+	login := nasCredential{Folder: server.URL + "/音乐", Username: "user", Password: "secret"}
 	read := func(dir string) ([]NASEntry, error) {
 		return listNAS(t.Context(), server.Client().Transport, login, dir)
 	}
@@ -79,9 +81,9 @@ func TestNASLargeDirectory(t *testing.T) {
 	}
 }
 func TestNASAccountIsolation(t *testing.T) {
-	store := jsonSecret[davCredential]{testSecret(t, newKeeper(), nil)}
+	store := jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}
 	svc := Accounts{&App{nasStore: store}}
-	original := davCredential{"https://example.org/music/", "user", "private"}
+	original := nasCredential{Folder: "https://example.org/music/", Username: "user", Password: "private"}
 	if err := store.Save(original); err != nil {
 		t.Fatal(err)
 	}
@@ -100,5 +102,65 @@ func TestNASAccountIsolation(t *testing.T) {
 	}
 	if saved, err := svc.NASAccount(ctx); err != nil || saved.Folder != "" {
 		t.Fatal("account still present")
+	}
+}
+
+func TestNASLANOrigins(t *testing.T) {
+	for _, address := range []string{"http://192.168.1.20:5005/", "http://[fd00::1]/", "https://nas.example/"} {
+		if _, err := nasURL(nasCredential{Folder: address, Username: "u", Password: "p"}, ""); err != nil {
+			t.Error(address, err)
+		}
+	}
+	for _, address := range []string{"http://nas.local/", "http://192.168.1.1.example/", "http://203.0.113.2/", "http://192.168.1.1@evil.example/", "http://[2001:db8::1]/", "http://[fe80::1%25en0]/"} {
+		if _, err := nasURL(nasCredential{Folder: address, Username: "u", Password: "p"}, ""); !errors.Is(err, ErrNASAddress) {
+			t.Error(address, err)
+		}
+	}
+	if _, err := nasURL(nasCredential{Folder: "https://example.org", Username: "u", Password: "p", Fingerprint: "pin"}, ""); !errors.Is(err, ErrNASAddress) {
+		t.Fatal("accepted public pin")
+	}
+}
+
+func TestNASCertificateConfirmation(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if user, password, ok := r.BasicAuth(); !ok || user != "user" || password != "secret" {
+			t.Error("missing credentials")
+		}
+		w.WriteHeader(207)
+		fmt.Fprint(w, davStart, davItem("/", true), "</d:multistatus>")
+	}))
+	defer server.Close()
+	// Route the private test address to the local TLS fixture.
+	fixture := &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, network, server.Listener.Addr().String())
+	}}
+	application := &App{nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: fixture}
+	svc := Accounts{application}
+	account := NASAccount{"https://192.168.1.1/", "user"}
+	ctx := t.Context()
+	_, err := svc.NASConnect(ctx, account, "secret")
+	var cert *NASCertificateError
+	if !errors.As(err, &cert) || cert.Fingerprint != nasFingerprint(server.Certificate()) || requests.Load() != 0 {
+		t.Fatalf("initial handshake: %v", err)
+	}
+
+	if _, err := svc.NASConnectPinned(ctx, account, "secret", cert.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := application.nasStore.Load()
+	if err != nil || saved.Fingerprint != cert.Fingerprint {
+		t.Fatal("pin missing")
+	}
+	if _, err := svc.NASList(ctx, account, ""); err != nil {
+		t.Fatal(err)
+	}
+	saved.Fingerprint = strings.Repeat("0", 64)
+	if err := application.nasStore.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.NASList(ctx, account, ""); err == nil || requests.Load() != 2 {
+		t.Fatal("sent credentials after certificate change")
 	}
 }
