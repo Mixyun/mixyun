@@ -332,11 +332,13 @@ type shell struct {
 	lastfmKey, lastfmSecret string
 	// The Navidrome connection's fields.
 	navidromeServer, navidromeUser, navidromePassword string
-	nas                                               nasBrowser
-	nasScanCancel                                     context.CancelFunc
-	nasScanToken                                      *int
-	nasResults                                        nasSearchResults
-	signingIn                                         string
+	// The Jellyfin connection's fields.
+	jellyfinServer, jellyfinToken string
+	nas                           nasBrowser
+	nasScanCancel                 context.CancelFunc
+	nasScanToken                  *int
+	nasResults                    nasSearchResults
+	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
 	// yet to be typed.
 	llmCustom bool

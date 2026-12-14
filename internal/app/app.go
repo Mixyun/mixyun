@@ -26,6 +26,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/diag"
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/gitsync"
+	"github.com/fzn0x/mixmusic/internal/jellyfin"
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
@@ -103,6 +104,9 @@ type Options struct {
 	// NASSecretKeeper keeps the NAS password and certificate pin in place
 	// of the credential store when set: tests fake it.
 	NASSecretKeeper SecretKeeper
+	// JellyfinSecretKeeper keeps the Jellyfin API token in place of the
+	// credential store when set: tests fake it.
+	JellyfinSecretKeeper SecretKeeper
 	// ProblemWait is how long a settings.json with a mistake waits to be
 	// told of, a second when zero: tests shorten it, at once when
 	// negative.
@@ -177,12 +181,17 @@ type App struct {
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
-	nasStore       jsonSecret[nasCredential]
-	nasTransport   http.RoundTripper
-	nasMu          sync.Mutex
-	nasScanMu      sync.Mutex
-	nasSession     context.Context
-	nasStop        context.CancelFunc
+	// jellyfin is the user's Jellyfin server, read-only for now.
+	jellyfin      *jellyfin.Client
+	jellyfinStore jsonSecret[jellyfinCredential]
+	jellyfinMu    sync.Mutex
+	jellyfinState jellyfinCredential
+	nasStore      jsonSecret[nasCredential]
+	nasTransport  http.RoundTripper
+	nasMu         sync.Mutex
+	nasScanMu     sync.Mutex
+	nasSession    context.Context
+	nasStop       context.CancelFunc
 
 	auth         *spotify.Auth
 	spotify      *spotify.Client
@@ -401,6 +410,12 @@ func New(opts Options) (*App, error) {
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{newSecretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
+	a.jellyfin = jellyfin.New()
+	if opts.JellyfinSecretKeeper != nil {
+		a.jellyfinStore = jsonSecret[jellyfinCredential]{&secretStore{key: jellyfinSecret, keep: opts.JellyfinSecretKeeper}}
+	} else {
+		a.jellyfinStore = jsonSecret[jellyfinCredential]{newSecretStore(opts.DataDir, jellyfinSecret, "", "jellyfin.dpapi")}
+	}
 	if opts.NASSecretKeeper != nil {
 		a.nasStore = jsonSecret[nasCredential]{&secretStore{key: "webdav-music", keep: opts.NASSecretKeeper}}
 	} else {
@@ -443,6 +458,7 @@ func New(opts Options) (*App, error) {
 	a.proxy = stream.NewProxy(a.resolver)
 	a.openNetEase()
 	a.openNavidrome()
+	a.openJellyfin()
 	// The player asks whether the network answers, which audio coming
 	// tells too.
 	a.online = online.New(online.Probe)

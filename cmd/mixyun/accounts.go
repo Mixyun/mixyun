@@ -38,6 +38,7 @@ func (s *shell) accountSettings(c *ui.Context) {
 	}
 	// shortcut: Navidrome has no switch in Settings › Sources; add one if asked.
 	s.navidromeAccount(c, st.Navidrome)
+	s.jellyfinAccount(c, st.Jellyfin)
 	if s.sourceOn(media.SourceNAS) {
 		s.nasSettings(c)
 	}
@@ -525,6 +526,9 @@ func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 			}
 			if kind == "navidrome" {
 				s.navidromePassword = ""
+			}
+			if kind == "jellyfin" {
+				s.jellyfinToken = ""
 			}
 			clear(s.loads)
 		})

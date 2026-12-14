@@ -51,6 +51,8 @@ type AccountsStatus struct {
 	ListenBrainz ListenBrainzAccount `json:"listenbrainz"`
 	// Navidrome is the connection to the user's own Navidrome server.
 	Navidrome NavidromeAccount `json:"navidrome"`
+	// Jellyfin is the connection to the user's own Jellyfin server, read-only.
+	Jellyfin JellyfinAccount `json:"jellyfin"`
 }
 
 // Accounts signs the user in and out of their music services.
@@ -103,6 +105,7 @@ func (a *App) knownAccountsStatus() AccountsStatus {
 	status.Spotify.Profile = spotifyMe
 	status.ListenBrainz = a.listenbrainzAccount()
 	status.Navidrome = a.navidromeAccount()
+	status.Jellyfin = a.jellyfinAccount()
 	read := false
 	if status.Spotify.SignedIn && spotifyMe == nil {
 		status.Spotify.Error = errs.spotify
@@ -162,7 +165,7 @@ func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 			sp.Profile = &me
 		}
 	}
-	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount()}
+	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
 }
 
 // spotifyProfile returns the signed-in Spotify user, asking Spotify once.

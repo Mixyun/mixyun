@@ -1,0 +1,209 @@
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/jellyfin"
+)
+
+type jellyfinFixture struct {
+	server    *httptest.Server
+	mu        sync.Mutex
+	serverID  string
+	token     string
+	libraries string
+	seenToken []string
+}
+
+func newJellyfinFixture(t *testing.T, serverID, token string, libraries string) *jellyfinFixture {
+	t.Helper()
+	f := &jellyfinFixture{serverID: serverID, token: token, libraries: libraries}
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		id, wantToken, libs := f.serverID, f.token, f.libraries
+		f.seenToken = append(f.seenToken, r.Header.Get("X-Emby-Token"))
+		f.mu.Unlock()
+		if r.Header.Get("X-Emby-Token") != wantToken {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/System/Info":
+			fmt.Fprint(w, `{"ServerName":"Home"}`)
+		case "/System/Info/Public":
+			fmt.Fprintf(w, `{"ServerName":"Home","Version":"10.9","Id":%q}`, id)
+		case "/Library/MediaFolders":
+			fmt.Fprint(w, libs)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(f.server.Close)
+	return f
+}
+
+func (f *jellyfinFixture) setID(id string) {
+	f.mu.Lock()
+	f.serverID = id
+	f.mu.Unlock()
+}
+
+func jellyfinApp(t *testing.T, keeper *fakeKeeper) (*App, *Accounts) {
+	t.Helper()
+	app := &App{
+		jellyfin:      jellyfin.New(),
+		jellyfinStore: jsonSecret[jellyfinCredential]{&secretStore{key: jellyfinSecret, keep: keeper}},
+	}
+	return app, &Accounts{app}
+}
+
+const jellyfinTestLibraries = `{"Items":[{"Id":"lib-a","Name":"Music","CollectionType":"music"},{"Id":"lib-b","Name":"Jazz","CollectionType":"music"},{"Id":"books","Name":"Books","CollectionType":"books"}]}`
+
+func TestJellyfinConnectSelectAndPersist(t *testing.T) {
+	keeper := newKeeper()
+	f := newJellyfinFixture(t, "srv-a", "tok-a", jellyfinTestLibraries)
+	app, accounts := jellyfinApp(t, keeper)
+	ctx := t.Context()
+	acc, err := accounts.JellyfinConnect(ctx, f.server.URL+"/", " tok-a ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !acc.SignedIn || acc.Server != f.server.URL || acc.ServerID != "srv-a" || acc.LibraryID != "" {
+		t.Fatalf("connected account = %+v", acc)
+	}
+	data, _ := json.Marshal(acc)
+	if strings.Contains(string(data), "tok-a") {
+		t.Fatalf("status JSON leaked token: %s", data)
+	}
+	stored, err := app.jellyfinStore.Load()
+	if err != nil || stored.Token != "tok-a" || stored.ServerID != "srv-a" {
+		t.Fatalf("stored credential = %+v, %v", stored, err)
+	}
+
+	libs, err := accounts.JellyfinLibraries(ctx)
+	if err != nil || len(libs) != 2 || libs[0] != (JellyfinLibrary{"lib-a", "Music"}) || libs[1] != (JellyfinLibrary{"lib-b", "Jazz"}) {
+		t.Fatalf("libraries = %+v, %v", libs, err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "books"); err == nil {
+		t.Fatal("selected a non-music library")
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "missing"); err == nil {
+		t.Fatal("selected a missing library")
+	}
+	if got := app.jellyfinAccount(); got.LibraryID != "" {
+		t.Fatalf("failed selection changed account: %+v", got)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-b"); err != nil {
+		t.Fatal(err)
+	}
+	got := app.jellyfinAccount()
+	if !got.SignedIn || got.LibraryID != "lib-b" || got.LibraryName != "Jazz" {
+		t.Fatalf("selected account = %+v", got)
+	}
+
+	// A new app with the same credential store restores the connection and
+	// selection without a request until a Jellyfin operation runs.
+	reloaded, accounts2 := jellyfinApp(t, keeper)
+	reloaded.openJellyfin()
+	if got := reloaded.jellyfinAccount(); got != app.jellyfinAccount() {
+		t.Fatalf("reloaded account = %+v, want %+v", got, app.jellyfinAccount())
+	}
+	if _, err := accounts2.JellyfinLibraries(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := accounts.JellyfinLogout(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.jellyfinAccount(); got.SignedIn {
+		t.Fatalf("logout left account signed in: %+v", got)
+	}
+	if _, err := accounts.JellyfinLibraries(ctx); !errors.Is(err, jellyfin.ErrSignedOut) {
+		t.Fatalf("signed-out libraries error = %v", err)
+	}
+	if _, err := app.jellyfinStore.Load(); err == nil {
+		t.Fatal("logout left credential in store")
+	}
+}
+
+func TestJellyfinServerIDIsolation(t *testing.T) {
+	keeper := newKeeper()
+	a := newJellyfinFixture(t, "srv-a", "tok-a", `{"Items":[{"Id":"lib-shared","Name":"A Music","CollectionType":"music"}]}`)
+	b := newJellyfinFixture(t, "srv-b", "tok-b", `{"Items":[{"Id":"lib-b","Name":"B Music","CollectionType":"music"}]}`)
+	app, accounts := jellyfinApp(t, keeper)
+	ctx := t.Context()
+	if _, err := accounts.JellyfinConnect(ctx, a.server.URL, "tok-a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-shared"); err != nil {
+		t.Fatal(err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-a-only"); err == nil {
+		t.Fatal("selected library from another server")
+	}
+
+	// Reconnecting to a different server Id clears the old library.
+	acc, err := accounts.JellyfinConnect(ctx, b.server.URL, "tok-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acc.ServerID != "srv-b" || acc.LibraryID != "" || acc.LibraryName != "" {
+		t.Fatalf("after server switch account = %+v", acc)
+	}
+	libs, err := accounts.JellyfinLibraries(ctx)
+	if err != nil || len(libs) != 1 || libs[0].ID != "lib-b" {
+		t.Fatalf("server B libraries = %+v, %v", libs, err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-shared"); err == nil {
+		t.Fatal("server B selected server A's library id")
+	}
+	b.mu.Lock()
+	bTokens := append([]string(nil), b.seenToken...)
+	b.mu.Unlock()
+	for _, tok := range bTokens {
+		if tok != "tok-b" {
+			t.Fatalf("server B saw token %q", tok)
+		}
+	}
+
+	// Reconnecting with a failed token keeps the previous connection.
+	if _, err := accounts.JellyfinConnect(ctx, b.server.URL, "wrong"); err == nil {
+		t.Fatal("bad token connected")
+	}
+	if got := app.jellyfinAccount(); got.ServerID != "srv-b" || !got.SignedIn {
+		t.Fatalf("failed reconnect changed account: %+v", got)
+	}
+
+	// Same URL answering with a different server Id is refused for libraries
+	// and selection, without changing the saved selection.
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-b"); err != nil {
+		t.Fatal(err)
+	}
+	b.setID("srv-changed")
+	if _, err := accounts.JellyfinLibraries(ctx); !errors.Is(err, ErrJellyfinServerChanged) {
+		t.Fatalf("changed server libraries error = %v", err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-b"); !errors.Is(err, ErrJellyfinServerChanged) {
+		t.Fatalf("changed server select error = %v", err)
+	}
+	if got := app.jellyfinAccount(); got.ServerID != "srv-b" || got.LibraryID != "lib-b" {
+		t.Fatalf("changed server altered account: %+v", got)
+	}
+}
+
+func TestJellyfinConnectRejectsEmptyAndBadAddress(t *testing.T) {
+	_, accounts := jellyfinApp(t, newKeeper())
+	if _, err := accounts.JellyfinConnect(t.Context(), "", "t"); err == nil {
+		t.Fatal("empty server connected")
+	}
+	if _, err := accounts.JellyfinConnect(t.Context(), "ftp://example.com", "t"); err == nil {
+		t.Fatal("bad scheme connected")
+	}
+}
