@@ -665,6 +665,9 @@ var RoamTags = [3][]string{
 // Roam returns up to 100 songs of tag, shuffled: some of those of three
 // playlists picked at random among its hottest.
 func (c *Client) Roam(ctx context.Context, tag string) ([]media.Track, error) {
+	if native, ok := strings.CutPrefix(tag, "style:"); ok {
+		return c.roamStyle(ctx, native)
+	}
 	var list struct {
 		Playlists []playlist `json:"playlists"`
 	}

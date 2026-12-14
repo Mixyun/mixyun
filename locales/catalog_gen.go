@@ -18234,6 +18234,26 @@ func (msgs Messages) RoamStarting(tag string) string {
 	return Catalog.Format(msgs.locale, "roamStarting", map[string]any{"tag": tag})
 }
 
+// RoamStyles says "Browse genres"
+// in the language the app shows.
+func RoamStyles() string { return In(i18n.Locale()).RoamStyles() }
+
+// RoamStyles says "Browse genres"
+// in the language of msgs.
+func (msgs Messages) RoamStyles() string {
+	return Catalog.Format(msgs.locale, "roamStyles", nil)
+}
+
+// RoamStylesEmpty says "No genres available right now."
+// in the language the app shows.
+func RoamStylesEmpty() string { return In(i18n.Locale()).RoamStylesEmpty() }
+
+// RoamStylesEmpty says "No genres available right now."
+// in the language of msgs.
+func (msgs Messages) RoamStylesEmpty() string {
+	return Catalog.Format(msgs.locale, "roamStylesEmpty", nil)
+}
+
 // RoamTitle says "Roam"
 // in the language the app shows.
 func RoamTitle() string { return In(i18n.Locale()).RoamTitle() }

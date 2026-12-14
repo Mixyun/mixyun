@@ -124,7 +124,8 @@ func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
 			}
 			s.refresh()
 			s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{NetEase: app.NetEaseAccount{SignedIn: true}}}
-			tt := testerOf(t, s, 1280, 1200)
+			// Include the genre row below the learning and directory controls.
+			tt := testerOf(t, s, 1280, 1440)
 			show(s, tt, "/roam")
 			img := tt.Image()
 
@@ -132,6 +133,9 @@ func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
 				r, ok := tt.Find(label)
 				if !ok {
 					t.Fatalf("no tile labelled %q", label)
+				}
+				if r.W <= 24 || r.H <= 24 || r.Y < 0 || r.Y+r.H > float32(img.Bounds().Dy()) {
+					t.Fatalf("%q outside the sampled viewport: %v in %v", label, r, img.Bounds())
 				}
 				// Sample across the right half (clear of title text) to confirm
 				// the blurred photo varies rather than drawing a flat colour.

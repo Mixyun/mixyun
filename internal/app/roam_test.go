@@ -24,7 +24,10 @@ func TestRoamDisabledAndSignedOut(t *testing.T) {
 	}
 	application := &App{settings: preferences}
 	catalog := &Catalog{a: application}
-	for _, tag := range []string{"摇滚", netease.RoamLiked} {
+	if _, err := catalog.RoamStyles(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("disabled directory: %v", err)
+	}
+	for _, tag := range []string{"摇滚", "style:1000", netease.RoamLiked} {
 		if _, err := catalog.Roam(t.Context(), tag); !errors.Is(err, context.Canceled) {
 			t.Fatalf("disabled %s: %v", tag, err)
 		}

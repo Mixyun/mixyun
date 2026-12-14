@@ -5327,6 +5327,8 @@
       }
     }
   },
+  "roamStyles": "Browse genres",
+  "roamStylesEmpty": "No genres available right now.",
   "roamTitle": "Roam",
   "searchAlbums": "Albums",
   "searchAllResults": "All results",
