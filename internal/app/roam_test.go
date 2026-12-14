@@ -262,8 +262,8 @@ func TestRoamRememberedConcurrent(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				for range 10 {
-					if got := application.orderRoam(tag, library); len(got) != len(library) {
-						t.Errorf("ordered %d of %d", len(got), len(library))
+					if got, err := application.orderRoam(t.Context(), tag, library); err != nil || len(got) != len(library) {
+						t.Errorf("ordered %d of %d: %v", len(got), len(library), err)
 						return
 					}
 				}
@@ -291,10 +291,16 @@ func roamTrackIDs(tracks []media.Track) []string {
 func TestRoamSmallLibraryVaries(t *testing.T) {
 	application := &App{}
 	library := roamLibrary(30, 10)
-	first := application.orderRoam("liked", library)
+	first, err := application.orderRoam(t.Context(), "liked", library)
+	if err != nil {
+		t.Fatal(err)
+	}
 	reversed := slices.Clone(library)
 	slices.Reverse(reversed)
-	second := application.orderRoam("liked", reversed)
+	second, err := application.orderRoam(t.Context(), "liked", reversed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(first) != len(library) || len(second) != len(library) {
 		t.Fatalf("ordered %d and %d of %d", len(first), len(second), len(library))
 	}
@@ -319,22 +325,49 @@ func TestRoamSmallLibraryVaries(t *testing.T) {
 func TestRoamEmptyResultKeepsMemory(t *testing.T) {
 	application := &App{}
 	library := roamLibrary(100, 100)
-	application.orderRoam("liked", library)
+	if _, err := application.orderRoam(t.Context(), "liked", library); err != nil {
+		t.Fatal(err)
+	}
 	pushed := slices.Clone(application.roamPushed["liked"])
 	if len(pushed) != roamRemembered {
 		t.Fatalf("remembered %d songs, want %d", len(pushed), roamRemembered)
 	}
-	if got := application.orderRoam("liked", nil); len(got) != 0 {
-		t.Fatalf("empty candidates gave %d songs", len(got))
+	if got, err := application.orderRoam(t.Context(), "liked", nil); err != nil || len(got) != 0 {
+		t.Fatalf("empty candidates gave %d songs: %v", len(got), err)
 	}
 	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
 		t.Fatalf("empty result changed remembered songs: %d, want %d", len(got), len(pushed))
 	}
-	again := application.orderRoam("liked", library)
+	again, err := application.orderRoam(t.Context(), "liked", library)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, track := range again[:20] {
 		if slices.Contains(pushed, player.SongKey(track)) {
 			t.Errorf("%s led again after its pushed memory was kept", track.ID)
 		}
+	}
+}
+
+// TestRoamCanceledKeepsMemory keeps a canceled request's late answer from
+// replacing what the request that won remembered, as another tile cancels
+// the previous one while its answer is on the way.
+func TestRoamCanceledKeepsMemory(t *testing.T) {
+	application := &App{}
+	library := roamLibrary(6, 3)
+	if _, err := application.orderRoam(t.Context(), "liked", library); err != nil {
+		t.Fatal(err)
+	}
+	pushed := slices.Clone(application.roamPushed["liked"])
+	reversed := slices.Clone(library)
+	slices.Reverse(reversed)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := application.orderRoam(ctx, "liked", reversed); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled roam error = %v, want context.Canceled", err)
+	}
+	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
+		t.Errorf("a canceled answer replaced the remembered songs: %v, want %v", got, pushed)
 	}
 }
 

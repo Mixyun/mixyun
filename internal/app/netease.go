@@ -357,7 +357,11 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 	if c.a.settings.Get().SkipDisliked {
 		tracks = withoutDisliked(tracks, c.a.library.Disliked())
 	}
-	return c.a.orderRoam(tag, tracks), nil
+	tracks, err = c.a.orderRoam(ctx, tag, tracks)
+	if err != nil {
+		return nil, err
+	}
+	return tracks, nil
 }
 
 // roamRemembered is how many songs of a roam MixMusic keeps from pushing
@@ -371,7 +375,7 @@ const roamRemembered = 60
 // has not played, so that it leads to discoveries rather than replays;
 // songs it pushed last come after, the least recent first, since a small
 // library has no others to play.
-func (a *App) orderRoam(tag string, candidates []media.Track) []media.Track {
+func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Track) ([]media.Track, error) {
 	played := func(track media.Track) bool { return false }
 	if a.library != nil {
 		history := make(map[string]bool)
@@ -382,11 +386,16 @@ func (a *App) orderRoam(tag string, candidates []media.Track) []media.Track {
 	}
 	a.roamMu.Lock()
 	defer a.roamMu.Unlock()
+	// A canceled request is a stale answer the user no longer waits for:
+	// it must not replace what the tag remembered for the request that won.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	tracks := orderRoamBatch(candidates, a.roamPushed[tag], played)
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.
 	if len(tracks) == 0 {
-		return tracks
+		return tracks, nil
 	}
 	pushed := make([]string, 0, roamRemembered)
 	for _, track := range tracks[:min(roamRemembered, len(tracks))] {
@@ -396,7 +405,7 @@ func (a *App) orderRoam(tag string, candidates []media.Track) []media.Track {
 		a.roamPushed = make(map[string][]string)
 	}
 	a.roamPushed[tag] = pushed
-	return tracks
+	return tracks, nil
 }
 
 // orderRoamBatch orders a roam's candidates: those recent does not hold
