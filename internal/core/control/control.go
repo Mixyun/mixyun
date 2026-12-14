@@ -63,8 +63,15 @@ type Status struct {
 // LyricSource is a track's lyrics and how far they shift against the audio,
 // earlier above 0, in milliseconds.
 type LyricSource struct {
-	Lyrics   lyrics.Lyrics
+	Lyrics lyrics.Lyrics
+	// OffsetMs is how far the lyrics show moved from the song's time,
+	// earlier above 0, in milliseconds, at the track's own speed: the
+	// track's own timing and EveryMs.
 	OffsetMs int
+	// EveryMs is the part of OffsetMs that is the settings' timing of every
+	// song, which is of the song's time and so moves with the speed the
+	// track plays at, as the desktop's lyricsShift moves it.
+	EveryMs int
 }
 
 // Lyric is the line of a track's lyrics at the position the player last
@@ -355,12 +362,12 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			out.Tracks = append(out.Tracks, track)
 		}
 	case "lyrics":
-		lv, err := svc.lyricsView(ctx, p, state)
+		lv, snapshot, err := svc.lyricsView(ctx, p, state)
 		if err != nil {
 			return out, err
 		}
-		out.Lyrics = lv
-		state = p.State()
+		// The status is of the same snapshot the line was chosen in.
+		out.Lyrics, state = lv, snapshot
 	}
 	if r.Command != "queue" && r.Command != "status" && r.Command != "lyrics" {
 		if err := p.WaitPending(ctx); err != nil {

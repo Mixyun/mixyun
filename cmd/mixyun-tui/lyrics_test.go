@@ -295,3 +295,41 @@ func TestStandaloneControlLyricsQQ(t *testing.T) {
 		t.Fatal("empty MID")
 	}
 }
+
+// TestControlLyricsSkipsTranslation asks the CLI's lyric source for a QQ
+// Music recording whose language the settings translate: the source returns
+// its lyrics without asking the translation service, while the TUI's own
+// bundle does ask it.
+func TestControlLyricsSkipsTranslation(t *testing.T) {
+	withQQLyrics(t, func(_ context.Context, mid string) (qqmusic.SongLyrics, error) {
+		return qqmusic.SongLyrics{MID: mid, LRC: "[00:01.00]ああ サンプル\n[00:05.00]いい サンプル"}, nil
+	})
+	var asks atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asks.Add(1)
+		w.Write([]byte(`{"success":true,"lines":["a","b"]}`))
+	}))
+	defer srv.Close()
+	b := lyricsBackend(t)
+	b.initLyrics()
+	b.unison.BaseURL = srv.URL
+	if err := b.settingsFile.Update(func(s *settings.Settings) error {
+		s.Lyrics.LyricsTranslate = []string{"ja"}
+		s.Translation.LyricsTranslateTo = "zh"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	track := oneQQTrack()
+	src, err := lyricSource(b)(context.Background(), track)
+	if err != nil || len(src.Lyrics.Lines) != 2 || src.OffsetMs != b.Settings().Lyrics.LyricsOffset || src.EveryMs != 0 {
+		t.Fatalf("lyric source = %+v, %v", src, err)
+	}
+	if got := asks.Load(); got != 0 {
+		t.Fatalf("the CLI lyric source asked the translation service %d times", got)
+	}
+	// The TUI's own bundle does ask it, so the settings above are live.
+	if _, err := b.Lyrics(context.Background(), track); err == nil && asks.Load() == 0 {
+		t.Fatal("the TUI's bundle never asked the translation service")
+	}
+}

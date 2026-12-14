@@ -116,6 +116,9 @@ func TestLyricsNoLineStates(t *testing.T) {
 			if err != nil || res.Lyrics == nil || res.Lyrics.State != tc.want || res.Lyrics.Line != "" || res.Lyrics.LineIndex != -1 {
 				t.Fatalf("lyrics = %+v, %v", res.Lyrics, err)
 			}
+			if res.Status == nil || res.Status.Position != res.Lyrics.PositionMs {
+				t.Errorf("status and lyrics differ in position: %+v, %+v", res.Status, res.Lyrics)
+			}
 			if tc.want == LyricNoTrack && res.Lyrics.TrackID != "" {
 				t.Errorf("no track named %q", res.Lyrics.TrackID)
 			}
@@ -191,8 +194,9 @@ func TestLyricsTrackChangedLateAnswer(t *testing.T) {
 		got.res.Lyrics.Line != "" || got.res.Lyrics.TrackID != b.ID || got.res.Lyrics.LineIndex != -1 {
 		t.Fatalf("lyrics = %+v, %v", got.res.Lyrics, got.err)
 	}
-	if got.res.Status == nil || got.res.Status.Track == nil || got.res.Status.Track.ID != b.ID {
-		t.Fatalf("status = %+v", got.res.Status)
+	if got.res.Status == nil || got.res.Status.Track == nil || got.res.Status.Track.ID != b.ID ||
+		got.res.Status.Position != got.res.Lyrics.PositionMs {
+		t.Fatalf("status = %+v, lyrics = %+v", got.res.Status, got.res.Lyrics)
 	}
 }
 
@@ -221,5 +225,61 @@ func TestLyricsRequestValidation(t *testing.T) {
 	}
 	if err := (Request{Command: "lyrics"}).Validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// speedLyricServices is playertest's services playing songs at speed.
+type speedLyricServices struct {
+	playertest.Services
+	settings settings.Settings
+}
+
+func (s speedLyricServices) Settings() settings.Settings { return s.settings }
+
+// TestLyricsOffsetMovesWithSpeedAndSharesSnapshot reads the line at a speed
+// other than 1: the settings' timing of every song moves with the speed,
+// the track's own timing stays put, and the status is of the same snapshot
+// the line was chosen in.
+func TestLyricsOffsetMovesWithSpeedAndSharesSnapshot(t *testing.T) {
+	track := lyricTrack("ne:1")
+	for _, tc := range []struct {
+		name     string
+		speed    float64
+		posMs    int64
+		offsetMs int
+		everyMs  int
+		line     string
+		index    int
+		shiftMs  int
+	}{
+		{"2x, +1s every, 3.5s reaches the line at 5s", 2, 3500, 1000, 1000, "second", 1, 2000},
+		{"2x, -1s every, 6.5s reaches the line at 1s", 2, 6500, -1000, -1000, "first", 0, -2000},
+		{"0.5x, +1s every, 4s reaches the line at 1s", 0.5, 4000, 1000, 1000, "first", 0, 500},
+		{"track's own timing stays at 2x", 2, 5000, 500, 0, "second", 1, 500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			set := settings.Default()
+			set.SongSpeed = tc.speed
+			p := player.New(speedLyricServices{settings: set}, playertest.Stream{}, playertest.Device{},
+				player.Saved{Tracks: []media.Track{track}, Index: 0, Position: int(tc.posMs)})
+			t.Cleanup(p.Close)
+			svc := Service{Player: p, Settings: func() settings.Settings { return set }, Lookup: func(context.Context, media.Source, string) (media.Track, error) {
+				return media.Track{}, nil
+			}, Lyrics: func(context.Context, media.Track) (LyricSource, error) {
+				return LyricSource{Lyrics: tripleLines(), OffsetMs: tc.offsetMs, EveryMs: tc.everyMs}, nil
+			}}
+			res, err := svc.execute(context.Background(), Request{Command: "lyrics"})
+			if err != nil || res.Lyrics == nil || res.Status == nil {
+				t.Fatalf("execute: %+v, %v", res, err)
+			}
+			l := res.Lyrics
+			if l.State != LyricSynced || l.Line != tc.line || l.LineIndex != tc.index ||
+				l.PositionMs != tc.posMs || l.OffsetMs != tc.shiftMs {
+				t.Fatalf("lyrics = %+v (speed %v)", l, res.Status)
+			}
+			if res.Status.Position != l.PositionMs || res.Status.Track == nil || res.Status.Track.ID != l.TrackID {
+				t.Fatalf("status = %+v, lyrics = %+v", res.Status, l)
+			}
+		})
 	}
 }

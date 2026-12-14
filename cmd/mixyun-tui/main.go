@@ -156,14 +156,16 @@ func run(daemon bool) error {
 }
 
 // lyricSource serves the terminal's lyrics through the existing lyrics
-// service, with the offset the TUI applies to them.
+// service, with the offset the TUI applies to them, before the translation
+// and romanization the TUI's own display adds: the CLI reads the current
+// line alone, so a translation service is neither asked nor waited for.
 func lyricSource(sb *StandaloneBackend) func(context.Context, media.Track) (control.LyricSource, error) {
 	return func(ctx context.Context, t media.Track) (control.LyricSource, error) {
-		bundle, err := sb.Lyrics(ctx, t)
+		l, _, err := sb.lyricsOf(ctx, t)
 		if err != nil {
 			return control.LyricSource{}, err
 		}
-		return control.LyricSource{Lyrics: bundle.Lyrics, OffsetMs: bundle.OffsetMs}, nil
+		return control.LyricSource{Lyrics: l, OffsetMs: sb.Settings().Lyrics.LyricsOffset}, nil
 	}
 }
 
