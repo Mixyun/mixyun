@@ -39,5 +39,8 @@ func (a *App) StartTerminalControl() (func(), error) {
 		}
 		return control.LyricSource{Lyrics: moved.Lyrics, OffsetMs: moved.OffsetMs}, nil
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics})
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics,
+		Playlists: func() []media.Playlist { return a.library.Playlists() },
+		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -256,5 +257,73 @@ func TestParseQueueCommand(t *testing.T) {
 		if _, err := parseCommand(strings.Fields(args)); err == nil {
 			t.Errorf("accepted %s", args)
 		}
+	}
+}
+
+func TestCLIPlaylists(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist := media.Playlist{
+		ID: "mx:abc", Source: media.SourceLocal, Title: "Night", TrackCount: 2,
+		Tracks: []media.Track{
+			{ID: "file:1", Source: media.SourceFile, Title: "One", Artists: []media.Ref{{Name: "A"}}},
+			{ID: "file:2", Source: media.SourceFile, Title: "Two", Artists: []media.Ref{{Name: "B"}}},
+		},
+	}
+	stop, err := control.Listen(dirs.Data, "tui", control.Service{
+		Playlists: func() []media.Playlist { return []media.Playlist{playlist} },
+		Playlist: func(id string) (media.Playlist, error) {
+			if id != "abc" {
+				return media.Playlist{}, errors.New("no playlist")
+			}
+			return playlist, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		var buf bytes.Buffer
+		code := command(t.Context(), args, &buf, &buf)
+		return code, buf.String()
+	}
+	code, text := run("playlists")
+	if code != 0 || text != "mx:abc\tNight\t2\n" {
+		t.Fatalf("exit %d: %q", code, text)
+	}
+	code, text = run("playlist", "mx:abc", "--json")
+	var res control.Response
+	if err := json.Unmarshal([]byte(text), &res); err != nil || code != 0 || !res.OK {
+		t.Fatalf("exit %d: %s", code, text)
+	}
+	if res.Playlist == nil || res.Playlist.Title != "Night" || len(res.Tracks) != 2 || res.Page == nil || res.Page.Total != 2 {
+		t.Fatalf("playlist = %+v, page %+v, tracks %+v", res.Playlist, res.Page, res.Tracks)
+	}
+	if code, text = run("playlist", "mx:abc", "--limit", "1", "--offset", "1"); code != 0 || text != "file:2\tTwo\tB\n" {
+		t.Fatalf("second page: exit %d: %q", code, text)
+	}
+	if code, _ = run("playlist", "mx:nope"); code != 1 {
+		t.Fatalf("unknown playlist exit %d", code)
+	}
+	if code, _ = run("playlist", "yt:abc"); code != 2 {
+		t.Fatalf("cloud playlist exit %d", code)
+	}
+	if code, _ = run("playlist", "file:1"); code != 2 {
+		t.Fatalf("track ID as playlist exit %d", code)
+	}
+	if code, _ = run("playlists", "--limit", "0"); code != 2 {
+		t.Fatalf("bad limit exit %d", code)
+	}
+	if code, _ = run("playlists", "--offset", "-2"); code != 2 {
+		t.Fatalf("bad offset exit %d", code)
+	}
+	if code, _ = run("status"); code != 1 {
+		t.Fatalf("status without a player exit %d", code)
 	}
 }

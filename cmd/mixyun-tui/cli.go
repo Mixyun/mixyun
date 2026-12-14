@@ -22,6 +22,8 @@ const usage = `Usage of mixyun:
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
        mixyun lyrics [--json]
+       mixyun playlists [--offset N] [--limit 1..100] [--json]
+       mixyun playlist ID [--offset N] [--limit 1..100] [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun check --source qqmusic --id MID [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
@@ -61,6 +63,12 @@ func parseCommand(args []string) (control.Request, error) {
 		}
 		r.Query = strings.TrimSpace(args[0])
 		args = args[1:]
+	case "playlist":
+		if len(args) == 0 {
+			return r, errors.New("missing playlist ID")
+		}
+		r.ID = strings.TrimSpace(args[0])
+		args = args[1:]
 	}
 	seen := map[string]bool{}
 	for len(args) > 0 {
@@ -87,6 +95,12 @@ func parseCommand(args []string) (control.Request, error) {
 				return r, errors.New("invalid limit")
 			}
 			r.Limit = n
+		case "--offset":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return r, errors.New("invalid offset")
+			}
+			r.Offset = n
 		default:
 			return r, fmt.Errorf("unexpected argument %q", key)
 		}
@@ -135,7 +149,11 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
 	} else if r.Command == "lyrics" && response.Lyrics != nil {
 		writeLyric(out, response.Lyrics)
-	} else if r.Command == "search" || r.Command == "queue" {
+	} else if r.Command == "playlists" {
+		for _, playlist := range response.Playlists {
+			fmt.Fprintf(out, "%s\t%s\t%d\n", playlist.ID, playlist.Title, playlist.TrackCount)
+		}
+	} else if r.Command == "search" || r.Command == "queue" || r.Command == "playlist" {
 		for index, track := range response.Tracks {
 			if r.Command == "queue" && len(words) > 1 {
 				fmt.Fprintf(out, "%d\t", index)

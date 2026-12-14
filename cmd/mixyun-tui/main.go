@@ -86,7 +86,10 @@ func run(daemon bool) error {
 			}
 			return nil
 		}}
-		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb)})
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb),
+			Playlists: func() []media.Playlist { return sb.library.Playlists() },
+			Playlist:  func(id string) (media.Playlist, error) { return sb.library.Playlist(id) },
+		})
 		if listenErr != nil {
 			if daemon {
 				sb.Flush()
