@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -16,9 +15,11 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/datalock"
 	"github.com/fzn0x/mixmusic/internal/core/mpris"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/tui"
 )
@@ -26,24 +27,36 @@ import (
 var version = "0.9.1"
 
 func main() {
-	flags := flag.NewFlagSet("mixyun", flag.ExitOnError)
-	showVersion := flags.Bool("version", false, "print mixyun version and exit")
-	flags.Parse(os.Args[1:])
-	if *showVersion {
-		fmt.Printf("mixyun %s\n", version)
-		return
+	args := os.Args[1:]
+	daemon := false
+	if len(args) > 0 {
+		switch args[0] {
+		case "--version", "-version":
+			fmt.Printf("mixyun %s\n", version)
+			return
+		case "--help", "-help", "-h", "help":
+			fmt.Print(usage)
+			return
+		case "daemon", "tui":
+			if len(args) != 1 {
+				fmt.Fprint(os.Stderr, usage)
+				os.Exit(2)
+			}
+			daemon = args[0] == "daemon"
+		default:
+			os.Exit(command(context.Background(), args, os.Stdout, os.Stderr))
+		}
 	}
-
 	// Keep stderr logs from corrupting the terminal UI while running.
 	log.SetOutput(io.Discard)
 
-	if err := run(); err != nil {
+	if err := run(daemon); err != nil {
 		fmt.Fprintf(os.Stderr, "mixyun: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(daemon bool) error {
 	dirs, err := paths.Resolve()
 	if err != nil {
 		return fmt.Errorf("resolving directories: %w", err)
@@ -54,7 +67,6 @@ func run() error {
 
 	lock, holder, err := datalock.Acquire(dirs.Data, datalock.KindTUI)
 	var backend tui.Backend
-	var mprisSrv *mpris.Server
 
 	switch {
 	case err == nil:
@@ -64,20 +76,47 @@ func run() error {
 			return err
 		}
 		backend = sb
-		// Start Linux MPRIS lazily in the background so D-Bus never delays
-		// the first frame.
-		go func() {
-			srv, err := startMPRIS(sb, stopSignals)
-			if err == nil && srv != nil {
-				mprisSrv = srv
+		kind := datalock.KindTUI
+		if daemon {
+			kind = "daemon"
+		}
+		clients := control.Clients{NetEase: sb.getNetEase, YouTube: sb.getYouTube, Spotify: sb.getSpotify, Navidrome: sb.getNavidrome, Local: func() []media.Track {
+			if index := sb.getLocalFiles(); index != nil {
+				return index.Tracks()
 			}
+			return nil
+		}}
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup})
+		if listenErr != nil {
+			if daemon {
+				sb.Flush()
+				return listenErr
+			}
+			fmt.Fprintln(os.Stderr, "mixyun: terminal control:", listenErr)
+		} else {
+			sb.stopControl = stop
+			defer stop()
+		}
+		// Keep the first frame independent of D-Bus startup.
+		ready := make(chan *mpris.Server, 1)
+		go func() {
+			srv, _ := startMPRIS(sb, stopSignals)
+			ready <- srv
 		}()
 		defer func() {
-			if mprisSrv != nil {
-				_ = mprisSrv.Close()
+			if srv := <-ready; srv != nil {
+				_ = srv.Close()
 			}
 		}()
+		if daemon {
+			<-ctx.Done()
+			return sb.Flush()
+		}
 	case errors.Is(err, datalock.ErrLocked):
+		if daemon {
+			return fmt.Errorf("player already running (PID %d)", holder.PID)
+		}
+
 		if holder.Kind == datalock.KindDesktop {
 			addr := waitRemoteAddr(dirs.Data, holder.RemoteAddr)
 			if addr == "" {

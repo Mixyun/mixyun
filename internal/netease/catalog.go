@@ -837,3 +837,19 @@ func wikiLanguage(l string) string {
 	}
 	return l
 }
+
+// Song resolves a single native song ID with its original metadata.
+func (c *Client) Song(ctx context.Context, id string) (media.Track, error) {
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || n <= 0 {
+		return media.Track{}, media.ErrBadID
+	}
+	tracks, err := c.songs(ctx, []int64{n})
+	if err != nil {
+		return media.Track{}, err
+	}
+	if len(tracks) != 1 {
+		return media.Track{}, ErrUnavailable
+	}
+	return tracks[0], nil
+}

@@ -1,0 +1,146 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/fzn0x/mixmusic/internal/core/control"
+	"github.com/fzn0x/mixmusic/internal/core/paths"
+	"github.com/fzn0x/mixmusic/internal/media"
+)
+
+const usage = `Usage of mixyun:
+       mixyun [tui | daemon | --version | --help]
+       mixyun status | queue | play | pause | next | previous [--json]
+       mixyun volume PERCENT | seek SECONDS [--json]
+       mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
+       mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
+
+Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
+spotify, file, navidrome (when available). A query plays the first result.
+`
+
+func parseCommand(args []string) (control.Request, error) {
+	var r control.Request
+	if len(args) == 0 {
+		return r, errors.New("missing command")
+	}
+	r.Command = args[0]
+	args = args[1:]
+	switch r.Command {
+	case "volume", "seek":
+		if len(args) != 1 {
+			return r, errors.New("expected one number")
+		}
+		v, err := strconv.ParseFloat(args[0], 64)
+		if err != nil {
+			return r, errors.New("invalid number")
+		}
+		r.Value = v
+		return r, r.Validate()
+	case "search":
+		if len(args) == 0 {
+			return r, errors.New("missing query")
+		}
+		r.Query = strings.TrimSpace(args[0])
+		args = args[1:]
+	}
+	seen := map[string]bool{}
+	for len(args) > 0 {
+		key := args[0]
+		if len(args) < 2 || seen[key] || strings.TrimSpace(args[1]) == "" {
+			return r, fmt.Errorf("invalid argument %q", key)
+		}
+		seen[key] = true
+		value := strings.TrimSpace(args[1])
+		args = args[2:]
+		switch key {
+		case "--source":
+			r.Source = media.Source(value)
+		case "--id":
+			r.ID = value
+		case "--query":
+			if r.Command != "play" {
+				return r, errors.New("--query requires play")
+			}
+			r.Query = value
+		case "--limit":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 {
+				return r, errors.New("invalid limit")
+			}
+			r.Limit = n
+		default:
+			return r, fmt.Errorf("unexpected argument %q", key)
+		}
+	}
+	return r, r.Validate()
+}
+
+func command(ctx context.Context, args []string, out, errOut io.Writer) int {
+	asJSON := false
+	var words []string
+	for _, arg := range args {
+		if arg == "--json" {
+			asJSON = true
+		} else {
+			words = append(words, arg)
+		}
+	}
+	r, err := parseCommand(words)
+	code := 2
+	var response control.Response
+	if err == nil {
+		code = 1
+		var dirs paths.Dirs
+		dirs, err = paths.Resolve()
+		if err == nil {
+			response, err = control.Call(ctx, dirs.Data, r)
+		}
+	}
+	if err != nil {
+		response = control.Response{Error: err.Error()}
+	}
+	if asJSON {
+		if err := json.NewEncoder(out).Encode(response); err != nil {
+			return 1
+		}
+	} else if !response.OK {
+		fmt.Fprintln(errOut, "mixyun:", response.Error)
+	} else if r.Command == "search" || r.Command == "queue" {
+		for _, track := range response.Tracks {
+			fmt.Fprintf(out, "%s\t%s\t%s\n", track.ID, track.Title, track.Artist)
+		}
+		if len(response.Failed) > 0 {
+			fmt.Fprintln(errOut, "Unavailable sources:", response.Failed)
+		}
+	} else if st := response.Status; st != nil {
+		state := "paused"
+		switch {
+		case st.Error != "":
+			state = "error"
+		case st.Loading:
+			state = "loading"
+		case st.Waiting:
+			state = "waiting"
+		case st.Playing:
+			state = "playing"
+		case st.Track == nil:
+			state = "idle"
+		}
+		fmt.Fprintf(out, "%s · %s · %d%%", response.Instance, state, st.Volume)
+		if st.Track != nil {
+			fmt.Fprintf(out, " · %s — %s (%s) · %.1fs", st.Track.Title, st.Track.Artist, st.Track.ID, float64(st.Position)/1000)
+		}
+		fmt.Fprintln(out)
+	}
+	if !response.OK {
+		return code
+	}
+	return 0
+}

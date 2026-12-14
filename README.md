@@ -184,6 +184,24 @@ go run ./cmd/mixyun-tui
 go build -o mixyun ./cmd/mixyun-tui
 ```
 
+直接运行 `./mixyun` 或 `./mixyun tui` 进入交互界面。无桌面环境可在一个终端运行 `./mixyun daemon`，按 Ctrl+C 保存并退出。在另一个终端控制同一数据目录下的桌面、TUI 或后台实例：
+
+```sh
+./mixyun status --json
+./mixyun search "晴天" --source netease --limit 5 --json
+./mixyun play --id ne:123456  # 替换为搜索结果中的 ID
+./mixyun play --query "晴天" --source netease  # 用首条结果替换播放队列
+./mixyun queue --json
+./mixyun volume 35
+./mixyun seek 60
+./mixyun pause
+./mixyun play
+./mixyun next
+./mixyun previous
+```
+
+`--source` 可选 `netease`、`youtube`、`spotify`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+
 ### Android
 
 需要 Android SDK、NDK 和 JDK 17+，构建方式详见 [docs/architecture/phones.md](docs/architecture/phones.md)：
