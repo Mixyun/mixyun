@@ -131,20 +131,38 @@ func (s *shell) roamTile(c *ui.Context, key, tag string, tone int, title, label 
 // names it.
 func (s *shell) roam(tag, name string) {
 	s.notes = append(s.notes, notice(locales.RoamStarting(name)))
+	ctx := s.startRoamRequest()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
 		tracks, err := s.svc.Catalog.Roam(ctx, tag)
-		s.update(func() {
-			switch {
-			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
-			case len(tracks) == 0:
-				s.notes = append(s.notes, notice(locales.RoamNothing(name)))
-			default:
-				// More of the tag follow where the queue runs out.
-				s.p.PlayEndless(tracks, func(ctx context.Context) ([]media.Track, error) { return s.svc.Catalog.Roam(ctx, tag) })
-			}
-		})
+		s.update(func() { s.finishRoam(ctx, tag, name, tracks, err) })
 	}()
+}
+
+func (s *shell) startRoamRequest() context.Context {
+	s.stopRoamRequest()
+	s.roamContext, s.cancelRoam = context.WithTimeout(context.Background(), time.Minute)
+	return s.roamContext
+}
+
+func (s *shell) stopRoamRequest() {
+	if s.cancelRoam != nil {
+		s.cancelRoam()
+		s.roamContext, s.cancelRoam = nil, nil
+	}
+}
+
+func (s *shell) finishRoam(ctx context.Context, tag, name string, tracks []media.Track, err error) {
+	// A response may already be waiting on the UI thread when another tile wins.
+	if ctx != s.roamContext {
+		return
+	}
+	s.stopRoamRequest()
+	switch {
+	case err != nil:
+		s.notes = append(s.notes, noticeOf(err))
+	case len(tracks) == 0:
+		s.notes = append(s.notes, notice(locales.RoamNothing(name)))
+	default:
+		s.p.PlayEndless(tracks, func(ctx context.Context) ([]media.Track, error) { return s.svc.Catalog.Roam(ctx, tag) })
+	}
 }
