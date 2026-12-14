@@ -81,13 +81,13 @@ func TestTokenTravelsInHeaderOnly(t *testing.T) {
 		w.Write([]byte(`{"ServerName":"Home","Version":"1","Id":"abc"}`))
 	}))
 	t.Cleanup(s.Close)
-	if _, err := login(t, s, "secret-token").ServerInfo(context.Background()); err != nil {
+	if _, err := login(t, s, "test-token").ServerInfo(context.Background()); err != nil {
 		t.Fatalf("ServerInfo: %v", err)
 	}
-	if gotHeader != "secret-token" {
+	if gotHeader != "test-token" {
 		t.Fatalf("X-Emby-Token = %q", gotHeader)
 	}
-	if strings.Contains(gotQuery, "secret-token") {
+	if strings.Contains(gotQuery, "test-token") {
 		t.Fatalf("token in the address: %q", gotQuery)
 	}
 }
