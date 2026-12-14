@@ -56,7 +56,7 @@ in
   # The hash of the vendored Go modules: a change of go.sum changes it, as
   # does a first import of a module's package (the phones' packages of MyGo,
   # #63), and `nix build` then tells the new one.
-  vendorHash = "sha256-PD2Fbb8coHiYRsS1xKvNV2/zgfXR6FpBnNuTkxKrx9U=";
+  vendorHash = "sha256-z7VUtXg2EC1tPbok5kTTeCke5sR57XWewRcd/slFe6s=";
 
   subPackages = [ "cmd/mixyun" ];
   env.CGO_ENABLED = "0";
