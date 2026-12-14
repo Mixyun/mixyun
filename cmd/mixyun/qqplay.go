@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 )
 
@@ -32,7 +33,13 @@ func (s *shell) chosen() { s.qqPlayAsked++ }
 // asked off the window's thread; a play the user asks for meanwhile makes
 // a late answer stale.
 func (s *shell) playTracks(tracks []media.Track, i int) {
-	s.playChosen(tracks, i, func() { s.p.PlayTracks(tracks, i) })
+	s.playChosen(tracks, i, func(uid string, checked bool) {
+		if checked {
+			s.p.PlayTracksWhen(uid, tracks, i)
+			return
+		}
+		s.p.PlayTracks(tracks, i)
+	})
 }
 
 // playAll plays a collection, as the player's PlayAll does, asking QQ Music
@@ -44,13 +51,25 @@ func (s *shell) playAll(tracks []media.Track, shuffled bool) {
 	if shuffled {
 		i = -1
 	}
-	s.playChosen(tracks, i, func() { s.p.PlayAll(tracks, shuffled) })
+	s.playChosen(tracks, i, func(uid string, checked bool) {
+		if checked {
+			s.p.PlayAllWhen(uid, tracks, shuffled)
+			return
+		}
+		s.p.PlayAll(tracks, shuffled)
+	})
 }
 
 // playWithRadio plays a track and its radio, as the player does, asking QQ
 // Music of the track first when it is one of its recordings.
 func (s *shell) playWithRadio(t media.Track) {
-	s.playChosen([]media.Track{t}, 0, func() { s.p.PlayWithRadio(t) })
+	s.playChosen([]media.Track{t}, 0, func(uid string, checked bool) {
+		if checked {
+			s.p.PlayWithRadioWhen(uid, t)
+			return
+		}
+		s.p.PlayWithRadio(t)
+	})
 }
 
 // playEndless plays a roam's tracks, as the player does: its sources are
@@ -72,12 +91,16 @@ func (s *shell) playAt(i int) {
 		return
 	}
 	it := st.Queue[i]
-	s.playChosen([]media.Track{it.Track}, 0, func() {
-		if it.UID != "" {
-			s.p.PlayEntry(it.UID)
+	s.playChosen([]media.Track{it.Track}, 0, func(uid string, checked bool) {
+		if it.UID == "" {
+			s.p.PlayAt(i)
 			return
 		}
-		s.p.PlayAt(i)
+		if checked {
+			s.p.PlayEntryWhen(uid, it.UID)
+			return
+		}
+		s.p.PlayEntry(it.UID)
 	})
 }
 
@@ -92,16 +115,20 @@ func (s *shell) prevTrack() { s.chosen(); s.p.Previous() }
 // playChosen keys the play of tracks from i: it tells QQ Music of the
 // choice, makes a check of an older one stale, and runs play once the song
 // at i, a recording of QQ Music, is one anonymous listeners may play.
-// i < 0 or past the end asks nothing and plays at once.
-func (s *shell) playChosen(tracks []media.Track, i int, play func()) {
+// i < 0 or past the end asks nothing and plays at once. play is handed the
+// UID of the entry that plays, and checked, which has it play only when
+// that entry is still the current one: remote control or an assistant may
+// have played another meanwhile.
+func (s *shell) playChosen(tracks []media.Track, i int, play func(uid string, checked bool)) {
 	s.chosen()
+	uid := currentUID(s.p.State())
 	if i < 0 || i >= len(tracks) {
-		play()
+		play(uid, false)
 		return
 	}
 	mid, ok := qqPlayMID(tracks[i])
 	if !ok {
-		play()
+		play(uid, false)
 		return
 	}
 	if !s.set.MediaOn(media.SourceQQMusic) {
@@ -121,9 +148,17 @@ func (s *shell) playChosen(tracks []media.Track, i int, play func()) {
 				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
-			play()
+			play(uid, true)
 		})
 	}()
+}
+
+// currentUID is the UID of the queue's entry that plays, "" for none.
+func currentUID(st player.State) string {
+	if cur, ok := st.Current(); ok {
+		return cur.UID
+	}
+	return ""
 }
 
 // qqPlayMID is the MID of a track QQ Music plays, when it is one: a

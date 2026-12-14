@@ -22,6 +22,18 @@ func (p *Player) PlayEntry(uid string) {
 	})
 }
 
+// PlayEntryWhen plays the entry entryUID from its start, as PlayEntry does,
+// when the queue's current entry is still currentUID: a play asked since,
+// as remote control asks, makes a check's late answer stale.
+func (p *Player) PlayEntryWhen(currentUID, entryUID string) {
+	p.whenCurrent(currentUID, func() {
+		if i := p.indexOf(entryUID); i >= 0 {
+			p.choose(i)
+			p.playAt(i, 0, true)
+		}
+	})
+}
+
 // RemoveEntry takes the entry uid out of the queue, when it comes after
 // the current one.
 func (p *Player) RemoveEntry(uid string) {

@@ -283,3 +283,78 @@ func TestQQMusicLateAnswerAfterNextIsStale(t *testing.T) {
 		t.Fatalf("a stale answer replaced the queue: %+v", st.Queue)
 	}
 }
+
+// TestQQMusicLateAnswerAfterRemoteEntryIsStale plays a QQ Music recording
+// while its check is out, and lets remote control play another entry of the
+// queue meanwhile, as its OpPlayEntry does: the late answer plays nothing.
+func TestQQMusicLateAnswerAfterRemoteEntryIsStale(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	first, second := testTracks[0], testTracks[1]
+	s.playTracks([]media.Track{first, second}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	uid := s.p.State().Queue[1].UID
+	s.p.PlayEntry(uid)
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == second.ID
+	})
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale answer was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 2 || st.Queue[len(st.Queue)-1].Track.ID != second.ID {
+		t.Fatalf("a stale answer replaced the queue: %+v", st.Queue)
+	}
+	if cur, ok := s.p.State().Current(); !ok || cur.Track.ID != second.ID {
+		t.Fatalf("a stale answer changed what plays: %+v", cur.Track)
+	}
+}
+
+// TestQQMusicLateAnswerAfterRemoteNextIsStale skips through the remote, as
+// an assistant's next does, while a QQ Music check is out: the late answer
+// plays nothing.
+func TestQQMusicLateAnswerAfterRemoteNextIsStale(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	first, second := testTracks[0], testTracks[1]
+	s.playTracks([]media.Track{first, second}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	s.p.RemoteNext()
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == second.ID
+	})
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale answer was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 2 {
+		t.Fatalf("a stale answer replaced the queue: %+v", st.Queue)
+	}
+	if cur, ok := s.p.State().Current(); !ok || cur.Track.ID != second.ID {
+		t.Fatalf("a stale answer changed what plays: %+v", cur.Track)
+	}
+}

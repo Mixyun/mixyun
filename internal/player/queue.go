@@ -40,22 +40,56 @@ func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([
 // it at once. With autoplay on, t's radio follows it in the queue as soon
 // as it is found, rather than once t ends; a queue replaced meanwhile gets
 // none of it.
-func (p *Player) PlayWithRadio(t media.Track) {
-	p.do(func() {
-		if p.refuses(t) {
-			return
+func (p *Player) PlayWithRadio(t media.Track) { p.do(func() { p.playWithRadio(t) }) }
+
+// playWithRadio is PlayWithRadio on the player's goroutine.
+func (p *Player) playWithRadio(t media.Track) {
+	if p.refuses(t) {
+		return
+	}
+	p.playTracks([]media.Track{t}, 0)
+	if len(p.s.Queue) == 0 || !p.svc.Settings().Autoplay || spoken(t) || t.Source == media.SourceFile || t.Source == media.SourceNAS {
+		return
+	}
+	seed := p.s.Queue[0]
+	await(p, func(ctx context.Context) ([]media.Track, error) { return p.svc.Radio(ctx, t) }, func(found []media.Track, err error) {
+		if err == nil && indexIn(p.s.Queue, seed.UID) >= 0 {
+			p.addRadio(found)
 		}
-		p.playTracks([]media.Track{t}, 0)
-		if len(p.s.Queue) == 0 || !p.svc.Settings().Autoplay || spoken(t) || t.Source == media.SourceFile || t.Source == media.SourceNAS {
-			return
-		}
-		seed := p.s.Queue[0]
-		await(p, func(ctx context.Context) ([]media.Track, error) { return p.svc.Radio(ctx, t) }, func(found []media.Track, err error) {
-			if err == nil && indexIn(p.s.Queue, seed.UID) >= 0 {
-				p.addRadio(found)
-			}
-		})
 	})
+}
+
+// whenCurrent has play run on the player's goroutine when the queue's
+// current entry is still uid, "" for none: a play asked since, as remote
+// control or an assistant asks, makes a check's late answer stale, and the
+// play it would run must not replace what was chosen.
+func (p *Player) whenCurrent(uid string, play func()) {
+	p.do(func() {
+		if cur, ok := p.s.Current(); ok && cur.UID != uid || !ok && uid != "" {
+			return
+		}
+		play()
+	})
+}
+
+// PlayTracksWhen plays tracks from start, as PlayTracks does, when the
+// queue's current entry is still uid.
+func (p *Player) PlayTracksWhen(uid string, tracks []media.Track, start int) {
+	tracks = slices.Clone(tracks)
+	p.whenCurrent(uid, func() { p.playTracks(tracks, start) })
+}
+
+// PlayAllWhen plays tracks as PlayAll does, when the queue's current entry
+// is still uid.
+func (p *Player) PlayAllWhen(uid string, tracks []media.Track, shuffled bool) {
+	tracks = slices.Clone(tracks)
+	p.whenCurrent(uid, func() { p.playAll(tracks, shuffled) })
+}
+
+// PlayWithRadioWhen plays t with its radio, as PlayWithRadio does, when the
+// queue's current entry is still uid.
+func (p *Player) PlayWithRadioWhen(uid string, t media.Track) {
+	p.whenCurrent(uid, func() { p.playWithRadio(t) })
 }
 
 // PlayAll replaces the queue with tracks, and plays them from the first
