@@ -22,6 +22,7 @@ const qqLookupTimeout = 12 * time.Second
 // asked off the window's thread; a play the user asks for meanwhile makes
 // a late answer stale.
 func (s *shell) playTracks(tracks []media.Track, i int) {
+	s.qqPlayAsked++
 	if i < 0 || i >= len(tracks) {
 		s.p.PlayTracks(tracks, i)
 		return
@@ -31,7 +32,6 @@ func (s *shell) playTracks(tracks []media.Track, i int) {
 		s.p.PlayTracks(tracks, i)
 		return
 	}
-	s.qqPlayAsked++
 	asked := s.qqPlayAsked
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), qqLookupTimeout)

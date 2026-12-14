@@ -153,3 +153,29 @@ func TestQQMusicLateAnswerIsStale(t *testing.T) {
 		t.Fatalf("a stale answer changed the queue: %+v", st.Queue)
 	}
 }
+
+func TestQQMusicLateAnswerAfterOtherSource(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	old := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	next := media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "春日影"}
+	s.playTracks([]media.Track{old}, 0)
+	s.playTracks([]media.Track{next}, 0)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.ID == next.ID })
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale answer was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != next.ID {
+		t.Fatalf("a stale answer changed the queue: %+v", st.Queue)
+	}
+}
