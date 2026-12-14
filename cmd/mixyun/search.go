@@ -241,7 +241,8 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			sectionGap = 24
 		}
 		if pivot == "all" || pivot == "songs" {
-			tracks := r.Tracks
+			all := r.Tracks
+			tracks := all
 			var activePlay *searchPlayTarget
 			if run != nil && order == sortMostPlayed && s.searchScope == allScope {
 				target.keepPosition(tracks, pivot)
@@ -251,8 +252,15 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 				s.sectionTitle(c, locales.SearchSongs())
 				tracks = tracks[:min(len(tracks), 10)]
 			}
+			o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
+			// A Bilibili video's pages sit here as songs: the menu can
+			// play them from the one picked on through the whole video,
+			// while a click still plays that page alone.
+			if slices.ContainsFunc(all, func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }) {
+				o.parts = func(i int, t media.Track) { s.playBilibiliPartsFrom(all, i, t) }
+			}
 			ui.Column(c).Margin(0, 0, sectionGap).Children(func() {
-				s.trackList(c, "results", tracks, trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay})
+				s.trackList(c, "results", tracks, o)
 			})
 			if activePlay != nil && target.trackID != "" && target != *activePlay {
 				c.Invalidate()

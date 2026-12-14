@@ -2,11 +2,16 @@ package main
 
 import (
 	"context"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -87,4 +92,120 @@ func (s *shell) bilibiliLibrary(c *ui.Context) {
 			})
 		})
 	}
+}
+
+// bilibiliPage is the page of a Bilibili video a track names, as its URL
+// carries it: "?p=2" is the second. It is false for a track that names none.
+func bilibiliPage(t media.Track) (int, bool) {
+	u, err := url.Parse(t.URL)
+	if err != nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(u.Query().Get("p"))
+	return n, err == nil && n > 0
+}
+
+// bilibiliPartLabel names the page a track of a Bilibili video is, as "P2",
+// for the menu and button that play the video from it on.
+func bilibiliPartLabel(t media.Track) string {
+	if n, ok := bilibiliPage(t); ok {
+		return "P" + strconv.Itoa(n)
+	}
+	return "P1"
+}
+
+// bilibiliParts reports whether tracks are the pages of one Bilibili video,
+// in page order, as a search of its BV ID lists them: IDs end in their CIDs,
+// so a page keeps its recording when the upload reorders them.
+func bilibiliParts(tracks []media.Track) bool {
+	if len(tracks) < 2 {
+		return false
+	}
+	bv, last := "", 0
+	for _, t := range tracks {
+		if t.RecordingSource() != media.SourceBilibili {
+			return false
+		}
+		_, native, err := media.ParseID(t.ID)
+		if err != nil {
+			return false
+		}
+		b, cid, ok := strings.Cut(native, ".")
+		if !ok || cid == "" {
+			return false
+		}
+		if bv == "" {
+			bv = b
+		} else if b != bv {
+			return false
+		}
+		page, ok := bilibiliPage(t)
+		if !ok || page <= last {
+			return false
+		}
+		last = page
+	}
+	return true
+}
+
+// playBilibiliPartsFrom plays a Bilibili video from the page at i on: the
+// pages all holds, when they are the video's, or else those the video lists,
+// read again. A click on the row still plays that page alone.
+func (s *shell) playBilibiliPartsFrom(all []media.Track, i int, t media.Track) {
+	start := -1
+	if bilibiliParts(all) {
+		start = i
+		if i < 0 || i >= len(all) || all[i].ID != t.ID {
+			start = slices.IndexFunc(all, func(x media.Track) bool { return x.ID == t.ID })
+		}
+	}
+	if start >= 0 && start < len(all) {
+		s.p.PlayTracks(all, start)
+		return
+	}
+	s.playBilibiliParts(t)
+}
+
+// playBilibiliParts plays a Bilibili video from t's part on, reading the
+// video's pages first: the menu of a track whose list doesn't hold them all.
+// What plays when they arrive may be newer, as the user may have chosen
+// something else meanwhile, and stays.
+func (s *shell) playBilibiliParts(t media.Track) {
+	_, native, err := media.ParseID(t.ID)
+	if err != nil {
+		s.notes = append(s.notes, noticeOf(err))
+		return
+	}
+	cur := ""
+	if c, ok := s.p.State().Current(); ok {
+		cur = c.UID
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		tracks, err := s.svc.Catalog.BilibiliParts(ctx, native)
+		s.update(func() {
+			if err != nil {
+				s.notes = append(s.notes, noticeOf(err))
+				return
+			}
+			if len(tracks) == 0 {
+				s.notes = append(s.notes, noticeOf(bilibili.ErrUnavailable))
+				return
+			}
+			start := slices.IndexFunc(tracks, func(x media.Track) bool { return x.ID == t.ID })
+			if start < 0 {
+				page, ok := bilibiliPage(t)
+				if !ok {
+					start = 0
+				} else if start = slices.IndexFunc(tracks, func(x media.Track) bool {
+					p, _ := bilibiliPage(x)
+					return p == page
+				}); start < 0 {
+					start = 0
+				}
+			}
+			s.p.PlayTracksWhen(cur, tracks, start)
+		})
+	}()
 }

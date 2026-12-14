@@ -6636,9 +6636,17 @@
     }
   },
   "tracksPlay": "Play {title}",
+  "tracksPlayFromPart": "Play from {part} on",
   "@tracksPlay": {
     "placeholders": {
       "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@tracksPlayFromPart": {
+    "placeholders": {
+      "part": {
         "type": "String"
       }
     }

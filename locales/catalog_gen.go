@@ -23212,6 +23212,16 @@ func (msgs Messages) TracksPlay(title string) string {
 	return Catalog.Format(msgs.locale, "tracksPlay", map[string]any{"title": title})
 }
 
+// TracksPlayFromPart says "Play from {part} on"
+// in the language the app shows.
+func TracksPlayFromPart(part string) string { return In(i18n.Locale()).TracksPlayFromPart(part) }
+
+// TracksPlayFromPart says "Play from {part} on"
+// in the language of msgs.
+func (msgs Messages) TracksPlayFromPart(part string) string {
+	return Catalog.Format(msgs.locale, "tracksPlayFromPart", map[string]any{"part": part})
+}
+
 // UpdateOfferDownloading says "Downloading…"
 // in the language the app shows.
 func UpdateOfferDownloading() string { return In(i18n.Locale()).UpdateOfferDownloading() }
