@@ -3,10 +3,10 @@
 package catalog
 
 import (
-	"cmp"
 	"context"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -14,13 +14,14 @@ import (
 
 // SearchResponse holds search results across every queried service.
 type SearchResponse struct {
-	YouTube         media.SearchResults `json:"youtube"`
-	NetEase         media.SearchResults `json:"netease"`
-	Spotify         media.SearchResults `json:"spotify"`
-	Local           media.SearchResults `json:"local,omitempty"`
-	Navidrome       media.SearchResults `json:"navidrome,omitempty"`
-	SpotifySignedIn bool                `json:"spotifySignedIn"`
-	Errors          []string            `json:"errors"`
+	Additional      map[media.Source]media.SearchResults `json:"additional,omitempty"`
+	YouTube         media.SearchResults                  `json:"youtube"`
+	NetEase         media.SearchResults                  `json:"netease"`
+	Spotify         media.SearchResults                  `json:"spotify"`
+	Local           media.SearchResults                  `json:"local,omitempty"`
+	Navidrome       media.SearchResults                  `json:"navidrome,omitempty"`
+	SpotifySignedIn bool                                 `json:"spotifySignedIn"`
+	Errors          []string                             `json:"errors"`
 }
 
 // EmptyResults returns an initialized empty SearchResults struct.
@@ -34,16 +35,78 @@ func EmptyResults() media.SearchResults {
 	}
 }
 
-// SearchFuncs holds the per-service search callbacks invoked concurrently by Search.
-// Nil callbacks are skipped.
+// Keep the original five-way parallelism. Give queued sources a chance
+// to run within the terminal's 20 s overall search deadline.
+const maxConcurrentSearches = 5
+const sourceTimeout = 6 * time.Second
+
+type SearchFunc func(context.Context, string) (media.SearchResults, error)
+
+// SearchFuncs keeps enabled callbacks in registration order, also the priority
+// for reporting errors when all services fail.
 type SearchFuncs struct {
 	Settings        settings.Settings
 	SpotifySignedIn bool
-	NetEase         func(ctx context.Context, query string) (media.SearchResults, error)
-	YouTube         func(ctx context.Context, query string) (media.SearchResults, error)
-	Spotify         func(ctx context.Context, query string) (media.SearchResults, error)
-	Local           func(query string) media.SearchResults
-	Navidrome       func(ctx context.Context, query string) (media.SearchResults, error)
+	providers       []provider
+}
+
+type provider struct {
+	source media.Source
+	search SearchFunc
+}
+
+// Register skips unavailable services. A source without a settings key
+// (Navidrome) is enabled by supplying its signed-in client.
+func (fn *SearchFuncs) Register(source media.Source, key string, search SearchFunc) {
+	if source == "" || search == nil || (key != "" && !fn.Settings.SourceOn(key)) || (source == media.SourceSpotify && !fn.SpotifySignedIn) {
+		return
+	}
+	if fn.lookup(source) == nil {
+		fn.providers = append(fn.providers, provider{source, search})
+	}
+}
+
+func (fn SearchFuncs) lookup(source media.Source) SearchFunc {
+	for _, p := range fn.providers {
+		if p.source == source {
+			return p.search
+		}
+	}
+	return nil
+}
+
+func (fn SearchFuncs) Sources() []media.Source {
+	sources := make([]media.Source, 0, len(fn.providers))
+	for _, p := range fn.providers {
+		sources = append(sources, p.source)
+	}
+	return sources
+}
+
+func (search SearchFunc) run(ctx context.Context, query string) (media.SearchResults, error) {
+	request, cancel := context.WithTimeout(ctx, sourceTimeout)
+	defer cancel()
+	if err := request.Err(); err != nil {
+		return EmptyResults(), err
+	}
+	results, err := search(request, query)
+	if err == nil {
+		err = request.Err()
+	}
+	if err != nil {
+		return EmptyResults(), err
+	}
+	return results, nil
+}
+
+func (fn SearchFuncs) Retry(ctx context.Context, query string, source media.Source) (media.SearchResults, error) {
+	if err := ctx.Err(); err != nil {
+		return EmptyResults(), err
+	}
+	if search := fn.lookup(source); search != nil {
+		return search.run(ctx, query)
+	}
+	return EmptyResults(), context.Canceled
 }
 
 type SearchUpdate struct {
@@ -73,38 +136,32 @@ func SearchProgress(ctx context.Context, query string, fn SearchFuncs, publish f
 		return res, nil
 	}
 
-	var neErr, ytErr, spErr, nErr error
-	ne := fn.NetEase != nil && fn.Settings.SourceOn(settings.SourceNetEase)
-	yt := fn.YouTube != nil && fn.Settings.SourceOn(settings.SourceYouTubeMusic)
-	sp := fn.Spotify != nil && fn.SpotifySignedIn && fn.Settings.SourceOn(settings.SourceSpotify)
-	nd := fn.Navidrome != nil
-	loc := fn.Local != nil
-
-	updates := make(chan SearchUpdate, 5)
-	pending := 0
-	start := func(enabled bool, source media.Source, search func(context.Context, string) (media.SearchResults, error)) {
-		if !enabled {
-			return
-		}
-		pending++
+	// Every worker can finish sending after the caller cancels, including
+	// callbacks that don't observe the request context themselves.
+	updates := make(chan SearchUpdate, len(fn.providers))
+	jobs := make(chan provider, len(fn.providers))
+	for _, p := range fn.providers {
+		jobs <- p
+	}
+	close(jobs)
+	for range min(maxConcurrentSearches, len(fn.providers)) {
 		go func() {
-			results, err := search(ctx, query)
-			if err != nil {
-				results = EmptyResults()
+			for p := range jobs {
+				if publish != nil && ctx.Err() != nil {
+					return
+				}
+				results, err := p.search.run(ctx, query)
+				updates <- SearchUpdate{Source: p.source, Results: results, Err: err}
 			}
-			updates <- SearchUpdate{Source: source, Results: results, Err: err}
 		}()
 	}
-	start(ne, media.SourceNetEase, fn.NetEase)
-	start(yt, media.SourceYouTube, fn.YouTube)
-	start(sp, media.SourceSpotify, fn.Spotify)
-	start(nd, media.SourceNavidrome, fn.Navidrome)
-	start(loc, media.SourceFile, func(_ context.Context, query string) (media.SearchResults, error) { return fn.Local(query), nil })
 	var canceled <-chan struct{}
 	if publish != nil {
 		canceled = ctx.Done()
 	}
-	for range pending {
+	failures := make(map[media.Source]error)
+	onlineSucceeded := false
+	for range fn.providers {
 		select {
 		case <-canceled:
 			return res, ctx.Err()
@@ -112,49 +169,52 @@ func SearchProgress(ctx context.Context, query string, fn SearchFuncs, publish f
 			if publish != nil && ctx.Err() != nil {
 				return res, ctx.Err()
 			}
-			switch update.Source {
-			case media.SourceNetEase:
-				res.NetEase, neErr = update.Results, update.Err
-			case media.SourceYouTube:
-				res.YouTube, ytErr = update.Results, update.Err
-			case media.SourceSpotify:
-				res.Spotify, spErr = update.Results, update.Err
-			case media.SourceNavidrome:
-				res.Navidrome, nErr = update.Results, update.Err
-			case media.SourceFile:
-				res.Local = update.Results
+			res.setResults(update.Source, update.Results)
+			if update.Err != nil {
+				failures[update.Source] = update.Err
+			} else if update.Source != media.SourceFile {
+				onlineSucceeded = true
 			}
 			if publish != nil {
 				publish(update)
 			}
 		}
 	}
-
-	if neErr != nil {
-		res.NetEase = EmptyResults()
-		res.Errors = append(res.Errors, neErr.Error())
+	var first error
+	for _, p := range fn.providers {
+		if err := failures[p.source]; err != nil {
+			if first == nil {
+				first = err
+			}
+			res.Errors = append(res.Errors, err.Error())
+		}
 	}
-	if ytErr != nil {
-		res.YouTube = EmptyResults()
-		res.Errors = append(res.Errors, ytErr.Error())
-	}
-	if spErr != nil {
-		res.Spotify = EmptyResults()
-		res.Errors = append(res.Errors, spErr.Error())
-	}
-	if nErr != nil {
-		res.Navidrome = EmptyResults()
-		res.Errors = append(res.Errors, nErr.Error())
-	}
-
-	// Local files succeed without error; if online services all failed and there
-	// are no local results, report the first online error.
-	allOnlineFailed := (neErr != nil || !ne) && (ytErr != nil || !yt) && (spErr != nil || !sp) && (nErr != nil || !nd)
 	hasLocal := len(res.Local.Tracks) > 0 || len(res.Local.Albums) > 0 || len(res.Local.Artists) > 0
-	if err := cmp.Or(neErr, ytErr, spErr, nErr); err != nil && allOnlineFailed && !hasLocal {
-		return res, err
+	if !onlineSucceeded && !hasLocal {
+		return res, first
 	}
 	return res, nil
+}
+
+// Keep the existing JSON fields for clients that consume a complete response.
+func (res *SearchResponse) setResults(source media.Source, results media.SearchResults) {
+	switch source {
+	case media.SourceNetEase:
+		res.NetEase = results
+	case media.SourceYouTube:
+		res.YouTube = results
+	case media.SourceSpotify:
+		res.Spotify = results
+	case media.SourceNavidrome:
+		res.Navidrome = results
+	case media.SourceFile:
+		res.Local = results
+	default:
+		if res.Additional == nil {
+			res.Additional = make(map[media.Source]media.SearchResults)
+		}
+		res.Additional[source] = results
+	}
 }
 
 // MergeSuggestions interleaves suggestions across services, deduplicating
