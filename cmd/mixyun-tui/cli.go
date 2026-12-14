@@ -22,10 +22,14 @@ const usage = `Usage of mixyun:
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
+       mixyun search QUERY --source qqmusic [--limit 1..100] [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
 spotify, bilibili, file, navidrome (when available). A query plays the first result.
+qqmusic returns up to 50 songs or suggestions without a daemon or player,
+is never played, queued or mixed with other sources, and JSON reports playable
+false.
 `
 
 func parseCommand(args []string) (control.Request, error) {
@@ -87,6 +91,12 @@ func parseCommand(args []string) (control.Request, error) {
 			return r, fmt.Errorf("unexpected argument %q", key)
 		}
 	}
+	if r.Source == qqSourceName {
+		if r.Command != "search" {
+			return r, errors.New("qqmusic is metadata-only; use search")
+		}
+		return r, validateQQSearch(r)
+	}
 	return r, r.Validate()
 }
 
@@ -101,6 +111,9 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 	}
 	r, err := parseCommand(words)
+	if err == nil && r.Source == qqSourceName {
+		return qqCommand(ctx, r, asJSON, out, errOut)
+	}
 	code := 2
 	var response control.Response
 	if err == nil {
