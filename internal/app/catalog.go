@@ -528,14 +528,30 @@ func (c *Catalog) videoLength(ctx context.Context, video media.Track) time.Durat
 // onlineLyrics returns the lyrics of a track from the sources of lyrics
 // that are on, in the user's order (askLyrics), as Lyrics asks them.
 func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
-	set := c.a.settings.Get().Lyrics
+	s := c.a.settings.Get()
+	set := s.Lyrics
 	kept := track.ID + " " + lyricsSetup(set)
+	// Whether QQ Music is on is part of the key of the lyrics of its own
+	// tracks: switched off, they read what the other sources have.
+	if _, ok := lyricssources.QQMusicMID(track); ok {
+		kept += fmt.Sprintf(" qq=%t", s.SourceOn(media.QQMusicSetting))
+	}
 	if l, ok := c.a.lyricsMemo.get(kept); ok {
 		return l, nil
 	}
 	// A file of no artist, as a voice memo, is looked for nowhere.
 	if localfiles.NoArtist(track) {
 		return lyrics.Lyrics{}, lyricsError{"No lyrics found for this track.", lyrics.ErrNotFound}
+	}
+	// QQ Music's own lyrics come first for its recordings: they are of
+	// that recording, not of a match elsewhere.
+	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, s.Customize, c.qqMusic().Lyrics)
+	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
+		log.Printf("mixmusic: the lyrics of %s, on QQ Music: %v", track.ID, err)
+	}
+	if ok {
+		c.a.lyricsMemo.put(kept, l)
+		return l, nil
 	}
 	// NetEase Cloud Music's own come first, of its songs and of the
 	// tracks matched to one.
@@ -546,7 +562,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	q := lyricsQuery(track)
 	q.VideoID = c.videoID(track)
 	seen := c.a.lyricsTiming.version.Load()
-	l, err := c.askLyrics(ctx, track, q, set)
+	l, err = c.askLyrics(ctx, track, q, set)
 	if err != nil {
 		// A track LRCLIB was too busy to look everywhere for, or that a
 		// source out of reach may have, reads the same, but the lyrics
@@ -565,6 +581,17 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		c.a.lyricsMemo.put(kept, l)
 	}
 	return l, nil
+}
+
+// qqMusic returns the client of QQ Music, made at its first use for the
+// apps that tests build by hand.
+func (c *Catalog) qqMusic() *qqmusic.Client {
+	c.a.qqOnce.Do(func() {
+		if c.a.qq == nil {
+			c.a.qq = qqmusic.New()
+		}
+	})
+	return c.a.qq
 }
 
 // lrclibLyrics returns LRCLIB's lyrics of a track. Unison looks a music

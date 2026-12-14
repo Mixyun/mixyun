@@ -34,6 +34,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/nowplaying"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -161,7 +162,11 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
-	bili         biliAccount
+	// qq asks QQ Music for its own lyrics of its recordings.
+	qq     *qqmusic.Client
+	qqOnce sync.Once
+
+	bili biliAccount
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -380,6 +385,7 @@ func New(opts Options) (*App, error) {
 
 	a.youtube = youtube.New()
 	a.netease = netease.New()
+	a.qq = qqmusic.New()
 	a.bili.init(opts.DataDir)
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()

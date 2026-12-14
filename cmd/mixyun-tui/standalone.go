@@ -505,6 +505,16 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 		}
 	}
 
+	// QQ Music's own lyrics come first for its recordings: they are of that
+	// recording, not of a match elsewhere.
+	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, set.Customize, qqGetLyrics)
+	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
+		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", track.ID, err)
+	}
+	if ok {
+		return buildLyricsBundle(ctx, l, set, b.getUnison(), nil), nil
+	}
+
 	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase.
 	b.initStream()
 	if neTrack, ok := b.matcher.Matched(track); ok && neTrack.Source == media.SourceNetEase {
@@ -564,7 +574,7 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 		},
 	}
 
-	l, err := lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
+	l, err = lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
 	if err != nil {
 		if hasLocal {
 			return buildLyricsBundle(ctx, localLyr, set, b.getUnison(), nil), nil
