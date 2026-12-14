@@ -29,6 +29,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -419,6 +420,9 @@ func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context
 	}
 	if want(media.SourceBilibili) {
 		fn.Register(media.SourceBilibili, bilibili.Search)
+	}
+	if want(media.SourceQQMusic) {
+		fn.Register(media.SourceQQMusic, qqmusic.Search)
 	}
 	if want(media.SourceYouTube) {
 		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)

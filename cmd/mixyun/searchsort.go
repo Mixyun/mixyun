@@ -160,7 +160,7 @@ func newestFirst(albums []media.Album) []media.Album {
 func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResults) media.SearchResults) media.SearchResults {
 	out := mergeResults(r, scope)
 	if scope == allScope {
-		out.Tracks = slices.Concat(r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks, r.Additional[media.SourceBilibili].Tracks)
+		out.Tracks = slices.Concat(r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks)
 		out.Videos = slices.Concat(r.YouTube.Videos, r.NetEase.Videos, r.Spotify.Videos)
 		out.Playlists = slices.Concat(r.YouTube.Playlists, r.NetEase.Playlists, r.Spotify.Playlists)
 	}

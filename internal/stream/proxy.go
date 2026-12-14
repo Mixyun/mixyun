@@ -386,6 +386,19 @@ func (p *Proxy) fail(w http.ResponseWriter, videoID string, err error) {
 			err = errors.New("Navidrome doesn't answer: check that the server is on and reachable")
 		}
 	}
+	if IsQQMusicKey(videoID) {
+		var status statusError
+		var ue *url.Error
+		switch {
+		case errors.As(err, &status):
+			p.setFailure(videoID, fmt.Sprintf("QQ Music audio HTTP %d", int(status)))
+		case errors.As(err, &ue), errors.Is(err, errExpired), errors.Is(err, errStalled):
+			p.setFailure(videoID, "QQ Music audio unavailable. Try again later.")
+		default:
+			p.setFailure(videoID, plainFailure(err))
+		}
+		return
+	}
 	p.setFailure(videoID, plainFailure(err))
 }
 

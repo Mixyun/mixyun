@@ -26,6 +26,8 @@ const (
 	SourceNavidrome Source = "navidrome"
 	SourceNAS       Source = "nas"
 	SourceBilibili  Source = "bilibili"
+	// SourceQQMusic is QQ Music (QQ 音乐).
+	SourceQQMusic Source = "qqmusic"
 	// SourceLocal is MixMusic itself: playlists made in the app.
 	SourceLocal Source = "local"
 	// SourceFile is the music kept on the user's computer, which MixMusic

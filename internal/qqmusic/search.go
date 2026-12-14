@@ -23,6 +23,9 @@ type Song struct {
 
 var validMID = regexp.MustCompile(`^[A-Za-z0-9]+$`)
 
+// ValidMID reports whether mid is a QQ Music song MID.
+func ValidMID(mid string) bool { return len(mid) == 14 && validMID.MatchString(mid) }
+
 // Search returns the songs QQ Music finds for query, at most limit of them,
 // in QQ Music's order and without repeats. A blank query finds nothing. It
 // returns ErrRefused when QQ Music withholds the answer.
