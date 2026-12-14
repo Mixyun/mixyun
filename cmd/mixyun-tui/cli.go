@@ -17,6 +17,9 @@ import (
 const usage = `Usage of mixyun:
        mixyun [tui | daemon | --version | --help]
        mixyun status | queue | play | pause | next | previous [--json]
+       mixyun queue list | queue add ID | queue next ID [--json]
+       mixyun queue remove INDEX | queue move FROM TO [--json]
+       Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
@@ -30,9 +33,14 @@ func parseCommand(args []string) (control.Request, error) {
 	if len(args) == 0 {
 		return r, errors.New("missing command")
 	}
+	if strings.HasPrefix(args[0], "queue-") {
+		return r, errors.New("use queue followed by a subcommand")
+	}
 	r.Command = args[0]
 	args = args[1:]
 	switch r.Command {
+	case "queue":
+		return parseQueue(args)
 	case "volume", "seek":
 		if len(args) != 1 {
 			return r, errors.New("expected one number")
@@ -113,7 +121,10 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 	} else if !response.OK {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
 	} else if r.Command == "search" || r.Command == "queue" {
-		for _, track := range response.Tracks {
+		for index, track := range response.Tracks {
+			if r.Command == "queue" && len(words) > 1 {
+				fmt.Fprintf(out, "%d\t", index)
+			}
 			fmt.Fprintf(out, "%s\t%s\t%s\n", track.ID, track.Title, track.Artist)
 		}
 		if len(response.Failed) > 0 {
@@ -143,4 +154,37 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return code
 	}
 	return 0
+}
+
+func parseQueue(args []string) (control.Request, error) {
+	r := control.Request{Command: "queue"}
+	if len(args) == 0 || len(args) == 1 && args[0] == "list" {
+		return r, nil
+	}
+	if len(args) == 2 && (args[0] == "add" || args[0] == "next") {
+		r.Command = "queue-" + args[0]
+		r.ID = args[1]
+		return r, r.Validate()
+	}
+	if !(len(args) == 2 && args[0] == "remove" || len(args) == 3 && args[0] == "move") {
+		return r, errors.New("expected queue list, add ID, next ID, remove INDEX or move FROM TO")
+	}
+	r.Command = "queue-" + args[0]
+	var err error
+	r.Index, r.UID, err = parseEntry(args[1])
+	if err == nil && len(args) == 3 {
+		r.To, r.ToUID, err = parseEntry(args[2])
+	}
+	return r, err
+}
+
+func parseEntry(arg string) (int, string, error) {
+	if uid, ok := strings.CutPrefix(arg, "@"); ok && uid != "" {
+		return 0, uid, nil
+	}
+	n, err := strconv.Atoi(arg)
+	if err != nil || n < 0 {
+		return 0, "", errors.New("expected a non-negative index or @UID")
+	}
+	return n, "", nil
 }
