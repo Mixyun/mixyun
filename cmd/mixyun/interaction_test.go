@@ -1285,18 +1285,17 @@ func TestYTDLPNotNow(t *testing.T) {
 	}
 }
 
-// TestYTDLPMissing offers yt-dlp for the tracks MixMusic can't find
-// itself, without saying nothing plays.
+// Missing optional tools belong in Settings.
 func TestYTDLPMissing(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	s.loads["tools"] = &loaded[tools.Status]{done: true, value: tools.Status{}}
 	show(s, tt, "/")
-	if !tt.HasText("Some tracks need yt-dlp") || !tt.HasText("install yt-dlp") {
-		t.Fatalf("no offer: %q", tt.Texts())
+	if tt.HasText("Some tracks need yt-dlp") || tt.HasText("install yt-dlp") {
+		t.Fatalf("unexpected Home install prompt: %q", tt.Texts())
 	}
 	show(s, tt, "/settings/storage")
-	if !tt.HasText("Not found. Some YouTube Music tracks play only with it.") {
+	if !tt.HasText("install yt-dlp") || !tt.HasText("Not found. Some YouTube Music tracks play only with it.") {
 		t.Errorf("settings say %q", tt.Texts())
 	}
 }

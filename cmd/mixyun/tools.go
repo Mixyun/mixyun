@@ -62,8 +62,7 @@ func (s *shell) installButton(c *ui.Context, key, label string) {
 	}
 }
 
-// toolProblems tells, on the home page, that some tracks need yt-dlp, or
-// that the user's own is too old. Phones run no yt-dlp (#887).
+// Home only offers updates for an existing user-managed yt-dlp.
 func (s *shell) toolProblems(c *ui.Context) {
 	if onPhone {
 		return
@@ -73,25 +72,20 @@ func (s *shell) toolProblems(c *ui.Context) {
 		return
 	}
 	y := st.value.YTDLP
-	panel := func(title, message string, actions func()) { s.alert(c, title, message, actions).Margin(0, 0, 32) }
-	switch {
-	case !y.Found:
-		panel(locales.ToolsNeedTitle(), locales.ToolsNeedMessage(),
-			func() { s.installButton(c, "install-ytdlp", locales.ToolSettingsInstall()) })
-	case outdated(y) && s.set.SkippedYTDLP != y.Latest:
-		how := locales.ToolsHowInstalled()
-		if y.UpdateCommand != "" {
-			how = locales.ToolsHowWithCommand(y.UpdateCommand)
-		}
-		panel(locales.ToolsOutdatedTitle(), locales.ToolsOutdatedMessage(y.Version, y.Latest, how),
-			func() {
-				s.installButton(c, "use-ours", locales.ToolSettingsUseOurs())
-				if s.button(c, "not-now", locales.ToolsNotNow(), false).Clicked() {
-					s.set.SkippedYTDLP = y.Latest
-					s.save()
-				}
-			})
+	if !outdated(y) || s.set.SkippedYTDLP == y.Latest {
+		return
 	}
+	how := locales.ToolsHowInstalled()
+	if y.UpdateCommand != "" {
+		how = locales.ToolsHowWithCommand(y.UpdateCommand)
+	}
+	s.alert(c, locales.ToolsOutdatedTitle(), locales.ToolsOutdatedMessage(y.Version, y.Latest, how), func() {
+		s.installButton(c, "use-ours", locales.ToolSettingsUseOurs())
+		if s.button(c, "not-now", locales.ToolsNotNow(), false).Clicked() {
+			s.set.SkippedYTDLP = y.Latest
+			s.save()
+		}
+	}).Margin(0, 0, 32)
 }
 
 func init() { addSettings("storage", 40, (*shell).toolSettings) }

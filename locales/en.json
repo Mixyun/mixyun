@@ -6153,11 +6153,6 @@
   "@toolsInstalling": {
     "description": "Shown while yt-dlp installs. Lowercase."
   },
-  "toolsNeedMessage": "Mixyun finds the audio of most tracks itself, and asks yt-dlp for the rest, such as tracks made for children. Install it once, and it stays up to date from Settings.",
-  "toolsNeedTitle": "Some tracks need yt-dlp",
-  "@toolsNeedTitle": {
-    "description": "Home notice title when yt-dlp isn't installed."
-  },
   "toolsNotNow": "not now",
   "@toolsNotNow": {
     "description": "Button that dismisses the notice about an old yt-dlp. Lowercase."

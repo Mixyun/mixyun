@@ -21728,30 +21728,6 @@ func (msgs Messages) ToolsInstalling() string {
 	return Catalog.Format(msgs.locale, "toolsInstalling", nil)
 }
 
-// ToolsNeedMessage says "Mixyun finds the audio of most tracks itself, and asks yt-dlp for the rest, such as tracks made for children. Install…"
-// in the language the app shows.
-func ToolsNeedMessage() string { return In(i18n.Locale()).ToolsNeedMessage() }
-
-// ToolsNeedMessage says "Mixyun finds the audio of most tracks itself, and asks yt-dlp for the rest, such as tracks made for children. Install…"
-// in the language of msgs.
-func (msgs Messages) ToolsNeedMessage() string {
-	return Catalog.Format(msgs.locale, "toolsNeedMessage", nil)
-}
-
-// ToolsNeedTitle says "Some tracks need yt-dlp"
-// in the language the app shows.
-//
-// Home notice title when yt-dlp isn't installed.
-func ToolsNeedTitle() string { return In(i18n.Locale()).ToolsNeedTitle() }
-
-// ToolsNeedTitle says "Some tracks need yt-dlp"
-// in the language of msgs.
-//
-// Home notice title when yt-dlp isn't installed.
-func (msgs Messages) ToolsNeedTitle() string {
-	return Catalog.Format(msgs.locale, "toolsNeedTitle", nil)
-}
-
 // ToolsNotNow says "not now"
 // in the language the app shows.
 //
