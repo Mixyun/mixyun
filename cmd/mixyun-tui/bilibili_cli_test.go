@@ -175,3 +175,69 @@ func TestBilibiliCancelKeepsQueue(t *testing.T) {
 		t.Fatalf("canceled request played pages: %+v", state)
 	}
 }
+
+// TestBilibiliLatePartsKeepsNewerCrossSourcePlay has a multi-part read
+// finish after a newer play of another source, and expects that newer play to
+// stay: the pages it would play are stale by then.
+func TestBilibiliLatePartsKeepsNewerCrossSourcePlay(t *testing.T) {
+	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
+	t.Setenv("MIXMUSIC_SILENT", "1")
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Flush()
+	first := []media.Track{
+		{ID: "bv:BV1Yiz3YxEJM.101", Source: media.SourceBilibili, Title: "P1 One", URL: "https://www.bilibili.com/video/BV1Yiz3YxEJM/?p=1"},
+		{ID: "bv:BV1Yiz3YxEJM.202", Source: media.SourceBilibili, Title: "P2 Two", URL: "https://www.bilibili.com/video/BV1Yiz3YxEJM/?p=2"},
+	}
+	newer := media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "Newer"}
+	var once sync.Once
+	began, release := make(chan struct{}), make(chan struct{})
+	parts := func(_ context.Context, _ media.Source, id string) ([]media.Track, error) {
+		once.Do(func() { close(began) })
+		<-release
+		return first, nil
+	}
+	lookup := func(_ context.Context, source media.Source, id string) (media.Track, error) {
+		if source != media.SourceNetEase || id != "42" {
+			return media.Track{}, media.ErrBadID
+		}
+		return newer, nil
+	}
+	stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: b.player, Settings: b.Settings, Lookup: lookup, Parts: parts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		_, _ = control.Call(t.Context(), dirs.Data, control.Request{Command: "bilibili-play", ID: "bv:BV1Yiz3YxEJM", Part: 1})
+	}()
+	select {
+	case <-began:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the pages were never read")
+	}
+	res, err := control.Call(t.Context(), dirs.Data, control.Request{Command: "play", ID: "ne:42"})
+	if err != nil || !res.OK {
+		t.Fatalf("newer play: %v %+v", err, res)
+	}
+	close(release)
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the multi-part read did not finish")
+	}
+	time.Sleep(100 * time.Millisecond)
+	state := b.player.State()
+	cur, ok := state.Current()
+	if !ok || cur.Track.ID != "ne:42" || len(state.Queue) != 1 {
+		t.Fatalf("late pages replaced the newer play: current %+v, queue %+v", cur, state.Queue)
+	}
+}

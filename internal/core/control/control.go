@@ -194,6 +194,15 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("bilibili parts unavailable")
 		}
 		_, native, _ := media.ParseID(r.ID)
+		// What played before the pages were asked for: a play asked while
+		// they are on their way, from the desktop or remote control, is
+		// newer, and this one must not replace it.
+		curUID := ""
+		if r.Command == "bilibili-play" {
+			if cur, ok := p.State().Current(); ok {
+				curUID = cur.UID
+			}
+		}
 		tracks, err := svc.Parts(ctx, media.SourceBilibili, native)
 		if err != nil {
 			return out, err
@@ -214,7 +223,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			if err != nil {
 				return out, err
 			}
-			p.PlayTracks(tracks, start)
+			// The pages may have taken a moment: play them only while
+			// the queue still holds the entry this play started from.
+			p.PlayTracksWhen(curUID, tracks, start)
 		}
 	}
 	var selected *media.Track
