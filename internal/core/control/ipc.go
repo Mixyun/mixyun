@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -13,13 +14,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/store"
 )
 
 const endpointFile = "cli-instance.json"
 const timeout = 25 * time.Second
 
-type endpoint struct{ Address, Token string }
+type endpoint struct {
+	Address, Token string
+	LocalTLS       bool
+}
 type message struct {
 	Token   string
 	Request Request
@@ -32,7 +37,7 @@ func Listen(dir, kind string, svc Service) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	ep := endpoint{ln.Addr().String(), rand.Text()}
+	ep := endpoint{Address: ln.Addr().String(), Token: rand.Text(), LocalTLS: true}
 	file := filepath.Join(dir, endpointFile)
 	data, err := json.Marshal(ep)
 	if err == nil {
@@ -100,20 +105,9 @@ func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service) 
 
 func Call(ctx context.Context, dir string, request Request) (Response, error) {
 	var out Response
-	data, err := os.ReadFile(filepath.Join(dir, endpointFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return out, errors.New("no active CLI endpoint; start mixyun daemon, tui or desktop")
-	}
+	ep, err := readEndpoint(dir)
 	if err != nil {
 		return out, err
-	}
-	var ep endpoint
-	if json.Unmarshal(data, &ep) != nil || ep.Token == "" {
-		return out, errors.New("invalid CLI endpoint")
-	}
-	host, _, err := net.SplitHostPort(ep.Address)
-	if err != nil || host != "127.0.0.1" {
-		return out, errors.New("expected a local CLI endpoint")
 	}
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp4", ep.Address)
@@ -129,4 +123,41 @@ func Call(ctx context.Context, dir string, request Request) (Response, error) {
 	}
 	err = json.NewDecoder(conn).Decode(&out)
 	return out, err
+}
+
+var errNoEndpoint = errors.New("no active CLI endpoint; start mixyun daemon, tui or desktop")
+
+func readEndpoint(dir string) (endpoint, error) {
+	data, err := os.ReadFile(filepath.Join(dir, endpointFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return endpoint{}, errNoEndpoint
+	}
+	if err != nil {
+		return endpoint{}, err
+	}
+	var ep endpoint
+	if json.Unmarshal(data, &ep) != nil || ep.Token == "" {
+		return endpoint{}, errors.New("invalid CLI endpoint")
+	}
+	host, _, err := net.SplitHostPort(ep.Address)
+	if err != nil || host != "127.0.0.1" {
+		return endpoint{}, errors.New("expected a local CLI endpoint")
+	}
+	return ep, nil
+}
+
+var ErrLegacyDesktop = errors.New("desktop uses the legacy local identity")
+
+// LocalIdentity derives an ephemeral identity for the loopback-only TUI
+// session. The desktop's long-lived LAN pairing key stays in its keychain.
+func LocalIdentity(dir string) (*remote.Identity, error) {
+	ep, err := readEndpoint(dir)
+	if errors.Is(err, errNoEndpoint) || (err == nil && !ep.LocalTLS) {
+		return nil, ErrLegacyDesktop
+	}
+	if err != nil {
+		return nil, err
+	}
+	seed := sha256.Sum256([]byte("mixyun/local-tui/v1\x00" + ep.Token))
+	return remote.IdentityOf(seed[:])
 }

@@ -25,6 +25,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -454,10 +455,10 @@ func (a *App) stopRemote() {
 }
 
 // StartLocalRemote starts a loopback-only remote.Server authenticated with
-// this computer's own identity so mixyun-tui can attach as a remote control
+// the per-instance identity so mixyun-tui can attach as a remote control
 // without pairing or enabling LAN remote control.
 func (a *App) StartLocalRemote() (string, error) {
-	id, err := a.identity(true)
+	id, err := control.LocalIdentity(a.opts.DataDir)
 	if err != nil {
 		return "", err
 	}

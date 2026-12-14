@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,8 +11,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/core/secrets"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/tui"
@@ -118,20 +117,15 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	id, err := remote.NewIdentity()
+	stop, err := control.Listen(dirs.Data, "desktop", control.Service{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Persist key in plain fallback file inside test data dir (avoiding host keyring).
-	rawKey := `{"seed":`
-	_ = rawKey
-	st := secrets.JSON[remoteKeyFile]{
-		Store: secrets.NewStoreWith(dirs.Data, secrets.KeyRemote, "remote-key.json", "", failingKeeper{}, nil),
-	}
-	if err := st.Save(remoteKeyFile{Seed: id.Seed()}); err != nil {
+	defer stop()
+	id, err := control.LocalIdentity(dirs.Data)
+	if err != nil {
 		t.Fatal(err)
 	}
-
 	host := &fakeRemoteHost{
 		self: id.Fingerprint(),
 		state: remote.State{
@@ -152,13 +146,10 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 	go func() { _ = srv.Serve(ln) }()
 	defer srv.Close()
 
-	// Connect using Dialer with the same local identity (no pairing step).
-	dialer := remote.Dialer{Identity: id, Name: "Test TUI"}
-	sess, err := dialer.Connect(context.Background(), ln.Addr().String(), id.Fingerprint())
+	rb, err := NewRemoteBackend(t.Context(), dirs, ln.Addr().String())
 	if err != nil {
-		t.Fatalf("Connect with self identity failed: %v", err)
+		t.Fatal(err)
 	}
-	rb := &RemoteBackend{dirs: dirs, session: sess}
 	defer rb.Flush()
 
 	// Wait for initial state push.
@@ -193,12 +184,6 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 		t.Fatalf("unexpected remote commands received: %+v", host.cmds)
 	}
 }
-
-type failingKeeper struct{}
-
-func (failingKeeper) Get(string) ([]byte, error) { return nil, errors.ErrUnsupported }
-func (failingKeeper) Set(string, []byte) error   { return errors.ErrUnsupported }
-func (failingKeeper) Delete(string) error        { return errors.ErrUnsupported }
 
 func TestVolumeAndMuteRefreshWhileIdle(t *testing.T) {
 	dirs, err := paths.ResolveWith("linux", t.TempDir(), "")

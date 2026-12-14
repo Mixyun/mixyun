@@ -46,3 +46,33 @@ func TestLocalEndpoint(t *testing.T) {
 		t.Fatal("stale endpoint")
 	}
 }
+
+func TestLocalIdentityRotates(t *testing.T) {
+	dir := t.TempDir()
+	identity := func() string {
+		t.Helper()
+		id, err := LocalIdentity(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id.Fingerprint().String()
+	}
+	first, err := Listen(dir, "desktop", Service{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first()
+	key := identity()
+	if identity() != key {
+		t.Fatal("client and desktop identities differ")
+	}
+	first()
+	second, err := Listen(dir, "desktop", Service{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second()
+	if identity() == key {
+		t.Fatal("reused previous desktop session identity")
+	}
+}

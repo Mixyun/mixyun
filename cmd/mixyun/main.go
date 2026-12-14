@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/core/datalock"
+	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/diag"
 	"github.com/fzn0x/mixmusic/internal/sysproxy"
 )
@@ -39,10 +40,17 @@ func main() {
 	// MIXMUSIC_DATA_DIR keeps everything in one folder: a portable copy,
 	// or a test run apart from the user's own data.
 	portable := os.Getenv("MIXMUSIC_DATA_DIR")
-	if dir := portable; dir != "" {
-		mygo.App.SetPath(mygo.PathUserData, filepath.Join(dir, "data"))
-		mygo.App.SetPath(mygo.PathCache, filepath.Join(dir, "cache"))
-		mygo.App.SetPath(mygo.PathLogs, filepath.Join(dir, "logs"))
+	if !onPhone || portable != "" {
+		dirs, err := paths.Resolve()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := dirs.Ensure(); err != nil {
+			log.Fatal(err)
+		}
+		mygo.App.SetPath(mygo.PathUserData, dirs.Data)
+		mygo.App.SetPath(mygo.PathCache, dirs.Cache)
+		mygo.App.SetPath(mygo.PathLogs, dirs.Logs)
 	}
 	// Phones start apps with no command line: its commands are computers'.
 	if !onPhone {
