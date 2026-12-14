@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/fzn0x/mixmusic/internal/core/datalock"
 )
 
 const (
@@ -49,10 +51,14 @@ func ResolveWith(goos, portable, xdgDataHome string) (Dirs, error) {
 		if err != nil {
 			return Dirs{}, err
 		}
-		d.Data = filepath.Join(cfgDir, AppName)
-		d.Cache = filepath.Join(cacheDir, AppName)
+		name, err := profileName(cfgDir)
+		if err != nil {
+			return Dirs{}, err
+		}
+		d.Data = filepath.Join(cfgDir, name)
+		d.Cache = filepath.Join(cacheDir, name)
 		if goos == "darwin" && home != "" {
-			d.Logs = filepath.Join(home, "Library", "Logs", AppName)
+			d.Logs = filepath.Join(home, "Library", "Logs", name)
 		} else {
 			d.Logs = filepath.Join(d.Data, "logs")
 		}
@@ -128,4 +134,30 @@ func NormalizeLocale(tag string) string {
 		return "zh-Hans"
 	}
 	return "en"
+}
+
+// Older desktop builds used the translated app name for their storage.
+// Follow a live owner first. When both profiles exist prefer the Chinese
+// desktop library, leaving the older terminal profile intact.
+func profileName(root string) (string, error) {
+	const chinese = "混云"
+	for _, name := range []string{chinese, AppName} {
+		active, err := datalock.Active(filepath.Join(root, name))
+		if err != nil {
+			return "", err
+		}
+		if active {
+			return name, nil
+		}
+	}
+	for _, file := range []string{"library.json", "settings.json", "queue.json", "local-files.json", "plays.jsonl", "downloads", "locale"} {
+		_, err := os.Stat(filepath.Join(root, chinese, file))
+		if err == nil {
+			return chinese, nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return AppName, nil
 }

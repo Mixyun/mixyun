@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/core/secrets"
@@ -24,13 +25,9 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-type remoteKeyFile struct {
-	Seed []byte `json:"seed"`
-}
-
 // RemoteBackend implements tui.Backend as a lightweight remote controller of a
-// running Mixyun desktop instance over internal/remote using this computer's
-// own Ed25519 identity (no pairing step, no second player or library copy).
+// running Mixyun desktop instance over internal/remote using the desktop session's
+// ephemeral Ed25519 identity (no pairing step, no second player or library copy).
 type RemoteBackend struct {
 	dirs    paths.Dirs
 	set     settings.Settings
@@ -43,9 +40,12 @@ type RemoteBackend struct {
 }
 
 // NewRemoteBackend connects to a running desktop Mixyun's local remote server
-// at addr using this computer's own identity from the shared credential store.
+// at addr using the identity of the active desktop session.
 func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*RemoteBackend, error) {
-	id, err := loadLocalIdentity(dirs.Data)
+	id, err := control.LocalIdentity(dirs.Data)
+	if errors.Is(err, control.ErrLegacyDesktop) {
+		id, err = loadLocalIdentity(dirs.Data)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("loading local remote identity: %w", err)
 	}
@@ -76,17 +76,6 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 		set:     set,
 		session: sess,
 	}, nil
-}
-
-func loadLocalIdentity(dataDir string) (*remote.Identity, error) {
-	st := secrets.JSON[remoteKeyFile]{
-		Store: secrets.NewStore(dataDir, secrets.KeyRemote, "remote-key.json", "remote-key.dpapi"),
-	}
-	k, err := st.Load()
-	if err != nil {
-		return nil, err
-	}
-	return remote.IdentityOf(k.Seed)
 }
 
 func (r *RemoteBackend) Settings() settings.Settings { return r.set }
@@ -325,4 +314,20 @@ func buildLyricsBundle(ctx context.Context, l lyrics.Lyrics, set settings.Settin
 		}
 	}
 	return b
+}
+
+// Older desktop releases authenticate local sessions with the LAN key.
+type remoteKeyFile struct {
+	Seed []byte `json:"seed"`
+}
+
+func loadLocalIdentity(dataDir string) (*remote.Identity, error) {
+	st := secrets.JSON[remoteKeyFile]{
+		Store: secrets.NewStore(dataDir, secrets.KeyRemote, "remote-key.json", "remote-key.dpapi"),
+	}
+	k, err := st.Load()
+	if err != nil {
+		return nil, err
+	}
+	return remote.IdentityOf(k.Seed)
 }

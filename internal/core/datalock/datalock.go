@@ -146,3 +146,30 @@ func ReadInfo(dataDir string) (Info, error) {
 	}
 	return info, nil
 }
+
+// Active checks the OS lock, since instance.json can survive a crash. Never
+// create a directory or rewrite the holder's metadata while probing it.
+func Active(dir string) (bool, error) {
+	if _, err := os.Stat(filepath.Join(dir, infoFileName)); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, lockFileName), os.O_RDWR, 0)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	free, err := tryLockFile(f)
+	if err != nil {
+		return false, err
+	}
+	if free {
+		return false, unlockFile(f)
+	}
+	return true, nil
+}
