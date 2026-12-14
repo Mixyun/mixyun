@@ -619,7 +619,7 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 				s.p.Enqueue(tracks)
 				s.notes = append(s.notes, player.Notice{Message: locales.LibraryAddedToQueue(title)})
 			}
-			if source != media.SourceFile && m.Item(locales.LibraryStartRadio()).Chosen() {
+			if tracks[0].CanStartRadio() && m.Item(locales.LibraryStartRadio()).Chosen() {
 				s.startRadio(tracks[0])
 			}
 			if m.Item(locales.CollectionSaveAsMix()).Chosen() {
@@ -718,7 +718,7 @@ func (s *shell) artistPage(c *ui.Context, id string) {
 			playLabel: locales.CollectionPlayTopSongs(),
 			menu: func(m *ui.Menu) {
 				s.followItem(m, a)
-				if len(a.TopTracks) > 0 && a.Source != media.SourceFile && m.Item(locales.LibraryStartRadio()).Chosen() {
+				if len(a.TopTracks) > 0 && a.TopTracks[0].CanStartRadio() && m.Item(locales.LibraryStartRadio()).Chosen() {
 					s.startRadio(a.TopTracks[0])
 				}
 				if a.URL != "" && m.Item(locales.LibraryOpenOn(sourceName(a.Source))).Chosen() {

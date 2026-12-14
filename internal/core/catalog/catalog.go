@@ -55,10 +55,20 @@ type provider struct {
 	search SearchFunc
 }
 
-// Register skips unavailable services. A source without a settings key
-// (Navidrome) is enabled by supplying its signed-in client.
-func (fn *SearchFuncs) Register(source media.Source, key string, search SearchFunc) {
-	if source == "" || search == nil || (key != "" && !fn.Settings.SourceOn(key)) || (source == media.SourceSpotify && !fn.SpotifySignedIn) {
+// Register binds a client's search capability after the caller has checked
+// any required server connection. Spotify also requires a signed-in user.
+func (fn *SearchFuncs) Register(source media.Source, search SearchFunc) {
+	if !source.Info().Search || !fn.Settings.MediaOn(source) {
+		return
+	}
+	if source == media.SourceSpotify && !fn.SpotifySignedIn {
+		return
+	}
+	fn.register(source, search)
+}
+
+func (fn *SearchFuncs) register(source media.Source, search SearchFunc) {
+	if search == nil {
 		return
 	}
 	if fn.lookup(source) == nil {

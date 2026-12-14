@@ -54,3 +54,26 @@ func TestMusicVideo(t *testing.T) {
 		}
 	}
 }
+
+func TestSourceCapabilities(t *testing.T) {
+	for source, prefix := range map[Source]string{SourceYouTube: "yt", SourceNetEase: "ne", SourceSpotify: "sp", SourceNavidrome: "nd", SourceNAS: "nas", SourceFile: "file", SourceLocal: "mx"} {
+		if id := ID(source, "a:b"); id != prefix+":a:b" {
+			t.Fatalf("%s changed ID to %s", source, id)
+		}
+		tr := Track{ID: prefix + ":a:b"}
+		if tr.RecordingSource() != source {
+			t.Fatalf("lost source of %s", tr.ID)
+		}
+		wantRadio := source == SourceYouTube || source == SourceNetEase || source == SourceSpotify
+		if tr.CanStartRadio() != wantRadio {
+			t.Errorf("radio capability of %s", source)
+		}
+		info := source.Info()
+		if info.SelectQuality && info.Playback != NativeStream {
+			t.Errorf("%s has no selectable native stream", source)
+		}
+	}
+	if Source("unsupported").Info() != (SourceInfo{}) {
+		t.Error("unregistered service has capabilities")
+	}
+}

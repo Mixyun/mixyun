@@ -67,9 +67,9 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 
 func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
-	fn.Register(media.SourceNetEase, settings.SourceNetEase, c.a.netease.Search)
-	fn.Register(media.SourceYouTube, settings.SourceYouTubeMusic, c.a.youtube.SearchAll)
-	fn.Register(media.SourceSpotify, settings.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
+	fn.Register(media.SourceNetEase, c.a.netease.Search)
+	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
+	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
 	})
 	return fn
@@ -117,8 +117,8 @@ func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggesti
 type suggestFunc func(context.Context, string) (media.Suggestions, error)
 
 func sourceSuggestions(ctx context.Context, input string, config settings.Settings, netease, youtubeMusic suggestFunc) (media.Suggestions, error) {
-	useNetEase := config.SourceOn(settings.SourceNetEase)
-	useYouTube := config.SourceOn(settings.SourceYouTubeMusic)
+	useNetEase := media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase)
+	useYouTube := media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube)
 	switch {
 	case !useNetEase && !useYouTube:
 		return media.Suggestions{}, nil
@@ -273,6 +273,9 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 	if err != nil {
 		return media.Playlist{}, err
 	}
+	if !source.Info().Playlists {
+		return media.Playlist{}, fmt.Errorf("no playlist %s", id)
+	}
 	switch source {
 	case media.SourceYouTube:
 		p, err := a.youtube.Playlist(ctx, native)
@@ -394,13 +397,16 @@ func (c *Catalog) radio(ctx context.Context, seed media.Track, skip []string) ([
 	if err != nil {
 		return nil, err
 	}
-	radio := c.a.youtube.Radio
+	if !source.Info().Radio {
+		return nil, nil
+	}
+	var radio func(context.Context, string) ([]media.Track, error)
 	switch source {
 	case media.SourceNetEase:
 		radio = c.a.netease.Similar
-	case media.SourceNavidrome:
-		// shortcut: no radio of a Navidrome song; ask the server's
-		// getSimilarSongs2 when people want one.
+	case media.SourceYouTube:
+		radio = c.a.youtube.Radio
+	default:
 		return nil, nil
 	}
 	tracks, err := radio(ctx, videoID)

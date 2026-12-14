@@ -390,33 +390,33 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	set := b.Settings()
 	fn := catalog.SearchFuncs{Settings: set}
-	want := func(source media.Source) bool { return only == "" || only == source }
-	if want(media.SourceFile) && set.SourceOn(settings.SourceFiles) {
-		fn.Register(media.SourceFile, settings.SourceFiles, func(_ context.Context, q string) (media.SearchResults, error) {
+	want := func(source media.Source) bool { return (only == "" || only == source) && set.MediaOn(source) }
+	if want(media.SourceFile) {
+		fn.Register(media.SourceFile, func(_ context.Context, q string) (media.SearchResults, error) {
 			if lf := b.getLocalFiles(); lf != nil {
 				return lf.Search(q, 30), nil
 			}
 			return catalog.EmptyResults(), nil
 		})
 	}
-	if want(media.SourceNetEase) && set.SourceOn(settings.SourceNetEase) {
-		fn.Register(media.SourceNetEase, settings.SourceNetEase, b.getNetEase().Search)
+	if want(media.SourceNetEase) {
+		fn.Register(media.SourceNetEase, b.getNetEase().Search)
 	}
-	if want(media.SourceYouTube) && set.SourceOn(settings.SourceYouTubeMusic) {
-		fn.Register(media.SourceYouTube, settings.SourceYouTubeMusic, b.getYouTube().SearchAll)
+	if want(media.SourceYouTube) {
+		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
 	}
-	if want(media.SourceSpotify) && set.SourceOn(settings.SourceSpotify) {
+	if want(media.SourceSpotify) {
 		sp := b.getSpotify()
 		if sp.SignedIn() {
 			fn.SpotifySignedIn = true
-			fn.Register(media.SourceSpotify, settings.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
+			fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 				return sp.Search(ctx, q, b.spotifyUserID(ctx))
 			})
 		}
 	}
 	if want(media.SourceNavidrome) {
 		if nd := b.getNavidrome(); navidromeSignedIn(nd) {
-			fn.Register(media.SourceNavidrome, "", func(ctx context.Context, q string) (media.SearchResults, error) {
+			fn.Register(media.SourceNavidrome, func(ctx context.Context, q string) (media.SearchResults, error) {
 				return searchNavidrome(ctx, nd, q)
 			})
 		}
@@ -929,14 +929,21 @@ func (o *silentOut) Delay() time.Duration { return 0 }
 type tuiPlayerServices struct{ b *StandaloneBackend }
 
 func (s tuiPlayerServices) Prepare(ctx context.Context, track media.Track) (player.Source, error) {
-	if track.Source == media.SourceSpotify && s.b.Settings().SpotifyPlayback == settings.SpotifyPlaybackConnect {
+	if track.RecordingSource().Info().Playback == media.SpotifyPlayback && s.b.Settings().SpotifyPlayback == settings.SpotifyPlaybackConnect {
+		track.Source = media.SourceSpotify
 		return player.Source{Mode: player.ModeConnect, Track: track}, nil
 	}
 	return s.PrepareStream(ctx, track)
 }
 
 func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track) (player.Source, error) {
-	if track.Source == media.SourceFile {
+	track.Source = track.RecordingSource()
+	switch track.Source.Info().Playback {
+	case media.NoPlayback:
+		return player.Source{}, media.ErrBadID
+	case media.NASFile:
+		return player.Source{}, match.ErrLocal
+	case media.LocalFile:
 		_, native, err := media.ParseID(track.ID)
 		if err != nil {
 			return player.Source{}, err

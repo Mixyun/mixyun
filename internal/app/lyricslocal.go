@@ -33,7 +33,8 @@ func (c *Catalog) Lyrics(ctx context.Context, track media.Track) (lyrics.Lyrics,
 
 // localLyrics delegates to internal/core/lyricssources.LocalLyrics.
 func (c *Catalog) localLyrics(track media.Track) (lyrics.Lyrics, bool) {
-	if track.Source != media.SourceFile || c.a.localFiles == nil {
+	info := track.Source.Info()
+	if !info.NativeLyrics || info.Playback != media.LocalFile || c.a.localFiles == nil {
 		return lyrics.Lyrics{}, false
 	}
 	return lyricssources.LocalLyrics(c.lyricsFiles(track.ID))

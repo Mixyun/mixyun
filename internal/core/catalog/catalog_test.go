@@ -21,13 +21,13 @@ func TestSearchProgressBeforeSlowSource(t *testing.T) {
 	updates := make(chan SearchUpdate, 3)
 	finished := make(chan error, 1)
 	functions := SearchFuncs{Settings: settings.Default(), SpotifySignedIn: true}
-	functions.Register(media.SourceNetEase, settings.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
+	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
 		return media.SearchResults{Tracks: []media.Track{{ID: "ne:1"}}}, nil
 	})
-	functions.Register(media.SourceSpotify, settings.SourceSpotify, func(context.Context, string) (media.SearchResults, error) {
+	functions.Register(media.SourceSpotify, func(context.Context, string) (media.SearchResults, error) {
 		return EmptyResults(), errors.New("offline")
 	})
-	functions.Register(media.SourceYouTube, settings.SourceYouTubeMusic, func(ctx context.Context, query string) (media.SearchResults, error) {
+	functions.Register(media.SourceYouTube, func(ctx context.Context, query string) (media.SearchResults, error) {
 		select {
 		case <-release:
 			return EmptyResults(), nil
@@ -71,7 +71,7 @@ func TestSearchProgressCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	functions := SearchFuncs{Settings: settings.Default()}
-	functions.Register(media.SourceNetEase, settings.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { cancel(); return EmptyResults(), nil })
+	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { cancel(); return EmptyResults(), nil })
 	_, err := SearchProgress(ctx, "song", functions, func(SearchUpdate) { t.Fatal("published canceled result") })
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
@@ -80,13 +80,13 @@ func TestSearchProgressCancel(t *testing.T) {
 
 func TestSearchPartialFailureAndLocal(t *testing.T) {
 	functions := SearchFuncs{Settings: settings.Default()}
-	functions.Register(media.SourceNetEase, settings.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
+	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
 		return media.SearchResults{Tracks: []media.Track{{ID: "ne:1", Source: media.SourceNetEase, Title: "NE Song"}}}, nil
 	})
-	functions.Register(media.SourceYouTube, settings.SourceYouTubeMusic, func(context.Context, string) (media.SearchResults, error) {
+	functions.Register(media.SourceYouTube, func(context.Context, string) (media.SearchResults, error) {
 		return EmptyResults(), errors.New("yt timeout")
 	})
-	functions.Register(media.SourceFile, settings.SourceFiles, func(context.Context, string) (media.SearchResults, error) {
+	functions.Register(media.SourceFile, func(context.Context, string) (media.SearchResults, error) {
 		return media.SearchResults{Tracks: []media.Track{{ID: "file:1", Source: media.SourceFile, Title: "Local Song"}}}, nil
 	})
 	res, err := Search(t.Context(), "hello", functions)
@@ -100,25 +100,25 @@ func TestSearchPartialFailureAndLocal(t *testing.T) {
 
 func TestRegisteredSearchSources(t *testing.T) {
 	config := settings.Default()
-	config.SourcesOff = []string{"disabled"}
+	config.SourcesOff = []string{settings.SourceYouTubeMusic}
 	fn := SearchFuncs{Settings: config}
 	unexpected := func(context.Context, string) (media.SearchResults, error) {
 		t.Error("unexpected search")
 		return EmptyResults(), nil
 	}
-	fn.Register("disabled", "disabled", unexpected)
-	fn.Register(media.SourceSpotify, settings.SourceSpotify, unexpected)
+	fn.Register(media.SourceYouTube, unexpected)
+	fn.Register(media.SourceSpotify, unexpected)
 	var calls [11]atomic.Int32
 	for i := range calls {
 		source := media.Source(fmt.Sprintf("catalog%d", i))
-		fn.Register(source, string(source), func(ctx context.Context, query string) (media.SearchResults, error) {
+		fn.register(source, func(ctx context.Context, query string) (media.SearchResults, error) {
 			calls[i].Add(1)
 			if i == 2 || i == 8 {
 				return EmptyResults(), errors.New(string(source))
 			}
 			return media.SearchResults{Tracks: []media.Track{{ID: string(source), Title: query}}}, nil
 		})
-		fn.Register(source, string(source), unexpected)
+		fn.register(source, unexpected)
 	}
 	seen := map[media.Source]int{}
 	res, err := SearchProgress(t.Context(), " song ", fn, func(update SearchUpdate) { seen[update.Source]++ })
@@ -133,7 +133,7 @@ func TestRegisteredSearchSources(t *testing.T) {
 			t.Fatalf("%s: %v", source, tracks)
 		}
 	}
-	if _, err := fn.Retry(t.Context(), "song", "disabled"); !errors.Is(err, context.Canceled) {
+	if _, err := fn.Retry(t.Context(), "song", media.SourceYouTube); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if _, err := fn.Retry(t.Context(), "song", "catalog2"); err == nil || calls[2].Load() != 2 {
@@ -147,7 +147,7 @@ func TestCancelQueuedSearches(t *testing.T) {
 	var calls atomic.Int32
 	fn := SearchFuncs{}
 	for i := range 11 {
-		fn.Register(media.Source(fmt.Sprint(i)), "", func(ctx context.Context, _ string) (media.SearchResults, error) {
+		fn.register(media.Source(fmt.Sprint(i)), func(ctx context.Context, _ string) (media.SearchResults, error) {
 			if calls.Add(1) == maxConcurrentSearches {
 				cancel()
 			}
@@ -165,12 +165,12 @@ func TestSearchTimeoutReleasesQueuedSource(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fn := SearchFuncs{}
 		for i := range maxConcurrentSearches {
-			fn.Register(media.Source(fmt.Sprint(i)), "", func(ctx context.Context, _ string) (media.SearchResults, error) {
+			fn.register(media.Source(fmt.Sprint(i)), func(ctx context.Context, _ string) (media.SearchResults, error) {
 				<-ctx.Done()
 				return EmptyResults(), ctx.Err()
 			})
 		}
-		fn.Register("queued", "", func(ctx context.Context, _ string) (media.SearchResults, error) {
+		fn.register("queued", func(ctx context.Context, _ string) (media.SearchResults, error) {
 			return media.SearchResults{Tracks: []media.Track{{ID: "queued:1"}}}, ctx.Err()
 		})
 		start := time.Now()

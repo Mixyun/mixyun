@@ -1,0 +1,73 @@
+package media
+
+// PlaybackRoute describes how a recording reaches the player. Spotify can
+// use its own device or a matched stream, depending on the user's settings.
+type PlaybackRoute uint8
+
+const (
+	NoPlayback PlaybackRoute = iota
+	NativeStream
+	SpotifyPlayback
+	LocalFile
+	NASFile
+)
+
+// SourceInfo describes capabilities implemented by Mixyun. Account state,
+// playlist ownership and individual track rights are checked at request time.
+// An empty Setting means the service has no independent visibility switch.
+type SourceInfo struct {
+	Prefix        string
+	Setting       string
+	Playback      PlaybackRoute
+	Search        bool
+	Suggestions   bool
+	NativeLyrics  bool
+	SelectQuality bool
+	Playlists     bool
+	SyncLikes     bool
+	Radio         bool
+}
+
+// These persisted keys differ from media IDs for files and YouTube Music.
+const (
+	NetEaseSetting      = "netease"
+	SpotifySetting      = "spotify"
+	YouTubeMusicSetting = "youtubeMusic"
+	FilesSetting        = "files"
+)
+
+var sources = map[Source]SourceInfo{
+	SourceYouTube: {
+		Prefix: "yt", Setting: YouTubeMusicSetting, Playback: NativeStream,
+		Search: true, Suggestions: true, NativeLyrics: true, SelectQuality: true,
+		Playlists: true, SyncLikes: true, Radio: true,
+	},
+	SourceNetEase: {
+		Prefix: "ne", Setting: NetEaseSetting, Playback: NativeStream,
+		Search: true, Suggestions: true, NativeLyrics: true, SelectQuality: true,
+		Playlists: true, Radio: true,
+	},
+	SourceSpotify: {
+		Prefix: "sp", Setting: SpotifySetting, Playback: SpotifyPlayback,
+		Search: true, Playlists: true, SyncLikes: true, Radio: true,
+	},
+	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
+	SourceNAS:       {Prefix: "nas", Playback: NASFile, Search: true},
+	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},
+	SourceLocal:     {Prefix: "mx", Playlists: true},
+}
+
+// Info returns a copy. Unknown sources have no capabilities.
+func (s Source) Info() SourceInfo { return sources[s] }
+
+// RecordingSource recovers the service of older queue entries with only an ID.
+func (t Track) RecordingSource() Source {
+	source, _, err := ParseID(t.ID)
+ if err!=nil {return t.Source}
+ if t.Source!="" && t.Source!=source {return ""}
+ return source
+}
+
+func (t Track) CanStartRadio() bool {
+	return t.RecordingSource().Info().Radio && !t.IsEpisode()
+}

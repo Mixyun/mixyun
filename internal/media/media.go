@@ -32,23 +32,12 @@ const (
 	SourceFile Source = "file"
 )
 
-// prefixes maps sources to the prefix of their IDs.
-var prefixes = map[Source]string{
-	SourceYouTube:   "yt",
-	SourceSpotify:   "sp",
-	SourceNetEase:   "ne",
-	SourceNavidrome: "nd",
-	SourceNAS:       "nas",
-	SourceLocal:     "mx",
-	SourceFile:      "file",
-}
-
 // ErrBadID is returned for IDs that name no source.
 var ErrBadID = errors.New("media: malformed id")
 
 // ID returns the ID of an item of source whose own ID is native.
 func ID(source Source, native string) string {
-	return prefixes[source] + ":" + native
+	return source.Info().Prefix + ":" + native
 }
 
 // ParseID splits an ID into its source and the service's own ID.
@@ -57,8 +46,8 @@ func ParseID(id string) (Source, string, error) {
 	if !ok || native == "" {
 		return "", "", ErrBadID
 	}
-	for source, p := range prefixes {
-		if p == prefix {
+	for source, info := range sources {
+		if info.Prefix == prefix {
 			return source, native, nil
 		}
 	}

@@ -53,13 +53,18 @@ func StreamKey(t media.Track) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if t.Source != "" && t.Source != source {
+		return "", media.ErrBadID
+	}
 	switch source {
+	case media.SourceYouTube:
+		return native, nil
 	case media.SourceNetEase:
 		return stream.NetEaseKey(native), nil
 	case media.SourceNavidrome:
 		return stream.NavidromeKey(native), nil
 	}
-	return native, nil
+	return "", media.ErrBadID
 }
 
 // NetEaseLevel returns the NetEase audio quality level for q.

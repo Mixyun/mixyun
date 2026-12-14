@@ -91,6 +91,12 @@ func TestNASLibrarySearch(t *testing.T) {
 		if !window.HasText(track.Title) {
 			t.Fatalf("%d: missing NAS library song: %v", width, window.Texts())
 		}
+		if width == 1280 {
+			menu := menuOf(t, window, track.Title)
+			if slices.Contains(menu, locales.PanelStartRadio()) || !slices.Contains(menu, locales.PanelAddToQueue()) {
+				t.Fatalf("NAS menu: %v", menu)
+			}
+		}
 		shell.loads["search:snow"] = &loaded[app.SearchResponse]{done: true}
 		show(shell, window, searchPath("snow"))
 		if !window.HasText(track.Title) {
