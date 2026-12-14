@@ -203,7 +203,7 @@ func (s *shell) miniControls(c *ui.Context, w float32) {
 				}
 			}
 			if s.miniButton(c, "mini-previous", "previous", locales.PlayerPrevious(), false, 30, 18).Size(30, 32).Clicked() {
-				s.p.Previous()
+				s.prevTrack()
 			}
 			name, label := toggleOf(s.st)
 			toggle := s.round(c, "mini-toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0, 40, 18)
@@ -214,7 +214,7 @@ func (s *shell) miniControls(c *ui.Context, w float32) {
 				s.p.Toggle()
 			}
 			if s.miniButton(c, "mini-next", "next", locales.PlayerNext(), false, 30, 18).Size(30, 32).Clicked() {
-				s.p.Next()
+				s.nextTrack()
 			}
 			if r.shows(miniRepeat) {
 				name, label := repeatOf(s.st.Repeat)

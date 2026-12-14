@@ -361,7 +361,7 @@ func (s *shell) floatProgress(c *ui.Context, ok, times bool) {
 func (s *shell) floatControls(c *ui.Context, t media.Track, ok bool) {
 	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 		if s.miniButton(c, "float-previous", "previous", locales.PlayerPrevious(), false, 30, 18).Clicked() {
-			s.p.Previous()
+			s.prevTrack()
 		}
 		name, label := toggleOf(s.st)
 		toggle := s.round(c, "float-toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0, 34, 16)
@@ -372,7 +372,7 @@ func (s *shell) floatControls(c *ui.Context, t media.Track, ok bool) {
 			s.p.Toggle()
 		}
 		if s.miniButton(c, "float-next", "next", locales.PlayerNext(), false, 30, 18).Clicked() {
-			s.p.Next()
+			s.nextTrack()
 		}
 		if ok {
 			s.likeButton(c, "float-like", t, 16)

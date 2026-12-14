@@ -402,7 +402,7 @@ func (s *shell) chooseSuggested(kind string) {
 // after it, or opens the page of an album, artist or playlist.
 func (s *shell) openSuggested(it media.Item) {
 	if it.Track != nil {
-		s.p.PlayWithRadio(*it.Track)
+		s.playWithRadio(*it.Track)
 		return
 	}
 	if path := itemPath(it); path != "" {

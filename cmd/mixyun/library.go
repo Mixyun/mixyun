@@ -253,7 +253,7 @@ func (s *shell) likedSongs(c *ui.Context) {
 func (s *shell) likedHead(c *ui.Context, liked []media.Track) {
 	d := likedDownload(liked)
 	h := barHead{title: locales.RailLikedSongs(), glyph: solidIcons["heart"], download: d,
-		play:    func() { s.p.PlayAll(liked, false) },
+		play:    func() { s.playAll(liked, false) },
 		shuffle: func() { s.shuffled(liked) },
 	}
 	row := ui.Row(c).Gap(8).Wrap().Margin(0, 0, 16)

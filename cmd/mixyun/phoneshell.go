@@ -467,7 +467,7 @@ func (s *shell) phonePlayerBar(c *ui.Context) {
 		}
 		if s.round(c, "next", "next", locales.PlayerNext(), false, !playing, 44, 20).Clicked() {
 			s.tick(feelLight)
-			s.p.Next()
+			s.nextTrack()
 		}
 	})
 }

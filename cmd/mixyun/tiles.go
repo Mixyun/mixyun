@@ -492,7 +492,7 @@ func (s *shell) playCollection(load func(ctx context.Context) ([]media.Track, er
 			case len(tracks) == 0:
 				s.notes = append(s.notes, player.Notice{Message: locales.TilesNothingToPlay()})
 			default:
-				s.p.PlayAll(tracks, false)
+				s.playAll(tracks, false)
 			}
 		})
 	}()
@@ -525,7 +525,7 @@ func (s *shell) itemShelf(c *ui.Context, key string, sh media.Shelf) {
 		// The buttons play what the page's buttons do: PlayAll, in order.
 		links = func() {
 			if s.iconButton(c, key+"-play", "play", locales.TilesPlay(sh.Title), false, 18).Clicked() {
-				s.p.PlayAll(tracks, false)
+				s.playAll(tracks, false)
 			}
 			if len(tracks) > 1 && s.iconButton(c, key+"-shuffle", "shuffle", locales.TilesShuffle(sh.Title), false, 18).Clicked() {
 				s.shuffled(tracks)

@@ -111,7 +111,7 @@ func (s *shell) homePage(c *ui.Context) {
 			// A phone's Home has the search box over it: no tile to search.
 			if (last != nil || !s.phone.on) && s.flatTile(c, "tile-last", 0, tileLarge, columns, title, caption, label, glyph, art) {
 				if last != nil {
-					s.p.PlayTracks([]media.Track{*last}, 0)
+					s.playTracks([]media.Track{*last}, 0)
 				} else {
 					s.navigate("/search")
 				}

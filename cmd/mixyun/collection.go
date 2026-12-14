@@ -160,7 +160,7 @@ func total(tracks []media.Track) time.Duration {
 
 // shuffled plays tracks shuffled, from one at random of those the user
 // doesn't dislike.
-func (s *shell) shuffled(tracks []media.Track) { s.p.PlayAll(tracks, true) }
+func (s *shell) shuffled(tracks []media.Track) { s.playAll(tracks, true) }
 
 // pageLoading and pageProblem stand for a page whose data hasn't come.
 func (s *shell) pageLoading(c *ui.Context, title string) {
@@ -268,7 +268,7 @@ func (s *shell) albumPage(c *ui.Context, page string) {
 		}
 		d := albumDownload(a)
 		h := headProps{title: a.Title, art: a.Artwork, source: a.Source, facts: facts,
-			play:     func() { s.p.PlayAll(a.Tracks, false) },
+			play:     func() { s.playAll(a.Tracks, false) },
 			shuffle:  func() { s.shuffled(a.Tracks) },
 			download: d,
 			menu:     s.withDownload(s.withShare(s.collectionMenu(a.Title, a.Tracks, a.URL, a.Source, ""), albumShare(a)), d),
@@ -383,7 +383,7 @@ func (s *shell) playlistPage(c *ui.Context, id string) {
 		}
 		h.moving = local
 		if len(tracks) > 0 {
-			h.play = func() { s.whenRead(r, "plays", func(t []media.Track) { s.p.PlayAll(t, false) }) }
+			h.play = func() { s.whenRead(r, "plays", func(t []media.Track) { s.playAll(t, false) }) }
 			h.shuffle = func() { s.whenRead(r, "shuffles", s.shuffled) }
 		}
 		if !local && !p.Editable && sourceSyncsLibrary(p.Source) && s.signedIn(p.Source) {
@@ -734,7 +734,7 @@ func (s *shell) artistPage(c *ui.Context, id string) {
 			},
 		}
 		if len(a.TopTracks) > 0 {
-			h.play = func() { s.p.PlayAll(a.TopTracks, false) }
+			h.play = func() { s.playAll(a.TopTracks, false) }
 		}
 		s.artistPlay(&h, a)
 		// Signed out of the artist's service, they're followed in MixMusic.

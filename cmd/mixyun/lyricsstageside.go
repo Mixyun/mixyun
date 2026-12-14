@@ -57,13 +57,13 @@ func (s *shell) stageControls(c *ui.Context, cover float32) {
 	ui.Column(c.Key("stage-controls")).Width(stageControlsW).Height(cover).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Gap(14).
 		Label(locales.LyricsStageControls()).Children(func() {
 		if s.stageButton(c, "stage-previous", "previous", locales.CmdPlayerPrevious(), 40, 18, false) {
-			s.p.Previous()
+			s.prevTrack()
 		}
 		if s.stageButton(c, "stage-toggle", name, label, 52, 22, true) {
 			s.p.Toggle()
 		}
 		if s.stageButton(c, "stage-next", "next", locales.CmdPlayerNext(), 40, 18, false) {
-			s.p.Next()
+			s.nextTrack()
 		}
 	})
 }
@@ -143,6 +143,6 @@ func (s *shell) stageQueueCover(c *ui.Context, i int, it player.Item, rank int, 
 	b.Opacity(op)
 	b.Children(func() { s.cover(c, "stage-q-cover-"+it.UID, t.Artwork, size, false) })
 	if b.Clicked() {
-		s.p.PlayAt(i)
+		s.playAt(i)
 	}
 }

@@ -88,7 +88,7 @@ func (s *shell) computerLibrary(c *ui.Context) {
 	case "songs":
 		ui.Row(c).Gap(8).Margin(0, 0, 16).Children(func() {
 			if s.button(c, "computer-play", locales.LibraryPlay(), true).Clicked() {
-				s.p.PlayAll(tracks, false)
+				s.playAll(tracks, false)
 			}
 			if s.button(c, "computer-shuffle", locales.LibraryShuffle(), false).Clicked() {
 				s.shuffled(tracks)
@@ -349,7 +349,7 @@ func (s *shell) playOpened(o app.Opened) {
 	case len(o.Tracks) == 0:
 		return
 	}
-	s.p.PlayAll(o.Tracks, false)
+	s.playAll(o.Tracks, false)
 	var msg string
 	switch {
 	case len(o.Tracks) > 1 && o.Skipped > 0:

@@ -179,3 +179,107 @@ func TestQQMusicLateAnswerAfterOtherSource(t *testing.T) {
 		t.Fatalf("a stale answer changed the queue: %+v", st.Queue)
 	}
 }
+
+// TestQQMusicRestrictedPlayAllKeepsQueue plays a collection that starts with
+// a QQ Music recording anonymous listeners may not play: the window says
+// why, and the queue keeps what it played.
+func TestQQMusicRestrictedPlayAllKeepsQueue(t *testing.T) {
+	s := newTestShell(t)
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{qq, keep}, false)
+	waitNotes(t, s)
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a collection led by a song that can't play replaced the queue: %+v", st.Queue)
+	}
+}
+
+// TestQQMusicRestrictedPlayAtKeepsQueue chooses a QQ Music recording of the
+// queue anonymous listeners may not play: the queue keeps the entry, and
+// what plays stays current.
+func TestQQMusicRestrictedPlayAtKeepsQueue(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.p.Enqueue([]media.Track{qq})
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 2 })
+	s.playAt(1)
+	waitNotes(t, s)
+	if !asked.Load() {
+		t.Error("QQ Music was not asked before playing its song")
+	}
+	st := s.p.State()
+	if len(st.Queue) != 2 || st.Index != 0 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a refused entry changed the queue: index %d, %+v", st.Index, st.Queue)
+	}
+}
+
+// TestQQMusicDisabledPlayAsksNothing plays a QQ Music song while the user
+// turned the source off: QQ Music is asked nothing, the queue stays as it
+// was, and the window says so.
+func TestQQMusicDisabledPlayAsksNothing(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, _ string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{}, nil
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	s.set.Customize.SourcesOff = []string{media.QQMusicSetting}
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	if asked.Load() {
+		t.Error("QQ Music was asked with the source off")
+	}
+	if len(s.notes) == 0 || !strings.Contains(s.notes[0].Message, "source disabled") {
+		t.Fatalf("the window's note is %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("the queue changed with the source off: %+v", st.Queue)
+	}
+}
+
+// TestQQMusicLateAnswerAfterNextIsStale chooses a song from the queue while
+// a QQ Music check is still out: the late answer changes nothing.
+func TestQQMusicLateAnswerAfterNextIsStale(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep, testTracks[1]}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	s.nextTrack()
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale answer was told of: %+v", s.notes)
+	}
+	st := s.p.State()
+	if len(st.Queue) != 2 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a stale answer replaced the queue: %+v", st.Queue)
+	}
+}
