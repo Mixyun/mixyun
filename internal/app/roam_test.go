@@ -235,6 +235,54 @@ func TestRoamBatchDiscovery(t *testing.T) {
 	}
 }
 
+// TestRoamFreshTierBeforeArtistPlays keeps four fresh songs of two artists
+// ahead of a pushed song of a third artist, rather than choosing the pushed
+// artist because it has played fewer times.
+func TestRoamFreshTierBeforeArtistPlays(t *testing.T) {
+	candidate := func(id, artist string) media.Track {
+		return media.Track{ID: id, Source: media.SourceNetEase, Title: id, Artists: []media.Ref{{Name: artist}}}
+	}
+	library := []media.Track{
+		candidate("ne:a1", "A"), candidate("ne:b1", "B"),
+		candidate("ne:a2", "A"), candidate("ne:b2", "B"),
+		candidate("ne:c1", "C"),
+	}
+	recent := []string{player.SongKey(library[4])}
+	ordered := orderRoamBatch(library, recent, func(media.Track) bool { return false })
+	want := []string{"ne:a1", "ne:b1", "ne:a2", "ne:b2", "ne:c1"}
+	if got := roamTrackIDs(ordered); !slices.Equal(got, want) {
+		t.Errorf("fresh tier order = %v, want %v", got, want)
+	}
+}
+
+// TestRoamSingleArtistFallback keeps every song when one artist holds the
+// whole candidate pool, where no artist spacing is possible.
+func TestRoamSingleArtistFallback(t *testing.T) {
+	var library []media.Track
+	for index := range 4 {
+		id := fmt.Sprintf("ne:%d", index+1)
+		library = append(library, media.Track{ID: id, Source: media.SourceNetEase, Title: id,
+			Artists: []media.Ref{{Name: "Only"}}})
+	}
+	recent := []string{player.SongKey(library[0]), player.SongKey(library[1])}
+	ordered := orderRoamBatch(library, recent, func(media.Track) bool { return false })
+	if got, want := len(ordered), len(library); got != want {
+		t.Fatalf("single artist kept %d of %d songs", got, want)
+	}
+	seen := map[string]bool{}
+	for _, track := range ordered {
+		if seen[track.ID] {
+			t.Errorf("single artist repeated %s", track.ID)
+		}
+		seen[track.ID] = true
+	}
+	for _, track := range library {
+		if !seen[track.ID] {
+			t.Errorf("single artist lost %s", track.ID)
+		}
+	}
+}
+
 // TestRoamRememberedUpload keeps another upload of a pushed song from
 // leading the next roam: the song, not the upload, is what was pushed.
 func TestRoamRememberedUpload(t *testing.T) {

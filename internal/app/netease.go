@@ -440,18 +440,31 @@ func orderRoamBatch(candidates []media.Track, recent []string, played func(media
 			return cmp.Compare(rank[player.SongKey(x)], rank[player.SongKey(y)])
 		})
 	}
-	return spaceRoamArtists(tracks)
+	tiers := make([]int, len(tracks))
+	for index, track := range tracks {
+		r := rank[player.SongKey(track)]
+		switch {
+		case r == 0:
+			tiers[index] = 0
+		case r <= len(recent)+1:
+			tiers[index] = 1
+		default:
+			tiers[index] = 2
+		}
+	}
+	return spaceRoamArtists(tracks, tiers)
 }
 
 // orderRoam orders a roam's candidates: each song once, its artists apart.
 func orderRoam(candidates []media.Track) []media.Track {
-	return spaceRoamArtists(player.RadioTracks(candidates, nil))
+	return spaceRoamArtists(player.RadioTracks(candidates, nil), nil)
 }
 
 // spaceRoamArtists keeps the first artist of a track the one after it
-// while it can, songs of an artist it has played less first, and songs of
-// an artist with more left than others after.
-func spaceRoamArtists(tracks []media.Track) []media.Track {
+// while it can, preferring the better freshness tier first, then songs of
+// an artist it has played less, and songs of an artist with more left than
+// others after. tiers is aligned to tracks; nil means one tier for all.
+func spaceRoamArtists(tracks []media.Track, tiers []int) []media.Track {
 	artists := make([]string, len(tracks))
 	remaining := make(map[string]int)
 	for index, track := range tracks {
@@ -467,17 +480,28 @@ func spaceRoamArtists(tracks []media.Track) []media.Track {
 	played := make(map[string]int)
 	previous := ""
 	for position := range tracks {
-		best := -1
+		best, bestTier := -1, 0
 		for index := position; index < len(tracks); index++ {
 			artist := artists[index]
 			if artist == previous {
+				continue
+			}
+			tier := 0
+			if tiers != nil {
+				tier = tiers[index]
+			}
+			if best < 0 || tier < bestTier {
+				best, bestTier = index, tier
+				continue
+			}
+			if tier > bestTier {
 				continue
 			}
 			if remaining[artist]*2 > len(tracks)-position {
 				best = index
 				break
 			}
-			if best < 0 || played[artist] < played[artists[best]] {
+			if played[artist] < played[artists[best]] {
 				best = index
 			}
 		}
@@ -487,6 +511,9 @@ func spaceRoamArtists(tracks []media.Track) []media.Track {
 		track, artist := tracks[best], artists[best]
 		copy(tracks[position+1:best+1], tracks[position:best])
 		copy(artists[position+1:best+1], artists[position:best])
+		if tiers != nil {
+			copy(tiers[position+1:best+1], tiers[position:best])
+		}
 		tracks[position], artists[position] = track, artist
 		played[artist]++
 		remaining[artist]--
