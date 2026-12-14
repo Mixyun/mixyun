@@ -92,7 +92,11 @@ func (p *Player) choose(i int) {
 func (p *Player) Disliked(id string, disliked bool) { p.do(func() { p.disliked(id, disliked) }) }
 
 func (p *Player) disliked(id string, disliked bool) {
-	p.prep = nil
+	// A collection prepared passes over the track's entries anew when the
+	// settings skip those disliked: only that track's eligibility changes.
+	if p.skipDisliked && p.prepHas(id) {
+		p.prep = nil
+	}
 	q := slices.Clone(p.s.Queue)
 	changed := false
 	for i, it := range q {

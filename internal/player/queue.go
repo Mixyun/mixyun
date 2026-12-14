@@ -223,6 +223,20 @@ func (p *Player) prepareAllAt(prep *playAllPrepared, candidates []int, pos int, 
 	p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
 }
 
+// prepHas reports whether the collection a play prepared holds the track
+// id, whose eligibility, or whose passing over, a change of it could change.
+func (p *Player) prepHas(id string) bool {
+	if p.prep == nil {
+		return false
+	}
+	for _, it := range p.prep.items {
+		if it.Track.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // preparedAll keeps prep's start and tells ready of it, outside the
 // player's goroutine.
 func (p *Player) preparedAll(prep *playAllPrepared, i int, ready func(int, int)) {
