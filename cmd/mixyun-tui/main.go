@@ -87,12 +87,16 @@ func run(daemon bool) error {
 			}
 			return nil
 		}}
-		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Parts: func(ctx context.Context, source media.Source, id string) ([]media.Track, error) {
-			if source != media.SourceBilibili {
-				return nil, media.ErrBadID
-			}
-			return bilibili.Parts(ctx, id)
-		}})
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb),
+			Playlists: func() []media.Playlist { return sb.library.Playlists() },
+			Playlist:  func(id string) (media.Playlist, error) { return sb.library.Playlist(id) },
+			Parts: func(ctx context.Context, source media.Source, id string) ([]media.Track, error) {
+				if source != media.SourceBilibili {
+					return nil, media.ErrBadID
+				}
+				return bilibili.Parts(ctx, id)
+			},
+		})
 		if listenErr != nil {
 			if daemon {
 				sb.Flush()
@@ -156,6 +160,20 @@ func run(daemon bool) error {
 		Locale:  paths.Locale(dirs.Data),
 	})
 	return app.Run(ctx)
+}
+
+// lyricSource serves the terminal's lyrics through the existing lyrics
+// service, with the offset the TUI applies to them, before the translation
+// and romanization the TUI's own display adds: the CLI reads the current
+// line alone, so a translation service is neither asked nor waited for.
+func lyricSource(sb *StandaloneBackend) func(context.Context, media.Track) (control.LyricSource, error) {
+	return func(ctx context.Context, t media.Track) (control.LyricSource, error) {
+		l, _, err := sb.lyricsOf(ctx, t)
+		if err != nil {
+			return control.LyricSource{}, err
+		}
+		return control.LyricSource{Lyrics: l, OffsetMs: sb.Settings().Lyrics.LyricsOffset}, nil
+	}
 }
 
 func waitRemoteAddr(dataDir, initial string) string {

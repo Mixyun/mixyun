@@ -241,3 +241,56 @@ func TestBilibiliLatePartsKeepsNewerCrossSourcePlay(t *testing.T) {
 		t.Fatalf("late pages replaced the newer play: current %+v, queue %+v", cur, state.Queue)
 	}
 }
+
+// TestBilibiliPlayKeepsPageOrderOnShuffle plays from P2 with shuffle on:
+// the pages keep their order, from the chosen one, and shuffle stays on.
+func TestBilibiliPlayKeepsPageOrderOnShuffle(t *testing.T) {
+	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
+	t.Setenv("MIXMUSIC_SILENT", "1")
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Flush()
+	parts := func(context.Context, media.Source, string) ([]media.Track, error) { return biliTestTracks(), nil }
+	stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: b.player, Settings: b.Settings, Parts: parts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	b.player.SetShuffle(true)
+	for deadline := time.Now().Add(5 * time.Second); !b.player.State().Shuffle; {
+		if time.Now().After(deadline) {
+			t.Fatal("shuffle did not turn on")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	call := func(args ...string) control.Response {
+		t.Helper()
+		var buf bytes.Buffer
+		if got := command(t.Context(), append(args, "--json"), &buf, &buf); got != 0 {
+			t.Fatalf("%v: exit %d, %s", args, got, buf.String())
+		}
+		var res control.Response
+		if json.Unmarshal(buf.Bytes(), &res) != nil || !res.OK {
+			t.Fatalf("%v: %+v", args, res)
+		}
+		return res
+	}
+	call("bilibili", "play", "BV1Yiz3YxEJM", "--part", "2")
+	q := call("queue")
+	var ids []string
+	for _, tr := range q.Tracks {
+		ids = append(ids, tr.ID)
+	}
+	if len(ids) != 3 || ids[0] != "bv:BV1Yiz3YxEJM.101" || ids[1] != "bv:BV1Yiz3YxEJM.202" || ids[2] != "bv:BV1Yiz3YxEJM.303" {
+		t.Fatalf("queue order %v", ids)
+	}
+	if st := b.player.State(); st.Index != 1 || !st.Shuffle {
+		t.Fatalf("state index %d shuffle %v, want index 1 and shuffle still on", st.Index, st.Shuffle)
+	}
+}

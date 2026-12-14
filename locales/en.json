@@ -6637,6 +6637,7 @@
   },
   "tracksPlay": "Play {title}",
   "tracksPlayFromPart": "Play from {part} on",
+  "tracksPartUnavailable": "This part is no longer in the video",
   "@tracksPlay": {
     "placeholders": {
       "title": {

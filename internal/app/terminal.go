@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
@@ -33,11 +34,28 @@ func (a *App) StartTerminalControl() (func(), error) {
 		}
 		return fn.Only(only)
 	}
+	lyrics := func(ctx context.Context, t media.Track) (control.LyricSource, error) {
+		c := &Catalog{a}
+		l, err := c.Lyrics(ctx, t)
+		if err != nil {
+			return control.LyricSource{}, err
+		}
+		// The track's own timing, and settings' timing of every song apart:
+		// the terminal scales the latter by the speed it plays at, as the
+		// desktop's lyricsShift does.
+		own := int(c.LyricsOffset(t, l) / time.Millisecond)
+		every := a.settings.Get().LyricsOffset
+		return control.LyricSource{Lyrics: l, OffsetMs: own + every, EveryMs: every}, nil
+	}
 	parts := func(ctx context.Context, source media.Source, id string) ([]media.Track, error) {
 		if source != media.SourceBilibili {
 			return nil, media.ErrBadID
 		}
 		return bilibili.Parts(ctx, id)
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Parts: parts, Settings: a.settings.Get})
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics,
+		Playlists: func() []media.Playlist { return a.library.Playlists() },
+		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
+		Parts:     parts,
+	})
 }

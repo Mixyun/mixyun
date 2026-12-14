@@ -63,11 +63,21 @@ func TestBilibiliPartsMenu(t *testing.T) {
 func TestBilibiliPartsButton(t *testing.T) {
 	tracks := biliManyPages(12)
 	s, tt := biliSearch(t, tracks)
+	s.p.SetShuffle(true)
+	s.settle(t, func(st player.State) bool { return st.Shuffle })
 	if err := tt.Click(locales.TracksPlayFromPart("P2")); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(tracks) && st.Index == 1 })
+	for i, want := range tracks {
+		if s.p.State().Queue[i].Track.ID != want.ID {
+			t.Fatalf("page %d is %s, want %s", i, s.p.State().Queue[i].Track.ID, want.ID)
+		}
+	}
+	if !s.p.State().Shuffle {
+		t.Fatal("playing the pages turned shuffle off")
+	}
 	if cur, ok := s.p.State().Current(); !ok || cur.Track.ID != tracks[1].ID {
 		t.Fatalf("current %+v, want %s", cur, tracks[1].ID)
 	}
@@ -122,6 +132,26 @@ func TestBilibiliMenuPlayKeepsOnePage(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Index == 0 })
 	if cur, ok := s.p.State().Current(); !ok || cur.Track.ID != tracks[2].ID {
 		t.Fatalf("current %+v, want %s", cur, tracks[2].ID)
+	}
+}
+
+// TestBilibiliStart keeps a CID the video no longer lists from playing a
+// page number that now names another recording, and lets a bare BV start
+// at the first page.
+func TestBilibiliStart(t *testing.T) {
+	tracks := biliPages()
+	if start, ok := bilibiliStart(tracks, tracks[1]); !ok || start != 1 {
+		t.Fatalf("P2 start %d %v", start, ok)
+	}
+	if _, ok := bilibiliStart(tracks, media.Track{ID: "bv:BV1Yiz3YxEJM.999", Source: media.SourceBilibili}); ok {
+		t.Fatal("a CID the video no longer lists started a page")
+	}
+	bare := media.Track{ID: "bv:BV1Yiz3YxEJM", Source: media.SourceBilibili}
+	if start, ok := bilibiliStart(tracks, bare); !ok || start != 0 {
+		t.Fatalf("bare BV start %d %v", start, ok)
+	}
+	if _, ok := bilibiliStart(nil, bare); ok {
+		t.Fatal("an empty video started")
 	}
 }
 

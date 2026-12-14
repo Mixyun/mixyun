@@ -21,6 +21,9 @@ const usage = `Usage of mixyun:
        mixyun queue remove INDEX | queue move FROM TO [--json]
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
+       mixyun lyrics [--json]
+       mixyun playlists [--offset N] [--limit 1..100] [--json]
+       mixyun playlist ID [--offset N] [--limit 1..100] [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun check --source qqmusic --id MID [--json]
        mixyun bilibili parts BV | bilibili queue BV | bilibili play BV [--part N] [--json]
@@ -63,6 +66,12 @@ func parseCommand(args []string) (control.Request, error) {
 		}
 		r.Query = strings.TrimSpace(args[0])
 		args = args[1:]
+	case "playlist":
+		if len(args) == 0 {
+			return r, errors.New("missing playlist ID")
+		}
+		r.ID = strings.TrimSpace(args[0])
+		args = args[1:]
 	}
 	seen := map[string]bool{}
 	for len(args) > 0 {
@@ -89,6 +98,12 @@ func parseCommand(args []string) (control.Request, error) {
 				return r, errors.New("invalid limit")
 			}
 			r.Limit = n
+		case "--offset":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return r, errors.New("invalid offset")
+			}
+			r.Offset = n
 		default:
 			return r, fmt.Errorf("unexpected argument %q", key)
 		}
@@ -135,7 +150,13 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 	} else if !response.OK {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
-	} else if r.Command == "search" || r.Command == "queue" || r.Command == "bilibili-parts" {
+	} else if r.Command == "lyrics" && response.Lyrics != nil {
+		writeLyric(out, response.Lyrics)
+	} else if r.Command == "playlists" {
+		for _, playlist := range response.Playlists {
+			fmt.Fprintf(out, "%s\t%s\t%d\n", playlist.ID, playlist.Title, playlist.TrackCount)
+		}
+	} else if r.Command == "search" || r.Command == "queue" || r.Command == "playlist" || r.Command == "bilibili-parts" {
 		for index, track := range response.Tracks {
 			if r.Command == "queue" && len(words) > 1 {
 				fmt.Fprintf(out, "%d\t", index)
@@ -169,6 +190,31 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return code
 	}
 	return 0
+}
+
+// writeLyric prints the current lyric line of a track beside the player's
+// position, or why there is none; --json has the same states.
+func writeLyric(out io.Writer, l *control.Lyric) {
+	switch l.State {
+	case control.LyricSynced:
+		text := l.Line
+		if text == "" {
+			text = "♪"
+		}
+		fmt.Fprintf(out, "%.1fs\t%s\n", float64(l.PositionMs)/1000, text)
+	case control.LyricUnsynced:
+		fmt.Fprintln(out, "unsynced lyrics")
+	case control.LyricInstrumental:
+		fmt.Fprintln(out, "instrumental")
+	case control.LyricNone:
+		fmt.Fprintln(out, "no lyrics")
+	case control.LyricNoTrack:
+		fmt.Fprintln(out, "no track")
+	case control.LyricTrackChanged:
+		fmt.Fprintln(out, "track changed")
+	default:
+		fmt.Fprintln(out, l.State)
+	}
 }
 
 func parseQueue(args []string) (control.Request, error) {

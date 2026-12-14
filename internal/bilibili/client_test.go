@@ -93,7 +93,19 @@ func TestUnavailable(t *testing.T) {
 func TestPartsOrderAndDuplicates(t *testing.T) {
 	const bv = "BV1Yiz3YxEJM"
 	fixture(t, func(r *http.Request) string {
-		if r.URL.Path != "/x/web-interface/view" || r.URL.Query().Get("bvid") != bv {
+		switch r.URL.Path {
+		case "/x/player/playurl":
+			// A bare BV plays the first page in page order, whatever the
+			// order the view listed its pages in.
+			if cid := r.URL.Query().Get("cid"); cid != "101" {
+				t.Fatalf("default CID %s, want 101", cid)
+			}
+			return `{"code":0,"data":{"timelength":10000,"dash":{"audio":[{"baseUrl":"https://a.bilivideo.com/a","codecs":"mp4a.40.2","bandwidth":64000}]}}}`
+		case "/x/web-interface/view":
+			if r.URL.Query().Get("bvid") != bv {
+				t.Fatal(r.URL)
+			}
+		default:
 			t.Fatal(r.URL)
 		}
 		return `{"code":0,"data":{"bvid":"BV1Yiz3YxEJM","title":"Album","owner":{"name":"Band"},"stat":{"view":9},"pages":[
@@ -126,6 +138,15 @@ func TestPartsOrderAndDuplicates(t *testing.T) {
 	if err != nil || len(result.Tracks) != 3 || result.Tracks[0].ID != tracks[0].ID {
 		t.Fatal(result, err)
 	}
+	// The bare BV's metadata names the same page playback starts from: P1,
+	// though the API listed it second.
+	bare, err := Lookup(t.Context(), bv)
+	if err != nil || bare.ID != "bv:"+bv || !strings.Contains(bare.Title, "P1 One") || !strings.HasSuffix(bare.URL, "?p=1") {
+		t.Fatalf("bare BV metadata %+v, %v", bare, err)
+	}
+	if _, err := Resolve(t.Context(), bv, false); err != nil {
+		t.Fatalf("bare BV playback: %v", err)
+	}
 	if _, err := Parts(t.Context(), "BVbad"); !errors.Is(err, media.ErrBadID) {
 		t.Fatal(err)
 	}
@@ -133,6 +154,29 @@ func TestPartsOrderAndDuplicates(t *testing.T) {
 	cancel()
 	if _, err := Parts(canceled, bv); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel ignored: %v", err)
+	}
+}
+
+// TestViewKeepsLaterPages drops a broken first page before selecting the
+// default CID, so a video with a broken P1 still lists and plays P2.
+func TestViewKeepsLaterPages(t *testing.T) {
+	const bv = "BV1Yiz3YxEJM"
+	fixture(t, func(r *http.Request) string {
+		if r.URL.Path != "/x/web-interface/view" {
+			t.Fatal(r.URL)
+		}
+		return `{"code":0,"data":{"bvid":"BV1Yiz3YxEJM","title":"Album","owner":{"name":"Band"},"pages":[
+			{"page":1,"cid":0,"part":"Broken","duration":1},
+			{"page":2,"cid":202,"part":"Two","duration":20},
+			{"page":3,"cid":303,"part":"Three","duration":30}]}}`
+	})
+	tracks, err := Parts(t.Context(), bv)
+	if err != nil || len(tracks) != 2 || tracks[0].ID != "bv:"+bv+".202" || !strings.HasSuffix(tracks[0].URL, "?p=2") {
+		t.Fatalf("pages %+v, %v", tracks, err)
+	}
+	bare, err := Lookup(t.Context(), bv)
+	if err != nil || !strings.Contains(bare.Title, "P2 Two") || !strings.HasSuffix(bare.URL, "?p=2") {
+		t.Fatalf("bare BV metadata %+v, %v", bare, err)
 	}
 }
 
