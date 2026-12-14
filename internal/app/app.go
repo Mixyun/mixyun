@@ -99,6 +99,9 @@ type Options struct {
 	// nil: tests fake them.
 	SyncRemote func(owner, name, token string) gitsync.Remote
 	SyncKeeper SecretKeeper
+	// NASSecretKeeper keeps the NAS password and certificate pin in place
+	// of the credential store when set: tests fake it.
+	NASSecretKeeper SecretKeeper
 	// ProblemWait is how long a settings.json with a mistake waits to be
 	// told of, a second when zero: tests shorten it, at once when
 	// negative.
@@ -388,7 +391,11 @@ func New(opts Options) (*App, error) {
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{newSecretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
-	a.nasStore = jsonSecret[nasCredential]{newSecretStore(opts.DataDir, "webdav-music", "", "webdav-music.dpapi")}
+	if opts.NASSecretKeeper != nil {
+		a.nasStore = jsonSecret[nasCredential]{&secretStore{key: "webdav-music", keep: opts.NASSecretKeeper}}
+	} else {
+		a.nasStore = jsonSecret[nasCredential]{newSecretStore(opts.DataDir, "webdav-music", "", "webdav-music.dpapi")}
+	}
 	a.auth = spotify.NewAuth(s.SpotifyClientID)
 	a.spotify = spotify.NewClient(a.auth)
 	a.tokens = tokenStore{newSecretStore(opts.DataDir, tokenSecret, "spotify-token.json", "spotify-token.dpapi")}

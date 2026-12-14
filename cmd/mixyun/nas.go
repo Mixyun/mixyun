@@ -65,7 +65,7 @@ func (s *shell) nasSettings(c *ui.Context) {
 				}
 				s.row(c, n.account.Username, n.account.Folder, func() {
 					if s.button(c, "nas-disconnect", locales.AccountSettingsDisconnect(), false).Clicked() {
-						s.nasRequest(app.NASAccount{}, "", func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
+						s.nasAccountRequest(app.NASAccount{}, func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
 					}
 				})
 				s.nasDirectory(c)
@@ -112,7 +112,7 @@ func (s *shell) nasForm(c *ui.Context) {
 			password, pin := n.password, n.fingerprint
 			n.fingerprint = ""
 			n.pending = account
-			s.nasRequest(account, "", func(ctx context.Context) ([]app.NASEntry, error) {
+			s.nasAccountRequest(account, func(ctx context.Context) ([]app.NASEntry, error) {
 				return s.svc.Accounts.NASConnectPinned(ctx, account, password, pin)
 			})
 		}
@@ -120,6 +120,17 @@ func (s *shell) nasForm(c *ui.Context) {
 }
 
 func (s *shell) nasRequest(account app.NASAccount, directory string, do func(context.Context) ([]app.NASEntry, error)) {
+	s.nasRequestKind(account, directory, false, do)
+}
+
+// nasAccountRequest runs an account change (connect or disconnect). Its
+// committed store change is reconciled even if a later request superseded
+// this one and its cancellation token is stale.
+func (s *shell) nasAccountRequest(account app.NASAccount, do func(context.Context) ([]app.NASEntry, error)) {
+	s.nasRequestKind(account, "", true, do)
+}
+
+func (s *shell) nasRequestKind(account app.NASAccount, directory string, mutatesAccount bool, do func(context.Context) ([]app.NASEntry, error)) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	token := new(int)
 	s.nas.cancel = cancel
@@ -128,11 +139,22 @@ func (s *shell) nasRequest(account app.NASAccount, directory string, do func(con
 		defer cancel()
 		entries, err := do(ctx)
 		s.update(func() {
-			if s.nas.cancelToken != token {
+			current := s.nas.cancelToken == token
+			if current {
+				s.nas.cancel = nil
+				s.nas.cancelToken = nil
+			}
+			if mutatesAccount {
+				// The credential store may have changed even if this
+				// request was superseded: forget derived views so the
+				// next frame reads the account that is actually saved.
+				s.forget("nas-account")
+				s.forget("nas-index")
+				s.nasResults = nasSearchResults{}
+			}
+			if !current {
 				return
 			}
-			s.nas.cancel = nil
-			s.nas.cancelToken = nil
 			var cert *app.NASCertificateError
 			if errors.As(err, &cert) && s.nas.account.Folder == "" {
 				s.nas.fingerprint = cert.Fingerprint
