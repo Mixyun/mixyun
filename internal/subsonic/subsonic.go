@@ -285,3 +285,22 @@ func (c *Client) Song(ctx context.Context, id string) (Song, error) {
 func (c *Client) StreamURL(id string) (string, error) {
 	return c.endpoint("stream", url.Values{"id": {id}, "format": {"raw"}})
 }
+
+// SearchTracks asks the server for tracks directly, including songs outside
+// the first page of the album library.
+func (c *Client) SearchTracks(ctx context.Context, query string) (media.SearchResults, error) {
+	var r struct {
+		Results struct {
+			Songs []Song `json:"song"`
+		} `json:"searchResult3"`
+	}
+	params := url.Values{"query": {query}, "songCount": {"100"}, "albumCount": {"0"}, "artistCount": {"0"}}
+	if err := c.get(ctx, "search3", params, &r); err != nil {
+		return media.SearchResults{}, err
+	}
+	var out media.SearchResults
+	for _, song := range r.Results.Songs {
+		out.Tracks = append(out.Tracks, song.MediaTrack())
+	}
+	return out, nil
+}

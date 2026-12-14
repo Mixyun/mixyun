@@ -269,3 +269,13 @@ func Interleave[T any](limit int, lists ...[]T) []T {
 	}
 	return out
 }
+
+// Only narrows a search to one registered source. An empty source means all.
+func (fn SearchFuncs) Only(source media.Source) SearchFuncs {
+	if source != "" {
+		search := fn.lookup(source)
+		fn.providers = nil
+		fn.register(source, search)
+	}
+	return fn
+}

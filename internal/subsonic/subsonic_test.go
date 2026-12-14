@@ -63,3 +63,20 @@ func TestUnreachable(t *testing.T) {
 		t.Fatalf("ping of a closed server = %v", err)
 	}
 }
+
+func TestSearchTracks(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/search3" || r.URL.Query().Get("query") != "晴天" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"one","title":"晴天","artist":"test"}]}}}`)
+	}))
+	defer srv.Close()
+	c := New()
+	c.SetLogin(srv.URL, "user", "password")
+	res, err := c.SearchTracks(t.Context(), "晴天")
+	if err != nil || len(res.Tracks) != 1 || res.Tracks[0].ID != "nd:one" {
+		t.Fatalf("%+v %v", res, err)
+	}
+}

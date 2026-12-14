@@ -136,6 +136,11 @@ func main() {
 	mygo.App.WhenReady(func() {
 		a.Start()
 		if dataLock != nil {
+			if stop, err := a.StartTerminalControl(); err != nil {
+				log.Printf("mixyun: terminal control: %v", err)
+			} else {
+				mygo.App.OnQuit(stop)
+			}
 			go func() {
 				if addr, err := a.StartLocalRemote(); err == nil && addr != "" {
 					if err := dataLock.SetRemoteAddr(addr); err != nil {

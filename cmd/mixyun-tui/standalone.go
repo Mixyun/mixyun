@@ -103,7 +103,9 @@ type StandaloneBackend struct {
 	betterLyrics *lyrics.BetterLyrics
 
 	// Subscribers notified on player state changes.
-	onReport func(player.Now)
+	stopControl func()
+	reportMu    sync.Mutex
+	onReport    func(player.Now)
 }
 
 // NewStandalone opens only the minimal local state files (settings, library,
@@ -145,6 +147,8 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 // SetReportHook attaches a callback (such as Linux MPRIS) invoked when the
 // player reports state changes.
 func (b *StandaloneBackend) SetReportHook(fn func(player.Now)) {
+	b.reportMu.Lock()
+	defer b.reportMu.Unlock()
 	b.onReport = fn
 }
 
@@ -388,6 +392,16 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 
 // SearchFuncs initializes only enabled clients. A retry asks for one source.
 func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
+	return b.searchFuncs(only, searchNavidrome)
+}
+
+func (b *StandaloneBackend) terminalSearch(only media.Source) catalog.SearchFuncs {
+	return b.searchFuncs(only, func(ctx context.Context, nd *subsonic.Client, q string) (media.SearchResults, error) {
+		return nd.SearchTracks(ctx, q)
+	})
+}
+
+func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context.Context, *subsonic.Client, string) (media.SearchResults, error)) catalog.SearchFuncs {
 	set := b.Settings()
 	fn := catalog.SearchFuncs{Settings: set}
 	want := func(source media.Source) bool { return (only == "" || only == source) && set.MediaOn(source) }
@@ -417,7 +431,7 @@ func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	if want(media.SourceNavidrome) {
 		if nd := b.getNavidrome(); navidromeSignedIn(nd) {
 			fn.Register(media.SourceNavidrome, func(ctx context.Context, q string) (media.SearchResults, error) {
-				return searchNavidrome(ctx, nd, q)
+				return searchND(ctx, nd, q)
 			})
 		}
 	}
@@ -622,6 +636,9 @@ func (b *StandaloneBackend) CheckNetEaseQR(ctx context.Context, key string) (net
 // Flush persists player queue/volume, positions, settings, and closes the audio
 // engine cleanly so nothing is lost on q, SIGINT, or SIGTERM.
 func (b *StandaloneBackend) Flush() error {
+	if b.stopControl != nil {
+		b.stopControl()
+	}
 	b.player.Flush()
 	b.player.Close()
 	b.engMu.Lock()
@@ -764,6 +781,13 @@ func (b *StandaloneBackend) getUnison() *lyrics.Unison {
 	return b.unison
 }
 
+// Avoid opening online account stores when the engine only plays local files.
+type lazySearcher func() match.Searcher
+
+func (get lazySearcher) Search(ctx context.Context, q string, filter youtube.Filter) ([]media.Item, error) {
+	return get().Search(ctx, q, filter)
+}
+
 func (b *StandaloneBackend) initStream() {
 	b.streamOnce.Do(func() {
 		s := b.Settings()
@@ -794,8 +818,9 @@ func (b *StandaloneBackend) initStream() {
 		b.proxy.Seen = b.onlineMon.Seen
 
 		matches, _ := store.Open(filepath.Join(b.dirs.Cache, "matches-netease.json"), map[string]media.Track{})
-		b.matcher = match.New(engine.NetEaseSearcher{Client: b.getNetEase()}, matches)
-		b.matcher.Fallback = b.getYouTube()
+		primary := lazySearcher(func() match.Searcher { return engine.NetEaseSearcher{Client: b.getNetEase()} })
+		b.matcher = match.New(primary, matches)
+		b.matcher.Fallback = lazySearcher(func() match.Searcher { return b.getYouTube() })
 
 		dlDir := s.DownloadsFolder
 		if dlDir == "" {
@@ -811,7 +836,6 @@ func (b *StandaloneBackend) getEngine() *audio.Engine {
 	if b.eng != nil || b.engClosed || !settings.NativeAudio {
 		return b.eng
 	}
-	b.initStream()
 	start := b.startOutput
 	if os.Getenv("MIXMUSIC_SILENT") != "" {
 		start = startSilentOutput
@@ -827,9 +851,6 @@ func (b *StandaloneBackend) openAudioSource(ctx context.Context, rawURL string, 
 	if err != nil {
 		return nil, err
 	}
-	if videoID, ok := strings.CutPrefix(u.Path, stream.LivePath("")); ok {
-		return b.proxy.OpenLive(ctx, videoID, interrupted)
-	}
 	if native, ok := strings.CutPrefix(u.Path, "/file/"); ok {
 		if lf := b.getLocalFiles(); lf != nil {
 			if p, ok := lf.FileOf(string(media.SourceFile) + ":" + native); ok {
@@ -837,6 +858,10 @@ func (b *StandaloneBackend) openAudioSource(ctx context.Context, rawURL string, 
 			}
 		}
 		return nil, errors.New("local audio file not found")
+	}
+	b.initStream()
+	if videoID, ok := strings.CutPrefix(u.Path, stream.LivePath("")); ok {
+		return b.proxy.OpenLive(ctx, videoID, interrupted)
 	}
 	videoID, ok := strings.CutPrefix(u.Path, "/yt/")
 	videoID, surround := strings.CutSuffix(videoID, stream.SurroundSuffix)
@@ -1032,8 +1057,11 @@ func (s tuiPlayerServices) Report(now player.Now) {
 	if now.Track != nil && now.Track.IsEpisode() {
 		s.b.positions.Keep(*now.Track, now.Position, now.Duration)
 	}
-	if s.b.onReport != nil {
-		s.b.onReport(now)
+	s.b.reportMu.Lock()
+	report := s.b.onReport
+	s.b.reportMu.Unlock()
+	if report != nil {
+		report(now)
 	}
 }
 

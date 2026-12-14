@@ -884,3 +884,18 @@ func ordered(q []Item, order []int) []Item {
 }
 
 func ms(v int) time.Duration { return time.Duration(v) * time.Millisecond }
+
+// WaitPending lets a command client observe the state published after earlier
+// player tasks. Loading audio may still be in progress. Call off the UI thread.
+func (p *Player) WaitPending(ctx context.Context) error {
+	ready := make(chan struct{})
+	p.do(func() { close(ready) })
+	select {
+	case <-ready:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-p.done:
+		return context.Canceled
+	}
+}
