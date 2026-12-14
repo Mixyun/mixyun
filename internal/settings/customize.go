@@ -17,12 +17,13 @@ const (
 	// list.
 	SourceYouTube  = "youtube"
 	SourceFiles    = media.FilesSetting
+	SourceNAS      = media.NASSetting
 	SourcePodcasts = "podcasts"
 )
 
 // MusicSources are the sources the user may turn off, in the order
 // Settings › Music sources lists them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourcePodcasts, SourceBilibili, SourceQQMusic}
+var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.

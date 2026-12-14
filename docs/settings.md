@@ -40,7 +40,7 @@ replace their own files, so they offer the new version's download instead.
 
 | Group | What's there |
 |---|---|
-| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files and podcasts, all on at first; one stays on. **Reset to default** turns them all on. |
+| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files, NAS (WebDAV) and podcasts, all on at first; one stays on. **Reset to default** turns them all on. |
 
 A source turned off leaves Home, whose shelves of it aren't even fetched,
 Search's All and its services, the library's tabs, the pivots and the

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/library"
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 func TestNASIncrementalLibrary(t *testing.T) {
@@ -156,5 +157,68 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	other, err := accounts.NASLibrary(ctx)
 	if err != nil || len(other.Tracks) != 0 {
 		t.Fatal("account cache leaked", err)
+	}
+}
+
+// TestNASLibraryCacheNeedsNoNetwork restores the index a scan kept, with
+// the server gone: the library is read from the cache alone.
+func TestNASLibraryCacheNeedsNoNetwork(t *testing.T) {
+	var offline, requests atomic.Bool
+	data := flacTagged(t, "TITLE=初雪", "ARTIST=Winter")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests.Store(true)
+		if offline.Load() {
+			writer.WriteHeader(503)
+			return
+		}
+		if request.Method == "PROPFIND" {
+			writer.WriteHeader(207)
+			fmt.Fprint(writer, davStart, davItem("/music/", true), davItem("a.flac", false), "</d:multistatus>")
+			return
+		}
+		http.ServeContent(writer, request, "a.flac", time.Time{}, bytes.NewReader(data))
+	}))
+	defer server.Close()
+	application := &App{opts: Options{CacheDir: t.TempDir()}, nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
+	accounts := Accounts{application}
+	account := NASAccount{server.URL + "/music/", "test"}
+	ctx := t.Context()
+	if _, err := accounts.NASConnect(ctx, account, "sample"); err != nil {
+		t.Fatal(err)
+	}
+	scanned, err := accounts.ScanNAS(ctx, account)
+	if err != nil || len(scanned.Tracks) != 1 {
+		t.Fatalf("scan: %v %v", scanned, err)
+	}
+	offline.Store(true)
+	requests.Store(false)
+	restored, err := accounts.NASLibrary(ctx)
+	if err != nil || len(restored.Tracks) != 1 || restored.Tracks[0].ID != scanned.Tracks[0].ID {
+		t.Fatalf("restore: %v %v", restored, err)
+	}
+	if requests.Load() {
+		t.Error("reading the cached library asked the server")
+	}
+}
+
+// TestNASLibrarySameNameAcrossDirectories keeps two files of one name in
+// different folders as two songs, counted once each, and drops the same
+// file listed twice.
+func TestNASLibrarySameNameAcrossDirectories(t *testing.T) {
+	account := NASAccount{Folder: "https://nas.example/music/", Username: "user"}
+	first := account.Track("A", "Snowfall.flac")
+	second := account.Track("B", "Snowfall.flac")
+	if first.ID == second.ID {
+		t.Fatal("different folders share an ID")
+	}
+	index := NewNASLibrary(account, []media.Track{first, second, first})
+	if len(index.Tracks) != 2 {
+		t.Fatalf("tracks = %d, want 2", len(index.Tracks))
+	}
+	if got := len(index.Search("Snowfall")); got != 2 {
+		t.Fatalf("search found %d, want 2", got)
+	}
+	if index.Track("A", "Snowfall.flac").ID != first.ID || index.Track("B", "Snowfall.flac").ID != second.ID {
+		t.Fatal("folders lost their own song")
 	}
 }

@@ -74,7 +74,10 @@ func (s *shell) libraryLabel(id string) string {
 // user signed in to.
 func (s *shell) libraryPage(c *ui.Context, tab string) {
 	accounts := s.accounts()
-	nas := s.nasIndex()
+	var nas *app.NASLibrary
+	if s.sourceOn(media.SourceNAS) {
+		nas = s.nasIndex()
+	}
 	disliked := s.svc.Collection.Disliked()
 	var ids, labels []string
 	for _, sec := range librarySections {
@@ -220,6 +223,8 @@ func (s *shell) librarySectionOn(sec string) bool {
 		return s.sourceOn(media.SourceYouTube)
 	case "computer":
 		return s.sourceOn(media.SourceFile)
+	case "nas":
+		return s.sourceOn(media.SourceNAS)
 	case "podcasts":
 		return s.set.SourceOn(settings.SourcePodcasts)
 	}

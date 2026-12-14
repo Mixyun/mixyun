@@ -22,6 +22,9 @@ func (s *shell) nasIndex() *app.NASLibrary {
 }
 
 func (s *shell) nasMatches(query string) []media.Track {
+	if !s.sourceOn(media.SourceNAS) {
+		return nil
+	}
 	index := s.nasIndex()
 	if index == nil {
 		return nil

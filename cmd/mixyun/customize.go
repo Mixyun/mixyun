@@ -35,6 +35,8 @@ func sourceLabel(key string) string {
 		return locales.SourcesYouTube()
 	case settings.SourceFiles:
 		return locales.SourcesFiles()
+	case settings.SourceNAS:
+		return "NAS"
 	}
 	return locales.LibraryPodcasts()
 }
