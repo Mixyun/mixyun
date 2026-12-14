@@ -155,6 +155,7 @@ func (s *shell) syncNetEasePlaylistToLiked(id, title string) {
 }
 
 type neteaseQRState struct {
+	bilibili bool
 	open     bool
 	seq      int
 	cancel   context.CancelFunc
@@ -260,9 +261,14 @@ func (s *shell) netEaseLoginResult(seq int, status netease.QRStatus, err error) 
 	case status == 0:
 		dialog.retrying = true
 	case status == netease.QRSigned:
+		bili := dialog.bilibili
 		s.cancelNetEaseLogin()
 		clear(s.loads)
-		s.notes = append(s.notes, notice(locales.AccountSettingsNetEaseSignedIn()))
+		if bili {
+			s.notes = append(s.notes, notice(locales.AccountSettingsSignedIn()))
+		} else {
+			s.notes = append(s.notes, notice(locales.AccountSettingsNetEaseSignedIn()))
+		}
 	case status == netease.QRExpired:
 		dialog.status, dialog.matrix = status, nil
 	case status == netease.QRWaiting || status == netease.QRConfirm:
@@ -278,7 +284,16 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 		return
 	}
 	k := &s.lk
-	s.dialog(c, &q.open, dialogOptions{key: "netease-qr", title: locales.AccountSettingsNetEaseSignInTitle(), width: 360}, func() {
+	title := locales.AccountSettingsNetEaseSignInTitle()
+	waiting, confirm := locales.AccountSettingsNetEaseQRWaiting(), locales.AccountSettingsNetEaseQRConfirm()
+	retry := func() { s.startNetEaseLogin(false) }
+	if q.bilibili {
+		title = locales.AccountSettingsBilibiliTitle()
+		waiting = locales.AccountSettingsBilibiliHint()
+		confirm = locales.AccountSettingsBilibiliConfirm()
+		retry = s.startBilibiliLogin
+	}
+	s.dialog(c, &q.open, dialogOptions{key: "netease-qr", title: title, width: 360}, func() {
 		ui.Column(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
 			switch {
 			case q.err != "":
@@ -312,12 +327,12 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 						}
 					}
 				})
-				msg := locales.AccountSettingsNetEaseQRWaiting()
+				msg := waiting
 				switch {
 				case q.retrying:
 					msg = locales.AccountSettingsNetEaseQRRetry()
 				case q.status == netease.QRConfirm:
-					msg = locales.AccountSettingsNetEaseQRConfirm()
+					msg = confirm
 				}
 				ui.Text(c, msg).FontSize(k.smallSize()).TextColor(k.muted).TextAlign(ui.Center)
 			}
@@ -329,7 +344,7 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 			}
 		} else if q.err != "" || q.status == netease.QRExpired {
 			if s.dialogButton(c, "netease-qr-refresh", locales.AccountSettingsNetEaseQRRefresh(), true).Clicked() {
-				s.startNetEaseLogin(false)
+				retry()
 			}
 		}
 		if s.dialogButton(c, "netease-qr-cancel", locales.ShortcutsCancel(), false).Clicked() {

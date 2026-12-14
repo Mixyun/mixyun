@@ -301,6 +301,8 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 		return p, err
 	case media.SourceNetEase:
 		return a.netease.Playlist(ctx, native, a.neteaseUserID(ctx))
+	case media.SourceBilibili:
+		return a.biliPage(ctx, native, 1)
 	case media.SourceLocal:
 		return a.library.Playlist(native)
 	}

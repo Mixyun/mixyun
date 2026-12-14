@@ -41,10 +41,11 @@ type SpotifyAccount struct {
 
 // AccountsStatus is the state of the user's accounts.
 type AccountsStatus struct {
-	Spotify SpotifyAccount `json:"spotify"`
-	YouTube YouTubeAccount `json:"youtube"`
-	NetEase NetEaseAccount `json:"netease"`
-	Lastfm  LastfmAccount  `json:"lastfm"`
+	Bilibili bool           `json:"bilibili"`
+	Spotify  SpotifyAccount `json:"spotify"`
+	YouTube  YouTubeAccount `json:"youtube"`
+	NetEase  NetEaseAccount `json:"netease"`
+	Lastfm   LastfmAccount  `json:"lastfm"`
 	// ListenBrainz is the connection to ListenBrainz, or to the user's own
 	// server of its API.
 	ListenBrainz ListenBrainzAccount `json:"listenbrainz"`
@@ -93,10 +94,11 @@ func (a *App) knownAccountsStatus() AccountsStatus {
 	spotifyMe, youtubeMe, neteaseMe, errs := a.spotifyMe, a.youtubeMe, a.neteaseMe, a.profileErrs
 	a.mu.Unlock()
 	status := AccountsStatus{
-		Spotify: a.spotifyAccount(),
-		YouTube: YouTubeAccount{SignedIn: a.youtube.SignedIn(), Account: youtubeMe},
-		NetEase: NetEaseAccount{SignedIn: a.netease.SignedIn(), Profile: neteaseMe},
-		Lastfm:  a.lastfmAccount(),
+		Bilibili: a.bili.connected(),
+		Spotify:  a.spotifyAccount(),
+		YouTube:  YouTubeAccount{SignedIn: a.youtube.SignedIn(), Account: youtubeMe},
+		NetEase:  NetEaseAccount{SignedIn: a.netease.SignedIn(), Profile: neteaseMe},
+		Lastfm:   a.lastfmAccount(),
 	}
 	status.Spotify.Profile = spotifyMe
 	status.ListenBrainz = a.listenbrainzAccount()
@@ -160,7 +162,7 @@ func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 			sp.Profile = &me
 		}
 	}
-	return AccountsStatus{Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount()}
+	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount()}
 }
 
 // spotifyProfile returns the signed-in Spotify user, asking Spotify once.
