@@ -255,6 +255,116 @@ func TestRoamFreshTierBeforeArtistPlays(t *testing.T) {
 	}
 }
 
+// TestRoamMajorityArtistBeforeFreshTier keeps the strict majority-artist
+// safeguard ahead of freshness: two fresh songs by B and C cannot leave the
+// three previously pushed A songs adjacent at the end.
+func TestRoamMajorityArtistBeforeFreshTier(t *testing.T) {
+	candidate := func(id, artist string) media.Track {
+		return media.Track{ID: id, Source: media.SourceNetEase, Title: id, Artists: []media.Ref{{Name: artist}}}
+	}
+	library := []media.Track{
+		candidate("ne:a1", "A"), candidate("ne:a2", "A"), candidate("ne:a3", "A"),
+		candidate("ne:b1", "B"), candidate("ne:c1", "C"),
+	}
+	recent := []string{player.SongKey(library[0]), player.SongKey(library[1]), player.SongKey(library[2])}
+	ordered := orderRoamBatch(library, recent, func(media.Track) bool { return false })
+	want := []string{"ne:a1", "ne:b1", "ne:a2", "ne:c1", "ne:a3"}
+	if got := roamTrackIDs(ordered); !slices.Equal(got, want) {
+		t.Errorf("majority artist order = %v, want %v", got, want)
+	}
+}
+
+// TestRoamSpacingShortSequencesNoAdjacent exhaustively checks short
+// artist/tier sequences: when a no-adjacent arrangement exists (the largest
+// artist count is at most ceil(n/2)), artist spacing must find one, and every
+// song must stay in the result.
+func TestRoamSpacingShortSequencesNoAdjacent(t *testing.T) {
+	pow := func(base, exp int) int {
+		n := 1
+		for range exp {
+			n *= base
+		}
+		return n
+	}
+	for _, spec := range []struct {
+		name    string
+		artists int
+		n       int
+	}{
+		{"one artist", 1, 4},
+		{"two artists", 2, 5},
+		{"three artists", 3, 4},
+	} {
+		t.Run(spec.name, func(t *testing.T) {
+			artistCases := pow(spec.artists, spec.n)
+			tierCases := pow(3, spec.n)
+			for artistCode := 0; artistCode < artistCases; artistCode++ {
+				artists := make([]int, spec.n)
+				code := artistCode
+				counts := make([]int, spec.artists)
+				for i := range artists {
+					artists[i] = code % spec.artists
+					code /= spec.artists
+					counts[artists[i]]++
+				}
+				maxCount := 0
+				for _, count := range counts {
+					maxCount = max(maxCount, count)
+				}
+				feasible := maxCount*2 <= spec.n+1
+				for tierCode := 0; tierCode < tierCases; tierCode++ {
+					tiersAt := make([]int, spec.n)
+					code = tierCode
+					for i := range tiersAt {
+						tiersAt[i] = code % 3
+						code /= 3
+					}
+					tracks := make([]media.Track, 0, spec.n)
+					tiers := make([]int, 0, spec.n)
+					for _, tier := range []int{0, 1, 2} {
+						for i := range artists {
+							if tiersAt[i] != tier {
+								continue
+							}
+							tracks = append(tracks, media.Track{
+								ID: fmt.Sprintf("ne:%d", i), Source: media.SourceNetEase,
+								Title:   fmt.Sprintf("track %d", i),
+								Artists: []media.Ref{{Name: fmt.Sprintf("Artist %d", artists[i])}},
+							})
+							tiers = append(tiers, tier)
+						}
+					}
+					ordered := spaceRoamArtists(slices.Clone(tracks), slices.Clone(tiers))
+					if len(ordered) != spec.n {
+						t.Fatalf("artists=%v tiers=%v: kept %d of %d", artists, tiersAt, len(ordered), spec.n)
+					}
+					seen := map[string]bool{}
+					for _, track := range ordered {
+						if seen[track.ID] {
+							t.Fatalf("artists=%v tiers=%v: repeated %s", artists, tiersAt, track.ID)
+						}
+						seen[track.ID] = true
+					}
+					for i := range spec.n {
+						if !seen[fmt.Sprintf("ne:%d", i)] {
+							t.Fatalf("artists=%v tiers=%v: lost ne:%d", artists, tiersAt, i)
+						}
+					}
+					if !feasible {
+						continue
+					}
+					for i := 1; i < len(ordered); i++ {
+						if ordered[i].ArtistNames() == ordered[i-1].ArtistNames() {
+							t.Fatalf("artists=%v tiers=%v: adjacent %s at %d (ordered=%v)",
+								artists, tiersAt, ordered[i].ArtistNames(), i, roamTrackIDs(ordered))
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestRoamSingleArtistFallback keeps every song when one artist holds the
 // whole candidate pool, where no artist spacing is possible.
 func TestRoamSingleArtistFallback(t *testing.T) {

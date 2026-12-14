@@ -486,6 +486,13 @@ func spaceRoamArtists(tracks []media.Track, tiers []int) []media.Track {
 			if artist == previous {
 				continue
 			}
+			// A strict majority is picked before any freshness or play
+			// preference, so an artist cannot be left with consecutive
+			// songs just to keep fresher songs first.
+			if remaining[artist]*2 > len(tracks)-position {
+				best = index
+				break
+			}
 			tier := 0
 			if tiers != nil {
 				tier = tiers[index]
@@ -496,10 +503,6 @@ func spaceRoamArtists(tracks []media.Track, tiers []int) []media.Track {
 			}
 			if tier > bestTier {
 				continue
-			}
-			if remaining[artist]*2 > len(tracks)-position {
-				best = index
-				break
 			}
 			if played[artist] < played[artists[best]] {
 				best = index
