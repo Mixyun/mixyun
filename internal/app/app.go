@@ -229,6 +229,10 @@ type App struct {
 	episodeDetails *memo[media.EpisodeDetails]
 	// releases keeps what the artists the user follows put out lately.
 	releases releaseBook
+	// roamPushed keeps what each roam tag pushed last, so that its next
+	// roam leads with other songs (netease.go).
+	roamMu     sync.Mutex
+	roamPushed map[string][]string
 
 	presence presence
 	// overlay serves what plays to the overlays of streams (overlay.go).

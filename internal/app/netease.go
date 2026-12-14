@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -356,11 +357,114 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 	if c.a.settings.Get().SkipDisliked {
 		tracks = withoutDisliked(tracks, c.a.library.Disliked())
 	}
-	return orderRoam(tracks), nil
+	tracks, err = c.a.orderRoam(ctx, tag, tracks)
+	if err != nil {
+		return nil, err
+	}
+	return tracks, nil
 }
 
-func orderRoam(candidates []media.Track) []media.Track {
+// roamRemembered is how many songs of a roam MixMusic keeps from pushing
+// again in the roam after: three batches of 20.
+const roamRemembered = 60
+
+// orderRoam orders a roam's candidates after what the roam before pushed
+// for the same tag, and after what the user played before, and keeps the
+// head of what it returns for the next roam of the tag (roamPushed): a
+// roam starts with songs it did not push, and of those with ones the user
+// has not played, so that it leads to discoveries rather than replays;
+// songs it pushed last come after, the least recent first, since a small
+// library has no others to play.
+func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Track) ([]media.Track, error) {
+	played := func(track media.Track) bool { return false }
+	if a.library != nil {
+		history := make(map[string]bool)
+		for _, play := range a.library.History(1000) {
+			history[player.SongKey(play.Track)] = true
+		}
+		played = func(track media.Track) bool { return history[player.SongKey(track)] }
+	}
+	a.roamMu.Lock()
+	defer a.roamMu.Unlock()
+	// A canceled request is a stale answer the user no longer waits for:
+	// it must not replace what the tag remembered for the request that won.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	tracks := orderRoamBatch(candidates, a.roamPushed[tag], played)
+	// An empty answer pushed nothing: keep what the tag pushed before, so a
+	// blank or filtered-out response does not make its next roam repeat.
+	if len(tracks) == 0 {
+		return tracks, nil
+	}
+	pushed := make([]string, 0, roamRemembered)
+	for _, track := range tracks[:min(roamRemembered, len(tracks))] {
+		pushed = append(pushed, player.SongKey(track))
+	}
+	if a.roamPushed == nil {
+		a.roamPushed = make(map[string][]string)
+	}
+	a.roamPushed[tag] = pushed
+	return tracks, nil
+}
+
+// orderRoamBatch orders a roam's candidates: those recent does not hold
+// first, those the user never played before those they played, and then
+// those it holds, the least recent first. Artists spread as orderRoam does.
+func orderRoamBatch(candidates []media.Track, recent []string, played func(media.Track) bool) []media.Track {
 	tracks := player.RadioTracks(candidates, nil)
+	pushedAt := make(map[string]int, len(recent))
+	for index, key := range recent {
+		pushedAt[key] = index + 1
+	}
+	rank := make(map[string]int, len(tracks))
+	allPushed := len(tracks) > 0
+	for _, track := range tracks {
+		key := player.SongKey(track)
+		switch {
+		case pushedAt[key] > 0:
+			rank[key] = 2*len(recent) + pushedAt[key]
+		case played(track):
+			allPushed = false
+			rank[key] = len(recent) + 1
+		default:
+			allPushed = false
+			rank[key] = 0
+		}
+	}
+	// When every candidate was pushed last time, a small library has no
+	// unpushed song to lead with. Keep the fresh draw's order there rather
+	// than the previous roam's order, so it does not repeat the same start.
+	if !allPushed {
+		slices.SortStableFunc(tracks, func(x, y media.Track) int {
+			return cmp.Compare(rank[player.SongKey(x)], rank[player.SongKey(y)])
+		})
+	}
+	tiers := make([]int, len(tracks))
+	for index, track := range tracks {
+		r := rank[player.SongKey(track)]
+		switch {
+		case r == 0:
+			tiers[index] = 0
+		case r <= len(recent)+1:
+			tiers[index] = 1
+		default:
+			tiers[index] = 2
+		}
+	}
+	return spaceRoamArtists(tracks, tiers)
+}
+
+// orderRoam orders a roam's candidates: each song once, its artists apart.
+func orderRoam(candidates []media.Track) []media.Track {
+	return spaceRoamArtists(player.RadioTracks(candidates, nil), nil)
+}
+
+// spaceRoamArtists keeps the first artist of a track the one after it
+// while it can, preferring the better freshness tier first, then songs of
+// an artist it has played less, and songs of an artist with more left than
+// others after. tiers is aligned to tracks; nil means one tier for all.
+func spaceRoamArtists(tracks []media.Track, tiers []int) []media.Track {
 	artists := make([]string, len(tracks))
 	remaining := make(map[string]int)
 	for index, track := range tracks {
@@ -376,17 +480,31 @@ func orderRoam(candidates []media.Track) []media.Track {
 	played := make(map[string]int)
 	previous := ""
 	for position := range tracks {
-		best := -1
+		best, bestTier := -1, 0
 		for index := position; index < len(tracks); index++ {
 			artist := artists[index]
 			if artist == previous {
 				continue
 			}
+			// A strict majority is picked before any freshness or play
+			// preference, so an artist cannot be left with consecutive
+			// songs just to keep fresher songs first.
 			if remaining[artist]*2 > len(tracks)-position {
 				best = index
 				break
 			}
-			if best < 0 || played[artist] < played[artists[best]] {
+			tier := 0
+			if tiers != nil {
+				tier = tiers[index]
+			}
+			if best < 0 || tier < bestTier {
+				best, bestTier = index, tier
+				continue
+			}
+			if tier > bestTier {
+				continue
+			}
+			if played[artist] < played[artists[best]] {
 				best = index
 			}
 		}
@@ -396,6 +514,9 @@ func orderRoam(candidates []media.Track) []media.Track {
 		track, artist := tracks[best], artists[best]
 		copy(tracks[position+1:best+1], tracks[position:best])
 		copy(artists[position+1:best+1], artists[position:best])
+		if tiers != nil {
+			copy(tiers[position+1:best+1], tiers[position:best])
+		}
 		tracks[position], artists[position] = track, artist
 		played[artist]++
 		remaining[artist]--
