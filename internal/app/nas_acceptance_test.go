@@ -47,9 +47,9 @@ func TestNASAudioFormats(t *testing.T) {
 		http.ServeContent(writer, request, name, time.Time{}, bytes.NewReader(files[name]))
 	}))
 	defer server.Close()
-	application := &App{nasTransport: server.Client().Transport, nasStore: jsonSecret[davCredential]{testSecret(t, newKeeper(), nil)}}
+	application := &App{nasTransport: server.Client().Transport, nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}}
 	account := NASAccount{server.URL, "test"}
-	if err := application.nasStore.Save(davCredential{account.Folder, account.Username, "sample"}); err != nil {
+	if err := application.nasStore.Save(nasCredential{Folder: account.Folder, Username: account.Username, Password: "sample"}); err != nil {
 		t.Fatal(err)
 	}
 	playback := Player{application}
@@ -105,9 +105,9 @@ func BenchmarkNASLibrary10000(bench *testing.B) {
 	secret := newSecretStore(bench.TempDir(), "nas-bench", "", "nas-bench.dpapi")
 	keeper := newKeeper()
 	secret.keep = keeper
-	application := &App{opts: Options{CacheDir: bench.TempDir()}, nasTransport: server.Client().Transport, nasStore: jsonSecret[davCredential]{secret}}
+	application := &App{opts: Options{CacheDir: bench.TempDir()}, nasTransport: server.Client().Transport, nasStore: jsonSecret[nasCredential]{secret}}
 	account := NASAccount{server.URL, "test"}
-	if err := application.nasStore.Save(davCredential{account.Folder, account.Username, "sample"}); err != nil {
+	if err := application.nasStore.Save(nasCredential{Folder: account.Folder, Username: account.Username, Password: "sample"}); err != nil {
 		bench.Fatal(err)
 	}
 	accounts := Accounts{application}

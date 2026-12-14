@@ -150,7 +150,7 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 	return nasLibrary(account, records), nil
 }
 
-func (application *App) readNASMetadata(ctx, session context.Context, login davCredential, track *media.Track) error {
+func (application *App) readNASMetadata(ctx, session context.Context, login nasCredential, track *media.Track) error {
 	request, _, err := nasRequestForFile(login, track.ID)
 	if err != nil {
 		return err

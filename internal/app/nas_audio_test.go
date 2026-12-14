@@ -52,7 +52,7 @@ func TestNASNativePlayback(t *testing.T) {
 		http.ServeContent(writer, request, "track.flac", time.Time{}, bytes.NewReader(data))
 	}))
 	defer server.Close()
-	application := &App{nasStore: jsonSecret[davCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
+	application := &App{nasStore: jsonSecret[nasCredential]{testSecret(t, newKeeper(), nil)}, nasTransport: server.Client().Transport}
 	accounts := Accounts{application}
 	account := NASAccount{server.URL + "/music/", "listener"}
 	ctx := t.Context()

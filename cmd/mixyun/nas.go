@@ -16,6 +16,8 @@ import (
 
 type nasBrowser struct {
 	expanded               bool
+	pending                app.NASAccount
+	fingerprint            string
 	folder, user, password string
 	account                app.NASAccount
 	directory              string
@@ -85,12 +87,32 @@ func (s *shell) nasForm(c *ui.Context) {
 	field("nas-user", locales.SyncDavUser(), "", &n.user, fieldCode)
 	field("nas-password", locales.SyncDavPassword(), "", &n.password, fieldCode)
 	account := app.NASAccount{Folder: strings.TrimSpace(n.folder), Username: strings.TrimSpace(n.user)}
-	s.row(c, locales.AccountSettingsNasHint(), "", func() {
-		if s.button(c, "nas-connect", locales.SyncConnect(), true).Disabled(account.Folder == "" || account.Username == "" || n.password == "").Clicked() {
-			password := n.password
+	if account != n.pending {
+		n.fingerprint = ""
+	}
+	label := locales.SyncConnect()
+	if strings.HasPrefix(strings.ToLower(account.Folder), "http://") {
+		ui.Text(c, locales.AccountSettingsNasHttp()).MaxWidth(680)
+	}
+	if n.fingerprint != "" {
+		ui.Text(c, locales.AccountSettingsNasCertificate()).MaxWidth(680)
+		for start := 0; start < len(n.fingerprint); start += 16 {
+			ui.Text(c, n.fingerprint[start:start+16])
+		}
+		label = locales.AccountSettingsNasTrust()
+		if s.button(c, "nas-reject", locales.LibraryCancel(), false).Clicked() {
+			n.fingerprint = ""
 			n.password = ""
+			return
+		}
+	}
+	s.row(c, locales.AccountSettingsNasHint(), "", func() {
+		if s.button(c, "nas-connect", label, true).Disabled(account.Folder == "" || account.Username == "" || n.password == "").Clicked() {
+			password, pin := n.password, n.fingerprint
+			n.fingerprint = ""
+			n.pending = account
 			s.nasRequest(account, "", func(ctx context.Context) ([]app.NASEntry, error) {
-				return s.svc.Accounts.NASConnect(ctx, account, password)
+				return s.svc.Accounts.NASConnectPinned(ctx, account, password, pin)
 			})
 		}
 	})
@@ -104,6 +126,12 @@ func (s *shell) nasRequest(account app.NASAccount, directory string, do func(con
 		entries, err := do(ctx)
 		s.update(func() {
 			s.nas.cancel = nil
+			var cert *app.NASCertificateError
+			if errors.As(err, &cert) && s.nas.account.Folder == "" {
+				s.nas.fingerprint = cert.Fingerprint
+				return
+			}
+			s.nas.password = ""
 			if err != nil {
 				switch {
 				case errors.Is(err, context.Canceled):

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -26,7 +27,7 @@ type NASEntry struct {
 }
 
 var (
-	ErrNASAddress = errors.New("NAS: expected an HTTPS folder and credentials")
+	ErrNASAddress = errors.New("NAS: expected HTTPS or a private IP folder and credentials")
 	ErrNASAccess  = errors.New("NAS: access denied")
 	ErrNASListing = errors.New("NAS: cannot read WebDAV directory")
 )
@@ -52,7 +53,11 @@ func (s *Accounts) NASDisconnect() error {
 }
 
 func (s *Accounts) NASConnect(ctx context.Context, account NASAccount, password string) ([]NASEntry, error) {
-	login := davCredential{strings.TrimSpace(account.Folder), strings.TrimSpace(account.Username), password}
+	return s.NASConnectPinned(ctx, account, password, "")
+}
+
+func (s *Accounts) NASConnectPinned(ctx context.Context, account NASAccount, password, fingerprint string) ([]NASEntry, error) {
+	login := nasCredential{Folder: strings.TrimSpace(account.Folder), Username: strings.TrimSpace(account.Username), Password: password, Fingerprint: fingerprint}
 	entries, err := listNAS(ctx, s.a.nasTransport, login, "")
 	if err != nil {
 		return nil, err
@@ -87,9 +92,9 @@ func validNASPath(name string) bool {
 	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00\r\n")
 }
 
-func nasURL(login davCredential, directory string) (*url.URL, error) {
+func nasURL(login nasCredential, directory string) (*url.URL, error) {
 	root, err := url.Parse(login.Folder)
-	if err != nil || root.Scheme != "https" || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" || login.Username == "" || strings.Contains(login.Username, ":") || login.Password == "" {
+	if err != nil || !validNASOrigin(root, login.Fingerprint) || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" || login.Username == "" || strings.Contains(login.Username, ":") || login.Password == "" {
 		return nil, ErrNASAddress
 	}
 	if directory != "" {
@@ -107,11 +112,18 @@ func nasURL(login davCredential, directory string) (*url.URL, error) {
 	return root, nil
 }
 
-func nasClient(transport http.RoundTripper) *http.Client {
+func nasClient(transport http.RoundTripper, root *url.URL, fingerprint string) *http.Client {
+	if privateNAS(root) {
+		direct := nasDirectTransport(fingerprint)
+		if test, ok := transport.(*http.Transport); ok {
+			direct.DialContext = test.DialContext
+		}
+		transport = direct
+	}
 	return &http.Client{Timeout: 30 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func listNAS(ctx context.Context, transport http.RoundTripper, login davCredential, directory string) ([]NASEntry, error) {
+func listNAS(ctx context.Context, transport http.RoundTripper, login nasCredential, directory string) ([]NASEntry, error) {
 	root, err := nasURL(login, directory)
 	if err != nil {
 		return nil, err
@@ -124,10 +136,18 @@ func listNAS(ctx context.Context, transport http.RoundTripper, login davCredenti
 	req.SetBasicAuth(login.Username, login.Password)
 	req.Header.Set("Depth", "1")
 	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
-	resp, err := nasClient(transport).Do(req)
+	client := nasClient(transport, root, login.Fingerprint)
+	if privateNAS(root) {
+		defer client.CloseIdleConnections()
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		var verification *tls.CertificateVerificationError
+		if privateNAS(root) && login.Fingerprint == "" && errors.As(err, &verification) && len(verification.UnverifiedCertificates) > 0 {
+			return nil, &NASCertificateError{Fingerprint: nasFingerprint(verification.UnverifiedCertificates[0])}
 		}
 		return nil, ErrNASListing
 	}

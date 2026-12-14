@@ -30,7 +30,12 @@ func (account NASAccount) Track(directory, name string) media.Track {
 	return media.Track{ID: media.ID(media.SourceNAS, account.key()+"."+encoded), Source: media.SourceNAS, Title: strings.TrimSuffix(name, path.Ext(name))}
 }
 
-func (application *App) nasFile(id string) (*http.Request, string, error) {
+type nasFileRequest struct {
+	*http.Request
+	fingerprint string
+}
+
+func (application *App) nasFile(id string) (*nasFileRequest, string, error) {
 	login, err := application.nasStore.Load()
 	if err != nil {
 		return nil, "", ErrNASAccess
@@ -38,7 +43,7 @@ func (application *App) nasFile(id string) (*http.Request, string, error) {
 	return nasRequestForFile(login, id)
 }
 
-func nasRequestForFile(login davCredential, id string) (*http.Request, string, error) {
+func nasRequestForFile(login nasCredential, id string) (*nasFileRequest, string, error) {
 	source, native, err := media.ParseID(id)
 	if err != nil || source != media.SourceNAS {
 		return nil, "", media.ErrBadID
@@ -63,7 +68,7 @@ func nasRequestForFile(login davCredential, id string) (*http.Request, string, e
 	}
 	request.SetBasicAuth(login.Username, login.Password)
 	request.Header.Set("Accept-Encoding", "identity")
-	return request, native, nil
+	return &nasFileRequest{request, login.Fingerprint}, native, nil
 }
 
 type nasAudio struct {
@@ -93,12 +98,12 @@ func (application *App) openNAS(ctx context.Context, native string, interrupted 
 	return application.openNASRequest(ctx, session, request, interrupted)
 }
 
-func (application *App) openNASRequest(ctx, session context.Context, request *http.Request, interrupted func() bool) (audio.Source, error) {
+func (application *App) openNASRequest(ctx, session context.Context, request *nasFileRequest, interrupted func() bool) (audio.Source, error) {
 	if session.Err() != nil {
 		return nil, context.Canceled
 	}
 	ctx, stop := context.WithCancel(ctx)
-	reader := &nasAudio{client: nasClient(application.nasTransport), request: request, session: session, stop: stop, detach: context.AfterFunc(session, stop)}
+	reader := &nasAudio{client: nasClient(application.nasTransport, request.URL, request.fingerprint), request: request.Request, session: session, stop: stop, detach: context.AfterFunc(session, stop)}
 	ranges, err := stream.OpenRangeReader(ctx, reader.readBlock)
 	if err != nil {
 		reader.detach()
