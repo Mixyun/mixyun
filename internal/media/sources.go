@@ -63,9 +63,13 @@ func (s Source) Info() SourceInfo { return sources[s] }
 // RecordingSource recovers the service of older queue entries with only an ID.
 func (t Track) RecordingSource() Source {
 	source, _, err := ParseID(t.ID)
- if err!=nil {return t.Source}
- if t.Source!="" && t.Source!=source {return ""}
- return source
+	if err != nil {
+		return t.Source
+	}
+	if t.Source != "" && t.Source != source {
+		return ""
+	}
+	return source
 }
 
 func (t Track) CanStartRadio() bool {
