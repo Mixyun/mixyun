@@ -111,7 +111,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		if current {
 			s.p.Toggle()
 		} else {
-			s.p.PlayTracks(tracks, i)
+			s.playTracks(tracks, i)
 		}
 	}
 	// While the list has tracks selected, a click selects, and a double

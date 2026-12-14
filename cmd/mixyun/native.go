@@ -194,6 +194,9 @@ type shell struct {
 	showSuggestions *bool
 	searchBox       ui.Handle
 	queueList       ui.ListState
+	// qqPlayAsked is the last play the user asked of a QQ Music song
+	// (qqplay.go): an answer to an older one is stale.
+	qqPlayAsked int
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool

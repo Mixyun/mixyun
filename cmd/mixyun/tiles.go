@@ -459,11 +459,11 @@ func (s *shell) trackTile(c *ui.Context, key string, t media.Track, queue []medi
 func (s *shell) playFrom(tracks []media.Track, t media.Track) {
 	for i, tr := range tracks {
 		if tr.ID == t.ID {
-			s.p.PlayTracks(tracks, i)
+			s.playTracks(tracks, i)
 			return
 		}
 	}
-	s.p.PlayTracks([]media.Track{t}, 0)
+	s.playTracks([]media.Track{t}, 0)
 }
 
 // playAlbum and playPlaylist fetch what a collection holds, and play it.

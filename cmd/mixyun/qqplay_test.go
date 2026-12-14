@@ -1,0 +1,155 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
+)
+
+// testQQMIDs are the MIDs of two recordings of one title: QQ Music tells
+// them apart, and so does a play.
+const (
+	testQQMID  = "003OUlho2HcRHC"
+	testQQMID2 = "001aBcDe2FgHiJ"
+)
+
+// swapQQLookup gives the test a fake of the access question a QQ Music
+// play asks, and puts the real one back after.
+func swapQQLookup(t *testing.T, fn func(context.Context, string) (media.Track, error)) {
+	t.Helper()
+	old := qqLookup
+	qqLookup = fn
+	t.Cleanup(func() { qqLookup = old })
+}
+
+// waitNotes waits for the window to show a note, or fails.
+func waitNotes(t *testing.T, s *shell) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); len(s.notes) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the window showed no note")
+		}
+		s.drain()
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestQQMusicRestrictedPlayKeepsQueue plays a recording anonymous listeners
+// may not play: the queue keeps what it played, and the window says why.
+func TestQQMusicRestrictedPlayKeepsQueue(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Bool
+	var askedMID atomic.Value
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		askedMID.Store(mid)
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	waitNotes(t, s)
+
+	if !asked.Load() || askedMID.Load() != testQQMID {
+		t.Fatalf("QQ Music was asked for %v, not %q alone", askedMID.Load(), testQQMID)
+	}
+	st := s.p.State()
+	if len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("the queue was replaced by a song that can't play: %+v", st.Queue)
+	}
+	if got := s.notes[0].Message; !strings.Contains(got, "restricted") {
+		t.Fatalf("the window's note is %q", got)
+	}
+	if !s.notes[0].Error {
+		t.Errorf("the note of a refused play isn't an error: %+v", s.notes[0])
+	}
+}
+
+// TestQQMusicPlayablePlayPlays plays a recording anonymous listeners may
+// play: it replaces the queue once QQ Music says so.
+func TestQQMusicPlayablePlayPlays(t *testing.T) {
+	s := newTestShell(t)
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic, Title: "春日影"}, nil
+	})
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "春日影"}
+	s.playTracks([]media.Track{qq}, 0)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.ID == qq.ID })
+	if len(s.notes) != 0 {
+		t.Errorf("a playable song was told of as a problem: %+v", s.notes)
+	}
+}
+
+// TestQQMusicPlayAsksOnce keeps the question to the song played, not to
+// every song of the list it came from.
+func TestQQMusicPlayAsksOnce(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Int32
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Add(1)
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "春日影"}
+	other := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID2), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{testTracks[0], qq, other}, 1)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 3 })
+	if got := asked.Load(); got != 1 {
+		t.Fatalf("QQ Music was asked %d times for one play", got)
+	}
+}
+
+// TestOtherSourcesPlayWithoutAsking keeps QQ Music out of the play of a
+// song of another source.
+func TestOtherSourcesPlayWithoutAsking(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Int32
+	swapQQLookup(t, func(_ context.Context, _ string) (media.Track, error) {
+		asked.Add(1)
+		return media.Track{}, errors.New("asked")
+	})
+	s.playTracks(testTracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	if got := asked.Load(); got != 0 {
+		t.Fatalf("QQ Music was asked %d times for other sources", got)
+	}
+}
+
+// TestQQMusicLateAnswerIsStale answers an old play's question after the
+// user chose another song: the old answer changes nothing, neither the
+// queue nor the notes.
+func TestQQMusicLateAnswerIsStale(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		if mid == testQQMID {
+			<-release
+			return media.Track{}, fmt.Errorf("%w", qqmusic.ErrRestricted)
+		}
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	old := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	next := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID2), Source: media.SourceQQMusic, Title: "春日影"}
+	s.playTracks([]media.Track{old}, 0)
+	s.playTracks([]media.Track{next}, 0)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.ID == next.ID })
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale answer was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != next.ID {
+		t.Fatalf("a stale answer changed the queue: %+v", st.Queue)
+	}
+}

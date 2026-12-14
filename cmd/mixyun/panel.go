@@ -729,7 +729,7 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		}
 	default:
 		if m.Item(locales.PlayerPlay()).Chosen() {
-			s.p.PlayTracks(one, 0)
+			s.playTracks(one, 0)
 		}
 		if m.Item(locales.PanelPlayNext()).Chosen() {
 			s.playNextTrack(t)
