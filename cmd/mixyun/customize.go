@@ -21,6 +21,8 @@ func init() {
 // sourceLabel names the music source of key, of settings.MusicSources.
 func sourceLabel(key string) string {
 	switch key {
+	case settings.SourceBilibili:
+		return "Bilibili"
 	case settings.SourceNetEase:
 		return "网易云音乐"
 	case settings.SourceSpotify:

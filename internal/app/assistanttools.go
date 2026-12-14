@@ -61,6 +61,8 @@ func assistantTrackOf(t media.Track) assistantTrack {
 // serviceName names a service for the assistant.
 func serviceName(s media.Source) string {
 	switch s {
+	case media.SourceBilibili:
+		return "Bilibili"
 	case media.SourceYouTube:
 		return "YouTube Music"
 	case media.SourceSpotify:

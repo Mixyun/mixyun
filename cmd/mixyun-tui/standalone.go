@@ -15,6 +15,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/audio/output"
+	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
@@ -416,6 +417,9 @@ func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context
 	if want(media.SourceNetEase) {
 		fn.Register(media.SourceNetEase, b.getNetEase().Search)
 	}
+	if want(media.SourceBilibili) {
+		fn.Register(media.SourceBilibili, bilibili.Search)
+	}
 	if want(media.SourceYouTube) {
 		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
 	}
@@ -540,6 +544,9 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 				if err != nil {
 					return lyrics.Lyrics{}, err
 				}
+			}
+			if ytTrack.Source != media.SourceYouTube {
+				return lyrics.Lyrics{}, lyricssources.ErrNotAsked
 			}
 			_, vid, err := media.ParseID(ytTrack.ID)
 			if err != nil {

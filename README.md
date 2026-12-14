@@ -206,7 +206,17 @@ go build -o mixyun ./cmd/mixyun-tui
 
 `queue` 与 `queue list` 等价。移动和移除只作用于待播条目，索引从 0 开始。脚本优先使用 `queue --json` 返回的条目 `uid`，例如 `mixyun queue remove @UID` 或 `mixyun queue move @FROM_UID @TO_UID`。重复歌曲各有独立 UID，队列重建后需重新读取。
 
-`--source` 可选 `netease`、`youtube`、`spotify`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+
+### Bilibili 音频
+
+在搜索页选择 Bilibili，输入关键词搜索公开视频，或输入完整 BV 号列出分 P。歌曲列表显示视频标题和 UP 主。关键词结果默认播放第一 P，指定分 P 的条目按 CID 保存。设置中的音乐来源开关控制聚合搜索。高音质和节省流量分别选择可用 AAC-LC 音轨中的最高和最低码率。可用内容取决于 B 站公开接口的响应。
+
+```sh
+mixyun search '春日影' --source bilibili --json
+mixyun search BV1Yiz3YxEJM --source bilibili --limit 50 --json
+mixyun queue next bv:BV1Yiz3YxEJM.27041205413
+```
 
 ### Android
 

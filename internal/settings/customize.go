@@ -8,6 +8,7 @@ import (
 
 // The music sources the user may turn off, by their keys in SourcesOff.
 const (
+	SourceBilibili     = media.BilibiliSetting
 	SourceNetEase      = media.NetEaseSetting
 	SourceSpotify      = media.SpotifySetting
 	SourceYouTubeMusic = media.YouTubeMusicSetting
@@ -20,7 +21,7 @@ const (
 
 // MusicSources are the sources the user may turn off, in the order
 // Settings › Music sources lists them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourcePodcasts}
+var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourcePodcasts, SourceBilibili}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.
