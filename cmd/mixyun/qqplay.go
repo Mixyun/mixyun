@@ -21,10 +21,14 @@ const qqLookupTimeout = 12 * time.Second
 // user turned the source off.
 var errQQMusicOff = errors.New("source disabled")
 
-// chosen notes that the user chose a track or moved to another: a check
-// still asking QQ Music of an older choice is then stale, and its answer
-// must not replace what they chose since.
-func (s *shell) chosen() { s.qqPlayAsked++ }
+// chosen notes that the user chose a track or moved to another, and
+// returns the number of that choice: a check still asking QQ Music of an
+// older one, or a collection prepared for it, is then stale, and must not
+// replace what they chose since.
+func (s *shell) chosen() int {
+	s.qqPlayAsked++
+	return s.qqPlayAsked
+}
 
 // playTracks plays tracks from i, as the player's PlayTracks does, but for
 // a QQ Music song whose access is asked first: a song anonymous listeners
@@ -42,30 +46,53 @@ func (s *shell) playTracks(tracks []media.Track, i int) {
 	})
 }
 
-// playAll plays a collection, as the player's PlayAll does, asking QQ Music
-// of the song it starts with first, when it is one of its recordings. The
-// player selects that song once, by its own rules of what the queue passes
-// over and of shuffle, and the play commits the same selection.
+// playAll plays a collection, as the player's PlayAll does. One of no QQ
+// Music recording plays at once, as the player plays it; one of a recording
+// is prepared off the window's thread, which resolves the songs ahead that
+// YouTube may label as made with AI, and the song it starts at is asked of
+// QQ Music before the collection replaces the queue.
 func (s *shell) playAll(tracks []media.Track, shuffled bool) {
-	s.chosen()
-	if len(tracks) == 0 {
+	asked := s.chosen()
+	if len(tracks) == 0 || !qqAmong(tracks) {
 		s.p.PlayAll(tracks, shuffled)
 		return
 	}
-	start, ok := s.p.PlayAllStart(tracks, shuffled)
-	if !ok {
-		// Every song is passed over: the player tells why, and QQ Music is
-		// asked nothing.
-		s.p.PlayAll(tracks, shuffled)
-		return
-	}
-	s.playChosen(tracks, start, func(uid string, checked bool) {
-		if checked {
-			s.p.PlayAllWhen(uid, tracks, start, shuffled)
-			return
-		}
-		s.p.PlayAllFrom(tracks, start, shuffled)
+	s.p.PlayAllPrepare(tracks, shuffled, func(no, start int) {
+		s.update(func() {
+			if asked != s.qqPlayAsked {
+				return // the user chose another play meanwhile
+			}
+			s.playPrepared(tracks, no, start)
+		})
 	})
+}
+
+// playPrepared plays a collection prepared from tracks, once the song it
+// starts at, a recording of QQ Music, is one anonymous listeners may play.
+func (s *shell) playPrepared(tracks []media.Track, no, start int) {
+	if start < 0 || start >= len(tracks) {
+		return
+	}
+	mid, ok := qqPlayMID(tracks[start])
+	if !ok {
+		s.p.PlayAllPlay(no)
+		return
+	}
+	if !s.set.MediaOn(media.SourceQQMusic) {
+		s.notes = append(s.notes, noticeOf(errQQMusicOff))
+		return
+	}
+	s.checkQQ(mid, func() { s.p.PlayAllPlay(no) })
+}
+
+// qqAmong reports whether any of tracks is a recording of QQ Music's.
+func qqAmong(tracks []media.Track) bool {
+	for _, t := range tracks {
+		if _, ok := qqPlayMID(t); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // playWithRadio plays a track and its radio, as the player does, asking QQ
@@ -143,6 +170,13 @@ func (s *shell) playChosen(tracks []media.Track, i int, play func(uid string, ch
 		s.notes = append(s.notes, noticeOf(errQQMusicOff))
 		return
 	}
+	s.checkQQ(mid, func() { play(uid, true) })
+}
+
+// checkQQ asks QQ Music whether anonymous listeners may play mid, and runs
+// play on the window's thread when they may, the source is still on, and
+// the user asked no other play meanwhile.
+func (s *shell) checkQQ(mid string, play func()) {
 	asked, lookup := s.qqPlayAsked, qqLookup
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), qqLookupTimeout)
@@ -162,7 +196,7 @@ func (s *shell) playChosen(tracks []media.Track, i int, play func(uid string, ch
 				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
-			play(uid, true)
+			play()
 		})
 	}()
 }

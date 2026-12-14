@@ -95,64 +95,151 @@ func (p *Player) PlayAll(tracks []media.Track, shuffled bool) {
 	p.do(func() { p.playAll(tracks, shuffled) })
 }
 
-// PlayAllStart returns the index in tracks that PlayAll starts with: the
-// first entry the queue doesn't pass over, or, shuffled, one of those at
-// random. ok is false when PlayAll would pass over all of them, which it
-// tells of instead. A caller that checks the song it starts with, as a
-// play of QQ Music asks which recordings anonymous listeners may play,
-// selects it once here and plays it there with PlayAllFrom or PlayAllWhen,
-// so that the entry checked is the one that plays.
-func (p *Player) PlayAllStart(tracks []media.Track, shuffled bool) (start int, ok bool) {
-	if len(tracks) == 0 {
-		return 0, false
-	}
-	result := make(chan int, 1)
+// playAllPrepared is a collection a play prepared: the entries made of its
+// tracks once, the entry it starts at once the labels ahead are known, and
+// what makes it stale.
+type playAllPrepared struct {
+	no       int
+	items    []Item
+	start    int
+	shuffled bool
+	uid      string
+}
+
+// PlayAllPrepare prepares the play of a collection, as PlayAll does, and
+// tells ready once it knows the entry it starts at: the entries are made
+// once, and the labels of those ahead that aren't known are asked while the
+// settings skip those labeled as made with AI, so that the entry told of is
+// the one that would play, not one a late answer passes over. ready runs
+// outside the player's goroutine, with the preparation's number and that
+// entry's index; the queue isn't changed, and PlayAllPlay plays the same
+// preparation. A later preparation or another play makes this one stale;
+// when every entry is passed over, that is told as PlayAll tells it, and
+// ready isn't called.
+func (p *Player) PlayAllPrepare(tracks []media.Track, shuffled bool, ready func(no, start int)) {
+	tracks = slices.Clone(tracks)
 	p.do(func() {
-		_, first, open := p.playAllStart(tracks, shuffled)
-		if !open {
-			result <- -1
+		if len(tracks) == 0 {
 			return
 		}
-		result <- first
+		p.prepSeq++
+		prep := &playAllPrepared{no: p.prepSeq, items: p.items(tracks), shuffled: shuffled, uid: uidOf(p.s)}
+		p.prep = prep
+		p.prepareAllStart(prep, ready)
 	})
-	select {
-	case i := <-result:
-		return i, i >= 0
-	case <-p.done:
-		return 0, false
+}
+
+// PlayAllPlay plays the collection a preparation prepared, starting at the
+// entry it named, when that is still the player's latest preparation and
+// the queue's current entry is still the one it prepared against: a play
+// asked meanwhile, as remote control asks, wins. The entries are the ones
+// prepared, made once.
+func (p *Player) PlayAllPlay(no int) {
+	p.do(func() {
+		prep := p.prep
+		if prep == nil || prep.no != no || uidOf(p.s) != prep.uid {
+			return
+		}
+		p.prep = nil
+		if prep.start < 0 || prep.start >= len(prep.items) || prep.items[prep.start].Skip != "" {
+			return
+		}
+		if prep.shuffled {
+			p.s.Shuffle = true
+		}
+		p.playItems(prep.items, prep.start, false)
+	})
+}
+
+// prepareAllStart selects the entry prep starts with: the first the queue
+// doesn't pass over, or, shuffled, one of those at random, and then passes
+// over the ones the labels of YouTube make it pass over.
+func (p *Player) prepareAllStart(prep *playAllPrepared, ready func(int, int)) {
+	var eligible []int
+	for i, it := range prep.items {
+		if it.Skip == "" {
+			eligible = append(eligible, i)
+		}
 	}
-}
-
-// PlayAllFrom plays tracks as PlayAll does, from the entry at start which
-// PlayAllStart named, shuffle on when shuffled: the entry checked is the
-// one that plays. It does nothing when that entry is one the queue passes
-// over by now.
-func (p *Player) PlayAllFrom(tracks []media.Track, start int, shuffled bool) {
-	tracks = slices.Clone(tracks)
-	p.do(func() { p.playAllFrom(tracks, start, shuffled) })
-}
-
-// PlayAllWhen plays tracks as PlayAllFrom does, when the queue's current
-// entry is still uid.
-func (p *Player) PlayAllWhen(uid string, tracks []media.Track, start int, shuffled bool) {
-	tracks = slices.Clone(tracks)
-	p.whenCurrent(uid, func() { p.playAllFrom(tracks, start, shuffled) })
-}
-
-// playAllFrom plays PlayAll's queue from the entry at start on the player's
-// goroutine.
-func (p *Player) playAllFrom(tracks []media.Track, start int, shuffled bool) {
-	if len(tracks) == 0 {
+	if len(eligible) == 0 {
+		p.prep = nil
+		p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
 		return
 	}
-	items := p.items(tracks)
-	if start < 0 || start >= len(items) || items[start].Skip != "" {
+	at := eligible[0]
+	if prep.shuffled {
+		at = eligible[rand.IntN(len(eligible))]
+	}
+	p.prepareAllAt(prep, at, ready)
+}
+
+// prepareAllAt passes over the entries from i that the labels YouTube
+// answers make the queue pass over, asking those it doesn't know yet, and
+// tells ready of the first left.
+func (p *Player) prepareAllAt(prep *playAllPrepared, i int, ready func(int, int)) {
+	for ; i < len(prep.items); i++ {
+		it := prep.items[i]
+		if it.Skip != "" {
+			continue
+		}
+		if !p.checks(it.Track) {
+			p.preparedAll(prep, i, ready)
+			return
+		}
+		switch p.knownLabel(it.Track) {
+		case LabelAI:
+			p.markPrepared(prep, it.Track.ID)
+			continue
+		case LabelNone:
+			p.preparedAll(prep, i, ready)
+			return
+		}
+		labels, _ := p.labels()
+		await(p, func(ctx context.Context) (Label, error) {
+			ctx, cancel := context.WithTimeout(ctx, labelWait)
+			defer cancel()
+			return labels.Label(ctx, it.Track, true), nil
+		}, func(label Label, _ error) {
+			if p.prep != prep {
+				return // another preparation or a play meanwhile
+			}
+			p.learned(it.Track, label)
+			if label == LabelAI {
+				p.markPrepared(prep, it.Track.ID)
+				p.prepareAllAt(prep, i+1, ready)
+				return
+			}
+			p.preparedAll(prep, i, ready)
+		})
 		return
 	}
-	if shuffled {
-		p.s.Shuffle = true
+	p.prep = nil
+	p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
+}
+
+// preparedAll keeps prep's start and tells ready of it, outside the
+// player's goroutine.
+func (p *Player) preparedAll(prep *playAllPrepared, i int, ready func(int, int)) {
+	prep.start = i
+	go ready(prep.no, i)
+}
+
+// markPrepared has prep's entries of the track id passed over, as YouTube
+// labels it: the labels learned are kept for the play of the preparation.
+func (p *Player) markPrepared(prep *playAllPrepared, id string) {
+	for i, it := range prep.items {
+		if it.Track.ID == id && !it.Chosen && it.Skip == "" {
+			prep.items[i].Skip = SkipMadeWithAI
+		}
 	}
-	p.playItems(items, start, true)
+}
+
+// uidOf is the UID of the state's current entry, "" for none.
+func uidOf(st State) string {
+	if cur, ok := st.Current(); ok {
+		return cur.UID
+	}
+	return ""
 }
 
 // playAllStart is what PlayAll starts with on the player's goroutine: the
@@ -356,6 +443,7 @@ func (p *Player) playTracks(tracks []media.Track, start int) bool {
 // for a list played, the first from there that it doesn't pass over, once
 // checked.
 func (p *Player) playItems(items []Item, first int, list bool) {
+	p.prep = nil
 	p.unshuffled = nil
 	p.setPlayed(nil)
 	if p.s.Shuffle {

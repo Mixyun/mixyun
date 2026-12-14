@@ -2284,3 +2284,30 @@ func TestSubscribe(t *testing.T) {
 		t.Errorf("events after cancel: %v", got)
 	}
 }
+
+// TestStateFollowsSameLengthChanges keeps the published state in step with
+// the queue when a change keeps its length, as a move does, and when another
+// queue of the same length replaces it: both head another array, so the
+// published copy is made anew although its length and room match.
+func TestStateFollowsSameLengthChanges(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b", "c"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.Move(0, 2)
+	h.wait("a moved", func(p *Player) bool { return current(p.s) == "a" && p.s.Index == 2 })
+	ids := func(st State) []string {
+		out := make([]string, len(st.Queue))
+		for i, it := range st.Queue {
+			out[i] = strings.TrimPrefix(it.Track.ID, "yt:")
+		}
+		return out
+	}
+	if got := ids(h.p.State()); !slices.Equal(got, []string{"b", "c", "a"}) {
+		t.Fatalf("the published queue after a move is %v", got)
+	}
+	h.p.PlayTracks(tracks("d", "e", "f"), 0)
+	h.wait("d playing", playing("d"))
+	if got := ids(h.p.State()); !slices.Equal(got, []string{"d", "e", "f"}) {
+		t.Fatalf("the published queue after a same-length play is %v", got)
+	}
+}

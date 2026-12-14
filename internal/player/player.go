@@ -478,6 +478,11 @@ type Player struct {
 	// loading of a queue make one.
 	playedGen uint64
 
+	// prep is the collection play prepared (PlayAllPrepare), until it plays
+	// or another play makes it stale; prepSeq numbers the preparations.
+	prep    *playAllPrepared
+	prepSeq int
+
 	// What follows belongs to the player's goroutine.
 	s       State
 	events  []Event
@@ -807,12 +812,13 @@ func (p *Player) snapshot() State {
 // the array its first entry is in match. Every change a play makes replaces
 // a slice rather than changing it in place, so a slice that heads another
 // array was replaced since, and a copy must be made; one that heads the same
-// array still holds what the copy does. An empty slice copies nothing.
+// array still holds what the copy does. An empty slice is never the same:
+// nil and none are told apart that way, and copying either makes nothing.
 func sameHead[T any](a, b []T) bool {
-	if len(a) != len(b) || cap(a) != cap(b) {
+	if len(a) != len(b) || cap(a) != cap(b) || len(a) == 0 {
 		return false
 	}
-	return len(a) == 0 || &a[0] == &b[0]
+	return &a[0] == &b[0]
 }
 
 // setPlayed replaces the marks the user played, and counts it, so that the

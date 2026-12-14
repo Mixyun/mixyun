@@ -733,3 +733,40 @@ func TestSkipAILiveTrack(t *testing.T) {
 		t.Errorf("the labeled live stream was loaded or told of: %q", h.stream.copy())
 	}
 }
+
+// TestPlayAllPrepareResolvesLabelsAsync prepares a collection whose first
+// song YouTube labels as made with AI only when asked: preparing changes
+// nothing of the queue, asks the label, and tells the entry after it as the
+// start; PlayAllPlay plays the same preparation from that entry.
+func TestPlayAllPrepareResolvesLabelsAsync(t *testing.T) {
+	h, l := newLabeled(t, Saved{}, []string{"a"})
+	gate := make(chan struct{})
+	l.with(func(l *labeled) { l.gate = gate })
+	type prepared struct{ no, start int }
+	ready := make(chan prepared, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prepared{no, start} })
+	select {
+	case r := <-ready:
+		t.Fatalf("a collection told its start before its label was known: %+v", r)
+	case <-time.After(20 * time.Millisecond):
+	}
+	if st := h.p.State(); len(st.Queue) != 0 {
+		t.Fatalf("preparing changed the queue: %+v", st.Queue)
+	}
+	close(gate)
+	var r prepared
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the preparation never told its start")
+	}
+	if r.start != 1 {
+		t.Fatalf("the collection starts at %d, want 1", r.start)
+	}
+	h.p.PlayAllPlay(r.no)
+	h.wait("b playing", func(p *Player) bool { return current(p.s) == "b" })
+	st := h.p.State()
+	if len(st.Queue) != 2 || st.Index != 1 || st.Queue[0].Skip != SkipMadeWithAI {
+		t.Fatalf("the collection played from the wrong entry: index %d, %+v", st.Index, st.Queue)
+	}
+}

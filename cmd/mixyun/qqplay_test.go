@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // testQQMIDs are the MIDs of two recordings of one title: QQ Music tells
@@ -438,5 +440,141 @@ func TestQQMusicOffWhileCheckingDropsAnswer(t *testing.T) {
 	}
 	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
 		t.Fatalf("a source turned off meanwhile replaced the queue: %+v", st.Queue)
+	}
+}
+
+// unknownAIPlayer is testPlayer whose app doesn't know a song's AI label
+// until asked, as YouTube's check is: the track ai is labeled as made with
+// AI when asked.
+type unknownAIPlayer struct {
+	testPlayer
+	ai    string
+	gate  chan struct{}
+	asked chan struct{}
+}
+
+func (p unknownAIPlayer) Settings() settings.Settings {
+	s := settings.Default()
+	s.SkipAI = true
+	return s
+}
+
+func (p unknownAIPlayer) KnownLabel(t media.Track) player.Label {
+	if t.ID == p.ai {
+		return player.LabelUnknown
+	}
+	return player.LabelNone
+}
+
+func (p unknownAIPlayer) Label(_ context.Context, t media.Track, _ bool) player.Label {
+	if p.asked != nil {
+		select {
+		case p.asked <- struct{}{}:
+		default:
+		}
+	}
+	if p.gate != nil {
+		<-p.gate
+	}
+	if t.ID == p.ai {
+		return player.LabelAI
+	}
+	return player.LabelNone
+}
+
+// TestQQMusicPlayAllAfterLateAILabelKeepsQueue plays a collection whose
+// first song YouTube labels as made with AI only when asked, followed by a
+// QQ Music recording anonymous listeners may not play: once the label is
+// known, the start is the QQ Music song, which is asked of and refused,
+// leaving the queue as it was.
+func TestQQMusicPlayAllAfterLateAILabelKeepsQueue(t *testing.T) {
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services {
+		return unknownAIPlayer{testPlayer: testPlayer{a: a}, ai: testTracks[0].ID}
+	}, player.Saved{})
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := testTracks[2]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{testTracks[0], qq}, false)
+	waitNotes(t, s)
+	if !asked.Load() {
+		t.Error("QQ Music was not asked of the song the collection starts at once the label is known")
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a collection led by a passed-over song replaced the queue: %+v", st.Queue)
+	}
+}
+
+// TestQQMusicPlayAllAfterLateAILabelPlaysCheckedStart plays the same
+// collection when the QQ Music song may play: the collection plays from the
+// entry validated, with the song the label passed over still marked.
+func TestQQMusicPlayAllAfterLateAILabelPlaysCheckedStart(t *testing.T) {
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services {
+		return unknownAIPlayer{testPlayer: testPlayer{a: a}, ai: testTracks[0].ID}
+	}, player.Saved{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{testTracks[0], qq}, false)
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return st.Playing && ok && cur.Track.ID == qq.ID
+	})
+	st := s.p.State()
+	if len(st.Queue) != 2 || st.Index != 1 || st.Queue[0].Skip != player.SkipMadeWithAI {
+		t.Fatalf("the collection didn't start at the entry checked: index %d, %+v", st.Index, st.Queue)
+	}
+}
+
+// TestQQMusicPlayAllStalePreparationPlaysNothing chooses another play while
+// a collection is preparing its labels: the preparation is stale, QQ Music
+// is asked nothing of it, and what the user chose plays on.
+func TestQQMusicPlayAllStalePreparationPlaysNothing(t *testing.T) {
+	gate := make(chan struct{})
+	labelAsked := make(chan struct{}, 1)
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services {
+		return unknownAIPlayer{testPlayer: testPlayer{a: a}, ai: testTracks[0].ID, gate: gate, asked: labelAsked}
+	}, player.Saved{})
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	keep := testTracks[2]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{testTracks[0], qq}, false)
+	select {
+	case <-labelAsked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection never asked the AI label")
+	}
+	next := testTracks[1]
+	s.playTracks([]media.Track{next}, 0)
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return st.Playing && ok && cur.Track.ID == next.ID && len(st.Queue) == 1
+	})
+	close(gate)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if asked.Load() {
+		t.Error("QQ Music was asked of a stale collection")
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale collection was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != next.ID {
+		t.Fatalf("a stale collection replaced the queue: %+v", st.Queue)
 	}
 }
