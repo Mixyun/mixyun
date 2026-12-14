@@ -29,17 +29,12 @@ var (
 	errNASLyricsNone = errors.New("NAS: no lyrics beside the file")
 )
 
-// nasSourceSetting is the NAS music source's key once the independent
-// source switch is present; keeping the check here makes a disabled NAS
-// source stop reading its .lrc over the network too.
-const nasSourceSetting = "nas"
-
 // nasLyrics returns the lyrics of a NAS track from the .lrc beside it.
 func (c *Catalog) nasLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, bool) {
 	if track.Source != media.SourceNAS || c.a.nasStore.secret == nil {
 		return lyrics.Lyrics{}, false
 	}
-	if c.a.settings != nil && !c.a.settings.Get().SourceOn(nasSourceSetting) {
+	if c.a.settings != nil && !c.a.settings.Get().MediaOn(media.SourceNAS) {
 		return lyrics.Lyrics{}, false
 	}
 	login, err := c.a.nasStore.Load()

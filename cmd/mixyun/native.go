@@ -334,6 +334,7 @@ type shell struct {
 	navidromeServer, navidromeUser, navidromePassword string
 	nas                                               nasBrowser
 	nasScanCancel                                     context.CancelFunc
+	nasScanToken                                      *int
 	nasResults                                        nasSearchResults
 	signingIn                                         string
 	// llmCustom is Translate with's Custom, chosen while its server is
@@ -599,6 +600,9 @@ func (s *shell) refresh() {
 	s.file = s.svc.Preferences.File()
 	if !first {
 		s.followSettings(old)
+	}
+	if !s.sourceOn(media.SourceNAS) {
+		s.stopNASRequests()
 	}
 	if s.main && s.file.Seq > s.toldFile {
 		s.toldFile = s.file.Seq

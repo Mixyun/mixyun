@@ -35,6 +35,8 @@ func sourceLabel(key string) string {
 		return locales.SourcesYouTube()
 	case settings.SourceFiles:
 		return locales.SourcesFiles()
+	case settings.SourceNAS:
+		return "NAS"
 	}
 	return locales.LibraryPodcasts()
 }
@@ -67,6 +69,9 @@ func (s *shell) sourceSettings(c *ui.Context) {
 						off = append(off, key)
 					}
 					s.set.SourcesOff = off
+					if key == settings.SourceNAS && !on {
+						s.stopNASRequests()
+					}
 					s.save()
 				}
 			}, "source", "service")

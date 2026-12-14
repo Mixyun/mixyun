@@ -188,7 +188,7 @@ func TestNASLyricsDisabledSource(t *testing.T) {
 	})
 	ls, account := nasLyricsCatalog(t, server)
 	if err := ls.c.a.settings.Update(func(s *settings.Settings) error {
-		s.SourcesOff = []string{"nas"}
+		s.SourcesOff = []string{settings.SourceNAS}
 		return nil
 	}); err != nil {
 		t.Fatal(err)

@@ -102,6 +102,9 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	track.Source = track.RecordingSource()
 	switch track.Source.Info().Playback {
 	case media.NASFile:
+		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceNAS) {
+			return PlaybackSource{}, errors.New("source disabled")
+		}
 		_, native, err := p.a.nasFile(track.ID)
 		if err != nil {
 			return PlaybackSource{}, err

@@ -22,6 +22,9 @@ func (s *shell) nasIndex() *app.NASLibrary {
 }
 
 func (s *shell) nasMatches(query string) []media.Track {
+	if !s.sourceOn(media.SourceNAS) {
+		return nil
+	}
 	index := s.nasIndex()
 	if index == nil {
 		return nil
@@ -42,13 +45,25 @@ func (s *shell) nasScanButton(c *ui.Context, account app.NASAccount) {
 	if !s.button(c, "nas-scan", locales.ComputerSettingsRescan(), false).Clicked() {
 		return
 	}
+	s.startNASScan(account, s.svc.Accounts.ScanNAS)
+}
+
+// startNASScan starts one scan with a token of its own, so a late
+// completion cannot clear a newer scan's handle or publish its result.
+func (s *shell) startNASScan(account app.NASAccount, scan func(context.Context, app.NASAccount) (*app.NASLibrary, error)) {
 	ctx, cancel := context.WithCancel(context.Background())
+	token := new(int)
 	s.nasScanCancel = cancel
+	s.nasScanToken = token
 	go func() {
 		defer cancel()
-		index, err := s.svc.Accounts.ScanNAS(ctx, account)
+		index, err := scan(ctx, account)
 		s.update(func() {
+			if s.nasScanToken != token {
+				return
+			}
 			s.nasScanCancel = nil
+			s.nasScanToken = nil
 			if err != nil {
 				if !errors.Is(err, context.Canceled) {
 					s.notes = append(s.notes, notice(locales.AccountSettingsNasFailure()))
