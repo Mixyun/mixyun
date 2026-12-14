@@ -460,9 +460,11 @@ type Player struct {
 	snapHome float64
 
 	// writing orders the writes of the queue: written is the version of
-	// the state the last of them kept.
+	// the state the last of them kept. writes counts the writes still
+	// running, which Close waits for, so that none lands after it.
 	writing sync.Mutex
 	written uint64
+	writes  sync.WaitGroup
 
 	// What follows belongs to the player's goroutine.
 	s       State
@@ -679,6 +681,7 @@ func (p *Player) Close() {
 	p.cancel()
 	p.poke()
 	<-p.done
+	p.writes.Wait()
 }
 
 // State returns what the player does.
@@ -762,7 +765,11 @@ func (p *Player) run() {
 			p.publish()
 			if p.saveDue {
 				p.saveDue = false
-				go p.writeQueue()
+				p.writes.Add(1)
+				go func() {
+					defer p.writes.Done()
+					p.writeQueue()
+				}()
 			}
 		}
 	}
