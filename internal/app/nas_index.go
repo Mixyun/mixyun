@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -16,8 +17,9 @@ import (
 )
 
 type nasRecord struct {
-	Version string
-	Track   media.Track
+	Version        string
+	ArtworkChecked bool
+	Track          media.Track
 }
 
 type NASLibrary struct {
@@ -107,6 +109,19 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 	}
 	previous := make(map[string]nasRecord)
 	for _, record := range cache.Get() {
+		// Revisit pre-artwork indexes and any covers evicted from the cache.
+		if !record.ArtworkChecked {
+			continue
+		}
+		if len(record.Track.Artwork) > 0 && application.localFiles != nil {
+			file, ok := application.localFiles.ArtFile(record.Track.Artwork[0].URL)
+			if !ok {
+				continue
+			}
+			if _, err := os.Stat(file); err != nil {
+				continue
+			}
+		}
 		previous[record.Track.ID] = record
 	}
 	var records []nasRecord
@@ -136,7 +151,7 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 			if err := application.readNASMetadata(ctx, session, login, &track); err != nil {
 				return nil, err
 			}
-			records = append(records, nasRecord{Version: entry.Version, Track: track})
+			records = append(records, nasRecord{Version: entry.Version, Track: track, ArtworkChecked: true})
 		}
 	}
 	application.nasMu.Lock()
@@ -170,6 +185,11 @@ func (application *App) readNASMetadata(ctx, session context.Context, login nasC
 	metadata, err := tags.Read(source)
 	if errors.Is(err, ErrNASListing) || errors.Is(err, ErrNASAccess) || errors.Is(err, errNASRange) {
 		return err
+	}
+	if picture := metadata.Picture; picture != nil && application.localFiles != nil {
+		if url, ok := application.localFiles.KeepCover(picture.Data, picture.MIME); ok {
+			track.Artwork = []media.Image{{URL: url}}
+		}
 	}
 	if metadata.Title != "" {
 		track.Title = metadata.Title
