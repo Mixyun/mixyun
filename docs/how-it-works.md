@@ -176,7 +176,7 @@ runtime to solve the challenges YouTube sends. Settings › Storage ›
 Tools shows both.
 
 - **MixMusic's own yt-dlp** is the one you install from Settings ›
-  Storage or Home. MixMusic downloads it from yt-dlp's releases on
+  Storage › Tools. MixMusic downloads it from yt-dlp's releases on
   GitHub, checks it against the checksums the release publishes, and
   keeps it in the `bin` folder of its data folder. On macOS it installs
   yt-dlp's unpacked build, which starts in 0.2 seconds rather than 8. A

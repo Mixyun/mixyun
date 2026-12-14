@@ -94,7 +94,7 @@ func TestPhoneNetEaseQRFrostedGlass(t *testing.T) {
 }
 
 // TestYTDLPOnPhone offers no yt-dlp on a phone, which can't run it (#887):
-// no word of it on Home, and in Settings no tools (Storage), no 5.1
+// in Settings no tools (Storage), no 5.1
 // surround (Audio) and no audio as the account (Playback), which take it.
 // A computer shows them all.
 func TestYTDLPOnPhone(t *testing.T) {
@@ -105,7 +105,7 @@ func TestYTDLPOnPhone(t *testing.T) {
 		tt := tester(t, s)
 		s.loads["tools"] = &loaded[tools.Status]{done: true, value: tools.Status{}}
 		show(s, tt, "/")
-		if got := tt.HasText(locales.ToolsNeedTitle()); got == phone {
+		if got := tt.HasText(locales.ToolSettingsInstall()); got {
 			t.Errorf("on a phone %v, Home asks for yt-dlp %v", phone, got)
 		}
 		for _, c := range []struct{ page, text string }{

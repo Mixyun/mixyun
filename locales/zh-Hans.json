@@ -2015,8 +2015,6 @@
   "toolsHowWithCommand": "用 {command} ",
   "toolsInstallFailed": "无法安装 yt-dlp：{error}",
   "toolsInstalling": "正在安装 yt-dlp…",
-  "toolsNeedMessage": "混云自行找到大多数歌曲的音频，其余的（例如面向儿童制作的歌曲）则由 yt-dlp 获取。安装一次即可，之后它会在“设置”中保持更新。",
-  "toolsNeedTitle": "部分歌曲需要 yt-dlp",
   "toolsNotNow": "暂不",
   "toolsOutdatedMessage": "yt-dlp {version} 负责获取 YouTube 不直接提供给混云的歌曲音频，而 {latest} 已经发布。YouTube 不断变化，旧版 yt-dlp 会逐渐找不到这些音频。请{how}更新它，或改用混云自带的版本，它会保持最新。",
   "toolsOutdatedTitle": "你的 yt-dlp 已过时",
