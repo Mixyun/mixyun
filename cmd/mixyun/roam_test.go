@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"image"
 	"image/color"
 	"image/draw"
@@ -152,5 +153,40 @@ func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRoamLateFirstBatch(t *testing.T) {
+	s := newTestShell(t)
+	old := s.startRoamRequest()
+	latest := s.startRoamRequest()
+	if old.Err() != context.Canceled {
+		t.Fatal("previous roam still running")
+	}
+	s.finishRoam(latest, "摇滚", "摇滚", testTracks[:1], nil)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 })
+	s.finishRoam(old, "民谣", "民谣", testTracks[2:3], nil)
+	// Use a subsequent player command as a barrier for both results.
+	s.p.SetLearning(true)
+	s.settle(t, func(st player.State) bool { return st.Learning })
+	if cur, ok := s.p.State().Current(); !ok || cur.Track.ID != testTracks[0].ID {
+		t.Fatalf("late result replaced the selected track with %q", cur.Track.ID)
+	}
+}
+
+func TestRoamFirstBatchNotices(t *testing.T) {
+	for _, err := range []error{nil, context.DeadlineExceeded} {
+		s := newTestShell(t)
+		old := s.startRoamRequest()
+		latest := s.startRoamRequest()
+		before := len(s.notes)
+		s.finishRoam(old, "摇滚", "摇滚", nil, err)
+		if len(s.notes) != before || latest.Err() != nil {
+			t.Fatal("stale response affected the new request")
+		}
+		s.finishRoam(latest, "摇滚", "摇滚", nil, err)
+		if len(s.notes) != before+1 || s.roamContext != nil {
+			t.Fatal("missing retry feedback or unfinished request")
+		}
 	}
 }

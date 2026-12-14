@@ -185,6 +185,8 @@ type shell struct {
 	suggested         media.Suggestions
 	suggestedFor      string
 	searchRun         *interactiveSearch
+	roamContext       context.Context
+	cancelRoam        context.CancelFunc
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
 	// showSuggestions, set by capture mode, opens the box's suggestions
@@ -518,6 +520,7 @@ func (s *shell) start() {
 		s.win.OnFileDrop(s.dropFiles),
 		s.closeVideo,
 		s.cancelNetEaseLogin,
+		s.stopRoamRequest,
 	)
 }
 
