@@ -29,6 +29,16 @@ var ErrUnauthorized = errors.New("jellyfin: the server refused the token")
 // ErrEmptyQuery is returned by Search for a search of nothing.
 var ErrEmptyQuery = errors.New("jellyfin: empty search")
 
+// ErrNotFound is returned when the server has no such item.
+var ErrNotFound = errors.New("jellyfin: no such item")
+
+// ErrForeignItem is returned for an item that another server owns, so that
+// an ID of one server never plays from the account of another.
+var ErrForeignItem = errors.New("jellyfin: the item belongs to another server")
+
+// ErrBadItemID is returned for an item ID that could name a path.
+var ErrBadItemID = errors.New("jellyfin: malformed item id")
+
 // maxBody bounds one answer: a library's page, not a whole library.
 const maxBody = 8 << 20
 
@@ -36,10 +46,11 @@ const maxBody = 8 << 20
 type Client struct {
 	HTTP *http.Client
 
-	mu     sync.Mutex
-	base   *url.URL
-	token  string
-	origin string // scheme://host of base, for redirects
+	mu       sync.Mutex
+	base     *url.URL
+	token    string
+	origin   string // scheme://host of base, for redirects
+	serverID string // the server's own Id, once read
 }
 
 // New returns a client of no server.
@@ -55,7 +66,7 @@ func (c *Client) SetLogin(server, token string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if server == "" {
-		c.base, c.token, c.origin = nil, "", ""
+		c.base, c.token, c.origin, c.serverID = nil, "", "", ""
 		return nil
 	}
 	addr := server
@@ -74,6 +85,7 @@ func (c *Client) SetLogin(server, token string) error {
 	c.base = u
 	c.token = token
 	c.origin = u.Scheme + "://" + u.Host
+	c.serverID = ""
 	return nil
 }
 
@@ -150,6 +162,8 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return ErrUnauthorized
+	case resp.StatusCode == http.StatusNotFound:
+		return ErrNotFound
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("Jellyfin answered HTTP %d", resp.StatusCode)
 	}
@@ -182,6 +196,11 @@ func (c *Client) ServerInfo(ctx context.Context) (ServerInfo, error) {
 	}
 	if out.Name == "" && out.ID == "" {
 		return ServerInfo{}, errors.New("this isn't a Jellyfin server")
+	}
+	if out.ID != "" {
+		c.mu.Lock()
+		c.serverID = out.ID
+		c.mu.Unlock()
 	}
 	return out, nil
 }
@@ -227,6 +246,8 @@ type Item struct {
 	Track       int      `json:"IndexNumber"`
 	Disc        int      `json:"ParentIndexNumber"`
 	Year        int      `json:"ProductionYear"`
+	ServerID    string   `json:"ServerId"`
+	Container   string   `json:"Container"`
 }
 
 // DurationMs is the song's length in milliseconds.
