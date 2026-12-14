@@ -52,5 +52,7 @@ DESIGN.md
 
 # What wrangler keeps beside site/wrangler.jsonc.
 .wrangler/
+# The binaries `go build ./cmd/...` writes at the root.
 /mixmusic
 /mixyun
+/mixyun-tui
