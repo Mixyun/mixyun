@@ -18,6 +18,10 @@ import (
 )
 
 type Request struct {
+	Index   int          `json:"index,omitempty"`
+	To      int          `json:"to,omitempty"`
+	UID     string       `json:"uid,omitempty"`
+	ToUID   string       `json:"to_uid,omitempty"`
 	Command string       `json:"command"`
 	Query   string       `json:"query,omitempty"`
 	ID      string       `json:"id,omitempty"`
@@ -27,6 +31,7 @@ type Request struct {
 }
 
 type Track struct {
+	UID      string       `json:"uid,omitempty"`
 	ID       string       `json:"id"`
 	Source   media.Source `json:"source"`
 	Title    string       `json:"title"`
@@ -35,7 +40,7 @@ type Track struct {
 }
 
 func describe(t media.Track) Track {
-	return Track{t.ID, t.RecordingSource(), t.Title, t.ArtistNames(), t.DurationMs}
+	return Track{ID: t.ID, Source: t.RecordingSource(), Title: t.Title, Artist: t.ArtistNames(), Duration: t.DurationMs}
 }
 
 type Status struct {
@@ -74,6 +79,12 @@ func (r Request) Validate() error {
 			return err
 		}
 	}
+	if r.Command == "queue-add" || r.Command == "queue-next" {
+		if r.ID == "" || r.Query != "" || r.Source != "" || r.Limit != 0 {
+			return errors.New("expected one track ID")
+		}
+		return nil
+	}
 	if r.ID != "" && (r.Command != "play" || r.Query != "" || r.Source != "") {
 		return errors.New("use play --id ID alone")
 	}
@@ -87,6 +98,10 @@ func (r Request) Validate() error {
 		return errors.New("search limit must be 1 to 100")
 	}
 	switch r.Command {
+	case "queue-remove", "queue-move":
+		if r.Index < 0 || r.To < 0 {
+			return errors.New("queue indices must be non-negative")
+		}
 	case "status", "queue", "next", "previous", "pause", "play":
 	case "search":
 		if strings.TrimSpace(r.Query) == "" {
@@ -180,10 +195,36 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return out, err
 	}
 	state := p.State()
-	if selected == nil && state.Index < 0 && r.Command != "volume" && r.Command != "status" && r.Command != "queue" {
-		return out, errors.New("nothing in queue")
+	if state.Index < 0 && selected == nil {
+		switch r.Command {
+		case "play":
+			if len(state.Queue) == 0 {
+				return out, errors.New("nothing in queue")
+			}
+		case "pause", "next", "previous", "seek":
+			return out, errors.New("no current track")
+		}
 	}
 	switch r.Command {
+	case "queue-add":
+		p.Enqueue([]media.Track{*selected})
+	case "queue-next":
+		p.PlayNext([]media.Track{*selected})
+	case "queue-remove", "queue-move":
+		uid, err := queueEntry(state, r.Index, r.UID)
+		if err != nil {
+			return out, err
+		}
+		var to string
+		if r.Command == "queue-move" {
+			to, err = queueEntry(state, r.To, r.ToUID)
+			if err != nil {
+				return out, err
+			}
+		}
+		if err := p.EditUpcoming(ctx, uid, to); err != nil {
+			return out, err
+		}
 	case "play":
 		if selected != nil {
 			p.PlayTracks([]media.Track{*selected}, 0)
@@ -226,7 +267,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		p.Seek(time.Duration(r.Value * float64(time.Second)))
 	case "queue":
 		for _, item := range state.Queue {
-			out.Tracks = append(out.Tracks, describe(item.Track))
+			track := describe(item.Track)
+			track.UID = item.UID
+			out.Tracks = append(out.Tracks, track)
 		}
 	}
 	if r.Command != "queue" && r.Command != "status" {
@@ -243,8 +286,19 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	}
 	if cur, ok := state.Current(); ok {
 		track := describe(cur.Track)
+		track.UID = cur.UID
 		status.Track = &track
 	}
 	out.Status = status
 	return out, nil
+}
+
+func queueEntry(state player.State, index int, uid string) (string, error) {
+	if uid != "" {
+		return uid, nil
+	}
+	if index <= state.Index || index >= len(state.Queue) {
+		return "", errors.New("choose an upcoming queue index (zero-based)")
+	}
+	return state.Queue[index].UID, nil
 }

@@ -108,3 +108,31 @@ func TestEntries(t *testing.T) {
 		t.Errorf("c plays at %d", st.Index)
 	}
 }
+
+func TestEditUpcomingConcurrentRemoval(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b", "c", "d"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.ToggleShuffle()
+	if err := h.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	target := h.p.State().Queue[2].UID
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { results <- h.p.EditUpcoming(t.Context(), target, "") }()
+	}
+	first, second := <-results, <-results
+	if (first == nil) == (second == nil) {
+		t.Fatalf("expected one successful removal: %v %v", first, second)
+	}
+	h.p.ToggleShuffle()
+	if err := h.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	state := h.p.State()
+	cur, ok := state.Current()
+	if !ok || cur.Track.ID != "yt:a" || !state.Playing || len(state.Queue) != 3 || indexIn(state.Queue, target) >= 0 {
+		t.Fatalf("unexpected queue after restoring order: %+v", state.Queue)
+	}
+}

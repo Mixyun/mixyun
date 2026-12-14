@@ -1,6 +1,10 @@
 package player
 
-import "slices"
+import (
+	"context"
+	"errors"
+	"slices"
+)
 
 // The queue's entries by their UIDs, as another computer names them
 // (remote control, #353): what it saw a moment ago may have moved since,
@@ -21,28 +25,58 @@ func (p *Player) PlayEntry(uid string) {
 // RemoveEntry takes the entry uid out of the queue, when it comes after
 // the current one.
 func (p *Player) RemoveEntry(uid string) {
-	p.do(func() {
-		i := p.indexOf(uid)
-		if i < 0 || i <= p.s.Index {
-			return
-		}
-		p.s.Queue = slices.Delete(slices.Clone(p.s.Queue), i, i+1)
-		p.emit(QueueChange)
-	})
+	p.do(func() { p.editUpcoming(uid, "") })
 }
 
-// MoveEntry moves the entry uid to the place of the entry to, as dragging
-// one onto the other in the queue does (Move): both come after the
-// current one.
+// MoveEntry moves one upcoming entry to the position of another.
 func (p *Player) MoveEntry(uid, to string) {
+	if to != "" {
+		p.do(func() { p.editUpcoming(uid, to) })
+	}
+}
+
+// EditUpcoming checks both entry identities on the player goroutine. An empty
+// destination removes the entry. A stale request leaves the queue intact.
+func (p *Player) EditUpcoming(ctx context.Context, uid, to string) error {
+	result := make(chan error, 1)
 	p.do(func() {
-		from, at := p.indexOf(uid), p.indexOf(to)
-		if from < 0 || at < 0 || from == at || from <= p.s.Index || at <= p.s.Index {
+		if err := ctx.Err(); err != nil {
+			result <- err
 			return
 		}
-		moved := p.s.Queue[from]
-		q := slices.Delete(slices.Clone(p.s.Queue), from, from+1)
-		p.s.Queue = slices.Insert(q, at, moved)
-		p.emit(QueueChange)
+		result <- p.editUpcoming(uid, to)
 	})
+	select {
+	case err := <-result:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-p.done:
+		return context.Canceled
+	}
+}
+
+func (p *Player) editUpcoming(uid, to string) error {
+	from := p.indexOf(uid)
+	if from <= p.s.Index || from < 0 {
+		return errors.New("entry is no longer upcoming")
+	}
+	at := -1
+	if to != "" {
+		at = p.indexOf(to)
+		if at <= p.s.Index || at < 0 {
+			return errors.New("destination is no longer upcoming")
+		}
+		if at == from {
+			return nil
+		}
+	}
+	moved := p.s.Queue[from]
+	q := slices.Delete(slices.Clone(p.s.Queue), from, from+1)
+	if at >= 0 {
+		q = slices.Insert(q, at, moved)
+	}
+	p.s.Queue = q
+	p.emit(QueueChange)
+	return nil
 }

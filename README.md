@@ -192,6 +192,10 @@ go build -o mixyun ./cmd/mixyun-tui
 ./mixyun play --id ne:123456  # 替换为搜索结果中的 ID
 ./mixyun play --query "晴天" --source netease  # 用首条结果替换播放队列
 ./mixyun queue --json
+./mixyun queue add ne:123456   # 追加到手动队列末尾
+./mixyun queue next ne:123456  # 插到当前歌曲之后，空闲时开始播放
+./mixyun queue move 5 2        # 将索引 5 移至索引 2
+./mixyun queue remove 3        # 移除索引 3
 ./mixyun volume 35
 ./mixyun seek 60
 ./mixyun pause
@@ -199,6 +203,8 @@ go build -o mixyun ./cmd/mixyun-tui
 ./mixyun next
 ./mixyun previous
 ```
+
+`queue` 与 `queue list` 等价。移动和移除只作用于待播条目，索引从 0 开始。脚本优先使用 `queue --json` 返回的条目 `uid`，例如 `mixyun queue remove @UID` 或 `mixyun queue move @FROM_UID @TO_UID`。重复歌曲各有独立 UID，队列重建后需重新读取。
 
 `--source` 可选 `netease`、`youtube`、`spotify`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,6 +119,62 @@ func TestCLILocalPlayback(t *testing.T) {
 		}
 		if request(control.Request{Command: "pause"}).Status.Playing {
 			t.Error("still playing")
+		}
+	}
+	edit := func(want int, args ...string) control.Response {
+		t.Helper()
+		var buf bytes.Buffer
+		code := command(t.Context(), append(args, "--json"), &buf, &buf)
+		var res control.Response
+		if code != want || json.Unmarshal(buf.Bytes(), &res) != nil || res.OK != (want == 0) {
+			t.Fatalf("%s: %d %s", args, code, buf.String())
+		}
+		return res
+	}
+	original := edit(0, "queue").Tracks[0].UID
+	edit(0, "queue", "add", id)
+	tail := edit(0, "queue").Tracks[1].UID
+	edit(0, "queue", "next", id)
+	q := edit(0, "queue", "list")
+	if len(q.Tracks) != 3 || q.Status.Playing || q.Tracks[0].UID != original || q.Tracks[2].UID != tail {
+		t.Fatalf("wrong insertion: %+v", q)
+	}
+	edit(0, "queue", "move", "2", "1")
+	if edit(0, "queue").Tracks[1].UID != tail {
+		t.Fatal("wrong duplicate moved")
+	}
+	edit(0, "queue", "remove", "@"+tail)
+	edit(1, "queue", "remove", "@"+tail)
+	edit(1, "queue", "move", "1", "0")
+	edit(1, "queue", "remove", "0")
+	edit(1, "queue", "remove", "20")
+	if got := edit(0, "queue"); len(got.Tracks) != 2 || got.Tracks[0].UID != original || got.Tracks[1].UID != q.Tracks[1].UID {
+		t.Fatalf("unexpected edit: %+v", got)
+	}
+
+}
+
+func TestParseQueueCommand(t *testing.T) {
+	for _, tc := range []struct {
+		args string
+		want control.Request
+	}{
+		{"queue", control.Request{Command: "queue"}},
+		{"queue list", control.Request{Command: "queue"}},
+		{"queue add ne:42", control.Request{Command: "queue-add", ID: "ne:42"}},
+		{"queue next yt:abc-DEF_123", control.Request{Command: "queue-next", ID: "yt:abc-DEF_123"}},
+		{"queue remove 0", control.Request{Command: "queue-remove"}},
+		{"queue move 5 2", control.Request{Command: "queue-move", Index: 5, To: 2}},
+		{"queue move @first @second", control.Request{Command: "queue-move", UID: "first", ToUID: "second"}},
+	} {
+		got, err := parseCommand(strings.Fields(tc.args))
+		if err != nil || got != tc.want {
+			t.Errorf("%s: %+v %v", tc.args, got, err)
+		}
+	}
+	for _, args := range []string{"queue list extra", "queue add", "queue add ne:42 ne:43", "queue next 42", "queue next ne:", "queue remove -1", "queue remove 1.5", "queue remove @", "queue move 2", "queue move 3 x", "queue move 2 -1", "queue move 1 2 3", "queue unknown", "queue-remove"} {
+		if _, err := parseCommand(strings.Fields(args)); err == nil {
+			t.Errorf("accepted %s", args)
 		}
 	}
 }
