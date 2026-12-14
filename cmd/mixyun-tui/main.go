@@ -86,7 +86,7 @@ func run(daemon bool) error {
 			}
 			return nil
 		}}
-		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup})
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb)})
 		if listenErr != nil {
 			if daemon {
 				sb.Flush()
@@ -150,6 +150,18 @@ func run(daemon bool) error {
 		Locale:  paths.Locale(dirs.Data),
 	})
 	return app.Run(ctx)
+}
+
+// lyricSource serves the terminal's lyrics through the existing lyrics
+// service, with the offset the TUI applies to them.
+func lyricSource(sb *StandaloneBackend) func(context.Context, media.Track) (control.LyricSource, error) {
+	return func(ctx context.Context, t media.Track) (control.LyricSource, error) {
+		bundle, err := sb.Lyrics(ctx, t)
+		if err != nil {
+			return control.LyricSource{}, err
+		}
+		return control.LyricSource{Lyrics: bundle.Lyrics, OffsetMs: bundle.OffsetMs}, nil
+	}
 }
 
 func waitRemoteAddr(dataDir, initial string) string {

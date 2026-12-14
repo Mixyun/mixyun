@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,6 +13,10 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
+	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 func TestCLICommands(t *testing.T) {
@@ -152,6 +157,81 @@ func TestCLILocalPlayback(t *testing.T) {
 		t.Fatalf("unexpected edit: %+v", got)
 	}
 
+}
+
+// TestCLILyrics reads the current lyric line over IPC, with the player's
+// position, as JSON and as text, for a TUI and a daemon endpoint alike.
+func TestCLILyrics(t *testing.T) {
+	lines := lyrics.Lyrics{Synced: true, Source: "Test", Lines: []lyrics.Line{
+		{TimeMs: 1000, Text: "first"}, {TimeMs: 5000, Text: "second"}, {TimeMs: 9000, Text: "third"},
+	}}
+	for _, kind := range []string{"tui", "daemon"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("MIXMUSIC_DATA_DIR", dir)
+			dirs, err := paths.Resolve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			track := media.Track{ID: "ne:7", Source: media.SourceNetEase, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
+			p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{},
+				player.Saved{Tracks: []media.Track{track}, Index: 0, Position: 5200})
+			t.Cleanup(p.Close)
+			svc := control.Service{Player: p, Settings: settings.Default, Lyrics: func(context.Context, media.Track) (control.LyricSource, error) {
+				return control.LyricSource{Lyrics: lines}, nil
+			}}
+			stop, err := control.Listen(dirs.Data, kind, svc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stop()
+			var buf bytes.Buffer
+			if code := command(t.Context(), []string{"lyrics", "--json"}, &buf, &buf); code != 0 {
+				t.Fatalf("exit %d: %s", code, buf.String())
+			}
+			var res control.Response
+			if err := json.Unmarshal(buf.Bytes(), &res); err != nil || !res.OK || res.Instance != kind {
+				t.Fatalf("%s: %v", buf.String(), err)
+			}
+			l := res.Lyrics
+			if l == nil || l.State != control.LyricSynced || l.Line != "second" || l.LineIndex != 1 ||
+				l.LineTimeMs != 5000 || l.PositionMs != 5200 || l.TrackID != "ne:7" {
+				t.Fatalf("lyrics = %+v", l)
+			}
+			buf.Reset()
+			if code := command(t.Context(), []string{"lyrics"}, &buf, &buf); code != 0 || buf.String() != "5.2s\tsecond\n" {
+				t.Fatalf("exit %d: %q", code, buf.String())
+			}
+		})
+	}
+	// No current track is a state of its own, not an error.
+	t.Run("no track", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("MIXMUSIC_DATA_DIR", dir)
+		dirs, err := paths.Resolve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{})
+		t.Cleanup(p.Close)
+		stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: p, Settings: settings.Default})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		var buf bytes.Buffer
+		if code := command(t.Context(), []string{"lyrics", "--json"}, &buf, &buf); code != 0 {
+			t.Fatalf("exit %d: %s", code, buf.String())
+		}
+		var res control.Response
+		if err := json.Unmarshal(buf.Bytes(), &res); err != nil || !res.OK || res.Lyrics == nil || res.Lyrics.State != control.LyricNoTrack {
+			t.Fatalf("lyrics = %+v, %v", res.Lyrics, err)
+		}
+		buf.Reset()
+		if code := command(t.Context(), []string{"lyrics"}, &buf, &buf); code != 0 || buf.String() != "no track\n" {
+			t.Fatalf("exit %d: %q", code, buf.String())
+		}
+	})
 }
 
 func TestParseQueueCommand(t *testing.T) {

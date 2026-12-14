@@ -1,15 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
@@ -242,5 +249,49 @@ func TestStandaloneLyricsQQMusicTranslationOff(t *testing.T) {
 	}
 	if n := asks.Load(); n != 1 {
 		t.Errorf("QQ Music asked %d times", n)
+	}
+}
+
+// TestStandaloneControlLyricsQQ reads a QQ Music recording's own lyrics through
+// the terminal control endpoint, with the existing lyrics service and no
+// complete lyrics kept anywhere.
+func TestStandaloneControlLyricsQQ(t *testing.T) {
+	asks := withQQLyrics(t, func(ctx context.Context, mid string) (qqmusic.SongLyrics, error) {
+		return qqmusic.SongLyrics{MID: mid, LRC: "[00:01.00]From QQ Music\n[00:05.50]Second line"}, nil
+	})
+	b := lyricsBackend(t)
+	track := oneQQTrack()
+	p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{},
+		player.Saved{Tracks: []media.Track{track}, Index: 0, Position: 1500})
+	t.Cleanup(p.Close)
+	stop, err := control.Listen(b.dirs.Data, "tui", control.Service{Player: p, Settings: b.Settings, Lyrics: lyricSource(b)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	t.Setenv("MIXMUSIC_DATA_DIR", filepath.Dir(b.dirs.Data))
+	var buf bytes.Buffer
+	if code := command(t.Context(), []string{"lyrics", "--json"}, &buf, &buf); code != 0 {
+		t.Fatalf("exit %d: %s", code, buf.String())
+	}
+	var res control.Response
+	if err := json.Unmarshal(buf.Bytes(), &res); err != nil || !res.OK || res.Instance != "tui" {
+		t.Fatalf("%s: %v", buf.String(), err)
+	}
+	wantMID := strings.TrimPrefix(track.ID, "qq:")
+	l := res.Lyrics
+	if l == nil || l.State != control.LyricSynced || l.TrackID != track.ID || l.Source != "QQ Music" ||
+		l.Line != "From QQ Music" || l.LineIndex != 0 || l.LineTimeMs != 1000 || l.PositionMs != 1500 {
+		t.Fatalf("lyrics = %+v", l)
+	}
+	if asks.Load() != 1 {
+		t.Fatalf("QQ Music asked %d times", asks.Load())
+	}
+	// The response holds the line, not the whole lyrics.
+	if strings.Contains(buf.String(), "Second line") {
+		t.Fatalf("full lyrics in response: %s", buf.String())
+	}
+	if got := wantMID; got == "" {
+		t.Fatal("empty MID")
 	}
 }

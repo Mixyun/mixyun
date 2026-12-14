@@ -16,6 +16,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 type Request struct {
@@ -58,11 +59,50 @@ type Status struct {
 	Error    string `json:"error,omitempty"`
 }
 
+// LyricSource is a track's lyrics and how far they shift against the audio,
+// earlier above 0, in milliseconds.
+type LyricSource struct {
+	Lyrics   lyrics.Lyrics
+	OffsetMs int
+}
+
+// Lyric is the line of a track's lyrics at the position the player last
+// reported, and the states in which there is no line.
+type Lyric struct {
+	State      string `json:"state"`
+	TrackID    string `json:"track_id,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Synced     bool   `json:"synced"`
+	PositionMs int64  `json:"position_ms"`
+	OffsetMs   int    `json:"offset_ms,omitempty"`
+	Line       string `json:"line"`
+	LineIndex  int    `json:"line_index"`
+	LineTimeMs int    `json:"line_time_ms,omitempty"`
+}
+
+// The states of Lyric.State.
+const (
+	// LyricNoTrack is the state when no track is playing.
+	LyricNoTrack = "no_track"
+	// LyricSynced has timed lyrics; Line is the line sung at PositionMs.
+	LyricSynced = "synced"
+	// LyricUnsynced has lyrics without times: there is no current line.
+	LyricUnsynced = "unsynced"
+	// LyricInstrumental marks a track whose lyrics are instrumental.
+	LyricInstrumental = "instrumental"
+	// LyricNone marks a track with no lyrics.
+	LyricNone = "none"
+	// LyricTrackChanged means the track changed while its lyrics were asked
+	// for: the answer is not the new track's, and Line is empty.
+	LyricTrackChanged = "track_changed"
+)
+
 type Response struct {
 	OK       bool           `json:"ok"`
 	Error    string         `json:"error,omitempty"`
 	Instance string         `json:"instance,omitempty"`
 	Status   *Status        `json:"status,omitempty"`
+	Lyrics   *Lyric         `json:"lyrics,omitempty"`
 	Tracks   []Track        `json:"tracks"`
 	Failed   []media.Source `json:"failed_sources,omitempty"`
 }
@@ -72,6 +112,7 @@ type Service struct {
 	Settings func() settings.Settings
 	Search   func(media.Source) catalog.SearchFuncs
 	Lookup   func(context.Context, media.Source, string) (media.Track, error)
+	Lyrics   func(context.Context, media.Track) (LyricSource, error)
 }
 
 func (r Request) Validate() error {
@@ -103,7 +144,7 @@ func (r Request) Validate() error {
 		if r.Index < 0 || r.To < 0 {
 			return errors.New("queue indices must be non-negative")
 		}
-	case "status", "queue", "next", "previous", "pause", "play":
+	case "status", "queue", "next", "previous", "pause", "play", "lyrics":
 	case "search":
 		if strings.TrimSpace(r.Query) == "" {
 			return errors.New("provide a search query")
@@ -280,8 +321,15 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			track.UID = item.UID
 			out.Tracks = append(out.Tracks, track)
 		}
+	case "lyrics":
+		lv, err := svc.lyricsView(ctx, p, state)
+		if err != nil {
+			return out, err
+		}
+		out.Lyrics = lv
+		state = p.State()
 	}
-	if r.Command != "queue" && r.Command != "status" {
+	if r.Command != "queue" && r.Command != "status" && r.Command != "lyrics" {
 		if err := p.WaitPending(ctx); err != nil {
 			return out, err
 		}

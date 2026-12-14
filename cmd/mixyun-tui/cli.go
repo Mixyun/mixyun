@@ -21,6 +21,7 @@ const usage = `Usage of mixyun:
        mixyun queue remove INDEX | queue move FROM TO [--json]
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
+       mixyun lyrics [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun check --source qqmusic --id MID [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
@@ -132,6 +133,8 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 	} else if !response.OK {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
+	} else if r.Command == "lyrics" && response.Lyrics != nil {
+		writeLyric(out, response.Lyrics)
 	} else if r.Command == "search" || r.Command == "queue" {
 		for index, track := range response.Tracks {
 			if r.Command == "queue" && len(words) > 1 {
@@ -166,6 +169,31 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return code
 	}
 	return 0
+}
+
+// writeLyric prints the current lyric line of a track beside the player's
+// position, or why there is none; --json has the same states.
+func writeLyric(out io.Writer, l *control.Lyric) {
+	switch l.State {
+	case control.LyricSynced:
+		text := l.Line
+		if text == "" {
+			text = "♪"
+		}
+		fmt.Fprintf(out, "%.1fs\t%s\n", float64(l.PositionMs)/1000, text)
+	case control.LyricUnsynced:
+		fmt.Fprintln(out, "unsynced lyrics")
+	case control.LyricInstrumental:
+		fmt.Fprintln(out, "instrumental")
+	case control.LyricNone:
+		fmt.Fprintln(out, "no lyrics")
+	case control.LyricNoTrack:
+		fmt.Fprintln(out, "no track")
+	case control.LyricTrackChanged:
+		fmt.Fprintln(out, "track changed")
+	default:
+		fmt.Fprintln(out, l.State)
+	}
 }
 
 func parseQueue(args []string) (control.Request, error) {

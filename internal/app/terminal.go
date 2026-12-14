@@ -32,5 +32,12 @@ func (a *App) StartTerminalControl() (func(), error) {
 		}
 		return fn.Only(only)
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get})
+	lyrics := func(ctx context.Context, t media.Track) (control.LyricSource, error) {
+		moved, err := (&Catalog{a}).LyricsMoved(ctx, t)
+		if err != nil {
+			return control.LyricSource{}, err
+		}
+		return control.LyricSource{Lyrics: moved.Lyrics, OffsetMs: moved.OffsetMs}, nil
+	}
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics})
 }
