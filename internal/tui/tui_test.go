@@ -111,6 +111,7 @@ type fakeBackend struct {
 	lastSeek   time.Duration
 	lastPlayed string
 	enqueued   []media.Track
+	lyricsAsks map[string]int
 }
 
 func newFakeBackend(now time.Time) *fakeBackend {
@@ -401,6 +402,12 @@ func finishSearch(t *testing.T, app *App) {
 	}
 }
 func (f *fakeBackend) Lyrics(_ context.Context, t media.Track) (LyricsBundle, error) {
+	f.mu.Lock()
+	if f.lyricsAsks == nil {
+		f.lyricsAsks = map[string]int{}
+	}
+	f.lyricsAsks[t.ID]++
+	f.mu.Unlock()
 	if b, ok := f.lyricsByID[t.ID]; ok {
 		return b, nil
 	}
