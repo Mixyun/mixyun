@@ -156,7 +156,7 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 	}
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
 	if row.DoubleClicked() && !current {
-		s.p.PlayAt(i)
+		s.playAt(i)
 	}
 	if !current {
 		s.reorderable(row, it.UID, i)
@@ -168,7 +168,7 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 			if current {
 				s.p.Toggle()
 			} else {
-				s.p.PlayAt(i)
+				s.playAt(i)
 			}
 		}
 		art.Children(func() {
@@ -718,7 +718,7 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 	switch {
 	case queued >= 0:
 		if m.Item(locales.PlayerPlay()).Chosen() {
-			s.p.PlayAt(queued)
+			s.playAt(queued)
 		}
 		if queued != s.st.Index && m.Item(locales.PanelPlayNext()).Chosen() {
 			s.p.PlayNextAt(queued)
@@ -729,7 +729,7 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		}
 	default:
 		if m.Item(locales.PlayerPlay()).Chosen() {
-			s.p.PlayTracks(one, 0)
+			s.playTracks(one, 0)
 		}
 		if m.Item(locales.PanelPlayNext()).Chosen() {
 			s.playNextTrack(t)
@@ -839,7 +839,7 @@ func (s *shell) startRadio(t media.Track) {
 				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
-			s.p.PlayTracks(append([]media.Track{t}, player.RadioTracks(found, []media.Track{t})...), 0)
+			s.playTracks(append([]media.Track{t}, player.RadioTracks(found, []media.Track{t})...), 0)
 		})
 	}()
 }

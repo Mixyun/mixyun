@@ -221,6 +221,11 @@ func (p *Player) ForgetLabel(id string) {
 // setSkips sets why the queue passes over the entries of the track id, as
 // skip tells, in the queue and in its own order.
 func (p *Player) setSkips(id string, skip func(Item) string) {
+	// A collection prepared plays what it holds: a label of another track,
+	// learned in the background, changes nothing of it.
+	if p.prepHas(id) {
+		p.prep = nil
+	}
 	changed := false
 	set := func(q []Item) []Item {
 		var out []Item

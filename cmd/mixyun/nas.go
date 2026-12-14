@@ -217,7 +217,7 @@ func (s *shell) nasDirectory(c *ui.Context) {
 			}
 			s.likeButton(c, "nas-like-"+key, track, 18)
 			if s.button(c, "nas-play-"+key, locales.LibraryPlay(), true).Clicked() {
-				s.p.PlayTracks([]media.Track{track}, 0)
+				s.playTracks([]media.Track{track}, 0)
 			}
 			if s.button(c, "nas-queue-"+key, locales.PanelAddToQueue(), false).Clicked() {
 				s.queueTrack(track)

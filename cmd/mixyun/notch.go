@@ -383,7 +383,7 @@ func (n *notch) body(c *ui.Context, t media.Track) {
 		n.progress(c, t)
 		ui.Row(c).Gap(14).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			if n.transport(c, "notch-previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
-				s.p.Previous()
+				s.prevTrack()
 			}
 			name, label := toggleOf(s.st)
 			toggle := n.transport(c, "notch-toggle", name, label, true, s.st.Loading)
@@ -391,7 +391,7 @@ func (n *notch) body(c *ui.Context, t media.Track) {
 				s.p.Toggle()
 			}
 			if n.transport(c, "notch-next", "next", locales.PlayerNext(), false, false).Clicked() {
-				s.p.Next()
+				s.nextTrack()
 			}
 		})
 	})

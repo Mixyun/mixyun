@@ -101,14 +101,14 @@ func (s *shell) taskbarPlayerView(c *ui.Context) {
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 				if s.roundButton(c, "previous", "previous", locales.PlayerPrevious(), false, !ok).Clicked() {
-					s.p.Previous()
+					s.prevTrack()
 				}
 				name, label := toggleOf(s.st)
 				if s.roundButton(c, "toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0).Clicked() {
 					s.p.Toggle()
 				}
 				if s.roundButton(c, "next", "next", locales.PlayerNext(), false, !ok).Clicked() {
-					s.p.Next()
+					s.nextTrack()
 				}
 			})
 		})

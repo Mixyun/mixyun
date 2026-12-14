@@ -177,6 +177,11 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	for i, line := range l.Lines {
 		lines[i] = line.Text
 	}
+	// QQ Music's own translation of its lyrics comes first too, as its
+	// lyrics do: it is of that recording's words, line by line.
+	if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
+		return tr, nil
+	}
 	// NetEase Cloud Music's own translation of its lyrics comes first.
 	if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
 		return tr, nil

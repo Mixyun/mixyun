@@ -40,22 +40,49 @@ func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([
 // it at once. With autoplay on, t's radio follows it in the queue as soon
 // as it is found, rather than once t ends; a queue replaced meanwhile gets
 // none of it.
-func (p *Player) PlayWithRadio(t media.Track) {
-	p.do(func() {
-		if p.refuses(t) {
-			return
+func (p *Player) PlayWithRadio(t media.Track) { p.do(func() { p.playWithRadio(t) }) }
+
+// playWithRadio is PlayWithRadio on the player's goroutine.
+func (p *Player) playWithRadio(t media.Track) {
+	if p.refuses(t) {
+		return
+	}
+	p.playTracks([]media.Track{t}, 0)
+	if len(p.s.Queue) == 0 || !p.svc.Settings().Autoplay || spoken(t) || t.Source == media.SourceFile || t.Source == media.SourceNAS {
+		return
+	}
+	seed := p.s.Queue[0]
+	await(p, func(ctx context.Context) ([]media.Track, error) { return p.svc.Radio(ctx, t) }, func(found []media.Track, err error) {
+		if err == nil && indexIn(p.s.Queue, seed.UID) >= 0 {
+			p.addRadio(found)
 		}
-		p.playTracks([]media.Track{t}, 0)
-		if len(p.s.Queue) == 0 || !p.svc.Settings().Autoplay || spoken(t) || t.Source == media.SourceFile || t.Source == media.SourceNAS {
-			return
-		}
-		seed := p.s.Queue[0]
-		await(p, func(ctx context.Context) ([]media.Track, error) { return p.svc.Radio(ctx, t) }, func(found []media.Track, err error) {
-			if err == nil && indexIn(p.s.Queue, seed.UID) >= 0 {
-				p.addRadio(found)
-			}
-		})
 	})
+}
+
+// whenCurrent has play run on the player's goroutine when the queue's
+// current entry is still uid, "" for none: a play asked since, as remote
+// control or an assistant asks, makes a check's late answer stale, and the
+// play it would run must not replace what was chosen.
+func (p *Player) whenCurrent(uid string, play func()) {
+	p.do(func() {
+		if cur, ok := p.s.Current(); ok && cur.UID != uid || !ok && uid != "" {
+			return
+		}
+		play()
+	})
+}
+
+// PlayTracksWhen plays tracks from start, as PlayTracks does, when the
+// queue's current entry is still uid.
+func (p *Player) PlayTracksWhen(uid string, tracks []media.Track, start int) {
+	tracks = slices.Clone(tracks)
+	p.whenCurrent(uid, func() { p.playTracks(tracks, start) })
+}
+
+// PlayWithRadioWhen plays t with its radio, as PlayWithRadio does, when the
+// queue's current entry is still uid.
+func (p *Player) PlayWithRadioWhen(uid string, t media.Track) {
+	p.whenCurrent(uid, func() { p.playWithRadio(t) })
 }
 
 // PlayAll replaces the queue with tracks, and plays them from the first
@@ -68,26 +95,206 @@ func (p *Player) PlayAll(tracks []media.Track, shuffled bool) {
 	p.do(func() { p.playAll(tracks, shuffled) })
 }
 
+// playAllPrepared is a collection a play prepared: the entries made of its
+// tracks once, the entry it starts at once the labels ahead are known, and
+// what makes it stale.
+type playAllPrepared struct {
+	no       int
+	items    []Item
+	start    int
+	shuffled bool
+	uid      string
+}
+
+// PlayAllPrepare prepares the play of a collection, as PlayAll does, and
+// tells ready once it knows the entry it starts at: the entries are made
+// once, and the labels of those ahead that aren't known are asked while the
+// settings skip those labeled as made with AI, so that the entry told of is
+// the one that would play, not one a late answer passes over. ready runs
+// outside the player's goroutine, with the preparation's number and that
+// entry's index; the queue isn't changed, and PlayAllPlay plays the same
+// preparation. A later preparation or another play makes this one stale;
+// when every entry is passed over, that is told as PlayAll tells it, and
+// ready isn't called.
+func (p *Player) PlayAllPrepare(tracks []media.Track, shuffled bool, ready func(no, start int)) {
+	tracks = slices.Clone(tracks)
+	p.do(func() {
+		if len(tracks) == 0 {
+			return
+		}
+		p.prepSeq++
+		prep := &playAllPrepared{no: p.prepSeq, items: p.items(tracks), shuffled: shuffled, uid: uidOf(p.s)}
+		p.prep = prep
+		p.prepareAllStart(prep, ready)
+	})
+}
+
+// PlayAllPlay plays the collection a preparation prepared, starting at the
+// entry it named, when that is still the player's latest preparation and
+// the queue's current entry is still the one it prepared against: a play
+// asked meanwhile, as remote control asks, wins. The entries are the ones
+// prepared, made once.
+func (p *Player) PlayAllPlay(no int) {
+	p.do(func() {
+		prep := p.prep
+		if prep == nil || prep.no != no || uidOf(p.s) != prep.uid {
+			return
+		}
+		p.prep = nil
+		if prep.start < 0 || prep.start >= len(prep.items) || prep.items[prep.start].Skip != "" ||
+			p.skipOf(prep.items[prep.start].Track) != "" {
+			return
+		}
+		if prep.shuffled {
+			p.s.Shuffle = true
+		}
+		p.playItems(prep.items, prep.start, false)
+	})
+}
+
+// prepareAllStart selects the entry prep starts with: the first the queue
+// doesn't pass over, or, shuffled, one of those at random, and then passes
+// over the ones the labels of YouTube make it pass over. An entry it passes
+// over is left out and the next candidate is tried: unshuffled, those after
+// it in the collection's order; shuffled, the rest of the eligible entries
+// in an order of its own, so that one passed over never hides the others.
+func (p *Player) prepareAllStart(prep *playAllPrepared, ready func(int, int)) {
+	var eligible []int
+	for i, it := range prep.items {
+		if it.Skip == "" {
+			eligible = append(eligible, i)
+		}
+	}
+	if len(eligible) == 0 {
+		p.prep = nil
+		p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
+		return
+	}
+	if prep.shuffled {
+		rand.Shuffle(len(eligible), func(i, j int) { eligible[i], eligible[j] = eligible[j], eligible[i] })
+	}
+	p.prepareAllAt(prep, eligible, 0, ready)
+}
+
+// prepareAllAt passes over the entries from candidates[pos] on that the
+// labels YouTube answers make the queue pass over, asking those it doesn't
+// know yet, and tells ready of the first left.
+func (p *Player) prepareAllAt(prep *playAllPrepared, candidates []int, pos int, ready func(int, int)) {
+	for ; pos < len(candidates); pos++ {
+		i := candidates[pos]
+		if i < 0 || i >= len(prep.items) {
+			continue
+		}
+		it := prep.items[i]
+		if it.Skip != "" {
+			continue
+		}
+		if !p.checks(it.Track) {
+			p.preparedAll(prep, i, ready)
+			return
+		}
+		switch p.knownLabel(it.Track) {
+		case LabelAI:
+			p.markPrepared(prep, it.Track.ID)
+			continue
+		case LabelNone:
+			p.preparedAll(prep, i, ready)
+			return
+		}
+		labels, _ := p.labels()
+		await(p, func(ctx context.Context) (Label, error) {
+			ctx, cancel := context.WithTimeout(ctx, labelWait)
+			defer cancel()
+			return labels.Label(ctx, it.Track, true), nil
+		}, func(label Label, _ error) {
+			if p.prep != prep {
+				return // another preparation or a play meanwhile
+			}
+			if label == LabelAI {
+				p.markPrepared(prep, it.Track.ID)
+				p.prepareAllAt(prep, candidates, pos+1, ready)
+				return
+			}
+			p.preparedAll(prep, i, ready)
+		})
+		return
+	}
+	p.prep = nil
+	p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
+}
+
+// prepHas reports whether the collection a play prepared holds the track
+// id, whose eligibility, or whose passing over, a change of it could change.
+func (p *Player) prepHas(id string) bool {
+	if p.prep == nil {
+		return false
+	}
+	for _, it := range p.prep.items {
+		if it.Track.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// preparedAll keeps prep's start and tells ready of it, outside the
+// player's goroutine.
+func (p *Player) preparedAll(prep *playAllPrepared, i int, ready func(int, int)) {
+	prep.start = i
+	go ready(prep.no, i)
+}
+
+// markPrepared has prep's entries of the track id passed over, as YouTube
+// labels it: the labels learned are kept for the play of the preparation.
+func (p *Player) markPrepared(prep *playAllPrepared, id string) {
+	for i, it := range prep.items {
+		if it.Track.ID == id && !it.Chosen && it.Skip == "" {
+			prep.items[i].Skip = SkipMadeWithAI
+		}
+	}
+}
+
+// uidOf is the UID of the state's current entry, "" for none.
+func uidOf(st State) string {
+	if cur, ok := st.Current(); ok {
+		return cur.UID
+	}
+	return ""
+}
+
+// playAllStart is what PlayAll starts with on the player's goroutine: the
+// entries made of tracks, the index it starts at, and whether any isn't
+// passed over.
+func (p *Player) playAllStart(tracks []media.Track, shuffled bool) (items []Item, first int, open bool) {
+	items = p.items(tracks)
+	var eligible []int
+	for i, it := range items {
+		if it.Skip == "" {
+			eligible = append(eligible, i)
+		}
+	}
+	if len(eligible) == 0 {
+		return items, -1, false
+	}
+	first = eligible[0]
+	if shuffled {
+		first = eligible[rand.IntN(len(eligible))]
+	}
+	return items, first, true
+}
+
 // playAll is PlayAll on the player's goroutine. It returns the entries it
 // queued, none when it changed nothing.
 func (p *Player) playAll(tracks []media.Track, shuffled bool) []Item {
 	if len(tracks) == 0 {
 		return nil
 	}
-	items := p.items(tracks)
-	var open []int
-	for i, it := range items {
-		if it.Skip == "" {
-			open = append(open, i)
-		}
-	}
-	if len(open) == 0 {
+	items, first, open := p.playAllStart(tracks, shuffled)
+	if !open {
 		p.notify(Notice{Message: allPassedOver(items), Settings: true})
 		return nil
 	}
-	first := open[0]
 	if shuffled {
-		first = open[rand.IntN(len(open))]
 		p.s.Shuffle = true
 	}
 	p.playItems(items, first, true)
@@ -256,8 +463,9 @@ func (p *Player) playTracks(tracks []media.Track, start int) bool {
 // for a list played, the first from there that it doesn't pass over, once
 // checked.
 func (p *Player) playItems(items []Item, first int, list bool) {
+	p.prep = nil
 	p.unshuffled = nil
-	p.played = nil
+	p.setPlayed(nil)
 	if p.s.Shuffle {
 		p.unshuffled = items
 		items = p.shuffledFrom(items, first)
@@ -362,7 +570,7 @@ func (p *Player) markPlayed(uid string) {
 		played = map[string]bool{}
 	}
 	played[uid] = true
-	p.played = played
+	p.setPlayed(played)
 }
 
 // radioSeed is the entry the radio at the end of the queue starts from:

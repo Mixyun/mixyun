@@ -1683,6 +1683,27 @@ func (h *harness) saves() int {
 	return n
 }
 
+// TestStateIsItsOwn keeps a change the player makes after it published the
+// state from showing through it: the queue it published is its own, as the
+// write of the queue reads it beside the player.
+func TestStateIsItsOwn(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	st := h.p.State()
+	if len(st.Queue) != 2 {
+		t.Fatalf("the state holds %d entries", len(st.Queue))
+	}
+	before := st.Queue[1].UID
+	h.on(func(p *Player) {
+		p.s.Queue[0].Skip = SkipDisliked
+		p.s.Queue[1].UID = "changed"
+	})
+	if st.Queue[0].Skip != "" || st.Queue[1].UID != before {
+		t.Errorf("the published state changed with the player: %q, %q", st.Queue[0].Skip, st.Queue[1].UID)
+	}
+}
+
 // TestQueueEditsSaved edits the queue while paused, when nothing plays to
 // report it: each edit is kept.
 func TestQueueEditsSaved(t *testing.T) {
@@ -2261,5 +2282,32 @@ func TestSubscribe(t *testing.T) {
 	}
 	if n := len(got); got[n-1] != StateChange {
 		t.Errorf("events after cancel: %v", got)
+	}
+}
+
+// TestStateFollowsSameLengthChanges keeps the published state in step with
+// the queue when a change keeps its length, as a move does, and when another
+// queue of the same length replaces it: both head another array, so the
+// published copy is made anew although its length and room match.
+func TestStateFollowsSameLengthChanges(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b", "c"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.Move(0, 2)
+	h.wait("a moved", func(p *Player) bool { return current(p.s) == "a" && p.s.Index == 2 })
+	ids := func(st State) []string {
+		out := make([]string, len(st.Queue))
+		for i, it := range st.Queue {
+			out[i] = strings.TrimPrefix(it.Track.ID, "yt:")
+		}
+		return out
+	}
+	if got := ids(h.p.State()); !slices.Equal(got, []string{"b", "c", "a"}) {
+		t.Fatalf("the published queue after a move is %v", got)
+	}
+	h.p.PlayTracks(tracks("d", "e", "f"), 0)
+	h.wait("d playing", playing("d"))
+	if got := ids(h.p.State()); !slices.Equal(got, []string{"d", "e", "f"}) {
+		t.Fatalf("the published queue after a same-length play is %v", got)
 	}
 }

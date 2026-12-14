@@ -131,10 +131,10 @@ func (s *shell) podcastPage(c *ui.Context, id string) {
 			menu:   s.collectionMenu(p.Title, nil, p.URL, p.Source, ""),
 		}
 		if len(episodes) > 0 {
-			h.play = func() { s.p.PlayTracks(episodes, 0) }
+			h.play = func() { s.playTracks(episodes, 0) }
 			if i := s.resumeIndex(pages); i >= 0 {
 				h.playLabel = locales.PodcastsResume()
-				h.play = func() { s.p.PlayTracks(episodes, i) }
+				h.play = func() { s.playTracks(episodes, i) }
 			}
 		}
 		s.collectionHead(c, h)
@@ -291,7 +291,7 @@ func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Tr
 		if current {
 			s.p.Toggle()
 		} else {
-			s.p.PlayTracks(episodes, i)
+			s.playTracks(episodes, i)
 		}
 	}
 	if row.DoubleClicked() {
@@ -444,7 +444,7 @@ func (s *shell) playPodcast(id string) {
 			case len(p.Episodes) == 0:
 				s.notes = append(s.notes, notice(locales.PodcastsNothingToPlay()))
 			default:
-				s.p.PlayTracks(p.Episodes, max(s.resumable(p.Episodes), 0))
+				s.playTracks(p.Episodes, max(s.resumable(p.Episodes), 0))
 			}
 		})
 	}()

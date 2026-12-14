@@ -251,7 +251,7 @@ func (s *shell) transport(c *ui.Context) {
 		}
 		if s.roundButton(c, "previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
 			s.tick(feelLight)
-			s.p.Previous()
+			s.prevTrack()
 		}
 		name, label := toggleOf(s.st)
 		main := s.roundButton(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
@@ -264,7 +264,7 @@ func (s *shell) transport(c *ui.Context) {
 		}
 		if s.roundButton(c, "next", "next", locales.PlayerNext(), false, false).Clicked() {
 			s.tick(feelLight)
-			s.p.Next()
+			s.nextTrack()
 		}
 		rep, label := "repeat", locales.PlayerRepeatOff()
 		switch s.st.Repeat {

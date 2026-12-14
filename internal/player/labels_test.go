@@ -733,3 +733,170 @@ func TestSkipAILiveTrack(t *testing.T) {
 		t.Errorf("the labeled live stream was loaded or told of: %q", h.stream.copy())
 	}
 }
+
+// TestPlayAllPrepareResolvesLabelsAsync prepares a collection whose first
+// song YouTube labels as made with AI only when asked: preparing changes
+// nothing of the queue, asks the label, and tells the entry after it as the
+// start; PlayAllPlay plays the same preparation from that entry.
+func TestPlayAllPrepareResolvesLabelsAsync(t *testing.T) {
+	h, l := newLabeled(t, Saved{}, []string{"a"})
+	gate := make(chan struct{})
+	l.with(func(l *labeled) { l.gate = gate })
+	type prepared struct{ no, start int }
+	ready := make(chan prepared, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prepared{no, start} })
+	select {
+	case r := <-ready:
+		t.Fatalf("a collection told its start before its label was known: %+v", r)
+	case <-time.After(20 * time.Millisecond):
+	}
+	if st := h.p.State(); len(st.Queue) != 0 {
+		t.Fatalf("preparing changed the queue: %+v", st.Queue)
+	}
+	close(gate)
+	var r prepared
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the preparation never told its start")
+	}
+	if r.start != 1 {
+		t.Fatalf("the collection starts at %d, want 1", r.start)
+	}
+	h.p.PlayAllPlay(r.no)
+	h.wait("b playing", func(p *Player) bool { return current(p.s) == "b" })
+	st := h.p.State()
+	if len(st.Queue) != 2 || st.Index != 1 || st.Queue[0].Skip != SkipMadeWithAI {
+		t.Fatalf("the collection played from the wrong entry: index %d, %+v", st.Index, st.Queue)
+	}
+}
+
+// TestPlayAllPrepareShuffleFindsOtherAfterAI shuffles a collection of a
+// song that plays and one YouTube labels as made with AI when asked: when
+// shuffle picks the labeled one first, the other is still considered and is
+// the start.
+func TestPlayAllPrepareShuffleFindsOtherAfterAI(t *testing.T) {
+	h, _ := newLabeled(t, Saved{}, []string{"b"})
+	for i := 0; i < 100; i++ {
+		ready := make(chan int, 1)
+		h.p.PlayAllPrepare(tracks("a", "b"), true, func(_, start int) { ready <- start })
+		select {
+		case start := <-ready:
+			if start != 0 {
+				t.Fatalf("try %d: the collection starts at %d, want 0", i, start)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("try %d: the collection told of no start", i)
+		}
+	}
+}
+
+// TestPlayAllPrepareDroppedWhenSettingsChange changes the skip settings
+// while a collection is preparing: the preparation is stale, and tells no
+// start, and its play changes nothing.
+func TestPlayAllPrepareDroppedWhenSettingsChange(t *testing.T) {
+	h, l := newLabeled(t, Saved{}, nil)
+	gate := make(chan struct{})
+	l.with(func(l *labeled) { l.gate = gate })
+	ready := make(chan int, 1)
+	h.p.PlayAllPrepare(tracks("a"), false, func(_, start int) { ready <- start })
+	for deadline := time.Now().Add(5 * time.Second); len(l.checks()) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the label was never asked")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	s := h.svc.Settings()
+	s.SkipAI = false
+	h.p.SettingsChanged(s)
+	close(gate)
+	select {
+	case start := <-ready:
+		t.Fatalf("a stale preparation told its start: %d", start)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if st := h.p.State(); len(st.Queue) != 0 {
+		t.Fatalf("a stale preparation changed the queue: %+v", st.Queue)
+	}
+}
+
+// TestPlayAllPlayDropsStartSkippedMeanwhile prepares a collection, then the
+// app's library starts skipping its start without a setting change telling
+// the player: the play checks the rules again and plays nothing.
+func TestPlayAllPlayDropsStartSkippedMeanwhile(t *testing.T) {
+	h := newHarness(t, Saved{})
+	type prep struct{ no, start int }
+	ready := make(chan prep, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prep{no, start} })
+	var r prep
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection told of no start")
+	}
+	h.svc.with(func(f *fakeServices) {
+		s := f.settings
+		s.SkipDisliked = true
+		f.settings = s
+		f.disliked = map[string]bool{"yt:a": true}
+	})
+	h.p.PlayAllPlay(r.no)
+	h.wait("nothing played", func(p *Player) bool { return len(p.s.Queue) == 0 })
+}
+
+// TestPlayAllPrepareKeepsForAnUnrelatedLabel learns the label of a track
+// the prepared collection doesn't hold while it is prepared: that changes
+// nothing of its entries, so the play prepared still plays.
+func TestPlayAllPrepareKeepsForAnUnrelatedLabel(t *testing.T) {
+	h, _ := newLabeled(t, Saved{}, nil)
+	type prep struct{ no, start int }
+	ready := make(chan prep, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prep{no, start} })
+	var r prep
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection told of no start")
+	}
+	h.p.ForgetLabel("yt:z")
+	h.p.PlayAllPlay(r.no)
+	h.wait("a playing", func(p *Player) bool { return current(p.s) == "a" })
+}
+
+// TestPlayAllPrepareKeepsForAnUnrelatedDislike dislikes a track the
+// prepared collection doesn't hold while it is prepared: the preparation
+// still plays.
+func TestPlayAllPrepareKeepsForAnUnrelatedDislike(t *testing.T) {
+	h := newHarness(t, Saved{})
+	type prep struct{ no, start int }
+	ready := make(chan prep, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prep{no, start} })
+	var r prep
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection told of no start")
+	}
+	h.p.Disliked("yt:z", true)
+	h.p.PlayAllPlay(r.no)
+	h.wait("a playing", func(p *Player) bool { return current(p.s) == "a" })
+}
+
+// TestPlayAllPrepareDroppedWhenItsStartIsDisliked dislikes the song the
+// prepared collection would start at: its eligibility changes, so the
+// preparation is dropped and plays nothing.
+func TestPlayAllPrepareDroppedWhenItsStartIsDisliked(t *testing.T) {
+	h := newHarness(t, Saved{})
+	type prep struct{ no, start int }
+	ready := make(chan prep, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prep{no, start} })
+	var r prep
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection told of no start")
+	}
+	h.p.Disliked("yt:a", true)
+	h.p.PlayAllPlay(r.no)
+	h.wait("nothing played", func(p *Player) bool { return len(p.s.Queue) == 0 })
+}

@@ -92,6 +92,11 @@ func (p *Player) choose(i int) {
 func (p *Player) Disliked(id string, disliked bool) { p.do(func() { p.disliked(id, disliked) }) }
 
 func (p *Player) disliked(id string, disliked bool) {
+	// A collection prepared passes over the track's entries anew when the
+	// settings skip those disliked: only that track's eligibility changes.
+	if p.skipDisliked && p.prepHas(id) {
+		p.prep = nil
+	}
 	q := slices.Clone(p.s.Queue)
 	changed := false
 	for i, it := range q {
@@ -327,6 +332,9 @@ func (p *Player) heard(d time.Duration) time.Duration {
 // changed: never those the user chose. The current entry plays on, and is
 // only ever let off.
 func (p *Player) reflag() {
+	// What the queue passes over changed: a prepared collection's flags are
+	// stale, and its play asks again.
+	p.prep = nil
 	q := make([]Item, len(p.s.Queue))
 	for i, it := range p.s.Queue {
 		switch {

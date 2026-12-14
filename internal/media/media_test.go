@@ -78,11 +78,12 @@ func TestSourceCapabilities(t *testing.T) {
 	}
 }
 
-// TestQQMusicSource keeps QQ Music a standalone streaming source: search
-// and native playback, without quality selection, playlists or an account.
+// TestQQMusicSource keeps QQ Music a standalone streaming source: search,
+// native playback and lyrics, without quality selection, playlists or an
+// account.
 func TestQQMusicSource(t *testing.T) {
 	info := SourceQQMusic.Info()
-	if info.Prefix != "qq" || info.Setting != QQMusicSetting || info.Playback != NativeStream || !info.Search {
+	if info.Prefix != "qq" || info.Setting != QQMusicSetting || info.Playback != NativeStream || !info.Search || !info.NativeLyrics {
 		t.Errorf("QQ Music capabilities = %+v", info)
 	}
 	if info.SelectQuality || info.Playlists || info.Suggestions || info.Radio {

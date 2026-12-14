@@ -11,6 +11,7 @@ package player
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -460,9 +461,27 @@ type Player struct {
 	snapHome float64
 
 	// writing orders the writes of the queue: written is the version of
-	// the state the last of them kept.
+	// the state the last of them kept. writes counts the writes still
+	// running, which Close waits for, so that none lands after it.
 	writing sync.Mutex
 	written uint64
+	writes  sync.WaitGroup
+
+	// snapQueueSrc and snapOrderSrc name the slices, and snapPlayedGen the
+	// marks, the published copies were made from: publish copies each only
+	// when it was replaced since, so that the ticks of progress, which
+	// change none of them, copy nothing.
+	snapQueueSrc  []Item
+	snapOrderSrc  []Item
+	snapPlayedGen uint64
+	// playedGen counts the replacements of played, as markPlayed and the
+	// loading of a queue make one.
+	playedGen uint64
+
+	// prep is the collection play prepared (PlayAllPrepare), until it plays
+	// or another play makes it stale; prepSeq numbers the preparations.
+	prep    *playAllPrepared
+	prepSeq int
 
 	// What follows belongs to the player's goroutine.
 	s       State
@@ -630,17 +649,23 @@ func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 		// What comes before the current entry played, unless the queue
 		// says otherwise.
 		unplayed := marks(saved.Unplayed, len(p.s.Queue))
-		p.played = map[string]bool{}
+		played := map[string]bool{}
 		for i, it := range p.s.Queue[:p.s.Index+1] {
 			if !unplayed[i] {
-				p.played[it.UID] = true
+				played[it.UID] = true
 			}
 		}
+		p.setPlayed(played)
 		if p.s.Shuffle && len(saved.Order) > 0 {
 			p.unshuffled = ordered(p.s.Queue, saved.Order)
 		}
 	}
-	p.snap = p.s
+	p.snap = p.snapshot()
+	p.snapQueueSrc = p.s.Queue
+	p.snapOrder = slices.Clone(p.unshuffled)
+	p.snapOrderSrc = p.unshuffled
+	p.snapPlayed = maps.Clone(p.played)
+	p.snapPlayedGen = p.playedGen
 	go p.run()
 	p.do(p.apply)
 	return p
@@ -679,6 +704,7 @@ func (p *Player) Close() {
 	p.cancel()
 	p.poke()
 	<-p.done
+	p.writes.Wait()
 }
 
 // State returns what the player does.
@@ -762,10 +788,44 @@ func (p *Player) run() {
 			p.publish()
 			if p.saveDue {
 				p.saveDue = false
-				go p.writeQueue()
+				p.writes.Add(1)
+				go func() {
+					defer p.writes.Done()
+					p.writeQueue()
+				}()
 			}
 		}
 	}
+}
+
+// snapshot is the state as it stands, for readers of it, as a state of its
+// own: its queue is copied, so that neither the player's goroutine changing
+// it later, nor the write of the queue that reads it beside it, races with
+// the other. Its unshuffled and played are copied with it, in publish.
+func (p *Player) snapshot() State {
+	st := p.s
+	st.Queue = slices.Clone(p.s.Queue)
+	return st
+}
+
+// sameHead reports whether a and b name one slice: its length, its room and
+// the array its first entry is in match. Every change a play makes replaces
+// a slice rather than changing it in place, so a slice that heads another
+// array was replaced since, and a copy must be made; one that heads the same
+// array still holds what the copy does. An empty slice is never the same:
+// nil and none are told apart that way, and copying either makes nothing.
+func sameHead[T any](a, b []T) bool {
+	if len(a) != len(b) || cap(a) != cap(b) || len(a) == 0 {
+		return false
+	}
+	return &a[0] == &b[0]
+}
+
+// setPlayed replaces the marks the user played, and counts it, so that the
+// published copies are made anew.
+func (p *Player) setPlayed(played map[string]bool) {
+	p.played = played
+	p.playedGen++
 }
 
 // publish shows readers the state, and tells subscribers what changed.
@@ -773,8 +833,28 @@ func (p *Player) publish() {
 	events, notices := p.events, p.notices
 	p.events, p.notices = nil, nil
 	p.mu.Lock()
+	// The state is its own: the queue, the order before a shuffle and the
+	// marks are copied only when replaced since the last publish, as the
+	// ticks of progress replace none of them.
+	queue := p.snap.Queue
+	if !sameHead(p.snapQueueSrc, p.s.Queue) {
+		p.snapQueueSrc = p.s.Queue
+		queue = slices.Clone(p.s.Queue)
+	}
+	order := p.snapOrder
+	if !sameHead(p.snapOrderSrc, p.unshuffled) {
+		p.snapOrderSrc = p.unshuffled
+		order = slices.Clone(p.unshuffled)
+	}
+	played := p.snapPlayed
+	if p.snapPlayedGen != p.playedGen {
+		p.snapPlayedGen = p.playedGen
+		played = maps.Clone(p.played)
+	}
 	p.snap = p.s
-	p.snapOrder, p.snapPlayed = p.unshuffled, p.played
+	p.snap.Queue = queue
+	p.snapOrder = order
+	p.snapPlayed = played
 	p.snapHome = p.home.volume
 	p.version++
 	subs, noticed := p.subs, p.noticed

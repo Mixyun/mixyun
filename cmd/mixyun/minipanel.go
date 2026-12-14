@@ -378,7 +378,7 @@ func (s *shell) miniQueueEntry(c *ui.Context, i int, it player.Item, current boo
 		if current {
 			s.p.Toggle()
 		} else {
-			s.p.PlayAt(i)
+			s.playAt(i)
 		}
 	}
 	row.Children(func() {

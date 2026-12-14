@@ -528,14 +528,30 @@ func (c *Catalog) videoLength(ctx context.Context, video media.Track) time.Durat
 // onlineLyrics returns the lyrics of a track from the sources of lyrics
 // that are on, in the user's order (askLyrics), as Lyrics asks them.
 func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
-	set := c.a.settings.Get().Lyrics
+	s := c.a.settings.Get()
+	set := s.Lyrics
 	kept := track.ID + " " + lyricsSetup(set)
+	// Whether QQ Music is on is part of the key of the lyrics of its own
+	// tracks: switched off, they read what the other sources have.
+	if _, ok := lyricssources.QQMusicMID(track); ok {
+		kept += fmt.Sprintf(" qq=%t", s.SourceOn(media.QQMusicSetting))
+	}
 	if l, ok := c.a.lyricsMemo.get(kept); ok {
 		return l, nil
 	}
 	// A file of no artist, as a voice memo, is looked for nowhere.
 	if localfiles.NoArtist(track) {
 		return lyrics.Lyrics{}, lyricsError{"No lyrics found for this track.", lyrics.ErrNotFound}
+	}
+	// QQ Music's own lyrics come first for its recordings: they are of
+	// that recording, not of a match elsewhere.
+	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, s.Customize, c.qqMusicLyrics)
+	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
+		log.Printf("mixmusic: the lyrics of %s, on QQ Music: %v", track.ID, err)
+	}
+	if ok {
+		c.a.lyricsMemo.put(kept, l)
+		return l, nil
 	}
 	// NetEase Cloud Music's own come first, of its songs and of the
 	// tracks matched to one.
@@ -546,7 +562,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	q := lyricsQuery(track)
 	q.VideoID = c.videoID(track)
 	seen := c.a.lyricsTiming.version.Load()
-	l, err := c.askLyrics(ctx, track, q, set)
+	l, err = c.askLyrics(ctx, track, q, set)
 	if err != nil {
 		// A track LRCLIB was too busy to look everywhere for, or that a
 		// source out of reach may have, reads the same, but the lyrics
@@ -565,6 +581,61 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		c.a.lyricsMemo.put(kept, l)
 	}
 	return l, nil
+}
+
+// qqMusic returns the client of QQ Music, made at its first use for the
+// apps that tests build by hand.
+func (c *Catalog) qqMusic() *qqmusic.Client {
+	c.a.qqOnce.Do(func() {
+		if c.a.qq == nil {
+			c.a.qq = qqmusic.New()
+		}
+	})
+	return c.a.qq
+}
+
+// qqMusicLyrics returns QQ Music's answer for the lyrics of the recording a
+// MID names, asking it once: a song's lyrics and their translation, when it
+// has one, come in one answer, which the lyrics and their translation both
+// read. Failures aren't kept, and one MID's answer is never another's.
+func (c *Catalog) qqMusicLyrics(ctx context.Context, mid string) (qqmusic.SongLyrics, error) {
+	if m := c.a.qqLyricsMemo; m != nil {
+		if found, ok := m.get(mid); ok {
+			return found, nil
+		}
+	}
+	found, err := c.qqMusic().Lyrics(ctx, mid)
+	if err != nil {
+		return qqmusic.SongLyrics{}, err
+	}
+	if m := c.a.qqLyricsMemo; m != nil {
+		m.put(mid, found)
+	}
+	return found, nil
+}
+
+// qqMusicTranslation returns QQ Music's own translation of its lyrics l of a
+// track, line by line for the lines it translates, when QQ Music wrote it in
+// the language to. None for lyrics of elsewhere, another language, or a song
+// it has no translation of. QQ Music's romanization comes encrypted, so the
+// lines stay without one.
+func (c *Catalog) qqMusicTranslation(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
+	if l.Source != lyricssources.QQMusicSource {
+		return lyrics.Translation{}, false
+	}
+	if c.a.settings == nil || !c.a.settings.Get().Customize.SourceOn(media.QQMusicSetting) {
+		return lyrics.Translation{}, false
+	}
+	mid, ok := lyricssources.QQMusicMID(track)
+	if !ok {
+		return lyrics.Translation{}, false
+	}
+	found, err := c.qqMusicLyrics(ctx, mid)
+	if err != nil {
+		log.Printf("mixmusic: the translation of the lyrics of %s, on QQ Music: %v", track.ID, err)
+		return lyrics.Translation{}, false
+	}
+	return lyricssources.AlignQQMusicTranslation(found, l, to)
 }
 
 // lrclibLyrics returns LRCLIB's lyrics of a track. Unison looks a music

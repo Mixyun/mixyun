@@ -57,7 +57,7 @@ func (s *shell) copyItems(m *ui.Menu, t media.Track) {
 		m.Submenu(locales.CopiesPlayThis(), func(m *ui.Menu) {
 			for i, cp := range song.Copies {
 				if m.Item(labels[i]).Chosen() {
-					s.p.PlayTracks([]media.Track{cp.Track}, 0)
+					s.playTracks([]media.Track{cp.Track}, 0)
 				}
 			}
 		})
@@ -237,7 +237,7 @@ func (s *shell) copyRow(c *ui.Context, i int, cp localfiles.Copy, unlink bool) {
 			ui.Text(c, cp.Path).FontSize(k.captionSize()).TextColor(k.muted).Selectable()
 		})
 		if s.button(c, "copy-play-"+count(i), locales.CopiesPlayButton(), false).Label(locales.CopiesPlayThis()).Clicked() {
-			s.p.PlayTracks([]media.Track{cp.Track}, 0)
+			s.playTracks([]media.Track{cp.Track}, 0)
 		}
 		if unlink && s.button(c, "copy-unlink-"+count(i), locales.CopiesUnlinkButton(), false).Disabled(v.busy).
 			Label(locales.CopiesUnlinkThis()).Clicked() && !v.busy {

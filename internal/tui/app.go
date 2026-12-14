@@ -206,6 +206,16 @@ func (a *App) Run(ctx context.Context) error {
 	})
 	defer unsub()
 
+	// A backend that can show the player's notices, as a refused QQ Music
+	// play, tells them as toasts.
+	if nb, ok := a.backend.(interface {
+		Notices(func(player.Notice)) (cancel func())
+	}); ok {
+		defer nb.Notices(func(n player.Notice) {
+			a.postAsync(func(a *App) { a.toast = n.Message })
+		})()
+	}
+
 	evCh := make(chan tcell.Event, 32)
 	stopPoll := make(chan struct{})
 	go func() {

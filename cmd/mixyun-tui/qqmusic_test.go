@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -161,5 +163,32 @@ func TestQQMusicRefused(t *testing.T) {
 	res := qqJSON(t, 0, "search", "晴天", "--source", "qqmusic", "--limit", "1")
 	if res.Mode != "suggestions" || len(res.Songs) != 1 {
 		t.Fatal(res)
+	}
+}
+
+// TestQQMusicSearchOff asks QQ Music nothing once the user turned the
+// source off: the search says so, and plays nothing.
+func TestQQMusicSearchOff(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "data", "settings.json"), []byte(`{"sourcesOff":["qqmusic"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asked := false
+	previous := qqSearchSongs
+	qqSearchSongs = func(_ context.Context, _ string, _ int) ([]qqmusic.Song, error) {
+		asked = true
+		return []qqmusic.Song{{MID: "0039MnYb0qxYhV", Title: "晴天"}}, nil
+	}
+	t.Cleanup(func() { qqSearchSongs = previous })
+	res := qqJSON(t, 1, "search", "晴天", "--source", "qqmusic")
+	if asked {
+		t.Error("QQ Music was asked with the source off")
+	}
+	if res.Mode != "search" || res.Playable || !strings.Contains(res.Error, "source disabled") || len(res.Songs) != 0 {
+		t.Fatalf("unexpected response: %+v", res)
 	}
 }

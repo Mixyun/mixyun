@@ -108,6 +108,11 @@ type StandaloneBackend struct {
 	stopControl func()
 	reportMu    sync.Mutex
 	onReport    func(player.Now)
+
+	// qqMu orders the QQ Music access questions a play asks: a choice
+	// made meanwhile makes a question of an older one stale (qqplay.go).
+	qqMu    sync.Mutex
+	qqAsked int
 }
 
 // NewStandalone opens only the minimal local state files (settings, library,
@@ -199,8 +204,8 @@ func (b *StandaloneBackend) Subscribe(fn func()) (cancel func()) {
 func (b *StandaloneBackend) Toggle()                            { b.player.ToggleOnce() }
 func (b *StandaloneBackend) Play()                              { b.player.Play() }
 func (b *StandaloneBackend) Pause()                             { b.player.Pause() }
-func (b *StandaloneBackend) Next()                              { b.player.Next() }
-func (b *StandaloneBackend) Previous()                          { b.player.Previous() }
+func (b *StandaloneBackend) Next()                              { b.chosen(); b.player.Next() }
+func (b *StandaloneBackend) Previous()                          { b.chosen(); b.player.Previous() }
 func (b *StandaloneBackend) Seek(pos time.Duration)             { b.player.Seek(pos) }
 func (b *StandaloneBackend) SetVolume(v float64)                { b.player.SetVolume(v) }
 func (b *StandaloneBackend) ChangeVolume(delta float64)         { b.player.ChangeVolume(delta) }
@@ -208,12 +213,16 @@ func (b *StandaloneBackend) ToggleMute()                        { b.player.Toggl
 func (b *StandaloneBackend) SetShuffle(on bool)                 { b.player.SetShuffle(on) }
 func (b *StandaloneBackend) ToggleShuffle()                     { b.player.ToggleShuffle() }
 func (b *StandaloneBackend) CycleRepeat()                       { b.player.CycleRepeat() }
-func (b *StandaloneBackend) PlayEntry(uid string)               { b.player.PlayEntry(uid) }
 func (b *StandaloneBackend) MoveEntry(uid, toUID string)        { b.player.MoveEntry(uid, toUID) }
 func (b *StandaloneBackend) RemoveEntry(uid string)             { b.player.RemoveEntry(uid) }
 func (b *StandaloneBackend) ClearUpcoming()                     { b.player.ClearUpcoming() }
-func (b *StandaloneBackend) PlayTracks(ts []media.Track, i int) { b.player.PlayTracks(ts, i) }
+func (b *StandaloneBackend) PlayTracks(ts []media.Track, i int) { b.playTracks(ts, i) }
 func (b *StandaloneBackend) Enqueue(t media.Track)              { b.player.Enqueue([]media.Track{t}) }
+
+// Notices has fn told of the player's notices, as a refused QQ Music play.
+func (b *StandaloneBackend) Notices(fn func(player.Notice)) (cancel func()) {
+	return b.player.Notices(fn)
+}
 
 func (b *StandaloneBackend) IsLiked(id string) bool { return b.library.IsLiked(id) }
 
@@ -505,6 +514,25 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 		}
 	}
 
+	// QQ Music's own lyrics come first for its recordings: they are of that
+	// recording, not of a match elsewhere. Its translation of them comes
+	// with them, line by line.
+	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, track, set.Customize, qqGetLyrics)
+	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
+		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", track.ID, err)
+	}
+	if ok {
+		var tr *lyrics.Translation
+		to := set.Translation.LyricsTranslateTo
+		if to == "" {
+			to = "zh"
+		}
+		if t, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
+			tr = &t
+		}
+		return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
+	}
+
 	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase.
 	b.initStream()
 	if neTrack, ok := b.matcher.Matched(track); ok && neTrack.Source == media.SourceNetEase {
@@ -564,7 +592,7 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 		},
 	}
 
-	l, err := lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
+	l, err = lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
 	if err != nil {
 		if hasLocal {
 			return buildLyricsBundle(ctx, localLyr, set, b.getUnison(), nil), nil

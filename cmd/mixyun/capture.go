@@ -149,7 +149,7 @@ func (s *shell) captureFromEnv() {
 					log.Printf("mixmusic: capture: searching %q: %v", arg, err)
 					continue
 				}
-				s.p.PlayTracks(res.NetEase.Tracks, 0)
+				s.playTracks(res.NetEase.Tracks, 0)
 			case "local":
 				if !mayPlay("the music on this computer") {
 					continue
@@ -163,7 +163,7 @@ func (s *shell) captureFromEnv() {
 					continue
 				}
 				log.Printf("mixmusic: capture: playing %d tracks on this computer, from %s", len(tracks), tracks[0].Title)
-				s.p.PlayTracks(tracks, 0)
+				s.playTracks(tracks, 0)
 			case "resume":
 				if mayPlay("the queue") {
 					s.p.Play()

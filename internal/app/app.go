@@ -34,6 +34,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/nowplaying"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -161,7 +162,15 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
-	bili         biliAccount
+	// qq asks QQ Music for its own lyrics of its recordings.
+	qq     *qqmusic.Client
+	qqOnce sync.Once
+	// qqLyricsMemo keeps QQ Music's answers by MID: the lyrics of a song,
+	// with their translation, come in one answer, which its translation
+	// reads too.
+	qqLyricsMemo *memo[qqmusic.SongLyrics]
+
+	bili biliAccount
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -384,6 +393,7 @@ func New(opts Options) (*App, error) {
 
 	a.youtube = youtube.New()
 	a.netease = netease.New()
+	a.qq = qqmusic.New()
 	a.bili.init(opts.DataDir)
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
@@ -447,6 +457,7 @@ func New(opts Options) (*App, error) {
 	a.llm.key = jsonSecret[string]{newSecretStore(opts.DataDir, llmSecret, "lyrics-llm-key.json", "lyrics-llm-key.dpapi")}
 	a.romaji = newRomaji(opts, userAgent)
 	a.lyricsMemo = newMemo[lyrics.Lyrics](200)
+	a.qqLyricsMemo = newMemo[qqmusic.SongLyrics](100)
 	a.related = newMemo[[]media.Shelf](100)
 	a.episodeDetails = newMemo[media.EpisodeDetails](100)
 	a.artStore = artwork.NewStore(filepath.Join(opts.CacheDir, "artwork"), artworkLimit)

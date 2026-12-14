@@ -22,6 +22,10 @@ const qqSourceName = "qqmusic"
 var qqSearchSongs = qqmusic.New().Search
 var qqSuggestSongs = qqmusic.New().Suggest
 
+// qqGetLyrics asks QQ Music for the lyrics of a song, by its MID; tests
+// change it.
+var qqGetLyrics = qqmusic.New().Lyrics
+
 type qqSearchResponse struct {
 	Tracks   []control.Track `json:"tracks"`
 	Mode     string          `json:"mode"`

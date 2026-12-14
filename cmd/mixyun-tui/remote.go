@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/romanize"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -223,13 +225,37 @@ func (r *RemoteBackend) ArtistTracks(context.Context, string) ([]media.Track, er
 func (r *RemoteBackend) SearchFuncs(media.Source) catalog.SearchFuncs { return catalog.SearchFuncs{} }
 func (r *RemoteBackend) RecordSearch(string)                          {}
 
-func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
+func (r *RemoteBackend) initLyrics() {
 	r.lyricsOnce.Do(func() {
 		ua := tuiUserAgent()
 		r.lrclib = lyrics.New(ua)
 		r.unison = lyrics.NewUnison(ua)
 		r.betterLyrics = lyrics.NewBetterLyrics(ua)
 	})
+}
+
+func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
+	r.initLyrics()
+
+	// QQ Music's own lyrics come first for its recordings, as they do in this
+	// machine's own TUI: they are of that recording, not of a match
+	// elsewhere. Its translation of them comes with them, line by line.
+	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, r.set.Customize, qqGetLyrics)
+	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
+		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", t.ID, err)
+	}
+	if ok {
+		var tr *lyrics.Translation
+		to := r.set.Translation.LyricsTranslateTo
+		if to == "" {
+			to = "zh"
+		}
+		if aligned, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
+			tr = &aligned
+		}
+		return buildLyricsBundle(ctx, l, r.set, r.unison, tr), nil
+	}
+
 	q := lyricssources.Query(t)
 	lookups := map[string]lyricssources.Lookup{
 		settings.LyricsBetterLyrics: func(ctx context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
@@ -245,7 +271,7 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 			return r.lrclib.Get(ctx, q)
 		},
 	}
-	l, err := lyricssources.Ask(ctx, t, q, r.set.Lyrics, lookups)
+	l, err = lyricssources.Ask(ctx, t, q, r.set.Lyrics, lookups)
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}
