@@ -78,7 +78,13 @@ func (s *shell) bilibiliLibrary(c *ui.Context) {
 		ui.Text(c, locales.AccountSettingsBilibiliEmpty())
 	default:
 		s.shelf(c, key, locales.AccountSettingsBilibiliFolders(), func() {
-			s.nearShelfTiles(c, key, len(folders.value), func(i int) { s.playlistTile(c, key+count(i), folders.value[i]) })
+			s.nearShelfTiles(c, key, len(folders.value), func(i int) {
+				folder := folders.value[i]
+				if len(folder.Artwork) == 0 && folder.TrackCount > 0 {
+					folder.Artwork = s.playlistStart(folder.ID).value.Artwork
+				}
+				s.playlistTile(c, key+count(i), folder)
+			})
 		})
 	}
 }

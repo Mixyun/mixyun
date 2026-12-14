@@ -287,9 +287,15 @@ func (s *shell) albumPage(c *ui.Context, page string) {
 	})
 }
 
+func (s *shell) playlistStart(id string) *loaded[media.Playlist] {
+	return fetch(s, "playlist:"+id, func(ctx context.Context) (media.Playlist, error) {
+		return s.svc.Catalog.PlaylistStart(ctx, id)
+	})
+}
+
 func (s *shell) playlistPage(c *ui.Context, id string) {
 	key := "playlist:" + id
-	res := fetch(s, key, func(ctx context.Context) (media.Playlist, error) { return s.svc.Catalog.PlaylistStart(ctx, id) })
+	res := s.playlistStart(id)
 	switch {
 	case !res.done:
 		s.pageLoading(c, locales.CollectionKindPlaylist())

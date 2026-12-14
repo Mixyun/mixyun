@@ -156,15 +156,29 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 		return nil, ErrSignedOut
 	}
 	s.Name = me.Name
-	var result struct{ List []folder }
-	_, err = request(ctx, api+"v3/fav/folder/created/list-all", url.Values{"up_mid": {strconv.FormatInt(s.MID, 10)}, "type": {"2"}}, s.Cookie, &result)
-	if err != nil {
-		return nil, err
-	}
+	// The compact list-all response omits covers. The paged endpoint
+	// returns the folder artwork, including manually selected covers.
+	params := url.Values{"up_mid": {strconv.FormatInt(s.MID, 10)}, "type": {"2"}, "ps": {"20"}}
 	var playlists []media.Playlist
-	for _, f := range result.List {
-		if f.ID > 0 {
-			playlists = append(playlists, f.playlist(s))
+	seen := make(map[int64]bool)
+	for page := 1; ; page++ {
+		var result struct {
+			List []folder
+			More bool `json:"has_more"`
+		}
+		params.Set("pn", strconv.Itoa(page))
+		if _, err := request(ctx, api+"v3/fav/folder/created/list", params, s.Cookie, &result); err != nil {
+			return nil, err
+		}
+		before := len(playlists)
+		for _, f := range result.List {
+			if f.ID > 0 && !seen[f.ID] {
+				seen[f.ID] = true
+				playlists = append(playlists, f.playlist(s))
+			}
+		}
+		if !result.More || len(playlists) == before {
+			break
 		}
 	}
 	return playlists, nil
@@ -223,6 +237,14 @@ func (s Session) FavoritePage(ctx context.Context, native string, page int) (med
 		}
 		seen[v.BVID] = true
 		p.Tracks = append(p.Tracks, track(v.BVID, v.Title, v.Upper.Name, v.Cover, v.Duration, 0))
+	}
+	if len(p.Artwork) == 0 {
+		for _, t := range p.Tracks {
+			if len(t.Artwork) > 0 {
+				p.Artwork = t.Artwork
+				break
+			}
+		}
 	}
 	if data.More && len(data.Medias) > 0 && page < media.MaxTracks {
 		p.More = strconv.Itoa(page + 1)
