@@ -264,6 +264,60 @@ func (msgs Messages) AccountSettingsApproveLastfm() string {
 	return Catalog.Format(msgs.locale, "accountSettingsApproveLastfm", nil)
 }
 
+// AccountSettingsBilibiliConfirm says "Confirm sign-in in the Bilibili app."
+// in the language the app shows.
+func AccountSettingsBilibiliConfirm() string {
+	return In(i18n.Locale()).AccountSettingsBilibiliConfirm()
+}
+
+// AccountSettingsBilibiliConfirm says "Confirm sign-in in the Bilibili app."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsBilibiliConfirm() string {
+	return Catalog.Format(msgs.locale, "accountSettingsBilibiliConfirm", nil)
+}
+
+// AccountSettingsBilibiliEmpty says "No favorite folders yet."
+// in the language the app shows.
+func AccountSettingsBilibiliEmpty() string { return In(i18n.Locale()).AccountSettingsBilibiliEmpty() }
+
+// AccountSettingsBilibiliEmpty says "No favorite folders yet."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsBilibiliEmpty() string {
+	return Catalog.Format(msgs.locale, "accountSettingsBilibiliEmpty", nil)
+}
+
+// AccountSettingsBilibiliFolders says "Favorite folders"
+// in the language the app shows.
+func AccountSettingsBilibiliFolders() string {
+	return In(i18n.Locale()).AccountSettingsBilibiliFolders()
+}
+
+// AccountSettingsBilibiliFolders says "Favorite folders"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsBilibiliFolders() string {
+	return Catalog.Format(msgs.locale, "accountSettingsBilibiliFolders", nil)
+}
+
+// AccountSettingsBilibiliHint says "Scan with the Bilibili app to read your favorite folders."
+// in the language the app shows.
+func AccountSettingsBilibiliHint() string { return In(i18n.Locale()).AccountSettingsBilibiliHint() }
+
+// AccountSettingsBilibiliHint says "Scan with the Bilibili app to read your favorite folders."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsBilibiliHint() string {
+	return Catalog.Format(msgs.locale, "accountSettingsBilibiliHint", nil)
+}
+
+// AccountSettingsBilibiliTitle says "Sign in to Bilibili"
+// in the language the app shows.
+func AccountSettingsBilibiliTitle() string { return In(i18n.Locale()).AccountSettingsBilibiliTitle() }
+
+// AccountSettingsBilibiliTitle says "Sign in to Bilibili"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsBilibiliTitle() string {
+	return Catalog.Format(msgs.locale, "accountSettingsBilibiliTitle", nil)
+}
+
 // AccountSettingsCharsPlaceholder says "32 letters and digits"
 // in the language the app shows.
 func AccountSettingsCharsPlaceholder() string {

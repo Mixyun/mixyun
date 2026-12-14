@@ -110,6 +110,13 @@ func (s *youtubeStore) Load() (youtubeSession, error) {
 // load reads the cookies' JSON: from youtube-session.bin, or from the plain
 // file, which moves into youtube-session.bin once a store has a key.
 func (s *youtubeStore) load() ([]byte, error) {
+	// A key can outlive its session file. Avoid a keychain prompt when
+	// there is neither an encrypted session nor a legacy file to migrate.
+	if _, err := os.Stat(s.sealed()); os.IsNotExist(err) {
+		if _, err := os.Stat(s.plain()); os.IsNotExist(err) {
+			return nil, err
+		}
+	}
 	key, err := s.key.Load()
 	if err == nil {
 		sealed, err := os.ReadFile(s.sealed())

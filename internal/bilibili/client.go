@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -49,39 +48,8 @@ func ValidID(id string) bool {
 var client = &http.Client{Timeout: 12 * time.Second}
 
 func get(ctx context.Context, path string, values url.Values, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bilibili.com/x/"+path+"?"+values.Encode(), nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
-	if bv := values.Get("bvid"); bv != "" {
-		req.Header.Set("Referer", site+"video/"+bv+"/")
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("Bilibili %s: HTTP %d", path, res.StatusCode)
-	}
-	var envelope struct {
-		Code *int
-		Data json.RawMessage
-	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&envelope); err != nil {
-		return err
-	}
-	if envelope.Code == nil {
-		return errors.New("Bilibili: invalid response")
-	}
-	if *envelope.Code != 0 {
-		return fmt.Errorf("Bilibili: API error %d", *envelope.Code)
-	}
-	if len(envelope.Data) == 0 || string(envelope.Data) == "null" {
-		return ErrUnavailable
-	}
-	return json.Unmarshal(envelope.Data, out)
+	_, err := request(ctx, api+path, values, "", out)
+	return err
 }
 
 func duration(text string) int {
@@ -103,14 +71,19 @@ func track(id, title, author, pic string, seconds int, plays int64) media.Track 
 		Title: title, Artists: []media.Ref{{Name: author}}, DurationMs: seconds * 1000,
 		Plays: plays, URL: site + "video/" + bv + "/",
 	}
+	t.Artwork = artwork(pic)
+	return t
+}
+
+func artwork(pic string) []media.Image {
 	if strings.HasPrefix(pic, "//") {
 		pic = "https:" + pic
 	}
 	if u, err := url.Parse(pic); err == nil && strings.HasSuffix(u.Hostname(), ".hdslb.com") && (u.Scheme == "http" || u.Scheme == "https") {
 		u.Scheme = "https"
-		t.Artwork = []media.Image{{URL: u.String(), Width: 640, Height: 400}}
+		return []media.Image{{URL: u.String(), Width: 640, Height: 400}}
 	}
-	return t
+	return nil
 }
 
 func Search(ctx context.Context, query string) (media.SearchResults, error) {

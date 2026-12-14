@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"net/http"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -59,6 +60,13 @@ func loadCookies(t *testing.T, s *youtubeStore) []*http.Cookie {
 // in the store, or sealed where the store isn't available, and in a plain
 // file only where there's neither.
 func TestYouTubeStore(t *testing.T) {
+	t.Run("empty profile", func(t *testing.T) {
+		k := newKeeper()
+		s := testYouTube(t, k, nil)
+		if _, err := s.Load(); !os.IsNotExist(err) || k.gets != 0 {
+			t.Fatalf("empty profile: %v, %d credential reads", err, k.gets)
+		}
+	})
 	t.Run("store", func(t *testing.T) {
 		k := newKeeper()
 		s := testYouTube(t, k, fakeSealer{})

@@ -161,6 +161,7 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
+	bili         biliAccount
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -379,6 +380,7 @@ func New(opts Options) (*App, error) {
 
 	a.youtube = youtube.New()
 	a.netease = netease.New()
+	a.bili.init(opts.DataDir)
 	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{newSecretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}

@@ -27,6 +27,9 @@ func (s *shell) accountSettings(c *ui.Context) {
 	if s.sourceOn(media.SourceNetEase) {
 		s.neteaseAccount(c, st.NetEase)
 	}
+	if s.sourceOn(media.SourceBilibili) {
+		s.bilibiliAccount(c, st.Bilibili)
+	}
 	if s.sourceOn(media.SourceSpotify) {
 		s.spotifyAccount(c, st.Spotify)
 	}
