@@ -79,13 +79,6 @@ func (p *Player) PlayTracksWhen(uid string, tracks []media.Track, start int) {
 	p.whenCurrent(uid, func() { p.playTracks(tracks, start) })
 }
 
-// PlayAllWhen plays tracks as PlayAll does, when the queue's current entry
-// is still uid.
-func (p *Player) PlayAllWhen(uid string, tracks []media.Track, shuffled bool) {
-	tracks = slices.Clone(tracks)
-	p.whenCurrent(uid, func() { p.playAll(tracks, shuffled) })
-}
-
 // PlayWithRadioWhen plays t with its radio, as PlayWithRadio does, when the
 // queue's current entry is still uid.
 func (p *Player) PlayWithRadioWhen(uid string, t media.Track) {
@@ -102,26 +95,99 @@ func (p *Player) PlayAll(tracks []media.Track, shuffled bool) {
 	p.do(func() { p.playAll(tracks, shuffled) })
 }
 
+// PlayAllStart returns the index in tracks that PlayAll starts with: the
+// first entry the queue doesn't pass over, or, shuffled, one of those at
+// random. ok is false when PlayAll would pass over all of them, which it
+// tells of instead. A caller that checks the song it starts with, as a
+// play of QQ Music asks which recordings anonymous listeners may play,
+// selects it once here and plays it there with PlayAllFrom or PlayAllWhen,
+// so that the entry checked is the one that plays.
+func (p *Player) PlayAllStart(tracks []media.Track, shuffled bool) (start int, ok bool) {
+	if len(tracks) == 0 {
+		return 0, false
+	}
+	result := make(chan int, 1)
+	p.do(func() {
+		_, first, open := p.playAllStart(tracks, shuffled)
+		if !open {
+			result <- -1
+			return
+		}
+		result <- first
+	})
+	select {
+	case i := <-result:
+		return i, i >= 0
+	case <-p.done:
+		return 0, false
+	}
+}
+
+// PlayAllFrom plays tracks as PlayAll does, from the entry at start which
+// PlayAllStart named, shuffle on when shuffled: the entry checked is the
+// one that plays. It does nothing when that entry is one the queue passes
+// over by now.
+func (p *Player) PlayAllFrom(tracks []media.Track, start int, shuffled bool) {
+	tracks = slices.Clone(tracks)
+	p.do(func() { p.playAllFrom(tracks, start, shuffled) })
+}
+
+// PlayAllWhen plays tracks as PlayAllFrom does, when the queue's current
+// entry is still uid.
+func (p *Player) PlayAllWhen(uid string, tracks []media.Track, start int, shuffled bool) {
+	tracks = slices.Clone(tracks)
+	p.whenCurrent(uid, func() { p.playAllFrom(tracks, start, shuffled) })
+}
+
+// playAllFrom plays PlayAll's queue from the entry at start on the player's
+// goroutine.
+func (p *Player) playAllFrom(tracks []media.Track, start int, shuffled bool) {
+	if len(tracks) == 0 {
+		return
+	}
+	items := p.items(tracks)
+	if start < 0 || start >= len(items) || items[start].Skip != "" {
+		return
+	}
+	if shuffled {
+		p.s.Shuffle = true
+	}
+	p.playItems(items, start, true)
+}
+
+// playAllStart is what PlayAll starts with on the player's goroutine: the
+// entries made of tracks, the index it starts at, and whether any isn't
+// passed over.
+func (p *Player) playAllStart(tracks []media.Track, shuffled bool) (items []Item, first int, open bool) {
+	items = p.items(tracks)
+	var eligible []int
+	for i, it := range items {
+		if it.Skip == "" {
+			eligible = append(eligible, i)
+		}
+	}
+	if len(eligible) == 0 {
+		return items, -1, false
+	}
+	first = eligible[0]
+	if shuffled {
+		first = eligible[rand.IntN(len(eligible))]
+	}
+	return items, first, true
+}
+
 // playAll is PlayAll on the player's goroutine. It returns the entries it
 // queued, none when it changed nothing.
 func (p *Player) playAll(tracks []media.Track, shuffled bool) []Item {
 	if len(tracks) == 0 {
 		return nil
 	}
-	items := p.items(tracks)
-	var open []int
-	for i, it := range items {
-		if it.Skip == "" {
-			open = append(open, i)
-		}
-	}
-	if len(open) == 0 {
+	items, first, open := p.playAllStart(tracks, shuffled)
+	if !open {
 		p.notify(Notice{Message: allPassedOver(items), Settings: true})
 		return nil
 	}
-	first := open[0]
 	if shuffled {
-		first = open[rand.IntN(len(open))]
 		p.s.Shuffle = true
 	}
 	p.playItems(items, first, true)
@@ -291,7 +357,7 @@ func (p *Player) playTracks(tracks []media.Track, start int) bool {
 // checked.
 func (p *Player) playItems(items []Item, first int, list bool) {
 	p.unshuffled = nil
-	p.played = nil
+	p.setPlayed(nil)
 	if p.s.Shuffle {
 		p.unshuffled = items
 		items = p.shuffledFrom(items, first)
@@ -396,7 +462,7 @@ func (p *Player) markPlayed(uid string) {
 		played = map[string]bool{}
 	}
 	played[uid] = true
-	p.played = played
+	p.setPlayed(played)
 }
 
 // radioSeed is the entry the radio at the end of the queue starts from:

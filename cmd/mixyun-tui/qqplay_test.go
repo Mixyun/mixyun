@@ -14,6 +14,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // newStandaloneTB opens a terminal player on a data directory of its own,
@@ -155,5 +156,96 @@ func TestTerminalQQMusicLateAnswerIsStale(t *testing.T) {
 	}
 	if st := b.player.State(); len(st.Queue) != 0 {
 		t.Fatalf("a stale answer replaced the queue: %+v", st.Queue)
+	}
+}
+
+// TestTerminalQQMusicPlayEntryKeepsQueue presses Enter on an entry of a QQ
+// Music recording anonymous listeners may not play in the queue: the entry
+// stays queued, nothing becomes current, and the notice says why.
+func TestTerminalQQMusicPlayEntryKeepsQueue(t *testing.T) {
+	b := newStandaloneTB(t)
+	swapQQPlay(t, func(context.Context, string) (media.Track, error) {
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "Keep"}
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	b.Enqueue(keep)
+	b.Enqueue(qq)
+	if err := b.player.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	uid := ""
+	for _, it := range b.player.State().Queue {
+		if it.Track.ID == qq.ID {
+			uid = it.UID
+		}
+	}
+	if uid == "" {
+		t.Fatal("the QQ Music entry is not in the queue")
+	}
+	notified := make(chan player.Notice, 1)
+	defer b.Notices(func(n player.Notice) {
+		select {
+		case notified <- n:
+		default:
+		}
+	})()
+	b.PlayEntry(uid)
+	select {
+	case n := <-notified:
+		if !n.Error || !strings.Contains(n.Message, "restricted") {
+			t.Fatalf("the notice is %+v", n)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the terminal player said nothing of a refused entry")
+	}
+	if err := b.player.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	st := b.player.State()
+	if len(st.Queue) != 2 || st.Index != -1 {
+		t.Fatalf("a refused entry changed the queue: index %d, %+v", st.Index, st.Queue)
+	}
+}
+
+// TestTerminalQQMusicOffWhileCheckingDropsAnswer turns QQ Music off while
+// its check of a play is out: the playable answer plays nothing of a source
+// turned off, and the queue stays as it was.
+func TestTerminalQQMusicOffWhileCheckingDropsAnswer(t *testing.T) {
+	b := newStandaloneTB(t)
+	release := make(chan struct{})
+	swapQQPlay(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	notified := make(chan player.Notice, 1)
+	defer b.Notices(func(n player.Notice) {
+		select {
+		case notified <- n:
+		default:
+		}
+	})()
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	b.PlayTracks([]media.Track{qq}, 0)
+	if err := b.settingsFile.Update(func(s *settings.Settings) error {
+		s.Customize.SourcesOff = append(s.Customize.SourcesOff, media.QQMusicSetting)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	select {
+	case n := <-notified:
+		if !strings.Contains(n.Message, "source disabled") {
+			t.Fatalf("the notice is %+v", n)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the terminal player said nothing of a source turned off")
+	}
+	if err := b.player.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if st := b.player.State(); len(st.Queue) != 0 {
+		t.Fatalf("a source turned off meanwhile replaced the queue: %+v", st.Queue)
 	}
 }

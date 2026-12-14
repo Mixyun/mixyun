@@ -43,20 +43,28 @@ func (s *shell) playTracks(tracks []media.Track, i int) {
 }
 
 // playAll plays a collection, as the player's PlayAll does, asking QQ Music
-// of the song it starts with first, when it is one of its recordings:
-// unshuffled, that is the list's first; a shuffled list starts at random,
-// which the player alone knows.
+// of the song it starts with first, when it is one of its recordings. The
+// player selects that song once, by its own rules of what the queue passes
+// over and of shuffle, and the play commits the same selection.
 func (s *shell) playAll(tracks []media.Track, shuffled bool) {
-	i := 0
-	if shuffled {
-		i = -1
+	s.chosen()
+	if len(tracks) == 0 {
+		s.p.PlayAll(tracks, shuffled)
+		return
 	}
-	s.playChosen(tracks, i, func(uid string, checked bool) {
+	start, ok := s.p.PlayAllStart(tracks, shuffled)
+	if !ok {
+		// Every song is passed over: the player tells why, and QQ Music is
+		// asked nothing.
+		s.p.PlayAll(tracks, shuffled)
+		return
+	}
+	s.playChosen(tracks, start, func(uid string, checked bool) {
 		if checked {
-			s.p.PlayAllWhen(uid, tracks, shuffled)
+			s.p.PlayAllWhen(uid, tracks, start, shuffled)
 			return
 		}
-		s.p.PlayAll(tracks, shuffled)
+		s.p.PlayAllFrom(tracks, start, shuffled)
 	})
 }
 
@@ -142,6 +150,12 @@ func (s *shell) playChosen(tracks []media.Track, i int, play func(uid string, ch
 		_, err := lookup(ctx, mid)
 		s.update(func() {
 			if asked != s.qqPlayAsked {
+				return
+			}
+			// The source may have been turned off while QQ Music was asked:
+			// its answer doesn't play a source the user disabled.
+			if !s.set.MediaOn(media.SourceQQMusic) {
+				s.notes = append(s.notes, noticeOf(errQQMusicOff))
 				return
 			}
 			if err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -21,12 +22,31 @@ const qqPlayTimeout = 12 * time.Second
 // user turned the source off.
 var errQQMusicOff = errors.New("source disabled")
 
+// nextChoice counts a choice of the user and returns its number: a question
+// still asked of QQ Music of an older choice is then stale.
+func (b *StandaloneBackend) nextChoice() int {
+	b.qqMu.Lock()
+	defer b.qqMu.Unlock()
+	b.qqAsked++
+	return b.qqAsked
+}
+
 // chosen notes that the user chose a track or moved to another: a question
 // still asked of QQ Music of an older choice is then stale.
-func (b *StandaloneBackend) chosen() {
-	b.qqMu.Lock()
-	b.qqAsked++
-	b.qqMu.Unlock()
+func (b *StandaloneBackend) chosen() { b.nextChoice() }
+
+// currentUID is the UID of the queue's entry that plays, "" for none.
+func currentUID(st player.State) string {
+	if cur, ok := st.Current(); ok {
+		return cur.UID
+	}
+	return ""
+}
+
+// refuse tells the user why a play of QQ Music's didn't happen, as the
+// player tells of its own notices.
+func (b *StandaloneBackend) refuse(err error) {
+	b.player.Tell(player.Notice{Message: err.Error(), Error: true})
 }
 
 // playTracks plays tracks from i, as the player's PlayTracks does, but for
@@ -34,10 +54,7 @@ func (b *StandaloneBackend) chosen() {
 // may not play is told of, and leaves the queue as it was, rather than
 // replacing it with one that stops at its first entry, as the desktop does.
 func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
-	b.qqMu.Lock()
-	b.qqAsked++
-	asked := b.qqAsked
-	b.qqMu.Unlock()
+	asked := b.nextChoice()
 	play := func() { b.player.PlayTracks(ts, i) }
 	if i < 0 || i >= len(ts) {
 		play()
@@ -49,9 +66,10 @@ func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
 		return
 	}
 	if !b.Settings().MediaOn(media.SourceQQMusic) {
-		b.player.Tell(player.Notice{Message: errQQMusicOff.Error(), Error: true})
+		b.refuse(errQQMusicOff)
 		return
 	}
+	cur := currentUID(b.player.State())
 	lookup := qqPlayLookup
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), qqPlayTimeout)
@@ -62,11 +80,61 @@ func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
 		if asked != b.qqAsked {
 			return
 		}
-		if err != nil {
-			b.player.Tell(player.Notice{Message: err.Error(), Error: true})
+		// The source may have been turned off while QQ Music was asked.
+		if !b.Settings().MediaOn(media.SourceQQMusic) {
+			b.refuse(errQQMusicOff)
 			return
 		}
-		play()
+		if err != nil {
+			b.refuse(err)
+			return
+		}
+		b.player.PlayTracksWhen(cur, ts, i)
+	}()
+}
+
+// PlayEntry plays the queue's entry uid from its start, as the player does,
+// but for a recording of QQ Music whose access is asked first, as
+// PlayTracks asks it: one anonymous listeners may not play tells why, and
+// leaves the entry as it was, still in the queue, and what plays current.
+func (b *StandaloneBackend) PlayEntry(uid string) {
+	st := b.player.State()
+	i := slices.IndexFunc(st.Queue, func(it player.Item) bool { return it.UID == uid })
+	if i < 0 {
+		b.chosen()
+		b.player.PlayEntry(uid)
+		return
+	}
+	mid, ok := qqPlayMID(st.Queue[i].Track)
+	if !ok {
+		b.chosen()
+		b.player.PlayEntry(uid)
+		return
+	}
+	if !b.Settings().MediaOn(media.SourceQQMusic) {
+		b.refuse(errQQMusicOff)
+		return
+	}
+	asked, cur := b.nextChoice(), currentUID(st)
+	lookup := qqPlayLookup
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), qqPlayTimeout)
+		defer cancel()
+		_, err := lookup(ctx, mid)
+		b.qqMu.Lock()
+		defer b.qqMu.Unlock()
+		if asked != b.qqAsked {
+			return
+		}
+		if !b.Settings().MediaOn(media.SourceQQMusic) {
+			b.refuse(errQQMusicOff)
+			return
+		}
+		if err != nil {
+			b.refuse(err)
+			return
+		}
+		b.player.PlayEntryWhen(cur, uid)
 	}()
 }
 

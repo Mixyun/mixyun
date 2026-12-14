@@ -213,7 +213,6 @@ func (b *StandaloneBackend) ToggleMute()                        { b.player.Toggl
 func (b *StandaloneBackend) SetShuffle(on bool)                 { b.player.SetShuffle(on) }
 func (b *StandaloneBackend) ToggleShuffle()                     { b.player.ToggleShuffle() }
 func (b *StandaloneBackend) CycleRepeat()                       { b.player.CycleRepeat() }
-func (b *StandaloneBackend) PlayEntry(uid string)               { b.chosen(); b.player.PlayEntry(uid) }
 func (b *StandaloneBackend) MoveEntry(uid, toUID string)        { b.player.MoveEntry(uid, toUID) }
 func (b *StandaloneBackend) RemoveEntry(uid string)             { b.player.RemoveEntry(uid) }
 func (b *StandaloneBackend) ClearUpcoming()                     { b.player.ClearUpcoming() }

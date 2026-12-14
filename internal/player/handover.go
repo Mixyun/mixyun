@@ -26,7 +26,7 @@ func (p *Player) TakeOver(tracks []media.Track, i int, at time.Duration, playing
 		for _, it := range items[:i] {
 			played[it.UID] = true
 		}
-		p.played = played
+		p.setPlayed(played)
 		p.unshuffled = nil
 		if shuffle {
 			p.unshuffled = items

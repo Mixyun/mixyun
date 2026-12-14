@@ -358,3 +358,85 @@ func TestQQMusicLateAnswerAfterRemoteNextIsStale(t *testing.T) {
 		t.Fatalf("a stale answer changed what plays: %+v", cur.Track)
 	}
 }
+
+// TestQQMusicRestrictedShuffledPlayAllKeepsQueue shuffles a collection of
+// one QQ Music recording anonymous listeners may not play: it is asked of,
+// and refused, leaving the queue as it was.
+func TestQQMusicRestrictedShuffledPlayAllKeepsQueue(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{qq}, true)
+	waitNotes(t, s)
+	if !asked.Load() {
+		t.Error("a shuffled collection of a QQ Music song was not asked of")
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a shuffled song that can't play replaced the queue: %+v", st.Queue)
+	}
+}
+
+// TestQQMusicRestrictedPlayAllSkipsPassedOverFirst plays a collection whose
+// first song is disliked, so it starts at the second, a QQ Music recording
+// anonymous listeners may not play: that song is asked of, and refused,
+// leaving the queue as it was.
+func TestQQMusicRestrictedPlayAllSkipsPassedOverFirst(t *testing.T) {
+	s := newTestShell(t)
+	var asked atomic.Bool
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		asked.Store(true)
+		return media.Track{}, fmt.Errorf("%w (code 104003)", qqmusic.ErrRestricted)
+	})
+	disliked, keep := testTracks[0], testTracks[1]
+	if err := s.svc.Collection.SetDisliked(t.Context(), disliked, true); err != nil {
+		t.Fatal(err)
+	}
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{disliked, qq}, false)
+	waitNotes(t, s)
+	if !asked.Load() {
+		t.Error("QQ Music was not asked of the song the collection starts at")
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a collection that would start on a song that can't play replaced the queue: %+v", st.Queue)
+	}
+}
+
+// TestQQMusicOffWhileCheckingDropsAnswer turns QQ Music off while its check
+// of a play is out: the answer, which is playable, plays nothing of a
+// source the user turned off, and the queue stays as it was.
+func TestQQMusicOffWhileCheckingDropsAnswer(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playTracks([]media.Track{qq}, 0)
+	s.set.Customize.SourcesOff = []string{media.QQMusicSetting}
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) == 0 || !strings.Contains(s.notes[0].Message, "source disabled") {
+		t.Fatalf("the window's note is %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a source turned off meanwhile replaced the queue: %+v", st.Queue)
+	}
+}

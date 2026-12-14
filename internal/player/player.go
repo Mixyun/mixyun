@@ -467,6 +467,17 @@ type Player struct {
 	written uint64
 	writes  sync.WaitGroup
 
+	// snapQueueSrc and snapOrderSrc name the slices, and snapPlayedGen the
+	// marks, the published copies were made from: publish copies each only
+	// when it was replaced since, so that the ticks of progress, which
+	// change none of them, copy nothing.
+	snapQueueSrc  []Item
+	snapOrderSrc  []Item
+	snapPlayedGen uint64
+	// playedGen counts the replacements of played, as markPlayed and the
+	// loading of a queue make one.
+	playedGen uint64
+
 	// What follows belongs to the player's goroutine.
 	s       State
 	events  []Event
@@ -633,17 +644,23 @@ func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 		// What comes before the current entry played, unless the queue
 		// says otherwise.
 		unplayed := marks(saved.Unplayed, len(p.s.Queue))
-		p.played = map[string]bool{}
+		played := map[string]bool{}
 		for i, it := range p.s.Queue[:p.s.Index+1] {
 			if !unplayed[i] {
-				p.played[it.UID] = true
+				played[it.UID] = true
 			}
 		}
+		p.setPlayed(played)
 		if p.s.Shuffle && len(saved.Order) > 0 {
 			p.unshuffled = ordered(p.s.Queue, saved.Order)
 		}
 	}
 	p.snap = p.snapshot()
+	p.snapQueueSrc = p.s.Queue
+	p.snapOrder = slices.Clone(p.unshuffled)
+	p.snapOrderSrc = p.unshuffled
+	p.snapPlayed = maps.Clone(p.played)
+	p.snapPlayedGen = p.playedGen
 	go p.run()
 	p.do(p.apply)
 	return p
@@ -786,14 +803,52 @@ func (p *Player) snapshot() State {
 	return st
 }
 
+// sameHead reports whether a and b name one slice: its length, its room and
+// the array its first entry is in match. Every change a play makes replaces
+// a slice rather than changing it in place, so a slice that heads another
+// array was replaced since, and a copy must be made; one that heads the same
+// array still holds what the copy does. An empty slice copies nothing.
+func sameHead[T any](a, b []T) bool {
+	if len(a) != len(b) || cap(a) != cap(b) {
+		return false
+	}
+	return len(a) == 0 || &a[0] == &b[0]
+}
+
+// setPlayed replaces the marks the user played, and counts it, so that the
+// published copies are made anew.
+func (p *Player) setPlayed(played map[string]bool) {
+	p.played = played
+	p.playedGen++
+}
+
 // publish shows readers the state, and tells subscribers what changed.
 func (p *Player) publish() {
 	events, notices := p.events, p.notices
 	p.events, p.notices = nil, nil
 	p.mu.Lock()
-	p.snap = p.snapshot()
-	p.snapOrder = slices.Clone(p.unshuffled)
-	p.snapPlayed = maps.Clone(p.played)
+	// The state is its own: the queue, the order before a shuffle and the
+	// marks are copied only when replaced since the last publish, as the
+	// ticks of progress replace none of them.
+	queue := p.snap.Queue
+	if !sameHead(p.snapQueueSrc, p.s.Queue) {
+		p.snapQueueSrc = p.s.Queue
+		queue = slices.Clone(p.s.Queue)
+	}
+	order := p.snapOrder
+	if !sameHead(p.snapOrderSrc, p.unshuffled) {
+		p.snapOrderSrc = p.unshuffled
+		order = slices.Clone(p.unshuffled)
+	}
+	played := p.snapPlayed
+	if p.snapPlayedGen != p.playedGen {
+		p.snapPlayedGen = p.playedGen
+		played = maps.Clone(p.played)
+	}
+	p.snap = p.s
+	p.snap.Queue = queue
+	p.snapOrder = order
+	p.snapPlayed = played
 	p.snapHome = p.home.volume
 	p.version++
 	subs, noticed := p.subs, p.noticed
