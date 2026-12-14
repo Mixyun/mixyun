@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -151,23 +152,42 @@ func view(ctx context.Context, bv string) (video, error) {
 	return v, err
 }
 
+// Parts lists every playable page of a video in page order. It accepts a
+// bare BV or a BV.CID and lists the pages either way: a CID names the page
+// to start from, not the pages to list. A page whose CID repeats an earlier
+// one appears once, and a page without a CID or page number is skipped.
+func Parts(ctx context.Context, id string) ([]media.Track, error) {
+	bv, _, err := splitID(id)
+	if err != nil {
+		return nil, err
+	}
+	return parts(ctx, bv)
+}
+
 func parts(ctx context.Context, bv string) ([]media.Track, error) {
 	v, err := view(ctx, bv)
 	if err != nil {
 		return nil, err
 	}
-	var tracks []media.Track
-	for _, part := range v.Pages {
-		if part.CID <= 0 {
+	pages := slices.Clone(v.Pages)
+	slices.SortStableFunc(pages, func(a, b page) int { return a.Page - b.Page })
+	seen := make(map[int64]bool, len(pages))
+	tracks := make([]media.Track, 0, len(pages))
+	for _, part := range pages {
+		if part.CID <= 0 || part.Page <= 0 || seen[part.CID] {
 			continue
 		}
+		seen[part.CID] = true
 		title := v.Title
-		if len(v.Pages) > 1 {
+		if len(pages) > 1 {
 			title = fmt.Sprintf("P%d %s · %s", part.Page, part.Part, v.Title)
 		}
 		t := track(bv+"."+strconv.FormatInt(part.CID, 10), title, v.Owner.Name, v.Pic, part.Duration, v.Stat.View)
 		t.URL += "?p=" + strconv.Itoa(part.Page)
 		tracks = append(tracks, t)
+	}
+	if len(tracks) == 0 {
+		return nil, ErrUnavailable
 	}
 	return tracks, nil
 }

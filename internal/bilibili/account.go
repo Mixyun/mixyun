@@ -43,6 +43,9 @@ const passport = "https://passport.bilibili.com/x/passport-login/web/qrcode/"
 const api = "https://api.bilibili.com/x/"
 
 func request(ctx context.Context, address string, params url.Values, cookie string, dst any) ([]*http.Cookie, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if len(params) > 0 {
 		address += "?" + params.Encode()
 	}
