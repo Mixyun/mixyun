@@ -93,16 +93,9 @@ func (a *App) runSearch(only media.Source) {
 		}
 		if only == "" {
 			post(func(a *App) {
-				add := func(src media.Source, enabled bool) {
-					if enabled {
-						a.searchSources = append(a.searchSources, sourceStatus{source: src, loading: true})
-					}
+				for _, source := range fn.Sources() {
+					a.searchSources = append(a.searchSources, sourceStatus{source: source, loading: true})
 				}
-				add(media.SourceFile, fn.Local != nil)
-				add(media.SourceNetEase, fn.NetEase != nil)
-				add(media.SourceYouTube, fn.YouTube != nil)
-				add(media.SourceSpotify, fn.Spotify != nil && fn.SpotifySignedIn)
-				add(media.SourceNavidrome, fn.Navidrome != nil)
 			})
 		}
 		sctx, stop := context.WithTimeout(request, 20*time.Second)

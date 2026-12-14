@@ -143,6 +143,11 @@ func (run *interactiveSearch) accept(update catalog.SearchUpdate) {
 		run.partial.SpotifySignedIn = true
 	case media.SourceYouTube:
 		run.partial.YouTube = update.Results
+	default:
+		if run.partial.Additional == nil {
+			run.partial.Additional = make(map[media.Source]media.SearchResults)
+		}
+		run.partial.Additional[update.Source] = update.Results
 	}
 }
 
@@ -152,8 +157,10 @@ func sourceResults(response app.SearchResponse, source media.Source) media.Searc
 		return response.NetEase
 	case media.SourceSpotify:
 		return response.Spotify
-	default:
+	case media.SourceYouTube:
 		return response.YouTube
+	default:
+		return response.Additional[source]
 	}
 }
 

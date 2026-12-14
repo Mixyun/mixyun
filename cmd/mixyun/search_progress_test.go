@@ -122,3 +122,15 @@ func TestProgressiveSearchPlayBeforeCompletion(t *testing.T) {
 		}
 	}
 }
+
+func TestProgressiveSearchAdditionalSource(t *testing.T) {
+	var run interactiveSearch
+	for _, source := range []media.Source{media.SourceNAS, media.SourceYouTube} {
+		track := media.Track{Source: source, ID: media.ID(source, "1")}
+		run.accept(catalog.SearchUpdate{Source: source, Results: media.SearchResults{Tracks: []media.Track{track}}})
+	}
+	tracks := run.ordered(run.partial).Tracks
+	if len(tracks) != 2 || tracks[0].Source != media.SourceNAS || tracks[1].Source != media.SourceYouTube {
+		t.Fatalf("wrong progressive order: %v", tracks)
+	}
+}

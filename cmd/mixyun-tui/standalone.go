@@ -391,34 +391,34 @@ func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	set := b.Settings()
 	fn := catalog.SearchFuncs{Settings: set}
 	want := func(source media.Source) bool { return only == "" || only == source }
+	if want(media.SourceFile) && set.SourceOn(settings.SourceFiles) {
+		fn.Register(media.SourceFile, settings.SourceFiles, func(_ context.Context, q string) (media.SearchResults, error) {
+			if lf := b.getLocalFiles(); lf != nil {
+				return lf.Search(q, 30), nil
+			}
+			return catalog.EmptyResults(), nil
+		})
+	}
 	if want(media.SourceNetEase) && set.SourceOn(settings.SourceNetEase) {
-		fn.NetEase = b.getNetEase().Search
+		fn.Register(media.SourceNetEase, settings.SourceNetEase, b.getNetEase().Search)
 	}
 	if want(media.SourceYouTube) && set.SourceOn(settings.SourceYouTubeMusic) {
-		fn.YouTube = b.getYouTube().SearchAll
+		fn.Register(media.SourceYouTube, settings.SourceYouTubeMusic, b.getYouTube().SearchAll)
 	}
 	if want(media.SourceSpotify) && set.SourceOn(settings.SourceSpotify) {
 		sp := b.getSpotify()
 		if sp.SignedIn() {
 			fn.SpotifySignedIn = true
-			fn.Spotify = func(ctx context.Context, q string) (media.SearchResults, error) {
+			fn.Register(media.SourceSpotify, settings.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 				return sp.Search(ctx, q, b.spotifyUserID(ctx))
-			}
-		}
-	}
-	if want(media.SourceFile) && set.SourceOn(settings.SourceFiles) {
-		fn.Local = func(q string) media.SearchResults {
-			if lf := b.getLocalFiles(); lf != nil {
-				return lf.Search(q, 30)
-			}
-			return catalog.EmptyResults()
+			})
 		}
 	}
 	if want(media.SourceNavidrome) {
 		if nd := b.getNavidrome(); navidromeSignedIn(nd) {
-			fn.Navidrome = func(ctx context.Context, q string) (media.SearchResults, error) {
+			fn.Register(media.SourceNavidrome, "", func(ctx context.Context, q string) (media.SearchResults, error) {
 				return searchNavidrome(ctx, nd, q)
-			}
+			})
 		}
 	}
 	return fn

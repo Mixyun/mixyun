@@ -30,9 +30,10 @@ type Catalog struct{ a *App }
 
 // SearchResponse holds what each service found.
 type SearchResponse struct {
-	YouTube media.SearchResults `json:"youtube"`
-	NetEase media.SearchResults `json:"netease"`
-	Spotify media.SearchResults `json:"spotify"`
+	Additional map[media.Source]media.SearchResults `json:"additional,omitempty"`
+	YouTube    media.SearchResults                  `json:"youtube"`
+	NetEase    media.SearchResults                  `json:"netease"`
+	Spotify    media.SearchResults                  `json:"spotify"`
 	// SpotifySignedIn tells whether Spotify was searched.
 	SpotifySignedIn bool `json:"spotifySignedIn"`
 	// Errors are the services' errors, for those that failed.
@@ -65,39 +66,23 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 }
 
 func (c *Catalog) searchFuncs() catalog.SearchFuncs {
-	return catalog.SearchFuncs{
-		Settings:        c.a.settings.Get(),
-		SpotifySignedIn: c.a.spotify.SignedIn(),
-		NetEase:         c.a.netease.Search,
-		YouTube:         c.a.youtube.SearchAll,
-		Spotify: func(ctx context.Context, q string) (media.SearchResults, error) {
-			return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
-		},
-	}
+	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
+	fn.Register(media.SourceNetEase, settings.SourceNetEase, c.a.netease.Search)
+	fn.Register(media.SourceYouTube, settings.SourceYouTubeMusic, c.a.youtube.SearchAll)
+	fn.Register(media.SourceSpotify, settings.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
+		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
+	})
+	return fn
 }
 
 func (c *Catalog) RetrySource(ctx context.Context, query string, source media.Source) (media.SearchResults, error) {
-	functions := c.searchFuncs()
-	switch source {
-	case media.SourceNetEase:
-		if functions.Settings.SourceOn(settings.SourceNetEase) {
-			return functions.NetEase(ctx, query)
-		}
-	case media.SourceYouTube:
-		if functions.Settings.SourceOn(settings.SourceYouTubeMusic) {
-			return functions.YouTube(ctx, query)
-		}
-	case media.SourceSpotify:
-		if functions.SpotifySignedIn && functions.Settings.SourceOn(settings.SourceSpotify) {
-			return functions.Spotify(ctx, query)
-		}
-	}
-	return emptyResults(), context.Canceled
+	return c.searchFuncs().Retry(ctx, query, source)
 }
 
 func (c *Catalog) runSearch(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
 	coreRes, err := catalog.SearchProgress(ctx, query, c.searchFuncs(), publish)
 	return SearchResponse{
+		Additional:      coreRes.Additional,
 		YouTube:         coreRes.YouTube,
 		NetEase:         coreRes.NetEase,
 		Spotify:         coreRes.Spotify,
