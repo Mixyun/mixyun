@@ -69,6 +69,9 @@ func (s *shell) sourceSettings(c *ui.Context) {
 						off = append(off, key)
 					}
 					s.set.SourcesOff = off
+					if key == settings.SourceNAS && !on {
+						s.stopNASRequests()
+					}
 					s.save()
 				}
 			}, "source", "service")

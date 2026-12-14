@@ -598,6 +598,9 @@ func (s *shell) refresh() {
 	if !first {
 		s.followSettings(old)
 	}
+	if !s.sourceOn(media.SourceNAS) {
+		s.stopNASRequests()
+	}
 	if s.main && s.file.Seq > s.toldFile {
 		s.toldFile = s.file.Seq
 		n := s.file.Notice

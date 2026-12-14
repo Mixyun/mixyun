@@ -156,7 +156,21 @@ func (s *shell) nasRequest(account app.NASAccount, directory string, do func(con
 	}()
 }
 
+func (s *shell) stopNASRequests() {
+	if s.nas.cancel != nil {
+		s.nas.cancel()
+		s.nas.cancel = nil
+	}
+	if s.nasScanCancel != nil {
+		s.nasScanCancel()
+		s.nasScanCancel = nil
+	}
+}
+
 func (s *shell) openNASDirectory(directory string) {
+	if !s.sourceOn(media.SourceNAS) {
+		return
+	}
 	account := s.nas.account
 	s.nasRequest(account, directory, func(ctx context.Context) ([]app.NASEntry, error) {
 		return s.svc.Accounts.NASList(ctx, account, directory)
