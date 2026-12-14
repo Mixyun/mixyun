@@ -770,3 +770,76 @@ func TestPlayAllPrepareResolvesLabelsAsync(t *testing.T) {
 		t.Fatalf("the collection played from the wrong entry: index %d, %+v", st.Index, st.Queue)
 	}
 }
+
+// TestPlayAllPrepareShuffleFindsOtherAfterAI shuffles a collection of a
+// song that plays and one YouTube labels as made with AI when asked: when
+// shuffle picks the labeled one first, the other is still considered and is
+// the start.
+func TestPlayAllPrepareShuffleFindsOtherAfterAI(t *testing.T) {
+	h, _ := newLabeled(t, Saved{}, []string{"b"})
+	for i := 0; i < 100; i++ {
+		ready := make(chan int, 1)
+		h.p.PlayAllPrepare(tracks("a", "b"), true, func(_, start int) { ready <- start })
+		select {
+		case start := <-ready:
+			if start != 0 {
+				t.Fatalf("try %d: the collection starts at %d, want 0", i, start)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("try %d: the collection told of no start", i)
+		}
+	}
+}
+
+// TestPlayAllPrepareDroppedWhenSettingsChange changes the skip settings
+// while a collection is preparing: the preparation is stale, and tells no
+// start, and its play changes nothing.
+func TestPlayAllPrepareDroppedWhenSettingsChange(t *testing.T) {
+	h, l := newLabeled(t, Saved{}, nil)
+	gate := make(chan struct{})
+	l.with(func(l *labeled) { l.gate = gate })
+	ready := make(chan int, 1)
+	h.p.PlayAllPrepare(tracks("a"), false, func(_, start int) { ready <- start })
+	for deadline := time.Now().Add(5 * time.Second); len(l.checks()) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the label was never asked")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	s := h.svc.Settings()
+	s.SkipAI = false
+	h.p.SettingsChanged(s)
+	close(gate)
+	select {
+	case start := <-ready:
+		t.Fatalf("a stale preparation told its start: %d", start)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if st := h.p.State(); len(st.Queue) != 0 {
+		t.Fatalf("a stale preparation changed the queue: %+v", st.Queue)
+	}
+}
+
+// TestPlayAllPlayDropsStartSkippedMeanwhile prepares a collection, then the
+// app's library starts skipping its start without a setting change telling
+// the player: the play checks the rules again and plays nothing.
+func TestPlayAllPlayDropsStartSkippedMeanwhile(t *testing.T) {
+	h := newHarness(t, Saved{})
+	type prep struct{ no, start int }
+	ready := make(chan prep, 1)
+	h.p.PlayAllPrepare(tracks("a", "b"), false, func(no, start int) { ready <- prep{no, start} })
+	var r prep
+	select {
+	case r = <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the collection told of no start")
+	}
+	h.svc.with(func(f *fakeServices) {
+		s := f.settings
+		s.SkipDisliked = true
+		f.settings = s
+		f.disliked = map[string]bool{"yt:a": true}
+	})
+	h.p.PlayAllPlay(r.no)
+	h.wait("nothing played", func(p *Player) bool { return len(p.s.Queue) == 0 })
+}

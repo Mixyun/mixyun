@@ -578,3 +578,36 @@ func TestQQMusicPlayAllStalePreparationPlaysNothing(t *testing.T) {
 		t.Fatalf("a stale collection replaced the queue: %+v", st.Queue)
 	}
 }
+
+// TestQQMusicPlayAllDroppedWhenSkipSettingsChange disables skipping AI
+// songs while a QQ Music collection's check is out: the preparation is
+// stale, so its playable answer plays nothing and the queue stays as it was.
+func TestQQMusicPlayAllDroppedWhenSkipSettingsChange(t *testing.T) {
+	s := newTestShell(t)
+	release := make(chan struct{})
+	swapQQLookup(t, func(_ context.Context, mid string) (media.Track, error) {
+		<-release
+		return media.Track{ID: media.ID(media.SourceQQMusic, mid), Source: media.SourceQQMusic}, nil
+	})
+	keep := testTracks[0]
+	s.playTracks([]media.Track{keep}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	qq := media.Track{ID: media.ID(media.SourceQQMusic, testQQMID), Source: media.SourceQQMusic, Title: "晴天"}
+	s.playAll([]media.Track{qq}, false)
+	s.settle(t, nil)
+	prefs := s.svc.Preferences.Get()
+	prefs.SkipAI = !prefs.SkipAI
+	s.p.SettingsChanged(prefs)
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	s.drain()
+	if err := s.p.WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.notes) != 0 {
+		t.Fatalf("a stale collection was told of: %+v", s.notes)
+	}
+	if st := s.p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != keep.ID {
+		t.Fatalf("a stale collection replaced the queue: %+v", st.Queue)
+	}
+}

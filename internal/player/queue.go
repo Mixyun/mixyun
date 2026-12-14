@@ -141,7 +141,8 @@ func (p *Player) PlayAllPlay(no int) {
 			return
 		}
 		p.prep = nil
-		if prep.start < 0 || prep.start >= len(prep.items) || prep.items[prep.start].Skip != "" {
+		if prep.start < 0 || prep.start >= len(prep.items) || prep.items[prep.start].Skip != "" ||
+			p.skipOf(prep.items[prep.start].Track) != "" {
 			return
 		}
 		if prep.shuffled {
@@ -153,7 +154,10 @@ func (p *Player) PlayAllPlay(no int) {
 
 // prepareAllStart selects the entry prep starts with: the first the queue
 // doesn't pass over, or, shuffled, one of those at random, and then passes
-// over the ones the labels of YouTube make it pass over.
+// over the ones the labels of YouTube make it pass over. An entry it passes
+// over is left out and the next candidate is tried: unshuffled, those after
+// it in the collection's order; shuffled, the rest of the eligible entries
+// in an order of its own, so that one passed over never hides the others.
 func (p *Player) prepareAllStart(prep *playAllPrepared, ready func(int, int)) {
 	var eligible []int
 	for i, it := range prep.items {
@@ -166,18 +170,21 @@ func (p *Player) prepareAllStart(prep *playAllPrepared, ready func(int, int)) {
 		p.notify(Notice{Message: allPassedOver(prep.items), Settings: true})
 		return
 	}
-	at := eligible[0]
 	if prep.shuffled {
-		at = eligible[rand.IntN(len(eligible))]
+		rand.Shuffle(len(eligible), func(i, j int) { eligible[i], eligible[j] = eligible[j], eligible[i] })
 	}
-	p.prepareAllAt(prep, at, ready)
+	p.prepareAllAt(prep, eligible, 0, ready)
 }
 
-// prepareAllAt passes over the entries from i that the labels YouTube
-// answers make the queue pass over, asking those it doesn't know yet, and
-// tells ready of the first left.
-func (p *Player) prepareAllAt(prep *playAllPrepared, i int, ready func(int, int)) {
-	for ; i < len(prep.items); i++ {
+// prepareAllAt passes over the entries from candidates[pos] on that the
+// labels YouTube answers make the queue pass over, asking those it doesn't
+// know yet, and tells ready of the first left.
+func (p *Player) prepareAllAt(prep *playAllPrepared, candidates []int, pos int, ready func(int, int)) {
+	for ; pos < len(candidates); pos++ {
+		i := candidates[pos]
+		if i < 0 || i >= len(prep.items) {
+			continue
+		}
 		it := prep.items[i]
 		if it.Skip != "" {
 			continue
@@ -203,10 +210,9 @@ func (p *Player) prepareAllAt(prep *playAllPrepared, i int, ready func(int, int)
 			if p.prep != prep {
 				return // another preparation or a play meanwhile
 			}
-			p.learned(it.Track, label)
 			if label == LabelAI {
 				p.markPrepared(prep, it.Track.ID)
-				p.prepareAllAt(prep, i+1, ready)
+				p.prepareAllAt(prep, candidates, pos+1, ready)
 				return
 			}
 			p.preparedAll(prep, i, ready)
