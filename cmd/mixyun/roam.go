@@ -33,6 +33,9 @@ func (s *shell) roamPage(c *ui.Context) {
 				}
 			})
 		}
+		if s.button(c, "roam-styles", locales.RoamStyles(), false).Margin(0, 0, 16).Clicked() {
+			s.navigate("/roam/styles")
+		}
 		s.roamTags(c)
 	})
 }

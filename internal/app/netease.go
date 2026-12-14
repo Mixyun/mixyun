@@ -323,6 +323,14 @@ func (c *Collection) NetEaseLiked(ctx context.Context) (media.Playlist, error) {
 	return media.Playlist{Source: media.SourceNetEase, Tracks: []media.Track{}}, nil
 }
 
+// RoamStyles lists the public genre tree, including subgenres.
+func (c *Catalog) RoamStyles(ctx context.Context) ([]netease.Style, error) {
+	if !c.a.settings.Get().SourceOn(settings.SourceNetEase) {
+		return nil, context.Canceled
+	}
+	return c.a.netease.Styles(ctx)
+}
+
 // Roam returns songs of a tag of netease.RoamTags to play shuffled, or
 // after what the user liked for netease.RoamLiked, but those the settings
 // hide, as a radio leaves them out.
