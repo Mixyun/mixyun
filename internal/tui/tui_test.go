@@ -382,8 +382,8 @@ func (f *fakeBackend) ArtistTracks(context.Context, string) ([]media.Track, erro
 }
 func (f *fakeBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: f.set}
-	fn.Register(media.SourceNetEase, settings.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.NetEase, nil })
-	fn.Register(media.SourceYouTube, settings.SourceYouTubeMusic, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.YouTube, nil })
+	fn.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.NetEase, nil })
+	fn.Register(media.SourceYouTube, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.YouTube, nil })
 	return fn
 }
 func (f *fakeBackend) RecordSearch(q string) { f.queries = append(f.queries, q) }

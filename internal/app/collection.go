@@ -43,8 +43,10 @@ func (c *Collection) SetLiked(ctx context.Context, track media.Track, liked bool
 	if err := c.a.library.SetLiked(track, liked); err != nil {
 		return err
 	}
-	c.a.syncYouTubeLike(ctx, track, liked)
-	c.a.syncSpotifyLike(ctx, track, liked)
+	if track.Source.Info().SyncLikes {
+		c.a.syncYouTubeLike(ctx, track, liked)
+		c.a.syncSpotifyLike(ctx, track, liked)
+	}
 	c.a.sendLoves(ctx, track, liked)
 	return nil
 }

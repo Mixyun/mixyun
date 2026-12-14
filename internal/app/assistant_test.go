@@ -76,8 +76,9 @@ func newAssistantApp(t *testing.T, cat assistantCatalog) (*App, *toasts) {
 	t.Helper()
 	a := newQuietApp(t, nil)
 	a.assistants.catalog = cat
-	// The tests call faster than an assistant may.
-	a.assistantServer().Every = time.Microsecond
+	// Allow a complete playback script even when the Windows clock hasn't
+	// ticked between calls. TestPace in internal/mcp covers rate limiting.
+	a.assistantServer().Burst = 32
 	n := &toasts{}
 	t.Cleanup(a.GoPlayer().Notices(func(note player.Notice) {
 		n.mu.Lock()

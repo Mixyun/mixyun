@@ -53,11 +53,15 @@ func New(yt Searcher, known *store.File[map[string]media.Track]) *Matcher {
 
 // Match returns the YouTube Music track of the same recording as t.
 func (m *Matcher) Match(ctx context.Context, t media.Track) (media.Track, error) {
-	switch t.Source {
-	case media.SourceYouTube, media.SourceNetEase, media.SourceNavidrome:
+	t.Source = t.RecordingSource()
+	switch t.Source.Info().Playback {
+	case media.NativeStream:
 		return t, nil
-	case media.SourceFile, media.SourceNAS:
+	case media.LocalFile, media.NASFile:
 		return media.Track{}, ErrLocal
+	case media.SpotifyPlayback: // Use a cached match or search below.
+	default:
+		return media.Track{}, media.ErrBadID
 	}
 	if found, ok := m.known(t.ID); ok {
 		return found, nil
@@ -119,13 +123,14 @@ func (m *Matcher) Forget(trackID string) error {
 // t itself for a YouTube Music track, the match found before for others,
 // if any.
 func (m *Matcher) Matched(t media.Track) (media.Track, bool) {
-	switch t.Source {
-	case media.SourceYouTube, media.SourceNetEase, media.SourceNavidrome:
+	t.Source = t.RecordingSource()
+	switch t.Source.Info().Playback {
+	case media.NativeStream:
 		return t, true
-	case media.SourceFile, media.SourceNAS:
-		return media.Track{}, false
+	case media.SpotifyPlayback:
+		return m.known(t.ID)
 	}
-	return m.known(t.ID)
+	return media.Track{}, false
 }
 
 func (m *Matcher) known(id string) (media.Track, bool) {

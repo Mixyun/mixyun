@@ -38,17 +38,7 @@ func sourceLabel(key string) string {
 // sourceOn tells whether the music source of the service src is on; what
 // is no service's, as the user's own, always is.
 func (s *shell) sourceOn(src media.Source) bool {
-	switch src {
-	case media.SourceSpotify:
-		return s.set.SourceOn(settings.SourceSpotify)
-	case media.SourceNetEase:
-		return s.set.SourceOn(settings.SourceNetEase)
-	case media.SourceYouTube:
-		return s.set.SourceOn(settings.SourceYouTubeMusic)
-	case media.SourceFile:
-		return s.set.SourceOn(settings.SourceFiles)
-	}
-	return true
+	return s.set.MediaOn(src)
 }
 
 // sourceSettings turn the music sources on and off, in Settings › Music

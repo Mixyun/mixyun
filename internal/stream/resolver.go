@@ -437,7 +437,10 @@ func (r *Resolver) Forget(videoID string) {
 // log tells when it took a while, and why and how yt-dlp found it, never
 // the stream's URL, which carries the user's IP address.
 func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality) (Stream, error) {
-	if song, ok := NetEaseSong(videoID); ok && r.NetEase != nil {
+	if song, ok := NetEaseSong(videoID); ok {
+		if r.NetEase == nil {
+			return Stream{}, errors.New("NetEase stream resolver unavailable")
+		}
 		return r.NetEase(ctx, song, quality)
 	}
 	if song, ok := NavidromeSong(videoID); ok {

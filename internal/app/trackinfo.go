@@ -280,7 +280,7 @@ func recordingOf(a *App, t media.Track, now *player.Source) (media.Track, string
 		rec = found
 	}
 	source, _, err := media.ParseID(rec.ID)
-	if err != nil || source != media.SourceYouTube && source != media.SourceNetEase && source != media.SourceNavidrome {
+	if err != nil || source.Info().Playback != media.NativeStream {
 		return media.Track{}, ""
 	}
 	// A NetEase song's audio is known by its own key (streamKey).

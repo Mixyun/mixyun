@@ -1,16 +1,20 @@
 package settings
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+)
 
 // The music sources the user may turn off, by their keys in SourcesOff.
 const (
-	SourceNetEase      = "netease"
-	SourceSpotify      = "spotify"
-	SourceYouTubeMusic = "youtubeMusic"
+	SourceNetEase      = media.NetEaseSetting
+	SourceSpotify      = media.SpotifySetting
+	SourceYouTubeMusic = media.YouTubeMusicSetting
 	// SourceYouTube is YouTube's own videos, which YouTube Music doesn't
 	// list.
 	SourceYouTube  = "youtube"
-	SourceFiles    = "files"
+	SourceFiles    = media.FilesSetting
 	SourcePodcasts = "podcasts"
 )
 
@@ -36,6 +40,12 @@ type Customize struct {
 	// SidebarHidden are the pages of SidebarPages the user took off the
 	// sidebar.
 	SidebarHidden []string `json:"sidebarHidden"`
+}
+
+// MediaOn keeps media IDs separate from the keys for YouTube videos and podcasts.
+func (c Customize) MediaOn(source media.Source) bool {
+	key := source.Info().Setting
+	return key == "" || c.SourceOn(key)
 }
 
 // SourceOn tells whether the music source of key, of MusicSources, is on.

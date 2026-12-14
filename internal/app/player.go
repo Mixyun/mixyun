@@ -65,10 +65,8 @@ type Player struct{ a *App }
 // through Spotify plays from its download, or the offline cache, instead,
 // or can't play: no Spotify device would play it.
 func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource, error) {
-	if track.Source == media.SourceFile {
-		return p.a.prepareFile(track)
-	}
-	if track.Source == media.SourceSpotify {
+	if track.RecordingSource().Info().Playback == media.SpotifyPlayback {
+		track.Source = media.SourceSpotify
 		mode := p.a.settings.Get().SpotifyPlayback
 		if mode == settings.SpotifyPlaybackConnect || mode == settings.SpotifyPlaybackHere {
 			if p.a.offline() {
@@ -101,18 +99,23 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // only when it was found before: searching for it would wait for the
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
-	if track.Source == media.SourceNAS {
+	track.Source = track.RecordingSource()
+	switch track.Source.Info().Playback {
+	case media.NASFile:
 		_, native, err := p.a.nasFile(track.ID)
 		if err != nil {
 			return PlaybackSource{}, err
 		}
 		return PlaybackSource{Mode: PlaybackStream, URL: schemeURL(streamScheme) + "nas/" + native, Track: track}, nil
-	}
-	if track.Source == media.SourceFile {
+	case media.LocalFile:
 		return p.a.prepareFile(track)
-	}
-	if track.Source == media.SourceSpotify && track.IsEpisode() {
-		return PlaybackSource{}, errSpotifyEpisode
+	case media.SpotifyPlayback:
+		if track.IsEpisode() {
+			return PlaybackSource{}, errSpotifyEpisode
+		}
+	case media.NativeStream: // Use the same cache as matched recordings.
+	default:
+		return PlaybackSource{}, media.ErrBadID
 	}
 	if k, ok := p.a.downloads.Lookup(track.ID); ok {
 		p.learnLoudness(k.Video)

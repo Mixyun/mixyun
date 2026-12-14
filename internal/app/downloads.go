@@ -161,7 +161,7 @@ func (a *App) offline() bool { return a.online != nil && a.online.Offline() }
 // downloaded, or its recording's audio is, or in the offline cache, or it
 // is on this computer.
 func (a *App) playsOffline(t media.Track) bool {
-	if t.Source == media.SourceFile {
+	if t.RecordingSource().Info().Playback == media.LocalFile {
 		return true // from its file
 	}
 	if _, ok := a.downloads.Lookup(t.ID); ok {

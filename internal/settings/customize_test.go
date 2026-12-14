@@ -3,6 +3,8 @@ package settings
 import (
 	"slices"
 	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 // TestCustomizeKeepsOneSourceOn keeps a source on when settings.json turns
@@ -18,5 +20,16 @@ func TestCustomizeKeepsOneSourceOn(t *testing.T) {
 	}
 	if !slices.Equal(got.SidebarHidden, []string{"stats"}) || got.HomePivot != "" {
 		t.Errorf("SidebarHidden = %v, HomePivot = %q", got.SidebarHidden, got.HomePivot)
+	}
+}
+
+func TestMediaSourceSettingsCompatibility(t *testing.T) {
+	for source, key := range map[media.Source]string{media.SourceYouTube: "youtubeMusic", media.SourceSpotify: "spotify", media.SourceNetEase: "netease", media.SourceFile: "files"} {
+		config := Default()
+		config.SourcesOff = []string{key}
+		config = config.Clean()
+		if config.MediaOn(source) || !config.SourceOn(SourceYouTube) || !config.MediaOn(media.SourceNavidrome) || !config.MediaOn(media.SourceNAS) {
+			t.Errorf("wrong visibility with %s off", key)
+		}
 	}
 }
