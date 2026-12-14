@@ -24,6 +24,7 @@ type nasBrowser struct {
 	entries                []app.NASEntry
 	page                   int
 	cancel                 context.CancelFunc
+	cancelToken            *int
 }
 
 func (s *shell) nasSettings(c *ui.Context) {
@@ -120,12 +121,18 @@ func (s *shell) nasForm(c *ui.Context) {
 
 func (s *shell) nasRequest(account app.NASAccount, directory string, do func(context.Context) ([]app.NASEntry, error)) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	token := new(int)
 	s.nas.cancel = cancel
+	s.nas.cancelToken = token
 	go func() {
 		defer cancel()
 		entries, err := do(ctx)
 		s.update(func() {
+			if s.nas.cancelToken != token {
+				return
+			}
 			s.nas.cancel = nil
+			s.nas.cancelToken = nil
 			var cert *app.NASCertificateError
 			if errors.As(err, &cert) && s.nas.account.Folder == "" {
 				s.nas.fingerprint = cert.Fingerprint
@@ -156,15 +163,20 @@ func (s *shell) nasRequest(account app.NASAccount, directory string, do func(con
 	}()
 }
 
+// stopNASRequests cancels in-flight listing and scan requests and drops
+// their handles. Completion callbacks check their request token, so a late
+// completion cannot clear a newer request's handle or change its state.
 func (s *shell) stopNASRequests() {
 	if s.nas.cancel != nil {
 		s.nas.cancel()
-		s.nas.cancel = nil
 	}
+	s.nas.cancel = nil
+	s.nas.cancelToken = nil
 	if s.nasScanCancel != nil {
 		s.nasScanCancel()
-		s.nasScanCancel = nil
 	}
+	s.nasScanCancel = nil
+	s.nasScanToken = nil
 }
 
 func (s *shell) openNASDirectory(directory string) {

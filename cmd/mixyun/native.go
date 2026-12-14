@@ -332,6 +332,7 @@ type shell struct {
 	navidromeServer, navidromeUser, navidromePassword string
 	nas                                               nasBrowser
 	nasScanCancel                                     context.CancelFunc
+	nasScanToken                                      *int
 	nasResults                                        nasSearchResults
 	signingIn                                         string
 	// llmCustom is Translate with's Custom, chosen while its server is

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -114,6 +117,32 @@ func TestNASAccountSettingsHiddenWhenOff(t *testing.T) {
 	}
 }
 
+// waitNAS drains UI callbacks until ok is true.
+func waitNAS(t *testing.T, s *shell, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.drain()
+		if ok() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s didn't happen", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// settleNASFor gives a released worker time to queue and drain its callback.
+func settleNASFor(s *shell, d time.Duration) {
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		s.drain()
+		time.Sleep(time.Millisecond)
+	}
+	s.drain()
+}
+
 // TestNASDisableFromSourcesCancelsRequests turns NAS off from Settings ›
 // Music sources and checks that in-flight listing and scan requests are
 // cancelled and a directory refresh cannot start a new request.
@@ -131,9 +160,205 @@ func TestNASDisableFromSourcesCancelsRequests(t *testing.T) {
 	if !listingCanceled || !scanCanceled {
 		t.Errorf("cancelled listing=%v scan=%v, want both", listingCanceled, scanCanceled)
 	}
+	if s.nas.cancel != nil || s.nas.cancelToken != nil || s.nasScanCancel != nil || s.nasScanToken != nil {
+		t.Error("disabled source left request handles or tokens set")
+	}
 	s.openNASDirectory("")
-	if s.nas.cancel != nil {
+	if s.nas.cancel != nil || s.nas.cancelToken != nil {
 		t.Error("directory refresh started a request with NAS off")
+	}
+}
+
+// TestNASOldListingLateResultIgnored keeps an old listing's late success or
+// error from clearing a newer handle, changing NAS state, or adding a notice.
+func TestNASOldListingLateResultIgnored(t *testing.T) {
+	oldAccount := app.NASAccount{Folder: "https://old.example/music/", Username: "old"}
+	newAccount := app.NASAccount{Folder: "https://new.example/music/", Username: "new"}
+	for _, tc := range []struct {
+		name    string
+		entries []app.NASEntry
+		err     error
+	}{
+		{"success", []app.NASEntry{{Name: "old.flac"}}, nil},
+		{"error", nil, errors.New("old listing failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestShell(t)
+			oldStarted, oldRelease := make(chan struct{}), make(chan struct{})
+			s.nasRequest(oldAccount, "old", func(context.Context) ([]app.NASEntry, error) {
+				close(oldStarted)
+				<-oldRelease
+				return tc.entries, tc.err
+			})
+			<-oldStarted
+			s.stopNASRequests()
+			if s.nas.cancel != nil || s.nas.cancelToken != nil {
+				t.Fatal("stop did not clear the listing handle and token")
+			}
+			newStarted, newRelease := make(chan struct{}), make(chan struct{})
+			s.nasRequest(newAccount, "new", func(context.Context) ([]app.NASEntry, error) {
+				close(newStarted)
+				<-newRelease
+				return []app.NASEntry{{Name: "new.flac"}}, nil
+			})
+			<-newStarted
+			notes := len(s.notes)
+			close(oldRelease)
+			settleNASFor(s, 20*time.Millisecond)
+			if s.nas.cancel == nil {
+				t.Fatal("old completion cleared the new listing handle")
+			}
+			if s.nas.account == oldAccount || s.nas.directory == "old" {
+				t.Errorf("old completion replaced current NAS state: %+v", s.nas)
+			}
+			if len(s.notes) != notes {
+				t.Errorf("old completion added notices: %v", s.notes[notes:])
+			}
+			close(newRelease)
+			waitNAS(t, s, "new listing completion", func() bool { return s.nas.cancel == nil && s.nas.account == newAccount && s.nas.directory == "new" })
+			if len(s.notes) != notes {
+				t.Errorf("new listing added notices: %v", s.notes[notes:])
+			}
+		})
+	}
+}
+
+// TestNASOffOnOffCancelsSecondListing switches NAS off, on and off while a
+// first old listing is still outstanding: the second listing must still be
+// cancellable and its handle must not be confused with the old one.
+func TestNASOffOnOffCancelsSecondListing(t *testing.T) {
+	s := newTestShell(t)
+	account := app.NASAccount{Folder: "https://nas.example/music/", Username: "user"}
+	oldStarted, oldRelease := make(chan struct{}), make(chan struct{})
+	s.nasRequest(account, "old", func(context.Context) ([]app.NASEntry, error) {
+		close(oldStarted)
+		<-oldRelease
+		return []app.NASEntry{{Name: "old.flac"}}, nil
+	})
+	<-oldStarted
+	s.stopNASRequests()
+	newStarted, secondCanceled := make(chan struct{}), make(chan struct{})
+	s.nasRequest(account, "new", func(ctx context.Context) ([]app.NASEntry, error) {
+		close(newStarted)
+		<-ctx.Done()
+		close(secondCanceled)
+		return nil, ctx.Err()
+	})
+	<-newStarted
+	s.stopNASRequests()
+	waitNAS(t, s, "second listing cancellation", func() bool {
+		select {
+		case <-secondCanceled:
+			return true
+		default:
+			return false
+		}
+	})
+	close(oldRelease)
+	settleNASFor(s, 20*time.Millisecond)
+	if s.nas.cancel != nil || s.nas.account != (app.NASAccount{}) {
+		t.Errorf("off-on-off left state from an old listing: %+v", s.nas)
+	}
+}
+
+// TestNASOldScanLateResultIgnored keeps an old scan's late success or error
+// from clearing a newer scan's handle or publishing its result/notice.
+func TestNASOldScanLateResultIgnored(t *testing.T) {
+	oldAccount := app.NASAccount{Folder: "https://old.example/music/", Username: "old"}
+	newAccount := app.NASAccount{Folder: "https://new.example/music/", Username: "new"}
+	oldTrack := oldAccount.Track("", "old.flac")
+	newTrack := newAccount.Track("", "new.flac")
+	oldIndex := app.NewNASLibrary(oldAccount, []media.Track{oldTrack})
+	newIndex := app.NewNASLibrary(newAccount, []media.Track{newTrack})
+	for _, tc := range []struct {
+		name  string
+		index *app.NASLibrary
+		err   error
+	}{
+		{"success", oldIndex, nil},
+		{"error", nil, errors.New("old scan failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestShell(t)
+			delete(s.loads, "nas-index")
+			oldStarted, oldRelease := make(chan struct{}), make(chan struct{})
+			s.startNASScan(oldAccount, func(context.Context, app.NASAccount) (*app.NASLibrary, error) {
+				close(oldStarted)
+				<-oldRelease
+				return tc.index, tc.err
+			})
+			<-oldStarted
+			s.stopNASRequests()
+			if s.nasScanCancel != nil || s.nasScanToken != nil {
+				t.Fatal("stop did not clear the scan handle and token")
+			}
+			newStarted, newRelease := make(chan struct{}), make(chan struct{})
+			s.startNASScan(newAccount, func(context.Context, app.NASAccount) (*app.NASLibrary, error) {
+				close(newStarted)
+				<-newRelease
+				return newIndex, nil
+			})
+			<-newStarted
+			notes := len(s.notes)
+			close(oldRelease)
+			settleNASFor(s, 20*time.Millisecond)
+			if s.nasScanCancel == nil {
+				t.Fatal("old scan completion cleared the new scan handle")
+			}
+			if raw, ok := s.loads["nas-index"]; ok {
+				if got, ok := raw.(*loaded[*app.NASLibrary]); ok && got.value == tc.index {
+					t.Error("old scan published its index")
+				}
+			}
+			if len(s.notes) != notes {
+				t.Errorf("old scan added notices: %v", s.notes[notes:])
+			}
+			close(newRelease)
+			waitNAS(t, s, "new scan completion", func() bool {
+				l, ok := s.loads["nas-index"].(*loaded[*app.NASLibrary])
+				return s.nasScanCancel == nil && ok && l.value == newIndex
+			})
+			if len(s.notes) != notes {
+				t.Errorf("new scan added notices: %v", s.notes[notes:])
+			}
+		})
+	}
+}
+
+// TestNASOffOnOffCancelsSecondScan ensures an old scan completing after
+// re-enable cannot leave the second scan uncancellable.
+func TestNASOffOnOffCancelsSecondScan(t *testing.T) {
+	s := newTestShell(t)
+	account := app.NASAccount{Folder: "https://nas.example/music/", Username: "user"}
+	oldStarted, oldRelease := make(chan struct{}), make(chan struct{})
+	s.startNASScan(account, func(context.Context, app.NASAccount) (*app.NASLibrary, error) {
+		close(oldStarted)
+		<-oldRelease
+		return nil, nil
+	})
+	<-oldStarted
+	s.stopNASRequests()
+	newStarted, secondCanceled := make(chan struct{}), make(chan struct{})
+	s.startNASScan(account, func(ctx context.Context, _ app.NASAccount) (*app.NASLibrary, error) {
+		close(newStarted)
+		<-ctx.Done()
+		close(secondCanceled)
+		return nil, ctx.Err()
+	})
+	<-newStarted
+	s.stopNASRequests()
+	waitNAS(t, s, "second scan cancellation", func() bool {
+		select {
+		case <-secondCanceled:
+			return true
+		default:
+			return false
+		}
+	})
+	close(oldRelease)
+	settleNASFor(s, 20*time.Millisecond)
+	if s.nasScanCancel != nil || s.nasScanToken != nil {
+		t.Error("off-on-off left a scan handle set")
 	}
 }
 
@@ -150,5 +375,8 @@ func TestNASDisableOnRefreshCancelsRequests(t *testing.T) {
 	})
 	if !listingCanceled || !scanCanceled {
 		t.Errorf("cancelled listing=%v scan=%v, want both", listingCanceled, scanCanceled)
+	}
+	if s.nas.cancel != nil || s.nas.cancelToken != nil || s.nasScanCancel != nil || s.nasScanToken != nil {
+		t.Error("refresh left request handles or tokens set with NAS off")
 	}
 }
