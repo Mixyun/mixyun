@@ -1,4 +1,6 @@
-package qqmusic
+// Package diagnostic checks whether QQ Music offers a song's full audio to an
+// anonymous listener, without opening an output device.
+package diagnostic
 
 import (
 	"context"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
@@ -21,14 +24,16 @@ type CheckResult struct {
 	AudioMS    int64  `json:"audio_ms"`
 }
 
-func ValidMID(mid string) bool { return len(mid) == 14 && validMID.MatchString(mid) }
+// errPlaybackURL is returned for an audio request that cannot be built; it
+// names no address.
+var errPlaybackURL = errors.New("qqmusic: no usable playback address")
 
 // Check decodes the start of the offered stream without opening an output device.
 func Check(ctx context.Context, mid string) (CheckResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	result := CheckResult{MID: mid, State: "unknown"}
-	p, err := New().Playback(ctx, mid)
+	p, err := qqmusic.New().Playback(ctx, mid)
 	if err != nil {
 		return result, err
 	}
@@ -53,7 +58,7 @@ func Check(ctx context.Context, mid string) (CheckResult, error) {
 	return result, nil
 }
 
-func classify(p Playback, audioMS int64) string {
+func classify(p qqmusic.Playback, audioMS int64) string {
 	switch {
 	case p.URL == "" && p.Code == 104003 && p.Paid:
 		return "restricted"

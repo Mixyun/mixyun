@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/qqmusic/diagnostic"
 )
 
 const testQQMID = "003OUlho2HcRHC"
 
-func withQQCheck(t *testing.T, fn func(context.Context, string) (qqmusic.CheckResult, error)) {
+func withQQCheck(t *testing.T, fn func(context.Context, string) (diagnostic.CheckResult, error)) {
 	t.Helper()
 	old := qqCheckSong
 	qqCheckSong = fn
@@ -41,8 +41,8 @@ func TestParseQQCheck(t *testing.T) {
 }
 
 func TestQQCheckJSON(t *testing.T) {
-	withQQCheck(t, func(_ context.Context, mid string) (qqmusic.CheckResult, error) {
-		return qqmusic.CheckResult{MID: mid, State: "full", Code: 0, DurationMS: 213000, AudioMS: 213000}, nil
+	withQQCheck(t, func(_ context.Context, mid string) (diagnostic.CheckResult, error) {
+		return diagnostic.CheckResult{MID: mid, State: "full", Code: 0, DurationMS: 213000, AudioMS: 213000}, nil
 	})
 	var out, errOut bytes.Buffer
 	if code := command(context.Background(), []string{"check", "--source", "qqmusic", "--id", testQQMID, "--json"}, &out, &errOut); code != 0 {
@@ -85,8 +85,8 @@ func TestQQCheckJSON(t *testing.T) {
 }
 
 func TestQQCheckTextAndExitCodes(t *testing.T) {
-	withQQCheck(t, func(_ context.Context, mid string) (qqmusic.CheckResult, error) {
-		return qqmusic.CheckResult{MID: mid, State: "restricted", Code: 104003}, nil
+	withQQCheck(t, func(_ context.Context, mid string) (diagnostic.CheckResult, error) {
+		return diagnostic.CheckResult{MID: mid, State: "restricted", Code: 104003}, nil
 	})
 	var out, errOut bytes.Buffer
 	if code := command(context.Background(), []string{"check", "--source", "qqmusic", "--id", testQQMID}, &out, &errOut); code != 0 {
@@ -96,8 +96,8 @@ func TestQQCheckTextAndExitCodes(t *testing.T) {
 		t.Fatalf("text = %q", out.String())
 	}
 
-	withQQCheck(t, func(context.Context, string) (qqmusic.CheckResult, error) {
-		return qqmusic.CheckResult{}, errors.New("boom")
+	withQQCheck(t, func(context.Context, string) (diagnostic.CheckResult, error) {
+		return diagnostic.CheckResult{}, errors.New("boom")
 	})
 	out.Reset()
 	errOut.Reset()

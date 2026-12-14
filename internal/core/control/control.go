@@ -14,6 +14,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
@@ -176,6 +177,11 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no matching track")
 		}
 		selected = &tracks[0]
+		// Check QQ Music access before replacing the active queue, including
+		// when an aggregate query picks a QQ Music result.
+		if selected.RecordingSource() == media.SourceQQMusic {
+			r.ID = selected.ID
+		}
 	}
 	if r.ID != "" {
 		source, id, err := media.ParseID(r.ID)
@@ -186,6 +192,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("source disabled")
 		}
 		track, err := svc.Lookup(ctx, source, id)
+		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
+			return out, err
+		}
 		if err != nil || track.ID != r.ID || track.RecordingSource() != source {
 			return out, errors.New("track unavailable or source disabled")
 		}

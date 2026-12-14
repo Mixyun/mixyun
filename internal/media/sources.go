@@ -31,6 +31,7 @@ type SourceInfo struct {
 // These persisted keys differ from media IDs for files and YouTube Music.
 const (
 	BilibiliSetting     = "bilibili"
+	QQMusicSetting      = "qqmusic"
 	NetEaseSetting      = "netease"
 	SpotifySetting      = "spotify"
 	YouTubeMusicSetting = "youtubeMusic"
@@ -53,6 +54,7 @@ var sources = map[Source]SourceInfo{
 		Search: true, Playlists: true, SyncLikes: true, Radio: true,
 	},
 	SourceBilibili:  {Prefix: "bv", Setting: BilibiliSetting, Playback: NativeStream, Search: true, SelectQuality: true, Playlists: true},
+	SourceQQMusic:   {Prefix: "qq", Setting: QQMusicSetting, Playback: NativeStream, Search: true},
 	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
 	SourceNAS:       {Prefix: "nas", Playback: NASFile, Search: true},
 	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},

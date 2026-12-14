@@ -6,55 +6,66 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/core/control"
+	"github.com/fzn0x/mixmusic/internal/core/paths"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
-// qqSourceName is the public QQ Music metadata source. It is deliberately not
-// a media.Source: Mixyun has no playback route for QQ Music, so the source
-// never reaches control.Request.Validate, the player or the queue.
 const qqSourceName = "qqmusic"
 
-// qqSearchSongs is the single wiring point for internal/qqmusic. Only public,
-// unauthenticated song metadata is read; Mixyun never plays QQ Music.
 var qqSearchSongs = qqmusic.New().Search
 var qqSuggestSongs = qqmusic.New().Suggest
 
 type qqSearchResponse struct {
-	Mode     string         `json:"mode"`
-	OK       bool           `json:"ok"`
-	Error    string         `json:"error,omitempty"`
-	Source   string         `json:"source"`
-	Playable bool           `json:"playable"`
-	Songs    []qqmusic.Song `json:"songs"`
+	Tracks   []control.Track `json:"tracks"`
+	Mode     string          `json:"mode"`
+	OK       bool            `json:"ok"`
+	Error    string          `json:"error,omitempty"`
+	Source   string          `json:"source"`
+	Playable bool            `json:"playable"`
+	Songs    []qqmusic.Song  `json:"songs"`
 }
 
-// validateQQSearch accepts only the metadata lookup form. A query is required,
-// and the limit is optional; the parser already rejects explicit limits below 1.
-func validateQQSearch(r control.Request) error {
-	if r.ID != "" {
-		return errors.New("qqmusic search does not accept --id")
+// The standalone search also honors the desktop source preference.
+func qqEnabled() error {
+	dirs, err := paths.Resolve()
+	if err != nil {
+		return err
 	}
-	if strings.TrimSpace(r.Query) == "" {
-		return errors.New("provide a search query")
+	data, err := os.ReadFile(filepath.Join(dirs.Data, "settings.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	if r.Limit < 0 || r.Limit > 100 {
-		return errors.New("search limit must be 1 to 100")
+	if err != nil {
+		return err
+	}
+	prefs, err := settings.Decode(data)
+	if err != nil {
+		return err
+	}
+	if !prefs.MediaOn(media.SourceQQMusic) {
+		return errors.New("source disabled")
 	}
 	return nil
 }
 
-// qqCommand runs the public metadata lookup without resolving a data directory
-// or contacting a running player.
 func qqCommand(ctx context.Context, r control.Request, asJSON bool, out, errOut io.Writer) int {
 	limit := r.Limit
 	if limit == 0 {
 		limit = 10
 	}
-	songs, err := qqSearchSongs(ctx, r.Query, limit)
-	res := qqSearchResponse{Source: qqSourceName, Mode: "search", Songs: []qqmusic.Song{}}
+	var songs []qqmusic.Song
+	err := qqEnabled()
+	if err == nil {
+		songs, err = qqSearchSongs(ctx, r.Query, limit)
+	}
+	res := qqSearchResponse{Source: qqSourceName, Mode: "search", Songs: []qqmusic.Song{}, Tracks: []control.Track{}}
 	if errors.Is(err, qqmusic.ErrRefused) {
 		res.Mode = "suggestions"
 		songs, err = qqSuggestSongs(ctx, r.Query, limit)
@@ -66,7 +77,13 @@ func qqCommand(ctx context.Context, r control.Request, asJSON bool, out, errOut 
 	}
 	if err == nil {
 		res.OK = true
+		res.Playable = true
 		res.Songs = append(res.Songs, songs...)
+		for _, song := range songs {
+			if qqmusic.ValidMID(song.MID) {
+				res.Tracks = append(res.Tracks, control.Track{ID: media.ID(media.SourceQQMusic, song.MID), Source: media.SourceQQMusic, Title: song.Title, Artist: strings.Join(song.Singers, ", "), Duration: int(song.DurationMS)})
+			}
+		}
 	} else {
 		res.Error = err.Error()
 	}
@@ -81,7 +98,7 @@ func qqCommand(ctx context.Context, r control.Request, asJSON bool, out, errOut 
 			fmt.Fprintln(errOut, "QQ Music search returned 2001. Showing song suggestions.")
 		}
 		for _, song := range res.Songs {
-			fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", song.Title, strings.Join(song.Singers, ", "), song.Album, song.URL)
+			fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n", song.Title, strings.Join(song.Singers, ", "), song.Album, song.URL, media.ID(media.SourceQQMusic, song.MID))
 		}
 	}
 	if !res.OK {

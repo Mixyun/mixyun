@@ -189,7 +189,7 @@ go build -o mixyun ./cmd/mixyun-tui
 ```sh
 ./mixyun status --json
 ./mixyun search "晴天" --source netease --limit 5 --json
-./mixyun search "晴天" --source qqmusic --limit 5 --json  # 仅查询 QQ 音乐公开元数据
+./mixyun search "晴天" --source qqmusic --limit 5 --json
 ./mixyun check --source qqmusic --id MID --json  # 只诊断一首歌，不播放
 ./mixyun play --id ne:123456  # 替换为搜索结果中的 ID
 ./mixyun play --query "晴天" --source netease  # 用首条结果替换播放队列
@@ -208,11 +208,24 @@ go build -o mixyun ./cmd/mixyun-tui
 
 `queue` 与 `queue list` 等价。移动和移除只作用于待播条目，索引从 0 开始。脚本优先使用 `queue --json` 返回的条目 `uid`，例如 `mixyun queue remove @UID` 或 `mixyun queue move @FROM_UID @TO_UID`。重复歌曲各有独立 UID，队列重建后需重新读取。
 
-`--source qqmusic` 可独立查询 QQ 音乐公开歌曲资料，单次最多返回首屏 50 首。JSON 的 `songs` 包含歌曲 MID、标题、歌手和官方链接。`mode` 为 `search` 时可附带专辑、封面和时长。搜索返回业务码 2001 时，混云会尝试歌曲联想并标记 `mode` 为 `suggestions`。此入口仅用于查询，`playable` 为 `false`。
+`--source qqmusic` 可独立查询 QQ 音乐公开歌曲资料，单次最多返回首屏 50 首。JSON 的 `songs` 包含歌曲 MID、标题、歌手和官方链接。`mode` 为 `search` 时可附带专辑、封面和时长。搜索返回业务码 2001 时，混云会尝试歌曲联想并标记 `mode` 为 `suggestions`。`tracks` 提供可用于播放和入队的 `qq:` ID。`playable` 表示客户端支持该音源，单曲权限由平台决定。
 
 `mixyun check --source qqmusic --id MID --json` 用搜索返回的 14 位歌曲 MID 检查匿名访问权限。`ok` 表示诊断成功。`full` 表示首段解码成功且音频标称时长与曲库相差不超过 2 秒。`preview` 表示疑似试听，`restricted` 表示匿名播放受限，`unavailable` 表示缺少播放地址，其余情况标为 `unknown`。`duration_ms` 和 `audio_ms` 分别记录曲库和音频的时长。
 
-`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`qqmusic`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+
+### QQ 音乐
+
+在设置的音乐来源中启用「QQ 音乐」，即可在桌面搜索页选择该来源，或在终端搜索结果中选择歌曲。当前使用 QQ 音乐公开提供的音频。需要账号权益、仅提供试听或缺少播放地址时会提示原因。
+
+终端独立搜索和 `check` 支持直接运行。播放、入队和定位需先启动桌面端、TUI 或 daemon。下面的 `play` 会替换当前队列，`queue add` 用于追加歌曲。
+
+```sh
+mixyun search "春日影" --source qqmusic --json
+mixyun play --id qq:004Fy3wu3A1gHG
+mixyun seek 30
+mixyun queue add qq:004Fy3wu3A1gHG
+```
 
 ### Bilibili 音频
 

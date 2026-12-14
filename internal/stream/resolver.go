@@ -24,6 +24,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/proc"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/tools"
 )
 
@@ -132,13 +133,46 @@ func NavidromeSong(key string) (string, bool) {
 var ErrBadVideoID = errors.New("stream: not a YouTube video id")
 
 // ValidVideoID reports whether id is a YouTube video ID, or the key of a
-// NetEase, Navidrome or Bilibili recording.
-func ValidVideoID(id string) bool { return videoIDRe.MatchString(id) || IsBilibiliKey(id) }
+// NetEase, Navidrome, Bilibili or QQ Music recording.
+func ValidVideoID(id string) bool {
+	return videoIDRe.MatchString(id) || IsBilibiliKey(id) || IsQQMusicKey(id)
+}
 
 func BilibiliKey(id string) string { return "bv." + id }
 func IsBilibiliKey(key string) bool {
 	id, ok := strings.CutPrefix(key, "bv.")
 	return ok && bilibili.ValidID(id)
+}
+
+// QQMusicKey returns the key the proxy and the cache know a QQ Music song's
+// audio by: "qq." and the song's MID.
+func QQMusicKey(mid string) string { return "qq." + mid }
+
+// IsQQMusicKey reports whether key is the key of a QQ Music song.
+func IsQQMusicKey(key string) bool {
+	mid, ok := strings.CutPrefix(key, "qq.")
+	return ok && qqmusic.ValidMID(mid)
+}
+
+// qqAudioMime returns the MIME type of a QQ Music audio URL, from the file
+// name its path ends in, and audio/mp4 when it names none of those.
+func qqAudioMime(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return "audio/mp4"
+	}
+	lowered := strings.ToLower(u.Path)
+	for _, kind := range []struct{ suffix, mime string }{
+		{".flac", "audio/flac"},
+		{".mp3", "audio/mpeg"},
+		{".ogg", "audio/ogg"},
+		{".aac", "audio/aac"},
+	} {
+		if strings.HasSuffix(lowered, kind.suffix) {
+			return kind.mime
+		}
+	}
+	return "audio/mp4"
 }
 
 // Stream is the audio stream of a video.
@@ -454,6 +488,13 @@ func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality)
 			MimeType: "audio/mp4", Duration: a.Duration, Codec: a.Codec,
 			Bitrate: float64(a.Bandwidth) / 1000, Expires: a.Expires,
 		}, nil
+	}
+	if mid, ok := strings.CutPrefix(videoID, "qq."); ok {
+		link, err := qqmusic.Resolve(ctx, mid)
+		if err != nil {
+			return Stream{}, err
+		}
+		return Stream{URL: link, MimeType: qqAudioMime(link), Expires: time.Now().Add(expiryMargin + 5*time.Minute)}, nil
 	}
 	if song, ok := NetEaseSong(videoID); ok {
 		if r.NetEase == nil {

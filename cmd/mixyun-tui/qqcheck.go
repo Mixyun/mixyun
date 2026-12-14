@@ -9,12 +9,13 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/qqmusic/diagnostic"
 )
 
-var qqCheckSong = qqmusic.Check
+var qqCheckSong = diagnostic.Check
 
 type qqCheckResponse struct {
-	qqmusic.CheckResult
+	diagnostic.CheckResult
 	OK     bool   `json:"ok"`
 	Error  string `json:"error,omitempty"`
 	Source string `json:"source"`

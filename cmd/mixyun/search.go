@@ -35,16 +35,17 @@ const (
 	// YouTube Music doesn't list.
 	youtubeScope
 	bilibiliScope
+	qqmusicScope
 )
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili"}
+	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -76,9 +77,14 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
 	}
-	if !s.sourceOn(media.SourceBilibili) && r.Additional != nil {
+	if r.Additional != nil && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic)) {
 		r.Additional = maps.Clone(r.Additional)
-		delete(r.Additional, media.SourceBilibili)
+		if !s.sourceOn(media.SourceBilibili) {
+			delete(r.Additional, media.SourceBilibili)
+		}
+		if !s.sourceOn(media.SourceQQMusic) {
+			delete(r.Additional, media.SourceQQMusic)
+		}
 	}
 	return r
 }
@@ -108,6 +114,8 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 	switch scope {
 	case bilibiliScope:
 		return r.Additional[media.SourceBilibili]
+	case qqmusicScope:
+		return r.Additional[media.SourceQQMusic]
 	case spotifyScope:
 		return r.Spotify
 	case neteaseScope:
@@ -116,7 +124,7 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 		return r.YouTube
 	}
 	return media.SearchResults{
-		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks),
+		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks),
 		Videos:    interleave(r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos),
 		Albums:    interleave(r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums),
 		Artists:   interleave(r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists),

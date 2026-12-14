@@ -1,22 +1,24 @@
-package qqmusic
+package diagnostic
 
 import (
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 )
 
 func TestClassify(t *testing.T) {
 	const ms = int64(269000)
-	play := func(dur int64, code int, paid bool, url string, preview bool) Playback {
-		p := Playback{URL: url, Code: code, Paid: paid, Preview: preview}
+	play := func(dur int64, code int, paid bool, url string, preview bool) qqmusic.Playback {
+		p := qqmusic.Playback{URL: url, Code: code, Paid: paid, Preview: preview}
 		p.Song.DurationMS = dur
 		return p
 	}
 	cases := []struct {
 		want  string
-		p     Playback
+		p     qqmusic.Playback
 		audio int64
 	}{
 		{"restricted", play(ms, 104003, true, "", false), 0},

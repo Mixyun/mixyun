@@ -57,6 +57,23 @@ func TestRecordingRoutes(t *testing.T) {
 	}
 }
 
+func TestQQMusicStreamKey(t *testing.T) {
+	const mid = "0123456789abcd"
+	track := media.Track{ID: "qq:" + mid, Source: media.SourceQQMusic}
+	key, err := StreamKey(track)
+	if err != nil || key != stream.QQMusicKey(mid) {
+		t.Fatalf("stream key %s: %q %v", track.ID, key, err)
+	}
+	for _, id := range []string{"qq:", "qq:short", "qq:" + mid + "-"} {
+		if _, err := StreamKey(media.Track{ID: id}); !errors.Is(err, media.ErrBadID) {
+			t.Errorf("unexpected proxy key for %s", id)
+		}
+	}
+	if _, err := StreamKey(media.Track{ID: track.ID, Source: media.SourceNetEase}); !errors.Is(err, media.ErrBadID) {
+		t.Errorf("unexpected proxy key for a conflicting source")
+	}
+}
+
 func TestNativeResolverIsolation(t *testing.T) {
 	resolver := stream.NewResolver(nil, "")
 	var external atomic.Int32

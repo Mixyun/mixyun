@@ -12,6 +12,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/internal/subsonic"
@@ -67,6 +68,11 @@ func StreamKey(t media.Track) (string, error) {
 		return native, nil
 	case media.SourceNetEase:
 		return stream.NetEaseKey(native), nil
+	case media.SourceQQMusic:
+		if !qqmusic.ValidMID(native) {
+			return "", media.ErrBadID
+		}
+		return stream.QQMusicKey(native), nil
 	case media.SourceNavidrome:
 		return stream.NavidromeKey(native), nil
 	}

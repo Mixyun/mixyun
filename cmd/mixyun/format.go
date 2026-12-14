@@ -139,6 +139,8 @@ func sourceName(s media.Source) string {
 		return "YouTube Music"
 	case media.SourceBilibili:
 		return "Bilibili"
+	case media.SourceQQMusic:
+		return "QQ 音乐"
 	case media.SourceNetEase:
 		return "网易云音乐"
 	case media.SourceFile:

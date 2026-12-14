@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -70,6 +71,7 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
 	fn.Register(media.SourceNetEase, c.a.netease.Search)
 	fn.Register(media.SourceBilibili, bilibili.Search)
+	fn.Register(media.SourceQQMusic, qqmusic.Search)
 	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
 	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))

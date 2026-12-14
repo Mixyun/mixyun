@@ -23,6 +23,8 @@ func sourceLabel(key string) string {
 	switch key {
 	case settings.SourceBilibili:
 		return "Bilibili"
+	case settings.SourceQQMusic:
+		return "QQ 音乐"
 	case settings.SourceNetEase:
 		return "网易云音乐"
 	case settings.SourceSpotify:

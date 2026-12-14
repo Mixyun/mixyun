@@ -230,7 +230,7 @@ func (a *App) toolSearch(ctx context.Context, args json.RawMessage) (mcp.Result,
 	out := assistantSearch{Results: []assistantResult{}, Problems: res.Errors}
 	wants := func(k string) bool { return kind == k || kind == "any" && k != kindVideo }
 	if wants(kindSong) {
-		for _, t := range interleave(limit, songs(yt.Tracks), songs(sp.Tracks), songs(res.Additional[media.SourceBilibili].Tracks)) {
+		for _, t := range interleave(limit, songs(yt.Tracks), songs(sp.Tracks), songs(res.Additional[media.SourceBilibili].Tracks), songs(res.Additional[media.SourceQQMusic].Tracks)) {
 			out.Results = append(out.Results, a.songResult(t, kindSong))
 		}
 	}

@@ -14,6 +14,7 @@ import (
 )
 
 func stubQQSearch(t *testing.T, songs []qqmusic.Song, err error) {
+	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
 	t.Helper()
 	previous := qqSearchSongs
 	qqSearchSongs = func(_ context.Context, _ string, limit int) ([]qqmusic.Song, error) {
@@ -36,7 +37,7 @@ func qqJSON(t *testing.T, wantCode int, args ...string) qqSearchResponse {
 	if got != wantCode {
 		t.Fatalf("%v: exit %d, want %d: %s", args, got, wantCode, out.String())
 	}
-	if wantCode != 2 && (res.Source != qqSourceName || res.Playable) {
+	if wantCode != 2 && (res.Source != qqSourceName || res.Playable != res.OK) {
 		t.Fatalf("%v: source %q playable %v", args, res.Source, res.Playable)
 	}
 	if res.OK != (wantCode == 0) {
@@ -54,8 +55,11 @@ func TestParseQQMusicSearch(t *testing.T) {
 	if got, err := parseCommand([]string{"search", "晴天", "--source", "qqmusic"}); err != nil || got.Limit != 0 {
 		t.Fatalf("default limit: %+v, %v", got, err)
 	}
+	if _, err := parseCommand([]string{"play", "--query", "春日影", "--source", "qqmusic"}); err != nil {
+		t.Fatal(err)
+	}
 	for _, args := range [][]string{
-		{"play", "--query", "晴天", "--source", "qqmusic"},
+
 		{"play", "--id", "qq:123", "--source", "qqmusic"},
 		{"search", "晴天", "--source", "qqmusic", "--id", "qq:123"},
 		{"search", "", "--source", "qqmusic"},
@@ -73,14 +77,17 @@ func TestParseQQMusicSearch(t *testing.T) {
 func TestQQMusicSearchJSON(t *testing.T) {
 	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir()) // no daemon: the lookup must not contact a player
 	stubQQSearch(t, []qqmusic.Song{
-		{MID: "001", Title: "晴天", Singers: []string{"周杰伦"}, Album: "叶惠美", URL: "https://y.qq.com/n/ryqq/songDetail/001", DurationMS: 269000},
+		{MID: "0039MnYb0qxYhV", Title: "晴天", Singers: []string{"周杰伦"}, Album: "叶惠美", URL: "https://y.qq.com/n/ryqq/songDetail/001", DurationMS: 269000},
 	}, nil)
 	res := qqJSON(t, 0, "search", "周杰伦", "--source", "qqmusic", "--limit", "1")
 	if len(res.Songs) != 1 {
 		t.Fatalf("limit not applied: %+v", res.Songs)
 	}
 	song := res.Songs[0]
-	if song.MID != "001" || song.Title != "晴天" || len(song.Singers) != 1 || song.Singers[0] != "周杰伦" ||
+	if len(res.Tracks) != 1 || res.Tracks[0].ID != "qq:0039MnYb0qxYhV" {
+		t.Fatal(res.Tracks)
+	}
+	if song.MID != "0039MnYb0qxYhV" || song.Title != "晴天" || len(song.Singers) != 1 || song.Singers[0] != "周杰伦" ||
 		song.Album != "叶惠美" || song.URL != "https://y.qq.com/n/ryqq/songDetail/001" || song.DurationMS != 269000 {
 		t.Fatalf("unexpected song: %+v", song)
 	}
@@ -92,7 +99,7 @@ func TestQQMusicSearchPlain(t *testing.T) {
 	if code := command(t.Context(), []string{"search", "晴天", "--source", "qqmusic"}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
-	want := "晴天\t周杰伦\t叶惠美\thttps://y.qq.com/n/ryqq/songDetail/001\n"
+	want := "晴天\t周杰伦\t叶惠美\thttps://y.qq.com/n/ryqq/songDetail/001\tqq:001\n"
 	if out.String() != want || errOut.Len() != 0 {
 		t.Fatalf("got %q, %q", out.String(), errOut.String())
 	}
@@ -123,6 +130,7 @@ func TestQQMusicSearchErrors(t *testing.T) {
 }
 
 func TestQQMusicLimitPassedToBackend(t *testing.T) {
+	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
 	var got int
 	previous := qqSearchSongs
 	qqSearchSongs = func(_ context.Context, _ string, limit int) ([]qqmusic.Song, error) {

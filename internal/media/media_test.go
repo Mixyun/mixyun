@@ -77,3 +77,18 @@ func TestSourceCapabilities(t *testing.T) {
 		t.Error("unregistered service has capabilities")
 	}
 }
+
+// TestQQMusicSource keeps QQ Music a standalone streaming source: search
+// and native playback, without quality selection, playlists or an account.
+func TestQQMusicSource(t *testing.T) {
+	info := SourceQQMusic.Info()
+	if info.Prefix != "qq" || info.Setting != QQMusicSetting || info.Playback != NativeStream || !info.Search {
+		t.Errorf("QQ Music capabilities = %+v", info)
+	}
+	if info.SelectQuality || info.Playlists || info.Suggestions || info.Radio {
+		t.Errorf("QQ Music has capabilities it doesn't implement: %+v", info)
+	}
+	if id := ID(SourceQQMusic, "0039MnYb0qxYhV"); id != "qq:0039MnYb0qxYhV" {
+		t.Errorf("QQ Music ID = %q", id)
+	}
+}

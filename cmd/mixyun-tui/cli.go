@@ -22,15 +22,13 @@ const usage = `Usage of mixyun:
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
-       mixyun search QUERY --source qqmusic [--limit 1..100] [--json]
        mixyun check --source qqmusic --id MID [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, bilibili, file, navidrome (when available). A query plays the first result.
-qqmusic returns up to 50 songs or suggestions without a daemon or player,
-is never played, queued or mixed with other sources, and JSON reports playable
-false. check diagnoses one 14-character QQ Music MID without playing it.
+spotify, bilibili, qqmusic, file, navidrome (when available). A query plays the first result.
+QQ Music search and check also work without a player. Use qq:MID for playback
+and queue edits, or the 14-character MID alone for check.
 `
 
 func parseCommand(args []string) (control.Request, error) {
@@ -95,12 +93,6 @@ func parseCommand(args []string) (control.Request, error) {
 	if r.Command == "check" {
 		return r, validateQQCheck(r)
 	}
-	if r.Source == qqSourceName {
-		if r.Command != "search" {
-			return r, errors.New("use search or check for qqmusic")
-		}
-		return r, validateQQSearch(r)
-	}
 	return r, r.Validate()
 }
 
@@ -118,7 +110,7 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 	if r.Command == "check" {
 		return qqCheckCommand(ctx, r, err, asJSON, out, errOut)
 	}
-	if err == nil && r.Source == qqSourceName {
+	if err == nil && r.Command == "search" && r.Source == qqSourceName {
 		return qqCommand(ctx, r, asJSON, out, errOut)
 	}
 	code := 2
