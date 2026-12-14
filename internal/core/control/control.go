@@ -16,6 +16,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 type Request struct {
@@ -28,6 +29,7 @@ type Request struct {
 	ID      string       `json:"id,omitempty"`
 	Source  media.Source `json:"source,omitempty"`
 	Limit   int          `json:"limit,omitempty"`
+	Offset  int          `json:"offset,omitempty"`
 	Value   float64      `json:"value,omitempty"`
 }
 
@@ -58,13 +60,62 @@ type Status struct {
 	Error    string `json:"error,omitempty"`
 }
 
+// LyricSource is a track's lyrics and how far they shift against the audio,
+// earlier above 0, in milliseconds.
+type LyricSource struct {
+	Lyrics lyrics.Lyrics
+	// OffsetMs is how far the lyrics show moved from the song's time,
+	// earlier above 0, in milliseconds, at the track's own speed: the
+	// track's own timing and EveryMs.
+	OffsetMs int
+	// EveryMs is the part of OffsetMs that is the settings' timing of every
+	// song, which is of the song's time and so moves with the speed the
+	// track plays at, as the desktop's lyricsShift moves it.
+	EveryMs int
+}
+
+// Lyric is the line of a track's lyrics at the position the player last
+// reported, and the states in which there is no line.
+type Lyric struct {
+	State      string `json:"state"`
+	TrackID    string `json:"track_id,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Synced     bool   `json:"synced"`
+	PositionMs int64  `json:"position_ms"`
+	OffsetMs   int    `json:"offset_ms,omitempty"`
+	Line       string `json:"line"`
+	LineIndex  int    `json:"line_index"`
+	LineTimeMs int    `json:"line_time_ms,omitempty"`
+}
+
+// The states of Lyric.State.
+const (
+	// LyricNoTrack is the state when no track is playing.
+	LyricNoTrack = "no_track"
+	// LyricSynced has timed lyrics; Line is the line sung at PositionMs.
+	LyricSynced = "synced"
+	// LyricUnsynced has lyrics without times: there is no current line.
+	LyricUnsynced = "unsynced"
+	// LyricInstrumental marks a track whose lyrics are instrumental.
+	LyricInstrumental = "instrumental"
+	// LyricNone marks a track with no lyrics.
+	LyricNone = "none"
+	// LyricTrackChanged means the track changed while its lyrics were asked
+	// for: the answer is not the new track's, and Line is empty.
+	LyricTrackChanged = "track_changed"
+)
+
 type Response struct {
-	OK       bool           `json:"ok"`
-	Error    string         `json:"error,omitempty"`
-	Instance string         `json:"instance,omitempty"`
-	Status   *Status        `json:"status,omitempty"`
-	Tracks   []Track        `json:"tracks"`
-	Failed   []media.Source `json:"failed_sources,omitempty"`
+	OK        bool           `json:"ok"`
+	Error     string         `json:"error,omitempty"`
+	Instance  string         `json:"instance,omitempty"`
+	Status    *Status        `json:"status,omitempty"`
+	Lyrics    *Lyric         `json:"lyrics,omitempty"`
+	Playlists []Playlist     `json:"playlists,omitempty"`
+	Playlist  *Playlist      `json:"playlist,omitempty"`
+	Page      *Page          `json:"page,omitempty"`
+	Tracks    []Track        `json:"tracks"`
+	Failed    []media.Source `json:"failed_sources,omitempty"`
 }
 
 type Service struct {
@@ -72,13 +123,34 @@ type Service struct {
 	Settings func() settings.Settings
 	Search   func(media.Source) catalog.SearchFuncs
 	Lookup   func(context.Context, media.Source, string) (media.Track, error)
+	Lyrics   func(context.Context, media.Track) (LyricSource, error)
+	// Playlists lists the local library's playlists, without tracks, and
+	// Playlist returns one of them with its tracks. They are the only
+	// playlist source a terminal command may read: never a service's
+	// private collection.
+	Playlists func() []media.Playlist
+	Playlist  func(string) (media.Playlist, error)
 }
 
 func (r Request) Validate() error {
-	if r.ID != "" {
+	if r.ID != "" && r.Command != "playlist" {
 		if _, _, err := media.ParseID(r.ID); err != nil {
 			return err
 		}
+	}
+	if r.Command == "playlist" {
+		if _, err := playlistKey(r.ID); err != nil {
+			return err
+		}
+		if r.Query != "" || r.Source != "" || r.Index != 0 || r.To != 0 || r.UID != "" || r.ToUID != "" || r.Value != 0 {
+			return errors.New("expected one local playlist ID")
+		}
+	}
+	if r.Offset < 0 {
+		return errors.New("offset must be non-negative")
+	}
+	if r.Offset != 0 && r.Command != "playlists" && r.Command != "playlist" {
+		return errors.New("unexpected offset")
 	}
 	if r.Command == "queue-add" || r.Command == "queue-next" {
 		if r.ID == "" || r.Query != "" || r.Source != "" || r.Limit != 0 {
@@ -86,7 +158,7 @@ func (r Request) Validate() error {
 		}
 		return nil
 	}
-	if r.ID != "" && (r.Command != "play" || r.Query != "" || r.Source != "") {
+	if r.ID != "" && r.Command != "playlist" && (r.Command != "play" || r.Query != "" || r.Source != "") {
 		return errors.New("use play --id ID alone")
 	}
 	if r.Query != "" && r.Command != "play" && r.Command != "search" {
@@ -95,7 +167,10 @@ func (r Request) Validate() error {
 	if r.Source != "" && (r.Query == "" || !r.Source.Info().Search) {
 		return errors.New("provide a supported source and query")
 	}
-	if r.Limit < 0 || r.Limit > 100 || (r.Limit != 0 && r.Command != "search") {
+	if r.Limit < 0 || r.Limit > 100 {
+		return errors.New("limit must be 1 to 100")
+	}
+	if r.Limit != 0 && r.Command != "search" && r.Command != "playlists" && r.Command != "playlist" {
 		return errors.New("search limit must be 1 to 100")
 	}
 	switch r.Command {
@@ -103,7 +178,7 @@ func (r Request) Validate() error {
 		if r.Index < 0 || r.To < 0 {
 			return errors.New("queue indices must be non-negative")
 		}
-	case "status", "queue", "next", "previous", "pause", "play":
+	case "status", "queue", "next", "previous", "pause", "play", "lyrics", "playlists", "playlist":
 	case "search":
 		if strings.TrimSpace(r.Query) == "" {
 			return errors.New("provide a search query")
@@ -155,6 +230,12 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	out := Response{Tracks: []Track{}}
 	if err := r.Validate(); err != nil {
 		return out, err
+	}
+	// Browsing local playlists reads the library only: it neither needs a
+	// player nor touches one, so the queue and its progress stay as they
+	// were.
+	if r.Command == "playlists" || r.Command == "playlist" {
+		return svc.browse(r)
 	}
 	p := svc.Player
 	if p == nil {
@@ -280,13 +361,26 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			track.UID = item.UID
 			out.Tracks = append(out.Tracks, track)
 		}
+	case "lyrics":
+		lv, snapshot, err := svc.lyricsView(ctx, p, state)
+		if err != nil {
+			return out, err
+		}
+		// The status is of the same snapshot the line was chosen in.
+		out.Lyrics, state = lv, snapshot
 	}
-	if r.Command != "queue" && r.Command != "status" {
+	if r.Command != "queue" && r.Command != "status" && r.Command != "lyrics" {
 		if err := p.WaitPending(ctx); err != nil {
 			return out, err
 		}
 		state = p.State()
 	}
+	out.Status = statusOf(state)
+	return out, nil
+}
+
+// statusOf describes a player state without changing it.
+func statusOf(state player.State) *Status {
 	status := &Status{
 		Playing: state.Playing, Loading: state.Loading, Waiting: state.Waiting,
 		Position: state.Position.Milliseconds(), Duration: state.Duration.Milliseconds(),
@@ -298,8 +392,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		track.UID = cur.UID
 		status.Track = &track
 	}
-	out.Status = status
-	return out, nil
+	return status
 }
 
 func queueEntry(state player.State, index int, uid string) (string, error) {

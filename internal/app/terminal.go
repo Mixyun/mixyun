@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/control"
@@ -32,5 +33,21 @@ func (a *App) StartTerminalControl() (func(), error) {
 		}
 		return fn.Only(only)
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get})
+	lyrics := func(ctx context.Context, t media.Track) (control.LyricSource, error) {
+		c := &Catalog{a}
+		l, err := c.Lyrics(ctx, t)
+		if err != nil {
+			return control.LyricSource{}, err
+		}
+		// The track's own timing, and settings' timing of every song apart:
+		// the terminal scales the latter by the speed it plays at, as the
+		// desktop's lyricsShift does.
+		own := int(c.LyricsOffset(t, l) / time.Millisecond)
+		every := a.settings.Get().LyricsOffset
+		return control.LyricSource{Lyrics: l, OffsetMs: own + every, EveryMs: every}, nil
+	}
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics,
+		Playlists: func() []media.Playlist { return a.library.Playlists() },
+		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
+	})
 }

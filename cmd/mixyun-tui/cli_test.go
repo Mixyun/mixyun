@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,10 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
+	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 func TestCLICommands(t *testing.T) {
@@ -154,6 +160,81 @@ func TestCLILocalPlayback(t *testing.T) {
 
 }
 
+// TestCLILyrics reads the current lyric line over IPC, with the player's
+// position, as JSON and as text, for a TUI and a daemon endpoint alike.
+func TestCLILyrics(t *testing.T) {
+	lines := lyrics.Lyrics{Synced: true, Source: "Test", Lines: []lyrics.Line{
+		{TimeMs: 1000, Text: "first"}, {TimeMs: 5000, Text: "second"}, {TimeMs: 9000, Text: "third"},
+	}}
+	for _, kind := range []string{"tui", "daemon"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("MIXMUSIC_DATA_DIR", dir)
+			dirs, err := paths.Resolve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			track := media.Track{ID: "ne:7", Source: media.SourceNetEase, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
+			p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{},
+				player.Saved{Tracks: []media.Track{track}, Index: 0, Position: 5200})
+			t.Cleanup(p.Close)
+			svc := control.Service{Player: p, Settings: settings.Default, Lyrics: func(context.Context, media.Track) (control.LyricSource, error) {
+				return control.LyricSource{Lyrics: lines}, nil
+			}}
+			stop, err := control.Listen(dirs.Data, kind, svc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stop()
+			var buf bytes.Buffer
+			if code := command(t.Context(), []string{"lyrics", "--json"}, &buf, &buf); code != 0 {
+				t.Fatalf("exit %d: %s", code, buf.String())
+			}
+			var res control.Response
+			if err := json.Unmarshal(buf.Bytes(), &res); err != nil || !res.OK || res.Instance != kind {
+				t.Fatalf("%s: %v", buf.String(), err)
+			}
+			l := res.Lyrics
+			if l == nil || l.State != control.LyricSynced || l.Line != "second" || l.LineIndex != 1 ||
+				l.LineTimeMs != 5000 || l.PositionMs != 5200 || l.TrackID != "ne:7" {
+				t.Fatalf("lyrics = %+v", l)
+			}
+			buf.Reset()
+			if code := command(t.Context(), []string{"lyrics"}, &buf, &buf); code != 0 || buf.String() != "5.2s\tsecond\n" {
+				t.Fatalf("exit %d: %q", code, buf.String())
+			}
+		})
+	}
+	// No current track is a state of its own, not an error.
+	t.Run("no track", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("MIXMUSIC_DATA_DIR", dir)
+		dirs, err := paths.Resolve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{})
+		t.Cleanup(p.Close)
+		stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: p, Settings: settings.Default})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		var buf bytes.Buffer
+		if code := command(t.Context(), []string{"lyrics", "--json"}, &buf, &buf); code != 0 {
+			t.Fatalf("exit %d: %s", code, buf.String())
+		}
+		var res control.Response
+		if err := json.Unmarshal(buf.Bytes(), &res); err != nil || !res.OK || res.Lyrics == nil || res.Lyrics.State != control.LyricNoTrack {
+			t.Fatalf("lyrics = %+v, %v", res.Lyrics, err)
+		}
+		buf.Reset()
+		if code := command(t.Context(), []string{"lyrics"}, &buf, &buf); code != 0 || buf.String() != "no track\n" {
+			t.Fatalf("exit %d: %q", code, buf.String())
+		}
+	})
+}
+
 func TestParseQueueCommand(t *testing.T) {
 	for _, tc := range []struct {
 		args string
@@ -176,5 +257,73 @@ func TestParseQueueCommand(t *testing.T) {
 		if _, err := parseCommand(strings.Fields(args)); err == nil {
 			t.Errorf("accepted %s", args)
 		}
+	}
+}
+
+func TestCLIPlaylists(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist := media.Playlist{
+		ID: "mx:abc", Source: media.SourceLocal, Title: "Night", TrackCount: 2,
+		Tracks: []media.Track{
+			{ID: "file:1", Source: media.SourceFile, Title: "One", Artists: []media.Ref{{Name: "A"}}},
+			{ID: "file:2", Source: media.SourceFile, Title: "Two", Artists: []media.Ref{{Name: "B"}}},
+		},
+	}
+	stop, err := control.Listen(dirs.Data, "tui", control.Service{
+		Playlists: func() []media.Playlist { return []media.Playlist{playlist} },
+		Playlist: func(id string) (media.Playlist, error) {
+			if id != "abc" {
+				return media.Playlist{}, errors.New("no playlist")
+			}
+			return playlist, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		var buf bytes.Buffer
+		code := command(t.Context(), args, &buf, &buf)
+		return code, buf.String()
+	}
+	code, text := run("playlists")
+	if code != 0 || text != "mx:abc\tNight\t2\n" {
+		t.Fatalf("exit %d: %q", code, text)
+	}
+	code, text = run("playlist", "mx:abc", "--json")
+	var res control.Response
+	if err := json.Unmarshal([]byte(text), &res); err != nil || code != 0 || !res.OK {
+		t.Fatalf("exit %d: %s", code, text)
+	}
+	if res.Playlist == nil || res.Playlist.Title != "Night" || len(res.Tracks) != 2 || res.Page == nil || res.Page.Total != 2 {
+		t.Fatalf("playlist = %+v, page %+v, tracks %+v", res.Playlist, res.Page, res.Tracks)
+	}
+	if code, text = run("playlist", "mx:abc", "--limit", "1", "--offset", "1"); code != 0 || text != "file:2\tTwo\tB\n" {
+		t.Fatalf("second page: exit %d: %q", code, text)
+	}
+	if code, _ = run("playlist", "mx:nope"); code != 1 {
+		t.Fatalf("unknown playlist exit %d", code)
+	}
+	if code, _ = run("playlist", "yt:abc"); code != 2 {
+		t.Fatalf("cloud playlist exit %d", code)
+	}
+	if code, _ = run("playlist", "file:1"); code != 2 {
+		t.Fatalf("track ID as playlist exit %d", code)
+	}
+	if code, _ = run("playlists", "--limit", "0"); code != 2 {
+		t.Fatalf("bad limit exit %d", code)
+	}
+	if code, _ = run("playlists", "--offset", "-2"); code != 2 {
+		t.Fatalf("bad offset exit %d", code)
+	}
+	if code, _ = run("status"); code != 1 {
+		t.Fatalf("status without a player exit %d", code)
 	}
 }

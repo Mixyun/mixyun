@@ -490,7 +490,11 @@ func searchNavidrome(ctx context.Context, nd *subsonic.Client, query string) (me
 	return out, nil
 }
 
-func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.LyricsBundle, error) {
+// lyricsOf returns a track's lyrics and the translation that came with
+// them, before the translation the settings ask for, the romanization and
+// the timing the display applies: the terminal's CLI reads the current line
+// from this alone, without asking a translation service.
+func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (lyrics.Lyrics, *lyrics.Translation, error) {
 	set := b.Settings()
 	var localLyr lyrics.Lyrics
 	hasLocal := false
@@ -509,7 +513,7 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 			}
 			localLyr, hasLocal = lyricssources.LocalLyrics(filePaths)
 			if hasLocal && localLyr.Synced {
-				return buildLyricsBundle(ctx, localLyr, set, b.getUnison(), nil), nil
+				return localLyr, nil, nil
 			}
 		}
 	}
@@ -530,7 +534,7 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 		if t, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
 			tr = &t
 		}
-		return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
+		return l, tr, nil
 	}
 
 	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase.
@@ -547,7 +551,7 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 					if t, ok := lyricssources.AlignNetEaseTranslation(found, l, to); ok {
 						tr = &t
 					}
-					return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
+					return l, tr, nil
 				}
 			}
 		}
@@ -595,14 +599,25 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 	l, err = lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
 	if err != nil {
 		if hasLocal {
-			return buildLyricsBundle(ctx, localLyr, set, b.getUnison(), nil), nil
+			return localLyr, nil, nil
 		}
-		return tui.LyricsBundle{}, err
+		return lyrics.Lyrics{}, nil, err
 	}
 	if hasLocal && !l.Synced {
-		return buildLyricsBundle(ctx, localLyr, set, b.getUnison(), nil), nil
+		return localLyr, nil, nil
 	}
-	return buildLyricsBundle(ctx, l, set, b.getUnison(), nil), nil
+	return l, nil, nil
+}
+
+// Lyrics returns a track's lyrics with the translation and romanization the
+// settings ask for, ready for the terminal's display.
+func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.LyricsBundle, error) {
+	set := b.Settings()
+	l, tr, err := b.lyricsOf(ctx, track)
+	if err != nil {
+		return tui.LyricsBundle{}, err
+	}
+	return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
 }
 
 func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountStatus {
