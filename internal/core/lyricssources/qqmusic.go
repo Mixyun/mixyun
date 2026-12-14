@@ -3,6 +3,7 @@ package lyricssources
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
@@ -40,21 +41,31 @@ func QQMusicMID(track media.Track) (mid string, ok bool) {
 // answer, which the caller may log and may ask the other sources past too.
 func QQMusicLyrics(ctx context.Context, track media.Track, customize settings.Customize,
 	fetch func(context.Context, string) (qqmusic.SongLyrics, error)) (l lyrics.Lyrics, ok bool, err error) {
+	l, _, ok, err = QQMusicLyricsOf(ctx, track, customize, fetch)
+	return l, ok, err
+}
+
+// QQMusicLyricsOf is QQMusicLyrics, with too the answer of QQ Music the
+// lyrics were made of, which holds their translation when QQ Music has one:
+// the words of the song, and the same song's translation, come in one answer.
+// found is the zero SongLyrics when ok is false.
+func QQMusicLyricsOf(ctx context.Context, track media.Track, customize settings.Customize,
+	fetch func(context.Context, string) (qqmusic.SongLyrics, error)) (l lyrics.Lyrics, found qqmusic.SongLyrics, ok bool, err error) {
 	mid, ok := QQMusicMID(track)
 	if !ok || !customize.SourceOn(settings.SourceQQMusic) {
-		return lyrics.Lyrics{}, false, nil
+		return lyrics.Lyrics{}, qqmusic.SongLyrics{}, false, nil
 	}
-	found, err := fetch(ctx, mid)
+	found, err = fetch(ctx, mid)
 	if errors.Is(err, qqmusic.ErrNoLyrics) {
-		return lyrics.Lyrics{}, false, nil
+		return lyrics.Lyrics{}, qqmusic.SongLyrics{}, false, nil
 	}
 	if err != nil {
-		return lyrics.Lyrics{}, false, err
+		return lyrics.Lyrics{}, qqmusic.SongLyrics{}, false, err
 	}
 	if l, ok = ParseQQMusic(found); !ok {
-		return lyrics.Lyrics{}, false, nil
+		return lyrics.Lyrics{}, qqmusic.SongLyrics{}, false, nil
 	}
-	return l, true, nil
+	return l, found, true, nil
 }
 
 // ParseQQMusic converts the lyrics QQ Music has of a song into
@@ -72,4 +83,74 @@ func ParseQQMusic(found qqmusic.SongLyrics) (lyrics.Lyrics, bool) {
 	l := lyrics.Timed(lines, QQMusicSource)
 	l.Language = lyrics.GuessLanguage(l.Lines)
 	return l, true
+}
+
+// AlignQQMusicTranslation aligns QQ Music's translation of its lyrics l to
+// l's lines, by their times as AlignLRC does, when QQ Music wrote the
+// translation in the language to: to of "zh" for a translation in Chinese,
+// as QQ Music has them. None for a song without one, a translation of
+// another language than to, or lyrics of another source.
+//
+// QQ Music's romanization, its roma, comes encrypted (see A.md): none is
+// made here in its place, and TranslatedLine.Romanized stays empty.
+func AlignQQMusicTranslation(found qqmusic.SongLyrics, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
+	if found.Translation == "" || len(l.Lines) == 0 || to == "" {
+		return lyrics.Translation{}, false
+	}
+	// Only a translation in the language asked for shows as it: the one
+	// QQ Music has is in its own language, Chinese, and says so.
+	if !sameLyricsLanguage(lyrics.GuessLanguage(lyrics.ParseLRC(found.Translation)), to) {
+		return lyrics.Translation{}, false
+	}
+	meanings := lyrics.AlignLRC(l.Lines, found.Translation)
+	tr := lyrics.Translation{From: l.Language, To: to, Lines: make([]lyrics.TranslatedLine, len(l.Lines))}
+	some := false
+	for i, line := range l.Lines {
+		text := strings.TrimSpace(meanings[i])
+		if text == "" || text == line.Text {
+			continue
+		}
+		tr.Lines[i].Text = text
+		some = true
+	}
+	if !some {
+		return lyrics.Translation{}, false
+	}
+	return tr, true
+}
+
+// sameLyricsLanguage tells whether lyrics in the language lang are in the
+// language to, a code of ISO 639-1 that may name a region or a script, as
+// "pt-BR" or "zh-Hant": Chinese of a script other than the one to names is
+// another language, as a translation in simplified characters isn't one in
+// traditional ones.
+func sameLyricsLanguage(lang, to string) bool {
+	lang, to = strings.ToLower(lang), strings.ToLower(to)
+	if lang == "" || to == "" {
+		return false
+	}
+	if lang == to {
+		return true
+	}
+	base, toBase := lang, to
+	if i := strings.IndexByte(base, '-'); i >= 0 {
+		base = base[:i]
+	}
+	if i := strings.IndexByte(toBase, '-'); i >= 0 {
+		toBase = toBase[:i]
+	}
+	if base != toBase {
+		return false
+	}
+	if base == "zh" {
+		// QQ Music's translation is in simplified characters: a translation
+		// into traditional ones isn't one.
+		for _, part := range strings.Split(to, "-") {
+			switch part {
+			case "hant", "tw", "hk", "mo":
+				return false
+			}
+		}
+	}
+	return true
 }

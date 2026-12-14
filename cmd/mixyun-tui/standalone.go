@@ -506,13 +506,22 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 	}
 
 	// QQ Music's own lyrics come first for its recordings: they are of that
-	// recording, not of a match elsewhere.
-	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, set.Customize, qqGetLyrics)
+	// recording, not of a match elsewhere. Its translation of them comes
+	// with them, line by line.
+	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, track, set.Customize, qqGetLyrics)
 	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
 		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", track.ID, err)
 	}
 	if ok {
-		return buildLyricsBundle(ctx, l, set, b.getUnison(), nil), nil
+		var tr *lyrics.Translation
+		to := set.Translation.LyricsTranslateTo
+		if to == "" {
+			to = "zh"
+		}
+		if t, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
+			tr = &t
+		}
+		return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
 	}
 
 	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase.

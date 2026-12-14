@@ -545,7 +545,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	}
 	// QQ Music's own lyrics come first for its recordings: they are of
 	// that recording, not of a match elsewhere.
-	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, s.Customize, c.qqMusic().Lyrics)
+	l, ok, err := lyricssources.QQMusicLyrics(ctx, track, s.Customize, c.qqMusicLyrics)
 	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
 		log.Printf("mixmusic: the lyrics of %s, on QQ Music: %v", track.ID, err)
 	}
@@ -592,6 +592,50 @@ func (c *Catalog) qqMusic() *qqmusic.Client {
 		}
 	})
 	return c.a.qq
+}
+
+// qqMusicLyrics returns QQ Music's answer for the lyrics of the recording a
+// MID names, asking it once: a song's lyrics and their translation, when it
+// has one, come in one answer, which the lyrics and their translation both
+// read. Failures aren't kept, and one MID's answer is never another's.
+func (c *Catalog) qqMusicLyrics(ctx context.Context, mid string) (qqmusic.SongLyrics, error) {
+	if m := c.a.qqLyricsMemo; m != nil {
+		if found, ok := m.get(mid); ok {
+			return found, nil
+		}
+	}
+	found, err := c.qqMusic().Lyrics(ctx, mid)
+	if err != nil {
+		return qqmusic.SongLyrics{}, err
+	}
+	if m := c.a.qqLyricsMemo; m != nil {
+		m.put(mid, found)
+	}
+	return found, nil
+}
+
+// qqMusicTranslation returns QQ Music's own translation of its lyrics l of a
+// track, line by line for the lines it translates, when QQ Music wrote it in
+// the language to. None for lyrics of elsewhere, another language, or a song
+// it has no translation of. QQ Music's romanization comes encrypted, so the
+// lines stay without one.
+func (c *Catalog) qqMusicTranslation(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
+	if l.Source != lyricssources.QQMusicSource {
+		return lyrics.Translation{}, false
+	}
+	if c.a.settings == nil || !c.a.settings.Get().Customize.SourceOn(media.QQMusicSetting) {
+		return lyrics.Translation{}, false
+	}
+	mid, ok := lyricssources.QQMusicMID(track)
+	if !ok {
+		return lyrics.Translation{}, false
+	}
+	found, err := c.qqMusicLyrics(ctx, mid)
+	if err != nil {
+		log.Printf("mixmusic: the translation of the lyrics of %s, on QQ Music: %v", track.ID, err)
+		return lyrics.Translation{}, false
+	}
+	return lyricssources.AlignQQMusicTranslation(found, l, to)
 }
 
 // lrclibLyrics returns LRCLIB's lyrics of a track. Unison looks a music
