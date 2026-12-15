@@ -297,18 +297,38 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 	}
 	old := final + ".old"
 	os.RemoveAll(old)
+	hadOld := false
 	if err := os.Rename(final, old); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Rename(old, final) // put the installed version back
-		return err
+	if _, err := os.Stat(old); err == nil {
+		hadOld = true
 	}
-	if err := os.RemoveAll(old); err != nil {
-		return err
-	}
+	prev, hadPrev := sources[key]
 	sources[key] = sourceKey
-	return m.writeSources(sources)
+	// Keep the installed version until the source record is written
+	// atomically: if that fails, the add-on and its record stay as they were.
+	if err := m.writeSources(sources); err != nil {
+		if hadOld {
+			os.Rename(old, final)
+		}
+		return err
+	}
+	if err := os.Rename(tmp, final); err != nil {
+		os.RemoveAll(final)
+		if hadOld {
+			os.Rename(old, final)
+		}
+		if hadPrev {
+			sources[key] = prev
+		} else {
+			delete(sources, key)
+		}
+		m.writeSources(sources)
+		return err
+	}
+	os.RemoveAll(old)
+	return nil
 }
 
 func (m *Manager) readSources() (map[string]string, error) {
@@ -337,7 +357,25 @@ func (m *Manager) writeSources(sources map[string]string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(m.Dir, ".registry-sources.json"), append(data, '\n'), 0o644)
+	// Write a temporary file and rename: the shared record is never left
+	// truncated if a write fails partway through.
+	tmp, err := os.CreateTemp(m.Dir, ".registry-sources-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), filepath.Join(m.Dir, ".registry-sources.json"))
 }
 
 // checkManifest checks a downloaded manifest is valid and of id.

@@ -28,6 +28,9 @@ var registryCache struct {
 	url     string
 	at      time.Time
 	content addons.Registry
+	// gen changes whenever the cache is cleared, so a fetch in flight can
+	// tell its answer was invalidated before writing it back.
+	gen uint64
 }
 
 // ErrMarketplaceOff is returned when the remote marketplace is turned off:
@@ -41,6 +44,7 @@ var ErrRegistryChanged = errors.New("marketplace: the registry changed; refresh 
 func clearRegistryCache() {
 	registryCache.Lock()
 	registryCache.url, registryCache.at, registryCache.content = "", time.Time{}, addons.Registry{}
+	registryCache.gen++
 	registryCache.Unlock()
 }
 
@@ -120,7 +124,11 @@ func (s *Addons) Reload() addons.Inventory {
 	return inv
 }
 
-// Registry returns the community registry of themes and plugins.
+// Registry returns the community registry of themes and plugins. The
+// network request runs outside the cache lock: a slow registry must not
+// block the UI thread when the user turns the marketplace off, which clears
+// the cache. A fetch invalidated while in flight does not write its stale
+// answer back.
 func (s *Addons) Registry(ctx context.Context, refresh bool) (addons.Registry, error) {
 	st := s.a.settings.Get().Clean()
 	if st.RegistryOff {
@@ -128,15 +136,30 @@ func (s *Addons) Registry(ctx context.Context, refresh bool) (addons.Registry, e
 	}
 	url := st.RegistryURL
 	registryCache.Lock()
-	defer registryCache.Unlock()
 	if !refresh && registryCache.url == url && time.Since(registryCache.at) < registryTTL {
-		return registryCache.content, nil
+		content := registryCache.content
+		registryCache.Unlock()
+		return content, nil
 	}
+	gen := registryCache.gen
+	registryCache.Unlock()
+
 	r, err := s.a.addons.FetchRegistry(ctx, url)
 	if err != nil {
 		return addons.Registry{}, err
 	}
-	registryCache.url, registryCache.at, registryCache.content = url, time.Now(), r
+
+	// The source may have changed or been turned off while we waited: give
+	// the caller its answer, but don't cache one that no longer applies.
+	now := s.a.settings.Get().Clean()
+	if now.RegistryOff || now.RegistryURL != url {
+		return r, nil
+	}
+	registryCache.Lock()
+	if registryCache.gen == gen {
+		registryCache.url, registryCache.at, registryCache.content = url, time.Now(), r
+	}
+	registryCache.Unlock()
 	return r, nil
 }
 
@@ -228,13 +251,22 @@ func (d communityDir) RoundTrip(r *http.Request) (*http.Response, error) {
 	if !filepath.IsLocal(filepath.FromSlash(name)) {
 		return nil, fmt.Errorf("not a file of the community folder: %s", name)
 	}
-	// The repository keeps the registry as community/registry-2.json while
-	// the marketplace serves it as registry.json; keep screenshots and
-	// fixtures of the community folder working with either name.
+	// The repository keeps both the frozen web-interface registry.json and
+	// the native registry-2.json. The marketplace shows the native v2
+	// entries, so prefer registry-2.json when the local copy holds both;
+	// fall back to registry.json only when the old one is alone.
 	file := filepath.Join(string(d), filepath.FromSlash(name))
-	data, err := os.ReadFile(file)
-	if err != nil && name == "registry.json" {
-		data, err = os.ReadFile(filepath.Join(string(d), "registry-2.json"))
+	var data []byte
+	var err error
+	if name == "registry.json" {
+		native := filepath.Join(string(d), "registry-2.json")
+		if b, e := os.ReadFile(native); e == nil {
+			file, data, err = native, b, nil
+		} else {
+			data, err = os.ReadFile(file)
+		}
+	} else {
+		data, err = os.ReadFile(file)
 	}
 	status := http.StatusOK
 	if err != nil {

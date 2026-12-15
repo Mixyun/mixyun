@@ -381,3 +381,64 @@ func TestDefaultRegistryDoesNotFallBackToUpstream(t *testing.T) {
 		t.Fatalf("requests = %v, want only the independent default registry", asked)
 	}
 }
+
+// TestInstallRollsBackWhenSourceRecordWriteFails keeps the installed version
+// when the source record cannot be written, and lets a retry succeed. The
+// record file stays readable while its folder refuses writes, as when the
+// disk or the record file is read-only.
+func TestInstallRollsBackWhenSourceRecordWriteFails(t *testing.T) {
+	manifest := themeJSON("ocean")
+	css := "body{}"
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json","theme.css"],"checksums":{"theme.json":%q,"theme.css":%q}}]}`, sha256Hex(manifest), sha256Hex(css))
+	files := map[string]string{"themes/ocean/theme.json": manifest, "themes/ocean/theme.css": css}
+	srv := customRegistryServer(t, &regJSON, files)
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+
+	v2 := strings.Replace(manifest, `"1.0.0"`, `"2.0.0"`, 1)
+	files["themes/ocean/theme.json"] = v2
+	r2 := r
+	r2.Themes = append([]Entry(nil), r.Themes...)
+	r2.Themes[0].Version = "2.0.0"
+	r2.Themes[0].Checksums = map[string]string{"theme.json": sha256Hex(v2), "theme.css": sha256Hex(css)}
+
+	// The add-ons folder refuses new files, so writing the source record
+	// fails while the record file itself is still readable.
+	if err := os.Chmod(m.Dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(m.Dir, 0o755) })
+	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err == nil {
+		t.Fatal("install succeeded though the source record could not be written")
+	}
+
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != manifest {
+		t.Fatalf("old version not kept: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean.old")); !os.IsNotExist(err) {
+		t.Errorf("left an .old folder: %v", err)
+	}
+	entries, _ := os.ReadDir(filepath.Join(m.Dir, "themes"))
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") {
+			t.Errorf("left a temporary folder %q", e.Name())
+		}
+	}
+
+	if err := os.Chmod(m.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err != nil {
+		t.Fatalf("retry after the write failure: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != v2 {
+		t.Fatalf("updated version = %q, %v", data, err)
+	}
+}
