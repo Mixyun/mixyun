@@ -58,3 +58,60 @@ func TestBilibiliSessionLifecycle(t *testing.T) {
 		t.Fatal("credentials survived expiry")
 	}
 }
+
+// Switching accounts, in the app or between runs, leaves no room for the
+// first account's folders: a reply that arrives after the switch is
+// dropped, and the next start reads the account signed in last.
+func TestBilibiliAccountSwitch(t *testing.T) {
+	dir := t.TempDir()
+	keeper := newKeeper()
+	var first biliAccount
+	first.init(dir)
+	first.secret = jsonSecret[bilibili.Session]{testSecret(t, keeper, nil)}
+	a := bilibili.Session{Cookie: "a", MID: 123, Name: "A"}
+	if err := first.commit(t.Context(), 0, a); err != nil {
+		t.Fatal(err)
+	}
+	// A restart shows the saved account without opening the store, and
+	// loads it once, for the requests that need it.
+	var restarted biliAccount
+	restarted.init(dir)
+	restarted.secret = first.secret
+	if !restarted.connected() || keeper.gets != 0 {
+		t.Fatal("startup read the credential store")
+	}
+	got, staleGeneration, err := restarted.load()
+	if err != nil || got != a || keeper.gets != 1 {
+		t.Fatal("failed to restore the account", err)
+	}
+	// Signing out and in again, with another account, is another session.
+	if err := restarted.clear(); err != nil {
+		t.Fatal(err)
+	}
+	b := bilibili.Session{Cookie: "b", MID: 456, Name: "B"}
+	if err := restarted.commit(t.Context(), restarted.generation, b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := restarted.load(); err != nil || got != b {
+		t.Fatal("switch kept the first account", err)
+	}
+	// A reply of the first account that comes late reads as canceled and
+	// clears nothing of the second.
+	if err := restarted.finish(staleGeneration, bilibili.ErrSignedOut); !errors.Is(err, context.Canceled) {
+		t.Fatalf("late reply: %v", err)
+	}
+	if !restarted.connected() {
+		t.Fatal("late reply signed the second account out")
+	}
+	if got, _, err := restarted.load(); err != nil || got != b {
+		t.Fatal("late reply changed the session", err)
+	}
+	// The next run reads the second account, not the first.
+	var again biliAccount
+	again.init(dir)
+	again.secret = restarted.secret
+	got, _, err = again.load()
+	if err != nil || got != b {
+		t.Fatal("restart read the first account", err)
+	}
+}

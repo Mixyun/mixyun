@@ -163,7 +163,9 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 	// returns the folder artwork, including manually selected covers.
 	params := url.Values{"up_mid": {strconv.FormatInt(s.MID, 10)}, "type": {"2"}, "ps": {"20"}}
 	var playlists []media.Playlist
-	seen := make(map[int64]bool)
+	// The paging window can show a folder on two pages. It is listed once,
+	// and a cover that comes with the repeat fills the one listed.
+	seen := make(map[int64]int)
 	for page := 1; ; page++ {
 		var result struct {
 			List []folder
@@ -175,10 +177,17 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 		}
 		before := len(playlists)
 		for _, f := range result.List {
-			if f.ID > 0 && !seen[f.ID] {
-				seen[f.ID] = true
-				playlists = append(playlists, f.playlist(s))
+			if f.ID <= 0 {
+				continue
 			}
+			if at, ok := seen[f.ID]; ok {
+				if len(f.Cover) > 0 && len(playlists[at].Artwork) == 0 {
+					playlists[at].Artwork = artwork(f.Cover)
+				}
+				continue
+			}
+			seen[f.ID] = len(playlists)
+			playlists = append(playlists, f.playlist(s))
 		}
 		if !result.More || len(playlists) == before {
 			break
