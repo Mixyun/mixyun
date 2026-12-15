@@ -547,6 +547,12 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	if _, ok := lyricssources.QQMusicMID(track); ok {
 		kept += fmt.Sprintf(" qq=%t", s.SourceOn(media.QQMusicSetting))
 	}
+	// Whether NetEase Cloud Music is on is part of the key of the lyrics of
+	// its songs and of the tracks matched to one: switched off, they read
+	// what the other sources have, and ask it nothing.
+	if _, ok := c.neteaseMatch(track); ok {
+		kept += fmt.Sprintf(" ne=%t", s.SourceOn(media.NetEaseSetting))
+	}
 	if l, ok := c.a.lyricsMemo.get(kept); ok {
 		return l, nil
 	}
@@ -565,9 +571,9 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		return l, nil
 	}
 	// NetEase Cloud Music's own come first, of its songs and of the
-	// tracks matched to one.
+	// tracks matched to one. Kept under the key they are read with.
 	if l, ok := c.neteaseLyrics(ctx, track); ok {
-		c.a.lyricsMemo.put(track.ID, l)
+		c.a.lyricsMemo.put(kept, l)
 		return l, nil
 	}
 	q := lyricsQuery(track)
@@ -784,8 +790,11 @@ func (c *Catalog) Related(ctx context.Context, track media.Track) ([]media.Shelf
 // neteaseLyrics returns NetEase Cloud Music's synchronized lyrics of a
 // track, if it has them: of the track itself, or of its match there.
 func (c *Catalog) neteaseLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, bool) {
-	ne, ok := c.a.matcher.Matched(track)
-	if !ok || ne.Source != media.SourceNetEase {
+	if !c.sourceOn(settings.SourceNetEase) {
+		return lyrics.Lyrics{}, false
+	}
+	ne, ok := c.neteaseMatch(track)
+	if !ok {
 		return lyrics.Lyrics{}, false
 	}
 	_, native, _ := media.ParseID(ne.ID)
@@ -797,6 +806,19 @@ func (c *Catalog) neteaseLyrics(ctx context.Context, track media.Track) (lyrics.
 	return lyricssources.ParseNetEase(found)
 }
 
+// sourceOn reports whether the user left a source on, as the settings say: a
+// catalog built without settings, as tests build them, has every source on.
+func (c *Catalog) sourceOn(key string) bool {
+	return c.a.settings == nil || c.a.settings.Get().SourceOn(key)
+}
+
+// neteaseMatch is the NetEase Cloud Music recording a track is, or is
+// matched to: its own lyrics are of that recording.
+func (c *Catalog) neteaseMatch(track media.Track) (media.Track, bool) {
+	ne, ok := c.a.matcher.Matched(track)
+	return ne, ok && ne.Source == media.SourceNetEase
+}
+
 // neteaseLyricsSource names NetEase Cloud Music as the source of lyrics.
 const neteaseLyricsSource = lyricssources.NetEaseSource
 
@@ -806,11 +828,11 @@ const neteaseLyricsSource = lyricssources.NetEaseSource
 // wrote them for the song, line by line. None for lyrics of elsewhere,
 // another language, or a song it has no translation of.
 func (c *Catalog) neteaseTranslation(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
-	if to != "zh" || l.Source != neteaseLyricsSource {
+	if to != "zh" || l.Source != neteaseLyricsSource || !c.sourceOn(settings.SourceNetEase) {
 		return lyrics.Translation{}, false
 	}
-	ne, ok := c.a.matcher.Matched(track)
-	if !ok || ne.Source != media.SourceNetEase {
+	ne, ok := c.neteaseMatch(track)
+	if !ok {
 		return lyrics.Translation{}, false
 	}
 	_, native, _ := media.ParseID(ne.ID)
