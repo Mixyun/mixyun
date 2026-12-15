@@ -23,6 +23,7 @@ const DefaultService = paths.AppIdentifier
 const (
 	KeyNetEase      = "netease-session"
 	KeyNavidrome    = "navidrome"
+	KeyJellyfin     = "jellyfin"
 	KeySpotify      = "spotify-token"
 	KeyRemote       = "remote control key"
 	KeyYouTube      = "youtube-session-key"
@@ -78,6 +79,12 @@ func NewStoreWith(dir, key, plain, sealed string, keep Keeper, seal sealer) *Sto
 		s.sealed = filepath.Join(dir, sealed)
 	}
 	return s
+}
+
+// NewStoreWithKeeper is NewStore with an explicit Keeper, keeping the
+// platform's sealer for its file fallback.
+func NewStoreWithKeeper(dir, key, plain, sealed string, keep Keeper) *Store {
+	return NewStoreWith(dir, key, plain, sealed, keep, userSealer)
 }
 
 func (s *Store) purpose() []byte { return []byte("MixMusic " + s.key) }
