@@ -192,5 +192,6 @@
   "enabledPlugins": [
     "spectrum"
   ],
-  "registryUrl": "https://example.com/registry.json"
+  "registryUrl": "https://example.com/registry.json",
+  "registryOff": true
 }

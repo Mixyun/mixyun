@@ -2,21 +2,27 @@ package main
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
 // marketTabLabels are the names of the tabs, in marketTabs' order.
 func marketTabLabels() []string {
-	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins()}
+	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins(), locales.MarketplaceSources()}
 }
 
-var marketTabs = []string{"themes", "plugins"}
+var marketTabs = []string{"themes", "plugins", "sources"}
+
+// marketSourcesTab is the index of the built-in music sources in marketTabs.
+const marketSourcesTab = 2
 
 // marketplacePage shows the themes and plugins of the community registry.
 func (s *shell) marketplacePage(c *ui.Context, tab string) {
@@ -25,29 +31,52 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 	// A refresh asks the registry itself, past the answer the app keeps
 	// for ten minutes.
 	fresh := s.refreshingKey("registry")
-	reg := fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+	var reg *loaded[addons.Registry]
+	getRegistry := func() *loaded[addons.Registry] {
+		if reg == nil {
+			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+		}
+		return reg
+	}
 	s.pageScroll(c, func() {
 		before := selected
-		var counts []int
-		if reg.done && reg.err == nil {
-			counts = []int{len(reg.value.Themes), len(reg.value.Plugins)}
+		counts := []int{-1, -1, len(settings.MusicSources)}
+		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
+			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
 		}
 		s.pageHeaderCounts(c, locales.MarketplaceTitle(), marketTabLabels(), counts, &selected)
 		if selected != before {
 			s.router.Replace("/marketplace/" + marketTabs[selected])
 		}
+		// Sources are built into Mixyun: they stay manageable offline and
+		// while the remote marketplace is off.
+		if selected == marketSourcesTab {
+			s.sourceSettings(c)
+			return
+		}
+		reg = getRegistry()
 		kind := addons.KindTheme
 		if selected == 1 {
 			kind = addons.KindPlugin
 		}
 		ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 24).Children(func() {
 			ui.Text(c, locales.MarketplaceCommunity())
-			s.linkOf(c, locales.MarketplaceShareYours(), "https://github.com/fzn0x/mixmusic/blob/main/community/README.md")
+			if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
+				s.linkOf(c, locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
+			}
 			ui.Text(c, locales.MarketplaceShareEnd())
 		})
 		switch {
 		case !reg.done:
 			s.loading(c)
+			return
+		case errors.Is(reg.err, app.ErrMarketplaceOff):
+			s.emptyLine(c, locales.MarketplaceOff())
+			ui.Row(c).Padding(12, 0).Children(func() {
+				if s.link(c, "marketplace-source", locales.MarketplaceManageSource()) {
+					s.navigate("/settings/plugins")
+				}
+			})
 			return
 		case reg.err != nil:
 			s.problem(c, reg.err, func() { s.forget("registry") })
@@ -63,14 +92,14 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 		}
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Start).Children(func() {
 			for _, e := range entries {
-				s.marketCard(c, kind, e, reg.value.BaseURL)
+				s.marketCard(c, kind, e, reg.value.BaseURL, reg.value.SourceURL)
 			}
 		})
 	})
 	if s.confirm(c, "install-plugin", &s.confirmingPlugin, locales.MarketplaceInstallTitle(s.pluginToInstall.Name),
 		warningOf(s.pluginToInstall),
 		locales.MarketplaceInstall()) {
-		s.install(addons.KindPlugin, s.pluginToInstall)
+		s.install(addons.KindPlugin, s.pluginToInstall, s.pluginSource)
 	}
 }
 
@@ -102,7 +131,7 @@ func (s *shell) installed(kind addons.Kind, id string) (version string, builtin,
 }
 
 // marketCard shows an add-on of the registry, a theme in its own colours.
-func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, baseURL string) {
+func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, baseURL, sourceURL string) {
 	k := &s.lk
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
@@ -167,9 +196,9 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 					}
 					if s.button(c, "install-"+e.ID, label, true).Disabled(busy).Clicked() {
 						if kind == addons.KindPlugin && !outdated {
-							s.pluginToInstall, s.confirmingPlugin = e, true
+							s.pluginToInstall, s.pluginSource, s.confirmingPlugin = e, sourceURL, true
 						} else {
-							s.install(kind, e)
+							s.install(kind, e, sourceURL)
 						}
 					}
 				}
@@ -187,12 +216,13 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 	})
 }
 
-// install installs or updates an add-on of the registry.
-func (s *shell) install(kind addons.Kind, e addons.Entry) {
+// install installs or updates an add-on of the registry source its card
+// came from.
+func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 	s.installingAddon = e.ID
 	_, _, had := s.installed(kind, e.ID)
 	go func() {
-		_, err := s.svc.Addons.Install(context.Background(), kind, e.ID)
+		_, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e.ID)
 		s.update(func() {
 			s.installingAddon = ""
 			if err != nil {

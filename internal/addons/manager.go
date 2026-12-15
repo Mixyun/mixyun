@@ -2,12 +2,14 @@ package addons
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -36,6 +38,14 @@ type Manager struct {
 	Builtin fs.FS
 	// HTTP fetches the community registry and the add-ons it lists.
 	HTTP *http.Client
+
+	// sourceWriteErr makes writeSources fail deterministically (tests),
+	// instead of relying on file permissions that differ by platform.
+	sourceWriteErr error
+	// cleanupErr makes the staged folder removal fail deterministically (tests).
+	cleanupErr error
+
+	mu sync.Mutex
 }
 
 // NewManager returns a manager of the add-ons in dir and builtin.
@@ -148,7 +158,106 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	if m.isBuiltin(folder(kind), id) {
 		return ErrBuiltin
 	}
-	return os.RemoveAll(filepath.Join(m.Dir, folder(kind), id))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := folder(kind) + "/" + id
+	dir := filepath.Join(m.Dir, folder(kind), id)
+	sources, err := m.readSources()
+	if err != nil {
+		return err
+	}
+	uninstalls, err := m.readUninstalls()
+	if err != nil {
+		return err
+	}
+	parent := filepath.Dir(dir)
+	// Retry only a staging folder recorded by name in this data directory.
+	// An absolute or escaping path could point into another copy of the
+	// user's data after it was moved or duplicated.
+	if name, ok := uninstalls[key]; ok {
+		if !validStagingName(name, id) {
+			return fmt.Errorf("addons: refusing an out-of-scope pending uninstall of %s", id)
+		}
+		if err := os.RemoveAll(filepath.Join(parent, name)); err != nil {
+			return fmt.Errorf("addons: cleaning a previous uninstall of %s: %w", id, err)
+		}
+		delete(uninstalls, key)
+		if err := m.writeUninstalls(uninstalls); err != nil {
+			return err
+		}
+	}
+	// Stage the folder in a directory of our own before dropping its source
+	// record: a fixed sibling name might hold a user's backup. If the record
+	// cannot be written, put the add-on back instead of leaving a stale
+	// record for a folder that is gone.
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	staging, err := os.MkdirTemp(parent, "."+id+"-uninstall-*")
+	if err != nil {
+		return err
+	}
+	staged := filepath.Join(staging, id)
+	hadFolder := true
+	if err := os.Rename(dir, staged); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			os.RemoveAll(staging)
+			return err
+		}
+		hadFolder = false
+	}
+	_, hadSource := sources[key]
+	if hadSource {
+		delete(sources, key)
+		if err := m.writeSources(sources); err != nil {
+			if hadFolder {
+				os.Rename(staged, dir)
+			}
+			os.RemoveAll(staging)
+			return err
+		}
+	}
+	// Record the exact staging path if cleanup fails, so a retry removes
+	// only that folder and never a prefix of unrelated sibling directories.
+	if err := m.removeStaged(staging); err != nil {
+		uninstalls[key] = filepath.Base(staging)
+		if we := m.writeUninstalls(uninstalls); we != nil {
+			return we
+		}
+		return fmt.Errorf("addons: removing %s: %w", id, err)
+	}
+	return nil
+}
+
+// validStagingName accepts only the basename of a folder this manager made
+// for id: one local component with the uninstall prefix and a suffix. An
+// absolute path or one with parent escapes is refused.
+func validStagingName(name, id string) bool {
+	if name == "" || name != filepath.Base(name) || !filepath.IsLocal(name) {
+		return false
+	}
+	prefix := "." + id + "-uninstall-"
+	suffix, ok := strings.CutPrefix(name, prefix)
+	if !ok || suffix == "" || !filepath.IsLocal(suffix) {
+		return false
+	}
+	// os.MkdirTemp's random suffix is decimal digits; reject a name that
+	// merely shares the prefix, such as a user's own backup folder.
+	for _, c := range suffix {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// removeStaged removes the folder an uninstall staged; tests replace it to
+// simulate a cleanup failure deterministically on every platform.
+func (m *Manager) removeStaged(staging string) error {
+	if m.cleanupErr != nil {
+		return m.cleanupErr
+	}
+	return os.RemoveAll(staging)
 }
 
 // Files returns the files of an add-on, in its folder: that of the add-on

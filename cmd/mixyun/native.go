@@ -445,7 +445,9 @@ type shell struct {
 	// confirms.
 	installingAddon  string
 	pluginToInstall  addons.Entry
+	pluginSource     string
 	confirmingPlugin bool
+	registryBusy     bool
 	// The downloads: what the pages miss of their collections, the
 	// collection the downloads page shows, the tracks it lists, and the
 	// move of their folder under way, which moveDone of moveTotal bytes

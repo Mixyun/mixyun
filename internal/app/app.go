@@ -122,6 +122,9 @@ type Options struct {
 	// Clips finds the clips of the albums' moving covers: none while it's
 	// nil, as until a source of them is chosen (#569).
 	Clips ClipSource
+	// AddonsHTTP fetches the marketplace registry and add-ons in place of
+	// the default HTTPS client: tests set it for an isolated mock server.
+	AddonsHTTP *http.Client
 	// CastBrowse, when set, finds the cast devices on the network in place
 	// of mDNS: tests set it.
 	CastBrowse func(ctx context.Context) ([]cast.Device, error)
@@ -495,6 +498,9 @@ func New(opts Options) (*App, error) {
 	a.artwork.Store = a.artStore
 	a.colors = newMemo[string](500)
 	a.addons = addons.NewManager(filepath.Join(opts.DataDir, "addons"), opts.Builtin)
+	if opts.AddonsHTTP != nil {
+		a.addons.HTTP = opts.AddonsHTTP
+	}
 	a.storage = addons.NewStorage(filepath.Join(opts.DataDir, "addons", ".storage"))
 	a.openDownloads(s.DownloadsFolder)
 	if err := a.openLocalFiles(); err != nil {

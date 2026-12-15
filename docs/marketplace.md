@@ -17,8 +17,10 @@ MixMusic's repository on GitHub.
 - **Marketplace** in the [command palette](settings.md#the-command-palette)
   (<kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>⌘</kbd> <kbd>K</kbd> on macOS).
 
-Its two pivots, **themes** and **plugins**, say how many of each there
-are. Each add-on has a card: a preview (a theme's own ground and tile
+Its pivots, **themes**, **plugins** and **sources**, say how many of each
+there are. The **sources** pivot manages Mixyun's built-in music sources
+and stays available offline and while the remote marketplace is off. Each
+add-on has a card: a preview (a theme's own ground and tile
 colours, or its picture), its name, version and author, what it is in one
 sentence, and for a plugin, what it asks for.
 
@@ -136,6 +138,6 @@ and **open plugins folder** in Settings › Plugins open them.
   and shows a complete one.
 - [Plugins](plugins.md) documents the plugin API, with its types, and how
   to try a plugin from the plugins folder.
-- [community/README.md](../community/README.md) tells how to share yours:
-  you add its folder to the repository in a pull request, and once it's
-  merged, it shows in everyone's marketplace.
+- [the marketplace repository's README](https://github.com/Shizuku11451/mixyun-plugins/blob/main/README.md)
+  tells how to share yours: you add its folder in a pull request, and once
+  it's merged, it shows in everyone's marketplace.

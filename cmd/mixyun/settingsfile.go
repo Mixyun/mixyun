@@ -57,8 +57,8 @@ func (s *shell) followSettings(old settings.Settings) {
 	if old.YTDLPPath != s.set.YTDLPPath || old.JSRuntime != s.set.JSRuntime {
 		s.refetch("tools")
 	}
-	if old.RegistryURL != s.set.RegistryURL {
-		// Its answer is the former registry's.
+	if old.RegistryURL != s.set.RegistryURL || old.RegistryOff != s.set.RegistryOff {
+		// Its answer is the former registry's, or a disabled marketplace.
 		s.forget("registry")
 	}
 	// The mini player reads out a zoom it chose itself.

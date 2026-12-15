@@ -16,7 +16,7 @@ var settingsGroups = []struct {
 	name func() string
 	tabs []string
 }{
-	{locales.SettingsBasics, []string{"general", "accounts", "sources", "appearance"}},
+	{locales.SettingsBasics, []string{"general", "accounts", "appearance"}},
 	{locales.SettingsListening, []string{"playback", "audio", "lyrics", "content"}},
 	{locales.SettingsData, []string{"sync", "storage"}},
 	{locales.SettingsApp, []string{"desktop", "shortcuts", "plugins", "about"}},
@@ -31,7 +31,7 @@ var settingsTabs = func() []string {
 }()
 
 var settingsIcons = map[string]string{
-	"general": "settings", "accounts": "user", "sources": "disc", "appearance": "palette",
+	"general": "settings", "accounts": "user", "appearance": "palette",
 	"playback": "play", "audio": "equalizer", "lyrics": "lyrics", "content": "video",
 	"sync": "refresh", "storage": "folder", "desktop": "devices", "shortcuts": "edit",
 	"plugins": "puzzle", "about": "details",
@@ -52,8 +52,6 @@ func settingsTabName(tab string) string {
 	switch tab {
 	case "general":
 		return locales.SettingsTabGeneral()
-	case "sources":
-		return locales.SettingsTabSources()
 	case "appearance":
 		return locales.SettingsTabAppearance()
 	case "playback":

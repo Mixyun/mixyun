@@ -14,7 +14,6 @@ import (
 )
 
 func init() {
-	addSettings("sources", 10, (*shell).sourceSettings)
 	addSettings("appearance", 50, (*shell).sidebarSettings)
 }
 
@@ -49,9 +48,23 @@ func (s *shell) sourceOn(src media.Source) bool {
 	return s.set.MediaOn(src)
 }
 
-// sourceSettings turn the music sources on and off, in Settings › Music
-// sources. The last one on can't go.
+// sourceAccount tells whether the source has an account or connection form in
+// Settings › Accounts.
+func sourceAccount(key string) bool {
+	switch key {
+	case settings.SourceNetEase, settings.SourceSpotify, settings.SourceYouTubeMusic,
+		settings.SourceYouTube, settings.SourceBilibili, settings.SourceJellyfin,
+		settings.SourceNAS:
+		return true
+	}
+	return false
+}
+
+// sourceSettings turn the music sources on and off, in the marketplace's
+// Sources section and in Settings › Plugins. The built-in sources are not
+// removable, and the last one on can't go.
 func (s *shell) sourceSettings(c *ui.Context) {
+	k := &s.lk
 	s.group(c, locales.SourcesGroup(), func() {
 		s.hint(c, locales.SourcesAbout())
 		for _, key := range settings.MusicSources {
@@ -65,6 +78,12 @@ func (s *shell) sourceSettings(c *ui.Context) {
 			}
 			name := sourceLabel(key)
 			s.row(c, name, about, func() {
+				if sourceAccount(key) {
+					if s.link(c, "source-account-"+key, locales.SettingsTabAccounts()) {
+						s.navigate("/settings/accounts")
+					}
+				}
+				ui.Text(c, k.sentence(locales.MarketplaceBuiltIn())).FontSize(k.smallSize()).TextColor(k.muted)
 				if s.switchOf(c.Key("source-"+key), &on).Label(name).Disabled(last).Changed() {
 					off := slices.DeleteFunc(slices.Clone(s.set.SourcesOff), func(k string) bool { return k == key })
 					if !on {
@@ -76,7 +95,7 @@ func (s *shell) sourceSettings(c *ui.Context) {
 					}
 					s.save()
 				}
-			}, "source", "service")
+			}, "source", "service", "built in", "built-in", "accounts")
 		}
 		// shortcut: the sources keep a fixed order, in All and for the matcher; a drag order once users ask which comes first.
 		s.resetRow(c, "sources-reset", locales.SourcesResetAbout(), len(s.set.SourcesOff) > 0, func() { s.set.SourcesOff = []string{} })
