@@ -24,10 +24,18 @@ const (
 )
 
 // settingsSchema is the version of the settings file this version writes,
-// in Customize.Schema. A file written before the version that wrote it has
-// none, and is migrated once: its own source choices stay, and a source
-// added since it was written (Kugou) starts off.
-const settingsSchema = 1
+// in Customize.Schema. Schema 1 was the earlier Kugou-only experiment,
+// which already records Kugou's choice. Schema 2 is the Kuwo experiment's
+// schema, which records Kuwo's choice but knows nothing of Kugou. A file
+// without a schema, or a schema-2 file, keeps its source choices and starts
+// Kugou off; schema 1 keeps its Kugou choice, and a later schema keeps its
+// own schema and choices.
+const settingsSchema = 3
+
+// kuwoSetting is the Kuwo experiment's source key. This branch does not
+// register Kuwo yet, but keeps its saved choice in a schema-2 file so the
+// two experiments can meet without losing it.
+const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order
 // Settings › Music sources lists them.
@@ -77,17 +85,23 @@ func defaultCustomize() Customize {
 // and the first source on when it turned every one off.
 func (c Customize) clean() Customize {
 	if c.Schema < settingsSchema {
-		// A file from before the schema, or from a version before the
-		// Kugou source: keep the choices it names, and keep Kugou
-		// experimental until the user turns it on. A file of a later
-		// version keeps its schema and its choices.
-		if !slices.Contains(c.SourcesOff, SourceKugou) {
+		// Schema 1 already records Kugou's choice. Files from before any
+		// schema, and Kuwo's schema-2 files, predate Kugou: keep their
+		// choices and start Kugou off. A file of a later version keeps
+		// its schema and its choices.
+		if c.Schema != 1 && !slices.Contains(c.SourcesOff, SourceKugou) {
 			c.SourcesOff = append(c.SourcesOff, SourceKugou)
 		}
 		c.Schema = settingsSchema
 	}
-	c.SourcesOff = known(c.SourcesOff, MusicSources)
-	if len(c.SourcesOff) == len(MusicSources) {
+	c.SourcesOff = known(c.SourcesOff, append(slices.Clone(MusicSources), kuwoSetting))
+	off := 0
+	for _, k := range c.SourcesOff {
+		if slices.Contains(MusicSources, k) {
+			off++
+		}
+	}
+	if off == len(MusicSources) {
 		c.SourcesOff = slices.DeleteFunc(c.SourcesOff, func(k string) bool { return k == MusicSources[0] })
 	}
 	c.SidebarHidden = known(c.SidebarHidden, SidebarPages)

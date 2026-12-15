@@ -25,40 +25,53 @@ func TestKugouDefaultOff(t *testing.T) {
 	}
 }
 
-// TestKugouUpgradeCompatibility keeps old settings files usable: their
-// source choices stand and Kugou is added off; a file of this schema keeps
-// the user's choice to turn it on, and a later schema keeps its choices.
+// TestKugouUpgradeCompatibility keeps old settings files usable: files
+// before any schema and Kuwo's schema-2 files keep their choices (including
+// Kuwo's) and start Kugou off; schema 1 keeps its Kugou choice; schema 3
+// keeps an opt-in across restarts; a later schema keeps its own schema and
+// choices.
 func TestKugouUpgradeCompatibility(t *testing.T) {
-	for name, file := range map[string]string{
-		"empty":       `{}`,
-		"youtube off": `{"sourcesOff":["youtube"]}`,
-		"nas off":     `{"sourcesOff":["nas"]}`,
-		"qqmusic off": `{"sourcesOff":["qqmusic"]}`,
-		"all but one": `{"sourcesOff":["netease","spotify","youtubeMusic","youtube","files","nas","podcasts","bilibili","qqmusic"]}`,
+	for name, tc := range map[string]struct {
+		file string
+		off  bool
+		keep []string
+	}{
+		"empty":              {`{}`, true, nil},
+		"youtube off":        {`{"sourcesOff":["youtube"]}`, true, []string{"youtube"}},
+		"nas off":            {`{"sourcesOff":["nas"]}`, true, []string{"nas"}},
+		"qqmusic off":        {`{"sourcesOff":["qqmusic"]}`, true, []string{"qqmusic"}},
+		"all but one":        {`{"sourcesOff":["netease","spotify","youtubeMusic","youtube","files","nas","podcasts","bilibili","qqmusic"]}`, true, []string{"nas", "youtube"}},
+		"kuwo schema 2 off":  {`{"schema":2,"sourcesOff":["kuwo","youtube","nas"]}`, true, []string{"kuwo", "youtube", "nas"}},
+		"kuwo schema 2 on":   {`{"schema":2,"sourcesOff":[]}`, true, nil},
+		"kugou schema 1 on":  {`{"schema":1,"sourcesOff":[]}`, false, nil},
+		"kugou schema 1 off": {`{"schema":1,"sourcesOff":["kugou","youtube"]}`, true, []string{"kugou", "youtube"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := Decode([]byte(file))
+			got, err := Decode([]byte(tc.file))
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
 			}
-			if got.MediaOn(media.SourceKugou) || got.SourceOn(SourceKugou) {
-				t.Fatalf("old settings turned Kugou on: %v", got.SourcesOff)
+			if tc.off && (got.MediaOn(media.SourceKugou) || got.SourceOn(SourceKugou)) {
+				t.Fatalf("file turned Kugou on: %v", got.SourcesOff)
+			}
+			if !tc.off && (!got.MediaOn(media.SourceKugou) || !got.SourceOn(SourceKugou)) {
+				t.Fatalf("file turned Kugou off: %v", got.SourcesOff)
 			}
 			if got.Schema != settingsSchema {
 				t.Errorf("schema = %d, want %d", got.Schema, settingsSchema)
 			}
-			if name == "youtube off" && (got.SourceOn(SourceYouTube) || !got.MediaOn(media.SourceNetEase)) {
-				t.Errorf("other choices changed: %v", got.SourcesOff)
-			}
-			if name == "nas off" && (got.MediaOn(media.SourceNAS) || got.SourceOn(SourceNAS)) {
-				t.Errorf("NAS choice changed: %v", got.SourcesOff)
+			for _, key := range tc.keep {
+				if !slices.Contains(got.SourcesOff, key) {
+					t.Errorf("sourcesOff lost %q: %v", key, got.SourcesOff)
+				}
 			}
 		})
 	}
 
-	// This schema's file may turn Kugou on; Decode keeps that choice.
+	// A user opts in under this schema, and a restart keeps it and the
+	// other source choices.
 	s := Default()
-	s.SourcesOff = []string{}
+	s.SourcesOff = []string{SourceYouTube}
 	data, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
@@ -67,16 +80,23 @@ func TestKugouUpgradeCompatibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.MediaOn(media.SourceKugou) || got.Schema != settingsSchema {
-		t.Fatalf("schema file turned Kugou off: schema %d, off %v", got.Schema, got.SourcesOff)
+	if !got.MediaOn(media.SourceKugou) || got.Schema != settingsSchema || got.SourceOn(SourceYouTube) || !got.MediaOn(media.SourceNAS) {
+		t.Fatalf("opt-in restart: schema %d, off %v", got.Schema, got.SourcesOff)
 	}
 
-	// A file of a later schema keeps its schema and choices.
-	got, err = Decode([]byte(`{"schema":2,"sourcesOff":[]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Schema != 2 || !got.MediaOn(media.SourceKugou) {
-		t.Errorf("later schema = %d, off %v", got.Schema, got.SourcesOff)
+	// A file of a later schema keeps its schema and choices, whether
+	// Kugou was on or off there.
+	for _, file := range []string{`{"schema":4,"sourcesOff":[]}`, `{"schema":4,"sourcesOff":["kugou","youtube"]}`} {
+		got, err = Decode([]byte(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Schema != 4 {
+			t.Errorf("later schema = %d, want 4 (%s)", got.Schema, file)
+		}
+		wantOn := file == `{"schema":4,"sourcesOff":[]}`
+		if got.MediaOn(media.SourceKugou) != wantOn {
+			t.Errorf("later schema Kugou on = %v, want %v (%s)", got.MediaOn(media.SourceKugou), wantOn, file)
+		}
 	}
 }

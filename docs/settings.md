@@ -54,10 +54,12 @@ off. They're kept in `sourcesOff`. Home's pivot, chosen last, is kept in
 
 Kugou (酷狗音乐) is experimental: a new install, and a settings file written
 before it, keep it off until you turn it on, and **Reset to default** leaves
-it off. The file's `schema` records that the file is new enough to have the
-choice, so an earlier version's file does not turn it on; a later version's
-file keeps its own schema and choices. Its public playback endpoint refuses
-paid or restricted recordings; no signed gateway or bypass is used, and its
+it off. The file's `schema` records source-schema history: a file from
+before any schema, and a Kuwo-experiment schema-2 file, keep their source
+choices (including Kuwo's saved choice) and start Kugou off; schema 3 keeps
+the user's Kugou choice across restarts, and a later version's file keeps
+its own schema and choices. Its public playback endpoint refuses paid or
+restricted recordings; no signed gateway or bypass is used, and its
 temporary audio addresses are kept in memory only.
 
 ### Appearance
