@@ -273,6 +273,9 @@ func TestJellyfinSearchUsesSelectedLibrary(t *testing.T) {
 	if strings.Contains(track.Title, "Other") {
 		t.Fatal("another library's song was returned")
 	}
+	if track.URL != "" || track.Album.ID != "" || len(track.Artists) != 1 || track.Artists[0].ID != "" {
+		t.Fatalf("track has a navigable or foreign reference: %+v", track)
+	}
 	var searchQuery url.Values
 	for _, q := range f.queriesFor("/Items") {
 		if q.Get("searchTerm") != "" {

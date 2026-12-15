@@ -391,6 +391,9 @@ func TestTerminalJellyfinIsolationRestartAndLogout(t *testing.T) {
 		t.Fatalf("search = %+v, %v", res, err)
 	}
 	oldTrack := res.Tracks[0]
+	if oldTrack.Album == nil || oldTrack.Album.ID != "" || len(oldTrack.Artists) == 0 || oldTrack.Artists[0].ID != "" {
+		t.Fatalf("track has a navigable or foreign reference: %+v", oldTrack)
+	}
 	_, oldNative, _ := media.ParseID(oldTrack.ID)
 
 	f.setServerID("srv-b")
