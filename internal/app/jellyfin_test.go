@@ -207,3 +207,64 @@ func TestJellyfinConnectRejectsEmptyAndBadAddress(t *testing.T) {
 		t.Fatal("bad scheme connected")
 	}
 }
+
+// TestJellyfinLegacyCredentialAndRestart keeps a stored credential written
+// before the server Id and library fields existed: opening it restores the
+// connection, selecting a library fills the server Id, and logout survives a
+// restart without keeping the token.
+func TestJellyfinLegacyCredentialAndRestart(t *testing.T) {
+	keeper := newKeeper()
+	f := newJellyfinFixture(t, "srv-legacy", "legacy-token", `{"Items":[{"Id":"lib-old","Name":"Old Music","CollectionType":"music"}]}`)
+	legacy := []byte(fmt.Sprintf(`{"server":%q,"token":"legacy-token"}`, f.server.URL))
+	if err := keeper.Set(jellyfinSecret, legacy); err != nil {
+		t.Fatal(err)
+	}
+	app, accounts := jellyfinApp(t, keeper)
+	app.openJellyfin()
+	if got := app.jellyfinAccount(); !got.SignedIn || got.Server != f.server.URL || got.ServerID != "" || got.LibraryID != "" {
+		t.Fatalf("legacy open = %+v", got)
+	}
+	libs, err := accounts.JellyfinLibraries(t.Context())
+	if err != nil || len(libs) != 1 || libs[0].Name != "Old Music" {
+		t.Fatalf("legacy libraries = %+v, %v", libs, err)
+	}
+	if err := accounts.JellyfinSelectLibrary(t.Context(), "lib-old"); err != nil {
+		t.Fatal(err)
+	}
+	got := app.jellyfinAccount()
+	if got.ServerID != "srv-legacy" || got.LibraryID != "lib-old" || got.LibraryName != "Old Music" {
+		t.Fatalf("legacy selected = %+v", got)
+	}
+
+	restarted, accounts2 := jellyfinApp(t, keeper)
+	restarted.openJellyfin()
+	if got := restarted.jellyfinAccount(); got != app.jellyfinAccount() {
+		t.Fatalf("restart account = %+v, want %+v", got, app.jellyfinAccount())
+	}
+	if err := accounts2.JellyfinLogout(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	afterLogout, accounts3 := jellyfinApp(t, keeper)
+	afterLogout.openJellyfin()
+	if got := afterLogout.jellyfinAccount(); got.SignedIn {
+		t.Fatalf("logout did not survive restart: %+v", got)
+	}
+	if _, err := accounts3.JellyfinLibraries(t.Context()); !errors.Is(err, jellyfin.ErrSignedOut) {
+		t.Fatalf("logged-out libraries = %v", err)
+	}
+}
+
+func TestJellyfinMalformedSavedCredentialIsSignedOut(t *testing.T) {
+	keeper := newKeeper()
+	if err := keeper.Set(jellyfinSecret, []byte(`{"server":"ftp://bad.example","token":"tok"}`)); err != nil {
+		t.Fatal(err)
+	}
+	app, accounts := jellyfinApp(t, keeper)
+	app.openJellyfin()
+	if got := app.jellyfinAccount(); got.SignedIn {
+		t.Fatalf("malformed stored credential opened: %+v", got)
+	}
+	if _, err := accounts.JellyfinLibraries(t.Context()); !errors.Is(err, jellyfin.ErrSignedOut) {
+		t.Fatalf("malformed stored credential libraries = %v", err)
+	}
+}
