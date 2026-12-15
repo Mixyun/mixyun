@@ -35,6 +35,9 @@ func newJellyfinUIServer(t *testing.T, id, token string) *jellyfinUIServer {
 			fmt.Fprint(w, `{"ServerName":"Home"}`)
 		case "/System/Info/Public":
 			fmt.Fprintf(w, `{"ServerName":"Home","Version":"10.9","Id":%q}`, id)
+		case "/Users/Me":
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"Message":"Token is not owned by a user."}`)
 		case "/Library/MediaFolders":
 			fmt.Fprint(w, `{"Items":[{"Id":"music","Name":"Music","CollectionType":"music"},{"Id":"jazz","Name":"Jazz","CollectionType":"music"},{"Id":"books","Name":"Books","CollectionType":"books"}]}`)
 		default:

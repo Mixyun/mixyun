@@ -39,6 +39,7 @@ type jellyfinSourceFixture struct {
 	paths     []string
 	tokens    []string
 	streams   int
+	users     map[string]jellyfin.User
 }
 
 func newJellyfinSourceFixture(t *testing.T, serverID, token string) *jellyfinSourceFixture {
@@ -55,6 +56,7 @@ func newJellyfinSourceFixture(t *testing.T, serverID, token string) *jellyfinSou
 			{ID: "lib-shared", Name: "Music", CollectionType: "music"},
 			{ID: "lib-other", Name: "Other", CollectionType: "music"},
 		},
+		users: map[string]jellyfin.User{},
 		items: map[string][]jellyfin.Item{
 			"lib-shared": {
 				{ID: "song1", Name: "Blue in Green", Album: "Kind of Blue", AlbumID: "alb1", AlbumArtist: "Miles Davis",
@@ -79,6 +81,7 @@ func (f *jellyfinSourceFixture) serve(w http.ResponseWriter, r *http.Request) {
 	f.paths = append(f.paths, r.URL.Path)
 	f.queries = append(f.queries, r.URL.Query())
 	f.tokens = append(f.tokens, r.Header.Get("X-Emby-Token"))
+	user, hasUser := f.users[r.Header.Get("X-Emby-Token")]
 	libs := append([]jellyfin.Library(nil), f.libraries...)
 	items := map[string][]jellyfin.Item{}
 	for k, v := range f.items {
@@ -95,6 +98,13 @@ func (f *jellyfinSourceFixture) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"ServerName":"Home"}`)
 	case r.URL.Path == "/System/Info/Public":
 		fmt.Fprintf(w, `{"ServerName":"Home","Version":"10.9","Id":%q}`, id)
+	case r.URL.Path == "/Users/Me":
+		if !hasUser {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"Message":"Token is not owned by a user."}`)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(user)
 	case r.URL.Path == "/Library/MediaFolders":
 		_ = json.NewEncoder(w).Encode(struct {
 			Items []jellyfin.Library `json:"Items"`

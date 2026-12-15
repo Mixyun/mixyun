@@ -59,7 +59,7 @@ var sources = map[Source]SourceInfo{
 	SourceBilibili:  {Prefix: "bv", Setting: BilibiliSetting, Playback: NativeStream, Search: true, SelectQuality: true, Playlists: true},
 	SourceQQMusic:   {Prefix: "qq", Setting: QQMusicSetting, Playback: NativeStream, Search: true, NativeLyrics: true},
 	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
-	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true},
+	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true, Playlists: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},
 	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},
 	SourceLocal:     {Prefix: "mx", Playlists: true},

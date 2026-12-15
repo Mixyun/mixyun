@@ -39,6 +39,9 @@ func newJellyfinFixture(t *testing.T, serverID, token string, libraries string) 
 			fmt.Fprint(w, `{"ServerName":"Home"}`)
 		case "/System/Info/Public":
 			fmt.Fprintf(w, `{"ServerName":"Home","Version":"10.9","Id":%q}`, id)
+		case "/Users/Me":
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"Message":"Token is not owned by a user."}`)
 		case "/Library/MediaFolders":
 			fmt.Fprint(w, libs)
 		default:
@@ -329,6 +332,9 @@ func TestJellyfinPendingSelectionDoesNotUndoLogout(t *testing.T) {
 			fmt.Fprint(w, `{"ServerName":"Home"}`)
 		case "/System/Info/Public":
 			fmt.Fprint(w, `{"ServerName":"Home","Version":"10.9","Id":"srv-race"}`)
+		case "/Users/Me":
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"Message":"Token is not owned by a user."}`)
 		case "/Library/MediaFolders":
 			close(started)
 			<-release

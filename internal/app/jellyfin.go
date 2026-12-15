@@ -20,6 +20,8 @@ type jellyfinCredential struct {
 	Server      string `json:"server"`
 	Token       string `json:"token"`
 	ServerID    string `json:"serverId,omitempty"`
+	UserID      string `json:"userId,omitempty"`
+	UserName    string `json:"userName,omitempty"`
 	LibraryID   string `json:"libraryId,omitempty"`
 	LibraryName string `json:"libraryName,omitempty"`
 }
@@ -29,6 +31,8 @@ type JellyfinAccount struct {
 	SignedIn    bool   `json:"signedIn"`
 	Server      string `json:"server,omitempty"`
 	ServerID    string `json:"serverId,omitempty"`
+	UserID      string `json:"userId,omitempty"`
+	UserName    string `json:"userName,omitempty"`
 	LibraryID   string `json:"libraryId,omitempty"`
 	LibraryName string `json:"libraryName,omitempty"`
 }
@@ -93,6 +97,8 @@ func (a *App) jellyfinAccount() JellyfinAccount {
 		SignedIn:    true,
 		Server:      cred.Server,
 		ServerID:    cred.ServerID,
+		UserID:      cred.UserID,
+		UserName:    cred.UserName,
 		LibraryID:   cred.LibraryID,
 		LibraryName: cred.LibraryName,
 	}
@@ -123,6 +129,12 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 	if err != nil {
 		return JellyfinAccount{}, err
 	}
+	userID, userName := "", ""
+	if user, err := check.CurrentUser(ctx); err == nil {
+		userID, userName = user.ID, user.Name
+	} else if !errors.Is(err, jellyfin.ErrNoUser) {
+		return JellyfinAccount{}, err
+	}
 	normalized, _ := check.Login()
 	libraryID, libraryName := "", ""
 	if old.Server == normalized && old.ServerID == info.ID {
@@ -130,6 +142,7 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 	}
 	cred := jellyfinCredential{
 		Server: normalized, Token: token, ServerID: info.ID,
+		UserID: userID, UserName: userName,
 		LibraryID: libraryID, LibraryName: libraryName,
 	}
 	a.jellyfinMu.Lock()

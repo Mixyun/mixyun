@@ -780,6 +780,28 @@ func (msgs Messages) AccountSettingsJellyfinUse(name string) string {
 	return Catalog.Format(msgs.locale, "accountSettingsJellyfinUse", map[string]any{"name": name})
 }
 
+// AccountSettingsJellyfinUser says "Jellyfin user"
+// in the language the app shows.
+func AccountSettingsJellyfinUser() string { return In(i18n.Locale()).AccountSettingsJellyfinUser() }
+
+// AccountSettingsJellyfinUser says "Jellyfin user"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinUser() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinUser", nil)
+}
+
+// AccountSettingsJellyfinUserTokenNeeded says "Playlists need a Jellyfin user access token. An API key has no user identity; library search and playback still work."
+// in the language the app shows.
+func AccountSettingsJellyfinUserTokenNeeded() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinUserTokenNeeded()
+}
+
+// AccountSettingsJellyfinUserTokenNeeded says "Playlists need a Jellyfin user access token. An API key has no user identity; library search and playback still work."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinUserTokenNeeded() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinUserTokenNeeded", nil)
+}
+
 // AccountSettingsJellyfinWaiting says "connecting…"
 // in the language the app shows.
 func AccountSettingsJellyfinWaiting() string {
