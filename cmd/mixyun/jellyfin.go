@@ -15,7 +15,7 @@ import (
 func (s *shell) jellyfinAccount(c *ui.Context, jf app.JellyfinAccount) {
 	s.group(c, "Jellyfin", func() {
 		if jf.SignedIn {
-			s.row(c, "Signed in to Jellyfin", jf.Server, func() {
+			s.row(c, locales.AccountSettingsJellyfinSignedIn(), jf.Server, func() {
 				if s.button(c, "jellyfin-out", locales.AccountSettingsDisconnect(), false).Clicked() {
 					s.account("", "", func(ctx context.Context) error { return s.svc.Accounts.JellyfinLogout(ctx) })
 				}
@@ -27,19 +27,19 @@ func (s *shell) jellyfinAccount(c *ui.Context, jf app.JellyfinAccount) {
 			case libs.err != nil:
 				s.problem(c, libs.err, func() { s.forget("jellyfin:libraries") })
 			case len(libs.value) == 0:
-				s.hint(c, "No music libraries on this Jellyfin server.")
+				s.hint(c, locales.AccountSettingsJellyfinNoLibraries())
 			default:
-				s.row(c, "Music library", "Choose the read-only Jellyfin music library to use.", func() {})
+				s.row(c, locales.AccountSettingsJellyfinLibraries(), locales.AccountSettingsJellyfinLibrariesDesc(), func() {})
 				for i, lib := range libs.value {
 					selected := lib.ID == jf.LibraryID
 					label := lib.Name
 					if selected {
-						label += " (selected)"
+						label = locales.AccountSettingsJellyfinSelectedLabel(lib.Name)
 					}
 					s.row(c, label, lib.ID, func() {
-						if s.button(c, "jellyfin-library-"+count(i), "Use "+lib.Name, false).Disabled(selected).Clicked() {
+						if s.button(c, "jellyfin-library-"+count(i), locales.AccountSettingsJellyfinUse(lib.Name), false).Disabled(selected).Clicked() {
 							id := lib.ID
-							s.account("jellyfin-library", "Selected Jellyfin library", func(ctx context.Context) error {
+							s.account("jellyfin-library", locales.AccountSettingsJellyfinLibrarySelected(), func(ctx context.Context) error {
 								return s.svc.Accounts.JellyfinSelectLibrary(ctx, id)
 							})
 						}
@@ -47,33 +47,33 @@ func (s *shell) jellyfinAccount(c *ui.Context, jf app.JellyfinAccount) {
 				}
 			}
 			if jf.LibraryName != "" {
-				s.hint(c, "Selected Jellyfin library: "+jf.LibraryName)
+				s.hint(c, locales.AccountSettingsJellyfinSelected(jf.LibraryName))
 			}
 			return
 		}
 		// The form shows whole, as its button needs its fields.
-		s.found(c, "Connect to Jellyfin", "Read-only Jellyfin music library with a server API token.", func() {
-			s.row(c, "Server address", "", func() {
-				keyboard(ui.TextInput(c.Key("jellyfin-server"), &s.jellyfinServer), fieldURL).Placeholder("https://media.example.com").Width(260).Label("Server address")
+		s.found(c, locales.AccountSettingsJellyfinConnect(), locales.AccountSettingsJellyfinForm(), func() {
+			s.row(c, locales.AccountSettingsJellyfinServer(), "", func() {
+				keyboard(ui.TextInput(c.Key("jellyfin-server"), &s.jellyfinServer), fieldURL).Placeholder("https://media.example.com").Width(260).Label(locales.AccountSettingsJellyfinServer())
 			})
-			s.row(c, "API token", "", func() {
-				keyboard(ui.TextInput(c.Key("jellyfin-token"), &s.jellyfinToken), fieldCode).Password().Width(260).Label("API token")
+			s.row(c, locales.AccountSettingsJellyfinToken(), "", func() {
+				keyboard(ui.TextInput(c.Key("jellyfin-token"), &s.jellyfinToken), fieldCode).Password().Width(260).Label(locales.AccountSettingsJellyfinToken())
 			})
 			busy := s.signingIn == "jellyfin"
-			label := "Connect to Jellyfin"
+			label := locales.AccountSettingsJellyfinConnect()
 			if busy {
-				label = locales.AccountSettingsNavidromeWaiting()
+				label = locales.AccountSettingsJellyfinWaiting()
 			}
 			ui.Row(c).Padding(12, 0).Children(func() {
 				server, token := strings.TrimSpace(s.jellyfinServer), strings.TrimSpace(s.jellyfinToken)
 				if s.button(c, "jellyfin-in", label, true).Disabled(busy || server == "" || token == "").Clicked() {
-					s.account("jellyfin", "Connected to Jellyfin", func(ctx context.Context) error {
+					s.account("jellyfin", locales.AccountSettingsJellyfinConnected(), func(ctx context.Context) error {
 						_, err := s.svc.Accounts.JellyfinConnect(ctx, server, token)
 						return err
 					})
 				}
 			})
-			s.hint(c, "Read-only Jellyfin access keeps the API token in the system credential store.")
+			s.hint(c, locales.AccountSettingsJellyfinHint())
 		})
 	})
 }
