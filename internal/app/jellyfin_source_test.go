@@ -266,7 +266,7 @@ func TestJellyfinSearchUsesSelectedLibrary(t *testing.T) {
 	}
 	track := tracks[0]
 	if track.Title != "Blue in Green" || track.ID != media.ID(media.SourceJellyfin, "srv-a.lib-shared.song1") ||
-		track.Source != media.SourceJellyfin || track.DurationMs != 337000 || track.Album == nil || track.Album.Name != "Kind of Blue" ||
+		track.Source != media.SourceJellyfin || track.DurationMs != 337000 || track.Album == nil || track.Album.Name != "Kind of Blue" || track.Album.ID != "" ||
 		len(track.Artists) != 1 || track.Artists[0].Name != "Miles Davis" {
 		t.Fatalf("Jellyfin track = %+v", track)
 	}

@@ -126,11 +126,9 @@ func jellyfinTrack(cred jellyfinCredential, item jellyfin.Item) media.Track {
 	}
 	var album *media.Ref
 	if item.Album != "" {
-		ref := media.Ref{Name: item.Album}
-		if jellyfin.ValidID(item.AlbumID) {
-			ref.ID = media.ID(media.SourceJellyfin, jellyfinNative(cred.ServerID, cred.LibraryID, item.AlbumID))
-		}
-		album = &ref
+		// Albums are display-only until Jellyfin album lookup exists; a
+		// reference ID would offer a navigation that always fails.
+		album = &media.Ref{Name: item.Album}
 	}
 	return media.Track{
 		ID:         media.ID(media.SourceJellyfin, jellyfinNative(cred.ServerID, cred.LibraryID, item.ID)),
