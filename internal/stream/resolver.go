@@ -297,6 +297,9 @@ type Resolver struct {
 	// Navidrome, when set, finds the audio of the user's Navidrome songs,
 	// by their song ID.
 	Navidrome func(ctx context.Context, songID string) (Stream, error)
+	// Kugou, when set, resolves a Kugou recording's temporary audio address
+	// by its file hash; nil uses the Kugou package.
+	Kugou func(ctx context.Context, hash string) (string, error)
 
 	mu      sync.Mutex
 	quality Quality
@@ -508,7 +511,11 @@ func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality)
 		return Stream{URL: link, MimeType: qqAudioMime(link), Expires: time.Now().Add(expiryMargin + 5*time.Minute)}, nil
 	}
 	if hash, ok := strings.CutPrefix(videoID, "kg."); ok {
-		link, err := kugou.Resolve(ctx, hash)
+		resolve := r.Kugou
+		if resolve == nil {
+			resolve = kugou.Resolve
+		}
+		link, err := resolve(ctx, hash)
 		if err != nil {
 			return Stream{}, err
 		}

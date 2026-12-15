@@ -100,6 +100,9 @@ func VerifyTrack(ctx context.Context, track media.Track) error {
 	if strings.TrimSpace(track.Title) == "" {
 		return fmt.Errorf("%w: hash %s has no title to check it against", ErrUnverified, native)
 	}
+	if track.DurationMs <= 0 {
+		return fmt.Errorf("%w: hash %s has no duration to check against", ErrUnverified, native)
+	}
 	pb, err := playbackFor(ctx, native)
 	if err != nil {
 		return err
@@ -116,7 +119,7 @@ func VerifyTrack(ctx context.Context, track media.Track) error {
 // legacy endpoint serves, rather than a short preview or an error page.
 func ConfirmAudio(ctx context.Context, address string, durationMS int64) error {
 	if durationMS <= 0 {
-		return nil
+		return fmt.Errorf("%w: duration %d is not positive", ErrUnverified, durationMS)
 	}
 	u, err := url.Parse(address)
 	if err != nil || !validAudioURL(u) {
@@ -190,6 +193,9 @@ func playbackFor(ctx context.Context, hash string) (Playback, error) {
 	if pb.URL == "" {
 		return Playback{}, ErrUnavailable
 	}
+	if pb.DurationMS <= 0 {
+		return Playback{}, fmt.Errorf("%w: hash %s gave no usable duration", ErrUnverified, normalized)
+	}
 	return pb, nil
 }
 
@@ -215,7 +221,7 @@ func classifyPlaybackError(err error) error {
 func trackOf(song Song) (media.Track, bool) {
 	hash := normalizeHash(song.Hash)
 	title := strings.TrimSpace(song.Title)
-	if hash == "" || title == "" {
+	if hash == "" || title == "" || song.DurationMS <= 0 {
 		return media.Track{}, false
 	}
 	track := media.Track{
@@ -223,7 +229,7 @@ func trackOf(song Song) (media.Track, bool) {
 		Source:     media.SourceKugou,
 		Title:      title,
 		Artists:    make([]media.Ref, 0, len(song.Singers)),
-		DurationMs: int(max(0, song.DurationMS)),
+		DurationMs: int(song.DurationMS),
 		Artwork:    artwork(song.Artwork),
 	}
 	for _, name := range song.Singers {
@@ -242,7 +248,7 @@ func trackOf(song Song) (media.Track, bool) {
 func trackOfPlayback(pb Playback) (media.Track, bool) {
 	hash := normalizeHash(pb.Hash)
 	title := strings.TrimSpace(pb.Title)
-	if hash == "" || title == "" {
+	if hash == "" || title == "" || pb.DurationMS <= 0 {
 		return media.Track{}, false
 	}
 	track := media.Track{
@@ -250,7 +256,7 @@ func trackOfPlayback(pb Playback) (media.Track, bool) {
 		Source:     media.SourceKugou,
 		Title:      title,
 		Artists:    make([]media.Ref, 0, len(pb.Singers)),
-		DurationMs: int(max(0, pb.DurationMS)),
+		DurationMs: int(pb.DurationMS),
 		Artwork:    []media.Image{},
 	}
 	for _, name := range pb.Singers {
@@ -265,6 +271,9 @@ func trackOfPlayback(pb Playback) (media.Track, bool) {
 // track name the same recording: same title, a shared singer when both
 // name singers, and the same length when both give one.
 func sameRecording(pb Playback, track media.Track) bool {
+	if pb.DurationMS <= 0 || track.DurationMs <= 0 {
+		return false
+	}
 	if !sameTitle(pb.Title, track.Title) {
 		return false
 	}
@@ -276,16 +285,43 @@ func sameRecording(pb Playback, track media.Track) bool {
 	case len(pb.Singers) > 0 || len(track.Artists) > 0:
 		return false
 	}
-	if pb.DurationMS > 0 && track.DurationMs > 0 {
-		d := pb.DurationMS - int64(track.DurationMs)
-		if d < 0 {
-			d = -d
-		}
-		if d > 2000 {
-			return false
-		}
+	d := pb.DurationMS - int64(track.DurationMs)
+	if d < 0 {
+		d = -d
 	}
-	return true
+	return d <= 2000
+}
+
+// MatchTrack compares a looked-up recording with the original search
+// track: the same Kugou hash, title, a shared singer, and a length within
+// two seconds. Callers keep the search metadata for playback after a match,
+// so a shorter excerpt answering for the hash cannot replace it.
+func MatchTrack(want, lookedUp media.Track) error {
+	wantSource, wantHash, err := media.ParseID(want.ID)
+	if err != nil || wantSource != media.SourceKugou || !ValidHash(wantHash) {
+		return fmt.Errorf("%w: %q is not a Kugou track ID", ErrUnverified, want.ID)
+	}
+	gotSource, gotHash, err := media.ParseID(lookedUp.ID)
+	if err != nil || gotSource != media.SourceKugou || !ValidHash(gotHash) {
+		return fmt.Errorf("%w: %q is not a Kugou track ID", ErrUnverified, lookedUp.ID)
+	}
+	if normalizeHash(wantHash) != normalizeHash(gotHash) {
+		return fmt.Errorf("%w: hash %s is not %s", ErrUnverified, gotHash, wantHash)
+	}
+	if want.DurationMs <= 0 || lookedUp.DurationMs <= 0 {
+		return fmt.Errorf("%w: hash %s has no duration to match", ErrUnverified, wantHash)
+	}
+	singers := make([]string, 0, len(lookedUp.Artists))
+	for _, a := range lookedUp.Artists {
+		singers = append(singers, a.Name)
+	}
+	pb := Playback{Hash: normalizeHash(gotHash), Title: lookedUp.Title, Singers: singers, DurationMS: int64(lookedUp.DurationMs)}
+	if !sameRecording(pb, want) {
+		return fmt.Errorf("%w: hash %s is %q (%d ms) by %s, not %q (%d ms) by %s",
+			ErrUnverified, wantHash, lookedUp.Title, lookedUp.DurationMs, strings.Join(singers, "、"),
+			want.Title, want.DurationMs, want.ArtistNames())
+	}
+	return nil
 }
 
 func normalizeText(s string) string {

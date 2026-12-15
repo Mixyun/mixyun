@@ -75,6 +75,15 @@ func TestCatalogSearch(t *testing.T) {
 	if got, _ := Search(context.Background(), "   "); len(got.Tracks) != 0 {
 		t.Errorf("blank search = %+v", got)
 	}
+	// A record without a usable duration is not a track that can be checked.
+	noDuration := `{"status":1,"error_code":0,"data":{"total":2,"lists":[
+	 {"SongName":"缺时长","FileHash":"8E83BF91E143C3574FCF3F5716F249E5","Duration":0},
+	 {"SongName":"坏时长","FileHash":"8E83BF91E143C3574FCF3F5716F249E5","Duration":"bad"}]}}`
+	srv3 := searchServer(t, noDuration)
+	useCatalogClient(t, &Client{BaseURL: srv3.URL + "/song_search_v2"})
+	if res, err := Search(context.Background(), "缺时长"); err != nil || len(res.Tracks) != 0 {
+		t.Errorf("zero-duration search = %+v, %v", res, err)
+	}
 }
 
 func TestCatalogLookupAndResolve(t *testing.T) {
@@ -95,6 +104,33 @@ func TestCatalogLookupAndResolve(t *testing.T) {
 	if err := VerifyTrack(context.Background(), track); err != nil {
 		t.Fatalf("VerifyTrack: %v", err)
 	}
+	if err := MatchTrack(track, track); err != nil {
+		t.Fatalf("MatchTrack same track: %v", err)
+	}
+	for name, changed := range map[string]media.Track{
+		"shorter excerpt": func() media.Track { t := track; t.DurationMs = 30000; return t }(),
+		"another title":   func() media.Track { t := track; t.Title = "另一首"; return t }(),
+		"another singer":  func() media.Track { t := track; t.Artists = []media.Ref{{Name: "别的歌手"}}; return t }(),
+	} {
+		if err := MatchTrack(track, changed); !errors.Is(err, ErrUnverified) {
+			t.Errorf("%s MatchTrack = %v, want ErrUnverified", name, err)
+		}
+	}
+	// A stored track without a duration cannot be confirmed.
+	if err := VerifyTrack(context.Background(), media.Track{ID: track.ID, Title: track.Title, Artists: track.Artists}); !errors.Is(err, ErrUnverified) {
+		t.Errorf("zero duration VerifyTrack = %v, want ErrUnverified", err)
+	}
+	// A playback answer with no usable duration cannot be confirmed.
+	noDuration := strings.Replace(playableAnswer, `"timeLength":256`, `"timeLength":0`, 1)
+	ndSrv := playbackServerFor(t, noDuration)
+	useCatalogClient(t, &Client{PlayURL: ndSrv.URL + "/app/i/getSongInfo.php"})
+	if _, err := Lookup(context.Background(), testHash); !errors.Is(err, ErrUnverified) {
+		t.Errorf("zero-duration Lookup = %v, want ErrUnverified", err)
+	}
+	if _, err := Resolve(context.Background(), testHash); !errors.Is(err, ErrUnverified) {
+		t.Errorf("zero-duration Resolve = %v, want ErrUnverified", err)
+	}
+	useCatalogClient(t, &Client{PlayURL: srv.URL + "/app/i/getSongInfo.php"})
 
 	// A stored track with the same hash but another artist or title is refused.
 	other := track
@@ -183,6 +219,13 @@ func TestConfirmAudio(t *testing.T) {
 	useCatalogClient(t, serve(t, http.StatusPartialContent, "bytes 0-2047/4107073", audio, ""))
 	if err := ConfirmAudio(context.Background(), "https://sharefs.kugou.com/audio.mp3", 256000); err != nil {
 		t.Fatalf("ConfirmAudio good: %v", err)
+	}
+	asked.Store(0)
+	if err := ConfirmAudio(context.Background(), "https://sharefs.kugou.com/audio.mp3", 0); !errors.Is(err, ErrUnverified) {
+		t.Errorf("zero duration ConfirmAudio = %v, want ErrUnverified", err)
+	}
+	if asked.Load() != 0 {
+		t.Errorf("zero duration probed the network %d times", asked.Load())
 	}
 	asked.Store(0)
 	useCatalogClient(t, serve(t, http.StatusPartialContent, "bytes 0-2047/1000", audio, ""))

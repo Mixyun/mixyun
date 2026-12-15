@@ -58,7 +58,7 @@ func (s *shell) sourceSettings(c *ui.Context) {
 		s.hint(c, locales.SourcesAbout())
 		for _, key := range settings.MusicSources {
 			on := s.set.SourceOn(key)
-			last := on && len(s.set.SourcesOff) == len(settings.MusicSources)-1
+			last := on && s.set.SourcesOffCount() == len(settings.MusicSources)-1
 			// Spotify's songs play matched on NetEase Cloud Music and
 			// YouTube Music, which matching still searches while they're off.
 			about := ""

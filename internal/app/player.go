@@ -58,6 +58,13 @@ type PlaybackSource struct {
 // between windows.
 type Player struct{ a *App }
 
+// The Kugou checks are variables so tests can prove a failed audio probe
+// is not hidden by the resolver's fresh cache.
+var (
+	kugouVerifyTrack  = kugou.VerifyTrack
+	kugouConfirmAudio = kugou.ConfirmAudio
+)
+
 // Prepare finds how to play a track: the URL of its audio, found ahead so
 // that errors such as YouTube refusing it show before playback starts, a
 // Spotify Connect device, or Spotify in MixMusic.
@@ -105,7 +112,7 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	// recording: confirm from its own response that this hash is the
 	// recording the queue or favorite names before anything resolves it.
 	if track.Source == media.SourceKugou {
-		if err := kugou.VerifyTrack(ctx, track); err != nil {
+		if err := kugouVerifyTrack(ctx, track); err != nil {
 			return PlaybackSource{}, err
 		}
 	}
@@ -194,7 +201,17 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 			return liveSource(src, videoID), nil
 		}
 		// Resolve gives what it found at once.
-		if s, err := p.a.resolver.Resolve(ctx, videoID); err == nil && s.Surround != nil {
+		s, err := p.a.resolver.Resolve(ctx, videoID)
+		if err != nil {
+			return PlaybackSource{}, err
+		}
+		if track.Source == media.SourceKugou {
+			if err := kugouConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+				p.a.resolver.Forget(videoID)
+				return PlaybackSource{}, err
+			}
+		}
+		if s.Surround != nil {
 			src.SurroundURL = surroundURL
 		}
 		// Its measure was kept as it was found, else it is asked for now.
@@ -223,7 +240,8 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 		p.a.loudness.learn(videoID)
 	}
 	if track.Source == media.SourceKugou {
-		if err := kugou.ConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+		if err := kugouConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+			p.a.resolver.Forget(videoID)
 			return PlaybackSource{}, err
 		}
 	}

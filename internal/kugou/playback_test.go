@@ -338,3 +338,59 @@ func strconvQuote(s string) string {
 	data, _ := json.Marshal(s)
 	return string(data)
 }
+
+// TestPlaybackHashEchoRequirement requires a playable answer to carry at
+// least one valid matching hash echo, rejects malformed supplied echoes,
+// and keeps business refusals working without echoes.
+func TestPlaybackHashEchoRequirement(t *testing.T) {
+	base := `{"status":1,"errcode":0,"url":"https://sharefs.kugou.com/song.mp3","backup_url":[],"timeLength":256,"fileSize":4107073`
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"no echoes", base + `}`},
+		{"malformed req_hash", base + `,"req_hash":"not-a-hash"}`},
+		{"malformed hash", base + `,"hash":"zzzz"}`},
+		{"mismatched req_hash", base + `,"req_hash":"FEDCBA9876543210FEDCBA9876543210"}`},
+		{"mismatched hash", base + `,"hash":"FEDCBA9876543210FEDCBA9876543210"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := playbackServer(t, tc.body, nil)
+			defer srv.Close()
+			c := &Client{PlayURL: srv.URL + "/app/i/getSongInfo.php"}
+			if _, err := c.Playback(context.Background(), testHash); !errors.Is(err, errAnotherSong) {
+				t.Errorf("err = %v, want errAnotherSong", err)
+			}
+		})
+	}
+	for name, echo := range map[string]string{
+		"req_hash only": `"req_hash":"` + testHash + `"`,
+		"hash only":     `"hash":"` + testHash + `"`,
+		"both matching": `"req_hash":"` + testHash + `","hash":"` + testHash + `"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := playbackServer(t, base+","+echo+"}", nil)
+			defer srv.Close()
+			c := &Client{PlayURL: srv.URL + "/app/i/getSongInfo.php"}
+			if _, err := c.Playback(context.Background(), testHash); err != nil {
+				t.Fatalf("valid echo rejected: %v", err)
+			}
+		})
+	}
+	// A business refusal without hash echoes is still a refusal.
+	srv := playbackServer(t, `{"status":0,"errcode":0,"error":"需要付费","url":"","backup_url":{}}`, nil)
+	defer srv.Close()
+	c := &Client{PlayURL: srv.URL + "/app/i/getSongInfo.php"}
+	p, err := c.Playback(context.Background(), testHash)
+	if err != nil || !p.Restricted || p.Reason != "需要付费" {
+		t.Fatalf("refusal without echoes = %+v, %v", p, err)
+	}
+	// A business error without hash echoes is still an *Error.
+	srv2 := playbackServer(t, `{"status":0,"errcode":30001,"error":"data not found"}`, nil)
+	defer srv2.Close()
+	c = &Client{PlayURL: srv2.URL + "/app/i/getSongInfo.php"}
+	var refusal *Error
+	if _, err := c.Playback(context.Background(), testHash); !errors.As(err, &refusal) || refusal.Code != 30001 {
+		t.Fatalf("business error = %v", err)
+	}
+}

@@ -100,3 +100,14 @@ func TestKugouUpgradeCompatibility(t *testing.T) {
 		}
 	}
 }
+
+// TestSourcesOffCountIgnoresKuwoKey counts only visible music sources: a
+// hidden Kuwo key kept from schema 2 must not make the last visible switch
+// look like the last source on.
+func TestSourcesOffCountIgnoresKuwoKey(t *testing.T) {
+	s := Default()
+	s.SourcesOff = append([]string{"kuwo"}, MusicSources[:len(MusicSources)-2]...)
+	if got, want := s.SourcesOffCount(), len(MusicSources)-2; got != want {
+		t.Errorf("SourcesOffCount = %d, want %d", got, want)
+	}
+}

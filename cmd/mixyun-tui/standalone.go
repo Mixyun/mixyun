@@ -1095,6 +1095,7 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 	}
 	if track.Source == media.SourceKugou {
 		if err := kugou.ConfirmAudio(ctx, st.URL, int64(track.DurationMs)); err != nil {
+			s.b.resolver.Forget(key)
 			return player.Source{}, err
 		}
 	}

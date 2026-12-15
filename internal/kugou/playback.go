@@ -149,10 +149,18 @@ func parsePlayback(data []byte, hash string) (Playback, error) {
 	if a.Status == nil {
 		return Playback{}, fmt.Errorf("kugou: missing response status")
 	}
-	if echo := normalizeHash(a.ReqHash.text()); echo != "" && echo != hash {
+	rawReq, rawHash := strings.TrimSpace(a.ReqHash.text()), strings.TrimSpace(a.Hash.text())
+	reqEcho, hashEcho := normalizeHash(rawReq), normalizeHash(rawHash)
+	if rawReq != "" && reqEcho == "" {
+		return Playback{}, fmt.Errorf("%w: malformed req_hash echo", errAnotherSong)
+	}
+	if rawHash != "" && hashEcho == "" {
+		return Playback{}, fmt.Errorf("%w: malformed hash echo", errAnotherSong)
+	}
+	if reqEcho != "" && reqEcho != hash {
 		return Playback{}, errAnotherSong
 	}
-	if echo := normalizeHash(a.Hash.text()); echo != "" && echo != hash {
+	if hashEcho != "" && hashEcho != hash {
 		return Playback{}, errAnotherSong
 	}
 	if a.ErrCode != 0 {
@@ -174,6 +182,9 @@ func parsePlayback(data []byte, hash string) (Playback, error) {
 		p.Restricted = true
 		p.Reason = strings.TrimSpace(a.Error)
 		return p, nil
+	}
+	if reqEcho != hash && hashEcho != hash {
+		return Playback{}, fmt.Errorf("%w: playback answer carries no matching hash echo", errAnotherSong)
 	}
 	links := make([]string, 0, 1+len(a.BackupURL))
 	for _, raw := range append([]string{a.URL}, a.BackupURL...) {

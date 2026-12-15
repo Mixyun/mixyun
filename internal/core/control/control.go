@@ -313,6 +313,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		}
 	}
 	var selected *media.Track
+	var searchedKugou *media.Track
 	if !multiPart && r.Query != "" {
 		tracks, failed, err := svc.search(ctx, r)
 		out.Failed = failed
@@ -335,6 +336,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if selected.RecordingSource() == media.SourceQQMusic || selected.RecordingSource() == media.SourceKugou {
 			r.ID = selected.ID
 		}
+		if selected.RecordingSource() == media.SourceKugou {
+			searchedKugou = selected
+		}
 	}
 	if !multiPart && r.ID != "" {
 		source, id, err := media.ParseID(r.ID)
@@ -354,7 +358,16 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if err != nil || track.ID != r.ID || track.RecordingSource() != source {
 			return out, errors.New("track unavailable or source disabled")
 		}
-		selected = &track
+		if source == media.SourceKugou && searchedKugou != nil {
+			if err := kugou.MatchTrack(*searchedKugou, track); err != nil {
+				return out, err
+			}
+			// Keep the search metadata (including its length) for playback,
+			// so a shorter excerpt answering for the hash cannot replace it.
+			selected = searchedKugou
+		} else {
+			selected = &track
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return out, err

@@ -74,6 +74,18 @@ func (c Customize) MediaOn(source media.Source) bool {
 // SourceOn tells whether the music source of key, of MusicSources, is on.
 func (c Customize) SourceOn(key string) bool { return !slices.Contains(c.SourcesOff, key) }
 
+// SourcesOffCount returns how many of this version's MusicSources are
+// turned off, ignoring keys kept for another experiment (such as Kuwo's).
+func (c Customize) SourcesOffCount() int {
+	off := 0
+	for _, k := range c.SourcesOff {
+		if slices.Contains(MusicSources, k) {
+			off++
+		}
+	}
+	return off
+}
+
 // defaultCustomize is the window of a new install: every source on, and
 // every page in the sidebar, except Kugou, which stays experimental until
 // the user turns it on.
@@ -95,13 +107,7 @@ func (c Customize) clean() Customize {
 		c.Schema = settingsSchema
 	}
 	c.SourcesOff = known(c.SourcesOff, append(slices.Clone(MusicSources), kuwoSetting))
-	off := 0
-	for _, k := range c.SourcesOff {
-		if slices.Contains(MusicSources, k) {
-			off++
-		}
-	}
-	if off == len(MusicSources) {
+	if c.SourcesOffCount() == len(MusicSources) {
 		c.SourcesOff = slices.DeleteFunc(c.SourcesOff, func(k string) bool { return k == MusicSources[0] })
 	}
 	c.SidebarHidden = known(c.SidebarHidden, SidebarPages)
