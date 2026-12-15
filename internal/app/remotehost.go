@@ -157,13 +157,17 @@ func (h remoteHost) player() *player.Player {
 	return h.a.goPlayer.Load()
 }
 
-// State is what the player does now.
+// State is what the player does now, and the version of the settings the
+// controller reloads from the shared settings.json when it changes.
 func (h remoteHost) State() remote.State {
-	p := h.player()
-	if p == nil {
-		return remote.State{}
+	var out remote.State
+	if p := h.player(); p != nil {
+		out = remoteStateOf(p.State())
 	}
-	return remoteStateOf(p.State())
+	if h.a != nil && h.a.settings != nil {
+		out.SettingsVersion = h.a.settings.Version()
+	}
+	return out
 }
 
 // remoteStateOf is the state the player's st tells the computer that

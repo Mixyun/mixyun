@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -148,7 +149,7 @@ func lyricsSourcesOnly(key string) []settings.LyricsSource {
 
 // startRemoteTUI attaches a remote backend to the desktop and runs a
 // simulation TUI on it, with its lyrics sources pointed at the stubs.
-func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string) (*RemoteBackend, *lockedScreen, context.CancelFunc) {
+func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string, prepare func(*RemoteBackend)) (*RemoteBackend, *lockedScreen, context.CancelFunc) {
 	t.Helper()
 	rb, err := NewRemoteBackend(context.Background(), d.dirs, d.addr)
 	if err != nil {
@@ -158,6 +159,9 @@ func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string) (*Rem
 	rb.lrclib.BaseURL = lrclib
 	rb.unison.BaseURL = unison
 	rb.betterLyrics.BaseURL = lrclib
+	if prepare != nil {
+		prepare(rb)
+	}
 
 	sim := tcell.NewSimulationScreen("UTF-8")
 	if err := sim.Init(); err != nil {
@@ -198,7 +202,7 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var lrcAsks, uniAsks atomic.Int32
+	var lrcAsks, uniAsks, reads atomic.Int32
 	lrcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		lrcAsks.Add(1)
 		title := r.URL.Query().Get("track_name")
@@ -212,22 +216,75 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 	}))
 	t.Cleanup(uniSrv.Close)
 
-	rb, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL)
+	rb, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL, func(rb *RemoteBackend) {
+		rb.readFile = func(path string) ([]byte, error) {
+			reads.Add(1)
+			return os.ReadFile(path)
+		}
+	})
 	waitUntil(t, "initial LRCLIB lyrics for both tracks", 5*time.Second, func() bool {
 		return lrcAsks.Load() >= 2 && strings.Contains(remoteScreenText(sim), "LRCLIB Song One")
 	})
+	waitUntil(t, "the initial settings read", 5*time.Second, func() bool { return reads.Load() >= 1 })
+
+	// Playback progress and heartbeats send states, but the settings did not
+	// change: no settings.json read and no lyrics ask.
+	readsAtProgress := reads.Load()
+	for i := 1; i <= 5; i++ {
+		d.p.Time(time.Duration(i)*time.Second, 200*time.Second)
+	}
+	waitUntil(t, "progress to reach the player", 5*time.Second, func() bool {
+		return d.p.State().Position == 5*time.Second
+	})
+	time.Sleep(250 * time.Millisecond)
+	if got := reads.Load(); got != readsAtProgress {
+		t.Errorf("settings.json read %d times across progress states, want %d", got, readsAtProgress)
+	}
+	if got := lrcAsks.Load(); got != 2 {
+		t.Errorf("LRCLIB asked %d times across progress states, want 2", got)
+	}
+	if got := uniAsks.Load(); got != 0 {
+		t.Errorf("Unison asked %d times across progress states, want 0", got)
+	}
+
+	// An unrelated setting change reloads settings once, but does not refetch
+	// lyrics.
+	readsBeforeTheme := reads.Load()
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.Theme = "aurora"
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the unrelated setting reload", 5*time.Second, func() bool {
+		return reads.Load() == readsBeforeTheme+1 && rb.Settings().Theme == "aurora"
+	})
+	time.Sleep(250 * time.Millisecond)
+	if got := reads.Load(); got != readsBeforeTheme+1 {
+		t.Errorf("settings.json read %d times after one unrelated setting change, want %d", got, readsBeforeTheme+1)
+	}
+	if got := lrcAsks.Load(); got != 2 {
+		t.Errorf("LRCLIB asked %d times after an unrelated setting change, want 2", got)
+	}
+	if got := uniAsks.Load(); got != 0 {
+		t.Errorf("Unison asked %d times after an unrelated setting change, want 0", got)
+	}
 	before := d.p.State()
 
 	// Turning a music source off is a settings change too: the TUI reloads
-	// the settings and fetches the current and next tracks again.
+	// the settings once and fetches the current and next tracks again.
+	readsBeforeSource := reads.Load()
 	if _, err := d.prefs.Update(func(s *settings.Settings) {
 		s.SourcesOff = append(s.SourcesOff, settings.SourceNetEase)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	waitUntil(t, "lyrics refetched after NetEase was turned off", 5*time.Second, func() bool {
-		return lrcAsks.Load() == 4
+		return lrcAsks.Load() == 4 && reads.Load() == readsBeforeSource+1
 	})
+	time.Sleep(250 * time.Millisecond)
+	if got := reads.Load(); got != readsBeforeSource+1 {
+		t.Errorf("settings.json read %d times after the source switch, want %d", got, readsBeforeSource+1)
+	}
 	if rb.Settings().SourceOn(settings.SourceNetEase) {
 		t.Error("remote TUI still sees NetEase on after the desktop turned it off")
 	}
@@ -339,7 +396,7 @@ func TestRemoteTuiDropsLateLyricsAfterSettingsChange(t *testing.T) {
 	}))
 	t.Cleanup(uniSrv.Close)
 
-	_, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL)
+	_, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL, nil)
 	select {
 	case <-oldStarted:
 	case <-time.After(5 * time.Second):

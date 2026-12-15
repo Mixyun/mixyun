@@ -36,7 +36,16 @@ type RemoteBackend struct {
 	setMu   sync.RWMutex
 	set     settings.Settings
 	setData []byte
-	session *remote.Session
+	// setVersion is the desktop settings version last taken in, and
+	// setStat the file's stat for a desktop that tells no version.
+	setVersion    uint64
+	setVersionSet bool
+	setModTime    time.Time
+	setSize       int64
+	setStatSet    bool
+	// readFile reads settings.json; tests count its calls.
+	readFile func(string) ([]byte, error)
+	session  *remote.Session
 
 	lyricsOnce   sync.Once
 	lrclib       *lyrics.Client
@@ -61,30 +70,64 @@ func readRemoteSettings(dirs paths.Dirs) (settings.Settings, []byte) {
 	return parsed.Clean(), data
 }
 
-// reloadSettings takes in an edit of the desktop's settings.json, as the
-// desktop's settings change while this terminal runs beside it.
-func (r *RemoteBackend) reloadSettings() {
+func (r *RemoteBackend) readSettingsFile(path string) ([]byte, error) {
+	if r.readFile != nil {
+		return r.readFile(path)
+	}
+	return os.ReadFile(path)
+}
+
+// reloadSettings takes in an edit of the desktop's settings.json when the
+// desktop's settings version changes. A desktop that tells no version
+// falls back to looking at the file's stat, not reading it on every state.
+func (r *RemoteBackend) reloadSettings(version uint64) {
 	if r.dirs.Data == "" {
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(r.dirs.Data, "settings.json"))
-	if err != nil {
-		return
-	}
+	path := filepath.Join(r.dirs.Data, "settings.json")
 	r.setMu.RLock()
-	same := bytes.Equal(data, r.setData)
+	seen := r.setVersionSet
+	last := r.setVersion
+	statSet, modTime, size := r.setStatSet, r.setModTime, r.setSize
 	r.setMu.RUnlock()
-	if same {
+	if seen && version != 0 && last == version {
 		return
 	}
-	parsed, err := settings.Decode(data)
+	var info os.FileInfo
+	if version == 0 {
+		var err error
+		if info, err = os.Stat(path); err != nil {
+			return
+		}
+		if seen && last == 0 && statSet && info.ModTime().Equal(modTime) && info.Size() == size {
+			return
+		}
+	}
+	data, err := r.readSettingsFile(path)
 	if err != nil {
+		r.setMu.Lock()
+		r.setVersion, r.setVersionSet = version, true
+		if version == 0 && info != nil {
+			r.setModTime, r.setSize, r.setStatSet = info.ModTime(), info.Size(), true
+		} else {
+			r.setStatSet = false
+		}
+		r.setMu.Unlock()
 		return
 	}
-	set := parsed.Clean()
+	parsed, decodeErr := settings.Decode(data)
 	r.setMu.Lock()
-	r.set, r.setData = set, data
-	r.setMu.Unlock()
+	defer r.setMu.Unlock()
+	r.setVersion, r.setVersionSet = version, true
+	if version == 0 && info != nil {
+		r.setModTime, r.setSize, r.setStatSet = info.ModTime(), info.Size(), true
+	} else {
+		r.setStatSet = false
+	}
+	if decodeErr != nil || bytes.Equal(data, r.setData) {
+		return
+	}
+	r.set, r.setData = parsed.Clean(), data
 }
 
 // NewRemoteBackend connects to a running desktop Mixyun's local remote server
@@ -191,7 +234,11 @@ func trackFromRemote(rt remote.Track) media.Track {
 
 func (r *RemoteBackend) Subscribe(fn func()) (cancel func()) {
 	tell := func() {
-		r.reloadSettings()
+		var version uint64
+		if st, _, ok := r.session.State(); ok {
+			version = st.SettingsVersion
+		}
+		r.reloadSettings(version)
 		fn()
 	}
 	unsub := r.session.Watch(tell)

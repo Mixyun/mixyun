@@ -108,6 +108,7 @@ func TestLyricsCacheInvalidatedBySettingsChange(t *testing.T) {
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb, Clock: newFakeClock(base)})
 	app.syncLyricsForSnapshot()
 	settleLyrics(t, app, "ne:100")
+	settleLyrics(t, app, "yt:200")
 
 	fb.mu.Lock()
 	fb.set.SourcesOff = []string{settings.SourceNetEase}
