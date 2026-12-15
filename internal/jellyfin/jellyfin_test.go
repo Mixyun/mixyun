@@ -163,15 +163,22 @@ func TestEmptyLibraryIsAList(t *testing.T) {
 }
 
 func TestRefusedToken(t *testing.T) {
-	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+	for _, tc := range []struct {
+		status int
+		want   error
+	}{
+		{http.StatusUnauthorized, ErrUnauthorized},
+		{http.StatusForbidden, ErrForbidden},
+	} {
+		status := tc.status
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 			w.WriteHeader(status)
 		}))
 		c := login(t, s, "bad")
-		if err := c.Ping(context.Background()); !errors.Is(err, ErrUnauthorized) {
+		if err := c.Ping(context.Background()); !errors.Is(err, tc.want) {
 			t.Fatalf("status %d: err = %v", status, err)
 		}
-		if _, err := c.MusicLibraries(context.Background()); !errors.Is(err, ErrUnauthorized) {
+		if _, err := c.MusicLibraries(context.Background()); !errors.Is(err, tc.want) {
 			t.Fatalf("status %d: libraries err = %v", status, err)
 		}
 		s.Close()

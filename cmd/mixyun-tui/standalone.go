@@ -272,6 +272,16 @@ func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.Service
 			errs = append(errs, "Spotify: "+err.Error())
 		}
 	}
+	if b.Settings().MediaOn(media.SourceJellyfin) {
+		b.getJellyfin()
+		if jf := b.jellyfinCredentialState(); jf.Server != "" && jf.Token != "" {
+			if pls, err := b.jellyfinPlaylists(ctx); err == nil && len(pls) > 0 {
+				groups = append(groups, tui.ServicePlaylistGroup{Service: "Jellyfin", Playlists: pls})
+			} else if err != nil {
+				errs = append(errs, "Jellyfin: "+err.Error())
+			}
+		}
+	}
 	if nd := b.getNavidrome(); navidromeSignedIn(nd) {
 		if albums, err := nd.Albums(ctx); err == nil && len(albums) > 0 {
 			pls := make([]media.Playlist, 0, min(len(albums), 50))
@@ -336,6 +346,8 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 	case media.SourceNavidrome:
 		al, err := b.getNavidrome().Album(ctx, native)
 		return al.Tracks, err
+	case media.SourceJellyfin:
+		return b.jellyfinPlaylistTracks(ctx, native)
 	case media.SourceFile:
 		if lf := b.getLocalFiles(); lf != nil {
 			if al, ok := lf.Album(id); ok {
@@ -659,6 +671,11 @@ func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountSt
 		jfDetail = jf.Server
 		if jf.LibraryName != "" {
 			jfDetail += " · " + jf.LibraryName
+		}
+		if jf.UserName != "" {
+			jfDetail += " · " + jf.UserName
+		} else if jf.UserID == "" {
+			jfDetail += " · user access token needed for playlists"
 		}
 	}
 	return []tui.AccountStatus{

@@ -19,6 +19,8 @@ type jellyfinCredential struct {
 	Server      string `json:"server"`
 	Token       string `json:"token"`
 	ServerID    string `json:"serverId,omitempty"`
+	UserID      string `json:"userId,omitempty"`
+	UserName    string `json:"userName,omitempty"`
 	LibraryID   string `json:"libraryId,omitempty"`
 	LibraryName string `json:"libraryName,omitempty"`
 }
@@ -28,6 +30,9 @@ var (
 	errJellyfinNoLibrary      = errors.New("choose a Jellyfin music library first")
 	errJellyfinLibraryChanged = errors.New("Jellyfin library changed; choose the library again")
 	errJellyfinServerChanged  = errors.New("Jellyfin server changed; reconnect to it")
+	errJellyfinUserRequired   = errors.New("Jellyfin playlists need a user access token")
+	errJellyfinUserChanged    = errors.New("Jellyfin user changed; reconnect to it")
+	errJellyfinSessionChanged = errors.New("Jellyfin connection changed; try again")
 )
 
 // jellyfinNative names a Jellyfin track by its server, library and item IDs.
@@ -242,4 +247,175 @@ func (b *StandaloneBackend) prepareJellyfinStream(ctx context.Context, track med
 
 func (b *StandaloneBackend) jellyfinOff(t media.Track) bool {
 	return t.RecordingSource() == media.SourceJellyfin && !b.Settings().MediaOn(media.SourceJellyfin)
+}
+
+func jellyfinPlaylistNative(serverID, userID, playlistID string) string {
+	if serverID != "" {
+		return serverID + "." + userID + "." + playlistID
+	}
+	return userID + "." + playlistID
+}
+
+func parseJellyfinPlaylistNative(native string) (serverID, userID, playlistID string, err error) {
+	parts := strings.Split(native, ".")
+	switch len(parts) {
+	case 3:
+		serverID, userID, playlistID = parts[0], parts[1], parts[2]
+		if !jellyfin.ValidID(serverID) {
+			return "", "", "", media.ErrBadID
+		}
+	case 2:
+		userID, playlistID = parts[0], parts[1]
+	default:
+		return "", "", "", media.ErrBadID
+	}
+	if !jellyfin.ValidID(userID) || !jellyfin.ValidID(playlistID) {
+		return "", "", "", media.ErrBadID
+	}
+	return serverID, userID, playlistID, nil
+}
+
+func (b *StandaloneBackend) jellyfinEnsureUser(ctx context.Context, cred jellyfinCredential) (jellyfinCredential, error) {
+	if cred.UserID != "" {
+		return cred, nil
+	}
+	user, err := b.getJellyfin().CurrentUser(ctx)
+	if errors.Is(err, jellyfin.ErrNoUser) {
+		return cred, errJellyfinUserRequired
+	}
+	if err != nil {
+		return cred, err
+	}
+	updated := cred
+	updated.UserID, updated.UserName = user.ID, user.Name
+	b.jellyfinMu.Lock()
+	if b.jellyfinState != cred {
+		b.jellyfinMu.Unlock()
+		return cred, errJellyfinSessionChanged
+	}
+	if err := b.jellyfinStore.Save(updated); err != nil {
+		b.jellyfinMu.Unlock()
+		return cred, err
+	}
+	b.jellyfinState = updated
+	b.jellyfinMu.Unlock()
+	return updated, nil
+}
+
+func (b *StandaloneBackend) jellyfinCheckSession(cred jellyfinCredential) error {
+	if !b.Settings().MediaOn(media.SourceJellyfin) {
+		return errJellyfinOff
+	}
+	if b.jellyfinCredentialState() != cred {
+		return errJellyfinSessionChanged
+	}
+	return nil
+}
+
+func (b *StandaloneBackend) jellyfinPlaylists(ctx context.Context) ([]media.Playlist, error) {
+	cred, err := b.jellyfinSourceCredential()
+	if err != nil {
+		return nil, err
+	}
+	if err := b.jellyfinVerifyServer(ctx, cred); err != nil {
+		return nil, err
+	}
+	cred, err = b.jellyfinEnsureUser(ctx, cred)
+	if err != nil {
+		return nil, err
+	}
+	out := []media.Playlist{}
+	for offset := 0; ; {
+		page, err := b.getJellyfin().UserPlaylists(ctx, cred.UserID, 100, offset)
+		if err != nil {
+			return out, err
+		}
+		if err := b.jellyfinCheckSession(cred); err != nil {
+			return nil, err
+		}
+		for _, p := range page.Items {
+			if !jellyfin.ValidID(p.ID) {
+				continue
+			}
+			title := p.Name
+			if title == "" {
+				title = p.ID
+			}
+			owner := ""
+			if p.OwnerID != "" && p.OwnerID == cred.UserID {
+				owner = cred.UserName
+			}
+			out = append(out, media.Playlist{
+				ID:          media.ID(media.SourceJellyfin, jellyfinPlaylistNative(cred.ServerID, cred.UserID, p.ID)),
+				Source:      media.SourceJellyfin,
+				Title:       title,
+				Description: p.Overview,
+				Owner:       owner,
+				TrackCount:  p.ChildCount,
+				Tracks:      []media.Track{},
+				Mine:        p.OwnerID != "" && p.OwnerID == cred.UserID,
+			})
+		}
+		offset += len(page.Items)
+		if len(page.Items) == 0 || offset >= page.Total {
+			return out, nil
+		}
+	}
+}
+
+func (b *StandaloneBackend) jellyfinPlaylistTracks(ctx context.Context, native string) ([]media.Track, error) {
+	serverID, userID, playlistID, err := parseJellyfinPlaylistNative(native)
+	if err != nil {
+		return nil, err
+	}
+	cred, err := b.jellyfinSourceCredential()
+	if err != nil {
+		return nil, err
+	}
+	if err := b.jellyfinVerifyServer(ctx, cred); err != nil {
+		return nil, err
+	}
+	cred, err = b.jellyfinEnsureUser(ctx, cred)
+	if err != nil {
+		return nil, err
+	}
+	if serverID != cred.ServerID {
+		return nil, errJellyfinServerChanged
+	}
+	if userID != cred.UserID {
+		return nil, errJellyfinUserChanged
+	}
+	if _, err := b.getJellyfin().PlaylistInfo(ctx, playlistID); err != nil {
+		return nil, err
+	}
+	var out []media.Track
+	for offset := 0; ; {
+		page, err := b.getJellyfin().PlaylistItems(ctx, playlistID, cred.UserID, 100, offset)
+		if err != nil {
+			return nil, err
+		}
+		if err := b.jellyfinCheckSession(cred); err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			if err := b.jellyfinCheckSession(cred); err != nil {
+				return nil, err
+			}
+			if !jellyfin.ValidID(item.ID) {
+				continue
+			}
+			looked, err := b.getJellyfin().Lookup(ctx, cred.LibraryID, item.ID)
+			if err != nil {
+				if errors.Is(err, jellyfin.ErrNotFound) || errors.Is(err, jellyfin.ErrForeignItem) || errors.Is(err, jellyfin.ErrBadItemID) {
+					continue
+				}
+				return nil, err
+			}
+			out = append(out, jellyfinTrack(cred, looked))
+		}
+		offset += len(page.Items)
+		if len(page.Items) == 0 || offset >= page.Total {
+			return out, nil
+		}
+	}
 }

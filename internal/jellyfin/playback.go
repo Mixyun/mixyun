@@ -191,8 +191,10 @@ func (c *Client) OpenWithInterrupt(ctx context.Context, item Item, interrupted f
 		}
 		defer resp.Body.Close()
 		switch resp.StatusCode {
-		case http.StatusUnauthorized, http.StatusForbidden:
+		case http.StatusUnauthorized:
 			return nil, 0, ErrUnauthorized
+		case http.StatusForbidden:
+			return nil, 0, ErrForbidden
 		case http.StatusNotFound:
 			return nil, 0, ErrNotFound
 		case http.StatusRequestedRangeNotSatisfiable:
