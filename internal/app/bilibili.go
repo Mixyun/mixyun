@@ -29,8 +29,12 @@ type biliAccount struct {
 	generation uint64
 }
 
-func (b *biliAccount) init(dir string) {
-	b.secret = jsonSecret[bilibili.Session]{newSecretStore(dir, "bilibili-session", "", "bilibili-session.dpapi")}
+func (b *biliAccount) init(dir string, keep ...keeper) {
+	s := newSecretStore(dir, "bilibili-session", "", "bilibili-session.dpapi")
+	if len(keep) > 0 && keep[0] != nil {
+		s.keep = keep[0]
+	}
+	b.secret = jsonSecret[bilibili.Session]{s}
 	b.marker = filepath.Join(dir, "bilibili-connected")
 	_, err := os.Stat(b.marker)
 	b.saved.Store(err == nil)

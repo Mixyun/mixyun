@@ -90,6 +90,21 @@
   "accountSettingsLastfmStep2": "Paste its API key and shared secret here, and connect.",
   "accountSettingsLastfmStep3": "Approve Mixyun on the page that opens in your browser.",
   "accountSettingsLastfmWaiting": "{count, plural, one {# scrobble waits} other {# scrobbles wait}} to be sent.",
+  "accountSettingsJellyfinConnect": "Connect to Jellyfin",
+  "accountSettingsJellyfinConnected": "Connected to Jellyfin",
+  "accountSettingsJellyfinForm": "Read-only Jellyfin music library with a server API token.",
+  "accountSettingsJellyfinHint": "Read-only Jellyfin access keeps the API token in the system credential store.",
+  "accountSettingsJellyfinLibraries": "Music library",
+  "accountSettingsJellyfinLibrariesDesc": "Choose the read-only Jellyfin music library to use.",
+  "accountSettingsJellyfinLibrarySelected": "Selected Jellyfin library",
+  "accountSettingsJellyfinNoLibraries": "No music libraries on this Jellyfin server.",
+  "accountSettingsJellyfinSelected": "Selected Jellyfin library: {name}",
+  "accountSettingsJellyfinSelectedLabel": "{name} (selected)",
+  "accountSettingsJellyfinServer": "Server address",
+  "accountSettingsJellyfinSignedIn": "Signed in to Jellyfin",
+  "accountSettingsJellyfinToken": "API token",
+  "accountSettingsJellyfinUse": "Use {name}",
+  "accountSettingsJellyfinWaiting": "connecting…",
   "@accountSettingsLastfmWaiting": {
     "placeholders": {
       "count": {

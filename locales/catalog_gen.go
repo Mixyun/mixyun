@@ -620,6 +620,178 @@ func (msgs Messages) AccountSettingsLastfmWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmWaiting", map[string]any{"count": count})
 }
 
+// AccountSettingsJellyfinConnect says "Connect to Jellyfin"
+// in the language the app shows.
+func AccountSettingsJellyfinConnect() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinConnect()
+}
+
+// AccountSettingsJellyfinConnect says "Connect to Jellyfin"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinConnect() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinConnect", nil)
+}
+
+// AccountSettingsJellyfinConnected says "Connected to Jellyfin"
+// in the language the app shows.
+func AccountSettingsJellyfinConnected() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinConnected()
+}
+
+// AccountSettingsJellyfinConnected says "Connected to Jellyfin"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinConnected() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinConnected", nil)
+}
+
+// AccountSettingsJellyfinForm says "Read-only Jellyfin music library with a server API token."
+// in the language the app shows.
+func AccountSettingsJellyfinForm() string { return In(i18n.Locale()).AccountSettingsJellyfinForm() }
+
+// AccountSettingsJellyfinForm says "Read-only Jellyfin music library with a server API token."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinForm() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinForm", nil)
+}
+
+// AccountSettingsJellyfinHint says "Read-only Jellyfin access keeps the API token in the system credential store."
+// in the language the app shows.
+func AccountSettingsJellyfinHint() string { return In(i18n.Locale()).AccountSettingsJellyfinHint() }
+
+// AccountSettingsJellyfinHint says "Read-only Jellyfin access keeps the API token in the system credential store."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinHint() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinHint", nil)
+}
+
+// AccountSettingsJellyfinLibraries says "Music library"
+// in the language the app shows.
+func AccountSettingsJellyfinLibraries() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinLibraries()
+}
+
+// AccountSettingsJellyfinLibraries says "Music library"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinLibraries() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinLibraries", nil)
+}
+
+// AccountSettingsJellyfinLibrariesDesc says "Choose the read-only Jellyfin music library to use."
+// in the language the app shows.
+func AccountSettingsJellyfinLibrariesDesc() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinLibrariesDesc()
+}
+
+// AccountSettingsJellyfinLibrariesDesc says "Choose the read-only Jellyfin music library to use."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinLibrariesDesc() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinLibrariesDesc", nil)
+}
+
+// AccountSettingsJellyfinLibrarySelected says "Selected Jellyfin library"
+// in the language the app shows.
+func AccountSettingsJellyfinLibrarySelected() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinLibrarySelected()
+}
+
+// AccountSettingsJellyfinLibrarySelected says "Selected Jellyfin library"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinLibrarySelected() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinLibrarySelected", nil)
+}
+
+// AccountSettingsJellyfinNoLibraries says "No music libraries on this Jellyfin server."
+// in the language the app shows.
+func AccountSettingsJellyfinNoLibraries() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinNoLibraries()
+}
+
+// AccountSettingsJellyfinNoLibraries says "No music libraries on this Jellyfin server."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinNoLibraries() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinNoLibraries", nil)
+}
+
+// AccountSettingsJellyfinSelected says "Selected Jellyfin library: {name}"
+// in the language the app shows.
+func AccountSettingsJellyfinSelected(name string) string {
+	return In(i18n.Locale()).AccountSettingsJellyfinSelected(name)
+}
+
+// AccountSettingsJellyfinSelected says "Selected Jellyfin library: {name}"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinSelected(name string) string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinSelected", map[string]any{"name": name})
+}
+
+// AccountSettingsJellyfinSelectedLabel says "{name} (selected)"
+// in the language the app shows.
+func AccountSettingsJellyfinSelectedLabel(name string) string {
+	return In(i18n.Locale()).AccountSettingsJellyfinSelectedLabel(name)
+}
+
+// AccountSettingsJellyfinSelectedLabel says "{name} (selected)"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinSelectedLabel(name string) string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinSelectedLabel", map[string]any{"name": name})
+}
+
+// AccountSettingsJellyfinServer says "Server address"
+// in the language the app shows.
+func AccountSettingsJellyfinServer() string { return In(i18n.Locale()).AccountSettingsJellyfinServer() }
+
+// AccountSettingsJellyfinServer says "Server address"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinServer() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinServer", nil)
+}
+
+// AccountSettingsJellyfinSignedIn says "Signed in to Jellyfin"
+// in the language the app shows.
+func AccountSettingsJellyfinSignedIn() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinSignedIn()
+}
+
+// AccountSettingsJellyfinSignedIn says "Signed in to Jellyfin"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinSignedIn() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinSignedIn", nil)
+}
+
+// AccountSettingsJellyfinToken says "API token"
+// in the language the app shows.
+func AccountSettingsJellyfinToken() string { return In(i18n.Locale()).AccountSettingsJellyfinToken() }
+
+// AccountSettingsJellyfinToken says "API token"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinToken() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinToken", nil)
+}
+
+// AccountSettingsJellyfinUse says "Use {name}"
+// in the language the app shows.
+func AccountSettingsJellyfinUse(name string) string {
+	return In(i18n.Locale()).AccountSettingsJellyfinUse(name)
+}
+
+// AccountSettingsJellyfinUse says "Use {name}"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinUse(name string) string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinUse", map[string]any{"name": name})
+}
+
+// AccountSettingsJellyfinWaiting says "connecting…"
+// in the language the app shows.
+func AccountSettingsJellyfinWaiting() string {
+	return In(i18n.Locale()).AccountSettingsJellyfinWaiting()
+}
+
+// AccountSettingsJellyfinWaiting says "connecting…"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsJellyfinWaiting() string {
+	return Catalog.Format(msgs.locale, "accountSettingsJellyfinWaiting", nil)
+}
+
 // AccountSettingsNasAccess says "Check the NAS username, password and folder permissions."
 // in the language the app shows.
 func AccountSettingsNasAccess() string { return In(i18n.Locale()).AccountSettingsNasAccess() }

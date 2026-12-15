@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -23,8 +24,16 @@ func touchAlbum(t *testing.T, phone bool, w, h int) (*shell, *ui.Tester, *loaded
 	return s, tt, l
 }
 
-// titlePlaying is the title of the track the player plays, "" for none.
-func titlePlaying(s *shell) string {
+// titlePlaying is the title of the track the player plays, "" for none,
+// once the player has handled the taps and clicks the test made.
+func titlePlaying(t testing.TB, s *shell) string {
+	t.Helper()
+	s.drain()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.p.WaitPending(ctx); err != nil {
+		t.Fatalf("the player didn't settle: %v", err)
+	}
 	s.drain()
 	if cur, ok := s.p.State().Current(); ok {
 		return cur.Track.Title
@@ -50,19 +59,19 @@ func TestPhoneTapPlays(t *testing.T) {
 		x, y := r.X+r.W/2, r.Y+r.H/2
 		if phone {
 			tap(s, tt, x, y)
-			if got := titlePlaying(s); got != "Lantern 2" {
+			if got := titlePlaying(t, s); got != "Lantern 2" {
 				t.Errorf("a phone's tap played %q", got)
 			}
 			continue
 		}
 		tt.ClickAt(x, y)
 		tt.Advance(time.Second)
-		if got := titlePlaying(s); got != "" {
+		if got := titlePlaying(t, s); got != "" {
 			t.Errorf("a computer's click played %q", got)
 		}
 		tt.ClickAt(x, y)
 		tt.ClickAt(x, y)
-		if got := titlePlaying(s); got != "Lantern 2" {
+		if got := titlePlaying(t, s); got != "Lantern 2" {
 			t.Errorf("a computer's double click played %q", got)
 		}
 	}
@@ -86,7 +95,7 @@ func TestPhoneLongPressMenu(t *testing.T) {
 	if menu := tt.Menu(); !slices.Contains(menu, locales.TrackSelectItem()) {
 		t.Errorf("a long press opened %q, not the track's menu", menu)
 	}
-	if got := titlePlaying(s); got != "" {
+	if got := titlePlaying(t, s); got != "" {
 		t.Errorf("the long press played %q", got)
 	}
 }
