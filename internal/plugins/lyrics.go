@@ -78,6 +78,21 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 // called with h.mu held, as removeLocked is.
 // releaseLyrics unregisters every lyrics provider of pl, as its loop's
 // shutdown runs; it is harmless when removeLocked released them already.
+// ownsLyricsProvider reports whether the plugin registered a lyrics
+// provider. Only such a plugin's catalog.lyrics call is a provider fallback
+// and gets the native-only lookup; a plugin that only shows lyrics keeps
+// the ordinary path and the memo like the app's own windows.
+func (h *Host) ownsLyricsProvider(pluginID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, r := range h.providers {
+		if r.plugin == pluginID {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Host) releaseLyrics(pl *plugin) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

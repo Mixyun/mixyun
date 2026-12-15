@@ -438,3 +438,57 @@ export default function activate(api) {
 		t.Fatalf("after the cancelled provider = %+v, %v", l, err)
 	}
 }
+
+// TestDisplayOnlyPluginReadsProvidedLyrics keeps api.catalog.lyrics useful
+// for plugins that only show lyrics: it isn't a provider fallback, so it
+// asks every source, gets the plugin-provided LRCLIB answer, and reads the
+// memo on a second call.
+func TestDisplayOnlyPluginReadsProvidedLyrics(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("lrclib", manifest("lrclib"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB",
+    query() {
+      api.ui.toast("provided");
+      return { synced: true, source: "LRCLIB", lines: [
+        { timeMs: 1000, text: "From provider" }, { timeMs: 2000, text: "Line two" },
+      ] };
+    },
+  });
+  api.ui.toast("ready");
+}`})
+	h.install("display", manifest("display"), map[string]string{"index.js": `
+export default function activate(api) {
+  const song = { id: "yt:abcdefghijk", source: "youtube", title: "Song",
+    artists: [{ name: "Artist" }], durationMs: 200400, artwork: [] };
+  api.commands.register({ id: "read", title: "Read", run: async () => {
+    const l = await api.catalog.lyrics(song);
+    api.ui.toast(l && l.source === "LRCLIB" && l.lines[0].text === "From provider"
+      ? "display got it" : "display missed");
+  } });
+  api.ui.toast("ready");
+}`})
+	h.enable("lrclib", "display")
+	h.wait("both plugins", func() bool {
+		return h.ui.said("ready") && len(h.Commands()) == 1
+	})
+	read := h.Commands()[0]
+	read.Run()
+	h.wait("the display plugin's read", func() bool { return h.ui.said("display got it") })
+	read.Run()
+	h.wait("the second read", func() bool { return h.ui.said("display got it") })
+	time.Sleep(50 * time.Millisecond)
+	h.ui.mu.Lock()
+	provided := 0
+	for _, msg := range h.ui.toasts {
+		if msg == "info: provided" {
+			provided++
+		}
+	}
+	h.ui.mu.Unlock()
+	if provided != 1 {
+		t.Errorf("the provider was asked %d times for two display reads, want 1", provided)
+	}
+}

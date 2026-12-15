@@ -116,12 +116,17 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		t := track(v)
-		// A provider asking catalog.lyrics for its fallback gets only
-		// Mixyun's own sources. No plugin is re-entered, directly or through
-		// another plugin, and no in-flight scope is shared between calls.
-		return pl.async(func(ctx context.Context) (any, error) {
-			return svc.Catalog.LyricsMoved(app.WithNativeOnlyLyrics(ctx), t)
-		})
+		if h.ownsLyricsProvider(pl.id) {
+			// A provider asking catalog.lyrics for its fallback gets only
+			// Mixyun's own sources. No plugin is re-entered, directly or
+			// through another plugin, and no in-flight state is shared.
+			return pl.async(func(ctx context.Context) (any, error) {
+				return svc.Catalog.LyricsMoved(app.WithNativeOnlyLyrics(ctx), t)
+			})
+		}
+		// A plugin that only shows lyrics reads them as the app does,
+		// including the memo the windows share.
+		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.LyricsMoved(ctx, t) })
 	})
 
 	// The lyrics providers the plugin contributes to the lyrics source
