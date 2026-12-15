@@ -47,9 +47,9 @@ type Host struct {
 	running  map[string]*plugin
 	failures map[string]failure
 	// closed is set once Close stopped the plugins, for good.
-	closed   bool
-	ui       UI
-	theme    Theme
+	closed    bool
+	ui        UI
+	theme     Theme
 	items     []*SidebarItem
 	pages     []*Page
 	widgets   []*Widget
