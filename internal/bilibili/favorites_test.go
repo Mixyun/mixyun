@@ -431,3 +431,36 @@ func TestFavoritesAccountSwitchCoverIsolation(t *testing.T) {
 	check(b, "456", "B")
 	check(a, "123", "A")
 }
+
+// TestFavoritesCyclingPagesStop bounds paging when the API cycles pages with
+// the same folders in alternating order and churning covers, so no progress
+// is made and the read must stop without discarding the folders collected.
+func TestFavoritesCyclingPagesStop(t *testing.T) {
+	srv := &favServer{reply: func(r *http.Request) string {
+		if r.URL.Path == "/x/web-interface/nav" {
+			return `{"isLogin":true,"mid":123,"uname":"Example"}`
+		}
+		if r.URL.Path != "/x/v3/fav/folder/created/list" {
+			t.Fatalf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+			return ""
+		}
+		switch r.URL.Query().Get("pn") {
+		case "1", "3", "5":
+			return `{"has_more":true,"list":[{"id":99,"title":"A","cover":"//i1.hdslb.com/a1.jpg"},{"id":100,"title":"B","cover":"//i1.hdslb.com/b1.jpg"}]}`
+		default:
+			return `{"has_more":true,"list":[{"id":100,"title":"B","cover":"//i1.hdslb.com/b2.jpg"},{"id":99,"title":"A","cover":"//i1.hdslb.com/a2.jpg"}]}`
+		}
+	}}
+	srv.install(t)
+	s := Session{Cookie: "test-session", MID: 123, Name: "Example"}
+	folders, err := s.Favorites(t.Context())
+	if err != nil || len(folders) != 2 {
+		t.Fatalf("folders %+v %v", folders, err)
+	}
+	if folders[0].Artwork[0].URL != "https://i1.hdslb.com/a1.jpg" || folders[1].Artwork[0].URL != "https://i1.hdslb.com/b1.jpg" {
+		t.Fatalf("covers changed on cycling pages: %+v %+v", folders[0].Artwork, folders[1].Artwork)
+	}
+	if n := srv.count("/x/v3/fav/folder/created/list"); n != 3 {
+		t.Fatalf("cycling pages read %d times, want 3", n)
+	}
+}
