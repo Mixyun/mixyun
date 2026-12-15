@@ -463,9 +463,14 @@ export default (api) => {
 	h.mu.Unlock()
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		pl.sourcesMu.Lock()
-		n := len(pl.sourceCalls)
-		pl.sourcesMu.Unlock()
+		count := make(chan int, 1)
+		pl.loop.post(func() { count <- len(pl.sourceCalls) })
+		n := 0
+		select {
+		case n = <-count:
+		case <-time.After(3 * time.Second):
+			t.Fatal("the plugin loop didn't answer the source call count")
+		}
 		if n == 0 {
 			break
 		}
