@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -359,6 +362,137 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 	}
 	if got := uniAsks.Load(); got != 3 {
 		t.Errorf("Unison asked %d times by the reconnected TUI, want 3", got)
+	}
+}
+
+func onlyLyricsSourceOn(set settings.Settings, key string) bool {
+	for _, src := range set.Lyrics.SourceOrder() {
+		if (src.Key == key) == src.Off {
+			return false
+		}
+	}
+	return true
+}
+
+// TestRemoteBackendRetriesFailedSettingsReload retries a version whose
+// read or decode failed, and stops rereading once it succeeded.
+func TestRemoteBackendRetriesFailedSettingsReload(t *testing.T) {
+	dirs := paths.Dirs{Data: t.TempDir()}
+	write := func(set settings.Settings) {
+		t.Helper()
+		data, err := json.Marshal(set)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dirs.Data, "settings.json"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initial := settings.Default()
+	initial.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)
+	write(initial)
+	set, data := readRemoteSettings(dirs)
+	if !onlyLyricsSourceOn(set, settings.LyricsLRCLIB) {
+		t.Fatal("initial settings did not load LRCLIB alone")
+	}
+	rb := &RemoteBackend{dirs: dirs, set: set, setData: data}
+	var reads atomic.Int32
+	failRead := atomic.Bool{}
+	rb.readFile = func(path string) ([]byte, error) {
+		reads.Add(1)
+		if failRead.Load() {
+			return nil, errors.New("transient read error")
+		}
+		return os.ReadFile(path)
+	}
+
+	unison := settings.Default()
+	unison.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsUnison)
+	write(unison)
+	failRead.Store(true)
+	rb.reloadSettings(7)
+	if reads.Load() != 1 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsLRCLIB) {
+		t.Fatalf("failed read committed version 7: reads %d, settings %+v", reads.Load(), rb.Settings().Lyrics.SourceOrder())
+	}
+	failRead.Store(false)
+	rb.reloadSettings(7)
+	if reads.Load() != 2 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsUnison) {
+		t.Fatalf("same version did not retry after read failure: reads %d, settings %+v", reads.Load(), rb.Settings().Lyrics.SourceOrder())
+	}
+	rb.reloadSettings(7)
+	if reads.Load() != 2 {
+		t.Fatalf("settled version 7 read settings again: reads %d", reads.Load())
+	}
+
+	// A malformed file does not commit the version either.
+	if err := os.WriteFile(filepath.Join(dirs.Data, "settings.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rb.reloadSettings(8)
+	if reads.Load() != 3 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsUnison) {
+		t.Fatalf("failed decode committed version 8: reads %d", reads.Load())
+	}
+	write(initial)
+	rb.reloadSettings(8)
+	if reads.Load() != 4 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsLRCLIB) {
+		t.Fatalf("same version did not retry after decode failure: reads %d, settings %+v", reads.Load(), rb.Settings().Lyrics.SourceOrder())
+	}
+
+	// A desktop telling no version also retries a failed read before caching
+	// the file's stat.
+	write(unison)
+	failRead.Store(true)
+	before := reads.Load()
+	rb.reloadSettings(0)
+	if reads.Load() != before+1 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsLRCLIB) {
+		t.Fatalf("legacy failed read committed stat: reads %d", reads.Load())
+	}
+	failRead.Store(false)
+	rb.reloadSettings(0)
+	if reads.Load() != before+2 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsUnison) {
+		t.Fatalf("legacy same stat did not retry: reads %d, settings %+v", reads.Load(), rb.Settings().Lyrics.SourceOrder())
+	}
+	readsAfter := reads.Load()
+	rb.reloadSettings(0)
+	if reads.Load() != readsAfter {
+		t.Fatalf("legacy unchanged stat read settings again: reads %d", reads.Load())
+	}
+
+	// A persistent failure retries once on the next state, then backs off so
+	// progress states don't read the file over and over.
+	clock := time.Unix(1_000, 0)
+	rb.now = func() time.Time { return clock }
+	write(initial)
+	failRead.Store(true)
+	before = reads.Load()
+	rb.reloadSettings(9)
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 2 {
+		t.Fatalf("failed version 9 read %d times before backoff, want 2", got)
+	}
+	rb.reloadSettings(9)
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 2 {
+		t.Fatalf("backoff still read settings: %d reads", got)
+	}
+	clock = clock.Add(remoteSettingsRetry)
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 3 {
+		t.Fatalf("after backoff read %d times, want 3", got)
+	}
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 3 {
+		t.Fatalf("second backoff read settings: %d reads", got)
+	}
+	failRead.Store(false)
+	clock = clock.Add(remoteSettingsRetry)
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 4 || !onlyLyricsSourceOn(rb.Settings(), settings.LyricsLRCLIB) {
+		t.Fatalf("after backoff recovery reads %d, settings %+v", got, rb.Settings().Lyrics.SourceOrder())
+	}
+	rb.reloadSettings(9)
+	if got := reads.Load() - before; got != 4 {
+		t.Fatalf("recovered version 9 read again: %d reads", got)
 	}
 }
 

@@ -43,9 +43,17 @@ type RemoteBackend struct {
 	setModTime    time.Time
 	setSize       int64
 	setStatSet    bool
+	// A failed reload retries on the next state, then backs off so
+	// progress states don't read the file over and over while it fails.
+	settingsFailSet     bool
+	settingsFailVersion uint64
+	settingsFailCount   int
+	settingsRetryAt     time.Time
 	// readFile reads settings.json; tests count its calls.
 	readFile func(string) ([]byte, error)
-	session  *remote.Session
+	// now is the clock for retry backoff; tests control it.
+	now     func() time.Time
+	session *remote.Session
 
 	lyricsOnce   sync.Once
 	lrclib       *lyrics.Client
@@ -70,11 +78,37 @@ func readRemoteSettings(dirs paths.Dirs) (settings.Settings, []byte) {
 	return parsed.Clean(), data
 }
 
+const remoteSettingsRetry = 2 * time.Second
+
 func (r *RemoteBackend) readSettingsFile(path string) ([]byte, error) {
 	if r.readFile != nil {
 		return r.readFile(path)
 	}
 	return os.ReadFile(path)
+}
+
+func (r *RemoteBackend) currentTime() time.Time {
+	if r.now != nil {
+		return r.now()
+	}
+	return time.Now()
+}
+
+// recordSettingsFailure retries the same version on the next state, then
+// waits remoteSettingsRetry before trying again, so a file that stays
+// unreadable or malformed doesn't cause a read for every progress state.
+func (r *RemoteBackend) recordSettingsFailure(version uint64, now time.Time) {
+	r.setMu.Lock()
+	defer r.setMu.Unlock()
+	if !r.settingsFailSet || r.settingsFailVersion != version {
+		r.settingsFailSet = true
+		r.settingsFailVersion = version
+		r.settingsFailCount = 0
+	}
+	r.settingsFailCount++
+	if r.settingsFailCount >= 2 {
+		r.settingsRetryAt = now.Add(remoteSettingsRetry)
+	}
 }
 
 // reloadSettings takes in an edit of the desktop's settings.json when the
@@ -85,10 +119,12 @@ func (r *RemoteBackend) reloadSettings(version uint64) {
 		return
 	}
 	path := filepath.Join(r.dirs.Data, "settings.json")
+	now := r.currentTime()
 	r.setMu.RLock()
 	seen := r.setVersionSet
 	last := r.setVersion
 	statSet, modTime, size := r.setStatSet, r.setModTime, r.setSize
+	failSet, failVersion, failCount, retryAt := r.settingsFailSet, r.settingsFailVersion, r.settingsFailCount, r.settingsRetryAt
 	r.setMu.RUnlock()
 	if seen && version != 0 && last == version {
 		return
@@ -103,31 +139,36 @@ func (r *RemoteBackend) reloadSettings(version uint64) {
 			return
 		}
 	}
+	if failSet && failVersion == version && failCount >= 2 && now.Before(retryAt) {
+		return
+	}
 	data, err := r.readSettingsFile(path)
 	if err != nil {
-		r.setMu.Lock()
-		r.setVersion, r.setVersionSet = version, true
-		if version == 0 && info != nil {
-			r.setModTime, r.setSize, r.setStatSet = info.ModTime(), info.Size(), true
-		} else {
-			r.setStatSet = false
-		}
-		r.setMu.Unlock()
+		r.recordSettingsFailure(version, now)
 		return
 	}
 	parsed, decodeErr := settings.Decode(data)
+	if decodeErr != nil {
+		r.recordSettingsFailure(version, now)
+		return
+	}
+	set := parsed.Clean()
 	r.setMu.Lock()
 	defer r.setMu.Unlock()
+	// Commit the version and stat only once the file read and decoded, so a
+	// failed reload is retried by the next state of the same version.
 	r.setVersion, r.setVersionSet = version, true
 	if version == 0 && info != nil {
 		r.setModTime, r.setSize, r.setStatSet = info.ModTime(), info.Size(), true
 	} else {
 		r.setStatSet = false
 	}
-	if decodeErr != nil || bytes.Equal(data, r.setData) {
+	r.settingsFailSet, r.settingsFailCount = false, 0
+	r.settingsRetryAt = time.Time{}
+	if bytes.Equal(data, r.setData) {
 		return
 	}
-	r.set, r.setData = parsed.Clean(), data
+	r.set, r.setData = set, data
 }
 
 // NewRemoteBackend connects to a running desktop Mixyun's local remote server
