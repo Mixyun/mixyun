@@ -377,20 +377,14 @@ func (m *Manager) readSources() (map[string]string, error) {
 	return sources, nil
 }
 
-func (m *Manager) writeSources(sources map[string]string) error {
-	if m.sourceWriteErr != nil {
-		return m.sourceWriteErr
-	}
-	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(sources, "", "  ")
+// writeJSON writes v to path via a temporary file and rename, so a shared
+// record is never left truncated if a write fails partway through.
+func writeJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	// Write a temporary file and rename: the shared record is never left
-	// truncated if a write fails partway through.
-	tmp, err := os.CreateTemp(m.Dir, ".registry-sources-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".registry-tmp-*")
 	if err != nil {
 		return err
 	}
@@ -406,7 +400,45 @@ func (m *Manager) writeSources(sources map[string]string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(m.Dir, ".registry-sources.json"))
+	return os.Rename(tmp.Name(), path)
+}
+
+func (m *Manager) writeSources(sources map[string]string) error {
+	if m.sourceWriteErr != nil {
+		return m.sourceWriteErr
+	}
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(m.Dir, ".registry-sources.json"), sources)
+}
+
+// readUninstalls and writeUninstalls keep the exact staging folders of
+// uninstalls that were committed but whose cleanup failed. Only these
+// recorded paths are retried, never a prefix of sibling folders.
+func (m *Manager) readUninstalls() (map[string]string, error) {
+	staged := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(m.Dir, ".registry-uninstalls.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return staged, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &staged); err != nil {
+		return nil, fmt.Errorf("addons: reading pending uninstalls: %w", err)
+	}
+	if staged == nil {
+		staged = map[string]string{}
+	}
+	return staged, nil
+}
+
+func (m *Manager) writeUninstalls(staged map[string]string) error {
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(m.Dir, ".registry-uninstalls.json"), staged)
 }
 
 // checkManifest checks a downloaded manifest is valid and of id.

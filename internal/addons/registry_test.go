@@ -578,9 +578,12 @@ func TestUninstallRestoresFolderWhenSourceWriteFails(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != manifest {
 		t.Fatalf("folder not restored: %q, %v", data, err)
 	}
-	leftover, _ := filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
-	if len(leftover) != 0 {
-		t.Errorf("staging folders left behind: %v", leftover)
+	uninstalls, err := m.readUninstalls()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uninstalls) != 0 {
+		t.Errorf("pending uninstalls left behind: %v", uninstalls)
 	}
 	sources, err := m.readSources()
 	if err != nil {
@@ -658,6 +661,19 @@ func TestUninstallReportsCleanupFailureAndRetries(t *testing.T) {
 	if err := m.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
 		t.Fatal(err)
 	}
+	// Sibling folders sharing the staging prefix: a user's backup and an
+	// in-progress install's temporary files. Neither may be removed.
+	parent := filepath.Join(m.Dir, "themes")
+	backup := filepath.Join(parent, ".ocean-uninstall-backup")
+	inprogress := filepath.Join(parent, ".ocean-uninstall-inprogress")
+	for _, d := range []string{backup, inprogress} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "theme.json"), []byte("keep me"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	m.cleanupErr = errors.New("cannot remove staged folder")
 	if err := m.Uninstall(KindTheme, "ocean"); err == nil {
@@ -670,17 +686,40 @@ func TestUninstallReportsCleanupFailureAndRetries(t *testing.T) {
 	if _, ok := sources["themes/ocean"]; ok {
 		t.Error("source record kept after a reported uninstall")
 	}
-	leftover, _ := filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
-	if len(leftover) == 0 {
-		t.Fatal("no staging folder left for a retry to clear")
+	uninstalls, err := m.readUninstalls()
+	if err != nil {
+		t.Fatal(err)
 	}
+	staged, ok := uninstalls["themes/ocean"]
+	if !ok || staged == "" {
+		t.Fatalf("the exact staged folder wasn't recorded: %v", uninstalls)
+	}
+	if _, err := os.Stat(staged); err != nil {
+		t.Fatalf("recorded staging folder missing: %v", err)
+	}
+	kept := func(path string) {
+		t.Helper()
+		if data, err := os.ReadFile(filepath.Join(path, "theme.json")); err != nil || string(data) != "keep me" {
+			t.Errorf("%s was removed or changed: %q, %v", path, data, err)
+		}
+	}
+	kept(backup)
+	kept(inprogress)
 
 	m.cleanupErr = nil
 	if err := m.Uninstall(KindTheme, "ocean"); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
-	leftover, _ = filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
-	if len(leftover) != 0 {
-		t.Errorf("staging folder left after retry: %v", leftover)
+	uninstalls, err = m.readUninstalls()
+	if err != nil {
+		t.Fatal(err)
 	}
+	if len(uninstalls) != 0 {
+		t.Errorf("pending uninstalls left after retry: %v", uninstalls)
+	}
+	if _, err := os.Stat(staged); !os.IsNotExist(err) {
+		t.Errorf("recorded staging folder not cleared: %v", err)
+	}
+	kept(backup)
+	kept(inprogress)
 }

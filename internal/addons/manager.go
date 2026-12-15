@@ -166,6 +166,22 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	if err != nil {
 		return err
 	}
+	uninstalls, err := m.readUninstalls()
+	if err != nil {
+		return err
+	}
+	// Retry only the exact folder a committed uninstall left behind. A
+	// prefix match would also catch a user's backup or an in-progress
+	// install's temporary files with the same name.
+	if prev, ok := uninstalls[key]; ok {
+		if err := os.RemoveAll(prev); err != nil {
+			return fmt.Errorf("addons: cleaning a previous uninstall of %s: %w", id, err)
+		}
+		delete(uninstalls, key)
+		if err := m.writeUninstalls(uninstalls); err != nil {
+			return err
+		}
+	}
 	// Stage the folder in a directory of our own before dropping its source
 	// record: a fixed sibling name might hold a user's backup. If the record
 	// cannot be written, put the add-on back instead of leaving a stale
@@ -173,17 +189,6 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
-	}
-	// Finish any staging folder a previous uninstall left behind: the names
-	// are ours, unlike a user-chosen sibling folder.
-	leftover, err := filepath.Glob(filepath.Join(parent, "."+id+"-uninstall-*"))
-	if err != nil {
-		return err
-	}
-	for _, p := range leftover {
-		if err := os.RemoveAll(p); err != nil {
-			return fmt.Errorf("addons: cleaning a previous uninstall of %s: %w", id, err)
-		}
 	}
 	staging, err := os.MkdirTemp(parent, "."+id+"-uninstall-*")
 	if err != nil {
@@ -209,15 +214,25 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 			return err
 		}
 	}
-	// Report a cleanup failure instead of claiming the add-on was removed
-	// while its files are still on disk; a retry clears this staging folder.
-	if m.cleanupErr != nil {
-		return fmt.Errorf("addons: removing %s: %w", id, m.cleanupErr)
-	}
-	if err := os.RemoveAll(staging); err != nil {
+	// Record the exact staging path if cleanup fails, so a retry removes
+	// only that folder and never a prefix of unrelated sibling directories.
+	if err := m.removeStaged(staging); err != nil {
+		uninstalls[key] = staging
+		if we := m.writeUninstalls(uninstalls); we != nil {
+			return we
+		}
 		return fmt.Errorf("addons: removing %s: %w", id, err)
 	}
 	return nil
+}
+
+// removeStaged removes the folder an uninstall staged; tests replace it to
+// simulate a cleanup failure deterministically on every platform.
+func (m *Manager) removeStaged(staging string) error {
+	if m.cleanupErr != nil {
+		return m.cleanupErr
+	}
+	return os.RemoveAll(staging)
 }
 
 // Files returns the files of an add-on, in its folder: that of the add-on
