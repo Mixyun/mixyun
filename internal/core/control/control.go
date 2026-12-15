@@ -418,9 +418,17 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			}
 		}
 	case "next":
-		p.Next()
+		if !p.NextWhen(func(it player.Item) bool {
+			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+		}) {
+			return out, errors.New("source disabled")
+		}
 	case "previous":
-		p.Previous()
+		if !p.PreviousWhen(func(it player.Item) bool {
+			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+		}) {
+			return out, errors.New("source disabled")
+		}
 	case "volume":
 		p.SetVolume(r.Value / 100)
 	case "seek":
@@ -468,10 +476,11 @@ func statusOf(state player.State) *Status {
 	return status
 }
 
-// refuseDisabledPlay keeps a command from loading audio of a source the
-// user turned off, as a restored queue's current page may be after a
-// restart: resuming it, moving to a neighbor, or seeking a track that
-// isn't loaded yet all ask the source to play it.
+// refuseDisabledPlay keeps play and seek from loading audio of a source
+// the user turned off, as a restored queue's current page may be after a
+// restart: resuming it or seeking a track that isn't loaded yet asks the
+// source to play it. Next and Previous check their actual target on the
+// player goroutine in the move's own task.
 func refuseDisabledPlay(svc Service, r Request, state player.State, selected *media.Track) error {
 	if svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) {
 		return nil
@@ -483,14 +492,6 @@ func refuseDisabledPlay(svc Service, r Request, state player.State, selected *me
 			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
 				return errors.New("source disabled")
 			}
-		}
-	case "next":
-		if next, ok := state.ManualNext(); ok && bilibiliOff(next.Track) {
-			return errors.New("source disabled")
-		}
-	case "previous":
-		if prev, ok := state.PreviousEntry(); ok && bilibiliOff(prev.Track) {
-			return errors.New("source disabled")
 		}
 	case "seek":
 		if state.Source == nil {

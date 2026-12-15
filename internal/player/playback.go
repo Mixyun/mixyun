@@ -172,18 +172,65 @@ func (p *Player) Seek(t time.Duration) {
 }
 
 // Next skips to the next track.
-func (p *Player) Next() {
+func (p *Player) Next() { p.do(p.next) }
+
+// next is Next on the player's goroutine.
+func (p *Player) next() {
+	if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
+		p.finishListening(recommend.UserSkip)
+	}
+	p.advance(false)
+}
+
+// NextWhen moves on as Next does when allow accepts the entry the manual
+// move reaches. allow runs on the player's goroutine in the same task as the
+// move, so two quick presses cannot both pass a check for the same entry.
+// It reports whether the move was allowed; false leaves the queue and
+// position as they were.
+func (p *Player) NextWhen(allow func(Item) bool) bool {
+	result := make(chan bool, 1)
 	p.do(func() {
-		if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
-			p.finishListening(recommend.UserSkip)
+		if next, ok := p.s.ManualNext(); ok && !allow(next) {
+			result <- false
+			return
 		}
-		p.advance(false)
+		p.next()
+		result <- true
 	})
+	select {
+	case ok := <-result:
+		return ok
+	case <-p.done:
+		return false
+	}
 }
 
 // Previous goes back to the start of the track, or to the one before
 // early in it.
 func (p *Player) Previous() { p.do(p.previous) }
+
+// PreviousWhen goes back as Previous does when allow accepts the entry the
+// manual move reaches (or restarts). allow runs on the player's goroutine
+// in the same task as the move, so two quick presses cannot both pass a
+// check for the same entry. It reports whether the move was allowed; false
+// leaves the queue and position as they were.
+func (p *Player) PreviousWhen(allow func(Item) bool) bool {
+	result := make(chan bool, 1)
+	p.do(func() {
+		if prev, ok := p.s.PreviousEntry(); ok && !allow(prev) {
+			result <- false
+			return
+		}
+		p.previous()
+		result <- true
+	})
+	select {
+	case ok := <-result:
+		return ok
+	case <-p.done:
+		return false
+	}
+}
 
 // SetVolume sets the volume, from 0 to 1, and unmutes. A volume that
 // isn't a number changes nothing.

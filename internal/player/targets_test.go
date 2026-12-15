@@ -2,10 +2,12 @@ package player
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/sponsorblock"
 )
 
 func targetTracks(ids ...string) []media.Track {
@@ -86,5 +88,192 @@ func TestPreviousEntryUsesEffectiveRestart(t *testing.T) {
 	}
 	if !slices.Equal([]string{a.ID, b.ID}, []string{"yt:a", "yt:b"}) {
 		t.Fatal("test fixture changed")
+	}
+}
+
+// TestNextWhenChecksInPlayerTask holds the player loop while queuing two
+// quick Next moves, as two quick key presses do: only the first reaches the
+// enabled entry, the second sees it as current and refuses the disabled one.
+func TestNextWhenChecksInPlayerTask(t *testing.T) {
+	h := newHarness(t, Saved{Tracks: tracks("a", "b", "c"), Index: 0})
+	held, release := make(chan struct{}), make(chan struct{})
+	h.p.do(func() {
+		close(held)
+		<-release
+	})
+	<-held
+	results := make(chan bool, 2)
+	allow := func(it Item) bool { return it.Track.ID != "yt:c" }
+	go func() { results <- h.p.NextWhen(allow) }()
+	go func() { results <- h.p.NextWhen(allow) }()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		h.p.mu.Lock()
+		n := len(h.p.tasks)
+		h.p.mu.Unlock()
+		if n >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the two Next moves were not queued")
+		}
+	}
+	close(release)
+	allowed := 0
+	for range 2 {
+		if <-results {
+			allowed++
+		}
+	}
+	if allowed != 1 {
+		t.Fatalf("%d of two quick Next moves were allowed, want 1", allowed)
+	}
+	h.on(func(p *Player) {
+		if p.s.Index != 1 || len(p.s.Queue) != 3 || p.s.Queue[1].Track.ID != "yt:b" {
+			t.Fatalf("after two quick Next moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
+		}
+	})
+	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "yt:c") {
+		t.Fatalf("the disabled entry was loaded: %q", h.stream.copy())
+	}
+}
+
+// TestPreviousWhenChecksInPlayerTask holds the player loop while queuing
+// two quick Previous moves: the second refuses the disabled entry.
+func TestPreviousWhenChecksInPlayerTask(t *testing.T) {
+	h := newHarness(t, Saved{Tracks: tracks("a", "b", "c"), Index: 2})
+	held, release := make(chan struct{}), make(chan struct{})
+	h.p.do(func() {
+		close(held)
+		<-release
+	})
+	<-held
+	results := make(chan bool, 2)
+	allow := func(it Item) bool { return it.Track.ID != "yt:a" }
+	go func() { results <- h.p.PreviousWhen(allow) }()
+	go func() { results <- h.p.PreviousWhen(allow) }()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		h.p.mu.Lock()
+		n := len(h.p.tasks)
+		h.p.mu.Unlock()
+		if n >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the two Previous moves were not queued")
+		}
+	}
+	close(release)
+	allowed := 0
+	for range 2 {
+		if <-results {
+			allowed++
+		}
+	}
+	if allowed != 1 {
+		t.Fatalf("%d of two quick Previous moves were allowed, want 1", allowed)
+	}
+	h.on(func(p *Player) {
+		if p.s.Index != 1 || len(p.s.Queue) != 3 || p.s.Queue[1].Track.ID != "yt:b" {
+			t.Fatalf("after two quick Previous moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
+		}
+	})
+	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "yt:a") {
+		t.Fatalf("the disabled entry was loaded: %q", h.stream.copy())
+	}
+}
+
+// TestWhenUsesEffectiveTargets checks repeat-one Next and Previous with a
+// skipped intro and live playback in the same player task as the move.
+func TestWhenUsesEffectiveTargets(t *testing.T) {
+	h := newHarness(t, Saved{Tracks: tracks("a", "b"), Index: 0, Repeat: RepeatOne})
+	if h.p.NextWhen(func(it Item) bool { return it.Track.ID != "yt:b" }) {
+		t.Fatal("repeat-one Next moved onto a refused entry")
+	}
+	if st := h.p.State(); st.Index != 0 {
+		t.Fatalf("refused repeat-one Next changed index to %d", st.Index)
+	}
+	r := newHarness(t, Saved{Tracks: tracks("b", "a"), Index: 0, Repeat: RepeatOne})
+	if !r.p.NextWhen(func(it Item) bool { return it.Track.ID != "yt:b" }) {
+		t.Fatal("repeat-one Next refused leaving the current entry for an allowed one")
+	}
+	if st := r.p.State(); st.Index != 1 {
+		t.Fatalf("repeat-one Next did not move to index 1: %d", st.Index)
+	}
+
+	marked, _ := newMarking(t, map[string][]sponsorblock.Segment{
+		"yt:b": {{Kind: sponsorblock.Sponsor, From: 0, To: 40 * sec}},
+	}, "yt:b")
+	marked.p.PlayTracks(tracks("a", "b"), 1)
+	marked.wait("b playing", playing("b"))
+	marked.wait("b parts", func(p *Player) bool { return len(p.s.Parts) == 1 })
+	marked.p.Time(42*sec, 200*sec)
+	marked.wait("b at 42s", func(p *Player) bool { return p.s.Position == 42*sec })
+	if marked.p.PreviousWhen(func(it Item) bool { return it.Track.ID != "yt:a" }) {
+		t.Fatal("Previous across skipped intro moved onto a refused entry")
+	}
+	marked.on(func(p *Player) {
+		if p.s.Index != 1 || p.s.Position != 42*sec {
+			t.Fatalf("refused Previous changed state: index %d position %v", p.s.Index, p.s.Position)
+		}
+	})
+
+	live := newHarness(t, Saved{Tracks: tracks("a", "b"), Index: 1, Position: 10000})
+	live.on(func(p *Player) { p.s.Live = true })
+	if live.p.PreviousWhen(func(it Item) bool { return it.Track.ID != "yt:a" }) {
+		t.Fatal("Previous of a live track moved onto a refused entry")
+	}
+	if st := live.p.State(); st.Index != 1 || st.Position != 10*time.Second {
+		t.Fatalf("refused live Previous changed state: index %d position %v", st.Index, st.Position)
+	}
+}
+
+// TestNextWhenUsesSourceAtMoveTime checks the guard reads the source setting
+// when each queued move runs, so a source change before the loop resumes is
+// honoured by both quick presses.
+func TestNextWhenUsesSourceAtMoveTime(t *testing.T) {
+	for _, disabled := range []bool{true, false} {
+		h := newHarness(t, Saved{Tracks: tracks("a", "b", "c"), Index: 0})
+		held, release := make(chan struct{}), make(chan struct{})
+		h.p.do(func() {
+			close(held)
+			<-release
+		})
+		<-held
+		results := make(chan bool, 2)
+		sourceOff := true
+		allow := func(it Item) bool { return !(sourceOff && it.Track.ID == "yt:c") }
+		go func() { results <- h.p.NextWhen(allow) }()
+		go func() { results <- h.p.NextWhen(allow) }()
+		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+			h.p.mu.Lock()
+			n := len(h.p.tasks)
+			h.p.mu.Unlock()
+			if n >= 2 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the two Next moves were not queued")
+			}
+		}
+		sourceOff = disabled
+		close(release)
+		allowed := 0
+		for range 2 {
+			if <-results {
+				allowed++
+			}
+		}
+		wantAllowed, wantIndex := 2, 2
+		if disabled {
+			wantAllowed, wantIndex = 1, 1
+		}
+		if allowed != wantAllowed {
+			t.Fatalf("disabled=%v: %d moves allowed, want %d", disabled, allowed, wantAllowed)
+		}
+		h.on(func(p *Player) {
+			if p.s.Index != wantIndex {
+				t.Fatalf("disabled=%v: index %d, want %d", disabled, p.s.Index, wantIndex)
+			}
+		})
 	}
 }

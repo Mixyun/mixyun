@@ -220,22 +220,18 @@ func (b *StandaloneBackend) Play() {
 }
 func (b *StandaloneBackend) Pause() { b.player.Pause() }
 func (b *StandaloneBackend) Next() {
-	st := b.player.State()
-	if next, ok := st.ManualNext(); ok && b.bilibiliOff(next.Track) {
+	if !b.player.NextWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
 		b.refuse(errBilibiliOff)
 		return
 	}
 	b.chosen()
-	b.player.Next()
 }
 func (b *StandaloneBackend) Previous() {
-	st := b.player.State()
-	if prev, ok := st.PreviousEntry(); ok && b.bilibiliOff(prev.Track) {
+	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
 		b.refuse(errBilibiliOff)
 		return
 	}
 	b.chosen()
-	b.player.Previous()
 }
 func (b *StandaloneBackend) Seek(pos time.Duration) {
 	st := b.player.State()

@@ -3,10 +3,10 @@ package control
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
@@ -60,45 +60,33 @@ func TestBilibiliRequestValidation(t *testing.T) {
 	}
 }
 
-// TestRefuseDisabledPlayManualTargets checks the guard against the
-// player's real manual Next/Previous targets under repeat one, skipped
-// parts, speed and live playback.
-func TestRefuseDisabledPlayManualTargets(t *testing.T) {
-	svc := Service{Settings: func() settings.Settings {
-		return settings.Settings{Customize: settings.Customize{SourcesOff: []string{settings.SourceBilibili}}}
-	}}
+// TestBilibiliControlManualTargets checks the control guard against the
+// player's real manual Next target under repeat one, in both directions.
+func TestBilibiliControlManualTargets(t *testing.T) {
+	prefs := settings.Default()
+	prefs.SourcesOff = []string{settings.SourceBilibili}
+	svcSettings := func() settings.Settings { return prefs }
 	bili := biliTrack("202", "2")
 	other := media.Track{ID: "nas:a", Source: media.SourceNAS, Title: "Other"}
-	item := func(tr media.Track) player.Item { return player.Item{Track: tr} }
-	disabled := func(err error) bool { return err != nil && strings.Contains(err.Error(), "source disabled") }
+	newSvc := func(saved player.Saved) (Service, *player.Player) {
+		p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, saved)
+		t.Cleanup(p.Close)
+		return Service{Player: p, Settings: svcSettings}, p
+	}
 
-	// Repeat one keeps UpNext on the current entry, but manual Next moves on.
-	st := player.State{Queue: []player.Item{item(other), item(bili)}, Index: 0, Repeat: player.RepeatOne}
-	if err := refuseDisabledPlay(svc, Request{Command: "next"}, st, nil); !disabled(err) {
+	svc, p := newSvc(player.Saved{Tracks: []media.Track{other, bili}, Index: 0, Repeat: player.RepeatOne})
+	if _, err := svc.execute(t.Context(), Request{Command: "next"}); err == nil || err.Error() != "source disabled" {
 		t.Fatalf("repeat-one next onto disabled Bilibili: %v", err)
 	}
-	st = player.State{Queue: []player.Item{item(bili), item(other)}, Index: 0, Repeat: player.RepeatOne}
-	if err := refuseDisabledPlay(svc, Request{Command: "next"}, st, nil); err != nil {
+	if st := p.State(); st.Index != 0 || len(st.Queue) != 2 || st.Queue[0].Track.ID != other.ID {
+		t.Fatalf("refused next changed the queue: %+v", st)
+	}
+
+	svc2, p2 := newSvc(player.Saved{Tracks: []media.Track{bili, other}, Index: 0, Repeat: player.RepeatOne})
+	if _, err := svc2.execute(t.Context(), Request{Command: "next"}); err != nil {
 		t.Fatalf("repeat-one next from disabled Bilibili to enabled source: %v", err)
 	}
-	// A skipped intro leaves 42 s - 40 s = 2 s heard, so Previous goes back
-	// to the disabled Bilibili entry.
-	st = player.State{Queue: []player.Item{item(bili), item(other)}, Index: 1,
-		Position: 42 * time.Second, Duration: 200 * time.Second,
-		Parts: []player.Part{{From: 0, To: 40 * time.Second}}, Speed: 1}
-	if err := refuseDisabledPlay(svc, Request{Command: "previous"}, st, nil); !disabled(err) {
-		t.Fatalf("previous across skipped intro: %v", err)
-	}
-	// A live track has no restart point: Previous moves to the entry before.
-	st = player.State{Queue: []player.Item{item(bili), item(other)}, Index: 1,
-		Position: 10 * time.Second, Live: true, Speed: 1}
-	if err := refuseDisabledPlay(svc, Request{Command: "previous"}, st, nil); !disabled(err) {
-		t.Fatalf("previous of live track: %v", err)
-	}
-	// Without those parts it has played past the restart point and stays.
-	st = player.State{Queue: []player.Item{item(bili), item(other)}, Index: 1,
-		Position: 10 * time.Second, Duration: 200 * time.Second, Speed: 1}
-	if err := refuseDisabledPlay(svc, Request{Command: "previous"}, st, nil); err != nil {
-		t.Fatalf("previous restarting enabled source: %v", err)
+	if st := p2.State(); st.Index != 1 || len(st.Queue) != 2 || st.Queue[1].Track.ID != other.ID {
+		t.Fatalf("next did not switch from disabled Bilibili: %+v", st)
 	}
 }
