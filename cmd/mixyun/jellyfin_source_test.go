@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"slices"
 	"testing"
 
@@ -58,4 +59,37 @@ func TestJellyfinSourceSettings(t *testing.T) {
 	if tt.HasText("Connect to Jellyfin") || tt.HasText("Signed in to Jellyfin") {
 		t.Fatalf("Jellyfin account form shows with source off: %q", tt.Texts())
 	}
+}
+
+// TestJellyfinSourceRender draws the real Settings › Music sources entry and
+// the Jellyfin search results to MIXMUSIC_RENDER, for isolated evidence.
+func TestJellyfinSourceRender(t *testing.T) {
+	dir := os.Getenv("MIXMUSIC_RENDER")
+	if dir == "" {
+		t.Skip("MIXMUSIC_RENDER names no folder")
+	}
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 1800)
+	show(s, tt, "/settings/sources")
+	if !tt.HasText("Jellyfin") {
+		t.Fatalf("Settings › Music sources doesn't show Jellyfin: %q", tt.Texts())
+	}
+	renderTo(t, s, tt, dir, "jellyfin-source-switch")
+
+	search := newTestShell(t)
+	search.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{
+		Jellyfin: app.JellyfinAccount{SignedIn: true, LibraryID: "lib-shared", LibraryName: "Music"},
+	}}
+	track := media.Track{ID: media.ID(media.SourceJellyfin, "srv-a.lib-shared.song1"), Source: media.SourceJellyfin, Title: "Blue in Green",
+		Artists: []media.Ref{{Name: "Miles Davis"}}, Album: &media.Ref{Name: "Kind of Blue"}, DurationMs: 337000}
+	search.loads["search:blue"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
+		Additional: map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{track}}},
+	}}
+	search.searchScope = jellyfinScope
+	st := testerOf(t, search, 1280, 1400)
+	show(search, st, searchPath("blue"))
+	if !st.HasText(track.Title) || !st.HasText("Jellyfin") {
+		t.Fatalf("Jellyfin search entry doesn't show the selected-library result: %q", st.Texts())
+	}
+	renderTo(t, search, st, dir, "jellyfin-search-results")
 }
