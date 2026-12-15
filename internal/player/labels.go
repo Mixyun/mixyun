@@ -131,6 +131,7 @@ func (p *Player) check(m *move, i int) {
 	labels, _ := p.labels()
 	p.hold()
 	m.held = true
+	m.checking = true
 	token := p.loadToken
 	p.passing.gate = &labelGate{token: token, uid: entry.UID, m: m}
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, entry.Track) }, func(Source, error) {})
@@ -158,6 +159,11 @@ func (p *Player) check(m *move, i int) {
 			p.passOver(m, entry, p.s.Queue[at].Skip)
 			p.step(m, at+m.dir)
 		default:
+			if m.allow != nil && !m.allow(p.s.Queue[at]) {
+				p.refuseMove(m)
+				return
+			}
+			m.checking = false
 			p.playAt(at, 0, !m.paused)
 			p.passing.movedTo = p.loadToken
 		}

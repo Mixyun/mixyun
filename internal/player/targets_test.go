@@ -129,7 +129,7 @@ func TestNextWhenChecksInPlayerTask(t *testing.T) {
 	}
 	h.on(func(p *Player) {
 		if p.s.Index != 1 || len(p.s.Queue) != 3 || p.s.Queue[1].Track.ID != "yt:b" {
-			t.Fatalf("after two quick Next moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
+			t.Errorf("after two quick Next moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
 		}
 	})
 	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "yt:c") {
@@ -174,7 +174,7 @@ func TestPreviousWhenChecksInPlayerTask(t *testing.T) {
 	}
 	h.on(func(p *Player) {
 		if p.s.Index != 1 || len(p.s.Queue) != 3 || p.s.Queue[1].Track.ID != "yt:b" {
-			t.Fatalf("after two quick Previous moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
+			t.Errorf("after two quick Previous moves: index %d queue %v", p.s.Index, queueIDs(p.State()))
 		}
 	})
 	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "yt:a") {
@@ -189,16 +189,20 @@ func TestWhenUsesEffectiveTargets(t *testing.T) {
 	if h.p.NextWhen(func(it Item) bool { return it.Track.ID != "yt:b" }) {
 		t.Fatal("repeat-one Next moved onto a refused entry")
 	}
-	if st := h.p.State(); st.Index != 0 {
-		t.Fatalf("refused repeat-one Next changed index to %d", st.Index)
-	}
+	h.on(func(p *Player) {
+		if p.s.Index != 0 {
+			t.Errorf("refused repeat-one Next changed index to %d", p.s.Index)
+		}
+	})
 	r := newHarness(t, Saved{Tracks: tracks("b", "a"), Index: 0, Repeat: RepeatOne})
 	if !r.p.NextWhen(func(it Item) bool { return it.Track.ID != "yt:b" }) {
 		t.Fatal("repeat-one Next refused leaving the current entry for an allowed one")
 	}
-	if st := r.p.State(); st.Index != 1 {
-		t.Fatalf("repeat-one Next did not move to index 1: %d", st.Index)
-	}
+	r.on(func(p *Player) {
+		if p.s.Index != 1 {
+			t.Errorf("repeat-one Next did not move to index 1: %d", p.s.Index)
+		}
+	})
 
 	marked, _ := newMarking(t, map[string][]sponsorblock.Segment{
 		"yt:b": {{Kind: sponsorblock.Sponsor, From: 0, To: 40 * sec}},
@@ -213,7 +217,7 @@ func TestWhenUsesEffectiveTargets(t *testing.T) {
 	}
 	marked.on(func(p *Player) {
 		if p.s.Index != 1 || p.s.Position != 42*sec {
-			t.Fatalf("refused Previous changed state: index %d position %v", p.s.Index, p.s.Position)
+			t.Errorf("refused Previous changed state: index %d position %v", p.s.Index, p.s.Position)
 		}
 	})
 
@@ -222,9 +226,11 @@ func TestWhenUsesEffectiveTargets(t *testing.T) {
 	if live.p.PreviousWhen(func(it Item) bool { return it.Track.ID != "yt:a" }) {
 		t.Fatal("Previous of a live track moved onto a refused entry")
 	}
-	if st := live.p.State(); st.Index != 1 || st.Position != 10*time.Second {
-		t.Fatalf("refused live Previous changed state: index %d position %v", st.Index, st.Position)
-	}
+	live.on(func(p *Player) {
+		if p.s.Index != 1 || p.s.Position != 10*time.Second {
+			t.Errorf("refused live Previous changed state: index %d position %v", p.s.Index, p.s.Position)
+		}
+	})
 }
 
 // TestNextWhenUsesSourceAtMoveTime checks the guard reads the source setting
@@ -272,8 +278,104 @@ func TestNextWhenUsesSourceAtMoveTime(t *testing.T) {
 		}
 		h.on(func(p *Player) {
 			if p.s.Index != wantIndex {
-				t.Fatalf("disabled=%v: index %d, want %d", disabled, p.s.Index, wantIndex)
+				t.Errorf("disabled=%v: index %d, want %d", disabled, p.s.Index, wantIndex)
 			}
 		})
+	}
+}
+
+func biliTarget(id string) media.Track {
+	return media.Track{ID: "bv:" + id, Source: media.SourceBilibili, Title: id}
+}
+
+func onlyBilibiliAllowed(it Item) bool {
+	return it.Track.RecordingSource() != media.SourceBilibili
+}
+
+// TestNextWhenPendingLabelGate keeps the guard on the resolved move: a
+// second Next while B is still being checked must not jump from the pending
+// gate to the disabled Bilibili entry after it.
+func TestNextWhenPendingLabelGate(t *testing.T) {
+	gate := make(chan struct{})
+	a, b := tracks("a", "b")[0], tracks("b")[0]
+	c := biliTarget("BV1Yiz3YxEJM.303")
+	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, nil)
+	l.with(func(l *labeled) { l.gate = gate })
+	h.p.Play()
+	h.wait("a playing", playing("a"))
+	h.p.Time(5*time.Second, 200*time.Second)
+	h.wait("a at 5s", func(p *Player) bool { return p.s.Position == 5*time.Second })
+	if !h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("first Next did not start checking the allowed B")
+	}
+	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
+	if h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("second Next while B is checked loaded the disabled Bilibili entry")
+	}
+	h.on(func(p *Player) {
+		cur, _ := p.s.Current()
+		if p.s.Index != 0 || cur.Track.ID != "yt:a" || len(p.s.Queue) != 3 || p.s.Position != 5*time.Second {
+			t.Errorf("pending gate moved: index %d current %s position %v queue %d", p.s.Index, cur.Track.ID, p.s.Position, len(p.s.Queue))
+		}
+	})
+	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
+		t.Fatalf("disabled Bilibili was loaded: %q", h.stream.copy())
+	}
+	close(gate)
+	h.wait("b playing", playing("b"))
+	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
+		t.Fatalf("disabled Bilibili was loaded after B passed: %q", h.stream.copy())
+	}
+}
+
+// TestNextWhenLabelSkipChecksContinuation keeps a label check that skips B
+// from continuing onto a disabled Bilibili entry; it restores the current
+// entry, and an allowed next source still switches normally.
+func TestNextWhenLabelSkipChecksContinuation(t *testing.T) {
+	gate := make(chan struct{})
+	a, b := tracks("a", "b")[0], tracks("b")[0]
+	c := biliTarget("BV1Yiz3YxEJM.303")
+	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, []string{"b"})
+	l.with(func(l *labeled) { l.gate = gate })
+	h.p.Play()
+	h.wait("a playing", playing("a"))
+	h.p.Time(5*time.Second, 200*time.Second)
+	h.wait("a at 5s", func(p *Player) bool { return p.s.Position == 5*time.Second })
+	if !h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("Next did not start checking B")
+	}
+	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
+	close(gate)
+	h.wait("current restored after refused continuation", func(p *Player) bool {
+		cur, ok := p.s.Current()
+		return p.passing.gate == nil && !p.s.Loading && ok && cur.Track.ID == "yt:a" && p.s.Index == 0 && p.s.Position >= 5*time.Second && p.s.Position < 6*time.Second
+	})
+	h.on(func(p *Player) {
+		if len(p.s.Queue) != 3 || p.s.Queue[0].Track.ID != "yt:a" {
+			t.Errorf("refused continuation changed queue: %v", queueIDs(p.State()))
+		}
+		if p.s.Queue[1].Skip != SkipMadeWithAI {
+			t.Errorf("B was not marked as AI-skipped: %q", p.s.Queue[1].Skip)
+		}
+		if p.s.Position < 5*time.Second || p.s.Position >= 6*time.Second {
+			t.Errorf("refused continuation changed position to %v", p.s.Position)
+		}
+	})
+	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
+		t.Fatalf("disabled Bilibili was loaded after label skip: %q", h.stream.copy())
+	}
+
+	// The same label skip reaches an allowed next source normally.
+	d := tracks("d")[0]
+	h2, l2 := newLabeled(t, Saved{Tracks: []media.Track{a, b, d}, Index: 0}, []string{})
+	l2.with(func(l *labeled) { l.known["yt:b"] = LabelAI })
+	h2.p.Play()
+	h2.wait("a playing", playing("a"))
+	if !h2.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("Next refused the allowed next source")
+	}
+	h2.wait("d playing", playing("d"))
+	if !strings.Contains(strings.Join(h2.stream.copy(), "\n"), "yt:d") {
+		t.Fatalf("allowed source was not loaded: %q", h2.stream.copy())
 	}
 }

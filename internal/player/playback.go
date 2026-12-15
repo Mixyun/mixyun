@@ -179,7 +179,7 @@ func (p *Player) next() {
 	if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
 		p.finishListening(recommend.UserSkip)
 	}
-	p.advance(false)
+	p.advanceWhen(false, nil)
 }
 
 // NextWhen moves on as Next does when allow accepts the entry the manual
@@ -190,12 +190,10 @@ func (p *Player) next() {
 func (p *Player) NextWhen(allow func(Item) bool) bool {
 	result := make(chan bool, 1)
 	p.do(func() {
-		if next, ok := p.s.ManualNext(); ok && !allow(next) {
-			result <- false
-			return
+		if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
+			p.finishListening(recommend.UserSkip)
 		}
-		p.next()
-		result <- true
+		result <- p.advanceWhen(false, allow)
 	})
 	select {
 	case ok := <-result:
@@ -216,14 +214,7 @@ func (p *Player) Previous() { p.do(p.previous) }
 // leaves the queue and position as they were.
 func (p *Player) PreviousWhen(allow func(Item) bool) bool {
 	result := make(chan bool, 1)
-	p.do(func() {
-		if prev, ok := p.s.PreviousEntry(); ok && !allow(prev) {
-			result <- false
-			return
-		}
-		p.previous()
-		result <- true
-	})
+	p.do(func() { result <- p.previousWhen(allow) })
 	select {
 	case ok := <-result:
 		return ok
@@ -1027,16 +1018,24 @@ func (p *Player) seek(t time.Duration) {
 // advance moves on from the current track: ended tells an end from a skip.
 // It goes to the next entry, round to the first on repeat all, or to a
 // radio with autoplay, past the entries the queue passes over.
-func (p *Player) advance(ended bool) {
+func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil) }
+
+// advanceWhen is advance with allow checked on every candidate the move
+// resolves, including continuations after skipped entries and label checks.
+// It reports whether the move was allowed; false leaves what plays as it was.
+func (p *Player) advanceWhen(ended bool, allow func(Item) bool) bool {
 	if len(p.s.Queue) == 0 {
-		return
+		return true
 	}
 	if ended && p.s.Repeat == RepeatOne {
 		p.playAt(p.s.Index, 0, true)
-		return
+		return true
 	}
 	m, at := p.moveOn(ended)
+	m.allow = allow
+	m.skipped0 = len(p.passing.skipped)
 	p.step(m, at+1)
+	return !m.refused
 }
 
 // stopAtEnd stops at the end of the queue.
@@ -1053,18 +1052,30 @@ func (p *Player) stopAtEnd(ended bool) {
 
 // previous goes back to the start of the track, or to the entry before it,
 // past those the queue passes over, early in it as heard at its speed.
-func (p *Player) previous() {
+func (p *Player) previous() { p.previousWhen(nil) }
+
+// previousWhen is previous with allow checked on every candidate the move
+// resolves, including continuations after skipped entries and label checks.
+// It reports whether the move was allowed; false leaves what plays as it was.
+func (p *Player) previousWhen(allow func(Item) bool) bool {
 	mode, at := p.s.previousMove()
+	m := p.moveBack()
+	m.allow = allow
+	m.skipped0 = len(p.passing.skipped)
 	switch mode {
 	case previousBack:
-		p.step(p.moveBack(), at)
+		p.step(m, at)
 	case previousWrap:
-		m := p.moveBack()
 		m.wrapped = true
 		p.step(m, at)
 	default:
+		if !p.moveAllows(m) {
+			p.refuseMove(m)
+			return false
+		}
 		p.seek(0)
 	}
+	return !m.refused
 }
 
 func (p *Player) setVolume(v float64) {
