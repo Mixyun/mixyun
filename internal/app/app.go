@@ -35,6 +35,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/nowplaying"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -162,6 +163,10 @@ type App struct {
 	// lastCrash is the crash report of the run before, until the user
 	// answers about it.
 	lastCrash string
+	// pluginSources holds the music sources plugins registered at runtime,
+	// and the temporary audio handles prepared for them.
+	pluginSourcesOnce sync.Once
+	pluginSources     *pluginsources.Registry
 	// memory records how MixMusic uses its memory while the user asks, in
 	// the logs folder (memory.go): made at its first use.
 	memory      *diag.MemoryRecorder

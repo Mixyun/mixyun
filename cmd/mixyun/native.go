@@ -251,6 +251,11 @@ type shell struct {
 	artistPivot int
 	artistOf    string
 	searchScope int
+	// frameSearchSources is the plugin sources captured once at the start
+	// of a frame, so scope indices, labels and result selection all use the
+	// same ordered list even if a plugin unregisters a source mid-frame.
+	frameSearchSources []searchSourceInfo
+	frameSourcesSet    bool
 	// searchSort is the order chosen for the search results (searchsort.go).
 	searchSort  searchSorting
 	libraryTab  int

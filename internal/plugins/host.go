@@ -248,6 +248,9 @@ func (h *Host) fail(pl *plugin, err error) {
 func (h *Host) stopLocked(pl *plugin) {
 	delete(h.running, pl.id)
 	h.removeLocked(pl)
+	// Unregister sources at once, without waiting for a cleanup that may
+	// hang, so a disabled plugin can no longer bridge searches or audio.
+	pl.closeSources()
 	pl.cancel()
 	pl.loop.post(pl.shutdown)
 	pl.loop.stop()

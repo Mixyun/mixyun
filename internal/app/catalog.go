@@ -67,7 +67,19 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 	return c.runSearch(ctx, query, nil)
 }
 
-func (c *Catalog) searchFuncs() catalog.SearchFuncs {
+// SearchBuiltin searches only Mixyun's own services. Plugin catalog bindings
+// use it: a plugin source's search callback may itself call
+// api.catalog.search, and searching every source there would recurse into
+// that callback again. It does not add the query to the user's recent
+// searches, which belong to a search the user asked for.
+func (c *Catalog) SearchBuiltin(ctx context.Context, query string) (SearchResponse, error) {
+	coreRes, err := catalog.SearchProgress(ctx, query, c.builtinSearchFuncs(), nil)
+	return searchResponseOf(coreRes), err
+}
+
+// builtinSearchFuncs is the services Mixyun provides itself, without the
+// plugin sources that searchFuncs adds.
+func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
 	fn.Register(media.SourceNetEase, c.a.netease.Search)
 	fn.Register(media.SourceBilibili, bilibili.Search)
@@ -82,12 +94,33 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	return fn
 }
 
+func (c *Catalog) searchFuncs() catalog.SearchFuncs {
+	fn := c.builtinSearchFuncs()
+	// Plugin sources are searched through the same generic bridge as the
+	// built-in services; each supplies its own results, and the bridge has
+	// already validated them.
+	for _, entry := range c.a.PluginSources().List() {
+		source := entry.Source
+		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
+			tracks, err := c.a.PluginSources().Search(ctx, source, q)
+			out := emptyResults()
+			out.Tracks = tracks
+			return out, err
+		})
+	}
+	return fn
+}
+
 func (c *Catalog) RetrySource(ctx context.Context, query string, source media.Source) (media.SearchResults, error) {
 	return c.searchFuncs().Retry(ctx, query, source)
 }
 
 func (c *Catalog) runSearch(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
 	coreRes, err := catalog.SearchProgress(ctx, query, c.searchFuncs(), publish)
+	return searchResponseOf(coreRes), err
+}
+
+func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 	return SearchResponse{
 		Additional:      coreRes.Additional,
 		YouTube:         coreRes.YouTube,
@@ -95,7 +128,7 @@ func (c *Catalog) runSearch(ctx context.Context, query string, publish func(cata
 		Spotify:         coreRes.Spotify,
 		SpotifySignedIn: coreRes.SpotifySignedIn,
 		Errors:          coreRes.Errors,
-	}, err
+	}
 }
 
 // SearchYouTube searches YouTube itself, not its music catalog: the videos

@@ -100,6 +100,9 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
 	track.Source = track.RecordingSource()
+	if _, _, ok := media.ParsePluginSource(track.Source); ok {
+		return p.preparePluginStream(ctx, track)
+	}
 	switch track.Source.Info().Playback {
 	case media.NASFile:
 		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceNAS) {

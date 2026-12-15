@@ -132,6 +132,12 @@ func artworkURL(images []media.Image, size int) string {
 
 // sourceName names a service.
 func sourceName(s media.Source) string {
+	if _, _, plugin := media.ParsePluginSource(s); plugin {
+		if name := s.Info().Name; name != "" {
+			return name
+		}
+		return "插件音源"
+	}
 	switch s {
 	case media.SourceSpotify:
 		return "Spotify"

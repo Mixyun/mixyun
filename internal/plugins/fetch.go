@@ -50,9 +50,28 @@ func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
 	if err == nil && u.Scheme != "https" && u.Scheme != "http" {
 		err = errors.New("fetch reads http and https addresses only")
 	}
+	// A fetch belongs to the source callback running on the loop now,
+	// including when it starts from a promise continuation after an await.
+	// A fetch started outside a source callback stays independent.
+	owner := pl.currentSourceCall
 	return pl.async(func(ctx context.Context) (any, error) {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		var entry *cancelEntry
+		if owner != nil {
+			entry = owner.addCancel(cancel)
+		}
+		defer func() {
+			entry.release()
+			if owner != nil {
+				pl.loop.post(func() { pl.trimSourceCall(owner) })
+			}
+		}()
 		if err != nil {
 			return nil, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 		var reader io.Reader
 		if body != "" {
