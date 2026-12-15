@@ -547,11 +547,16 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	if _, ok := lyricssources.QQMusicMID(track); ok {
 		kept += fmt.Sprintf(" qq=%t", s.SourceOn(media.QQMusicSetting))
 	}
-	// Whether NetEase Cloud Music is on is part of the key of the lyrics of
-	// its songs and of the tracks matched to one: switched off, they read
-	// what the other sources have, and ask it nothing.
-	if _, ok := c.neteaseMatch(track); ok {
-		kept += fmt.Sprintf(" ne=%t", s.SourceOn(media.NetEaseSetting))
+	// Whether NetEase Cloud Music is on, and which recording of it a track
+	// is matched to, are part of the key of its own lyrics: switched off,
+	// they read what the other sources have, and ask it nothing; matched
+	// anew to another recording, they aren't the ones kept for this one.
+	// The match and the source's switch are taken once, for the key and for
+	// the answer kept under it.
+	neTrack, neMatched := c.neteaseMatch(track)
+	neOn := neMatched && s.SourceOn(media.NetEaseSetting)
+	if neMatched {
+		kept += fmt.Sprintf(" ne=%t ne_id=%s", neOn, neTrack.ID)
 	}
 	if l, ok := c.a.lyricsMemo.get(kept); ok {
 		return l, nil
@@ -572,9 +577,11 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	}
 	// NetEase Cloud Music's own come first, of its songs and of the
 	// tracks matched to one. Kept under the key they are read with.
-	if l, ok := c.neteaseLyrics(ctx, track); ok {
-		c.a.lyricsMemo.put(kept, l)
-		return l, nil
+	if neOn {
+		if l, ok := c.neteaseLyricsOf(ctx, track, neTrack); ok {
+			c.a.lyricsMemo.put(kept, l)
+			return l, nil
+		}
 	}
 	q := lyricsQuery(track)
 	q.VideoID = c.videoID(track)
@@ -797,6 +804,13 @@ func (c *Catalog) neteaseLyrics(ctx context.Context, track media.Track) (lyrics.
 	if !ok {
 		return lyrics.Lyrics{}, false
 	}
+	return c.neteaseLyricsOf(ctx, track, ne)
+}
+
+// neteaseLyricsOf asks NetEase Cloud Music for the lyrics of the recording
+// ne of track, as the match was taken once for the key the answer is kept
+// under.
+func (c *Catalog) neteaseLyricsOf(ctx context.Context, track, ne media.Track) (lyrics.Lyrics, bool) {
 	_, native, _ := media.ParseID(ne.ID)
 	found, err := c.a.netease.Lyrics(ctx, native)
 	if err != nil {

@@ -103,7 +103,7 @@ func TestLyricsNetEaseOwnKept(t *testing.T) {
 		t.Errorf("NetEase asked %d times for the lyrics of two songs, not twice", n)
 	}
 	set := ls.c.a.settings.Get().Lyrics
-	kept := first.ID + " " + lyricsSetup(set) + " ne=true"
+	kept := first.ID + " " + lyricsSetup(set) + " ne=true ne_id=ne:1"
 	if _, ok := ls.c.a.lyricsMemo.get(kept); !ok {
 		t.Errorf("the lyrics of %s are not kept under %q", first.ID, kept)
 	}
@@ -223,5 +223,85 @@ func TestNetEaseTranslationOffAsksNothing(t *testing.T) {
 	}
 	if n := ne.asks.Load(); n != 0 {
 		t.Errorf("NetEase was asked %d times with the source off", n)
+	}
+}
+
+// TestLyricsNetEaseOwnRematchedKeepsApart rematches a Spotify track from one
+// NetEase Cloud Music recording to another between reads: the lyrics kept
+// for the first recording aren't served for the second.
+func TestLyricsNetEaseOwnRematchedKeepsApart(t *testing.T) {
+	var second atomic.Bool
+	ne := newNetEaseOwnLyrics(t, func(w http.ResponseWriter) bool {
+		if second.Load() {
+			fmt.Fprint(w, `{"code":200,"lrc":{"lyric":"[00:01.000]third line\n[00:03.000]fourth line"}}`)
+			return false
+		}
+		return true
+	})
+	ls := neteaseLyricsCatalog(t, ne)
+	known, err := store.Open(filepath.Join(t.TempDir(), "matches.json"), map[string]media.Track{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	known.Set(map[string]media.Track{"spotify:x": {ID: "ne:1", Source: media.SourceNetEase}})
+	ls.c.a.matcher = match.New(nil, known)
+	track := media.Track{ID: "spotify:x", Source: media.SourceSpotify, Title: "Song", DurationMs: 200000}
+	ctx := context.Background()
+	l, err := ls.c.Lyrics(ctx, track)
+	if err != nil || l.Source != lyricssources.NetEaseSource || len(l.Lines) != 2 || l.Lines[0].Text != "first line" {
+		t.Fatalf("lyrics of the first recording = %+v, %v", l, err)
+	}
+	if n := ne.asks.Load(); n != 1 {
+		t.Fatalf("NetEase asked %d times for the first recording, not once", n)
+	}
+	second.Store(true)
+	known.Set(map[string]media.Track{"spotify:x": {ID: "ne:2", Source: media.SourceNetEase}})
+	l, err = ls.c.Lyrics(ctx, track)
+	if err != nil || l.Source != lyricssources.NetEaseSource || len(l.Lines) != 2 || l.Lines[0].Text != "third line" {
+		t.Fatalf("lyrics of the second recording = %+v, %v", l, err)
+	}
+	if n := ne.asks.Load(); n != 2 {
+		t.Errorf("NetEase asked %d times for two recordings, not twice: the first's lyrics were served", n)
+	}
+}
+
+// TestLyricsNetEaseOwnSourceToggledDuringLookup turns NetEase Cloud Music
+// off while its answer is being read: the answer is kept under the key the
+// lookup began with (source on), isn't served once off, and is served again
+// without another request once on.
+func TestLyricsNetEaseOwnSourceToggledDuringLookup(t *testing.T) {
+	var ls *lyricsSources
+	var toggled atomic.Bool
+	ne := newNetEaseOwnLyrics(t, func(http.ResponseWriter) bool {
+		if toggled.CompareAndSwap(false, true) && ls != nil {
+			_ = ls.c.a.settings.Update(func(s *settings.Settings) error {
+				s.SourcesOff = append(s.SourcesOff, settings.SourceNetEase)
+				return nil
+			})
+		}
+		return true
+	})
+	ls = neteaseLyricsCatalog(t, ne)
+	track := neteaseTrack("ne:1")
+	ctx := context.Background()
+	l, err := ls.c.Lyrics(ctx, track)
+	if err != nil || l.Source != lyricssources.NetEaseSource || len(l.Lines) != 2 {
+		t.Fatalf("lyrics started while on = %+v, %v", l, err)
+	}
+	if n := ne.asks.Load(); n != 1 {
+		t.Fatalf("NetEase asked %d times, not once", n)
+	}
+	if _, err := ls.c.Lyrics(ctx, track); err == nil {
+		t.Fatal("the answer kept while on was served with the source off")
+	}
+	if n := ne.asks.Load(); n != 1 {
+		t.Errorf("NetEase was asked %d times with the source off", n-1)
+	}
+	neteaseOff(t, ls, false)
+	if l, err := ls.c.Lyrics(ctx, track); err != nil || l.Source != lyricssources.NetEaseSource {
+		t.Fatalf("lyrics once on again = %+v, %v", l, err)
+	}
+	if n := ne.asks.Load(); n != 1 {
+		t.Errorf("NetEase was asked %d times, not once: the answer kept while on wasn't served", n-1)
 	}
 }
