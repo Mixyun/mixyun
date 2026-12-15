@@ -1,0 +1,367 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/fzn0x/mixmusic/builtin"
+	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/core/control"
+	"github.com/fzn0x/mixmusic/internal/core/paths"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
+	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/internal/tui"
+)
+
+// remoteDesktop is an isolated desktop instance with a local remote server,
+// sharing its data folder with the remote terminal under test.
+type remoteDesktop struct {
+	a     *app.App
+	p     *player.Player
+	dirs  paths.Dirs
+	prefs *app.Preferences
+	addr  string
+}
+
+func startRemoteDesktop(t *testing.T, tracks []media.Track) *remoteDesktop {
+	t.Helper()
+	dirs, err := paths.ResolveWith("linux", t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dirs.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	id, err := remote.NewIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{Tracks: tracks, Index: 0})
+	a, err := app.New(app.Options{
+		DataDir:  dirs.Data,
+		CacheDir: dirs.Cache,
+		Builtin:  builtin.FS,
+		Version:  "test",
+		Remote: &app.RemoteOptions{
+			Identity: id,
+			Name:     "Desktop",
+			Timing:   remote.Timing{Ping: 100 * time.Millisecond, Silence: 2 * time.Second, StateEvery: 10 * time.Millisecond},
+			Player:   func() *player.Player { return p },
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefs := a.Services().Preferences
+	if _, err := prefs.Update(func(s *settings.Settings) {
+		s.DiscordPresence, s.Notifications = false, false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stopControl, err := control.Listen(dirs.Data, "desktop", control.Service{Player: p, Settings: prefs.Get})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, err := a.StartLocalRemote()
+	if err != nil {
+		stopControl()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		stopControl()
+		p.Close()
+		p.Flush()
+		a.Close()
+	})
+	return &remoteDesktop{a: a, p: p, dirs: dirs, prefs: prefs, addr: addr}
+}
+
+// lockedScreen serializes Show and reading the simulation screen, whose
+// GetContents returns a slice it later rewrites on Show.
+type lockedScreen struct {
+	tcell.SimulationScreen
+	mu sync.Mutex
+}
+
+func (s *lockedScreen) Show() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.SimulationScreen.Show()
+}
+
+func (s *lockedScreen) Sync() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.SimulationScreen.Sync()
+}
+
+func remoteScreenText(s *lockedScreen) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cells, w, h := s.SimulationScreen.GetContents()
+	var b strings.Builder
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := cells[y*w+x]
+			if len(c.Runes) > 0 && c.Runes[0] != 0 {
+				b.WriteRune(c.Runes[0])
+			} else {
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+func waitUntil(t *testing.T, what string, timeout time.Duration, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if ok() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func lyricsSourcesOnly(key string) []settings.LyricsSource {
+	out := make([]settings.LyricsSource, len(settings.LyricsSourceKeys))
+	for i, k := range settings.LyricsSourceKeys {
+		out[i] = settings.LyricsSource{Key: k, Off: k != key}
+	}
+	return out
+}
+
+// startRemoteTUI attaches a remote backend to the desktop and runs a
+// simulation TUI on it, with its lyrics sources pointed at the stubs.
+func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string) (*RemoteBackend, *lockedScreen, context.CancelFunc) {
+	t.Helper()
+	rb, err := NewRemoteBackend(context.Background(), d.dirs, d.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rb.initLyrics()
+	rb.lrclib.BaseURL = lrclib
+	rb.unison.BaseURL = unison
+	rb.betterLyrics.BaseURL = lrclib
+
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	sim.SetSize(80, 24)
+	screen := &lockedScreen{SimulationScreen: sim}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	tapp := tui.New(tui.Options{Screen: screen, Backend: rb, Locale: "en"})
+	go func() { done <- tapp.Run(ctx) }()
+	stop := sync.OnceFunc(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+		_ = rb.Flush()
+		sim.Fini()
+	})
+	t.Cleanup(stop)
+	return rb, screen, stop
+}
+
+// TestRemoteTuiFollowsDesktopSettings changes the desktop's sources and
+// lyrics sources while a remote TUI plays: the same track, the next track
+// and a reconnected TUI all use the new settings, without touching the
+// desktop queue or playback.
+func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
+	tracks := []media.Track{
+		{ID: "ne:1", Source: media.SourceNetEase, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
+		{ID: "ne:2", Source: media.SourceNetEase, Title: "Song Two", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
+	}
+	d := startRemoteDesktop(t, tracks)
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var lrcAsks, uniAsks atomic.Int32
+	lrcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lrcAsks.Add(1)
+		title := r.URL.Query().Get("track_name")
+		fmt.Fprintf(w, `{"syncedLyrics":"[00:01.00]LRCLIB %s\n[00:04.00]Second"}`, title)
+	}))
+	t.Cleanup(lrcSrv.Close)
+	uniSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		uniAsks.Add(1)
+		title := r.URL.Query().Get("song")
+		fmt.Fprintf(w, `{"success":true,"data":{"format":"plain","syncType":"plain","lyrics":"UNISON %s\nSecond"}}`, title)
+	}))
+	t.Cleanup(uniSrv.Close)
+
+	rb, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL)
+	waitUntil(t, "initial LRCLIB lyrics for both tracks", 5*time.Second, func() bool {
+		return lrcAsks.Load() >= 2 && strings.Contains(remoteScreenText(sim), "LRCLIB Song One")
+	})
+	before := d.p.State()
+
+	// Turning a music source off is a settings change too: the TUI reloads
+	// the settings and fetches the current and next tracks again.
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.SourcesOff = append(s.SourcesOff, settings.SourceNetEase)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "lyrics refetched after NetEase was turned off", 5*time.Second, func() bool {
+		return lrcAsks.Load() == 4
+	})
+	if rb.Settings().SourceOn(settings.SourceNetEase) {
+		t.Error("remote TUI still sees NetEase on after the desktop turned it off")
+	}
+
+	// Changing the lyrics source order shows the new source's lyrics.
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsUnison)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "Unison lyrics on screen", 5*time.Second, func() bool {
+		return uniAsks.Load() == 2 && strings.Contains(remoteScreenText(sim), "UNISON Song One")
+	})
+	if got := remoteScreenText(sim); strings.Contains(got, "LRCLIB Song One") {
+		t.Fatalf("old LRCLIB lyrics remain on screen:\n%s", got)
+	}
+	if got := lrcAsks.Load(); got != 4 {
+		t.Errorf("LRCLIB asked %d times after switching away, want 4", got)
+	}
+
+	afterSettings := d.p.State()
+	if afterSettings.Index != before.Index || len(afterSettings.Queue) != len(before.Queue) ||
+		afterSettings.Playing != before.Playing || afterSettings.Volume != before.Volume {
+		t.Errorf("settings change touched the queue or playback: before %+v after %+v", before, afterSettings)
+	}
+
+	// Switching track uses the new settings, from the prefetched bundle.
+	d.p.Next()
+	waitUntil(t, "the next track with Unison lyrics", 5*time.Second, func() bool {
+		return strings.Contains(remoteScreenText(sim), "UNISON Song Two")
+	})
+	if got := uniAsks.Load(); got != 2 {
+		t.Errorf("Unison asked %d times after switching track, want 2", got)
+	}
+	if got := d.p.State(); got.Index != 1 || len(got.Queue) != len(tracks) {
+		t.Errorf("switching track left the queue at %+v", got)
+	}
+
+	// A reconnected remote TUI starts with the desktop's current settings.
+	rb2, err := NewRemoteBackend(context.Background(), d.dirs, d.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rb2.Flush() })
+	rb2.initLyrics()
+	rb2.lrclib.BaseURL = lrcSrv.URL
+	rb2.unison.BaseURL = uniSrv.URL
+	rb2.betterLyrics.BaseURL = lrcSrv.URL
+	waitUntil(t, "the reconnected snapshot", 5*time.Second, func() bool {
+		snap := rb2.Snapshot()
+		return snap.Track != nil && snap.Track.Title == "Song Two"
+	})
+	if rb2.Settings().SourceOn(settings.SourceNetEase) {
+		t.Error("reconnected TUI sees NetEase on")
+	}
+	if got := rb2.Settings().Lyrics.SourceOrder(); len(got) != len(settings.LyricsSourceKeys) {
+		t.Errorf("reconnected lyrics sources = %+v, want every source named", got)
+	} else {
+		for _, src := range got {
+			if (src.Key == settings.LyricsUnison) == src.Off {
+				t.Errorf("reconnected lyrics source %s off=%t", src.Key, src.Off)
+			}
+		}
+	}
+	snap := rb2.Snapshot()
+	bundle, err := rb2.Lyrics(context.Background(), *snap.Track)
+	if err != nil || bundle.Lyrics.Source != "Unison" {
+		t.Fatalf("reconnected lyrics = %+v, %v", bundle, err)
+	}
+	if got := lrcAsks.Load(); got != 4 {
+		t.Errorf("LRCLIB asked %d times by the reconnected TUI, want 4", got)
+	}
+	if got := uniAsks.Load(); got != 3 {
+		t.Errorf("Unison asked %d times by the reconnected TUI, want 3", got)
+	}
+}
+
+// TestRemoteTuiDropsLateLyricsAfterSettingsChange holds the old source's
+// answer open until the desktop changes the lyrics source, then lets it
+// arrive: the TUI keeps the new answer, and asks each source once.
+func TestRemoteTuiDropsLateLyricsAfterSettingsChange(t *testing.T) {
+	track := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000}
+	d := startRemoteDesktop(t, []media.Track{track})
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var lrcAsks, uniAsks atomic.Int32
+	oldStarted := make(chan struct{}, 1)
+	oldRelease := make(chan struct{})
+	releaseOld := sync.OnceFunc(func() { close(oldRelease) })
+	lrcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if lrcAsks.Add(1) == 1 {
+			select {
+			case oldStarted <- struct{}{}:
+			default:
+			}
+			<-oldRelease
+		}
+		w.Write([]byte(`{"syncedLyrics":"[00:01.00]OLD LRCLIB LINE\n[00:04.00]Old two"}`))
+	}))
+	t.Cleanup(lrcSrv.Close)
+	t.Cleanup(releaseOld)
+	uniSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		uniAsks.Add(1)
+		w.Write([]byte(`{"success":true,"data":{"format":"plain","syncType":"plain","lyrics":"NEW UNISON LINE\nNew two"}}`))
+	}))
+	t.Cleanup(uniSrv.Close)
+
+	_, sim, _ := startRemoteTUI(t, d, lrcSrv.URL, uniSrv.URL)
+	select {
+	case <-oldStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the initial LRCLIB request did not start")
+	}
+	if _, err := d.prefs.Update(func(s *settings.Settings) {
+		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsUnison)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "new Unison lyrics on screen", 5*time.Second, func() bool {
+		return strings.Contains(remoteScreenText(sim), "NEW UNISON LINE")
+	})
+	releaseOld()
+	time.Sleep(150 * time.Millisecond)
+	if got := remoteScreenText(sim); strings.Contains(got, "OLD LRCLIB LINE") {
+		t.Fatalf("the late old LRCLIB answer was shown:\n%s", got)
+	}
+	if got := lrcAsks.Load(); got != 1 {
+		t.Errorf("LRCLIB asked %d times, want 1", got)
+	}
+	if got := uniAsks.Load(); got != 1 {
+		t.Errorf("Unison asked %d times, want 1", got)
+	}
+}

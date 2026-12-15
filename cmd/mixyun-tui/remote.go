@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -32,13 +33,58 @@ import (
 // ephemeral Ed25519 identity (no pairing step, no second player or library copy).
 type RemoteBackend struct {
 	dirs    paths.Dirs
+	setMu   sync.RWMutex
 	set     settings.Settings
+	setData []byte
 	session *remote.Session
 
 	lyricsOnce   sync.Once
 	lrclib       *lyrics.Client
 	unison       *lyrics.Unison
 	betterLyrics *lyrics.BetterLyrics
+}
+
+// readRemoteSettings reads the settings the desktop keeps in the shared data
+// folder, or the defaults when it has none that read.
+func readRemoteSettings(dirs paths.Dirs) (settings.Settings, []byte) {
+	if dirs.Data == "" {
+		return settings.Default(), nil
+	}
+	data, err := os.ReadFile(filepath.Join(dirs.Data, "settings.json"))
+	if err != nil {
+		return settings.Default(), nil
+	}
+	parsed, err := settings.Decode(data)
+	if err != nil {
+		return settings.Default(), nil
+	}
+	return parsed.Clean(), data
+}
+
+// reloadSettings takes in an edit of the desktop's settings.json, as the
+// desktop's settings change while this terminal runs beside it.
+func (r *RemoteBackend) reloadSettings() {
+	if r.dirs.Data == "" {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(r.dirs.Data, "settings.json"))
+	if err != nil {
+		return
+	}
+	r.setMu.RLock()
+	same := bytes.Equal(data, r.setData)
+	r.setMu.RUnlock()
+	if same {
+		return
+	}
+	parsed, err := settings.Decode(data)
+	if err != nil {
+		return
+	}
+	set := parsed.Clean()
+	r.setMu.Lock()
+	r.set, r.setData = set, data
+	r.setMu.Unlock()
 }
 
 // NewRemoteBackend connects to a running desktop Mixyun's local remote server
@@ -66,21 +112,20 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 		return nil, fmt.Errorf("connecting to desktop Mixyun at %s: %w", addr, err)
 	}
 
-	set := settings.Default()
-	if b, err := os.ReadFile(filepath.Join(dirs.Data, "settings.json")); err == nil {
-		if parsed, err := settings.Decode(b); err == nil {
-			set = parsed.Clean()
-		}
-	}
-
+	set, data := readRemoteSettings(dirs)
 	return &RemoteBackend{
 		dirs:    dirs,
 		set:     set,
+		setData: data,
 		session: sess,
 	}, nil
 }
 
-func (r *RemoteBackend) Settings() settings.Settings { return r.set }
+func (r *RemoteBackend) Settings() settings.Settings {
+	r.setMu.RLock()
+	defer r.setMu.RUnlock()
+	return r.set
+}
 
 func (r *RemoteBackend) Snapshot() tui.Snapshot {
 	st, at, ok := r.session.State()
@@ -145,12 +190,16 @@ func trackFromRemote(rt remote.Track) media.Track {
 }
 
 func (r *RemoteBackend) Subscribe(fn func()) (cancel func()) {
-	unsub := r.session.Watch(fn)
+	tell := func() {
+		r.reloadSettings()
+		fn()
+	}
+	unsub := r.session.Watch(tell)
 	done := make(chan struct{})
 	go func() {
 		select {
 		case <-r.session.Done():
-			fn()
+			tell()
 		case <-done:
 		}
 	}()
@@ -240,24 +289,25 @@ func (r *RemoteBackend) initLyrics() {
 
 func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
 	r.initLyrics()
+	set := r.Settings()
 
 	// QQ Music's own lyrics come first for its recordings, as they do in this
 	// machine's own TUI: they are of that recording, not of a match
 	// elsewhere. Its translation of them comes with them, line by line.
-	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, r.set.Customize, qqGetLyrics)
+	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, set.Customize, qqGetLyrics)
 	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
 		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", t.ID, err)
 	}
 	if ok {
 		var tr *lyrics.Translation
-		to := r.set.Translation.LyricsTranslateTo
+		to := set.Translation.LyricsTranslateTo
 		if to == "" {
 			to = "zh"
 		}
 		if aligned, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
 			tr = &aligned
 		}
-		return buildLyricsBundle(ctx, l, r.set, r.unison, tr), nil
+		return buildLyricsBundle(ctx, l, set, r.unison, tr), nil
 	}
 
 	q := lyricssources.Query(t)
@@ -275,11 +325,11 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 			return r.lrclib.Get(ctx, q)
 		},
 	}
-	l, err = lyricssources.Ask(ctx, t, q, r.set.Lyrics, lookups)
+	l, err = lyricssources.Ask(ctx, t, q, set.Lyrics, lookups)
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}
-	return buildLyricsBundle(ctx, l, r.set, r.unison, nil), nil
+	return buildLyricsBundle(ctx, l, set, r.unison, nil), nil
 }
 
 func (r *RemoteBackend) AccountStatuses(context.Context) []tui.AccountStatus { return nil }

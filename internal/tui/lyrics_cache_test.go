@@ -1,8 +1,14 @@
 package tui
 
 import (
+	"context"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // askedLyrics is how many times the backend was asked for the lyrics of id.
@@ -88,5 +94,118 @@ func TestLateLyricsOfTheTrackBeforeAreDropped(t *testing.T) {
 	}
 	if e := app.lyricsCache["yt:200"]; e == nil || e.loading {
 		t.Errorf("the playing track's lyrics = %+v", e)
+	}
+}
+
+// TestLyricsCacheInvalidatedBySettingsChange refetches a track's bundle
+// when a setting that affects lyrics changes, and keeps it for settings
+// that don't.
+func TestLyricsCacheInvalidatedBySettingsChange(t *testing.T) {
+	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	fb := newFakeBackend(base)
+	fb.lyricsByID["ne:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "old line"}}}}
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb, Clock: newFakeClock(base)})
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "ne:100")
+
+	fb.mu.Lock()
+	fb.set.SourcesOff = []string{settings.SourceNetEase}
+	fb.lyricsByID["ne:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "LRCLIB",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "new line"}}}}
+	fb.mu.Unlock()
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "ne:100")
+	if n := fb.askedLyrics("ne:100"); n != 2 {
+		t.Errorf("lyrics asked %d times after the source switch, want 2", n)
+	}
+	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Lines[0].Text; got != "new line" {
+		t.Errorf("kept lyric line = %q, want new line", got)
+	}
+
+	fb.mu.Lock()
+	fb.set.Volume = 0.3
+	fb.mu.Unlock()
+	app.syncLyricsForSnapshot()
+	if n := fb.askedLyrics("ne:100"); n != 2 {
+		t.Errorf("lyrics asked %d times after an unrelated setting change, want 2", n)
+	}
+}
+
+func onlyLyricsSource(key string) []settings.LyricsSource {
+	out := make([]settings.LyricsSource, len(settings.LyricsSourceKeys))
+	for i, k := range settings.LyricsSourceKeys {
+		out[i] = settings.LyricsSource{Key: k, Off: k != key}
+	}
+	return out
+}
+
+// delayedLyricsBackend holds the first ask of ne:100 open, so a settings
+// change can start a new ask before the first answers.
+type delayedLyricsBackend struct {
+	*fakeBackend
+	mu           sync.Mutex
+	calls        map[string]int
+	firstStarted chan struct{}
+	releaseFirst chan struct{}
+}
+
+func (b *delayedLyricsBackend) Lyrics(ctx context.Context, t media.Track) (LyricsBundle, error) {
+	if t.ID != "ne:100" {
+		return b.fakeBackend.Lyrics(ctx, t)
+	}
+	b.mu.Lock()
+	b.calls[t.ID]++
+	n := b.calls[t.ID]
+	b.mu.Unlock()
+	if n == 1 {
+		close(b.firstStarted)
+		select {
+		case <-b.releaseFirst:
+		case <-ctx.Done():
+			return LyricsBundle{}, ctx.Err()
+		}
+		return LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "LRCLIB",
+			Lines: []lyrics.Line{{TimeMs: 1000, Text: "old line"}}}}, nil
+	}
+	return LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Unison",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "new line"}}}}, nil
+}
+
+// TestLateLyricsDroppedAfterSettingsChange keeps an answer begun under the
+// old settings from replacing the answer of the new ones.
+func TestLateLyricsDroppedAfterSettingsChange(t *testing.T) {
+	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	fb := newFakeBackend(base)
+	b := &delayedLyricsBackend{fakeBackend: fb, calls: map[string]int{},
+		firstStarted: make(chan struct{}), releaseFirst: make(chan struct{})}
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: b, Clock: newFakeClock(base)})
+	app.syncLyricsForSnapshot()
+	select {
+	case <-b.firstStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the first lyrics ask did not start")
+	}
+	settleLyrics(t, app, "yt:200")
+
+	fb.mu.Lock()
+	fb.set.LyricsSources = onlyLyricsSource(settings.LyricsUnison)
+	fb.mu.Unlock()
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "ne:100")
+	settleLyrics(t, app, "yt:200")
+	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Source; got != "Unison" {
+		t.Fatalf("lyrics source after the settings change = %q, want Unison", got)
+	}
+
+	close(b.releaseFirst)
+	select {
+	case msg := <-app.asyncCh:
+		msg.fn(app)
+	case <-time.After(2 * time.Second):
+		t.Fatal("the old lyrics answer did not arrive")
+	}
+	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Source; got != "Unison" {
+		t.Errorf("the late old answer replaced the new lyrics: source %q", got)
 	}
 }

@@ -242,13 +242,21 @@ func (h remoteHost) Do(c remote.Command) {
 	}
 }
 
-// Watch has fn told as the player changes.
+// Watch has fn told as the player or the app's settings change: the
+// computer controlling this one reads the settings for its own lyrics.
 func (h remoteHost) Watch(fn func()) func() {
-	p := h.player()
-	if p == nil {
-		return func() {}
+	var stops []func()
+	if p := h.player(); p != nil {
+		stops = append(stops, p.Subscribe(func(player.Event) { fn() }))
 	}
-	return p.Subscribe(func(player.Event) { fn() })
+	if h.a != nil {
+		stops = append(stops, h.a.Watch(fn))
+	}
+	return func() {
+		for _, stop := range stops {
+			stop()
+		}
+	}
 }
 
 // localRemoteHost accepts connections only from this computer's own identity
