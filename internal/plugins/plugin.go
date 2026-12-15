@@ -230,6 +230,7 @@ func (pl *plugin) globals() {
 	performance.Set("now", func() float64 { return float64(time.Since(pl.start).Microseconds()) / 1000 })
 	vm.Set("performance", performance)
 	vm.Set("fetch", pl.fetch)
+	vm.SetAsyncContextTracker(&sourceContextTracker{pl: pl})
 	if _, err := vm.RunString(`globalThis.queueMicrotask = (fn) => void Promise.resolve().then(fn);`); err != nil {
 		panic(err)
 	}

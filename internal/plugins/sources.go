@@ -25,6 +25,24 @@ import (
 
 const sourceCallTimeout = 30 * time.Second
 
+// sourceContextTracker carries the active source callback across promise
+// reactions. Sofbek captures Grab's value when a promise reaction is added
+// (an await) and calls Resumed with it before the reaction runs, so an
+// async function that awaits a fetch keeps its owner on every continuation.
+type sourceContextTracker struct{ pl *plugin }
+
+func (t *sourceContextTracker) Grab() interface{} { return t.pl.currentSourceCall }
+
+func (t *sourceContextTracker) Resumed(context interface{}) {
+	if call, ok := context.(*sourceCall); ok {
+		t.pl.currentSourceCall = call
+	} else {
+		t.pl.currentSourceCall = nil
+	}
+}
+
+func (t *sourceContextTracker) Exited() { t.pl.currentSourceCall = nil }
+
 // sourceCall is one running source callback of a plugin. The fetches it
 // starts register their cancel function here, so canceling the caller (a
 // new search, leaving the page or closing the window) cancels the request
@@ -81,6 +99,7 @@ func (c *sourceCall) cancelAll() {
 		entries = append(entries, entry)
 	}
 	clear(c.cancels)
+	c.outstanding = 0
 	c.mu.Unlock()
 	for _, entry := range entries {
 		entry.cancel()

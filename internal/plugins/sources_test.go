@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -334,5 +335,142 @@ export default (api) => {
 	case <-canceled:
 	case <-time.After(3 * time.Second):
 		t.Fatal("the plugin's own stop didn't cancel its fetch")
+	}
+}
+
+func TestPluginSourceTwoRealFetchesKeepOwner(t *testing.T) {
+	tokenDone, resultsStarted, resultsCanceled := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			close(tokenDone)
+			fmt.Fprint(w, "token-1")
+		case "/results":
+			close(resultsStarted)
+			<-r.Context().Done()
+			close(resultsCanceled)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	js := `
+export default (api) => {
+  api.sources.register({
+    id: "twofetch",
+    name: "Two Fetch",
+    hosts: ["*.kugou.com"],
+    async search() {
+      const first = await fetch("PLACEHOLDER/token");
+      const token = await first.text();
+      try { await fetch("PLACEHOLDER/results?token=" + token) } catch (e) {}
+      return [];
+    },
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+  });
+}`
+	js = strings.ReplaceAll(js, "PLACEHOLDER", srv.URL)
+	h := newTestHost(t)
+	h.install("twofetch", sourceManifest("twofetch", "network", "playback"), map[string]string{"index.js": js})
+	h.enable("twofetch")
+	source := media.PluginSource("twofetch", "twofetch")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.a.PluginSources().Search(ctx, source, "q")
+		done <- err
+	}()
+	select {
+	case <-tokenDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the token request didn't happen")
+	}
+	select {
+	case <-resultsStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the second request didn't start after the awaits")
+	}
+	cancel()
+	select {
+	case <-resultsCanceled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the second request kept running after cancel")
+	}
+	select {
+	case err := <-done:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("search returned %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("search didn't return")
+	}
+}
+
+func TestPluginSourceCanceledCallsAreReleased(t *testing.T) {
+	started, canceled := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(canceled)
+	}))
+	defer srv.Close()
+	js := `
+export default (api) => {
+  api.sources.register({
+    id: "release",
+    name: "Release",
+    hosts: ["*.kugou.com"],
+    async search() {
+      try { await fetch("PLACEHOLDER") } catch (e) {}
+      return [];
+    },
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+  });
+}`
+	js = strings.Replace(js, "PLACEHOLDER", srv.URL, 1)
+	h := newTestHost(t)
+	h.install("release", sourceManifest("release", "network", "playback"), map[string]string{"index.js": js})
+	h.enable("release")
+	source := media.PluginSource("release", "release")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+
+	for i := 0; i < 3; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			h.a.PluginSources().Search(ctx, source, "q")
+			close(done)
+		}()
+		select {
+		case <-started:
+		case <-time.After(3 * time.Second):
+			t.Fatal("the source fetch didn't start")
+		}
+		cancel()
+		select {
+		case <-canceled:
+		case <-time.After(3 * time.Second):
+			t.Fatal("the fetch wasn't canceled")
+		}
+		<-done
+	}
+	h.mu.Lock()
+	pl := h.running["release"]
+	h.mu.Unlock()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		pl.sourcesMu.Lock()
+		n := len(pl.sourceCalls)
+		pl.sourcesMu.Unlock()
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d canceled source calls stayed registered", n)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
