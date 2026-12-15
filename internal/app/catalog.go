@@ -549,7 +549,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	// A nested lookup that left providers out must neither read nor write
 	// the ordinary memo: its answer, or one cached before the exclusion,
 	// would be served to a desktop lookup that asks every source.
-	restricted := HasLyricsProviderExclusions(ctx)
+	restricted := NativeOnlyLyrics(ctx)
 	kept := track.ID + " " + lyricsSetup(set)
 	if rev := c.a.lyricsPluginRevision(); rev > 0 {
 		kept += fmt.Sprintf(" plugins=%d", rev)

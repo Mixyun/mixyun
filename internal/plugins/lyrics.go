@@ -78,21 +78,6 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 // called with h.mu held, as removeLocked is.
 // releaseLyrics unregisters every lyrics provider of pl, as its loop's
 // shutdown runs; it is harmless when removeLocked released them already.
-// lyricsProviderKeys returns the source keys pl has registered, so a
-// nested catalog.lyrics call can exclude them and not ask its own provider
-// again for a track it is looking up.
-func (h *Host) lyricsProviderKeys(pluginID string) []string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	var keys []string
-	for _, r := range h.providers {
-		if r.plugin == pluginID {
-			keys = append(keys, r.key)
-		}
-	}
-	return keys
-}
-
 func (h *Host) releaseLyrics(pl *plugin) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -120,51 +105,25 @@ type lyricsProviderResult struct {
 	err    error
 }
 
-// lyricsQueryScope is a provider lookup in flight on the plugin's loop:
-// the caller's context, and the sources already excluded along the chain.
-type lyricsQueryScope struct {
-	ctx      context.Context
-	excluded []string
-}
-
-func (pl *plugin) pushLyricsScope(s *lyricsQueryScope) {
-	pl.lyricsScopes = append(pl.lyricsScopes, s)
-}
-
-func (pl *plugin) popLyricsScope(s *lyricsQueryScope) {
-	pl.lyricsScopes = slices.DeleteFunc(pl.lyricsScopes, func(x *lyricsQueryScope) bool { return x == s })
-}
-
-// lyricsScope returns what a nested catalog.lyrics call of this plugin
-// inherits: the innermost query's context for cancellation, and every
-// source excluded so far, from every plugin in the chain.
-func (pl *plugin) lyricsScope() (context.Context, []string) {
-	parent := context.Context(pl.ctx)
-	var excluded []string
-	for _, s := range pl.lyricsScopes {
-		if s.ctx != nil {
-			parent = s.ctx
-		}
-		excluded = append(excluded, s.excluded...)
-	}
-	return parent, excluded
-}
-
 // callLyricsProvider calls a plugin's provider on its loop and waits for
 // its answer. The plugin's context and the caller's context both interrupt
-// the wait, so stopping a plugin releases a lookup in flight.
+// the wait, so stopping a plugin releases a lookup in flight. A cancelled
+// lookup is never dispatched: the provider would start work nobody waits
+// for, such as a fetch after the user's request already ended.
 func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+	if err := ctx.Err(); err != nil {
+		return lyrics.Lyrics{}, err
+	}
 	ch := make(chan lyricsProviderResult, 1)
 	var once sync.Once
-	scope := &lyricsQueryScope{ctx: ctx, excluded: app.ExcludedLyricsProviderIDs(ctx)}
 	deliver := func(r lyricsProviderResult) {
-		once.Do(func() {
-			pl.popLyricsScope(scope)
-			ch <- r
-		})
+		once.Do(func() { ch <- r })
 	}
 	if !pl.loop.post(func() {
-		pl.pushLyricsScope(scope)
+		if err := ctx.Err(); err != nil {
+			deliver(lyricsProviderResult{err: err})
+			return
+		}
 		if pl.stopping || fn == nil {
 			deliver(lyricsProviderResult{err: errors.New("lyrics provider stopped")})
 			return

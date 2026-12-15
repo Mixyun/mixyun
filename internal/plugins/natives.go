@@ -116,14 +116,11 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		t := track(v)
-		// A provider that asks catalog.lyrics for its own fallback must not
-		// be asked again, nor may two plugins pass the track back and forth:
-		// carry every source excluded so far into the nested lookup, and
-		// let the caller's cancellation stop the work it started.
-		parent, chain := pl.lyricsScope()
-		excluded := append(h.lyricsProviderKeys(pl.id), chain...)
-		return pl.asyncFrom(parent, func(ctx context.Context) (any, error) {
-			return svc.Catalog.LyricsMoved(app.WithExcludedLyricsProviders(ctx, excluded), t)
+		// A provider asking catalog.lyrics for its fallback gets only
+		// Mixyun's own sources. No plugin is re-entered, directly or through
+		// another plugin, and no in-flight scope is shared between calls.
+		return pl.async(func(ctx context.Context) (any, error) {
+			return svc.Catalog.LyricsMoved(app.WithNativeOnlyLyrics(ctx), t)
 		})
 	})
 

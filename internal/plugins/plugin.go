@@ -61,10 +61,6 @@ type plugin struct {
 	analyser         sobek.Value
 	views            []*View
 	stopping         bool
-	// lyricsScopes are the provider lookups running on this loop, with
-	// their contexts and excluded source keys, so a nested catalog.lyrics
-	// call carries the whole chain of exclusions and cancellation.
-	lyricsScopes []*lyricsQueryScope
 	// wants tells, beside the loop, which events of the player the
 	// plugin listens to; progressing is set while a progress event waits
 	// on the loop.
@@ -401,20 +397,10 @@ func (pl *plugin) toGo(v sobek.Value, out any) {
 // the loop with what it gives, turned into JavaScript by fromGo, or by
 // convert when given.
 func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
-	return pl.asyncFrom(pl.ctx, work, convert...)
-}
-
-// asyncFrom is async with parent in place of the plugin's own context: a
-// nested catalog.lyrics call follows the caller's cancellation as well as
-// the plugin's, and stops with it instead of starting a fresh timeout.
-func (pl *plugin) asyncFrom(parent context.Context, work func(ctx context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
 	promise, resolve, reject := pl.vm.NewPromise()
 	pl.work.Add(1)
 	go func() {
-		ctx, cancel := context.WithTimeout(parent, asyncTimeout)
-		defer cancel()
-		stop := context.AfterFunc(pl.ctx, cancel)
-		defer stop()
+		ctx, cancel := context.WithTimeout(pl.ctx, asyncTimeout)
 		v, err := work(ctx)
 		cancel()
 		pl.work.Done()

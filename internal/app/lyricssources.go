@@ -51,7 +51,7 @@ var errNotAsked = lyricssources.ErrNotAsked
 // share one canonical copy of the lyrics source ordering and ranking logic.
 func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Query, set settings.Lyrics) (lyrics.Lyrics, error) {
 	providers, managed, _ := c.a.lyricsPluginSnapshot()
-	excluded := excludedLyricsProviders(ctx)
+	nativeOnly := NativeOnlyLyrics(ctx)
 	bound := make(map[string]lyricssources.Lookup, len(lyricsLookups)+len(providers)+len(legacyLyricsLookups))
 	for k, fn := range lyricsLookups {
 		fn := fn
@@ -60,8 +60,8 @@ func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Que
 		}
 	}
 	for k, p := range providers {
-		if _, native := lyricsLookups[k]; native || excluded[k] {
-			continue // native first, and never ask a provider from inside itself
+		if _, native := lyricsLookups[k]; native || nativeOnly {
+			continue // native first; a fallback asks no plugin provider
 		}
 		p := p
 		query := p.Query
@@ -81,7 +81,7 @@ func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Que
 		}
 	}
 	for k, fn := range legacyLyricsLookups {
-		if _, has := providers[k]; has || managed[k] || excluded[k] {
+		if _, has := providers[k]; has || managed[k] {
 			continue
 		}
 		fn := fn

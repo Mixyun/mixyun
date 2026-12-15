@@ -8,6 +8,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // onlyLyricsSource makes lrclib the only enabled source of lyrics, so the
@@ -269,8 +270,8 @@ export default function activate(api) {
 		}
 	}
 	h.ui.mu.Unlock()
-	if ca == 0 || cb == 0 || ca > 2 || cb > 2 {
-		t.Errorf("A ran %d times, B %d; the fallback chain must stop after at most one hop back", ca, cb)
+	if ca != 1 || cb != 1 {
+		t.Errorf("A ran %d times, B %d; a provider fallback asks no plugin, so each runs once", ca, cb)
 	}
 }
 
@@ -332,7 +333,108 @@ export default function activate(api) {
 		}
 	}
 	h.ui.mu.Unlock()
-	if ca > 1 || cb > 1 {
-		t.Errorf("cancellation didn't stop the chain: A %d, B %d", ca, cb)
+	if ca != 1 || cb != 0 {
+		t.Errorf("after cancellation A ran %d times and B %d; B must not be dispatched", ca, cb)
+	}
+}
+
+// TestLyricsProviderConcurrentCancellationIsolated has two lookups of one
+// plugin in flight together. Cancelling B leaves A alone: no shared scope
+// means B's context and sources cannot leak into A.
+func TestLyricsProviderConcurrentCancellationIsolated(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("slow", manifest("slow"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB",
+    async query(track) {
+      await new Promise(r => setTimeout(r, 80));
+      return { synced: true, source: "LRCLIB", lines: [
+        { timeMs: 1000, text: "For " + track.title },
+        { timeMs: 2000, text: "Line two" },
+      ] };
+    },
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("slow")
+	h.wait("the plugin's provider", func() bool { return h.ui.said("ready") })
+
+	a := media.Track{ID: "yt:aaaaaaaaaaa", Source: media.SourceYouTube, Title: "A"}
+	b := media.Track{ID: "yt:bbbbbbbbbbb", Source: media.SourceYouTube, Title: "B"}
+	ctxB, cancelB := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		cancelB()
+	}()
+	type result struct {
+		l   lyrics.Lyrics
+		err error
+	}
+	outA, outB := make(chan result, 1), make(chan result, 1)
+	go func() {
+		l, err := h.a.Services().Catalog.Lyrics(context.Background(), a)
+		outA <- result{l, err}
+	}()
+	go func() {
+		l, err := h.a.Services().Catalog.Lyrics(ctxB, b)
+		outB <- result{l, err}
+	}()
+	gotB := <-outB
+	if !errors.Is(gotB.err, context.Canceled) {
+		t.Fatalf("cancelled lookup B = %+v, %v", gotB.l, gotB.err)
+	}
+	gotA := <-outA
+	if gotA.err != nil || !gotA.l.Synced || gotA.l.Lines[0].Text != "For A" {
+		t.Fatalf("lookup A after B was cancelled = %+v, %v", gotA.l, gotA.err)
+	}
+}
+
+// TestLyricsProviderHangingPromiseIsCleanedUp cancels a provider whose
+// promise never settles, then swaps in one that answers: no scope or state
+// of the cancelled query is left to block the next lookup.
+func TestLyricsProviderHangingPromiseIsCleanedUp(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("hang", manifest("hang"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB", query: () => new Promise(() => {}),
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("hang")
+	h.wait("the plugin's provider", func() bool { return h.ui.said("ready") })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		cancel()
+	}()
+	hung := media.Track{ID: "yt:ccccccccccc", Source: media.SourceYouTube, Title: "Hung"}
+	if _, err := h.a.Services().Catalog.Lyrics(ctx, hung); !errors.Is(err, context.Canceled) {
+		t.Fatalf("hanging lookup = %v", err)
+	}
+
+	h.enable() // disable the plugin whose promise never settles
+	h.install("hang", manifest("hang"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB", query: () => ({
+      synced: true, source: "LRCLIB", lines: [
+        { timeMs: 1000, text: "Now it answers" },
+        { timeMs: 2000, text: "Line two" },
+      ],
+    }),
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("hang")
+	h.wait("the new plugin's provider", func() bool { return providerCount(h) == 1 })
+	next := media.Track{ID: "yt:ddddddddddd", Source: media.SourceYouTube, Title: "Next"}
+	l, err := h.a.Services().Catalog.Lyrics(context.Background(), next)
+	if err != nil || !l.Synced || l.Lines[0].Text != "Now it answers" {
+		t.Fatalf("after the cancelled provider = %+v, %v", l, err)
 	}
 }

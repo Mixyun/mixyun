@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"slices"
 	"sync"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -109,39 +108,20 @@ func (a *App) lyricsPluginRevision() uint64 {
 // asks again instead of showing what the old providers gave.
 func (a *App) LyricsProviderRevision() uint64 { return a.lyricsPluginRevision() }
 
-type lyricsExcludedKey struct{}
+type nativeOnlyLyricsKey struct{}
 
-// WithExcludedLyricsProviders carries the source keys that a nested lyrics
-// lookup must skip: when a provider asks api.catalog.lyrics for a fallback,
-// asking itself again would recurse without end.
-func WithExcludedLyricsProviders(ctx context.Context, ids []string) context.Context {
-	if len(ids) == 0 {
-		return ctx
-	}
-	return context.WithValue(ctx, lyricsExcludedKey{}, slices.Clone(ids))
+// WithNativeOnlyLyrics marks a lyrics lookup made from a plugin provider's
+// fallback. It asks only Mixyun's own sources, never another plugin's, so
+// one provider can't be re-entered by the lookup it started, directly or
+// through another plugin, and no in-flight state has to be shared between
+// the plugin's calls.
+func WithNativeOnlyLyrics(ctx context.Context) context.Context {
+	return context.WithValue(ctx, nativeOnlyLyricsKey{}, true)
 }
 
-func excludedLyricsProviders(ctx context.Context) map[string]bool {
-	ids := ExcludedLyricsProviderIDs(ctx)
-	if len(ids) == 0 {
-		return nil
-	}
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
-	return out
-}
-
-// ExcludedLyricsProviderIDs returns the source keys a nested lyrics lookup
-// must skip, as put there by WithExcludedLyricsProviders.
-func ExcludedLyricsProviderIDs(ctx context.Context) []string {
-	ids, _ := ctx.Value(lyricsExcludedKey{}).([]string)
-	return slices.Clone(ids)
-}
-
-// HasLyricsProviderExclusions reports whether ctx is a restricted lookup,
-// whose answer must not be kept in, or read from, the ordinary lyrics memo.
-func HasLyricsProviderExclusions(ctx context.Context) bool {
-	return len(ExcludedLyricsProviderIDs(ctx)) > 0
+// NativeOnlyLyrics reports whether ctx is such a restricted lookup. Its
+// answer must not be kept in, or read from, the ordinary lyrics memo.
+func NativeOnlyLyrics(ctx context.Context) bool {
+	on, _ := ctx.Value(nativeOnlyLyricsKey{}).(bool)
+	return on
 }

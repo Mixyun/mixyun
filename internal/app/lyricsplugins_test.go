@@ -291,11 +291,11 @@ func TestNoLegacyRequestWhenSourceOff(t *testing.T) {
 	}
 }
 
-// TestExcludedLyricsProviderSkippedInNestedLookup is what a provider's own
-// api.catalog.lyrics fallback relies on: the nested lookup leaves its
-// provider out, so it can't ask itself again, while ordinary lookups still
+// TestNativeOnlyLookupSkipsPluginProviders is what a provider's own
+// api.catalog.lyrics fallback relies on: the nested lookup asks no plugin
+// provider, so it can't ask itself again, while ordinary lookups still
 // ask it.
-func TestExcludedLyricsProviderSkippedInNestedLookup(t *testing.T) {
+func TestNativeOnlyLookupSkipsPluginProviders(t *testing.T) {
 	ls := newLyricsSources(t)
 	onlySource(t, ls, settings.LyricsLRCLIB)
 	calls := atomic.Int32{}
@@ -311,7 +311,7 @@ func TestExcludedLyricsProviderSkippedInNestedLookup(t *testing.T) {
 	})
 	defer release()
 
-	ctx := WithExcludedLyricsProviders(context.Background(), []string{settings.LyricsLRCLIB})
+	ctx := WithNativeOnlyLyrics(context.Background())
 	if _, err := ls.c.Lyrics(ctx, aSong); err == nil {
 		t.Fatal("nested lookup found lyrics from the excluded provider")
 	}
@@ -350,7 +350,7 @@ func TestRestrictedLyricsLookupDoesNotShareMemo(t *testing.T) {
 		})
 		return ls, release, calls
 	}
-	restricted := WithExcludedLyricsProviders(context.Background(), []string{settings.LyricsLRCLIB})
+	restricted := WithNativeOnlyLyrics(context.Background())
 
 	// Ordinary first: it caches the provider's answer; the restricted
 	// lookup must not read it from the memo.
