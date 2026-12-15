@@ -229,9 +229,11 @@ func remoteTrackOfMatched(t media.Track, match func(media.Track) (media.Track, b
 	return out
 }
 
-// remoteMediaID keeps only IDs of public services, never local or server paths.
+// remoteMediaID keeps only IDs of public services, never local or server
+// paths. RecordingSource recovers the service of an old queue entry that
+// kept just its ID, and refuses an ID that conflicts with a set Source.
 func remoteMediaID(t media.Track) string {
-	switch t.Source {
+	switch t.RecordingSource() {
 	case media.SourceNetEase, media.SourceSpotify, media.SourceQQMusic, media.SourceYouTube:
 		return t.ID
 	}

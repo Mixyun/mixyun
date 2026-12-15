@@ -413,3 +413,128 @@ func stopTUI(t *testing.T, cancel context.CancelFunc, done chan error, rb *Remot
 		sim.Fini()
 	})
 }
+
+func TestRemoteNativeLyricsOldQueueQQIDOnly(t *testing.T) {
+	base := t.TempDir()
+	dirs, err := paths.ResolveWith("linux", base, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dirs.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	stopControl, err := control.Listen(dirs.Data, "desktop", control.Service{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stopControl)
+	id, err := control.LocalIdentity(dirs.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	qqTrack := oneQQTrack()
+	host := &fakeRemoteHost{self: id.Fingerprint(), state: remote.State{
+		Track:  &remote.Track{Title: "Old QQ", Entry: "old-qq", ID: qqTrack.ID},
+		Volume: 1,
+	}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &remote.Server{Identity: id, Name: "Desktop", Host: host}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+
+	var asked atomic.Value
+	withQQLyrics(t, func(_ context.Context, mid string) (qqmusic.SongLyrics, error) {
+		asked.Store(mid)
+		return qqmusic.SongLyrics{MID: mid, LRC: "[00:01.00]OLD QQ LINE\n[00:04.00]Old QQ two"}, nil
+	})
+	rb, err := NewRemoteBackend(context.Background(), dirs, ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rb.Flush() })
+	rb.initLyrics()
+	snap := waitRemoteTrack(t, rb, "Old QQ")
+	if snap.Track.ID != qqTrack.ID || snap.Queue[0].UID != "old-qq" {
+		t.Fatalf("ID-only QQ remote track = %+v (UID %q)", snap.Track, snap.Queue[0].UID)
+	}
+	bundle, err := rb.Lyrics(context.Background(), *snap.Track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bundle.Lyrics.Source != lyricssources.QQMusicSource || len(bundle.Lyrics.Lines) == 0 || bundle.Lyrics.Lines[0].Text != "OLD QQ LINE" {
+		t.Fatalf("ID-only QQ lyrics = %+v", bundle.Lyrics)
+	}
+	_, wantMID, _ := media.ParseID(qqTrack.ID)
+	if got, _ := asked.Load().(string); got != wantMID {
+		t.Errorf("QQ asked MID %q, want %q", got, wantMID)
+	}
+}
+
+func TestRemoteMismatchedSourceIDRejected(t *testing.T) {
+	base := t.TempDir()
+	dirs, err := paths.ResolveWith("linux", base, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dirs.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	set := settings.Default()
+	set.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)
+	data, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirs.Data, "settings.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stopControl, err := control.Listen(dirs.Data, "desktop", control.Service{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stopControl)
+	id, err := control.LocalIdentity(dirs.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &fakeRemoteHost{self: id.Fingerprint(), state: remote.State{
+		Track:  &remote.Track{Title: "Mismatch", Entry: "e-mismatch", Source: "qqmusic", ID: "ne:42"},
+		Volume: 1,
+	}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &remote.Server{Identity: id, Name: "Desktop", Host: host}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	var qqAsks atomic.Int32
+	withQQLyrics(t, func(context.Context, string) (qqmusic.SongLyrics, error) {
+		qqAsks.Add(1)
+		return qqmusic.SongLyrics{LRC: "[00:01.00]QQ SHOULD NOT APPEAR\n[00:04.00]Two"}, nil
+	})
+	neClient, neAsks := netEaseStub(t, func(int32) string { return `{"code":200,"lrc":{"lyric":""}}` })
+	lrcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"syncedLyrics":"[00:01.00]FALLBACK LINE\n[00:04.00]Again"}`))
+	}))
+	t.Cleanup(lrcSrv.Close)
+	rb, err := NewRemoteBackend(context.Background(), dirs, ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rb.Flush() })
+	rb.initLyrics()
+	injectNetEase(rb, neClient)
+	rb.lrclib.BaseURL = lrcSrv.URL
+	snap := waitRemoteTrack(t, rb, "Mismatch")
+	bundle, err := rb.Lyrics(context.Background(), *snap.Track)
+	if err != nil || bundle.Lyrics.Source != "LRCLIB" || bundle.Lyrics.Lines[0].Text != "FALLBACK LINE" {
+		t.Fatalf("mismatched source lyrics = %+v, %v", bundle.Lyrics, err)
+	}
+	if qqAsks.Load() != 0 || neAsks.Load() != 0 {
+		t.Errorf("mismatched source asked QQ %d, NetEase %d times", qqAsks.Load(), neAsks.Load())
+	}
+}
