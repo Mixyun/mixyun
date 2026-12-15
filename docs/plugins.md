@@ -123,9 +123,41 @@ its artists name the show.
 | `api.library` | liked and disliked songs (`isLiked`, `setLiked`, `isDisliked`, `setDisliked`), and the user's mixes; while Settings › Content skips disliked songs, `api.player.next()` passes over them as Next does, and they never fire `trackchange` |
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
 | `api.commands` | `register` a command of the command palette, with an optional shortcut |
+| `api.lyrics` | `registerProvider` a lyrics source the plugin provides |
 | `api.settings` | the user's settings, read only |
 | `api.storage` | strings, or JSON, the plugin keeps between runs, up to 1 MB |
 | `api.notify`, `api.openExternal` | a desktop notification; a web page in the browser |
+
+### Lyrics providers
+
+A plugin may provide a source of lyrics, by registering it under the key the
+user's lyrics source order uses, as `"lrclib"` does:
+
+```js
+export default function activate(api) {
+  return api.lyrics.registerProvider({
+    id: "lrclib",
+    name: "LRCLIB",
+    async query(track, query) {
+      // query: { title, artist, album, durationMs, videoId }
+      const res = await fetch(`https://lrclib.net/api/get?track_name=${encodeURIComponent(query.title)}&artist_name=${encodeURIComponent(query.artist)}`);
+      if (res.status === 404) return null; // no lyrics here
+      const rec = await res.json();
+      return { synced: true, source: "LRCLIB", lines: [{ timeMs: 1000, text: "..." }, { timeMs: 4000, text: "..." }] };
+    },
+  });
+}
+```
+
+The provider is asked in the user's existing lyrics source order (Settings ›
+Playback › Lyrics), and its lyrics may be timed line by line or word by word
+like any other `Lyrics`. Built-in native sources take precedence over a
+plugin of the same id; the LRCLIB source that moved to a plugin falls back to
+the built-in implementation only where no plugin has taken it over. A query
+returns `null` for no lyrics and throws for an unavailable source, with
+`error.code` set to `"not-found"`, `"not-found-yet"` or `"not-asked"` when
+it says which. The registration is removed when the plugin stops, and the
+returned function removes it sooner.
 
 ### Pages and widgets
 

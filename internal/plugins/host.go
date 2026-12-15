@@ -47,14 +47,15 @@ type Host struct {
 	running  map[string]*plugin
 	failures map[string]failure
 	// closed is set once Close stopped the plugins, for good.
-	closed   bool
-	ui       UI
-	theme    Theme
-	items    []*SidebarItem
-	pages    []*Page
-	widgets  []*Widget
-	actions  []*TrackAction
-	commands []*Command
+	closed    bool
+	ui        UI
+	theme     Theme
+	items     []*SidebarItem
+	pages     []*Page
+	widgets   []*Widget
+	actions   []*TrackAction
+	commands  []*Command
+	providers []*lyricsRegistration
 }
 
 // failure is why a version of a plugin couldn't start.
@@ -387,6 +388,7 @@ func add[T any](h *Host, list *[]*T, entry *T) func() {
 
 // removeLocked removes everything a plugin added.
 func (h *Host) removeLocked(pl *plugin) {
+	h.releaseLyricsLocked(pl)
 	h.items = slices.DeleteFunc(h.items, func(e *SidebarItem) bool { return e.Plugin == pl.id })
 	h.pages = slices.DeleteFunc(h.pages, func(e *Page) bool { return e.View.pl == pl })
 	h.widgets = slices.DeleteFunc(h.widgets, func(e *Widget) bool { return e.View.pl == pl })
