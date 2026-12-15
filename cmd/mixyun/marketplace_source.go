@@ -50,15 +50,17 @@ func (s *shell) marketplaceSourceSettings(c *ui.Context) {
 		if !st.Off && st.URL == settings.LegacyRegistryURL {
 			s.hint(c, locales.MarketplaceLegacyRegistry())
 		}
-		ui.Row(c).Padding(12, 0).Gap(8).Children(func() {
-			addr := strings.TrimSpace(s.registryDraft().text)
-			busy := s.registryBusy
-			if s.button(c, "registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").Clicked() {
-				s.checkRegistry(addr, false)
-			}
-			if s.button(c, "registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").Clicked() {
-				s.checkRegistry(addr, true)
-			}
+		s.found(c, "", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
+			ui.Row(c).Padding(12, 0).Gap(8).Children(func() {
+				addr := strings.TrimSpace(s.registryDraft().text)
+				busy := s.registryBusy
+				if s.button(c, "registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").Clicked() {
+					s.checkRegistry(addr, false)
+				}
+				if s.button(c, "registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").Clicked() {
+					s.checkRegistry(addr, true)
+				}
+			})
 		})
 	})
 }

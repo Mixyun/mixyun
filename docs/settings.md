@@ -36,22 +36,6 @@ Without Install updates without asking, a new version asks in a pop-up:
 this version**. The `.deb`, the `.rpm`, the AppImage and the Flatpak can't
 replace their own files, so they offer the new version's download instead.
 
-### Sources
-
-| Group | What's there |
-|---|---|
-| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files, NAS (WebDAV) and podcasts, all on at first; one stays on. **Reset to default** turns them all on. |
-
-A source turned off leaves Home, whose shelves of it aren't even fetched,
-Search's All and its services, the library's tabs, the pivots and the
-sign-ins of Accounts; Explore, YouTube Music's alone, leaves the sidebar
-with it. Its account stays signed in, and what you liked, added or
-downloaded of it comes back once it's on again. With one service left, the
-pivots of Home and Search hide. Spotify's songs play matched on NetEase
-Cloud Music and YouTube Music, which matching still searches while they're
-off. They're kept in `sourcesOff`. Home's pivot, chosen last, is kept in
-`homePivot` for the next launch.
-
 ### Appearance
 
 How MixMusic looks; [Look and feel](look-and-feel.md) tells all of it.
@@ -131,7 +115,15 @@ loves**.
 a switch that enables it, and a button that removes it. **get plugins**
 opens the marketplace, **open plugins folder** opens the folder of your
 own, and **reload** finds them again. Plugins that didn't load are listed
-with the reason. [Marketplace](marketplace.md) tells more.
+with the reason. **Music sources** lists each built-in source with its
+switch, accounts link and **Reset to default**; the same area is in the
+marketplace's **sources** pivot. A source turned off leaves Home, whose
+shelves of it aren't even fetched, Search's All and its services, the
+library's tabs, the pivots and the sign-ins of Accounts; Explore, YouTube
+Music's alone, leaves the sidebar with it. One source stays on. Its account
+stays signed in, and what you liked, added or downloaded of it comes back
+once it's on again. They're kept in `sourcesOff`. [Marketplace](marketplace.md)
+tells more.
 
 ### Desktop
 

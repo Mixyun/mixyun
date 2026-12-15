@@ -3849,6 +3849,7 @@
   "marketplaceShareYours": "Share yours",
   "marketplaceThemes": "themes",
   "marketplaceTitle": "Marketplace",
+  "marketplaceSources": "sources",
   "marketplaceUpdateTo": "update to {version}",
   "@marketplaceUpdateTo": {
     "placeholders": {
@@ -5572,7 +5573,6 @@
   "settingsTabPlayback": "playback",
   "settingsTabPlugins": "plugins",
   "settingsTabShortcuts": "shortcuts",
-  "settingsTabSources": "sources",
   "settingsTabStorage": "storage",
   "settingsTabSync": "cloud sync",
   "settingsTitle": "Settings",

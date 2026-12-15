@@ -16,10 +16,13 @@ import (
 
 // marketTabLabels are the names of the tabs, in marketTabs' order.
 func marketTabLabels() []string {
-	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins()}
+	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins(), locales.MarketplaceSources()}
 }
 
-var marketTabs = []string{"themes", "plugins"}
+var marketTabs = []string{"themes", "plugins", "sources"}
+
+// marketSourcesTab is the index of the built-in music sources in marketTabs.
+const marketSourcesTab = 2
 
 // marketplacePage shows the themes and plugins of the community registry.
 func (s *shell) marketplacePage(c *ui.Context, tab string) {
@@ -28,17 +31,30 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 	// A refresh asks the registry itself, past the answer the app keeps
 	// for ten minutes.
 	fresh := s.refreshingKey("registry")
-	reg := fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+	var reg *loaded[addons.Registry]
+	getRegistry := func() *loaded[addons.Registry] {
+		if reg == nil {
+			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+		}
+		return reg
+	}
 	s.pageScroll(c, func() {
 		before := selected
-		var counts []int
-		if reg.done && reg.err == nil {
-			counts = []int{len(reg.value.Themes), len(reg.value.Plugins)}
+		counts := []int{-1, -1, len(settings.MusicSources)}
+		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
+			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
 		}
 		s.pageHeaderCounts(c, locales.MarketplaceTitle(), marketTabLabels(), counts, &selected)
 		if selected != before {
 			s.router.Replace("/marketplace/" + marketTabs[selected])
 		}
+		// Sources are built into Mixyun: they stay manageable offline and
+		// while the remote marketplace is off.
+		if selected == marketSourcesTab {
+			s.sourceSettings(c)
+			return
+		}
+		reg = getRegistry()
 		kind := addons.KindTheme
 		if selected == 1 {
 			kind = addons.KindPlugin
@@ -46,7 +62,7 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 		ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 24).Children(func() {
 			ui.Text(c, locales.MarketplaceCommunity())
 			if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
-				s.linkOf(c, locales.MarketplaceShareYours(), "https://github.com/fzn0x/mixmusic/blob/main/community/README.md")
+				s.linkOf(c, locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
 			}
 			ui.Text(c, locales.MarketplaceShareEnd())
 		})

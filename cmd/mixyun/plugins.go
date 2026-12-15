@@ -49,6 +49,7 @@ func (s *shell) pluginSettings(c *ui.Context) {
 		}
 		s.problems(c, addons.KindPlugin)
 	})
+	s.sourceSettings(c)
 	s.marketplaceSourceSettings(c)
 }
 

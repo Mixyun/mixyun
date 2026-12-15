@@ -14082,6 +14082,16 @@ func (msgs Messages) MarketplaceTitle() string {
 	return Catalog.Format(msgs.locale, "marketplaceTitle", nil)
 }
 
+// MarketplaceSources says "sources"
+// in the language the app shows.
+func MarketplaceSources() string { return In(i18n.Locale()).MarketplaceSources() }
+
+// MarketplaceSources says "sources"
+// in the language of msgs.
+func (msgs Messages) MarketplaceSources() string {
+	return Catalog.Format(msgs.locale, "marketplaceSources", nil)
+}
+
 // MarketplaceUpdateTo says "update to {version}"
 // in the language the app shows.
 func MarketplaceUpdateTo(version string) string {
@@ -19460,16 +19470,6 @@ func SettingsTabShortcuts() string { return In(i18n.Locale()).SettingsTabShortcu
 // in the language of msgs.
 func (msgs Messages) SettingsTabShortcuts() string {
 	return Catalog.Format(msgs.locale, "settingsTabShortcuts", nil)
-}
-
-// SettingsTabSources says "sources"
-// in the language the app shows.
-func SettingsTabSources() string { return In(i18n.Locale()).SettingsTabSources() }
-
-// SettingsTabSources says "sources"
-// in the language of msgs.
-func (msgs Messages) SettingsTabSources() string {
-	return Catalog.Format(msgs.locale, "settingsTabSources", nil)
 }
 
 // SettingsTabStorage says "storage"
