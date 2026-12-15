@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"slices"
 	"strconv"
@@ -105,22 +106,6 @@ func bilibiliPage(t media.Track) (int, bool) {
 	return n, err == nil && n > 0
 }
 
-// bilibiliStart picks where a reloaded list plays from t: the page with
-// the CID t names, or the first page of a bare BV. It is false when t names
-// a CID the video no longer lists: playing the page number instead could
-// play another recording that now has it.
-func bilibiliStart(tracks []media.Track, t media.Track) (int, bool) {
-	_, native, err := media.ParseID(t.ID)
-	if err != nil {
-		return 0, false
-	}
-	if _, cid, ok := strings.Cut(native, "."); ok && cid != "" {
-		i := slices.IndexFunc(tracks, func(x media.Track) bool { return x.ID == t.ID })
-		return i, i >= 0
-	}
-	return 0, len(tracks) > 0
-}
-
 // bilibiliPartLabel names the page a track of a Bilibili video is, as "P2",
 // for the menu and button that play the video from it on.
 func bilibiliPartLabel(t media.Track) string {
@@ -205,9 +190,13 @@ func (s *shell) playBilibiliParts(t media.Track) {
 				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
-			start, ok := bilibiliStart(tracks, t)
-			if !ok {
+			start, err := bilibili.Start(tracks, native)
+			if errors.Is(err, bilibili.ErrPartUnavailable) {
 				s.notes = append(s.notes, notice(locales.TracksPartUnavailable()))
+				return
+			}
+			if err != nil {
+				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
 			s.p.PlayTracksOrderedWhen(cur, tracks, start)

@@ -183,6 +183,14 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 	if len(host.cmds) < 2 || host.cmds[0].Op != remote.OpPlay || host.cmds[1].Op != remote.OpShuffle {
 		t.Fatalf("unexpected remote commands received: %+v", host.cmds)
 	}
+	// Remote mode has no search to pick a part from: playing parts asks the
+	// desktop nothing and leaves its queue as it is.
+	before := len(host.cmds)
+	rb.PlayPartsFrom(media.Track{ID: "bv:BV1Yiz3YxEJM.202", Source: media.SourceBilibili, Title: "P2"})
+	time.Sleep(50 * time.Millisecond)
+	if after := len(host.cmds); after != before {
+		t.Fatalf("remote mode sent %d commands for Bilibili parts", after-before)
+	}
 }
 
 func TestVolumeAndMuteRefreshWhileIdle(t *testing.T) {
