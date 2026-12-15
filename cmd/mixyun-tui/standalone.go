@@ -221,7 +221,7 @@ func (b *StandaloneBackend) Play() {
 func (b *StandaloneBackend) Pause() { b.player.Pause() }
 func (b *StandaloneBackend) Next() {
 	st := b.player.State()
-	if next, ok := st.UpNext(); ok && b.bilibiliOff(next.Track) {
+	if next, ok := st.ManualNext(); ok && b.bilibiliOff(next.Track) {
 		b.refuse(errBilibiliOff)
 		return
 	}
@@ -230,7 +230,7 @@ func (b *StandaloneBackend) Next() {
 }
 func (b *StandaloneBackend) Previous() {
 	st := b.player.State()
-	if t, ok := previousTrack(st); ok && b.bilibiliOff(t) {
+	if prev, ok := st.PreviousEntry(); ok && b.bilibiliOff(prev.Track) {
 		b.refuse(errBilibiliOff)
 		return
 	}

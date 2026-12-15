@@ -321,11 +321,14 @@ func (p *Player) applySpeed(s settings.Settings) {
 }
 
 // heard is how long d of the current track takes to hear, at its speed.
-func (p *Player) heard(d time.Duration) time.Duration {
-	if p.s.Speed <= 0 {
+func (p *Player) heard(d time.Duration) time.Duration { return p.s.heard(d) }
+
+// heard is how long d of the current track takes to hear, at its speed.
+func (s State) heard(d time.Duration) time.Duration {
+	if s.Speed <= 0 {
 		return d
 	}
-	return time.Duration(float64(d) / p.s.Speed)
+	return time.Duration(float64(d) / s.Speed)
 }
 
 // reflag finds again which entries the queue passes over, as the settings
@@ -1004,22 +1007,14 @@ func (p *Player) stopAtEnd(ended bool) {
 // previous goes back to the start of the track, or to the entry before it,
 // past those the queue passes over, early in it as heard at its speed.
 func (p *Player) previous() {
-	at, _ := p.withoutParts(p.s.Position, p.s.Duration)
-	heard, i := p.heard(at), p.s.Index
-	if p.s.Live {
-		// A live stream has no start to go back to: the track before
-		// plays.
-		heard = 0
-	}
-	switch {
-	case heard > restartAfter:
-		p.seek(0)
-	case i > 0:
-		p.step(p.moveBack(), i-1)
-	case p.s.Repeat == RepeatAll && len(p.s.Queue) > 1:
+	mode, at := p.s.previousMove()
+	switch mode {
+	case previousBack:
+		p.step(p.moveBack(), at)
+	case previousWrap:
 		m := p.moveBack()
 		m.wrapped = true
-		p.step(m, len(p.s.Queue)-1)
+		p.step(m, at)
 	default:
 		p.seek(0)
 	}

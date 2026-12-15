@@ -343,3 +343,111 @@ func TestBilibiliRestartMixedQueueKeepsOtherSourcesAndPosition(t *testing.T) {
 		t.Fatalf("enabled source lookup ran %d times", looked.Load())
 	}
 }
+
+// TestBilibiliRepeatOneManualNextMixedQueue keeps manual Next moving on
+// under repeat one: it refuses a disabled Bilibili entry and lets an
+// enabled entry be reached from a disabled Bilibili current entry.
+func TestBilibiliRepeatOneManualNextMixedQueue(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("MIXMUSIC_DATA_DIR", base)
+	t.Setenv("MIXMUSIC_SILENT", "1")
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dirs.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirs.Data, "settings.json"), []byte(`{"sourcesOff":["bilibili"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bili := biliTestTracks()[1]
+	other := media.Track{ID: "nas:a", Source: media.SourceNAS, Title: "Other", DurationMs: 60000}
+	writeQueue := func(tracks []media.Track, index, position int) {
+		t.Helper()
+		raw, err := json.Marshal(player.Saved{Tracks: tracks, Index: index, Position: position, Repeat: player.RepeatOne})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dirs.Data, "queue.json"), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unchanged := func(b *StandaloneBackend, what string) {
+		t.Helper()
+		st := b.player.State()
+		cur, ok := st.Current()
+		if st.Index != 0 || st.Position != time.Second || !ok || cur.Track.ID != other.ID || len(st.Queue) != 2 || st.Repeat != player.RepeatOne {
+			t.Fatalf("%s changed the queue: %+v current %+v", what, st, cur)
+		}
+	}
+
+	// Enabled current, disabled Bilibili next: manual Next must not load it.
+	writeQueue([]media.Track{other, bili}, 0, 1000)
+	b, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices := watchNotices(t, b)
+	b.Next()
+	waitNotice(t, notices, errBilibiliOff.Error())
+	unchanged(b, "next onto disabled Bilibili")
+	stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: b.player, Settings: b.Settings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if got := command(t.Context(), []string{"next", "--json"}, &out, &out); got != 1 {
+		t.Fatalf("control next onto disabled Bilibili: exit %d, %s", got, out.String())
+	}
+	var res control.Response
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil || res.OK || !strings.Contains(res.Error, "source disabled") {
+		t.Fatalf("control next onto disabled Bilibili: %+v %v", res, err)
+	}
+	unchanged(b, "control next onto disabled Bilibili")
+	stop()
+	if err := b.Flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Disabled Bilibili current, enabled other next: manual Next must be
+	// allowed to leave it for the enabled source.
+	writeQueue([]media.Track{bili, other}, 0, 30000)
+	b2, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2.Next()
+	waitFor(t, "switched from disabled Bilibili", func() bool {
+		st := b2.player.State()
+		cur, ok := st.Current()
+		return st.Index == 1 && ok && cur.Track.ID == other.ID && len(st.Queue) == 2
+	})
+	if err := b2.Flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	writeQueue([]media.Track{bili, other}, 0, 30000)
+	b3, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b3.Flush()
+	stop2, err := control.Listen(dirs.Data, "tui", control.Service{Player: b3.player, Settings: b3.Settings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop2()
+	out.Reset()
+	if got := command(t.Context(), []string{"next", "--json"}, &out, &out); got != 0 {
+		t.Fatalf("control next from disabled Bilibili: exit %d, %s", got, out.String())
+	}
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil || !res.OK {
+		t.Fatalf("control next from disabled Bilibili: %+v %v", res, err)
+	}
+	st := b3.player.State()
+	cur, ok := st.Current()
+	if st.Index != 1 || !ok || cur.Track.ID != other.ID || len(st.Queue) != 2 {
+		t.Fatalf("control did not switch from disabled Bilibili: %+v current %+v", st, cur)
+	}
+}

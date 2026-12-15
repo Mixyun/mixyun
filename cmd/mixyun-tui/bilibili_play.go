@@ -7,7 +7,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
 )
 
 // bilibiliParts reads a video's pages; tests replace it.
@@ -71,34 +70,4 @@ func (b *StandaloneBackend) PlayPartsFrom(t media.Track) {
 		}
 		b.player.PlayTracksOrderedWhen(cur, tracks, start)
 	}()
-}
-
-// previousTrack is what Previous plays, as the player's previous picks it:
-// the current track again once it played past its restart point, else the
-// one before, or the last on repeat all.
-func previousTrack(st player.State) (media.Track, bool) {
-	cur, ok := st.Current()
-	if !ok {
-		return media.Track{}, false
-	}
-	speed := st.Speed
-	if speed <= 0 {
-		speed = 1
-	}
-	if time.Duration(float64(st.Position)/speed) > 3*time.Second {
-		return cur.Track, true
-	}
-	for i := st.Index - 1; i >= 0; i-- {
-		if st.Queue[i].Skip == "" {
-			return st.Queue[i].Track, true
-		}
-	}
-	if st.Repeat == player.RepeatAll && len(st.Queue) > 1 {
-		for i := len(st.Queue) - 1; i >= 0; i-- {
-			if st.Queue[i].Skip == "" {
-				return st.Queue[i].Track, true
-			}
-		}
-	}
-	return cur.Track, true
 }

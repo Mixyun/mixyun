@@ -485,11 +485,11 @@ func refuseDisabledPlay(svc Service, r Request, state player.State, selected *me
 			}
 		}
 	case "next":
-		if next, ok := state.UpNext(); ok && bilibiliOff(next.Track) {
+		if next, ok := state.ManualNext(); ok && bilibiliOff(next.Track) {
 			return errors.New("source disabled")
 		}
 	case "previous":
-		if t, ok := previousTrack(state); ok && bilibiliOff(t) {
+		if prev, ok := state.PreviousEntry(); ok && bilibiliOff(prev.Track) {
 			return errors.New("source disabled")
 		}
 	case "seek":
@@ -500,36 +500,6 @@ func refuseDisabledPlay(svc Service, r Request, state player.State, selected *me
 		}
 	}
 	return nil
-}
-
-// previousTrack is what previous plays: the current track again once it
-// played past its restart point, else the one before, or the last on
-// repeat all.
-func previousTrack(st player.State) (media.Track, bool) {
-	cur, ok := st.Current()
-	if !ok {
-		return media.Track{}, false
-	}
-	speed := st.Speed
-	if speed <= 0 {
-		speed = 1
-	}
-	if time.Duration(float64(st.Position)/speed) > 3*time.Second {
-		return cur.Track, true
-	}
-	for i := st.Index - 1; i >= 0; i-- {
-		if st.Queue[i].Skip == "" {
-			return st.Queue[i].Track, true
-		}
-	}
-	if st.Repeat == player.RepeatAll && len(st.Queue) > 1 {
-		for i := len(st.Queue) - 1; i >= 0; i-- {
-			if st.Queue[i].Skip == "" {
-				return st.Queue[i].Track, true
-			}
-		}
-	}
-	return cur.Track, true
 }
 
 // partStart is where a multi-part video starts: the page named by part,
