@@ -578,8 +578,9 @@ func TestUninstallRestoresFolderWhenSourceWriteFails(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != manifest {
 		t.Fatalf("folder not restored: %q, %v", data, err)
 	}
-	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean.uninstall")); !os.IsNotExist(err) {
-		t.Errorf("staged folder left behind: %v", err)
+	leftover, _ := filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
+	if len(leftover) != 0 {
+		t.Errorf("staging folders left behind: %v", leftover)
 	}
 	sources, err := m.readSources()
 	if err != nil {
@@ -595,5 +596,91 @@ func TestUninstallRestoresFolderWhenSourceWriteFails(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean")); !os.IsNotExist(err) {
 		t.Errorf("folder not removed: %v", err)
+	}
+}
+
+// TestUninstallKeepsUserBackupFolder leaves a sibling folder the user made
+// alone: uninstall must not delete a fixed-name backup that may hold the
+// only copy of an add-on.
+func TestUninstallKeepsUserBackupFolder(t *testing.T) {
+	manifest := themeJSON("ocean")
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`)
+	srv := customRegistryServer(t, &regJSON, map[string]string{"themes/ocean/theme.json": manifest})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(m.Dir, "themes", "ocean.uninstall")
+	if err := os.MkdirAll(backup, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(backup, "theme.json"), []byte("user backup"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := m.Uninstall(KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(backup, "theme.json")); err != nil || string(data) != "user backup" {
+		t.Fatalf("user backup was changed: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean")); !os.IsNotExist(err) {
+		t.Errorf("ocean not removed: %v", err)
+	}
+}
+
+// TestUninstallAbsentAddonSucceeds removes nothing gracefully when both the
+// folder and the source record are already gone.
+func TestUninstallAbsentAddonSucceeds(t *testing.T) {
+	m := NewManager(t.TempDir(), nil)
+	if err := m.Uninstall(KindTheme, "ocean"); err != nil {
+		t.Fatalf("uninstalling an absent add-on: %v", err)
+	}
+}
+
+// TestUninstallReportsCleanupFailureAndRetries fails loudly when the staged
+// folder cannot be removed, and a retry clears it so disk and UI agree.
+func TestUninstallReportsCleanupFailureAndRetries(t *testing.T) {
+	manifest := themeJSON("ocean")
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`)
+	srv := customRegistryServer(t, &regJSON, map[string]string{"themes/ocean/theme.json": manifest})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+
+	m.cleanupErr = errors.New("cannot remove staged folder")
+	if err := m.Uninstall(KindTheme, "ocean"); err == nil {
+		t.Fatal("uninstall claimed success though the staged folder remains")
+	}
+	sources, err := m.readSources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sources["themes/ocean"]; ok {
+		t.Error("source record kept after a reported uninstall")
+	}
+	leftover, _ := filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
+	if len(leftover) == 0 {
+		t.Fatal("no staging folder left for a retry to clear")
+	}
+
+	m.cleanupErr = nil
+	if err := m.Uninstall(KindTheme, "ocean"); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	leftover, _ = filepath.Glob(filepath.Join(m.Dir, "themes", ".ocean-uninstall-*"))
+	if len(leftover) != 0 {
+		t.Errorf("staging folder left after retry: %v", leftover)
 	}
 }

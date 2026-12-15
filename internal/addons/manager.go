@@ -2,6 +2,7 @@ package addons
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -41,6 +42,8 @@ type Manager struct {
 	// sourceWriteErr makes writeSources fail deterministically (tests),
 	// instead of relying on file permissions that differ by platform.
 	sourceWriteErr error
+	// cleanupErr makes the staged folder removal fail deterministically (tests).
+	cleanupErr error
 
 	mu sync.Mutex
 }
@@ -163,14 +166,34 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	if err != nil {
 		return err
 	}
-	// Stage the folder before dropping its source record: if the record
+	// Stage the folder in a directory of our own before dropping its source
+	// record: a fixed sibling name might hold a user's backup. If the record
 	// cannot be written, put the add-on back instead of leaving a stale
 	// record for a folder that is gone.
-	staged := dir + ".uninstall"
-	os.RemoveAll(staged)
+	parent := filepath.Dir(dir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	// Finish any staging folder a previous uninstall left behind: the names
+	// are ours, unlike a user-chosen sibling folder.
+	leftover, err := filepath.Glob(filepath.Join(parent, "."+id+"-uninstall-*"))
+	if err != nil {
+		return err
+	}
+	for _, p := range leftover {
+		if err := os.RemoveAll(p); err != nil {
+			return fmt.Errorf("addons: cleaning a previous uninstall of %s: %w", id, err)
+		}
+	}
+	staging, err := os.MkdirTemp(parent, "."+id+"-uninstall-*")
+	if err != nil {
+		return err
+	}
+	staged := filepath.Join(staging, id)
 	hadFolder := true
 	if err := os.Rename(dir, staged); err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
+			os.RemoveAll(staging)
 			return err
 		}
 		hadFolder = false
@@ -182,11 +205,17 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 			if hadFolder {
 				os.Rename(staged, dir)
 			}
+			os.RemoveAll(staging)
 			return err
 		}
 	}
-	if hadFolder {
-		os.RemoveAll(staged)
+	// Report a cleanup failure instead of claiming the add-on was removed
+	// while its files are still on disk; a retry clears this staging folder.
+	if m.cleanupErr != nil {
+		return fmt.Errorf("addons: removing %s: %w", id, m.cleanupErr)
+	}
+	if err := os.RemoveAll(staging); err != nil {
+		return fmt.Errorf("addons: removing %s: %w", id, err)
 	}
 	return nil
 }
