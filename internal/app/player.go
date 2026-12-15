@@ -110,6 +110,8 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 			return PlaybackSource{}, err
 		}
 		return PlaybackSource{Mode: PlaybackStream, URL: schemeURL(streamScheme) + "nas/" + native, Track: track}, nil
+	case media.JellyfinFile:
+		return p.prepareJellyfin(ctx, track)
 	case media.LocalFile:
 		return p.a.prepareFile(track)
 	case media.SpotifyPlayback:

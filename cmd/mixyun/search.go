@@ -36,25 +36,31 @@ const (
 	youtubeScope
 	bilibiliScope
 	qqmusicScope
+	jellyfinScope
 )
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐"}
+	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐", "Jellyfin"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceJellyfin}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
 func (s *shell) searchScopes() []int {
 	var on []int
+	accounts := s.accounts()
 	for i, src := range scopeSources {
-		if s.set.SourceOn(src) {
-			on = append(on, allScope+1+i)
+		if !s.set.SourceOn(src) {
+			continue
 		}
+		if src == settings.SourceJellyfin && (!accounts.Jellyfin.SignedIn || accounts.Jellyfin.LibraryID == "") {
+			continue
+		}
+		on = append(on, allScope+1+i)
 	}
 	switch {
 	case len(on) == 1 && on[0] == youtubeScope:
@@ -77,13 +83,16 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
 	}
-	if r.Additional != nil && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic)) {
+	if r.Additional != nil && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin)) {
 		r.Additional = maps.Clone(r.Additional)
 		if !s.sourceOn(media.SourceBilibili) {
 			delete(r.Additional, media.SourceBilibili)
 		}
 		if !s.sourceOn(media.SourceQQMusic) {
 			delete(r.Additional, media.SourceQQMusic)
+		}
+		if !s.sourceOn(media.SourceJellyfin) {
+			delete(r.Additional, media.SourceJellyfin)
 		}
 	}
 	return r
@@ -116,6 +125,8 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 		return r.Additional[media.SourceBilibili]
 	case qqmusicScope:
 		return r.Additional[media.SourceQQMusic]
+	case jellyfinScope:
+		return r.Additional[media.SourceJellyfin]
 	case spotifyScope:
 		return r.Spotify
 	case neteaseScope:
@@ -124,7 +135,7 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 		return r.YouTube
 	}
 	return media.SearchResults{
-		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks),
+		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks),
 		Videos:    interleave(r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos),
 		Albums:    interleave(r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums),
 		Artists:   interleave(r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists),

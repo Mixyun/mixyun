@@ -22,6 +22,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/core/secrets"
 	"github.com/fzn0x/mixmusic/internal/downloads"
+	"github.com/fzn0x/mixmusic/internal/jellyfin"
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
@@ -85,6 +86,12 @@ type StandaloneBackend struct {
 	navidromeOnce  sync.Once
 	navidrome      *subsonic.Client
 	navidromeStore secrets.JSON[navidromeLogin]
+
+	jellyfinOnce  sync.Once
+	jellyfin      *jellyfin.Client
+	jellyfinStore secrets.JSON[jellyfinCredential]
+	jellyfinMu    sync.Mutex
+	jellyfinState jellyfinCredential
 
 	localOnce  sync.Once
 	localFiles *localfiles.Index
@@ -452,6 +459,11 @@ func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context
 			})
 		}
 	}
+	if want(media.SourceJellyfin) {
+		if _, err := b.jellyfinSourceCredential(); err == nil {
+			fn.Register(media.SourceJellyfin, b.jellyfinSearch)
+		}
+	}
 	return fn
 }
 
@@ -640,11 +652,21 @@ func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountSt
 	if ndServer != "" {
 		ndDetail = ndUser + "@" + ndServer
 	}
+	b.getJellyfin()
+	jf := b.jellyfinCredentialState()
+	jfDetail := ""
+	if jf.Server != "" {
+		jfDetail = jf.Server
+		if jf.LibraryName != "" {
+			jfDetail += " · " + jf.LibraryName
+		}
+	}
 	return []tui.AccountStatus{
 		{ID: "netease", Name: "NetEase Cloud Music", SignedIn: ne.SignedIn(), Detail: neDetail, SupportsQR: true},
 		{ID: "youtube", Name: "YouTube Music", SignedIn: yt.SignedIn(), DesktopOnly: true},
 		{ID: "spotify", Name: "Spotify", SignedIn: sp.SignedIn(), DesktopOnly: true},
 		{ID: "navidrome", Name: "Navidrome", SignedIn: ndServer != "", Detail: ndDetail, DesktopOnly: true},
+		{ID: "jellyfin", Name: "Jellyfin", SignedIn: jf.Server != "" && jf.Token != "", Detail: jfDetail, DesktopOnly: true},
 	}
 }
 
@@ -917,6 +939,9 @@ func (b *StandaloneBackend) openAudioSource(ctx context.Context, rawURL string, 
 		}
 		return nil, errors.New("local audio file not found")
 	}
+	if native, ok := strings.CutPrefix(u.Path, "/jellyfin/"); ok {
+		return b.openJellyfinStream(ctx, native, interrupted)
+	}
 	b.initStream()
 	if videoID, ok := strings.CutPrefix(u.Path, stream.LivePath("")); ok {
 		return b.proxy.OpenLive(ctx, videoID, interrupted)
@@ -1032,6 +1057,8 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 			return player.Source{}, err
 		}
 		return player.Source{Mode: player.ModeStream, URL: "stream://mixyun/file/" + native, Track: track}, nil
+	case media.JellyfinFile:
+		return s.b.prepareJellyfinStream(ctx, track)
 	}
 	s.b.initStream()
 	if k, ok := s.b.downloads.Lookup(track.ID); ok {
