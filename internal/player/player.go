@@ -167,6 +167,93 @@ func (s State) UpNext() (Item, bool) {
 	return Item{}, false
 }
 
+// ManualNext is the entry a manual Next reaches: the next entry the queue
+// doesn't pass over, round to its start on repeat all. Repeat one keeps the
+// current entry when it ends, not when Next is pressed; false means the move
+// stops at the end or goes on to a radio.
+func (s State) ManualNext() (Item, bool) {
+	for i := max(s.Index+1, 0); i < len(s.Queue); i++ {
+		if s.Queue[i].Skip == "" {
+			return s.Queue[i], true
+		}
+	}
+	if s.Repeat == RepeatAll {
+		for i := 0; i < len(s.Queue); i++ {
+			if s.Queue[i].Skip == "" {
+				return s.Queue[i], true
+			}
+		}
+	}
+	return Item{}, false
+}
+
+// previousChoice is how a manual Previous moves: restart the current entry,
+// go back from the entry at index, or wrap to the last entry on repeat all.
+type previousChoice int
+
+const (
+	previousRestart previousChoice = iota
+	previousBack
+	previousWrap
+)
+
+// previousMove is the player's effective decision for Previous: restarting
+// the current entry after its restart point (not for a live stream, and
+// leaving out skipped parts), else moving back, else wrapping on repeat all.
+func (s State) previousMove() (previousChoice, int) {
+	at, _ := s.withoutParts(s.Position, s.Duration)
+	heard := s.heard(at)
+	if s.Live {
+		heard = 0
+	}
+	switch {
+	case heard > restartAfter:
+		return previousRestart, s.Index
+	case s.Index > 0:
+		return previousBack, s.Index - 1
+	case s.Repeat == RepeatAll && len(s.Queue) > 1:
+		return previousWrap, len(s.Queue) - 1
+	default:
+		return previousRestart, s.Index
+	}
+}
+
+// PreviousEntry is the entry a manual Previous reaches: the current entry
+// when it played past its restart point, else the entry before that the
+// queue doesn't pass over, or the last on repeat all. False when nothing is
+// current.
+func (s State) PreviousEntry() (Item, bool) {
+	if _, ok := s.Current(); !ok {
+		return Item{}, false
+	}
+	mode, at := s.previousMove()
+	if mode == previousRestart {
+		cur, _ := s.Current()
+		return cur, true
+	}
+	if i := s.unskippedBefore(at); i >= 0 {
+		return s.Queue[i], true
+	}
+	if mode == previousBack && s.Repeat == RepeatAll && len(s.Queue) > 1 {
+		if i := s.unskippedBefore(len(s.Queue) - 1); i >= 0 {
+			return s.Queue[i], true
+		}
+	}
+	cur, _ := s.Current()
+	return cur, true
+}
+
+// unskippedBefore is the first entry from index from going back that the
+// queue doesn't pass over, or -1.
+func (s State) unskippedBefore(from int) int {
+	for i := min(from, len(s.Queue)-1); i >= 0; i-- {
+		if s.Queue[i].Skip == "" {
+			return i
+		}
+	}
+	return -1
+}
+
 // nextIndex is the index of the entry the queue moves on to from the
 // current one, or -1: the first after it that the queue doesn't pass over,
 // or when it repeats, the first from its start, the current one included.

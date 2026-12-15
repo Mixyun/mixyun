@@ -38,3 +38,29 @@ func TestPlayTracksOrderedWhenStale(t *testing.T) {
 		t.Fatalf("late ordered play replaced the newer one: %+v", st)
 	}
 }
+
+// TestPlayTracksOrderedRestartContinues keeps an ordered video's pages in
+// page order through a restart and carries on to the next page.
+func TestPlayTracksOrderedRestartContinues(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.SetShuffle(true)
+	h.on(func(*Player) {})
+	h.p.PlayTracksOrdered(tracks("p1", "p2", "p3"), 1)
+	h.wait("p2 playing", playing("p2"))
+	var saved Saved
+	h.on(func(p *Player) { saved = savedOf(p.s, p.unshuffled, p.played) })
+	if saved.Index != 1 || len(saved.Tracks) != 3 || saved.Tracks[1].ID != "yt:p2" || !saved.Shuffle {
+		t.Fatalf("saved %+v", saved)
+	}
+	r := newHarness(t, saved)
+	r.p.Play()
+	r.wait("p2 playing after restart", playing("p2"))
+	if got := queueIDs(r.p.State()); !slices.Equal(got, []string{"p1", "p2", "p3"}) {
+		t.Fatalf("restored queue %v", got)
+	}
+	r.p.Ended()
+	r.wait("p3 playing after restart", playing("p3"))
+	if st := r.p.State(); st.Index != 2 || !st.Shuffle {
+		t.Fatalf("continued %+v", st)
+	}
+}

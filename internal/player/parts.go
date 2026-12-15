@@ -241,12 +241,22 @@ func (p *Player) spans() []audio.Skip {
 // of dur, and its length, leaving out the parts the player passes over:
 // they count for nothing in plays, nor in Previous.
 func (p *Player) withoutParts(pos, dur time.Duration) (time.Duration, time.Duration) {
-	for _, s := range p.spans() {
-		if pos > s.From {
-			pos -= min(pos, s.To) - s.From
+	return p.s.withoutParts(pos, dur)
+}
+
+// withoutParts is withoutParts of the state, for the guards that ask what
+// Previous effectively played before choosing its entry.
+func (s State) withoutParts(pos, dur time.Duration) (time.Duration, time.Duration) {
+	skips := make([]audio.Skip, len(s.Parts))
+	for i, part := range s.Parts {
+		skips[i] = audio.Skip{From: part.From, To: part.To}
+	}
+	for _, span := range audio.Spans(skips, s.Duration) {
+		if pos > span.From {
+			pos -= min(pos, span.To) - span.From
 		}
 		if dur > 0 {
-			dur -= s.To - s.From
+			dur -= span.To - span.From
 		}
 	}
 	return pos, max(dur, 0)
