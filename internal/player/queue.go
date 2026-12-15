@@ -79,6 +79,21 @@ func (p *Player) PlayTracksWhen(uid string, tracks []media.Track, start int) {
 	p.whenCurrent(uid, func() { p.playTracks(tracks, start) })
 }
 
+// PlayTracksOrdered replaces the queue with tracks in their own order, and
+// plays the one at start, whichever order shuffle would make: a multi-part
+// video plays its pages in order. The user's shuffle setting stays as it is.
+func (p *Player) PlayTracksOrdered(tracks []media.Track, start int) {
+	tracks = slices.Clone(tracks)
+	p.do(func() { p.playTracksOrdered(tracks, start) })
+}
+
+// PlayTracksOrderedWhen plays tracks in order from start, as
+// PlayTracksOrdered does, when the queue's current entry is still uid.
+func (p *Player) PlayTracksOrderedWhen(uid string, tracks []media.Track, start int) {
+	tracks = slices.Clone(tracks)
+	p.whenCurrent(uid, func() { p.playTracksOrdered(tracks, start) })
+}
+
 // PlayWithRadioWhen plays t with its radio, as PlayWithRadio does, when the
 // queue's current entry is still uid.
 func (p *Player) PlayWithRadioWhen(uid string, t media.Track) {
@@ -457,6 +472,33 @@ func (p *Player) playTracks(tracks []media.Track, start int) bool {
 	items[first].Chosen, items[first].Skip = true, ""
 	p.playItems(items, first, false)
 	return true
+}
+
+// playTracksOrdered is PlayTracksOrdered on the player's goroutine.
+func (p *Player) playTracksOrdered(tracks []media.Track, start int) bool {
+	if len(tracks) == 0 {
+		return false
+	}
+	items := p.items(tracks)
+	first := min(max(start, 0), len(items)-1)
+	if p.refuses(items[first].Track) {
+		return false
+	}
+	items[first].Chosen, items[first].Skip = true, ""
+	p.playItemsOrdered(items, first)
+	return true
+}
+
+// playItemsOrdered replaces the queue with items in their order and plays
+// the one at first, leaving shuffle as the user set it: the pages of a video
+// keep their order though shuffle would mix them.
+func (p *Player) playItemsOrdered(items []Item, first int) {
+	p.prep = nil
+	p.unshuffled = nil
+	p.setPlayed(nil)
+	p.s.Queue, p.s.Index = items, -1
+	p.emit(QueueChange)
+	p.playAt(first, 0, true)
 }
 
 // playItems replaces the queue with items, and plays the one at first, or,

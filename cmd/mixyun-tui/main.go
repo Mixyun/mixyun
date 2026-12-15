@@ -15,6 +15,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/datalock"
 	"github.com/fzn0x/mixmusic/internal/core/mpris"
@@ -89,6 +90,12 @@ func run(daemon bool) error {
 		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb),
 			Playlists: func() []media.Playlist { return sb.library.Playlists() },
 			Playlist:  func(id string) (media.Playlist, error) { return sb.library.Playlist(id) },
+			Parts: func(ctx context.Context, source media.Source, id string) ([]media.Track, error) {
+				if source != media.SourceBilibili {
+					return nil, media.ErrBadID
+				}
+				return bilibili.Parts(ctx, id)
+			},
 		})
 		if listenErr != nil {
 			if daemon {

@@ -107,6 +107,17 @@ func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.Search
 	return c.a.youtube.SearchWeb(ctx, query)
 }
 
+// BilibiliParts lists a Bilibili video's pages in page order, by its BV ID:
+// a search of the ID lists them too, and a track's menu plays them from the
+// page chosen on through the whole video. The pages keep their CIDs, so a
+// reordered upload plays the same recordings.
+func (c *Catalog) BilibiliParts(ctx context.Context, id string) ([]media.Track, error) {
+	if !c.a.settings.Get().MediaOn(media.SourceBilibili) {
+		return nil, errors.New("Bilibili is turned off")
+	}
+	return bilibili.Parts(ctx, id)
+}
+
 // Suggestions returns what to suggest for what the user typed: the
 // searches, songs, albums, artists and playlists of NetEase Cloud Music and
 // YouTube Music in turn, NetEase's first, or the recent searches while

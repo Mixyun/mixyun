@@ -21,7 +21,11 @@ type trackListOptions struct {
 	// onto another or presses Alt+Up or Alt+Down on it (movable).
 	move func(from, to int)
 	// menu adds items to a track's menu, as removing it from a playlist.
-	menu       func(m *ui.Menu, i int, t media.Track)
+	menu func(m *ui.Menu, i int, t media.Track)
+	// parts, if set, plays the Bilibili video the track at i is a page of
+	// from that page on, as the menu right after Play says; a click still
+	// plays the one.
+	parts      func(i int, t media.Track)
 	empty      string
 	activePlay *searchPlayTarget
 }
@@ -123,7 +127,11 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	}
 	s.pickRow(row, key, i, t, tracks, current)
 	menu := func(m *ui.Menu) {
-		s.trackMenu(m, t)
+		if o.parts != nil && t.RecordingSource() == media.SourceBilibili {
+			s.trackMenuWith(m, t, -1, locales.TracksPlayFromPart(bilibiliPartLabel(t)), func() { o.parts(i, t) })
+		} else {
+			s.trackMenu(m, t)
+		}
 		if o.menu != nil {
 			o.menu(m, i, t)
 		}
@@ -260,6 +268,17 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		// its place on the others. The focus a click leaves on it shows
 		// none, and it goes with the pointer.
 		// A finger has no pointer to show it: on a phone it always shows.
+		if o.parts != nil && t.RecordingSource() == media.SourceBilibili {
+			// A page of a Bilibili video plays on from here through the
+			// video, beside Play that still plays this page alone.
+			parts := s.iconButton(c, key+"-parts-"+count(i), "queue", locales.TracksPlayFromPart(bilibiliPartLabel(t)), false, 18)
+			if parts.Clicked() {
+				o.parts(i, t)
+			}
+			if !hovered && !parts.FocusVisible() && !onPhone {
+				parts.Opacity(0)
+			}
+		}
 		more := s.iconButton(c, key+"-more-"+count(i), "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
 		if s.phone.on {
 			more.Size(44, min(44, k.row)).Shrink(0)

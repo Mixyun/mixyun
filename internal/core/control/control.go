@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +33,9 @@ type Request struct {
 	Limit   int          `json:"limit,omitempty"`
 	Offset  int          `json:"offset,omitempty"`
 	Value   float64      `json:"value,omitempty"`
+	// Part is the 1-based page a Bilibili multi-part video starts playing
+	// from; 0 leaves the choice to the ID's CID, or the first page.
+	Part int `json:"part,omitempty"`
 }
 
 type Track struct {
@@ -123,7 +128,10 @@ type Service struct {
 	Settings func() settings.Settings
 	Search   func(media.Source) catalog.SearchFuncs
 	Lookup   func(context.Context, media.Source, string) (media.Track, error)
-	Lyrics   func(context.Context, media.Track) (LyricSource, error)
+	// Parts lists a Bilibili video's pages in page order. Nil leaves the
+	// multi-part commands unavailable, as in a player without Bilibili.
+	Parts  func(context.Context, media.Source, string) ([]media.Track, error)
+	Lyrics func(context.Context, media.Track) (LyricSource, error)
 	// Playlists lists the local library's playlists, without tracks, and
 	// Playlist returns one of them with its tracks. They are the only
 	// playlist source a terminal command may read: never a service's
@@ -133,6 +141,23 @@ type Service struct {
 }
 
 func (r Request) Validate() error {
+	switch r.Command {
+	case "bilibili-parts", "bilibili-queue", "bilibili-play":
+		if r.ID == "" || r.Query != "" || r.Source != "" || r.Limit != 0 {
+			return errors.New("expected one Bilibili video ID")
+		}
+		source, _, err := media.ParseID(r.ID)
+		if err != nil || source != media.SourceBilibili {
+			return media.ErrBadID
+		}
+		if r.Part < 0 {
+			return errors.New("part must be 1 or more")
+		}
+		if r.Command != "bilibili-play" && r.Part != 0 {
+			return errors.New("part is only for bilibili play")
+		}
+		return nil
+	}
 	if r.ID != "" && r.Command != "playlist" {
 		if _, _, err := media.ParseID(r.ID); err != nil {
 			return err
@@ -241,8 +266,52 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	if p == nil {
 		return out, errors.New("player is starting")
 	}
+	multiPart := r.Command == "bilibili-parts" || r.Command == "bilibili-queue" || r.Command == "bilibili-play"
+	if multiPart {
+		if svc.Settings != nil && !svc.Settings().MediaOn(media.SourceBilibili) {
+			return out, errors.New("source disabled")
+		}
+		if svc.Parts == nil {
+			return out, errors.New("bilibili parts unavailable")
+		}
+		_, native, _ := media.ParseID(r.ID)
+		// What played before the pages were asked for: a play asked while
+		// they are on their way, from the desktop or remote control, is
+		// newer, and this one must not replace it.
+		curUID := ""
+		if r.Command == "bilibili-play" {
+			if cur, ok := p.State().Current(); ok {
+				curUID = cur.UID
+			}
+		}
+		tracks, err := svc.Parts(ctx, media.SourceBilibili, native)
+		if err != nil {
+			return out, err
+		}
+		if r.Command == "bilibili-parts" {
+			for _, track := range tracks {
+				out.Tracks = append(out.Tracks, describe(track))
+			}
+			return out, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		if r.Command == "bilibili-queue" {
+			p.Enqueue(tracks)
+		} else {
+			start, err := partStart(tracks, native, r.Part)
+			if err != nil {
+				return out, err
+			}
+			// The pages may have taken a moment: play them only while
+			// the queue still holds the entry this play started from,
+			// and in page order though shuffle would mix them.
+			p.PlayTracksOrderedWhen(curUID, tracks, start)
+		}
+	}
 	var selected *media.Track
-	if r.Query != "" {
+	if !multiPart && r.Query != "" {
 		tracks, failed, err := svc.search(ctx, r)
 		out.Failed = failed
 		if err != nil {
@@ -264,7 +333,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			r.ID = selected.ID
 		}
 	}
-	if r.ID != "" {
+	if !multiPart && r.ID != "" {
 		source, id, err := media.ParseID(r.ID)
 		if err != nil {
 			return out, err
@@ -393,6 +462,38 @@ func statusOf(state player.State) *Status {
 		status.Track = &track
 	}
 	return status
+}
+
+// partStart is where a multi-part video starts: the page named by part,
+// else the one its CID names, else the first.
+func partStart(tracks []media.Track, native string, part int) (int, error) {
+	if part > 0 {
+		for i, t := range tracks {
+			if trackPage(t) == part {
+				return i, nil
+			}
+		}
+		return 0, fmt.Errorf("part %d not found", part)
+	}
+	if _, cid, ok := strings.Cut(native, "."); ok && cid != "" {
+		want := media.ID(media.SourceBilibili, native)
+		for i, t := range tracks {
+			if t.ID == want {
+				return i, nil
+			}
+		}
+		return 0, errors.New("part not found")
+	}
+	return 0, nil
+}
+
+func trackPage(t media.Track) int {
+	u, err := url.Parse(t.URL)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(u.Query().Get("p"))
+	return n
 }
 
 func queueEntry(state player.State, index int, uid string) (string, error) {
