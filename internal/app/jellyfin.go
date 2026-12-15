@@ -45,6 +45,10 @@ type JellyfinLibrary struct {
 // server, so a fresh connection is required.
 var ErrJellyfinServerChanged = errors.New("Jellyfin server changed; reconnect to it")
 
+// ErrJellyfinSessionChanged is returned when the connection changes while a
+// Jellyfin request is in flight, so its answer belongs to an old session.
+var ErrJellyfinSessionChanged = errors.New("Jellyfin connection changed; try again")
+
 // openJellyfin connects the client with the login kept, if any.
 func (a *App) openJellyfin() {
 	if a.jellyfin == nil {
@@ -66,9 +70,17 @@ func (a *App) openJellyfin() {
 }
 
 func (a *App) jellyfinCredential() jellyfinCredential {
+	cred, _ := a.jellyfinCredentialWithGeneration()
+	return cred
+}
+
+// jellyfinCredentialWithGeneration reads the connection and the generation
+// of its session together: a request in flight may commit only if the
+// generation is still the same, so logout or a reconnect wins over it.
+func (a *App) jellyfinCredentialWithGeneration() (jellyfinCredential, uint64) {
 	a.jellyfinMu.Lock()
 	defer a.jellyfinMu.Unlock()
-	return a.jellyfinState
+	return a.jellyfinState, a.jellyfinGeneration
 }
 
 // jellyfinAccount is the state of the Jellyfin connection.
@@ -103,6 +115,7 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 	if err := check.SetLogin(server, token); err != nil {
 		return JellyfinAccount{}, err
 	}
+	old, generation := a.jellyfinCredentialWithGeneration()
 	if err := check.Ping(ctx); err != nil {
 		return JellyfinAccount{}, fmt.Errorf("Mixyun couldn't connect to Jellyfin, so nothing was kept: %w", err)
 	}
@@ -111,7 +124,6 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 		return JellyfinAccount{}, err
 	}
 	normalized, _ := check.Login()
-	old := a.jellyfinCredential()
 	libraryID, libraryName := "", ""
 	if old.Server == normalized && old.ServerID == info.ID {
 		libraryID, libraryName = old.LibraryID, old.LibraryName
@@ -120,17 +132,25 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 		Server: normalized, Token: token, ServerID: info.ID,
 		LibraryID: libraryID, LibraryName: libraryName,
 	}
-	if err := a.jellyfinStore.Save(cred); err != nil {
-		return JellyfinAccount{}, err
+	a.jellyfinMu.Lock()
+	if a.jellyfinGeneration != generation {
+		a.jellyfinMu.Unlock()
+		return JellyfinAccount{}, ErrJellyfinSessionChanged
 	}
 	if a.jellyfin == nil {
 		a.jellyfin = jellyfin.New()
 	}
 	if err := a.jellyfin.SetLogin(normalized, token); err != nil {
+		a.jellyfinMu.Unlock()
 		return JellyfinAccount{}, err
 	}
-	a.jellyfinMu.Lock()
+	if err := a.jellyfinStore.Save(cred); err != nil {
+		_ = a.jellyfin.SetLogin(old.Server, old.Token)
+		a.jellyfinMu.Unlock()
+		return JellyfinAccount{}, err
+	}
 	a.jellyfinState = cred
+	a.jellyfinGeneration++
 	a.jellyfinMu.Unlock()
 	notify()
 	return a.jellyfinAccount(), nil
@@ -139,12 +159,13 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 // JellyfinLogout forgets the Jellyfin connection.
 func (s *Accounts) JellyfinLogout(ctx context.Context) error {
 	a := s.a
+	a.jellyfinMu.Lock()
 	if a.jellyfin != nil {
 		_ = a.jellyfin.SetLogin("", "")
 	}
 	err := a.jellyfinStore.Clear()
-	a.jellyfinMu.Lock()
 	a.jellyfinState = jellyfinCredential{}
+	a.jellyfinGeneration++
 	a.jellyfinMu.Unlock()
 	notify()
 	return err
@@ -185,7 +206,7 @@ func (s *Accounts) JellyfinSelectLibrary(ctx context.Context, id string) error {
 	if id == "" {
 		return errors.New("choose a Jellyfin music library")
 	}
-	cred := a.jellyfinCredential()
+	cred, generation := a.jellyfinCredentialWithGeneration()
 	if a.jellyfin == nil || cred.Server == "" || cred.Token == "" {
 		return jellyfin.ErrSignedOut
 	}
@@ -208,11 +229,17 @@ func (s *Accounts) JellyfinSelectLibrary(ctx context.Context, id string) error {
 		if cred.ServerID == "" {
 			cred.ServerID = info.ID
 		}
+		a.jellyfinMu.Lock()
+		if a.jellyfinGeneration != generation {
+			a.jellyfinMu.Unlock()
+			return ErrJellyfinSessionChanged
+		}
 		if err := a.jellyfinStore.Save(cred); err != nil {
+			a.jellyfinMu.Unlock()
 			return err
 		}
-		a.jellyfinMu.Lock()
 		a.jellyfinState = cred
+		a.jellyfinGeneration++
 		a.jellyfinMu.Unlock()
 		notify()
 		return nil

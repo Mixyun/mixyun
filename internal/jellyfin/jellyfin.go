@@ -101,8 +101,9 @@ func (c *Client) Login() (server string, signedIn bool) {
 }
 
 // httpClient copies the client's HTTP client, if any, with redirects
-// checked: the token may follow a redirect only within the server's origin.
-func (c *Client) httpClient() *http.Client {
+// checked: the token may follow a redirect only within the origin captured
+// when the request started, never an origin a later login changed to.
+func (c *Client) httpClient(origin string) *http.Client {
 	var hc http.Client
 	if c.HTTP != nil {
 		hc = *c.HTTP
@@ -110,9 +111,6 @@ func (c *Client) httpClient() *http.Client {
 		hc.Timeout = 20 * time.Second
 	}
 	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		c.mu.Lock()
-		origin := c.origin
-		c.mu.Unlock()
 		if len(via) >= 4 {
 			return errors.New("jellyfin: stopped after 3 redirects")
 		}
@@ -147,7 +145,7 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		req.Header.Set("X-Emby-Token", token)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.httpClient(origin).Do(req)
 	if err != nil {
 		if origin == "" {
 			return err

@@ -122,7 +122,7 @@ func (c *Client) Open(ctx context.Context, item Item) (*Stream, error) {
 	if base == nil {
 		return nil, ErrSignedOut
 	}
-	hc := c.httpClient()
+	hc := c.httpClient(origin)
 	s := &Stream{}
 	readBlock := func(parent context.Context, offset, length int64) ([]byte, int64, error) {
 		u := *base

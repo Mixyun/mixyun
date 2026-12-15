@@ -311,3 +311,62 @@ func TestJellyfinMalformedSavedCredentialIsSignedOut(t *testing.T) {
 		t.Fatalf("malformed stored credential libraries = %v", err)
 	}
 }
+
+// TestJellyfinPendingSelectionDoesNotUndoLogout: a selection waiting on the
+// server must not write its old connection back after logout, nor bring the
+// account back on the next start.
+func TestJellyfinPendingSelectionDoesNotUndoLogout(t *testing.T) {
+	keeper := newKeeper()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Emby-Token") != "tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/System/Info":
+			fmt.Fprint(w, `{"ServerName":"Home"}`)
+		case "/System/Info/Public":
+			fmt.Fprint(w, `{"ServerName":"Home","Version":"10.9","Id":"srv-race"}`)
+		case "/Library/MediaFolders":
+			close(started)
+			<-release
+			fmt.Fprint(w, `{"Items":[{"Id":"lib-a","Name":"Music","CollectionType":"music"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	app, accounts := jellyfinApp(t, keeper)
+	ctx := t.Context()
+	if _, err := accounts.JellyfinConnect(ctx, server.URL, "tok"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- accounts.JellyfinSelectLibrary(ctx, "lib-a") }()
+	<-started
+	if err := accounts.JellyfinLogout(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; !errors.Is(err, ErrJellyfinSessionChanged) {
+		t.Fatalf("pending selection error = %v", err)
+	}
+	if got := app.jellyfinAccount(); got.SignedIn {
+		t.Fatalf("pending selection undid logout: %+v", got)
+	}
+	if _, err := app.jellyfinStore.Load(); err == nil {
+		t.Fatal("pending selection restored saved credential")
+	}
+
+	restarted, restartedAccounts := jellyfinApp(t, keeper)
+	restarted.openJellyfin()
+	if got := restarted.jellyfinAccount(); got.SignedIn {
+		t.Fatalf("restart restored logged-out account: %+v", got)
+	}
+	if _, err := restartedAccounts.JellyfinLibraries(ctx); !errors.Is(err, jellyfin.ErrSignedOut) {
+		t.Fatalf("logged-out libraries = %v", err)
+	}
+}

@@ -339,3 +339,93 @@ func TestServerInfoKeepsFirstServerID(t *testing.T) {
 		t.Fatalf("changed server's item error = %v", err)
 	}
 }
+
+// TestRedirectKeepsOriginalOriginAfterReconnect: a request started with the
+// first login must not follow a redirect to the origin a later login chose,
+// which would pass the first server's token to the second.
+func TestRedirectKeepsOriginalOriginAfterReconnect(t *testing.T) {
+	var hits atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		hits.Add(1)
+		w.Write([]byte(`{"ServerName":"Elsewhere","Id":"srv-b"}`))
+	}))
+	t.Cleanup(other.Close)
+
+	arrived := make(chan struct{})
+	loginChanged := make(chan struct{})
+	main := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		close(arrived)
+		<-loginChanged
+		http.Redirect(w, q, other.URL+"/System/Info/Public", http.StatusFound)
+	}))
+	t.Cleanup(main.Close)
+
+	c := login(t, main, "tok-a")
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.ServerInfo(context.Background())
+		done <- err
+	}()
+	<-arrived
+	if err := c.SetLogin(other.URL, "tok-b"); err != nil {
+		t.Fatal(err)
+	}
+	close(loginChanged)
+	if err := <-done; err == nil {
+		t.Fatal("redirect to the new origin was followed")
+	}
+	if n := hits.Load(); n != 0 {
+		t.Fatalf("the other origin was asked %d times", n)
+	}
+}
+
+// TestOpenRedirectKeepsOriginalOriginAfterReconnect is the stream request's
+// half of the same rule.
+func TestOpenRedirectKeepsOriginalOriginAfterReconnect(t *testing.T) {
+	var hits atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		hits.Add(1)
+		http.NotFound(w, q)
+	}))
+	t.Cleanup(other.Close)
+
+	arrived := make(chan struct{})
+	loginChanged := make(chan struct{})
+	main := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		switch q.URL.Path {
+		case "/System/Info/Public":
+			w.Write([]byte(`{"ServerName":"Home","Id":"srv-a"}`))
+		case "/Audio/song1/stream":
+			close(arrived)
+			<-loginChanged
+			http.Redirect(w, q, other.URL+"/Audio/song1/stream", http.StatusFound)
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(main.Close)
+
+	c := login(t, main, "tok-a")
+	if _, err := c.ServerInfo(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		s, err := c.Open(context.Background(), Item{ID: "song1", ServerID: "srv-a"})
+		if s != nil {
+			s.Close()
+		}
+		done <- err
+	}()
+	<-arrived
+	if err := c.SetLogin(other.URL, "tok-b"); err != nil {
+		t.Fatal(err)
+	}
+	close(loginChanged)
+	if err := <-done; err == nil {
+		t.Fatal("redirect to the new origin was followed")
+	}
+	if n := hits.Load(); n != 0 {
+		t.Fatalf("the other origin was asked %d times", n)
+	}
+}

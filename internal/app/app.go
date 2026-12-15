@@ -186,16 +186,17 @@ type App struct {
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
 	// jellyfin is the user's Jellyfin server, read-only for now.
-	jellyfin      *jellyfin.Client
-	jellyfinStore jsonSecret[jellyfinCredential]
-	jellyfinMu    sync.Mutex
-	jellyfinState jellyfinCredential
-	nasStore      jsonSecret[nasCredential]
-	nasTransport  http.RoundTripper
-	nasMu         sync.Mutex
-	nasScanMu     sync.Mutex
-	nasSession    context.Context
-	nasStop       context.CancelFunc
+	jellyfin           *jellyfin.Client
+	jellyfinStore      jsonSecret[jellyfinCredential]
+	jellyfinMu         sync.Mutex
+	jellyfinState      jellyfinCredential
+	jellyfinGeneration uint64
+	nasStore           jsonSecret[nasCredential]
+	nasTransport       http.RoundTripper
+	nasMu              sync.Mutex
+	nasScanMu          sync.Mutex
+	nasSession         context.Context
+	nasStop            context.CancelFunc
 
 	auth         *spotify.Auth
 	spotify      *spotify.Client
