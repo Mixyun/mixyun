@@ -410,11 +410,12 @@ export default (api) => {
 }
 
 func TestPluginSourceCanceledCallsAreReleased(t *testing.T) {
-	started, canceled := make(chan struct{}), make(chan struct{})
+	// One event per request: the same handler runs for every iteration.
+	started, canceled := make(chan struct{}, 3), make(chan struct{}, 3)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		close(started)
+		started <- struct{}{}
 		<-r.Context().Done()
-		close(canceled)
+		canceled <- struct{}{}
 	}))
 	defer srv.Close()
 	js := `
