@@ -66,7 +66,7 @@ func TestCleanClampsAndRepairs(t *testing.T) {
 	if s.Crossfade != 12 || s.Volume != 0 || len(s.Equalizer.Gains) != len(Bands) {
 		t.Errorf("ranges not clamped: %+v", s)
 	}
-	if s.JSRuntime != "" || len(s.EnabledPlugins) != 1 || s.RegistryURL != DefaultRegistryURL {
+	if s.JSRuntime != "" || len(s.EnabledPlugins) != 1 || s.RegistryURL != "http://insecure.example" {
 		t.Errorf("tools and add-ons not repaired: %+v", s)
 	}
 	if s.YouTubeChannel != "" {
@@ -188,7 +188,8 @@ func TestCleanCopies(t *testing.T) {
 }
 
 // TestRegistryURL moves settings off the web interface's registry, which
-// earlier versions kept as theirs.
+// earlier versions kept as theirs, migrates the old default only when the
+// default changes, and keeps a custom address and the off switch.
 func TestRegistryURL(t *testing.T) {
 	if got := (Settings{Addons: Addons{RegistryURL: WebRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
 		t.Errorf("the web interface's registry became %q", got)
@@ -196,6 +197,16 @@ func TestRegistryURL(t *testing.T) {
 	const own = "https://example.com/my-registry.json"
 	if got := (Settings{Addons: Addons{RegistryURL: own}}).Clean().RegistryURL; got != own {
 		t.Errorf("a registry of the user's became %q", got)
+	}
+	const next = "https://self.example/registry.json"
+	if got := (Addons{RegistryURL: LegacyRegistryURL}).clean(Addons{RegistryURL: next}).RegistryURL; got != next {
+		t.Errorf("the old default did not follow a new default: %q", got)
+	}
+	if got := (Addons{RegistryURL: own}).clean(Addons{RegistryURL: next}).RegistryURL; got != own {
+		t.Errorf("the old default migration replaced a custom source: %q", got)
+	}
+	if !(Settings{Addons: Addons{RegistryURL: own, RegistryOff: true}}).Clean().RegistryOff {
+		t.Error("the remote marketplace off switch was lost")
 	}
 }
 

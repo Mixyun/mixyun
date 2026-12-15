@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -29,6 +30,79 @@ var registryCache struct {
 	content addons.Registry
 }
 
+// ErrMarketplaceOff is returned when the remote marketplace is turned off:
+// no registry is fetched and installed add-ons stay in use.
+var ErrMarketplaceOff = errors.New("marketplace: the remote marketplace is turned off")
+
+// ErrRegistryChanged is returned when an installation was chosen on a
+// registry that is no longer the current source.
+var ErrRegistryChanged = errors.New("marketplace: the registry changed; refresh and try again")
+
+func clearRegistryCache() {
+	registryCache.Lock()
+	registryCache.url, registryCache.at, registryCache.content = "", time.Time{}, addons.Registry{}
+	registryCache.Unlock()
+}
+
+// MarketplaceStatus is the current remote marketplace source.
+type MarketplaceStatus struct {
+	URL        string `json:"url"`
+	DefaultURL string `json:"defaultUrl"`
+	Off        bool   `json:"off"`
+	Custom     bool   `json:"custom"`
+}
+
+// Marketplace returns the current marketplace source without fetching it.
+func (s *Addons) Marketplace() MarketplaceStatus {
+	st := s.a.settings.Get().Clean()
+	return MarketplaceStatus{
+		URL: st.RegistryURL, DefaultURL: settings.DefaultRegistryURL, Off: st.RegistryOff,
+		Custom: st.RegistryURL != settings.DefaultRegistryURL && st.RegistryURL != settings.LegacyRegistryURL,
+	}
+}
+
+// VerifyRegistry checks an HTTPS registry address without saving it or
+// changing the marketplace source. Its result is the registry parsed and
+// filtered by the existing registry format.
+func (s *Addons) VerifyRegistry(ctx context.Context, rawURL string) (addons.Registry, error) {
+	url := strings.TrimSpace(rawURL)
+	if url == "" {
+		return addons.Registry{}, errors.New("enter the HTTPS address of a registry")
+	}
+	return s.a.addons.FetchRegistry(ctx, url)
+}
+
+// UseRegistry verifies an HTTPS registry and makes it the marketplace
+// source. Installed add-ons, their storage and the user's settings besides
+// the registry address are left alone.
+func (s *Addons) UseRegistry(ctx context.Context, rawURL string) (addons.Registry, error) {
+	url := strings.TrimSpace(rawURL)
+	r, err := s.VerifyRegistry(ctx, url)
+	if err != nil {
+		return addons.Registry{}, err
+	}
+	if _, err := (&Preferences{s.a}).Update(func(st *settings.Settings) {
+		st.RegistryURL = url
+		st.RegistryOff = false
+	}); err != nil {
+		return addons.Registry{}, err
+	}
+	clearRegistryCache()
+	return r, nil
+}
+
+// SetRegistryEnabled turns the remote marketplace on or off without
+// removing installed add-ons or their stored values.
+func (s *Addons) SetRegistryEnabled(on bool) error {
+	if _, err := (&Preferences{s.a}).Update(func(st *settings.Settings) {
+		st.RegistryOff = !on
+	}); err != nil {
+		return err
+	}
+	clearRegistryCache()
+	return nil
+}
+
 // Addons lists, installs and removes themes and plugins, and keeps what
 // plugins store.
 type Addons struct{ a *App }
@@ -48,7 +122,11 @@ func (s *Addons) Reload() addons.Inventory {
 
 // Registry returns the community registry of themes and plugins.
 func (s *Addons) Registry(ctx context.Context, refresh bool) (addons.Registry, error) {
-	url := s.a.settings.Get().Clean().RegistryURL
+	st := s.a.settings.Get().Clean()
+	if st.RegistryOff {
+		return addons.Registry{}, ErrMarketplaceOff
+	}
+	url := st.RegistryURL
 	registryCache.Lock()
 	defer registryCache.Unlock()
 	if !refresh && registryCache.url == url && time.Since(registryCache.at) < registryTTL {
@@ -62,11 +140,39 @@ func (s *Addons) Registry(ctx context.Context, refresh bool) (addons.Registry, e
 	return r, nil
 }
 
-// Install installs, or updates, an add-on of the community registry.
+// Install installs, or updates, an add-on of the current community registry.
 func (s *Addons) Install(ctx context.Context, kind addons.Kind, id string) (addons.Inventory, error) {
+	st := s.a.settings.Get().Clean()
+	if st.RegistryOff {
+		return addons.Inventory{}, ErrMarketplaceOff
+	}
+	return s.InstallFrom(ctx, st.RegistryURL, kind, id)
+}
+
+// InstallFrom installs or updates an add-on from the registry source that
+// the card was shown from. A registry switch before the install is refused
+// instead of downloading the add-on from the new source.
+func (s *Addons) InstallFrom(ctx context.Context, sourceURL string, kind addons.Kind, id string) (addons.Inventory, error) {
+	st := s.a.settings.Get().Clean()
+	if st.RegistryOff {
+		return addons.Inventory{}, ErrMarketplaceOff
+	}
+	sourceURL = strings.TrimSpace(sourceURL)
+	if sourceURL == "" {
+		sourceURL = st.RegistryURL
+	}
+	if sourceURL != st.RegistryURL {
+		return addons.Inventory{}, ErrRegistryChanged
+	}
 	r, err := s.Registry(ctx, false)
 	if err != nil {
 		return addons.Inventory{}, err
+	}
+	if r.SourceURL == "" {
+		r.SourceURL = sourceURL
+	}
+	if r.SourceURL != sourceURL {
+		return addons.Inventory{}, ErrRegistryChanged
 	}
 	if err := s.a.addons.Install(ctx, r, kind, id); err != nil {
 		return addons.Inventory{}, err

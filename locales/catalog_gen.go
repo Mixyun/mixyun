@@ -13730,6 +13730,150 @@ func (msgs Messages) LyricsUnisonFirstTip() string {
 	return Catalog.Format(msgs.locale, "lyricsUnisonFirstTip", nil)
 }
 
+// MarketplaceSource says "Marketplace source"
+// in the language the app shows.
+func MarketplaceSource() string { return In(i18n.Locale()).MarketplaceSource() }
+
+// MarketplaceSource says "Marketplace source"
+// in the language of msgs.
+func (msgs Messages) MarketplaceSource() string {
+	return Catalog.Format(msgs.locale, "marketplaceSource", nil)
+}
+
+// MarketplaceSourceGroup says "Community marketplace"
+// in the language the app shows.
+func MarketplaceSourceGroup() string { return In(i18n.Locale()).MarketplaceSourceGroup() }
+
+// MarketplaceSourceGroup says "Community marketplace"
+// in the language of msgs.
+func (msgs Messages) MarketplaceSourceGroup() string {
+	return Catalog.Format(msgs.locale, "marketplaceSourceGroup", nil)
+}
+
+// MarketplaceRemote says "Remote marketplace"
+// in the language the app shows.
+func MarketplaceRemote() string { return In(i18n.Locale()).MarketplaceRemote() }
+
+// MarketplaceRemote says "Remote marketplace"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRemote() string {
+	return Catalog.Format(msgs.locale, "marketplaceRemote", nil)
+}
+
+// MarketplaceRemoteAbout says "Read themes and plugins from the HTTPS registry. Turning it off keeps installed add-ons and their data."
+// in the language the app shows.
+func MarketplaceRemoteAbout() string { return In(i18n.Locale()).MarketplaceRemoteAbout() }
+
+// MarketplaceRemoteAbout says "Read themes and plugins from the HTTPS registry. Turning it off keeps installed add-ons and their data."
+// in the language of msgs.
+func (msgs Messages) MarketplaceRemoteAbout() string {
+	return Catalog.Format(msgs.locale, "marketplaceRemoteAbout", nil)
+}
+
+// MarketplaceRegistryURL says "Registry address"
+// in the language the app shows.
+func MarketplaceRegistryURL() string { return In(i18n.Locale()).MarketplaceRegistryURL() }
+
+// MarketplaceRegistryURL says "Registry address"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryURL() string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryURL", nil)
+}
+
+// MarketplaceRegistryVerify says "verify"
+// in the language the app shows.
+func MarketplaceRegistryVerify() string { return In(i18n.Locale()).MarketplaceRegistryVerify() }
+
+// MarketplaceRegistryVerify says "verify"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryVerify() string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryVerify", nil)
+}
+
+// MarketplaceRegistryUse says "use this registry"
+// in the language the app shows.
+func MarketplaceRegistryUse() string { return In(i18n.Locale()).MarketplaceRegistryUse() }
+
+// MarketplaceRegistryUse says "use this registry"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryUse() string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryUse", nil)
+}
+
+// MarketplaceRegistryVerified says "Registry verified: {themes} themes, {plugins} plugins."
+// in the language the app shows.
+func MarketplaceRegistryVerified(themes string, plugins string) string {
+	return In(i18n.Locale()).MarketplaceRegistryVerified(themes, plugins)
+}
+
+// MarketplaceRegistryVerified says "Registry verified: {themes} themes, {plugins} plugins."
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryVerified(themes string, plugins string) string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryVerified", map[string]any{"themes": themes, "plugins": plugins})
+}
+
+// MarketplaceRegistrySwitched says "Switched to this registry."
+// in the language the app shows.
+func MarketplaceRegistrySwitched() string { return In(i18n.Locale()).MarketplaceRegistrySwitched() }
+
+// MarketplaceRegistrySwitched says "Switched to this registry."
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistrySwitched() string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistrySwitched", nil)
+}
+
+// MarketplaceRegistryCurrent says "Current: {url}"
+// in the language the app shows.
+func MarketplaceRegistryCurrent(url string) string {
+	return In(i18n.Locale()).MarketplaceRegistryCurrent(url)
+}
+
+// MarketplaceRegistryCurrent says "Current: {url}"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryCurrent(url string) string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryCurrent", map[string]any{"url": url})
+}
+
+// MarketplaceRegistryOff says "Off"
+// in the language the app shows.
+func MarketplaceRegistryOff() string { return In(i18n.Locale()).MarketplaceRegistryOff() }
+
+// MarketplaceRegistryOff says "Off"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRegistryOff() string {
+	return Catalog.Format(msgs.locale, "marketplaceRegistryOff", nil)
+}
+
+// MarketplaceLegacyRegistry says "This is the legacy upstream default. Set a self-hosted HTTPS registry when ready; custom addresses are kept."
+// in the language the app shows.
+func MarketplaceLegacyRegistry() string { return In(i18n.Locale()).MarketplaceLegacyRegistry() }
+
+// MarketplaceLegacyRegistry says "This is the legacy upstream default. Set a self-hosted HTTPS registry when ready; custom addresses are kept."
+// in the language of msgs.
+func (msgs Messages) MarketplaceLegacyRegistry() string {
+	return Catalog.Format(msgs.locale, "marketplaceLegacyRegistry", nil)
+}
+
+// MarketplaceOff says "The remote marketplace is turned off. Installed themes and plugins still work."
+// in the language the app shows.
+func MarketplaceOff() string { return In(i18n.Locale()).MarketplaceOff() }
+
+// MarketplaceOff says "The remote marketplace is turned off. Installed themes and plugins still work."
+// in the language of msgs.
+func (msgs Messages) MarketplaceOff() string {
+	return Catalog.Format(msgs.locale, "marketplaceOff", nil)
+}
+
+// MarketplaceManageSource says "Manage marketplace source"
+// in the language the app shows.
+func MarketplaceManageSource() string { return In(i18n.Locale()).MarketplaceManageSource() }
+
+// MarketplaceManageSource says "Manage marketplace source"
+// in the language of msgs.
+func (msgs Messages) MarketplaceManageSource() string {
+	return Catalog.Format(msgs.locale, "marketplaceManageSource", nil)
+}
+
 // MarketplaceAsksForList says "asks for {permissions}"
 // in the language the app shows.
 func MarketplaceAsksForList(permissions string) string {

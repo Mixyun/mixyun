@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -36,6 +37,8 @@ type Manager struct {
 	Builtin fs.FS
 	// HTTP fetches the community registry and the add-ons it lists.
 	HTTP *http.Client
+
+	mu sync.Mutex
 }
 
 // NewManager returns a manager of the add-ons in dir and builtin.
@@ -148,7 +151,21 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	if m.isBuiltin(folder(kind), id) {
 		return ErrBuiltin
 	}
-	return os.RemoveAll(filepath.Join(m.Dir, folder(kind), id))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := folder(kind) + "/" + id
+	sources, err := m.readSources()
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(filepath.Join(m.Dir, folder(kind), id)); err != nil {
+		return err
+	}
+	if _, ok := sources[key]; ok {
+		delete(sources, key)
+		return m.writeSources(sources)
+	}
+	return nil
 }
 
 // Files returns the files of an add-on, in its folder: that of the add-on

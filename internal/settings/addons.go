@@ -5,8 +5,14 @@ import (
 	"strings"
 )
 
-// DefaultRegistryURL is the community registry in MixMusic's repository.
-const DefaultRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry-2.json"
+// LegacyRegistryURL is the upstream community registry that older Mixyun
+// versions used as their default. It is kept only to recognize and migrate
+// that old default; a self-hosted default is chosen separately.
+const LegacyRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry-2.json"
+
+// DefaultRegistryURL is the registry a new install uses. Until the
+// self-hosted marketplace address is chosen it remains the legacy registry.
+const DefaultRegistryURL = LegacyRegistryURL
 
 // WebRegistryURL is the registry of the add-ons of the web interface,
 // which the versions of MixMusic before its own interface read, and kept
@@ -18,8 +24,12 @@ type Addons struct {
 	// EnabledPlugins are the IDs of the plugins that run.
 	EnabledPlugins []string `json:"enabledPlugins"`
 	// RegistryURL is the address of the community registry of themes and
-	// plugins.
+	// plugins. An HTTPS URL chosen by the user is preserved as written, not
+	// replaced by another registry when it cannot be read.
 	RegistryURL string `json:"registryUrl"`
+	// RegistryOff turns the remote marketplace off without removing installed
+	// add-ons, their storage or the saved registry address.
+	RegistryOff bool `json:"registryOff"`
 }
 
 // defaultAddons are the add-ons of a new install: no plugin runs.
@@ -40,8 +50,18 @@ func (a Addons) clean(d Addons) Addons {
 		}
 	}
 	a.EnabledPlugins = plugins
-	if !strings.HasPrefix(a.RegistryURL, "https://") || a.RegistryURL == WebRegistryURL {
+	a.RegistryURL = strings.TrimSpace(a.RegistryURL)
+	switch a.RegistryURL {
+	case "":
 		a.RegistryURL = d.RegistryURL
+	case WebRegistryURL:
+		a.RegistryURL = d.RegistryURL
+	case LegacyRegistryURL:
+		// The old default follows a new default, while any address the
+		// user chose stays theirs even when it is not reachable or valid.
+		if d.RegistryURL != LegacyRegistryURL {
+			a.RegistryURL = d.RegistryURL
+		}
 	}
 	return a
 }

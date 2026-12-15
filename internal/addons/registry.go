@@ -54,6 +54,9 @@ type Registry struct {
 	BaseURL string  `json:"baseUrl"`
 	Themes  []Entry `json:"themes"`
 	Plugins []Entry `json:"plugins"`
+	// SourceURL is the registry address it was read from, which names the
+	// source that installed add-ons keep. It is not part of the JSON format.
+	SourceURL string `json:"-"`
 }
 
 // Validate checks the entries of a registry.
@@ -128,6 +131,7 @@ func (m *Manager) FetchRegistry(ctx context.Context, url string) (Registry, erro
 	if !strings.HasSuffix(r.BaseURL, "/") {
 		r.BaseURL += "/"
 	}
+	r.SourceURL = url
 	// Leave out invalid entries rather than the whole registry.
 	keep := func(kind Kind, in []Entry) []Entry {
 		out := []Entry{}
@@ -142,9 +146,20 @@ func (m *Manager) FetchRegistry(ctx context.Context, url string) (Registry, erro
 	return r, nil
 }
 
+// ErrAlreadyInstalled is returned when an add-on with the same ID is
+// already in the user's folder and wasn't installed from a registry.
+var ErrAlreadyInstalled = errors.New("addons: an add-on with this ID is already installed; remove it first")
+
+// ErrOtherSource is returned when an add-on with the same ID is installed
+// from another registry: installing from a new source never silently
+// replaces it.
+var ErrOtherSource = errors.New("addons: this add-on is installed from another registry; remove it first")
+
 // Install downloads an add-on of the registry into the user's add-ons,
-// replacing the version installed. The add-on's manifest must be valid and
-// of the id the registry lists, or nothing changes.
+// replacing the version installed from the same registry. The add-on's
+// manifest must be valid and of the id the registry lists, or nothing
+// changes. An add-on installed from another source, or placed in the folder
+// by hand, is never silently overwritten.
 func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string) error {
 	if !settings.ValidID(id) {
 		return errors.New("addons: bad add-on id")
@@ -158,6 +173,29 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 	}
 	if m.isBuiltin(folder(kind), id) {
 		return ErrBuiltin
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sourceKey := r.SourceURL
+	if sourceKey == "" {
+		sourceKey = r.BaseURL
+	}
+	key := folder(kind) + "/" + id
+	final := filepath.Join(m.Dir, folder(kind), id)
+	sources, err := m.readSources()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(final); err == nil {
+		installed := sources[key]
+		if installed == "" {
+			return ErrAlreadyInstalled
+		}
+		if installed != sourceKey {
+			return ErrOtherSource
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	parent, err := m.FolderOf(kind)
 	if err != nil {
@@ -186,7 +224,6 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 			return err
 		}
 	}
-	final := filepath.Join(parent, id)
 	old := final + ".old"
 	os.RemoveAll(old)
 	if err := os.Rename(final, old); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -196,7 +233,40 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 		os.Rename(old, final) // put the installed version back
 		return err
 	}
-	return os.RemoveAll(old)
+	if err := os.RemoveAll(old); err != nil {
+		return err
+	}
+	sources[key] = sourceKey
+	return m.writeSources(sources)
+}
+
+func (m *Manager) readSources() (map[string]string, error) {
+	sources := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(m.Dir, ".registry-sources.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return sources, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &sources); err != nil {
+		return nil, fmt.Errorf("addons: reading registry sources: %w", err)
+	}
+	if sources == nil {
+		sources = map[string]string{}
+	}
+	return sources, nil
+}
+
+func (m *Manager) writeSources(sources map[string]string) error {
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(sources, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(m.Dir, ".registry-sources.json"), append(data, '\n'), 0o644)
 }
 
 // checkManifest checks a downloaded manifest is valid and of id.
