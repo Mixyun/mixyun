@@ -220,3 +220,103 @@ func TestNextWhenQuickMovesCommitOneSkip(t *testing.T) {
 		}
 	})
 }
+
+// TestNextWhenSecondPressCarriesPendingSkip keeps the first manual Next's
+// uncommitted user skip when a second Next takes over its pending label
+// check: reaching an allowed next source commits the skip once, with the
+// coverage heard before the pending check.
+func TestNextWhenSecondPressCarriesPendingSkip(t *testing.T) {
+	gate := make(chan struct{})
+	a := neTrack("a")
+	b := tracks("b")[0]
+	c := neTrack("c")
+	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, nil)
+	now := time.Unix(100, 0)
+	h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
+	l.with(func(l *labeled) { l.gate = gate })
+	h.p.SetLearning(true)
+	h.p.Play()
+	h.wait("a playing", func(p *Player) bool {
+		cur, ok := p.s.Current()
+		return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+	})
+	tick := learningTicks(h, &now)
+	tick(1)
+	tick(2)
+	tick(3)
+	if !h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("first Next did not start checking the allowed B")
+	}
+	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
+	if !h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("second Next did not reach the allowed C")
+	}
+	h.wait("c playing", func(p *Player) bool {
+		cur, ok := p.s.Current()
+		return ok && cur.Track.ID == "ne:c" && p.s.Index == 2
+	})
+	h.on(func(p *Player) {
+		if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
+			t.Errorf("pending skip carried wrong: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
+			return
+		}
+		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != "ne:a" || p.listening.events[0].Covered < 2*time.Second {
+			t.Errorf("unexpected event %+v", p.listening.events[0])
+		}
+	})
+	close(gate)
+	h.on(func(p *Player) {
+		if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
+			t.Errorf("old label callback committed again: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
+		}
+	})
+}
+
+// TestNextWhenSecondPressRefusedKeepsPendingSkip refuses a second Next onto
+// a disabled Bilibili page while the first label check is still pending:
+// nothing is committed; the late first callback then plays the allowed
+// checked entry and commits the pending skip once.
+func TestNextWhenSecondPressRefusedKeepsPendingSkip(t *testing.T) {
+	gate := make(chan struct{})
+	a := neTrack("a")
+	b := tracks("b")[0]
+	c := biliTarget("BV1Yiz3YxEJM.303")
+	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, nil)
+	now := time.Unix(100, 0)
+	h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
+	l.with(func(l *labeled) { l.gate = gate })
+	h.p.SetLearning(true)
+	h.p.Play()
+	h.wait("a playing", func(p *Player) bool {
+		cur, ok := p.s.Current()
+		return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+	})
+	tick := learningTicks(h, &now)
+	tick(1)
+	tick(2)
+	tick(3)
+	if !h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("first Next did not start checking the allowed B")
+	}
+	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
+	if h.p.NextWhen(onlyBilibiliAllowed) {
+		t.Fatal("second Next loaded the disabled Bilibili entry")
+	}
+	h.on(func(p *Player) {
+		if len(p.listening.events) != 0 || p.s.LearnedPlays != 0 || p.listening.play == nil {
+			t.Errorf("refused second Next changed listening: events %d learned %d play nil %v",
+				len(p.listening.events), p.s.LearnedPlays, p.listening.play == nil)
+		}
+	})
+	close(gate)
+	h.wait("b playing", playing("b"))
+	h.on(func(p *Player) {
+		if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
+			t.Errorf("late callback committed wrong: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
+			return
+		}
+		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != "ne:a" {
+			t.Errorf("unexpected event %+v", p.listening.events[0])
+		}
+	})
+}

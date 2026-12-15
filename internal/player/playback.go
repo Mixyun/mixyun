@@ -1045,7 +1045,7 @@ func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip bool) b
 	m, at := p.moveOn(ended)
 	m.allow = allow
 	m.skipped0 = len(p.passing.skipped)
-	m.userSkip = userSkip
+	m.userSkip = m.userSkip || userSkip
 	p.step(m, at+1)
 	return !m.refused
 }

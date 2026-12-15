@@ -110,6 +110,7 @@ func (p *Player) moveOn(ended bool) (*move, int) {
 			at = i
 		}
 		m.from, m.held, m.wrapped, m.leaving = g.m.from, true, g.m.wrapped, g.m.leaving
+		m.userSkip, m.skipDone = g.m.userSkip, g.m.skipDone
 	}
 	return m, at
 }
