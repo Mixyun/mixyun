@@ -212,7 +212,7 @@ go build -o mixyun ./cmd/mixyun-tui
 
 `mixyun check --source qqmusic --id MID --json` 用搜索返回的 14 位歌曲 MID 检查匿名访问权限。`ok` 表示诊断成功。`full` 表示首段解码成功且音频标称时长与曲库相差不超过 2 秒。`preview` 表示疑似试听，`restricted` 表示匿名播放受限，`unavailable` 表示缺少播放地址，其余情况标为 `unknown`。`duration_ms` 和 `audio_ms` 分别记录曲库和音频的时长。
 
-`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`qqmusic`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
+`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`qqmusic`、`kugou`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
 
 ### QQ 音乐
 
@@ -225,6 +225,19 @@ mixyun search "春日影" --source qqmusic --json
 mixyun play --id qq:004Fy3wu3A1gHG
 mixyun seek 30
 mixyun queue add qq:004Fy3wu3A1gHG
+```
+
+### 酷狗音乐
+
+酷狗接入仍为实验性，默认关闭；新安装和旧版本的设置文件都不会自动启用它，在设置 → 音乐来源中手动启用「酷狗音乐」后，桌面搜索页和终端才使用它，启用状态在重启后保留；「重置音乐来源」仍保持关闭。酷狗使用匿名公开搜索与旧版公开歌曲信息接口，音频为 128 kbps MP3，临时播放地址每次播放时重新获取，只保存在内存中。
+
+搜索返回的 32 位文件哈希（`FileHash`）是录音标识，终端使用 `kg:HASH` 点播或入队；队列和收藏中的酷狗条目在播放前会通过公开歌曲信息接口重新核对哈希回显、标题、歌手与时长，并读取音频首段核对 MP3 与完整长度。酷狗明确拒绝的付费/受限录音（例如「需要付费」）会显示原因且不会替换当前队列；接口未签名或需要登录的播放网关不会实现，也不做签名绕过。所有接口与临时音频地址的重定向只允许停留在酷狗自有 HTTPS 主机。
+
+酷狗没有公开的音频指纹校验之外的替换检测能力：同一哈希的录音若被服务端换成另一段长度相同的音频，仅靠公开元数据无法区分；另外旧版播放接口属于遗留路径，可能随时变化。酷狗暂不提供歌词、歌单或账号同步。
+
+```sh
+mixyun search "春日影" --source kugou --json
+mixyun play --id kg:8E83BF91E143C3574FCF3F5716F249E5
 ```
 
 ### Bilibili 音频

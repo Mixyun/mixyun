@@ -33,6 +33,7 @@ type SourceInfo struct {
 const (
 	BilibiliSetting     = "bilibili"
 	QQMusicSetting      = "qqmusic"
+	KugouSetting        = "kugou"
 	NetEaseSetting      = "netease"
 	SpotifySetting      = "spotify"
 	YouTubeMusicSetting = "youtubeMusic"
@@ -58,6 +59,7 @@ var sources = map[Source]SourceInfo{
 	},
 	SourceBilibili:  {Prefix: "bv", Setting: BilibiliSetting, Playback: NativeStream, Search: true, SelectQuality: true, Playlists: true},
 	SourceQQMusic:   {Prefix: "qq", Setting: QQMusicSetting, Playback: NativeStream, Search: true, NativeLyrics: true},
+	SourceKugou:     {Prefix: "kg", Setting: KugouSetting, Playback: NativeStream, Search: true},
 	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
 	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},

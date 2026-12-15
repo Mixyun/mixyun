@@ -40,7 +40,7 @@ replace their own files, so they offer the new version's download instead.
 
 | Group | What's there |
 |---|---|
-| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files, NAS (WebDAV) and podcasts, all on at first; one stays on. **Reset to default** turns them all on. |
+| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files, NAS (WebDAV), podcasts, Bilibili, QQ Music and Kugou Music; all on at first except Kugou, which is experimental and off until turned on. One stays on. **Reset to default** turns the others on and leaves Kugou off. |
 
 A source turned off leaves Home, whose shelves of it aren't even fetched,
 Search's All and its services, the library's tabs, the pivots and the
@@ -51,6 +51,14 @@ pivots of Home and Search hide. Spotify's songs play matched on NetEase
 Cloud Music and YouTube Music, which matching still searches while they're
 off. They're kept in `sourcesOff`. Home's pivot, chosen last, is kept in
 `homePivot` for the next launch.
+
+Kugou (酷狗音乐) is experimental: a new install, and a settings file written
+before it, keep it off until you turn it on, and **Reset to default** leaves
+it off. The file's `schema` records that the file is new enough to have the
+choice, so an earlier version's file does not turn it on; a later version's
+file keeps its own schema and choices. Its public playback endpoint refuses
+paid or restricted recordings; no signed gateway or bypass is used, and its
+temporary audio addresses are kept in memory only.
 
 ### Appearance
 

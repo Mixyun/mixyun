@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/fzn0x/mixmusic/internal/kugou"
 )
 
 // chunkSize is how much of a stream one upstream request fetches. YouTube
@@ -399,6 +401,25 @@ func (p *Proxy) fail(w http.ResponseWriter, videoID string, err error) {
 		}
 		return
 	}
+	if IsKugouKey(videoID) {
+		var status statusError
+		var ue *url.Error
+		switch {
+		case errors.Is(err, kugou.ErrRestricted):
+			p.setFailure(videoID, "Kugou Music has no public audio for this song: it may be paid or restricted.")
+		case errors.Is(err, kugou.ErrUnavailable):
+			p.setFailure(videoID, "Kugou Music offers no playable audio for this song.")
+		case errors.Is(err, kugou.ErrUnverified):
+			p.setFailure(videoID, "Kugou Music can't confirm this recording: pick it from search again.")
+		case errors.As(err, &status):
+			p.setFailure(videoID, fmt.Sprintf("Kugou Music audio HTTP %d", int(status)))
+		case errors.As(err, &ue), errors.Is(err, kugou.ErrTransport), errors.Is(err, errExpired), errors.Is(err, errStalled):
+			p.setFailure(videoID, "Kugou Music audio unavailable. Try again later.")
+		default:
+			p.setFailure(videoID, plainFailure(err))
+		}
+		return
+	}
 	p.setFailure(videoID, plainFailure(err))
 }
 
@@ -519,7 +540,15 @@ func (p *Proxy) request(ctx context.Context, rawURL string, header http.Header, 
 	if end >= 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 	}
-	res, _, err := p.media.do(p.HTTP, req)
+	client := p.HTTP
+	if kugou.IsAudioAddress(rawURL) {
+		// Kugou's temporary address may redirect only to Kugou's own
+		// https hosts, never to another server.
+		cp := *p.HTTP
+		cp.CheckRedirect = kugou.RedirectPolicy
+		client = &cp
+	}
+	res, _, err := p.media.do(client, req)
 	mu.Lock()
 	answered = true
 	timer.Stop()

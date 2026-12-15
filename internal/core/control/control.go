@@ -15,6 +15,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
@@ -328,9 +329,10 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no matching track")
 		}
 		selected = &tracks[0]
-		// Check QQ Music access before replacing the active queue, including
-		// when an aggregate query picks a QQ Music result.
-		if selected.RecordingSource() == media.SourceQQMusic {
+		// Check QQ Music and Kugou access before replacing the active
+		// queue, including when an aggregate query picks one of their
+		// results.
+		if selected.RecordingSource() == media.SourceQQMusic || selected.RecordingSource() == media.SourceKugou {
 			r.ID = selected.ID
 		}
 	}
@@ -344,6 +346,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		}
 		track, err := svc.Lookup(ctx, source, id)
 		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
+			return out, err
+		}
+		if errors.Is(err, kugou.ErrRestricted) || errors.Is(err, kugou.ErrUnavailable) || errors.Is(err, kugou.ErrUnverified) || errors.Is(err, kugou.ErrTransport) {
 			return out, err
 		}
 		if err != nil || track.ID != r.ID || track.RecordingSource() != source {

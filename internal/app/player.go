@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -100,6 +101,14 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
 	track.Source = track.RecordingSource()
+	// Kugou's legacy endpoint answers a hash without verifying the
+	// recording: confirm from its own response that this hash is the
+	// recording the queue or favorite names before anything resolves it.
+	if track.Source == media.SourceKugou {
+		if err := kugou.VerifyTrack(ctx, track); err != nil {
+			return PlaybackSource{}, err
+		}
+	}
 	switch track.Source.Info().Playback {
 	case media.NASFile:
 		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceNAS) {
@@ -212,6 +221,11 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 		// yt-dlp tells no loudness: YouTube's player API does, while
 		// YouTube holds yt-dlp's stream back.
 		p.a.loudness.learn(videoID)
+	}
+	if track.Source == media.SourceKugou {
+		if err := kugou.ConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+			return PlaybackSource{}, err
+		}
 	}
 	return src, nil
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/bilibili"
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
@@ -73,6 +74,11 @@ func StreamKey(t media.Track) (string, error) {
 			return "", media.ErrBadID
 		}
 		return stream.QQMusicKey(native), nil
+	case media.SourceKugou:
+		if !kugou.ValidHash(native) {
+			return "", media.ErrBadID
+		}
+		return stream.KugouKey(native), nil
 	case media.SourceNavidrome:
 		return stream.NavidromeKey(native), nil
 	}

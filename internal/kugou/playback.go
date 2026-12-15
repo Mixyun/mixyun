@@ -82,7 +82,7 @@ func (c *Client) play(ctx context.Context, hash string) ([]byte, error) {
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 	req.Header.Set("Referer", "https://www.kugou.com/")
-	resp, err := c.http().Do(req)
+	resp, err := c.doer().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("kugou: asking Kugou: %w", err)
 	}
@@ -150,6 +150,9 @@ func parsePlayback(data []byte, hash string) (Playback, error) {
 		return Playback{}, fmt.Errorf("kugou: missing response status")
 	}
 	if echo := normalizeHash(a.ReqHash.text()); echo != "" && echo != hash {
+		return Playback{}, errAnotherSong
+	}
+	if echo := normalizeHash(a.Hash.text()); echo != "" && echo != hash {
 		return Playback{}, errAnotherSong
 	}
 	if a.ErrCode != 0 {

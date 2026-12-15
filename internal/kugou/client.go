@@ -50,6 +50,10 @@ type Client struct {
 	BaseURL string
 	// PlayURL is where a recording's audio is asked for; tests change it.
 	PlayURL string
+
+	// hosts are extra hosts redirects may go to in tests; production
+	// allows only Kugou's own hosts.
+	hosts []string
 }
 
 // New returns a client of the public search and song-info endpoints.
@@ -99,7 +103,7 @@ func (c *Client) get(ctx context.Context, query string, page, limit int) ([]byte
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 	req.Header.Set("Referer", "https://www.kugou.com/")
-	resp, err := c.http().Do(req)
+	resp, err := c.doer().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("kugou: asking Kugou: %w", err)
 	}

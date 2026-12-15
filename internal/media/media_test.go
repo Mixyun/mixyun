@@ -93,3 +93,18 @@ func TestQQMusicSource(t *testing.T) {
 		t.Errorf("QQ Music ID = %q", id)
 	}
 }
+
+// TestKugouSource keeps Kugou a standalone streaming source: search and
+// native playback, without playlists, account sync, radio or lyrics.
+func TestKugouSource(t *testing.T) {
+	info := SourceKugou.Info()
+	if info.Prefix != "kg" || info.Setting != KugouSetting || info.Playback != NativeStream || !info.Search {
+		t.Errorf("Kugou capabilities = %+v", info)
+	}
+	if info.NativeLyrics || info.SelectQuality || info.Suggestions || info.Playlists || info.SyncLikes || info.Radio {
+		t.Errorf("Kugou has capabilities it doesn't implement: %+v", info)
+	}
+	if id := ID(SourceKugou, "0123456789abcdef0123456789abcdef"); id != "kg:0123456789abcdef0123456789abcdef" {
+		t.Errorf("Kugou ID = %q", id)
+	}
+}

@@ -10,6 +10,7 @@ import (
 const (
 	SourceBilibili     = media.BilibiliSetting
 	SourceQQMusic      = media.QQMusicSetting
+	SourceKugou        = media.KugouSetting
 	SourceNetEase      = media.NetEaseSetting
 	SourceSpotify      = media.SpotifySetting
 	SourceYouTubeMusic = media.YouTubeMusicSetting
@@ -22,9 +23,15 @@ const (
 	SourcePodcasts = "podcasts"
 )
 
+// settingsSchema is the version of the settings file this version writes,
+// in Customize.Schema. A file written before the version that wrote it has
+// none, and is migrated once: its own source choices stay, and a source
+// added since it was written (Kugou) starts off.
+const settingsSchema = 1
+
 // MusicSources are the sources the user may turn off, in the order
 // Settings › Music sources lists them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin}
+var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin, SourceKugou}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.
@@ -33,6 +40,10 @@ var SidebarPages = []string{"explore", "roam", "stats", "marketplace"}
 // Customize is what the user chose the window shows: the music sources,
 // Home's pivot and the sidebar's pages.
 type Customize struct {
+	// Schema is the version of the settings file, so a source added after
+	// the file was written starts off. 0 means a file from before the
+	// schema. A file of a later version keeps its schema.
+	Schema int `json:"schema"`
 	// SourcesOff are the music sources the user turned off, of
 	// MusicSources: they leave Home, Search, the library and Accounts,
 	// though their accounts stay signed in and matching still uses them.
@@ -56,14 +67,25 @@ func (c Customize) MediaOn(source media.Source) bool {
 func (c Customize) SourceOn(key string) bool { return !slices.Contains(c.SourcesOff, key) }
 
 // defaultCustomize is the window of a new install: every source on, and
-// every page in the sidebar.
+// every page in the sidebar, except Kugou, which stays experimental until
+// the user turns it on.
 func defaultCustomize() Customize {
-	return Customize{SourcesOff: []string{}, SidebarHidden: []string{}}
+	return Customize{Schema: settingsSchema, SourcesOff: []string{SourceKugou}, SidebarHidden: []string{}}
 }
 
 // clean is c with the sources and the pages it names known, each once,
 // and the first source on when it turned every one off.
 func (c Customize) clean() Customize {
+	if c.Schema < settingsSchema {
+		// A file from before the schema, or from a version before the
+		// Kugou source: keep the choices it names, and keep Kugou
+		// experimental until the user turns it on. A file of a later
+		// version keeps its schema and its choices.
+		if !slices.Contains(c.SourcesOff, SourceKugou) {
+			c.SourcesOff = append(c.SourcesOff, SourceKugou)
+		}
+		c.Schema = settingsSchema
+	}
 	c.SourcesOff = known(c.SourcesOff, MusicSources)
 	if len(c.SourcesOff) == len(MusicSources) {
 		c.SourcesOff = slices.DeleteFunc(c.SourcesOff, func(k string) bool { return k == MusicSources[0] })

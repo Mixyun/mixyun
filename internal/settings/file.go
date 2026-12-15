@@ -30,6 +30,10 @@ func Decode(data []byte) (Settings, error) {
 		return Settings{}, &FileError{Line: line, Column: column, Msg: "it must hold one JSON object, from { to }"}
 	}
 	s := Default()
+	// A file without a schema is from before the version that wrote one:
+	// Clean migrates its source choices. A file that names a schema keeps
+	// it, and its choices stand.
+	s.Customize.Schema = 0
 	if err := json.Unmarshal(text, &s); err != nil {
 		// encoding/json goes on past a value of the wrong type, and fills
 		// the other keys: nothing of it is kept.
