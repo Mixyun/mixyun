@@ -118,6 +118,15 @@ func (pl *plugin) natives() *sobek.Object {
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.LyricsMoved(ctx, t) })
 	})
 
+	// The lyrics providers the plugin contributes to the lyrics source
+	// order. A provider's ID is the source's key, as "lrclib".
+	set("registerLyricsProvider", func(call sobek.FunctionCall) sobek.Value {
+		id := call.Argument(0).String()
+		name(id, "the lyrics provider's id")
+		return remover(pl.registerLyricsProvider(id, call.Argument(1).String(),
+			function(call.Argument(2), "the lyrics provider's query")))
+	})
+
 	// The library. The player hears of a dislike at once, as the
 	// interface's own buttons tell it: liking a disliked track takes the
 	// dislike back.

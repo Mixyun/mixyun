@@ -547,6 +547,9 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	s := c.a.settings.Get()
 	set := s.Lyrics
 	kept := track.ID + " " + lyricsSetup(set)
+	if rev := c.a.lyricsPluginRevision(); rev > 0 {
+		kept += fmt.Sprintf(" plugins=%d", rev)
+	}
 	// Whether QQ Music is on is part of the key of the lyrics of its own
 	// tracks: switched off, they read what the other sources have.
 	if _, ok := lyricssources.QQMusicMID(track); ok {

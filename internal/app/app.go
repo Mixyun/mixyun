@@ -220,6 +220,7 @@ type App struct {
 	labels       *labelCache
 	parts        *partCache
 	lyrics       *lyrics.Client
+	lyricsPlugins lyricsPluginRegistry
 	unison       *lyrics.Unison
 	llm          llmKeyStore
 	betterLyrics *lyrics.BetterLyrics

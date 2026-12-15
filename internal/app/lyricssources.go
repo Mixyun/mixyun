@@ -16,8 +16,9 @@ import (
 // lyricsLookup asks a source of lyrics for those of track, which q names.
 type lyricsLookup func(c *Catalog, ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error)
 
-// lyricsLookups are the sources of lyrics, by their keys in
-// settings.LyricsSourceKeys.
+// lyricsLookups are the built-in sources of lyrics, by their keys in
+// settings.LyricsSourceKeys. They are native to Mixyun and take precedence
+// over a plugin that registers the same key.
 var lyricsLookups = map[string]lyricsLookup{
 	settings.LyricsBetterLyrics: func(c *Catalog, ctx context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
 		if !c.a.betterLyrics.Asks(q) {
@@ -28,11 +29,18 @@ var lyricsLookups = map[string]lyricsLookup{
 	settings.LyricsUnison: func(c *Catalog, ctx context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
 		return c.a.unison.Get(ctx, q)
 	},
-	settings.LyricsLRCLIB: (*Catalog).lrclibLyrics,
 	settings.LyricsYouTubeMusic: func(c *Catalog, ctx context.Context, track media.Track, _ lyrics.Query) (lyrics.Lyrics, error) {
 		return c.youtubeLyrics(ctx, track)
 	},
 	settings.LyricsCaptions: (*Catalog).captionLyrics,
+}
+
+// legacyLyricsLookups are built-in implementations of sources that moved to
+// plugins. They are only a fallback for old installs and platforms without
+// the plugin, and are skipped once a plugin registers that source or the
+// source has been managed by a plugin.
+var legacyLyricsLookups = map[string]lyricsLookup{
+	settings.LyricsLRCLIB: (*Catalog).lrclibLyrics,
 }
 
 // errNotAsked is a source of lyrics a track isn't looked up on, as Better
@@ -42,8 +50,34 @@ var errNotAsked = lyricssources.ErrNotAsked
 // askLyrics delegates to internal/core/lyricssources.Ask so desktop and TUI
 // share one canonical copy of the lyrics source ordering and ranking logic.
 func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Query, set settings.Lyrics) (lyrics.Lyrics, error) {
-	bound := make(map[string]lyricssources.Lookup, len(lyricsLookups))
+	providers, managed, _ := c.a.lyricsPluginSnapshot()
+	bound := make(map[string]lyricssources.Lookup, len(lyricsLookups)+len(providers)+len(legacyLyricsLookups))
 	for k, fn := range lyricsLookups {
+		fn := fn
+		bound[k] = func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+			return fn(c, ctx, track, q)
+		}
+	}
+	for k, p := range providers {
+		if _, native := lyricsLookups[k]; native {
+			continue // native first
+		}
+		p := p
+		bound[k] = func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+			l, err := p.Query(ctx, track, q)
+			if err == nil && l.Source == "" {
+				if l.Source = p.Name; l.Source == "" {
+					l.Source = p.ID
+				}
+			}
+			return l, err
+		}
+	}
+	for k, fn := range legacyLyricsLookups {
+		if _, has := providers[k]; has || managed[k] {
+			continue
+		}
+		fn := fn
 		bound[k] = func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
 			return fn(c, ctx, track, q)
 		}

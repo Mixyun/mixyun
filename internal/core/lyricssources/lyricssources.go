@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,23 +40,23 @@ var ErrNotAsked = errors.New("lyrics: not asked")
 type Lookup func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error)
 
 // Ask queries enabled sources in set.SourceOrder() order and returns the best
-// result according to BetterLyrics.
+// result according to BetterLyrics. Lookups not named by the settings' source
+// order, as those of a plugin that adds a source key of its own, are asked
+// after the known sources, in key order: native sources come first.
 func Ask(ctx context.Context, track media.Track, q lyrics.Query, set settings.Lyrics, lookups map[string]Lookup) (lyrics.Lyrics, error) {
 	var best lyrics.Lyrics
 	found, note := false, ""
 	var errs []error
-	for _, s := range set.SourceOrder() {
-		ask := lookups[s.Key]
-		if s.Off || ask == nil {
-			continue
-		}
-		l, err := ask(ctx, track, q)
+	order := set.SourceOrder()
+	asked := make(map[string]bool, len(order))
+	askOne := func(key string) bool {
+		l, err := lookups[key](ctx, track, q)
 		if err != nil {
 			if !IsNone(err) && !errors.Is(err, lyrics.ErrNotFoundYet) {
-				log.Printf("mixmusic: the lyrics of %s, on %s: %v", track.ID, s.Key, err)
+				log.Printf("mixmusic: the lyrics of %s, on %s: %v", track.ID, key, err)
 			}
 			errs = append(errs, err)
-			continue
+			return false
 		}
 		if l.Note != "" && !l.Synced {
 			note = l.Note
@@ -63,8 +64,30 @@ func Ask(ctx context.Context, track media.Track, q lyrics.Query, set settings.Ly
 		if !found || BetterLyrics(l, best, set.LyricsPreferWords) {
 			best, found = l, true
 		}
-		if best.Instrumental || best.Synced && (!set.LyricsPreferWords || best.WordTimed()) {
+		return best.Instrumental || best.Synced && (!set.LyricsPreferWords || best.WordTimed())
+	}
+	for _, s := range order {
+		asked[s.Key] = true
+		ask := lookups[s.Key]
+		if s.Off || ask == nil {
+			continue
+		}
+		if askOne(s.Key) {
 			break
+		}
+	}
+	if !(found && (best.Instrumental || best.Synced && (!set.LyricsPreferWords || best.WordTimed()))) {
+		var extra []string
+		for key, ask := range lookups {
+			if !asked[key] && ask != nil {
+				extra = append(extra, key)
+			}
+		}
+		slices.Sort(extra)
+		for _, key := range extra {
+			if askOne(key) {
+				break
+			}
 		}
 	}
 	if !found {

@@ -7,6 +7,8 @@
 
 type API = import("../../sdk").MixMusicAPI;
 type Track = import("../../sdk").Track;
+type LyricsProviderQuery = import("../../sdk").LyricsProviderQuery;
+type LyricsProvider = import("../../sdk").LyricsProvider;
 
 /** What the Go side gives the API to build on (natives.go). */
 interface Natives {
@@ -45,6 +47,7 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
+  registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
   storageGet(key: string): Promise<string | undefined>;
   storageSet(key: string, value: string): Promise<void>;
@@ -136,6 +139,10 @@ interface Natives {
     commands: Object.freeze({
       register: ({ id, title, shortcut, run }: Parameters<API["commands"]["register"]>[0]) =>
         native.registerCommand(String(id), String(title), String(shortcut ?? ""), run),
+    }),
+    lyrics: Object.freeze({
+      registerProvider: ({ id, name, query }: Parameters<API["lyrics"]["registerProvider"]>[0]) =>
+        native.registerLyricsProvider(String(id), String(name ?? ""), query),
     }),
     settings: Object.freeze({
       get: () => native.settings(),

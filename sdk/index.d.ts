@@ -365,6 +365,11 @@ export interface MixMusicAPI {
     register(command: { id: string; title: string; shortcut?: string; run(): void }): () => void;
   };
 
+  lyrics: {
+    /** Registers a lyrics provider; returns the function that unregisters it. It is unregistered when the plugin stops. */
+    registerProvider(provider: LyricsProvider): () => void;
+  };
+
   settings: {
     /** The user's settings, read only. */
     get(): Readonly<Record<string, unknown>>;
@@ -383,6 +388,33 @@ export interface MixMusicAPI {
   notify(title: string, body: string): Promise<void>;
   /** Opens a web page in the default browser. */
   openExternal(url: string): Promise<void>;
+}
+
+/** The track query a lyrics provider is asked with. */
+export interface LyricsProviderQuery {
+  title: string;
+  artist: string;
+  album: string;
+  /** The track's length in milliseconds, 0 when unknown. */
+  durationMs: number;
+  /** The video's YouTube ID, when the track is or matches a YouTube video; "" when unknown. */
+  videoId: string;
+}
+
+/**
+ * A source of lyrics a plugin provides. Its id is the source's key in the
+ * lyrics source order, as "lrclib" is: while the plugin runs, its provider
+ * answers that source in the user's order, replacing a built-in fallback.
+ * Built-in native sources take precedence over a plugin of the same id.
+ *
+ * `query` returns the lyrics, or null when the source has none of the track.
+ * A rejection is the source being unavailable; set `error.code` to
+ * "not-found", "not-found-yet" or "not-asked" when it says which.
+ */
+export interface LyricsProvider {
+  id: string;
+  name?: string;
+  query(track: Track, query: LyricsProviderQuery): Lyrics | null | Promise<Lyrics | null>;
 }
 
 /** The function a plugin's module exports by default. */

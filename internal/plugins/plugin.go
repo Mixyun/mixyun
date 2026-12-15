@@ -330,6 +330,7 @@ func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
 // shutdown runs on the loop as the plugin stops: its views and listeners
 // go, then its cleanups run, the last first.
 func (pl *plugin) shutdown() {
+	pl.h.releaseLyrics(pl)
 	for _, v := range pl.views {
 		v.unmount()
 	}
