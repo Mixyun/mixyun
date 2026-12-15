@@ -1112,6 +1112,8 @@ func sourceBadge(src media.Source) string {
 		return "Spotify"
 	case media.SourceNavidrome:
 		return "Navidrome"
+	case media.SourceJellyfin:
+		return "Jellyfin"
 	case media.SourceFile:
 		return "Local"
 	case media.SourceLocal:
