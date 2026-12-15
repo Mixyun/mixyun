@@ -83,7 +83,8 @@ func TestPluginSourceSearchPrepareAndCleanup(t *testing.T) {
 	if !strings.Contains(src.URL, "/plugin/") {
 		t.Fatalf("playback URL = %q", src.URL)
 	}
-	if _, ok := h.a.PluginSources().Held(strings.TrimPrefix(src.URL, "stream://localhost/plugin/")); !ok {
+	token := src.URL[strings.LastIndex(src.URL, "/plugin/")+len("/plugin/"):]
+	if _, ok := h.a.PluginSources().Held(token); !ok {
 		t.Fatalf("prepared handle missing for %q", src.URL)
 	}
 
@@ -178,5 +179,160 @@ export default (api) => {
 	case <-requestCanceled:
 	case <-time.After(3 * time.Second):
 		t.Fatal("the plugin's HTTP request kept running after cancel")
+	}
+}
+
+func TestPluginSourceFetchesAreCanceledPerCallback(t *testing.T) {
+	startedSearch, canceledSearch := make(chan struct{}), make(chan struct{})
+	startedResolve, canceledResolve := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/search":
+			close(startedSearch)
+			<-r.Context().Done()
+			close(canceledSearch)
+		case "/resolve":
+			close(startedResolve)
+			<-r.Context().Done()
+			close(canceledResolve)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	js := `
+export default (api) => {
+  api.sources.register({
+    id: "both",
+    name: "Both",
+    hosts: ["*.kugou.com"],
+    async search() {
+      await null; // the fetch starts in a promise continuation
+      try { await fetch("PLACEHOLDER/search") } catch (e) {}
+      return [];
+    },
+    async resolve() {
+      try { await fetch("PLACEHOLDER/resolve") } catch (e) {}
+      return { url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" };
+    },
+  });
+}`
+	js = strings.ReplaceAll(js, "PLACEHOLDER", srv.URL)
+	h := newTestHost(t)
+	h.install("both", sourceManifest("both", "network", "playback"), map[string]string{"index.js": js})
+	h.enable("both")
+	source := media.PluginSource("both", "both")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+
+	searchCtx, cancelSearch := context.WithCancel(context.Background())
+	defer cancelSearch()
+	searchDone := make(chan error, 1)
+	go func() {
+		_, err := h.a.PluginSources().Search(searchCtx, source, "q")
+		searchDone <- err
+	}()
+	select {
+	case <-startedSearch:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the search fetch didn't start")
+	}
+	resolveCtx, cancelResolve := context.WithCancel(context.Background())
+	defer cancelResolve()
+	resolveDone := make(chan error, 1)
+	track := media.Track{ID: "pl:both/both:ABC", Source: source, Title: "Song"}
+	go func() {
+		_, err := h.a.PluginSources().Resolve(resolveCtx, track)
+		resolveDone <- err
+	}()
+	select {
+	case <-startedResolve:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the resolve fetch didn't start")
+	}
+
+	cancelSearch()
+	select {
+	case <-canceledSearch:
+	case <-time.After(3 * time.Second):
+		t.Fatal("canceling the search didn't cancel its fetch")
+	}
+	select {
+	case <-canceledResolve:
+		t.Fatal("canceling the search also canceled the resolve fetch")
+	case <-time.After(200 * time.Millisecond):
+	}
+	cancelResolve()
+	select {
+	case <-canceledResolve:
+	case <-time.After(3 * time.Second):
+		t.Fatal("canceling the resolve didn't cancel its fetch")
+	}
+	select {
+	case err := <-searchDone:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("search returned %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("search didn't return")
+	}
+	select {
+	case err := <-resolveDone:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("resolve returned %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("resolve didn't return")
+	}
+}
+
+func TestPluginIndependentFetchSurvivesSourceCancel(t *testing.T) {
+	started, canceled := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(canceled)
+	}))
+	defer srv.Close()
+	// The fetch runs at activation time: no source callback owns it.
+	js := `
+export default (api) => {
+  api.sources.register({
+    id: "independent",
+    name: "Independent",
+    hosts: ["*.kugou.com"],
+    search: () => [],
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+  });
+  fetch("PLACEHOLDER").catch(() => {});
+}`
+	js = strings.Replace(js, "PLACEHOLDER", srv.URL, 1)
+	h := newTestHost(t)
+	h.install("independent", sourceManifest("independent", "network", "playback"), map[string]string{"index.js": js})
+	h.enable("independent")
+	source := media.PluginSource("independent", "independent")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the plugin's independent fetch didn't start")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.a.PluginSources().Search(ctx, source, "q")
+		done <- err
+	}()
+	cancel()
+	<-done
+	select {
+	case <-canceled:
+		t.Fatal("canceling a source canceled an independent plugin fetch")
+	case <-time.After(200 * time.Millisecond):
+	}
+	h.enable() // stopping the plugin ends the independent fetch with it.
+	select {
+	case <-canceled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the plugin's own stop didn't cancel its fetch")
 	}
 }

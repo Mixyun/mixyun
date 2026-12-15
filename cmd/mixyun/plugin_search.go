@@ -15,15 +15,46 @@ import (
 // built-in services' scopes and YouTube's own videos.
 const pluginScopeBase = 8
 
-// pluginSearchSources returns the enabled plugins' sources in scope order.
-func (s *shell) pluginSearchSources() []media.Source {
-	if s == nil || s.a == nil {
+// searchSourceInfo is one plugin source's scope data, captured with its
+// name so an unregister during a frame cannot change a label or an index.
+type searchSourceInfo struct {
+	Source media.Source
+	Name   string
+}
+
+// captureSearchSources takes the frame's ordered snapshot of plugin sources
+// directly from the registry. It must not call pluginSearchSources, which
+// reads the snapshot it sets.
+func (s *shell) captureSearchSources() {
+	s.frameSearchSources = nil
+	if s != nil && s.a != nil {
+		for _, entry := range s.a.PluginSources().List() {
+			name := entry.Name
+			if name == "" {
+				name = entry.Source.Info().Name
+			}
+			s.frameSearchSources = append(s.frameSearchSources, searchSourceInfo{Source: entry.Source, Name: name})
+		}
+	}
+	s.frameSourcesSet = true
+}
+
+func (s *shell) pluginSearchSourceInfos() []searchSourceInfo {
+	if s == nil {
 		return nil
 	}
-	entries := s.a.PluginSources().List()
-	out := make([]media.Source, 0, len(entries))
-	for _, entry := range entries {
-		out = append(out, entry.Source)
+	if !s.frameSourcesSet {
+		s.captureSearchSources()
+	}
+	return append([]searchSourceInfo(nil), s.frameSearchSources...)
+}
+
+// pluginSearchSources returns the frame's plugin sources in scope order.
+func (s *shell) pluginSearchSources() []media.Source {
+	infos := s.pluginSearchSourceInfos()
+	out := make([]media.Source, 0, len(infos))
+	for _, info := range infos {
+		out = append(out, info.Source)
 	}
 	return out
 }
@@ -50,20 +81,25 @@ func (s *shell) pluginSourceOn(source media.Source) bool {
 // searchScopeLabels keeps the built-in names for clients that need them.
 func (s *shell) searchScopeLabels() []string {
 	labels := searchScopeLabels()
-	for _, source := range s.pluginSearchSources() {
-		name := source.Info().Name
+	for _, info := range s.pluginSearchSourceInfos() {
+		name := info.Name
 		if name == "" {
-			name = sourceName(source)
+			name = sourceName(info.Source)
 		}
 		labels = append(labels, name)
 	}
 	return labels
 }
 
-// searchScopeSourceLabel names one scope's source, for a source that
-// arrived from a search update rather than from the scope list.
-func searchScopeSourceLabel(source media.Source) string {
+// searchScopeSourceLabel names one scope's source from the frame's snapshot,
+// or from the registry for a source that arrived in a search update.
+func (s *shell) searchScopeSourceLabel(source media.Source) string {
 	if _, _, plugin := media.ParsePluginSource(source); plugin {
+		for _, info := range s.pluginSearchSourceInfos() {
+			if info.Source == source && info.Name != "" {
+				return info.Name
+			}
+		}
 		if name := source.Info().Name; name != "" {
 			return name
 		}

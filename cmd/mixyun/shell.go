@@ -17,6 +17,9 @@ func (s *shell) view(c *ui.Context) {
 	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
 		s.stopSearch()
 	}
+	// One registry snapshot per frame: the search's scope indices, their
+	// labels and the results read by an index must agree throughout it.
+	s.captureSearchSources()
 	s.art.startFrame()
 	s.followDarkModeSchedule(c)
 	s.moving.frameAt = s.moving.clock()

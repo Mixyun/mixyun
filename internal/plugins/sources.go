@@ -30,12 +30,18 @@ const sourceCallTimeout = 30 * time.Second
 // new search, leaving the page or closing the window) cancels the request
 // instead of letting it run on in the background.
 type sourceCall struct {
-	mu       sync.Mutex
-	canceled bool
-	cancels  map[*cancelEntry]struct{}
+	mu          sync.Mutex
+	canceled    bool
+	settled     bool
+	outstanding int
+	cancels     map[*cancelEntry]struct{}
 }
 
-type cancelEntry struct{ cancel context.CancelFunc }
+// cancelEntry ties one fetch to the source callback that started it.
+type cancelEntry struct {
+	call   *sourceCall
+	cancel context.CancelFunc
+}
 
 func (c *sourceCall) addCancel(cancel context.CancelFunc) *cancelEntry {
 	c.mu.Lock()
@@ -47,24 +53,29 @@ func (c *sourceCall) addCancel(cancel context.CancelFunc) *cancelEntry {
 	if c.cancels == nil {
 		c.cancels = map[*cancelEntry]struct{}{}
 	}
-	entry := &cancelEntry{cancel: cancel}
+	entry := &cancelEntry{call: c, cancel: cancel}
 	c.cancels[entry] = struct{}{}
+	c.outstanding++
 	c.mu.Unlock()
 	return entry
 }
 
-func (c *sourceCall) removeCancel(entry *cancelEntry) {
-	if entry == nil {
+func (e *cancelEntry) release() {
+	if e == nil {
 		return
 	}
+	c := e.call
 	c.mu.Lock()
-	delete(c.cancels, entry)
+	if _, ok := c.cancels[e]; ok {
+		delete(c.cancels, e)
+		c.outstanding--
+	}
 	c.mu.Unlock()
 }
 
 func (c *sourceCall) cancelAll() {
 	c.mu.Lock()
-	c.canceled = true
+	c.canceled, c.settled = true, true
 	entries := make([]*cancelEntry, 0, len(c.cancels))
 	for entry := range c.cancels {
 		entries = append(entries, entry)
@@ -76,10 +87,36 @@ func (c *sourceCall) cancelAll() {
 	}
 }
 
-// activeSourceCalls returns the source callbacks that haven't settled. It
-// runs on the plugin's loop, as fetch does.
-func (pl *plugin) activeSourceCalls() []*sourceCall {
-	return append([]*sourceCall(nil), pl.sourceCalls...)
+func (c *sourceCall) settle() {
+	c.mu.Lock()
+	c.settled = true
+	c.mu.Unlock()
+}
+
+// done tells whether a callback is both finished and has no fetch of its
+// own still running: it stays registered until then so its fetches can be
+// canceled by the caller.
+func (c *sourceCall) done() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.settled && c.outstanding == 0
+}
+
+// withSourceCall marks the JavaScript run on the loop as belonging to call,
+// so a fetch it starts, even from a promise continuation, is tied to it.
+func (pl *plugin) withSourceCall(call *sourceCall, run func()) {
+	previous := pl.currentSourceCall
+	pl.currentSourceCall = call
+	run()
+	pl.currentSourceCall = previous
+}
+
+// trimSourceCall drops a callback that settled and whose fetches are done.
+// It runs on the loop, which owns the list.
+func (pl *plugin) trimSourceCall(call *sourceCall) {
+	if call.done() {
+		pl.removeSourceCall(call)
+	}
 }
 
 func (pl *plugin) pushSourceCall(call *sourceCall) {
@@ -212,7 +249,8 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		finish := func(out outcome) {
 			if !finished {
 				finished = true
-				pl.removeSourceCall(call)
+				call.settle()
+				pl.trimSourceCall(call)
 			}
 			send(out)
 		}
@@ -220,7 +258,9 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		if arg != nil {
 			value = pl.fromGo(arg)
 		}
-		result, err := fn(sobek.Undefined(), value)
+		var result sobek.Value
+		var err error
+		pl.withSourceCall(call, func() { result, err = fn(sobek.Undefined(), value) })
 		if err != nil {
 			finish(outcome{err: jsError(err)})
 			return
@@ -251,12 +291,12 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 			finish(outcome{err: errors.New("the source returned a value that is not a promise")})
 			return
 		}
-		fulfilled := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
-			serialize(call.Argument(0))
+		fulfilled := pl.vm.ToValue(func(v sobek.FunctionCall) sobek.Value {
+			pl.withSourceCall(call, func() { serialize(v.Argument(0)) })
 			return sobek.Undefined()
 		})
-		rejected := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
-			finish(outcome{err: jsValueError(call.Argument(0))})
+		rejected := pl.vm.ToValue(func(v sobek.FunctionCall) sobek.Value {
+			pl.withSourceCall(call, func() { finish(outcome{err: jsValueError(v.Argument(0))}) })
 			return sobek.Undefined()
 		})
 		if _, err := then(result, fulfilled, rejected); err != nil {
@@ -268,7 +308,7 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 	}
 	drop := func() {
 		call.cancelAll()
-		pl.loop.post(func() { pl.removeSourceCall(call) })
+		pl.loop.post(func() { pl.trimSourceCall(call) })
 	}
 	timer := time.NewTimer(sourceCallTimeout)
 	defer timer.Stop()

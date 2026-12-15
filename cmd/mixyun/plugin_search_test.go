@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -129,5 +130,39 @@ func TestPluginSourceLargeListAsksOnce(t *testing.T) {
 	}
 	if !tt.HasText("Song 000") {
 		t.Fatalf("the plugin's results don't show: %q", tt.Texts())
+	}
+}
+
+func TestPluginSourceFrameSnapshotStaysConsistent(t *testing.T) {
+	s := newTestShell(t)
+	remove, source := registerDesktopSource(t, s, "kugou", "酷狗音乐",
+		func(context.Context, string) ([]media.Track, error) { return nil, nil })
+	track := media.Track{ID: media.PluginSourceID("kugou", "kugou", "ABC"), Source: source, Title: "晴天"}
+	response := app.SearchResponse{Additional: map[media.Source]media.SearchResults{source: {Tracks: []media.Track{track}}}}
+
+	// A frame asks for scopes first. If the plugin unregisters the source
+	// before the labels and the result selection are read, all three still
+	// use the snapshot taken with the scopes.
+	scopes := s.searchScopes()
+	if !slices.Contains(scopes, pluginScopeBase) {
+		t.Fatalf("no plugin scope in %v", scopes)
+	}
+	remove()
+	labels := s.searchScopeLabels()
+	if len(labels) <= pluginScopeBase || labels[pluginScopeBase] != "酷狗音乐" {
+		t.Fatalf("labels %v do not name the plugin scope in %v", labels, scopes)
+	}
+	if got := mergeResults(response, pluginScopeBase, s.pluginSearchSources()...); len(got.Tracks) != 1 || got.Tracks[0].ID != track.ID {
+		t.Fatalf("snapshot result = %+v", got)
+	}
+
+	// The next frame takes a new snapshot: the source and its cached
+	// results are gone together.
+	show(s, testerOf(t, s, 1280, 1400), searchPath("晴天"))
+	if slices.Contains(s.searchScopes(), pluginScopeBase) || slices.Contains(s.searchScopeLabels(), "酷狗音乐") {
+		t.Fatalf("the next frame kept a stale scope: %v / %v", s.searchScopes(), s.searchScopeLabels())
+	}
+	if got := mergeResults(s.ofSourcesOn(response), allScope, s.pluginSearchSources()...); len(got.Tracks) != 0 {
+		t.Fatalf("the next frame still selects plugin results: %+v", got)
 	}
 }

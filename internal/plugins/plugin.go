@@ -67,6 +67,10 @@ type plugin struct {
 	// sourceCalls are the source callbacks waiting for an answer, on the
 	// loop; their fetches cancel with their caller.
 	sourceCalls []*sourceCall
+	// currentSourceCall is the callback whose JavaScript is running on the
+	// loop now. A fetch starts in that callback, including after an await,
+	// and is canceled only with that callback.
+	currentSourceCall *sourceCall
 	// wants tells, beside the loop, which events of the player the
 	// plugin listens to; progressing is set while a progress event waits
 	// on the loop.

@@ -191,7 +191,7 @@ func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
 		if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
 			continue
 		}
-		label := searchScopeSourceLabel(source)
+		label := s.searchScopeSourceLabel(source)
 		if err := run.failed[source]; err != nil {
 			ui.Text(c, label+" · "+err.Error()).TextColor(s.lk.danger)
 			if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Disabled(!run.result.done).Clicked() {

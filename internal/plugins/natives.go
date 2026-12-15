@@ -98,7 +98,7 @@ func (pl *plugin) natives() *sobek.Object {
 
 	// The catalog.
 	set("search", func(q string) sobek.Value {
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Search(ctx, q) })
+		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Album(ctx, id) })
