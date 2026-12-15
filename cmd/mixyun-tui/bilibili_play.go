@@ -7,6 +7,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 )
 
 // bilibiliParts reads a video's pages; tests replace it.
@@ -18,6 +19,12 @@ const bilibiliTimeout = 30 * time.Second
 // errBilibiliOff is why a play of a Bilibili page reads nothing while the
 // user turned the source off.
 var errBilibiliOff = errors.New("source disabled")
+
+// bilibiliOff reports whether t is a Bilibili track while the user turned
+// the source off, as a restored queue's entry or its next page may be.
+func (b *StandaloneBackend) bilibiliOff(t media.Track) bool {
+	return t.RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili)
+}
 
 // PlayPartsFrom plays the Bilibili video t is a page of from t's part on,
 // through the video's pages in order, while Enter still plays that page
@@ -64,4 +71,24 @@ func (b *StandaloneBackend) PlayPartsFrom(t media.Track) {
 		}
 		b.player.PlayTracksOrderedWhen(cur, tracks, start)
 	}()
+}
+
+// previousTrack is what Previous plays, as the player's previous picks it:
+// the current track again once it played past its restart point, else the
+// one before, or the last on repeat all.
+func previousTrack(st player.State) (media.Track, bool) {
+	cur, ok := st.Current()
+	if !ok {
+		return media.Track{}, false
+	}
+	if st.Position > 3*time.Second {
+		return cur.Track, true
+	}
+	if st.Index > 0 {
+		return st.Queue[st.Index-1].Track, true
+	}
+	if st.Repeat == player.RepeatAll && len(st.Queue) > 1 {
+		return st.Queue[len(st.Queue)-1].Track, true
+	}
+	return cur.Track, true
 }

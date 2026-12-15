@@ -201,12 +201,52 @@ func (b *StandaloneBackend) Subscribe(fn func()) (cancel func()) {
 	return b.player.Subscribe(func(player.Event) { fn() })
 }
 
-func (b *StandaloneBackend) Toggle()                            { b.player.ToggleOnce() }
-func (b *StandaloneBackend) Play()                              { b.player.Play() }
-func (b *StandaloneBackend) Pause()                             { b.player.Pause() }
-func (b *StandaloneBackend) Next()                              { b.chosen(); b.player.Next() }
-func (b *StandaloneBackend) Previous()                          { b.chosen(); b.player.Previous() }
-func (b *StandaloneBackend) Seek(pos time.Duration)             { b.player.Seek(pos) }
+func (b *StandaloneBackend) Toggle() {
+	st := b.player.State()
+	if !(st.Playing || st.Waiting && st.WillPlay) {
+		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+			b.refuse(errBilibiliOff)
+			return
+		}
+	}
+	b.player.ToggleOnce()
+}
+func (b *StandaloneBackend) Play() {
+	if cur, ok := b.player.State().Current(); ok && b.bilibiliOff(cur.Track) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.player.Play()
+}
+func (b *StandaloneBackend) Pause() { b.player.Pause() }
+func (b *StandaloneBackend) Next() {
+	st := b.player.State()
+	if next, ok := st.UpNext(); ok && b.bilibiliOff(next.Track) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.chosen()
+	b.player.Next()
+}
+func (b *StandaloneBackend) Previous() {
+	st := b.player.State()
+	if t, ok := previousTrack(st); ok && b.bilibiliOff(t) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.chosen()
+	b.player.Previous()
+}
+func (b *StandaloneBackend) Seek(pos time.Duration) {
+	st := b.player.State()
+	if st.Source == nil {
+		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+			b.refuse(errBilibiliOff)
+			return
+		}
+	}
+	b.player.Seek(pos)
+}
 func (b *StandaloneBackend) SetVolume(v float64)                { b.player.SetVolume(v) }
 func (b *StandaloneBackend) ChangeVolume(delta float64)         { b.player.ChangeVolume(delta) }
 func (b *StandaloneBackend) ToggleMute()                        { b.player.ToggleMute() }

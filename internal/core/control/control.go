@@ -365,6 +365,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no current track")
 		}
 	}
+	if err := refuseDisabledPlay(svc, r, state, selected); err != nil {
+		return out, err
+	}
 	switch r.Command {
 	case "queue-add":
 		p.Enqueue([]media.Track{*selected})
@@ -463,6 +466,60 @@ func statusOf(state player.State) *Status {
 		status.Track = &track
 	}
 	return status
+}
+
+// refuseDisabledPlay keeps a command from loading audio of a source the
+// user turned off, as a restored queue's current page may be after a
+// restart: resuming it, moving to a neighbor, or seeking a track that
+// isn't loaded yet all ask the source to play it.
+func refuseDisabledPlay(svc Service, r Request, state player.State, selected *media.Track) error {
+	if svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) {
+		return nil
+	}
+	bilibiliOff := func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }
+	switch r.Command {
+	case "play":
+		if selected == nil {
+			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+				return errors.New("source disabled")
+			}
+		}
+	case "next":
+		if next, ok := state.UpNext(); ok && bilibiliOff(next.Track) {
+			return errors.New("source disabled")
+		}
+	case "previous":
+		if t, ok := previousTrack(state); ok && bilibiliOff(t) {
+			return errors.New("source disabled")
+		}
+	case "seek":
+		if state.Source == nil {
+			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+				return errors.New("source disabled")
+			}
+		}
+	}
+	return nil
+}
+
+// previousTrack is what previous plays: the current track again once it
+// played past its restart point, else the one before, or the last on
+// repeat all.
+func previousTrack(st player.State) (media.Track, bool) {
+	cur, ok := st.Current()
+	if !ok {
+		return media.Track{}, false
+	}
+	if st.Position > 3*time.Second {
+		return cur.Track, true
+	}
+	if st.Index > 0 {
+		return st.Queue[st.Index-1].Track, true
+	}
+	if st.Repeat == player.RepeatAll && len(st.Queue) > 1 {
+		return st.Queue[len(st.Queue)-1].Track, true
+	}
+	return cur.Track, true
 }
 
 // partStart is where a multi-part video starts: the page named by part,
