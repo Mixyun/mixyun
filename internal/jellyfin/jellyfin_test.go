@@ -309,3 +309,33 @@ func TestServerUnderPath(t *testing.T) {
 		t.Fatalf("path = %q", p)
 	}
 }
+
+// TestServerInfoKeepsFirstServerID: once the login answered as one server,
+// a later public answer naming another server does not move the client's
+// identity, so items of that other server stay foreign.
+func TestServerInfoKeepsFirstServerID(t *testing.T) {
+	var id atomic.Value
+	id.Store("srv-a")
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		switch q.URL.Path {
+		case "/System/Info/Public":
+			w.Write([]byte(`{"ServerName":"Home","Version":"10.9","Id":"` + id.Load().(string) + `"}`))
+		case "/Items":
+			w.Write([]byte(`{"Items":[{"Id":"song1","Name":"Blue","ServerId":"srv-b"}],"TotalRecordCount":1}`))
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(s.Close)
+	c := login(t, s, "t")
+	if info, err := c.ServerInfo(context.Background()); err != nil || info.ID != "srv-a" {
+		t.Fatalf("first info = %+v, %v", info, err)
+	}
+	id.Store("srv-b")
+	if info, err := c.ServerInfo(context.Background()); err != nil || info.ID != "srv-b" {
+		t.Fatalf("changed info = %+v, %v", info, err)
+	}
+	if _, err := c.Lookup(context.Background(), "lib-music", "song1"); !errors.Is(err, ErrForeignItem) {
+		t.Fatalf("changed server's item error = %v", err)
+	}
+}

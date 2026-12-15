@@ -196,6 +196,49 @@ func TestJellyfinServerIDIsolation(t *testing.T) {
 	if got := app.jellyfinAccount(); got.ServerID != "srv-b" || got.LibraryID != "lib-b" {
 		t.Fatalf("changed server altered account: %+v", got)
 	}
+
+	// A server that stops naming its own Id is not the saved server either.
+	b.setID("")
+	if _, err := accounts.JellyfinLibraries(ctx); !errors.Is(err, ErrJellyfinServerChanged) {
+		t.Fatalf("unnamed server libraries error = %v", err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-b"); !errors.Is(err, ErrJellyfinServerChanged) {
+		t.Fatalf("unnamed server select error = %v", err)
+	}
+	if got := app.jellyfinAccount(); got.ServerID != "srv-b" || got.LibraryID != "lib-b" {
+		t.Fatalf("unnamed server altered account: %+v", got)
+	}
+}
+
+// TestJellyfinReconnectSameAddressNewServer clears the old library when the
+// address answers as another server: a library Id belongs to the server that
+// named it, never to the new one at the same address.
+func TestJellyfinReconnectSameAddressNewServer(t *testing.T) {
+	keeper := newKeeper()
+	f := newJellyfinFixture(t, "srv-old", "tok", jellyfinTestLibraries)
+	app, accounts := jellyfinApp(t, keeper)
+	ctx := t.Context()
+	if _, err := accounts.JellyfinConnect(ctx, f.server.URL, "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if err := accounts.JellyfinSelectLibrary(ctx, "lib-a"); err != nil {
+		t.Fatal(err)
+	}
+	f.setID("srv-new")
+	acc, err := accounts.JellyfinConnect(ctx, f.server.URL, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acc.ServerID != "srv-new" || acc.LibraryID != "" || acc.LibraryName != "" {
+		t.Fatalf("same address new server account = %+v", acc)
+	}
+	if got := app.jellyfinAccount(); got != acc {
+		t.Fatalf("state = %+v, want %+v", got, acc)
+	}
+	libs, err := accounts.JellyfinLibraries(ctx)
+	if err != nil || len(libs) != 2 || libs[0].ID != "lib-a" {
+		t.Fatalf("new server libraries = %+v, %v", libs, err)
+	}
 }
 
 func TestJellyfinConnectRejectsEmptyAndBadAddress(t *testing.T) {

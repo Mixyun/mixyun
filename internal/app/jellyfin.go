@@ -162,7 +162,7 @@ func (s *Accounts) JellyfinLibraries(ctx context.Context) ([]JellyfinLibrary, er
 	if err != nil {
 		return nil, err
 	}
-	if cred.ServerID != "" && info.ID != "" && info.ID != cred.ServerID {
+	if cred.ServerID != "" && info.ID != cred.ServerID {
 		return nil, ErrJellyfinServerChanged
 	}
 	libs, err := a.jellyfin.MusicLibraries(ctx)
@@ -193,7 +193,7 @@ func (s *Accounts) JellyfinSelectLibrary(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if cred.ServerID != "" && info.ID != "" && info.ID != cred.ServerID {
+	if cred.ServerID != "" && info.ID != cred.ServerID {
 		return ErrJellyfinServerChanged
 	}
 	libs, err := a.jellyfin.MusicLibraries(ctx)

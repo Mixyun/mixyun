@@ -199,7 +199,12 @@ func (c *Client) ServerInfo(ctx context.Context) (ServerInfo, error) {
 	}
 	if out.ID != "" {
 		c.mu.Lock()
-		c.serverID = out.ID
+		// The server the login belongs to is the first one it answered:
+		// a later answer naming another server is a changed server, and
+		// items of that other server stay foreign.
+		if c.serverID == "" {
+			c.serverID = out.ID
+		}
 		c.mu.Unlock()
 	}
 	return out, nil
