@@ -546,6 +546,10 @@ func (c *Catalog) videoLength(ctx context.Context, video media.Track) time.Durat
 func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
 	s := c.a.settings.Get()
 	set := s.Lyrics
+	// A nested lookup that left providers out must neither read nor write
+	// the ordinary memo: its answer, or one cached before the exclusion,
+	// would be served to a desktop lookup that asks every source.
+	restricted := HasLyricsProviderExclusions(ctx)
 	kept := track.ID + " " + lyricsSetup(set)
 	if rev := c.a.lyricsPluginRevision(); rev > 0 {
 		kept += fmt.Sprintf(" plugins=%d", rev)
@@ -566,8 +570,10 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	if neMatched {
 		kept += fmt.Sprintf(" ne=%t ne_id=%s", neOn, neTrack.ID)
 	}
-	if l, ok := c.a.lyricsMemo.get(kept); ok {
-		return l, nil
+	if !restricted {
+		if l, ok := c.a.lyricsMemo.get(kept); ok {
+			return l, nil
+		}
 	}
 	// A file of no artist, as a voice memo, is looked for nowhere.
 	if localfiles.NoArtist(track) {
@@ -580,14 +586,18 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		log.Printf("mixmusic: the lyrics of %s, on QQ Music: %v", track.ID, err)
 	}
 	if ok {
-		c.a.lyricsMemo.put(kept, l)
+		if !restricted {
+			c.a.lyricsMemo.put(kept, l)
+		}
 		return l, nil
 	}
 	// NetEase Cloud Music's own come first, of its songs and of the
 	// tracks matched to one. Kept under the key they are read with.
 	if neOn {
 		if l, ok := c.neteaseLyricsOf(ctx, track, neTrack); ok {
-			c.a.lyricsMemo.put(kept, l)
+			if !restricted {
+				c.a.lyricsMemo.put(kept, l)
+			}
 			return l, nil
 		}
 	}
@@ -609,7 +619,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		l.Language = lyrics.GuessLanguage(l.Lines)
 	}
 	// A music video's lyrics change once timed to it (lyricsvideo.go).
-	if c.a.lyricsStay(track.ID, seen) {
+	if c.a.lyricsStay(track.ID, seen) && !restricted {
 		c.a.lyricsMemo.put(kept, l)
 	}
 	return l, nil

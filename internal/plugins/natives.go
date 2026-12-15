@@ -117,9 +117,12 @@ func (pl *plugin) natives() *sobek.Object {
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		t := track(v)
 		// A provider that asks catalog.lyrics for its own fallback must not
-		// be asked again inside that lookup, or it recurses for ever.
-		excluded := h.lyricsProviderKeys(pl.id)
-		return pl.async(func(ctx context.Context) (any, error) {
+		// be asked again, nor may two plugins pass the track back and forth:
+		// carry every source excluded so far into the nested lookup, and
+		// let the caller's cancellation stop the work it started.
+		parent, chain := pl.lyricsScope()
+		excluded := append(h.lyricsProviderKeys(pl.id), chain...)
+		return pl.asyncFrom(parent, func(ctx context.Context) (any, error) {
 			return svc.Catalog.LyricsMoved(app.WithExcludedLyricsProviders(ctx, excluded), t)
 		})
 	})

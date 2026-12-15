@@ -120,16 +120,51 @@ type lyricsProviderResult struct {
 	err    error
 }
 
+// lyricsQueryScope is a provider lookup in flight on the plugin's loop:
+// the caller's context, and the sources already excluded along the chain.
+type lyricsQueryScope struct {
+	ctx      context.Context
+	excluded []string
+}
+
+func (pl *plugin) pushLyricsScope(s *lyricsQueryScope) {
+	pl.lyricsScopes = append(pl.lyricsScopes, s)
+}
+
+func (pl *plugin) popLyricsScope(s *lyricsQueryScope) {
+	pl.lyricsScopes = slices.DeleteFunc(pl.lyricsScopes, func(x *lyricsQueryScope) bool { return x == s })
+}
+
+// lyricsScope returns what a nested catalog.lyrics call of this plugin
+// inherits: the innermost query's context for cancellation, and every
+// source excluded so far, from every plugin in the chain.
+func (pl *plugin) lyricsScope() (context.Context, []string) {
+	parent := context.Context(pl.ctx)
+	var excluded []string
+	for _, s := range pl.lyricsScopes {
+		if s.ctx != nil {
+			parent = s.ctx
+		}
+		excluded = append(excluded, s.excluded...)
+	}
+	return parent, excluded
+}
+
 // callLyricsProvider calls a plugin's provider on its loop and waits for
 // its answer. The plugin's context and the caller's context both interrupt
 // the wait, so stopping a plugin releases a lookup in flight.
 func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
 	ch := make(chan lyricsProviderResult, 1)
 	var once sync.Once
+	scope := &lyricsQueryScope{ctx: ctx, excluded: app.ExcludedLyricsProviderIDs(ctx)}
 	deliver := func(r lyricsProviderResult) {
-		once.Do(func() { ch <- r })
+		once.Do(func() {
+			pl.popLyricsScope(scope)
+			ch <- r
+		})
 	}
 	if !pl.loop.post(func() {
+		pl.pushLyricsScope(scope)
 		if pl.stopping || fn == nil {
 			deliver(lyricsProviderResult{err: errors.New("lyrics provider stopped")})
 			return

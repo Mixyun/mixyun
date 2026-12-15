@@ -122,7 +122,7 @@ func WithExcludedLyricsProviders(ctx context.Context, ids []string) context.Cont
 }
 
 func excludedLyricsProviders(ctx context.Context) map[string]bool {
-	ids, _ := ctx.Value(lyricsExcludedKey{}).([]string)
+	ids := ExcludedLyricsProviderIDs(ctx)
 	if len(ids) == 0 {
 		return nil
 	}
@@ -131,4 +131,17 @@ func excludedLyricsProviders(ctx context.Context) map[string]bool {
 		out[id] = true
 	}
 	return out
+}
+
+// ExcludedLyricsProviderIDs returns the source keys a nested lyrics lookup
+// must skip, as put there by WithExcludedLyricsProviders.
+func ExcludedLyricsProviderIDs(ctx context.Context) []string {
+	ids, _ := ctx.Value(lyricsExcludedKey{}).([]string)
+	return slices.Clone(ids)
+}
+
+// HasLyricsProviderExclusions reports whether ctx is a restricted lookup,
+// whose answer must not be kept in, or read from, the ordinary lyrics memo.
+func HasLyricsProviderExclusions(ctx context.Context) bool {
+	return len(ExcludedLyricsProviderIDs(ctx)) > 0
 }

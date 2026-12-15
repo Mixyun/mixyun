@@ -328,3 +328,61 @@ func TestExcludedLyricsProviderSkippedInNestedLookup(t *testing.T) {
 		t.Errorf("provider asked %d times in an ordinary lookup", n)
 	}
 }
+
+// TestRestrictedLyricsLookupDoesNotShareMemo covers both orders. A nested
+// lookup that leaves a provider out must not read an ordinary cached answer
+// nor leave its own lower-priority answer for the desktop to read.
+func TestRestrictedLyricsLookupDoesNotShareMemo(t *testing.T) {
+	newApp := func(t *testing.T) (*lyricsSources, func(), *atomic.Int32) {
+		t.Helper()
+		ls := newLyricsSources(t)
+		onlySource(t, ls, settings.LyricsLRCLIB)
+		calls := &atomic.Int32{}
+		release := ls.c.a.RegisterLyricsProvider(LyricsProvider{
+			ID:   settings.LyricsLRCLIB,
+			Name: "LRCLIB",
+			Query: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+				calls.Add(1)
+				return lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{
+					{TimeMs: 1000, Text: "From plugin"}, {TimeMs: 2000, Text: "Again"},
+				}}, nil
+			},
+		})
+		return ls, release, calls
+	}
+	restricted := WithExcludedLyricsProviders(context.Background(), []string{settings.LyricsLRCLIB})
+
+	// Ordinary first: it caches the provider's answer; the restricted
+	// lookup must not read it from the memo.
+	ls, release, calls := newApp(t)
+	if l, err := ls.c.Lyrics(context.Background(), aSong); err != nil || l.Source != "LRCLIB" {
+		t.Fatalf("ordinary lookup = %+v, %v", l, err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("provider asked %d times in the ordinary lookup", calls.Load())
+	}
+	if _, err := ls.c.Lyrics(restricted, aSong); err == nil {
+		t.Fatal("a restricted lookup read the ordinary memo")
+	}
+	if calls.Load() != 1 {
+		t.Errorf("provider asked %d times after the restricted lookup", calls.Load())
+	}
+	release()
+
+	// Restricted first: it leaves no answer for the ordinary lookup, which
+	// must ask the provider itself.
+	ls, release, calls = newApp(t)
+	defer release()
+	if _, err := ls.c.Lyrics(restricted, aSong); err == nil {
+		t.Fatal("a restricted lookup found lyrics from the excluded provider")
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("excluded provider asked %d times", calls.Load())
+	}
+	if l, err := ls.c.Lyrics(context.Background(), aSong); err != nil || l.Source != "LRCLIB" {
+		t.Fatalf("ordinary lookup after a restricted one = %+v, %v", l, err)
+	}
+	if calls.Load() != 1 {
+		t.Errorf("provider asked %d times in the ordinary lookup", calls.Load())
+	}
+}

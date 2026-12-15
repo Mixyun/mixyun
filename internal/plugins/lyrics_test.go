@@ -2,7 +2,9 @@ package plugins
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -220,5 +222,117 @@ export default function activate(api) {
 	h.ui.mu.Unlock()
 	if calls != 1 {
 		t.Errorf("the provider ran %d times for one lookup, want 1", calls)
+	}
+}
+
+// TestTwoLyricsProvidersFallbackIsBounded has two plugins that each use
+// api.catalog.lyrics as their fallback. The exclusion chain crosses both,
+// so each is asked once instead of passing the track back and forth.
+func TestTwoLyricsProvidersFallbackIsBounded(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	plugin := func(id, key, toast string) string {
+		return `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "` + key + `", name: "` + id + `",
+    async query(track) {
+      api.ui.toast("` + toast + `");
+      await new Promise(r => setTimeout(r, 20));
+      try { return await api.catalog.lyrics(track); }
+      catch (err) { return null; }
+    },
+  });
+  api.ui.toast("ready");
+}`
+	}
+	h.install("a", manifest("a"), map[string]string{"index.js": plugin("A", "lrclib", "callA")})
+	h.install("b", manifest("b"), map[string]string{"index.js": plugin("B", "custom-lyrics", "callB")})
+	h.enable("a", "b")
+	h.wait("both providers", func() bool {
+		return h.ui.said("ready") && providerCount(h) == 2
+	})
+	song := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Song"}
+	if _, err := h.a.Services().Catalog.Lyrics(context.Background(), song); err == nil {
+		t.Fatal("mutual fallback produced lyrics")
+	}
+	// Give any nested work a moment to settle, then count the calls.
+	time.Sleep(100 * time.Millisecond)
+	h.ui.mu.Lock()
+	ca, cb := 0, 0
+	for _, msg := range h.ui.toasts {
+		if msg == "info: callA" {
+			ca++
+		}
+		if msg == "info: callB" {
+			cb++
+		}
+	}
+	h.ui.mu.Unlock()
+	if ca == 0 || cb == 0 || ca > 2 || cb > 2 {
+		t.Errorf("A ran %d times, B %d; the fallback chain must stop after at most one hop back", ca, cb)
+	}
+}
+
+func providerCount(h *testHost) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.providers)
+}
+
+// TestLyricsProviderFallbackCancellation stops the caller while both
+// plugins are passing a track to each other: the lookup ends at once with
+// the caller's error and the chain does not keep starting new work.
+func TestLyricsProviderFallbackCancellation(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	provider := func(key, toast string) string {
+		return `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "` + key + `", name: "` + key + `",
+    async query(track) {
+      api.ui.toast("` + toast + `");
+      await new Promise(r => setTimeout(r, 300));
+      try { return await api.catalog.lyrics(track); }
+      catch (err) { return null; }
+    },
+  });
+  api.ui.toast("ready");
+}`
+	}
+	h.install("a", manifest("a"), map[string]string{"index.js": provider("lrclib", "callA")})
+	h.install("b", manifest("b"), map[string]string{"index.js": provider("custom-lyrics", "callB")})
+	h.enable("a", "b")
+	h.wait("both providers", func() bool { return providerCount(h) == 2 })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		cancel()
+	}()
+	start := time.Now()
+	song := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Song"}
+	_, err := h.a.Services().Catalog.Lyrics(ctx, song)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup returned %v", err)
+	}
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("cancelled lookup took %v", took)
+	}
+	time.Sleep(150 * time.Millisecond)
+	h.ui.mu.Lock()
+	ca, cb := 0, 0
+	for _, msg := range h.ui.toasts {
+		if msg == "info: callA" {
+			ca++
+		}
+		if msg == "info: callB" {
+			cb++
+		}
+	}
+	h.ui.mu.Unlock()
+	if ca > 1 || cb > 1 {
+		t.Errorf("cancellation didn't stop the chain: A %d, B %d", ca, cb)
 	}
 }
