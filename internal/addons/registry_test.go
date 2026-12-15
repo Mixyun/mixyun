@@ -690,10 +690,14 @@ func TestUninstallReportsCleanupFailureAndRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	staged, ok := uninstalls["themes/ocean"]
-	if !ok || staged == "" {
-		t.Fatalf("the exact staged folder wasn't recorded: %v", uninstalls)
+	name, ok := uninstalls["themes/ocean"]
+	if !ok || !validStagingName(name, "ocean") {
+		t.Fatalf("a valid staging name wasn't recorded: %v", uninstalls)
 	}
+	if name != filepath.Base(name) {
+		t.Fatalf("recorded a path instead of a basename: %q", name)
+	}
+	staged := filepath.Join(m.Dir, "themes", name)
 	if _, err := os.Stat(staged); err != nil {
 		t.Fatalf("recorded staging folder missing: %v", err)
 	}
@@ -722,4 +726,81 @@ func TestUninstallReportsCleanupFailureAndRetries(t *testing.T) {
 	}
 	kept(backup)
 	kept(inprogress)
+}
+
+// TestUninstallPendingPathStaysInDataDir copies the pending-uninstall record
+// into another data dir: its retry must only touch the copy's own folders,
+// never the original data dir the absolute path used to name.
+func TestUninstallPendingPathStaysInDataDir(t *testing.T) {
+	manifest := themeJSON("ocean")
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`)
+	srv := customRegistryServer(t, &regJSON, map[string]string{"themes/ocean/theme.json": manifest})
+	a := NewManager(t.TempDir(), nil)
+	a.HTTP = srv.Client()
+	r, err := a.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+	a.cleanupErr = errors.New("cleanup failed")
+	if err := a.Uninstall(KindTheme, "ocean"); err == nil {
+		t.Fatal("expected the cleanup failure to be reported")
+	}
+	au, err := a.readUninstalls()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := au["themes/ocean"]
+	if !validStagingName(name, "ocean") || name != filepath.Base(name) {
+		t.Fatalf("recorded path must be a staging basename: %q", name)
+	}
+	stagedA := filepath.Join(a.Dir, "themes", name)
+	if _, err := os.Stat(stagedA); err != nil {
+		t.Fatalf("original staging folder missing: %v", err)
+	}
+
+	// Duplicate just the record into another data dir.
+	bDir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join(a.Dir, ".registry-uninstalls.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bDir, ".registry-uninstalls.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b := NewManager(bDir, nil)
+	b.HTTP = srv.Client()
+	if err := b.Uninstall(KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stagedA); err != nil {
+		t.Errorf("retry in the copy deleted the original folder: %v", err)
+	}
+	bu, _ := b.readUninstalls()
+	if len(bu) != 0 {
+		t.Errorf("copy's pending record not cleared: %v", bu)
+	}
+}
+
+// TestUninstallRejectsOutOfScopePendingPath refuses recorded paths that are
+// absolute, escape the add-ons folder, or merely share the staging prefix.
+func TestUninstallRejectsOutOfScopePendingPath(t *testing.T) {
+	for _, bad := range []string{
+		"/absolute/elsewhere",
+		"../escape",
+		"themes/other",
+		".ocean-uninstall-backup",
+	} {
+		t.Run(bad, func(t *testing.T) {
+			m := NewManager(t.TempDir(), nil)
+			if err := m.writeUninstalls(map[string]string{"themes/ocean": bad}); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Uninstall(KindTheme, "ocean"); err == nil {
+				t.Fatalf("accepted out-of-scope pending path %q", bad)
+			}
+		})
+	}
 }

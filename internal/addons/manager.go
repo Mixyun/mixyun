@@ -170,11 +170,15 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	if err != nil {
 		return err
 	}
-	// Retry only the exact folder a committed uninstall left behind. A
-	// prefix match would also catch a user's backup or an in-progress
-	// install's temporary files with the same name.
-	if prev, ok := uninstalls[key]; ok {
-		if err := os.RemoveAll(prev); err != nil {
+	parent := filepath.Dir(dir)
+	// Retry only a staging folder recorded by name in this data directory.
+	// An absolute or escaping path could point into another copy of the
+	// user's data after it was moved or duplicated.
+	if name, ok := uninstalls[key]; ok {
+		if !validStagingName(name, id) {
+			return fmt.Errorf("addons: refusing an out-of-scope pending uninstall of %s", id)
+		}
+		if err := os.RemoveAll(filepath.Join(parent, name)); err != nil {
 			return fmt.Errorf("addons: cleaning a previous uninstall of %s: %w", id, err)
 		}
 		delete(uninstalls, key)
@@ -186,7 +190,6 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	// record: a fixed sibling name might hold a user's backup. If the record
 	// cannot be written, put the add-on back instead of leaving a stale
 	// record for a folder that is gone.
-	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
@@ -217,13 +220,35 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	// Record the exact staging path if cleanup fails, so a retry removes
 	// only that folder and never a prefix of unrelated sibling directories.
 	if err := m.removeStaged(staging); err != nil {
-		uninstalls[key] = staging
+		uninstalls[key] = filepath.Base(staging)
 		if we := m.writeUninstalls(uninstalls); we != nil {
 			return we
 		}
 		return fmt.Errorf("addons: removing %s: %w", id, err)
 	}
 	return nil
+}
+
+// validStagingName accepts only the basename of a folder this manager made
+// for id: one local component with the uninstall prefix and a suffix. An
+// absolute path or one with parent escapes is refused.
+func validStagingName(name, id string) bool {
+	if name == "" || name != filepath.Base(name) || !filepath.IsLocal(name) {
+		return false
+	}
+	prefix := "." + id + "-uninstall-"
+	suffix, ok := strings.CutPrefix(name, prefix)
+	if !ok || suffix == "" || !filepath.IsLocal(suffix) {
+		return false
+	}
+	// os.MkdirTemp's random suffix is decimal digits; reject a name that
+	// merely shares the prefix, such as a user's own backup folder.
+	for _, c := range suffix {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // removeStaged removes the folder an uninstall staged; tests replace it to
