@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,11 +145,50 @@ type video struct {
 
 func view(ctx context.Context, bv string) (video, error) {
 	var v video
-	err := get(ctx, "web-interface/view", url.Values{"bvid": {bv}}, &v)
-	if err == nil && (v.BVID != bv || len(v.Pages) == 0 || v.Pages[0].CID <= 0) {
-		err = ErrUnavailable
+	if err := get(ctx, "web-interface/view", url.Values{"bvid": {bv}}, &v); err != nil {
+		return v, err
 	}
-	return v, err
+	if v.BVID != bv {
+		return v, ErrUnavailable
+	}
+	// Every reader of a video's pages takes the first that plays: the
+	// metadata of a bare BV, its default CID and the pages listed. The API
+	// may list them in another order, repeat a CID or name a broken page,
+	// and none of that can be left to each reader to decide.
+	v.Pages = orderedPages(v.Pages)
+	if len(v.Pages) == 0 {
+		return v, ErrUnavailable
+	}
+	return v, nil
+}
+
+// orderedPages is pages in page order, each CID once, without the pages that
+// name none: a video's pages as its metadata and playback both read them.
+func orderedPages(pages []page) []page {
+	pages = slices.Clone(pages)
+	slices.SortStableFunc(pages, func(a, b page) int { return a.Page - b.Page })
+	seen := make(map[int64]bool, len(pages))
+	out := pages[:0]
+	for _, part := range pages {
+		if part.CID <= 0 || part.Page <= 0 || seen[part.CID] {
+			continue
+		}
+		seen[part.CID] = true
+		out = append(out, part)
+	}
+	return out
+}
+
+// Parts lists every playable page of a video in page order. It accepts a
+// bare BV or a BV.CID and lists the pages either way: a CID names the page
+// to start from, not the pages to list. A page whose CID repeats an earlier
+// one appears once, and a page without a CID or page number is skipped.
+func Parts(ctx context.Context, id string) ([]media.Track, error) {
+	bv, _, err := splitID(id)
+	if err != nil {
+		return nil, err
+	}
+	return parts(ctx, bv)
 }
 
 func parts(ctx context.Context, bv string) ([]media.Track, error) {
@@ -156,11 +196,8 @@ func parts(ctx context.Context, bv string) ([]media.Track, error) {
 	if err != nil {
 		return nil, err
 	}
-	var tracks []media.Track
+	tracks := make([]media.Track, 0, len(v.Pages))
 	for _, part := range v.Pages {
-		if part.CID <= 0 {
-			continue
-		}
 		title := v.Title
 		if len(v.Pages) > 1 {
 			title = fmt.Sprintf("P%d %s · %s", part.Page, part.Part, v.Title)

@@ -2158,6 +2158,8 @@
   "tracksMoreFor": "{title} 的更多选项",
   "tracksPause": "暂停 {title}",
   "tracksPlay": "播放 {title}",
+  "tracksPlayFromPart": "从 {part} 起连播",
+  "tracksPartUnavailable": "这一 P 已不在该视频中",
   "updateOfferDownloading": "正在下载…",
   "updateOfferHave": "你当前使用的是 {version}。{how}",
   "updateOfferHaveAuto": "你当前使用的是 {version}。若要不经询问即安装新版本，请在“设置 › 通用”中开启“无需询问即安装更新”。",
