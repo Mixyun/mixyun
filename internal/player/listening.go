@@ -97,6 +97,17 @@ func (p *Player) finishListening(reason recommend.EndReason) {
 	p.emit(StateChange)
 }
 
+// acceptMove commits the manual Next's user skip when the move is actually
+// accepted, before the next entry starts and interrupts the listening play.
+// A refused move never commits it, keeping the active interval and count.
+func (p *Player) acceptMove(m *move) {
+	if m == nil || !m.userSkip || m.skipDone {
+		return
+	}
+	m.skipDone = true
+	p.finishListening(recommend.UserSkip)
+}
+
 func (p *Player) RemoteNext() {
 	p.do(func() {
 		p.finishListening(recommend.RemoteSkip)

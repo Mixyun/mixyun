@@ -39,6 +39,17 @@ func (a *App) readOn(ctx context.Context, p media.Playlist, onPage func(media.Pl
 		}
 	case media.SourceSpotify:
 		read = a.spotify.PlaylistPageCounting
+	case media.SourceJellyfin:
+		_, native, err := media.ParseID(p.ID)
+		if err != nil {
+			return p, err
+		}
+		if p.More != "" {
+			if err := a.jellyfinContinuationCurrent(p.More); err != nil {
+				return p, err
+			}
+		}
+		read = a.jellyfinPlaylistReader(native)
 	}
 	if read == nil || p.More == "" {
 		return p, nil

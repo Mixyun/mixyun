@@ -319,6 +319,8 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 		return a.netease.Playlist(ctx, native, a.neteaseUserID(ctx))
 	case media.SourceBilibili:
 		return a.biliPage(ctx, native, 1)
+	case media.SourceJellyfin:
+		return a.jellyfinPlaylist(ctx, native)
 	case media.SourceLocal:
 		return a.library.Playlist(native)
 	}

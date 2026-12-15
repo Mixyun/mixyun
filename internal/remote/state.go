@@ -41,6 +41,13 @@ type Track struct {
 	Album   string   `json:"album,omitempty"`
 	Source  string   `json:"source,omitempty"`
 	Artwork string   `json:"artwork,omitempty"`
+	// ID is the track's public media ID (for example ne:123, qq:MID or
+	// sp:abc), never a local file or server path. An older MixMusic tells
+	// none; Entry remains the queue's identity.
+	ID string `json:"id,omitempty"`
+	// NeteaseID is the NetEase Cloud Music recording this track is or is
+	// matched to, told without searching, and separately from ID.
+	NeteaseID string `json:"neteaseId,omitempty"`
 	// Entry names the track's entry in the queue, for the commands on the
 	// queue: an older MixMusic tells none.
 	Entry string `json:"entry,omitempty"`
@@ -161,8 +168,31 @@ func cleanTrack(t Track) Track {
 	if !strings.HasPrefix(t.Artwork, "https://") || len(t.Artwork) > 2048 {
 		t.Artwork = ""
 	}
+	t.ID = cleanMediaID(t.ID)
+	t.NeteaseID = cleanNeteaseID(t.NeteaseID)
 	t.Entry = cleanEntry(t.Entry)
 	return t
+}
+
+// cleanMediaID keeps only public media IDs, so a local path or a server ID
+// never crosses the remote control connection.
+func cleanMediaID(s string) string {
+	for _, prefix := range []string{"ne:", "sp:", "qq:", "yt:"} {
+		if strings.HasPrefix(s, prefix) {
+			if id := cleanToken(s, 128); len(id) > len(prefix) {
+				return id
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
+func cleanNeteaseID(s string) string {
+	if id := cleanMediaID(s); strings.HasPrefix(id, "ne:") {
+		return id
+	}
+	return ""
 }
 
 // cleanEntry is the name of an entry of the queue, or "" for one that

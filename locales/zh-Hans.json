@@ -70,6 +70,8 @@
   "accountSettingsJellyfinSignedIn": "已登录 Jellyfin",
   "accountSettingsJellyfinToken": "API 令牌",
   "accountSettingsJellyfinUse": "使用 {name}",
+  "accountSettingsJellyfinUser": "Jellyfin 用户",
+  "accountSettingsJellyfinUserTokenNeeded": "歌单需要 Jellyfin 用户访问令牌；API 密钥没有用户身份，仍可用于音乐库搜索和播放。",
   "accountSettingsJellyfinWaiting": "正在连接…",
   "accountSettingsNasAccess": "请检查 NAS 用户名、密码和目录权限。",
   "accountSettingsNasAddress": "请输入目录地址、用户名和密码。HTTP 仅支持私网 IP 地址。",

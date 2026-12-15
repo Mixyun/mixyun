@@ -104,6 +104,8 @@
   "accountSettingsJellyfinSignedIn": "Signed in to Jellyfin",
   "accountSettingsJellyfinToken": "API token",
   "accountSettingsJellyfinUse": "Use {name}",
+  "accountSettingsJellyfinUser": "Jellyfin user",
+  "accountSettingsJellyfinUserTokenNeeded": "Playlists need a Jellyfin user access token. An API key has no user identity; library search and playback still work.",
   "accountSettingsJellyfinWaiting": "connecting…",
   "@accountSettingsLastfmWaiting": {
     "placeholders": {
