@@ -275,6 +275,19 @@ const defaultLimit = 50
 // query, limit at a time from offset. It returns the page and the total
 // number of matches, so that a caller can page through them.
 func (c *Client) Search(ctx context.Context, query string, limit, offset int) (Page, error) {
+	return c.search(ctx, "", query, limit, offset)
+}
+
+// SearchLibrary asks the server for songs of one music library alone, so
+// that a selected library's search never returns another library's songs.
+func (c *Client) SearchLibrary(ctx context.Context, libraryID, query string, limit, offset int) (Page, error) {
+	if !validID(libraryID) {
+		return Page{}, ErrBadItemID
+	}
+	return c.search(ctx, libraryID, query, limit, offset)
+}
+
+func (c *Client) search(ctx context.Context, libraryID, query string, limit, offset int) (Page, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return Page{}, ErrEmptyQuery
@@ -296,6 +309,9 @@ func (c *Client) Search(ctx context.Context, query string, limit, offset int) (P
 		"StartIndex":       {fmt.Sprint(offset)},
 		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear"},
 	}
+	if libraryID != "" {
+		params.Set("ParentId", libraryID)
+	}
 	var r struct {
 		Items            []Item `json:"Items"`
 		TotalRecordCount int    `json:"TotalRecordCount"`
@@ -306,6 +322,11 @@ func (c *Client) Search(ctx context.Context, query string, limit, offset int) (P
 	}
 	if r.Items == nil {
 		r.Items = []Item{}
+	}
+	for _, item := range r.Items {
+		if err := c.checkServer(ctx, item.ServerID); err != nil {
+			return Page{}, err
+		}
 	}
 	return Page{Items: r.Items, Total: r.TotalRecordCount, Start: offset, Limit: limit}, nil
 }

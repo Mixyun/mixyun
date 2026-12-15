@@ -9,12 +9,17 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
 // validID tells whether id names an item alone: Jellyfin's IDs are hex or
 // GUIDs, so anything that could climb out of a path is refused.
+// ValidID reports whether id is a Jellyfin item or library ID safe to use
+// in an API path and query.
+func ValidID(id string) bool { return validID(id) }
+
 func validID(id string) bool {
 	if id == "" || len(id) > 128 {
 		return false
@@ -90,6 +95,10 @@ func (c *Client) checkServer(ctx context.Context, itemServer string) error {
 type Stream struct {
 	ranges      *stream.Ranges
 	contentType string
+
+	mu          sync.Mutex
+	cancel      context.CancelFunc
+	interrupted func() bool
 }
 
 // Read reads the song's bytes from where the reader is.
@@ -103,6 +112,17 @@ func (s *Stream) Seek(offset int64, whence int) (int64, error) {
 // Close stops the stream.
 func (s *Stream) Close() error { return s.ranges.Close() }
 
+// Wake stops a read waiting for bytes when the caller interrupted it, as a
+// seek does, so the deck can ask for the bytes it seeks to at once.
+func (s *Stream) Wake() {
+	s.mu.Lock()
+	cancel, interrupted := s.cancel, s.interrupted
+	s.mu.Unlock()
+	if cancel != nil && interrupted != nil && interrupted() {
+		cancel()
+	}
+}
+
 // ContentType is the file's media type, as the server named it.
 func (s *Stream) ContentType() string { return s.contentType }
 
@@ -110,6 +130,12 @@ func (s *Stream) ContentType() string { return s.contentType }
 // returns once the first bytes came. item is normally one Lookup read: an
 // item another server owns is refused before any request.
 func (c *Client) Open(ctx context.Context, item Item) (*Stream, error) {
+	return c.OpenWithInterrupt(ctx, item, nil)
+}
+
+// OpenWithInterrupt is Open, whose reads stop waiting for bytes when
+// interrupted returns true, as the engine's seeks ask.
+func (c *Client) OpenWithInterrupt(ctx context.Context, item Item, interrupted func() bool) (*Stream, error) {
 	if !validID(item.ID) {
 		return nil, ErrBadItemID
 	}
@@ -123,12 +149,20 @@ func (c *Client) Open(ctx context.Context, item Item) (*Stream, error) {
 		return nil, ErrSignedOut
 	}
 	hc := c.httpClient(origin)
-	s := &Stream{}
+	s := &Stream{interrupted: interrupted}
 	readBlock := func(parent context.Context, offset, length int64) ([]byte, int64, error) {
+		if interrupted != nil && interrupted() {
+			return nil, 0, stream.ErrInterrupted
+		}
+		readCtx, cancel := context.WithCancel(parent)
+		s.mu.Lock()
+		s.cancel = cancel
+		s.mu.Unlock()
+		defer cancel()
 		u := *base
 		u.Path = strings.TrimRight(base.Path, "/") + "/Audio/" + item.ID + "/stream"
 		u.RawQuery = url.Values{"static": {"true"}}.Encode()
-		req, err := http.NewRequestWithContext(parent, http.MethodGet, u.String(), nil)
+		req, err := http.NewRequestWithContext(readCtx, http.MethodGet, u.String(), nil)
 		if err != nil {
 			return nil, 0, errors.New("jellyfin: bad server address")
 		}
@@ -142,6 +176,9 @@ func (c *Client) Open(ctx context.Context, item Item) (*Stream, error) {
 		if err != nil {
 			if parent.Err() != nil {
 				return nil, 0, parent.Err()
+			}
+			if interrupted != nil && interrupted() {
+				return nil, 0, stream.ErrInterrupted
 			}
 			if origin == "" {
 				return nil, 0, err
@@ -180,6 +217,9 @@ func (c *Client) Open(ctx context.Context, item Item) (*Stream, error) {
 		if err != nil {
 			if parent.Err() != nil {
 				return nil, 0, parent.Err()
+			}
+			if interrupted != nil && interrupted() {
+				return nil, 0, stream.ErrInterrupted
 			}
 			return nil, 0, fmt.Errorf("Jellyfin's answer broke off: %w", err)
 		}
