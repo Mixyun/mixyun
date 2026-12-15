@@ -223,11 +223,31 @@ var ErrAlreadyInstalled = errors.New("addons: an add-on with this ID is already 
 // replaces it.
 var ErrOtherSource = errors.New("addons: this add-on is installed from another registry; remove it first")
 
+// checkInstallable reports whether an add-on of key may be installed from
+// sourceKey: it must be absent, or installed from that same source, never
+// placed in the folder by hand or installed from another registry.
+func (m *Manager) checkInstallable(final string, sources map[string]string, key, sourceKey string) error {
+	if _, err := os.Stat(final); err == nil {
+		installed := sources[key]
+		if installed == "" {
+			return ErrAlreadyInstalled
+		}
+		if installed != sourceKey {
+			return ErrOtherSource
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Install downloads an add-on of the registry into the user's add-ons,
 // replacing the version installed from the same registry. The add-on's
 // manifest must be valid and of the id the registry lists, or nothing
 // changes. An add-on installed from another source, or placed in the folder
-// by hand, is never silently overwritten.
+// by hand, is never silently overwritten. The download runs without the
+// manager's lock, so a slow registry cannot block an uninstall on the UI
+// thread; the lock is taken again to commit, rechecking what changed.
 func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string) error {
 	if !settings.ValidID(id) {
 		return errors.New("addons: bad add-on id")
@@ -242,29 +262,25 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 	if m.isBuiltin(folder(kind), id) {
 		return ErrBuiltin
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	sourceKey := r.SourceURL
 	if sourceKey == "" {
 		sourceKey = r.BaseURL
 	}
 	key := folder(kind) + "/" + id
 	final := filepath.Join(m.Dir, folder(kind), id)
+
+	// A quick check under the lock fails early for a hand-placed or foreign
+	// add-on, before any slow download.
+	m.mu.Lock()
 	sources, err := m.readSources()
+	if err == nil {
+		err = m.checkInstallable(final, sources, key, sourceKey)
+	}
+	m.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(final); err == nil {
-		installed := sources[key]
-		if installed == "" {
-			return ErrAlreadyInstalled
-		}
-		if installed != sourceKey {
-			return ErrOtherSource
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
+
 	parent, err := m.FolderOf(kind)
 	if err != nil {
 		return err
@@ -294,6 +310,18 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 		if err := os.WriteFile(dst, data, 0o644); err != nil {
 			return err
 		}
+	}
+
+	// Commit under the lock, rechecking the folder and the source record:
+	// they may have changed while the files were downloading.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sources, err = m.readSources()
+	if err != nil {
+		return err
+	}
+	if err := m.checkInstallable(final, sources, key, sourceKey); err != nil {
+		return err
 	}
 	old := final + ".old"
 	os.RemoveAll(old)
@@ -350,6 +378,9 @@ func (m *Manager) readSources() (map[string]string, error) {
 }
 
 func (m *Manager) writeSources(sources map[string]string) error {
+	if m.sourceWriteErr != nil {
+		return m.sourceWriteErr
+	}
 	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
 		return err
 	}

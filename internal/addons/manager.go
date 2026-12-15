@@ -38,6 +38,10 @@ type Manager struct {
 	// HTTP fetches the community registry and the add-ons it lists.
 	HTTP *http.Client
 
+	// sourceWriteErr makes writeSources fail deterministically (tests),
+	// instead of relying on file permissions that differ by platform.
+	sourceWriteErr error
+
 	mu sync.Mutex
 }
 
@@ -154,16 +158,35 @@ func (m *Manager) Uninstall(kind Kind, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	key := folder(kind) + "/" + id
+	dir := filepath.Join(m.Dir, folder(kind), id)
 	sources, err := m.readSources()
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(filepath.Join(m.Dir, folder(kind), id)); err != nil {
-		return err
+	// Stage the folder before dropping its source record: if the record
+	// cannot be written, put the add-on back instead of leaving a stale
+	// record for a folder that is gone.
+	staged := dir + ".uninstall"
+	os.RemoveAll(staged)
+	hadFolder := true
+	if err := os.Rename(dir, staged); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		hadFolder = false
 	}
-	if _, ok := sources[key]; ok {
+	_, hadSource := sources[key]
+	if hadSource {
 		delete(sources, key)
-		return m.writeSources(sources)
+		if err := m.writeSources(sources); err != nil {
+			if hadFolder {
+				os.Rename(staged, dir)
+			}
+			return err
+		}
+	}
+	if hadFolder {
+		os.RemoveAll(staged)
 	}
 	return nil
 }

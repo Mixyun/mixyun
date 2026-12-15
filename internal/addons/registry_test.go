@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
@@ -409,12 +410,9 @@ func TestInstallRollsBackWhenSourceRecordWriteFails(t *testing.T) {
 	r2.Themes[0].Version = "2.0.0"
 	r2.Themes[0].Checksums = map[string]string{"theme.json": sha256Hex(v2), "theme.css": sha256Hex(css)}
 
-	// The add-ons folder refuses new files, so writing the source record
-	// fails while the record file itself is still readable.
-	if err := os.Chmod(m.Dir, 0o555); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(m.Dir, 0o755) })
+	// Fail the source-record write deterministically, on every platform
+	// and even when tests run as root.
+	m.sourceWriteErr = errors.New("disk full")
 	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err == nil {
 		t.Fatal("install succeeded though the source record could not be written")
 	}
@@ -432,13 +430,170 @@ func TestInstallRollsBackWhenSourceRecordWriteFails(t *testing.T) {
 		}
 	}
 
-	if err := os.Chmod(m.Dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	m.sourceWriteErr = nil
 	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err != nil {
 		t.Fatalf("retry after the write failure: %v", err)
 	}
 	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != v2 {
 		t.Fatalf("updated version = %q, %v", data, err)
+	}
+}
+
+// gateTransport holds requests until released, then lets them reach the
+// server. It makes a download block deterministically on every platform.
+type gateTransport struct {
+	started chan struct{}
+	release chan struct{}
+	base    http.RoundTripper
+}
+
+func (g *gateTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	select {
+	case <-g.started:
+	default:
+		close(g.started)
+	}
+	<-g.release
+	return g.base.RoundTrip(r)
+}
+
+func newGateClient(base http.RoundTripper) (*http.Client, *gateTransport) {
+	g := &gateTransport{started: make(chan struct{}), release: make(chan struct{}), base: base}
+	return &http.Client{Transport: g}, g
+}
+
+// TestInstallDoesNotBlockUninstallWhileDownloading installs A with a slow
+// download and uninstalls B meanwhile: the uninstall, done on the UI thread,
+// must not wait for the download's per-request timeout.
+func TestInstallDoesNotBlockUninstallWhileDownloading(t *testing.T) {
+	betaJSON := `{"version":2,"themes":[{"id":"beta","name":"Beta","version":"1.0.0","author":"A","path":"themes/beta","files":["theme.json"]}]}`
+	oceanJSON := `{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`
+	files := map[string]string{
+		"themes/beta/theme.json":  themeJSON("beta"),
+		"themes/ocean/theme.json": themeJSON("ocean"),
+	}
+	reg := betaJSON
+	srv := customRegistryServer(t, &reg, files)
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	br, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), br, KindTheme, "beta"); err != nil {
+		t.Fatal(err)
+	}
+	reg = oceanJSON
+	or, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client, gate := newGateClient(srv.Client().Transport)
+	m.HTTP = client
+	installed := make(chan error, 1)
+	go func() { installed <- m.Install(context.Background(), or, KindTheme, "ocean") }()
+	<-gate.started
+
+	uninstalled := make(chan error, 1)
+	go func() { uninstalled <- m.Uninstall(KindTheme, "beta") }()
+	select {
+	case err := <-uninstalled:
+		if err != nil {
+			t.Fatalf("uninstall beta: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Uninstall blocked on the in-flight download")
+	}
+
+	close(gate.release)
+	if err := <-installed; err != nil {
+		t.Fatalf("install ocean: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "beta")); !os.IsNotExist(err) {
+		t.Errorf("beta not removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean")); err != nil {
+		t.Errorf("ocean not installed: %v", err)
+	}
+}
+
+// TestInstallRechecksAfterDownload catches a folder placed by hand while
+// the files are downloading: the commit must refuse it instead of replacing
+// it after the download finishes.
+func TestInstallRechecksAfterDownload(t *testing.T) {
+	manifest := themeJSON("ocean")
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`)
+	srv := customRegistryServer(t, &regJSON, map[string]string{"themes/ocean/theme.json": manifest})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client, gate := newGateClient(srv.Client().Transport)
+	m.HTTP = client
+	installed := make(chan error, 1)
+	go func() { installed <- m.Install(context.Background(), r, KindTheme, "ocean") }()
+	<-gate.started
+
+	dir := filepath.Join(m.Dir, "themes", "ocean")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "theme.json"), []byte("hand placed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	close(gate.release)
+	if err := <-installed; !errors.Is(err, ErrAlreadyInstalled) {
+		t.Fatalf("install = %v, want ErrAlreadyInstalled", err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "theme.json")); string(data) != "hand placed" {
+		t.Fatalf("overwrote the hand-placed add-on: %q", data)
+	}
+}
+
+// TestUninstallRestoresFolderWhenSourceWriteFails stages the folder before
+// dropping its record, and puts it back if the record cannot be written,
+// so the disk and the UI stay consistent.
+func TestUninstallRestoresFolderWhenSourceWriteFails(t *testing.T) {
+	manifest := themeJSON("ocean")
+	regJSON := fmt.Sprintf(`{"version":2,"themes":[{"id":"ocean","name":"Ocean","version":"1.0.0","author":"A","path":"themes/ocean","files":["theme.json"]}]}`)
+	srv := customRegistryServer(t, &regJSON, map[string]string{"themes/ocean/theme.json": manifest})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+
+	m.sourceWriteErr = errors.New("disk full")
+	if err := m.Uninstall(KindTheme, "ocean"); err == nil {
+		t.Fatal("uninstall succeeded though the source record could not be written")
+	}
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != manifest {
+		t.Fatalf("folder not restored: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean.uninstall")); !os.IsNotExist(err) {
+		t.Errorf("staged folder left behind: %v", err)
+	}
+	sources, err := m.readSources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sources["themes/ocean"] != r.SourceURL {
+		t.Errorf("source record dropped: %v", sources)
+	}
+
+	m.sourceWriteErr = nil
+	if err := m.Uninstall(KindTheme, "ocean"); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "themes", "ocean")); !os.IsNotExist(err) {
+		t.Errorf("folder not removed: %v", err)
 	}
 }
