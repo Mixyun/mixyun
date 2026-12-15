@@ -172,18 +172,53 @@ func (p *Player) Seek(t time.Duration) {
 }
 
 // Next skips to the next track.
-func (p *Player) Next() {
-	p.do(func() {
-		if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
-			p.finishListening(recommend.UserSkip)
-		}
-		p.advance(false)
-	})
+func (p *Player) Next() { p.do(p.next) }
+
+// next is Next on the player's goroutine.
+func (p *Player) next() { p.nextWith(nil) }
+
+// nextWith is a manual Next with allow checked on the resolved candidate;
+// its user skip is committed only when the move is accepted.
+func (p *Player) nextWith(allow func(Item) bool) bool {
+	userSkip := p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0
+	return p.advanceWhen(false, allow, userSkip)
+}
+
+// NextWhen moves on as Next does when allow accepts the entry the manual
+// move reaches. allow runs on the player's goroutine in the same task as the
+// move, so two quick presses cannot both pass a check for the same entry.
+// It reports whether the move was allowed; false leaves the queue and
+// position as they were.
+func (p *Player) NextWhen(allow func(Item) bool) bool {
+	result := make(chan bool, 1)
+	p.do(func() { result <- p.nextWith(allow) })
+	select {
+	case ok := <-result:
+		return ok
+	case <-p.done:
+		return false
+	}
 }
 
 // Previous goes back to the start of the track, or to the one before
 // early in it.
 func (p *Player) Previous() { p.do(p.previous) }
+
+// PreviousWhen goes back as Previous does when allow accepts the entry the
+// manual move reaches (or restarts). allow runs on the player's goroutine
+// in the same task as the move, so two quick presses cannot both pass a
+// check for the same entry. It reports whether the move was allowed; false
+// leaves the queue and position as they were.
+func (p *Player) PreviousWhen(allow func(Item) bool) bool {
+	result := make(chan bool, 1)
+	p.do(func() { result <- p.previousWhen(allow) })
+	select {
+	case ok := <-result:
+		return ok
+	case <-p.done:
+		return false
+	}
+}
 
 // SetVolume sets the volume, from 0 to 1, and unmutes. A volume that
 // isn't a number changes nothing.
@@ -321,11 +356,14 @@ func (p *Player) applySpeed(s settings.Settings) {
 }
 
 // heard is how long d of the current track takes to hear, at its speed.
-func (p *Player) heard(d time.Duration) time.Duration {
-	if p.s.Speed <= 0 {
+func (p *Player) heard(d time.Duration) time.Duration { return p.s.heard(d) }
+
+// heard is how long d of the current track takes to hear, at its speed.
+func (s State) heard(d time.Duration) time.Duration {
+	if s.Speed <= 0 {
 		return d
 	}
-	return time.Duration(float64(d) / p.s.Speed)
+	return time.Duration(float64(d) / s.Speed)
 }
 
 // reflag finds again which entries the queue passes over, as the settings
@@ -352,6 +390,16 @@ func (p *Player) reflag() {
 // playAt plays the queue's entry at i from start, or holds it there when
 // autoplay is false.
 func (p *Player) playAt(i int, start time.Duration, autoplay bool) {
+	p.playAtWith(i, start, autoplay, true)
+}
+
+// playAtKeepingListening plays the entry as playAt does while keeping the
+// current listening play, for restoring a held entry after a refused move.
+func (p *Player) playAtKeepingListening(i int, start time.Duration, autoplay bool) {
+	p.playAtWith(i, start, autoplay, false)
+}
+
+func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt bool) {
 	if i < 0 || i >= len(p.s.Queue) {
 		return
 	}
@@ -360,7 +408,11 @@ func (p *Player) playAt(i int, start time.Duration, autoplay bool) {
 		return
 	}
 	entry := p.s.Queue[i]
-	p.finishListening(recommend.Interrupted)
+	if interrupt {
+		p.finishListening(recommend.Interrupted)
+	} else {
+		p.listening.resetInterval()
+	}
 	if cur, ok := p.s.Current(); !ok || cur.UID != entry.UID {
 		p.s.Live = false // until its stream is found
 		// An episode that becomes current goes on where the user left it.
@@ -977,16 +1029,25 @@ func (p *Player) seek(t time.Duration) {
 // advance moves on from the current track: ended tells an end from a skip.
 // It goes to the next entry, round to the first on repeat all, or to a
 // radio with autoplay, past the entries the queue passes over.
-func (p *Player) advance(ended bool) {
+func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil, false) }
+
+// advanceWhen is advance with allow checked on every candidate the move
+// resolves, including continuations after skipped entries and label checks.
+// It reports whether the move was allowed; false leaves what plays as it was.
+func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip bool) bool {
 	if len(p.s.Queue) == 0 {
-		return
+		return true
 	}
 	if ended && p.s.Repeat == RepeatOne {
 		p.playAt(p.s.Index, 0, true)
-		return
+		return true
 	}
 	m, at := p.moveOn(ended)
+	m.allow = allow
+	m.skipped0 = len(p.passing.skipped)
+	m.userSkip = m.userSkip || userSkip
 	p.step(m, at+1)
+	return !m.refused
 }
 
 // stopAtEnd stops at the end of the queue.
@@ -1003,26 +1064,30 @@ func (p *Player) stopAtEnd(ended bool) {
 
 // previous goes back to the start of the track, or to the entry before it,
 // past those the queue passes over, early in it as heard at its speed.
-func (p *Player) previous() {
-	at, _ := p.withoutParts(p.s.Position, p.s.Duration)
-	heard, i := p.heard(at), p.s.Index
-	if p.s.Live {
-		// A live stream has no start to go back to: the track before
-		// plays.
-		heard = 0
-	}
-	switch {
-	case heard > restartAfter:
-		p.seek(0)
-	case i > 0:
-		p.step(p.moveBack(), i-1)
-	case p.s.Repeat == RepeatAll && len(p.s.Queue) > 1:
-		m := p.moveBack()
+func (p *Player) previous() { p.previousWhen(nil) }
+
+// previousWhen is previous with allow checked on every candidate the move
+// resolves, including continuations after skipped entries and label checks.
+// It reports whether the move was allowed; false leaves what plays as it was.
+func (p *Player) previousWhen(allow func(Item) bool) bool {
+	mode, at := p.s.previousMove()
+	m := p.moveBack()
+	m.allow = allow
+	m.skipped0 = len(p.passing.skipped)
+	switch mode {
+	case previousBack:
+		p.step(m, at)
+	case previousWrap:
 		m.wrapped = true
-		p.step(m, len(p.s.Queue)-1)
+		p.step(m, at)
 	default:
+		if !p.moveAllows(m) {
+			p.refuseMove(m)
+			return false
+		}
 		p.seek(0)
 	}
+	return !m.refused
 }
 
 func (p *Player) setVolume(v float64) {

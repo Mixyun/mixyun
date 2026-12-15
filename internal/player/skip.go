@@ -76,6 +76,21 @@ type move struct {
 	wrapped bool
 	// held is set once the move stopped what played.
 	held bool
+	// allow, when set, accepts the entry the move is about to play or
+	// check; a move that reaches one it refuses stops without changing what
+	// plays.
+	allow func(Item) bool
+	// refused is set when allow refused the entry the move reached.
+	refused bool
+	// skipped0 is the length of passing.skipped when the move began, so a
+	// refused move puts back what it passed over.
+	skipped0 int
+	// checking is set while the move holds the current entry for a check.
+	checking bool
+	// userSkip is set for a manual Next that records a skip once the move
+	// is accepted, and skipDone once that skip was committed.
+	userSkip bool
+	skipDone bool
 	// passed counts the entries the move passed over, and ai those of them
 	// YouTube labels as made with AI.
 	passed, ai int
@@ -95,6 +110,7 @@ func (p *Player) moveOn(ended bool) (*move, int) {
 			at = i
 		}
 		m.from, m.held, m.wrapped, m.leaving = g.m.from, true, g.m.wrapped, g.m.leaving
+		m.userSkip, m.skipDone = g.m.userSkip, g.m.skipDone
 	}
 	return m, at
 }
@@ -141,14 +157,54 @@ func (p *Player) step(m *move, i int) {
 		case m.held:
 			// Nothing before it plays: the current track, which the move
 			// stopped, starts over.
+			if !p.moveAllows(m) {
+				p.refuseMove(m)
+				return
+			}
 			p.playAt(p.s.Index, 0, true)
 		default:
+			if !p.moveAllows(m) {
+				p.refuseMove(m)
+				return
+			}
 			p.seek(0)
 			p.tellSkipped()
 		}
 		return
 	}
 	p.pastEnd(m)
+}
+
+// moveAllows reports whether m accepts the current entry, or when it has no
+// allow guard.
+func (p *Player) moveAllows(m *move) bool {
+	if m == nil || m.allow == nil {
+		return true
+	}
+	if cur, ok := p.s.Current(); ok {
+		return m.allow(cur)
+	}
+	return true
+}
+
+// refuseMove stops m when allow refused the entry it reached, putting back
+// what the move passed over and, if it held the current entry for a label
+// check, reloading the current entry where it was.
+func (p *Player) refuseMove(m *move) {
+	m.refused = true
+	if m.skipped0 <= len(p.passing.skipped) {
+		p.passing.skipped = p.passing.skipped[:m.skipped0]
+	}
+	if m.checking {
+		m.checking = false
+		if !p.moveAllows(m) {
+			p.s.Loading, p.s.Buffering = false, false
+			return
+		}
+		if _, ok := p.s.Current(); ok {
+			p.playAtKeepingListening(p.s.Index, p.s.Position, p.s.Playing || p.s.Waiting && p.s.WillPlay)
+		}
+	}
 }
 
 // pastEnd goes on with the move m past the end of the queue: round to its
@@ -216,6 +272,10 @@ func (p *Player) goTo(m *move, i int) {
 		i = p.offlineFrom(i)
 	}
 	entry := p.s.Queue[i]
+	if m.allow != nil && !m.allow(entry) {
+		p.refuseMove(m)
+		return
+	}
 	label := LabelNone
 	if !entry.Chosen && p.checks(entry.Track) {
 		label = p.knownLabel(entry.Track)
@@ -232,6 +292,8 @@ func (p *Player) goTo(m *move, i int) {
 	case LabelPaused:
 		p.tellPaused()
 	}
+	m.checking = false
+	p.acceptMove(m)
 	p.playAt(i, 0, !m.paused)
 	p.passing.movedTo = p.loadToken
 }
@@ -287,6 +349,7 @@ func (m *move) what() string {
 // labels as made with AI: the queue passes over the tracks the user
 // disliked without a word, as they know them.
 func (p *Player) stopMove(m *move, why string) {
+	p.acceptMove(m)
 	p.passing.skipped = nil
 	if m.held {
 		// A Spotify device left in the middle of its track pauses.
