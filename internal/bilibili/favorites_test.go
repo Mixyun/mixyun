@@ -294,3 +294,140 @@ func TestFavoritesCoverIsolationAcrossAccounts(t *testing.T) {
 		t.Fatalf("second account cover: %+v", b[0].Artwork)
 	}
 }
+
+// TestFavoritesRepeatedPageContinues keeps reading a paging window whose
+// page repeats a folder and carries its missing cover, then reaches the
+// next page's folder.
+func TestFavoritesRepeatedPageContinues(t *testing.T) {
+	srv := &favServer{reply: func(r *http.Request) string {
+		if r.URL.Path == "/x/web-interface/nav" {
+			return `{"isLogin":true,"mid":123,"uname":"Example"}`
+		}
+		if r.URL.Path != "/x/v3/fav/folder/created/list" {
+			t.Fatalf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+			return ""
+		}
+		switch r.URL.Query().Get("pn") {
+		case "1":
+			return `{"has_more":true,"list":[{"id":99,"title":"Live"}]}`
+		case "2":
+			return `{"has_more":true,"list":[{"id":99,"title":"Live","cover":"//i2.hdslb.com/late.jpg"}]}`
+		case "3":
+			return `{"has_more":false,"list":[{"id":100,"title":"Second","cover":"//i2.hdslb.com/second.jpg"}]}`
+		}
+		t.Fatalf("unexpected page %s", r.URL.RawQuery)
+		return ""
+	}}
+	srv.install(t)
+	s := Session{Cookie: "test-session", MID: 123, Name: "Example"}
+	folders, err := s.Favorites(t.Context())
+	if err != nil || len(folders) != 2 {
+		t.Fatalf("folders %+v %v", folders, err)
+	}
+	if folders[0].ID != "bv:fav.123.99" || len(folders[0].Artwork) != 1 || folders[0].Artwork[0].URL != "https://i2.hdslb.com/late.jpg" {
+		t.Fatalf("repeated folder cover: %+v", folders[0])
+	}
+	if folders[1].ID != "bv:fav.123.100" || len(folders[1].Artwork) != 1 || folders[1].Artwork[0].URL != "https://i2.hdslb.com/second.jpg" {
+		t.Fatalf("next page folder: %+v", folders[1])
+	}
+}
+
+// TestFavoritesMissingCover lists folders without covers once, continuing
+// past a repeated identical page, and FavoritePage falls back to the first
+// track cover when the folder has none.
+func TestFavoritesMissingCover(t *testing.T) {
+	srv := &favServer{reply: func(r *http.Request) string {
+		switch r.URL.Path {
+		case "/x/web-interface/nav":
+			return `{"isLogin":true,"mid":123,"uname":"Example"}`
+		case "/x/v3/fav/folder/created/list":
+			switch r.URL.Query().Get("pn") {
+			case "1":
+				return `{"has_more":true,"list":[{"id":99,"title":"Live"}]}`
+			case "2":
+				return `{"has_more":true,"list":[{"id":99,"title":"Live"}]}`
+			case "3":
+				return `{"has_more":false,"list":[{"id":100,"title":"No Cover"}]}`
+			}
+		case "/x/v3/fav/resource/list":
+			switch r.URL.Query().Get("pn") {
+			case "1":
+				return `{"info":{"id":99,"title":"Live"},"has_more":false,"medias":[{"type":2,"bvid":"BV1Yiz3YxEJM","title":"No Cover"},{"type":2,"bvid":"BV1JHLUz4EUy","title":"Fallback","cover":"//i1.hdslb.com/video.jpg"}]}`
+			case "2":
+				return `{"info":{"id":99,"title":"Live"},"has_more":false,"medias":[{"type":2,"bvid":"BV1Yiz3YxEJM","title":"Still No Cover"}]}`
+			}
+		}
+		t.Fatalf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+		return ""
+	}}
+	srv.install(t)
+	s := Session{Cookie: "test-session", MID: 123, Name: "Example"}
+	folders, err := s.Favorites(t.Context())
+	if err != nil || len(folders) != 2 {
+		t.Fatalf("folders %+v %v", folders, err)
+	}
+	for _, f := range folders {
+		if len(f.Artwork) != 0 {
+			t.Fatalf("missing cover got %+v", f.Artwork)
+		}
+	}
+	first, err := s.FavoritePage(t.Context(), "fav.123.99", 1)
+	if err != nil || len(first.Artwork) != 1 || first.Artwork[0].URL != "https://i1.hdslb.com/video.jpg" {
+		t.Fatalf("video cover fallback: %+v %v", first, err)
+	}
+	second, err := s.FavoritePage(t.Context(), "fav.123.99", 2)
+	if err != nil || len(second.Artwork) != 0 {
+		t.Fatalf("missing track and folder cover: %+v %v", second, err)
+	}
+}
+
+// TestFavoritesAccountSwitchCoverIsolation switches between accounts (and
+// back) across repeated paging pages without sharing folder covers.
+func TestFavoritesAccountSwitchCoverIsolation(t *testing.T) {
+	srv := &favServer{reply: func(r *http.Request) string {
+		if r.URL.Path == "/x/web-interface/nav" {
+			mid, ok := nav(r)
+			if !ok {
+				t.Fatal("nav without session cookie")
+			}
+			name := "A"
+			if mid == 456 {
+				name = "B"
+			}
+			return `{"isLogin":true,"mid":` + strconv.FormatInt(mid, 10) + `,"uname":"` + name + `"}`
+		}
+		if r.URL.Path != "/x/v3/fav/folder/created/list" {
+			t.Fatalf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+			return ""
+		}
+		up := r.URL.Query().Get("up_mid")
+		switch r.URL.Query().Get("pn") {
+		case "1":
+			return `{"has_more":true,"list":[{"id":99,"title":"Mine"}]}`
+		case "2":
+			return `{"has_more":false,"list":[{"id":99,"title":"Mine","cover":"//i1.hdslb.com/` + up + `.jpg"}]}`
+		}
+		t.Fatalf("unexpected page %s", r.URL.RawQuery)
+		return ""
+	}}
+	srv.install(t)
+	a := Session{Cookie: "a", MID: 123, Name: "A"}
+	b := Session{Cookie: "b", MID: 456, Name: "B"}
+	check := func(s Session, mid, owner string) {
+		t.Helper()
+		folders, err := s.Favorites(t.Context())
+		if err != nil || len(folders) != 1 {
+			t.Fatalf("%s folders %+v %v", owner, folders, err)
+		}
+		wantID := "bv:fav." + mid + ".99"
+		if folders[0].ID != wantID || folders[0].Owner != owner {
+			t.Fatalf("%s folder %+v, want %s %s", owner, folders[0], wantID, owner)
+		}
+		if len(folders[0].Artwork) != 1 || !strings.HasSuffix(folders[0].Artwork[0].URL, "/"+mid+".jpg") {
+			t.Fatalf("%s cover %+v", owner, folders[0].Artwork)
+		}
+	}
+	check(a, "123", "A")
+	check(b, "456", "B")
+	check(a, "123", "A")
+}

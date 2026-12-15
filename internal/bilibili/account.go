@@ -166,6 +166,7 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 	// The paging window can show a folder on two pages. It is listed once,
 	// and a cover that comes with the repeat fills the one listed.
 	seen := make(map[int64]int)
+	lastPage, stalled := "", 0
 	for page := 1; ; page++ {
 		var result struct {
 			List []folder
@@ -176,7 +177,9 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 			return nil, err
 		}
 		before := len(playlists)
+		parts := make([]string, 0, len(result.List))
 		for _, f := range result.List {
+			parts = append(parts, strconv.FormatInt(f.ID, 10)+":"+f.Cover)
 			if f.ID <= 0 {
 				continue
 			}
@@ -189,9 +192,24 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 			seen[f.ID] = len(playlists)
 			playlists = append(playlists, f.playlist(s))
 		}
-		if !result.More || len(playlists) == before {
+		if !result.More || len(result.List) == 0 {
 			break
 		}
+		// A page of only repeated folders is still read on, as the paging
+		// window can slide without a new folder; stop when the API keeps
+		// returning the same page without progress.
+		key := strings.Join(parts, "|")
+		if len(playlists) == before && key == lastPage {
+			stalled++
+			if stalled >= 2 {
+				break
+			}
+		} else if len(playlists) != before {
+			stalled = 0
+		} else {
+			stalled = 0
+		}
+		lastPage = key
 	}
 	return playlists, nil
 }
