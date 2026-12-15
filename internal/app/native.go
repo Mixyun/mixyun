@@ -144,6 +144,9 @@ func (a *App) openNative(ctx context.Context, rawURL string, interrupted func() 
 	if native, ok := strings.CutPrefix(u.Path, "/jellyfin/"); ok {
 		return a.openJellyfinStream(ctx, native, interrupted)
 	}
+	if token, ok := strings.CutPrefix(u.Path, "/plugin/"); ok {
+		return a.openPluginAudio(ctx, token, interrupted)
+	}
 	videoID, ok := strings.CutPrefix(u.Path, "/yt/")
 	videoID, surround := strings.CutSuffix(videoID, stream.SurroundSuffix)
 	if !ok || !stream.ValidVideoID(videoID) {

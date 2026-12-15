@@ -184,6 +184,27 @@ func (pl *plugin) natives() *sobek.Object {
 			Shortcut: call.Argument(2).String(), pl: pl, run: function(call.Argument(3), "the command's run")}))
 	})
 
+	// Plugin music sources: registered only with the plugin's declared
+	// network and playback permissions, through the main program's bridge.
+	set("registerSource", func(call sobek.FunctionCall) sobek.Value {
+		id := call.Argument(0).String()
+		name := call.Argument(1).String()
+		var hosts []string
+		pl.toGo(call.Argument(2), &hosts)
+		search := function(call.Argument(3), "the source's search")
+		resolve := function(call.Argument(4), "the source's resolve")
+		remove, err := pl.registerSource(id, name, hosts, search, resolve)
+		if err != nil {
+			panic(vm.NewTypeError(err.Error()))
+		}
+		return remover(remove)
+	})
+	set("sourcesSearch", func(id, query string) sobek.Value {
+		return pl.async(func(ctx context.Context) (any, error) {
+			return h.a.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
+		})
+	})
+
 	// Settings, storage and the desktop.
 	set("settings", func() sobek.Value {
 		// The volume the player's state gives, not the number

@@ -79,6 +79,18 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
 	})
+	// Plugin sources are searched through the same generic bridge as the
+	// built-in services; each supplies its own results, and the bridge has
+	// already validated them.
+	for _, entry := range c.a.PluginSources().List() {
+		source := entry.Source
+		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
+			tracks, err := c.a.PluginSources().Search(ctx, source, q)
+			out := emptyResults()
+			out.Tracks = tracks
+			return out, err
+		})
+	}
 	return fn
 }
 

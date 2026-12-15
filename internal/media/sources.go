@@ -11,6 +11,9 @@ const (
 	LocalFile
 	NASFile
 	JellyfinFile
+	// PluginPlayback is a stream supplied by a plugin source, resolved
+	// and validated by the main program before the engine opens it.
+	PluginPlayback
 )
 
 // SourceInfo describes capabilities implemented by Mixyun. Account state,
@@ -62,11 +65,20 @@ var sources = map[Source]SourceInfo{
 	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true, Playlists: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},
 	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},
-	SourceLocal:     {Prefix: "mx", Playlists: true},
+
+	SourceLocal: {Prefix: "mx", Playlists: true},
 }
 
 // Info returns a copy. Unknown sources have no capabilities.
-func (s Source) Info() SourceInfo { return sources[s] }
+func (s Source) Info() SourceInfo {
+	if info, ok := sources[s]; ok {
+		return info
+	}
+	if info, ok := pluginInfo(s); ok {
+		return info
+	}
+	return SourceInfo{}
+}
 
 // RecordingSource recovers the service of older queue entries with only an ID.
 func (t Track) RecordingSource() Source {

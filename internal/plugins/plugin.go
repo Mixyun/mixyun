@@ -61,6 +61,9 @@ type plugin struct {
 	analyser         sobek.Value
 	views            []*View
 	stopping         bool
+	permissions      map[string]bool
+	sourcesMu        sync.Mutex
+	sourceRemovers   []func()
 	// wants tells, beside the loop, which events of the player the
 	// plugin listens to; progressing is set while a progress event waits
 	// on the loop.
@@ -72,8 +75,12 @@ type listener struct{ fn jsFunc }
 
 func newPlugin(h *Host, p addons.Plugin) *plugin {
 	ctx, cancel := context.WithCancel(context.Background())
+	perms := make(map[string]bool, len(p.Permissions))
+	for _, perm := range p.Permissions {
+		perms[perm] = true
+	}
 	return &plugin{h: h, id: p.ID, name: p.Name, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
-		timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, start: time.Now()}
+		timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
 }
 
 // activate loads the plugin's module and calls its default export with
@@ -330,6 +337,9 @@ func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
 // shutdown runs on the loop as the plugin stops: its views and listeners
 // go, then its cleanups run, the last first.
 func (pl *plugin) shutdown() {
+	// A plugin's sources go as it stops, even if its own cleanup misses
+	// them: the main program must not keep bridging a disabled plugin.
+	pl.closeSources()
 	for _, v := range pl.views {
 		v.unmount()
 	}
@@ -346,6 +356,9 @@ func (pl *plugin) shutdown() {
 		t.Stop()
 		delete(pl.timers, id)
 	}
+	// A cleanup may have registered something or failed to unregister; the
+	// source bridge goes before the loop ends.
+	pl.closeSources()
 	pl.stopping = true
 }
 

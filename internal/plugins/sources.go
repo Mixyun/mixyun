@@ -1,0 +1,200 @@
+package plugins
+
+// The plugin side of the main program's music-source bridge. A plugin
+// declares a source's id, name and allowed hosts, and supplies search and
+// resolve callbacks. The main program owns the source's track IDs, checks
+// permissions, validates results and hosts, and streams the audio through
+// its own range-capable opener, so plugin code never hands the engine an
+// arbitrary URL.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/grafana/sobek"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+)
+
+const sourceCallTimeout = 30 * time.Second
+
+func (pl *plugin) hasPermission(permission string) bool {
+	return pl.permissions != nil && pl.permissions[permission]
+}
+
+func (pl *plugin) addSourceRemover(remove func()) {
+	pl.sourcesMu.Lock()
+	pl.sourceRemovers = append(pl.sourceRemovers, remove)
+	pl.sourcesMu.Unlock()
+}
+
+// closeSources unregisters everything the plugin registered. It is
+// idempotent and may be called off the plugin's loop.
+func (pl *plugin) closeSources() {
+	pl.sourcesMu.Lock()
+	removers := pl.sourceRemovers
+	pl.sourceRemovers = nil
+	pl.sourcesMu.Unlock()
+	for i := len(removers) - 1; i >= 0; i-- {
+		removers[i]()
+	}
+}
+
+func (pl *plugin) registerSource(id, name string, hosts []string, searchFn, resolveFn jsFunc) (func(), error) {
+	if pl.stopping {
+		return nil, errors.New("the plugin is stopping")
+	}
+	if !nameRe.MatchString(id) {
+		return nil, fmt.Errorf("source %q is not lowercase letters, digits and dashes", id)
+	}
+	if !pl.hasPermission("network") || !pl.hasPermission("playback") {
+		return nil, errors.New("a music source needs the plugin's \"network\" and \"playback\" permissions")
+	}
+	source := media.PluginSource(pl.id, id)
+	search := func(ctx context.Context, query string) ([]media.Track, error) {
+		out, err := pl.callJSON(ctx, searchFn, query)
+		if err != nil {
+			return nil, err
+		}
+		var tracks []media.Track
+		if err := json.Unmarshal([]byte(out), &tracks); err != nil {
+			var wrapped struct {
+				Tracks []media.Track `json:"tracks"`
+			}
+			if err2 := json.Unmarshal([]byte(out), &wrapped); err2 != nil {
+				return nil, fmt.Errorf("the source's search returned neither tracks nor {tracks}: %v", err)
+			}
+			tracks = wrapped.Tracks
+		}
+		canonical := make([]media.Track, 0, len(tracks))
+		for _, track := range tracks {
+			native := strings.TrimSpace(track.ID)
+			if !media.ValidPluginNative(native) {
+				continue
+			}
+			track.ID = media.ID(source, native)
+			track.Source = source
+			canonical = append(canonical, track)
+		}
+		return canonical, nil
+	}
+	resolve := func(ctx context.Context, track media.Track) (pluginsources.Audio, error) {
+		out, err := pl.callJSON(ctx, resolveFn, track)
+		if err != nil {
+			return pluginsources.Audio{}, err
+		}
+		var raw struct {
+			URL      string `json:"url"`
+			MimeType string `json:"mimeType"`
+			Mime     string `json:"mime"`
+		}
+		if err := json.Unmarshal([]byte(out), &raw); err != nil {
+			return pluginsources.Audio{}, errors.New("the source's resolve returned no {url, mimeType}")
+		}
+		if raw.MimeType == "" {
+			raw.MimeType = raw.Mime
+		}
+		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType}, nil
+	}
+	remove, err := pl.h.a.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve)
+	if err != nil {
+		return nil, err
+	}
+	pl.addSourceRemover(remove)
+	return remove, nil
+}
+
+// callJSON calls a plugin callback on its loop with arg converted from Go,
+// waits for its value or promise, and returns the value's JSON. The caller
+// must not hold the loop while waiting: a callback's fetch posts its result
+// back to the same loop.
+func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, error) {
+	type outcome struct {
+		text string
+		err  error
+	}
+	ch := make(chan outcome, 1)
+	send := func(o outcome) {
+		select {
+		case ch <- o:
+		default:
+		}
+	}
+	posted := pl.loop.post(func() {
+		if pl.stopping {
+			send(outcome{err: errors.New("the plugin is stopping")})
+			return
+		}
+		value := sobek.Undefined()
+		if arg != nil {
+			value = pl.fromGo(arg)
+		}
+		result, err := fn(sobek.Undefined(), value)
+		if err != nil {
+			send(outcome{err: jsError(err)})
+			return
+		}
+		serialize := func(v sobek.Value) {
+			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
+				send(outcome{text: "null"})
+				return
+			}
+			out, err := pl.stringify(sobek.Undefined(), v)
+			if err != nil {
+				send(outcome{err: jsError(err)})
+				return
+			}
+			if out == nil || sobek.IsUndefined(out) {
+				send(outcome{text: "null"})
+				return
+			}
+			send(outcome{text: out.String()})
+		}
+		if _, ok := result.Export().(*sobek.Promise); !ok {
+			serialize(result)
+			return
+		}
+		obj := result.ToObject(pl.vm)
+		then, ok := sobek.AssertFunction(obj.Get("then"))
+		if !ok {
+			send(outcome{err: errors.New("the source returned a value that is not a promise")})
+			return
+		}
+		fulfilled := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
+			serialize(call.Argument(0))
+			return sobek.Undefined()
+		})
+		rejected := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
+			send(outcome{err: jsValueError(call.Argument(0))})
+			return sobek.Undefined()
+		})
+		if _, err := then(result, fulfilled, rejected); err != nil {
+			send(outcome{err: jsError(err)})
+		}
+	})
+	if !posted {
+		return "", errors.New("the plugin is stopping")
+	}
+	timer := time.NewTimer(sourceCallTimeout)
+	defer timer.Stop()
+	select {
+	case out := <-ch:
+		if out.err != nil {
+			log.Printf("mixmusic: plugin %s source call: %v", pl.id, out.err)
+			return "", out.err
+		}
+		return out.text, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-pl.ctx.Done():
+		return "", errors.New("the plugin stopped")
+	case <-timer.C:
+		return "", errors.New("the plugin source did not answer")
+	}
+}

@@ -123,9 +123,40 @@ its artists name the show.
 | `api.library` | liked and disliked songs (`isLiked`, `setLiked`, `isDisliked`, `setDisliked`), and the user's mixes; while Settings › Content skips disliked songs, `api.player.next()` passes over them as Next does, and they never fire `trackchange` |
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
 | `api.commands` | `register` a command of the command palette, with an optional shortcut |
+| `api.sources` | register a music source the main program bridges, and search one of the plugin's sources |
 | `api.settings` | the user's settings, read only |
 | `api.storage` | strings, or JSON, the plugin keeps between runs, up to 1 MB |
 | `api.notify`, `api.openExternal` | a desktop notification; a web page in the browser |
+
+### Music sources
+
+A plugin with the `network` and `playback` permissions may register a music
+source. The source supplies its own search and resolve functions; the main
+program owns track IDs (`pl:<plugin>/<source>:<native>`), validates the
+declared public https hosts and audio URLs, and streams the audio through its
+own range opener. Nothing of the source reaches the engine directly, and
+disabling the plugin unregisters it and drops prepared audio handles.
+
+```js
+const off = api.sources.register({
+  id: "example",
+  name: "Example Music",
+  hosts: ["*.example.com"],
+  async search(query) {
+    // Returns tracks with source-local ids; the bridge prefixes them.
+    return [{ id: "song-1", title: "Song", artists: [], durationMs: 1000, artwork: [] }];
+  },
+  async resolve(track) {
+    // track.id is the canonical id the bridge gave the track.
+    return { url: "https://audio.example.com/song.mp3", mimeType: "audio/mpeg" };
+  },
+});
+```
+
+`hosts` lists exact or `*.domain` public host names; loopback, private hosts,
+credentials in URLs, non-https addresses and ports other than the default are
+refused. Search results may also be read with
+`await api.sources.search("example", "query")`.
 
 ### Pages and widgets
 

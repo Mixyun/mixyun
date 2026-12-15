@@ -19,8 +19,19 @@
 // actions, widgets, commands and listeners) is removed for it when it
 // stops, and its timers stop. See docs/plugins.md.
 
-/** A service tracks come from; "local" is a mix made in MixMusic. */
-export type Source = "youtube" | "spotify" | "local";
+/** A service tracks come from; "local" is a mix made in MixMusic. Plugin sources use "plugin:<plugin id>/<source id>". */
+export type Source =
+  | "youtube"
+  | "spotify"
+  | "local"
+  | "netease"
+  | "bilibili"
+  | "qqmusic"
+  | "navidrome"
+  | "jellyfin"
+  | "nas"
+  | "file"
+  | `plugin:${string}`;
 
 export interface Image {
   url: string;
@@ -303,6 +314,31 @@ export interface MixMusicAPI {
     on(event: PlayerEvent, listener: () => void): () => void;
     /** The analyser of MixMusic's own player, of fftSize 256: silence while it plays nothing. Spotify's audio, played on a Spotify Connect device, does not reach it. */
     analyser(): Analyser;
+  };
+
+  /**
+   * Music sources this plugin registers: the main program bridges search and
+   * playback, validates hosts and audio, namespaces track IDs, and removes
+   * the source when this plugin stops. A source requires the plugin's
+   * "network" and "playback" permissions.
+   */
+  sources: {
+    /**
+     * Registers a source. Returned tracks have source-local ids (the bridge
+     * prefixes them as "pl:<plugin>/<source>:<id>"), and resolve receives
+     * the canonical track. hosts is the allowlist of public https host names
+     * (exact or *.domain) the source may return audio, artwork and track links
+     * on. Returns the function that unregisters it.
+     */
+    register(source: {
+      id: string;
+      name: string;
+      hosts: string[];
+      search(query: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+      resolve(track: Track): { url: string; mimeType: string } | Promise<{ url: string; mimeType: string }>;
+    }): () => void;
+    /** Searches one of this plugin's registered sources through the bridge. */
+    search(id: string, query: string): Promise<Track[]>;
   };
 
   catalog: {

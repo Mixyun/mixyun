@@ -45,6 +45,8 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
+  registerSource(id: string, name: string, hosts: string[], search: (query: string) => unknown, resolve: (track: Track) => unknown): () => void;
+  sourcesSearch(id: string, query: string): Promise<Track[]>;
   settings(): ReturnType<API["settings"]["get"]>;
   storageGet(key: string): Promise<string | undefined>;
   storageSet(key: string, value: string): Promise<void>;
@@ -105,6 +107,11 @@ interface Natives {
       enqueue: (tracks: Track[]) => native.enqueue(tracks),
       on: (event: string, listener: () => void) => native.on(String(event), listener),
       analyser: () => native.analyser(),
+    }),
+    sources: Object.freeze({
+      register: ({ id, name, hosts, search, resolve }: Parameters<API["sources"]["register"]>[0]) =>
+        native.registerSource(String(id), String(name), hosts.map(String), search, resolve),
+      search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({
       search: (query: string) => native.search(String(query)),

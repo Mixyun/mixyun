@@ -57,6 +57,10 @@
             on: (event, listener) => native.on(String(event), listener),
             analyser: () => native.analyser(),
         }),
+        sources: Object.freeze({
+            register: ({ id, name, hosts, search, resolve }) => native.registerSource(String(id), String(name), hosts.map(String), search, resolve),
+            search: (id, query) => native.sourcesSearch(String(id), String(query)),
+        }),
         catalog: Object.freeze({
             search: (query) => native.search(String(query)),
             album: (id) => native.album(String(id)),
