@@ -87,9 +87,11 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &interactiveSearch{query: query, location: s.router.Location(), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
-	run.partial.SpotifySignedIn = s.accounts().Spotify.SignedIn
-	for _, source := range []media.Source{media.SourceNetEase, media.SourceYouTube, media.SourceSpotify, media.SourceBilibili, media.SourceQQMusic} {
-		if s.sourceOn(source) && (source != media.SourceSpotify || run.partial.SpotifySignedIn) {
+	accounts := s.accounts()
+	run.partial.SpotifySignedIn = accounts.Spotify.SignedIn
+	jellyfinReady := accounts.Jellyfin.SignedIn && accounts.Jellyfin.LibraryID != ""
+	for _, source := range []media.Source{media.SourceNetEase, media.SourceYouTube, media.SourceSpotify, media.SourceBilibili, media.SourceQQMusic, media.SourceJellyfin} {
+		if s.sourceOn(source) && (source != media.SourceSpotify || run.partial.SpotifySignedIn) && (source != media.SourceJellyfin || jellyfinReady) {
 			run.sources = append(run.sources, source)
 		}
 	}

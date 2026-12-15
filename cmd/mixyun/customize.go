@@ -37,6 +37,8 @@ func sourceLabel(key string) string {
 		return locales.SourcesFiles()
 	case settings.SourceNAS:
 		return "NAS"
+	case settings.SourceJellyfin:
+		return "Jellyfin"
 	}
 	return locales.LibraryPodcasts()
 }

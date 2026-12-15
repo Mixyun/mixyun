@@ -57,7 +57,7 @@ func (m *Matcher) Match(ctx context.Context, t media.Track) (media.Track, error)
 	switch t.Source.Info().Playback {
 	case media.NativeStream:
 		return t, nil
-	case media.LocalFile, media.NASFile:
+	case media.LocalFile, media.NASFile, media.JellyfinFile:
 		return media.Track{}, ErrLocal
 	case media.SpotifyPlayback: // Use a cached match or search below.
 	default:
