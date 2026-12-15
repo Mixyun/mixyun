@@ -290,3 +290,41 @@ func TestNoLegacyRequestWhenSourceOff(t *testing.T) {
 		t.Errorf("legacy LRCLIB asked %d times while switched off", n)
 	}
 }
+
+// TestExcludedLyricsProviderSkippedInNestedLookup is what a provider's own
+// api.catalog.lyrics fallback relies on: the nested lookup leaves its
+// provider out, so it can't ask itself again, while ordinary lookups still
+// ask it.
+func TestExcludedLyricsProviderSkippedInNestedLookup(t *testing.T) {
+	ls := newLyricsSources(t)
+	onlySource(t, ls, settings.LyricsLRCLIB)
+	calls := atomic.Int32{}
+	release := ls.c.a.RegisterLyricsProvider(LyricsProvider{
+		ID:   settings.LyricsLRCLIB,
+		Name: "LRCLIB",
+		Query: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			calls.Add(1)
+			return lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{
+				{TimeMs: 1000, Text: "One"}, {TimeMs: 2000, Text: "Two"},
+			}}, nil
+		},
+	})
+	defer release()
+
+	ctx := WithExcludedLyricsProviders(context.Background(), []string{settings.LyricsLRCLIB})
+	if _, err := ls.c.Lyrics(ctx, aSong); err == nil {
+		t.Fatal("nested lookup found lyrics from the excluded provider")
+	}
+	if n := calls.Load(); n != 0 {
+		t.Fatalf("excluded provider asked %d times", n)
+	}
+	if n := ls.lrcAsks.Load(); n != 0 {
+		t.Fatalf("legacy LRCLIB asked %d times in the nested lookup", n)
+	}
+	if l, err := ls.c.Lyrics(context.Background(), aSong); err != nil || l.Source != "LRCLIB" {
+		t.Fatalf("ordinary lookup = %+v, %v", l, err)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("provider asked %d times in an ordinary lookup", n)
+	}
+}

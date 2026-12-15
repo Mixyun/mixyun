@@ -8,6 +8,7 @@ import (
 
 	"github.com/grafana/sobek"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
@@ -115,7 +116,12 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		t := track(v)
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.LyricsMoved(ctx, t) })
+		// A provider that asks catalog.lyrics for its own fallback must not
+		// be asked again inside that lookup, or it recurses for ever.
+		excluded := h.lyricsProviderKeys(pl.id)
+		return pl.async(func(ctx context.Context) (any, error) {
+			return svc.Catalog.LyricsMoved(app.WithExcludedLyricsProviders(ctx, excluded), t)
+		})
 	})
 
 	// The lyrics providers the plugin contributes to the lyrics source

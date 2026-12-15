@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -100,4 +101,34 @@ func (a *App) lyricsPluginRevision() uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.revision
+}
+
+// LyricsProviderRevision returns a number that changes when a lyrics
+// provider is registered or released. Windows keep lyrics loads under
+// "lyrics:<track id>"; when this changes they drop those loads so a panel
+// asks again instead of showing what the old providers gave.
+func (a *App) LyricsProviderRevision() uint64 { return a.lyricsPluginRevision() }
+
+type lyricsExcludedKey struct{}
+
+// WithExcludedLyricsProviders carries the source keys that a nested lyrics
+// lookup must skip: when a provider asks api.catalog.lyrics for a fallback,
+// asking itself again would recurse without end.
+func WithExcludedLyricsProviders(ctx context.Context, ids []string) context.Context {
+	if len(ids) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, lyricsExcludedKey{}, slices.Clone(ids))
+}
+
+func excludedLyricsProviders(ctx context.Context) map[string]bool {
+	ids, _ := ctx.Value(lyricsExcludedKey{}).([]string)
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
 }

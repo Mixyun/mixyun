@@ -144,3 +144,81 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+// TestLyricsProviderEmptyAnswerFallsThrough: zero lines that aren't an
+// instrumental are no lyrics, so another source can answer and the track
+// isn't cached as blank. An instrumental with no lines is still valid.
+func TestLyricsProviderEmptyAnswerFallsThrough(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("blank", manifest("blank"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB", query: () => ({ synced: true, source: "LRCLIB", lines: [] }),
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("blank")
+	h.wait("the plugin's provider", func() bool { return h.ui.said("ready") })
+	song := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Song"}
+	if _, err := h.a.Services().Catalog.Lyrics(context.Background(), song); err == nil {
+		t.Error("empty non-instrumental lyrics were accepted")
+	}
+}
+
+func TestLyricsProviderInstrumentalNeedsNoLines(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("inst", manifest("inst"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB",
+    query: () => ({ synced: false, instrumental: true, source: "LRCLIB", lines: [] }),
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("inst")
+	h.wait("the plugin's provider", func() bool { return h.ui.said("ready") })
+	song := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Song"}
+	l, err := h.a.Services().Catalog.Lyrics(context.Background(), song)
+	if err != nil || !l.Instrumental || len(l.Lines) != 0 {
+		t.Fatalf("instrumental = %+v, %v", l, err)
+	}
+}
+
+// TestLyricsProviderCannotRecurse: a provider that asks
+// api.catalog.lyrics as its fallback is left out of that nested lookup, so
+// one track lookup calls it once instead of starting an endless chain.
+func TestLyricsProviderCannotRecurse(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("recurse", manifest("recurse"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({
+    id: "lrclib", name: "LRCLIB",
+    async query(track) {
+      api.ui.toast("call");
+      try { return await api.catalog.lyrics(track); }
+      catch (err) { return null; }
+    },
+  });
+  api.ui.toast("ready");
+}`})
+	h.enable("recurse")
+	h.wait("the plugin's provider", func() bool { return h.ui.said("ready") })
+	song := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Song"}
+	if _, err := h.a.Services().Catalog.Lyrics(context.Background(), song); err == nil {
+		t.Fatal("the recursive provider gave lyrics")
+	}
+	h.ui.mu.Lock()
+	calls := 0
+	for _, msg := range h.ui.toasts {
+		if msg == "info: call" {
+			calls++
+		}
+	}
+	h.ui.mu.Unlock()
+	if calls != 1 {
+		t.Errorf("the provider ran %d times for one lookup, want 1", calls)
+	}
+}

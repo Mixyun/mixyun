@@ -78,6 +78,21 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 // called with h.mu held, as removeLocked is.
 // releaseLyrics unregisters every lyrics provider of pl, as its loop's
 // shutdown runs; it is harmless when removeLocked released them already.
+// lyricsProviderKeys returns the source keys pl has registered, so a
+// nested catalog.lyrics call can exclude them and not ask its own provider
+// again for a track it is looking up.
+func (h *Host) lyricsProviderKeys(pluginID string) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var keys []string
+	for _, r := range h.providers {
+		if r.plugin == pluginID {
+			keys = append(keys, r.key)
+		}
+	}
+	return keys
+}
+
 func (h *Host) releaseLyrics(pl *plugin) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -179,6 +194,11 @@ func (pl *plugin) lyricsResult(v sobek.Value) (lyrics.Lyrics, error) {
 	var l lyrics.Lyrics
 	if err := json.Unmarshal([]byte(s.String()), &l); err != nil {
 		return lyrics.Lyrics{}, fmt.Errorf("%w: the lyrics provider returned invalid lyrics: %v", lyrics.ErrUnavailable, err)
+	}
+	// Empty lyrics of a track that isn't instrumental aren't lyrics: let
+	// the next source answer instead of showing a blank panel.
+	if len(l.Lines) == 0 && !l.Instrumental {
+		return lyrics.Lyrics{}, lyrics.ErrNotFound
 	}
 	if l.Lines == nil {
 		l.Lines = []lyrics.Line{}
