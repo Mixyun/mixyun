@@ -87,6 +87,10 @@ type move struct {
 	skipped0 int
 	// checking is set while the move holds the current entry for a check.
 	checking bool
+	// userSkip is set for a manual Next that records a skip once the move
+	// is accepted, and skipDone once that skip was committed.
+	userSkip bool
+	skipDone bool
 	// passed counts the entries the move passed over, and ai those of them
 	// YouTube labels as made with AI.
 	passed, ai int
@@ -197,7 +201,7 @@ func (p *Player) refuseMove(m *move) {
 			return
 		}
 		if _, ok := p.s.Current(); ok {
-			p.playAt(p.s.Index, p.s.Position, p.s.Playing || p.s.Waiting && p.s.WillPlay)
+			p.playAtKeepingListening(p.s.Index, p.s.Position, p.s.Playing || p.s.Waiting && p.s.WillPlay)
 		}
 	}
 }
@@ -288,6 +292,7 @@ func (p *Player) goTo(m *move, i int) {
 		p.tellPaused()
 	}
 	m.checking = false
+	p.acceptMove(m)
 	p.playAt(i, 0, !m.paused)
 	p.passing.movedTo = p.loadToken
 }
@@ -343,6 +348,7 @@ func (m *move) what() string {
 // labels as made with AI: the queue passes over the tracks the user
 // disliked without a word, as they know them.
 func (p *Player) stopMove(m *move, why string) {
+	p.acceptMove(m)
 	p.passing.skipped = nil
 	if m.held {
 		// A Spotify device left in the middle of its track pauses.

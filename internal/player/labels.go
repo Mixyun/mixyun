@@ -164,6 +164,7 @@ func (p *Player) check(m *move, i int) {
 				return
 			}
 			m.checking = false
+			p.acceptMove(m)
 			p.playAt(at, 0, !m.paused)
 			p.passing.movedTo = p.loadToken
 		}

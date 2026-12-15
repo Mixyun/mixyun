@@ -175,11 +175,13 @@ func (p *Player) Seek(t time.Duration) {
 func (p *Player) Next() { p.do(p.next) }
 
 // next is Next on the player's goroutine.
-func (p *Player) next() {
-	if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
-		p.finishListening(recommend.UserSkip)
-	}
-	p.advanceWhen(false, nil)
+func (p *Player) next() { p.nextWith(nil) }
+
+// nextWith is a manual Next with allow checked on the resolved candidate;
+// its user skip is committed only when the move is accepted.
+func (p *Player) nextWith(allow func(Item) bool) bool {
+	userSkip := p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0
+	return p.advanceWhen(false, allow, userSkip)
 }
 
 // NextWhen moves on as Next does when allow accepts the entry the manual
@@ -189,12 +191,7 @@ func (p *Player) next() {
 // position as they were.
 func (p *Player) NextWhen(allow func(Item) bool) bool {
 	result := make(chan bool, 1)
-	p.do(func() {
-		if p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0 {
-			p.finishListening(recommend.UserSkip)
-		}
-		result <- p.advanceWhen(false, allow)
-	})
+	p.do(func() { result <- p.nextWith(allow) })
 	select {
 	case ok := <-result:
 		return ok
@@ -393,6 +390,16 @@ func (p *Player) reflag() {
 // playAt plays the queue's entry at i from start, or holds it there when
 // autoplay is false.
 func (p *Player) playAt(i int, start time.Duration, autoplay bool) {
+	p.playAtWith(i, start, autoplay, true)
+}
+
+// playAtKeepingListening plays the entry as playAt does while keeping the
+// current listening play, for restoring a held entry after a refused move.
+func (p *Player) playAtKeepingListening(i int, start time.Duration, autoplay bool) {
+	p.playAtWith(i, start, autoplay, false)
+}
+
+func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt bool) {
 	if i < 0 || i >= len(p.s.Queue) {
 		return
 	}
@@ -401,7 +408,11 @@ func (p *Player) playAt(i int, start time.Duration, autoplay bool) {
 		return
 	}
 	entry := p.s.Queue[i]
-	p.finishListening(recommend.Interrupted)
+	if interrupt {
+		p.finishListening(recommend.Interrupted)
+	} else {
+		p.listening.resetInterval()
+	}
 	if cur, ok := p.s.Current(); !ok || cur.UID != entry.UID {
 		p.s.Live = false // until its stream is found
 		// An episode that becomes current goes on where the user left it.
@@ -1018,12 +1029,12 @@ func (p *Player) seek(t time.Duration) {
 // advance moves on from the current track: ended tells an end from a skip.
 // It goes to the next entry, round to the first on repeat all, or to a
 // radio with autoplay, past the entries the queue passes over.
-func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil) }
+func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil, false) }
 
 // advanceWhen is advance with allow checked on every candidate the move
 // resolves, including continuations after skipped entries and label checks.
 // It reports whether the move was allowed; false leaves what plays as it was.
-func (p *Player) advanceWhen(ended bool, allow func(Item) bool) bool {
+func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip bool) bool {
 	if len(p.s.Queue) == 0 {
 		return true
 	}
@@ -1034,6 +1045,7 @@ func (p *Player) advanceWhen(ended bool, allow func(Item) bool) bool {
 	m, at := p.moveOn(ended)
 	m.allow = allow
 	m.skipped0 = len(p.passing.skipped)
+	m.userSkip = userSkip
 	p.step(m, at+1)
 	return !m.refused
 }
