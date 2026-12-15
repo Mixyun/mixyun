@@ -152,7 +152,7 @@ func (a *App) openSync() error {
 	if err != nil {
 		return err
 	}
-	token := newSecretStore(a.opts.DataDir, syncSecret, "github-sync.json", "github-sync.dpapi")
+	token := a.secretStore(a.opts.DataDir, syncSecret, "github-sync.json", "github-sync.dpapi")
 	if a.opts.SyncKeeper != nil {
 		token.keep = a.opts.SyncKeeper
 	}
@@ -160,7 +160,7 @@ func (a *App) openSync() error {
 	if remote == nil {
 		remote = githubRemote
 	}
-	dav := newSecretStore(a.opts.DataDir, "webdav-sync", "", "webdav-sync.dpapi")
+	dav := a.secretStore(a.opts.DataDir, "webdav-sync", "", "webdav-sync.dpapi")
 	dav.keep = token.keep
 	a.sync = &syncer{cfg: cfg, token: jsonSecret[string]{token}, dav: jsonSecret[davCredential]{dav}, remote: remote}
 	if cfg.Get().Repo == "" {

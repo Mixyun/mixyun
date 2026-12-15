@@ -217,7 +217,7 @@ func (a *App) identity(wait bool) (*remote.Identity, error) {
 		return id, nil
 	}
 	if r.keys == nil {
-		r.keys = newSecretStore(a.opts.DataDir, remoteSecret, "remote-key.json", "remote-key.dpapi")
+		r.keys = a.secretStore(a.opts.DataDir, remoteSecret, "remote-key.json", "remote-key.dpapi")
 	}
 	keep := jsonSecret[remoteKey]{r.keys}
 	k, err := keep.Load()

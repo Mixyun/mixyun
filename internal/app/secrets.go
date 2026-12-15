@@ -65,6 +65,16 @@ func newSecretStore(dir, key, plain, sealed string) *secretStore {
 	return s
 }
 
+// secretStore is newSecretStore, in the fake credential store a test gave
+// in Options.SecretKeeper, if any.
+func (a *App) secretStore(dir, key, plain, sealed string) *secretStore {
+	s := newSecretStore(dir, key, plain, sealed)
+	if a.opts.SecretKeeper != nil {
+		s.keep = a.opts.SecretKeeper
+	}
+	return s
+}
+
 // purpose is the sealer's purpose for the secret.
 func (s *secretStore) purpose() []byte { return []byte("MixMusic " + s.key) }
 

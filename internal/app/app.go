@@ -96,6 +96,10 @@ type Options struct {
 	// Hotkeys registers the user's global shortcuts: mygo.GlobalShortcut
 	// when nil, once the app is ready.
 	Hotkeys Hotkeys
+	// SecretKeeper keeps every secret in place of the system's credential
+	// store when set: tests fake it to keep off the real keychain. The
+	// keepers below override it for one secret.
+	SecretKeeper SecretKeeper
 	// SyncRemote makes the repository the sync goes through, GitHub's
 	// when nil, and SyncKeeper keeps its token, the credential store when
 	// nil: tests fake them.
@@ -406,24 +410,24 @@ func New(opts Options) (*App, error) {
 	a.youtube = youtube.New()
 	a.netease = netease.New()
 	a.qq = qqmusic.New()
-	a.bili.init(opts.DataDir)
-	a.neteaseStore = jsonSecret[string]{newSecretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
+	a.bili.init(opts.DataDir, opts.SecretKeeper)
+	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
-	a.navidromeStore = jsonSecret[navidromeLogin]{newSecretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
+	a.navidromeStore = jsonSecret[navidromeLogin]{a.secretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
 	a.jellyfin = jellyfin.New()
 	if opts.JellyfinSecretKeeper != nil {
 		a.jellyfinStore = jsonSecret[jellyfinCredential]{&secretStore{key: jellyfinSecret, keep: opts.JellyfinSecretKeeper}}
 	} else {
-		a.jellyfinStore = jsonSecret[jellyfinCredential]{newSecretStore(opts.DataDir, jellyfinSecret, "", "jellyfin.dpapi")}
+		a.jellyfinStore = jsonSecret[jellyfinCredential]{a.secretStore(opts.DataDir, jellyfinSecret, "", "jellyfin.dpapi")}
 	}
 	if opts.NASSecretKeeper != nil {
 		a.nasStore = jsonSecret[nasCredential]{&secretStore{key: "webdav-music", keep: opts.NASSecretKeeper}}
 	} else {
-		a.nasStore = jsonSecret[nasCredential]{newSecretStore(opts.DataDir, "webdav-music", "", "webdav-music.dpapi")}
+		a.nasStore = jsonSecret[nasCredential]{a.secretStore(opts.DataDir, "webdav-music", "", "webdav-music.dpapi")}
 	}
 	a.auth = spotify.NewAuth(s.SpotifyClientID)
 	a.spotify = spotify.NewClient(a.auth)
-	a.tokens = tokenStore{newSecretStore(opts.DataDir, tokenSecret, "spotify-token.json", "spotify-token.dpapi")}
+	a.tokens = tokenStore{a.secretStore(opts.DataDir, tokenSecret, "spotify-token.json", "spotify-token.dpapi")}
 	a.spotify.OnToken = func(t spotify.Token) {
 		if err := a.tokens.Save(t); err != nil {
 			log.Printf("mixmusic: keeping the Spotify token: %v", err)
@@ -432,9 +436,9 @@ func New(opts Options) (*App, error) {
 	if t, err := a.tokens.Load(); err == nil {
 		a.spotify.SetToken(t)
 	}
-	a.lastfmStore = lastfmStore{newSecretStore(opts.DataDir, lastfmSecret, "lastfm.json", "lastfm.dpapi")}
+	a.lastfmStore = lastfmStore{a.secretStore(opts.DataDir, lastfmSecret, "lastfm.json", "lastfm.dpapi")}
 	a.openLastfm()
-	a.listenbrainz.store = listenbrainzStore{newSecretStore(opts.DataDir, listenbrainzSecret, "listenbrainz.json", "listenbrainz.dpapi")}
+	a.listenbrainz.store = listenbrainzStore{a.secretStore(opts.DataDir, listenbrainzSecret, "listenbrainz.json", "listenbrainz.dpapi")}
 	a.openListenBrainz()
 	a.tools = tools.New(filepath.Join(opts.DataDir, "bin"))
 	a.tools.Bundled = bundledYTDLP()
@@ -463,7 +467,7 @@ func New(opts Options) (*App, error) {
 	// tells too.
 	a.online = online.New(online.Probe)
 	a.proxy.Seen = a.online.Seen
-	a.youtubeStore = newYouTubeStore(opts.DataDir)
+	a.youtubeStore = newYouTubeStore(opts.DataDir, opts.SecretKeeper)
 	a.openYouTube()
 	a.proxy.Cache = a.cache
 	a.matcher = match.New(neteaseSearcher{a.netease}, matches)
@@ -477,7 +481,7 @@ func New(opts Options) (*App, error) {
 	a.betterLyrics = lyrics.NewBetterLyrics(userAgent)
 	a.captions = direct
 	a.translations = newTranslations(filepath.Join(opts.CacheDir, "lyrics-translations"))
-	a.llm.key = jsonSecret[string]{newSecretStore(opts.DataDir, llmSecret, "lyrics-llm-key.json", "lyrics-llm-key.dpapi")}
+	a.llm.key = jsonSecret[string]{a.secretStore(opts.DataDir, llmSecret, "lyrics-llm-key.json", "lyrics-llm-key.dpapi")}
 	a.romaji = newRomaji(opts, userAgent)
 	a.lyricsMemo = newMemo[lyrics.Lyrics](200)
 	a.qqLyricsMemo = newMemo[qqmusic.SongLyrics](100)

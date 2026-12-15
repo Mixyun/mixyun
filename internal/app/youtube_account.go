@@ -61,8 +61,12 @@ type youtubeStore struct {
 	cached []byte
 }
 
-func newYouTubeStore(dir string) *youtubeStore {
-	return &youtubeStore{dir: dir, key: newSecretStore(dir, youtubeKeySecret, "", "youtube-session-key.dpapi")}
+func newYouTubeStore(dir string, keep ...keeper) *youtubeStore {
+	s := newSecretStore(dir, youtubeKeySecret, "", "youtube-session-key.dpapi")
+	if len(keep) > 0 && keep[0] != nil {
+		s.keep = keep[0]
+	}
+	return &youtubeStore{dir: dir, key: s}
 }
 
 func (s *youtubeStore) sealed() string { return filepath.Join(s.dir, "youtube-session.bin") }
