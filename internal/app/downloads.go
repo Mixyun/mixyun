@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 
 	"github.com/egoist/mygo"
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
 // Downloads keeps the tracks the user chose to play without the network,
@@ -164,6 +166,10 @@ func (a *App) playsOffline(t media.Track) bool {
 	if t.RecordingSource().Info().Playback == media.LocalFile {
 		return true // from its file
 	}
+	if t.RecordingSource() == media.SourceKugou {
+		_, ok := a.kugouCachedKey(t)
+		return ok
+	}
 	if _, ok := a.downloads.Lookup(t.ID); ok {
 		return true
 	}
@@ -180,4 +186,28 @@ func (a *App) playsOffline(t media.Track) bool {
 		return false
 	}
 	return a.downloads.Snapshot().HasVideo(video) || a.cache != nil && a.cache.Has(video)
+}
+
+// kugouCachedKey returns the stream key of t when t is a valid Kugou
+// recording whose source is on and whose already verified audio is in the
+// offline cache. The key carries the canonical recording hash, so a
+// different recording or an invalid/missing track identity does not match.
+func (a *App) kugouCachedKey(t media.Track) (string, bool) {
+	if t.RecordingSource() != media.SourceKugou {
+		return "", false
+	}
+	if a.settings != nil && !a.settings.Get().MediaOn(media.SourceKugou) {
+		return "", false
+	}
+	if strings.TrimSpace(t.Title) == "" || t.DurationMs <= 0 {
+		return "", false
+	}
+	key, err := streamKey(t)
+	if err != nil || !stream.IsKugouKey(key) {
+		return "", false
+	}
+	if a.cache == nil || !a.cache.Has(key) {
+		return "", false
+	}
+	return key, true
 }

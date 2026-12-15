@@ -108,10 +108,21 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
 	track.Source = track.RecordingSource()
-	// Kugou's legacy endpoint answers a hash without verifying the
-	// recording: confirm from its own response that this hash is the
-	// recording the queue or favorite names before anything resolves it.
+	offline := p.a.offline()
 	if track.Source == media.SourceKugou {
+		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceKugou) {
+			return PlaybackSource{}, errors.New("source disabled")
+		}
+		if offline {
+			key, ok := p.a.kugouCachedKey(track)
+			if !ok {
+				return PlaybackSource{}, player.ErrOffline
+			}
+			return PlaybackSource{Mode: PlaybackStream, URL: streamURL(key), Track: track, Cached: true}, nil
+		}
+		// Kugou's legacy endpoint answers a hash without verifying the
+		// recording: confirm from its own response that this hash is the
+		// recording the queue or favorite names before anything resolves it.
 		if err := kugouVerifyTrack(ctx, track); err != nil {
 			return PlaybackSource{}, err
 		}
@@ -162,7 +173,6 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	}
 	src := PlaybackSource{Mode: PlaybackStream, URL: streamURL(videoID), Track: yt}
 	surroundURL := schemeURL(streamScheme) + strings.TrimPrefix(stream.SurroundPath(videoID), "/")
-	offline := p.a.offline()
 	// The stereo audio of its recording may be downloaded for another
 	// track.
 	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.Has(videoID)

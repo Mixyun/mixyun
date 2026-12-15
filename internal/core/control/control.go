@@ -348,6 +348,13 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if !svc.Settings().MediaOn(source) {
 			return out, errors.New("source disabled")
 		}
+		if source == media.SourceKugou && kugou.ValidHash(id) {
+			// Kugou hashes name the same recording in either case; keep
+			// the canonical uppercase ID for the strict identity check
+			// and for the queue, without relaxing it for other sources.
+			id = kugou.NormalizeHash(id)
+			r.ID = media.ID(source, id)
+		}
 		track, err := svc.Lookup(ctx, source, id)
 		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
 			return out, err

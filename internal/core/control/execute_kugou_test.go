@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
@@ -77,5 +78,63 @@ func TestKugouQueryKeepsSearchMetadata(t *testing.T) {
 	got := st.Queue[0].Track
 	if got.ID != searchTrack.ID || got.Title != searchTrack.Title || got.DurationMs != searchTrack.DurationMs || got.Album == nil || got.Album.Name != "Search Album" {
 		t.Fatalf("queue kept lookup metadata instead of search metadata: %+v", got)
+	}
+}
+
+// TestKugouLowercaseIDCanonicalizes keeps valid lowercase hashes usable
+// for play --id and queue add/next: the queue stores the canonical
+// uppercase ID instead of rejecting the lookup result.
+func TestKugouLowercaseIDCanonicalizes(t *testing.T) {
+	upper := media.ID(media.SourceKugou, testKugouHash)
+	lower := media.ID(media.SourceKugou, strings.ToLower(testKugouHash))
+	track := media.Track{ID: upper, Source: media.SourceKugou, Title: "春日影", Artists: []media.Ref{{Name: "MyGO!!!!!"}}, DurationMs: 256000}
+	keep := media.Track{ID: "yt:dQw4w9WgXcQ", Source: media.SourceYouTube, Title: "Keep"}
+	prefs := settings.Default()
+	prefs.SourcesOff = nil
+	for _, cmd := range []string{"queue-add", "queue-next"} {
+		t.Run(cmd, func(t *testing.T) {
+			p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{Tracks: []media.Track{keep}})
+			t.Cleanup(p.Close)
+			svc := Service{
+				Player:   p,
+				Settings: func() settings.Settings { return prefs },
+				Lookup: func(_ context.Context, source media.Source, id string) (media.Track, error) {
+					if source != media.SourceKugou || id != strings.ToUpper(testKugouHash) {
+						t.Errorf("looked up %q of %q", id, source)
+					}
+					return track, nil
+				},
+			}
+			res, err := svc.execute(context.Background(), Request{Command: cmd, ID: lower})
+			if err != nil {
+				t.Fatalf("execute: %v", err)
+			}
+			st := p.State()
+			found := false
+			for _, it := range st.Queue {
+				if it.Track.ID == upper {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("queue lacks canonical uppercase track %q: %+v (%+v)", upper, st.Queue, res)
+			}
+		})
+	}
+	// play --id with a lowercase hash also reaches the player's queue.
+	p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{})
+	t.Cleanup(p.Close)
+	svc := Service{
+		Player:   p,
+		Settings: func() settings.Settings { return prefs },
+		Lookup: func(context.Context, media.Source, string) (media.Track, error) {
+			return track, nil
+		},
+	}
+	if _, err := svc.execute(context.Background(), Request{Command: "play", ID: lower}); err != nil {
+		t.Fatalf("play lowercase ID: %v", err)
+	}
+	if st := p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != upper {
+		t.Fatalf("play queue = %+v, want canonical %q", st.Queue, upper)
 	}
 }
