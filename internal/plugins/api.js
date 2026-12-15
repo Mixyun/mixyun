@@ -90,6 +90,9 @@
         commands: Object.freeze({
             register: ({ id, title, shortcut, run }) => native.registerCommand(String(id), String(title), String(shortcut ?? ""), run),
         }),
+        lyrics: Object.freeze({
+            registerProvider: ({ id, name, query }) => native.registerLyricsProvider(String(id), String(name ?? ""), query),
+        }),
         settings: Object.freeze({
             get: () => native.settings(),
         }),

@@ -348,6 +348,7 @@ func (pl *plugin) shutdown() {
 	// A plugin's sources go as it stops, even if its own cleanup misses
 	// them: the main program must not keep bridging a disabled plugin.
 	pl.closeSources()
+	pl.h.releaseLyrics(pl)
 	for _, v := range pl.views {
 		v.unmount()
 	}

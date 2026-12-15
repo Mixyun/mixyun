@@ -123,13 +123,16 @@ type shell struct {
 	// colorFile is what the app read of the colour file the settings
 	// name, and oneMode is set while the look wears a file with one set of
 	// colours, which decides light or dark.
-	colorFile    app.ColorFileStatus
-	oneMode      bool
-	art          *artworks
-	loads        map[string]any
-	notes        []player.Notice
-	actionToasts []actionToast
-	stop         []func()
+	colorFile app.ColorFileStatus
+	oneMode   bool
+	art       *artworks
+	loads     map[string]any
+	// lyricsProviders is the provider revision the lyrics loads in loads
+	// were fetched with; a change drops them so each window asks again.
+	lyricsProviders uint64
+	notes           []player.Notice
+	actionToasts    []actionToast
+	stop            []func()
 	// clearingCovers is set while the covers kept on disk are removed.
 	clearingCovers bool
 	// peqProblem is why the last headphone profile didn't import, "" when
@@ -878,6 +881,19 @@ type loaded[T any] struct {
 // by refetch or a refresh, it keeps what it got until the new answer
 // comes, and a refresh that fails keeps it after.
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
+	// A plugin registering or releasing a lyrics provider changes which
+	// source answers a track. Every window keeps its own lyrics loads under
+	// "lyrics:<track id>", so drop them all before one is served again.
+	if strings.HasPrefix(key, "lyrics:") {
+		if rev := s.a.LyricsProviderRevision(); rev != s.lyricsProviders {
+			s.lyricsProviders = rev
+			for k := range s.loads {
+				if strings.HasPrefix(k, "lyrics:") {
+					delete(s.loads, k)
+				}
+			}
+		}
+	}
 	// What the page shown fetches, a refresh asks again for. The accounts
 	// follow the app's changes (refresh): no page refreshes them.
 	if s.collecting && key != "accounts" && key != "nas-index" && key != "nas-account" {

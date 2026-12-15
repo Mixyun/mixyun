@@ -217,17 +217,18 @@ type App struct {
 	// localFiles is the index of the music on the computer, and
 	// localScans its scans; phoneMedia the permission to read a phone's
 	// (phonemusic.go).
-	localFiles   *localfiles.Index
-	localScans   localScans
-	phoneMedia   phoneMedia
-	loudness     *loudnessBook
-	matcher      *match.Matcher
-	labels       *labelCache
-	parts        *partCache
-	lyrics       *lyrics.Client
-	unison       *lyrics.Unison
-	llm          llmKeyStore
-	betterLyrics *lyrics.BetterLyrics
+	localFiles    *localfiles.Index
+	localScans    localScans
+	phoneMedia    phoneMedia
+	loudness      *loudnessBook
+	matcher       *match.Matcher
+	labels        *labelCache
+	parts         *partCache
+	lyrics        *lyrics.Client
+	lyricsPlugins lyricsPluginRegistry
+	unison        *lyrics.Unison
+	llm           llmKeyStore
+	betterLyrics  *lyrics.BetterLyrics
 	// captions reads the captions of videos, which lyrics come from too.
 	captions     *stream.Direct
 	translations *translations
