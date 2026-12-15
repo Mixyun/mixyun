@@ -22,6 +22,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/remote"
@@ -40,6 +41,10 @@ type remoteDesktop struct {
 }
 
 func startRemoteDesktop(t *testing.T, tracks []media.Track) *remoteDesktop {
+	return startRemoteDesktopWith(t, tracks, nil)
+}
+
+func startRemoteDesktopWith(t *testing.T, tracks []media.Track, setup func(paths.Dirs)) *remoteDesktop {
 	t.Helper()
 	dirs, err := paths.ResolveWith("linux", t.TempDir(), "")
 	if err != nil {
@@ -47,6 +52,9 @@ func startRemoteDesktop(t *testing.T, tracks []media.Track) *remoteDesktop {
 	}
 	if err := dirs.Ensure(); err != nil {
 		t.Fatal(err)
+	}
+	if setup != nil {
+		setup(dirs)
 	}
 	id, err := remote.NewIdentity()
 	if err != nil {
@@ -162,6 +170,20 @@ func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string, prepa
 	rb.lrclib.BaseURL = lrclib
 	rb.unison.BaseURL = unison
 	rb.betterLyrics.BaseURL = lrclib
+	// Keep unrelated tests off the real NetEase service and credential store:
+	// a native request gets no lyrics and falls through to the stubs below.
+	neSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/weapi/song/lyric/v1" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(`{"code":200,"lrc":{"lyric":""}}`))
+	}))
+	t.Cleanup(neSrv.Close)
+	neClient := netease.New()
+	neClient.BaseURL = neSrv.URL
+	rb.neteaseOnce.Do(func() {})
+	rb.netease = neClient
 	if prepare != nil {
 		prepare(rb)
 	}
