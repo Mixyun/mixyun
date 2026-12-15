@@ -20,7 +20,10 @@ const (
 // playlist ownership and individual track rights are checked at request time.
 // An empty Setting means the service has no independent visibility switch.
 type SourceInfo struct {
-	Prefix        string
+	Prefix string
+	// Name is the source's display name, for a plugin source whose
+	// plugin supplies it; built-in sources name themselves in the UI.
+	Name          string
 	Setting       string
 	Playback      PlaybackRoute
 	Search        bool

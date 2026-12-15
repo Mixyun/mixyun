@@ -1,8 +1,13 @@
 package plugins
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 )
@@ -118,5 +123,60 @@ func TestPluginSourceRejectsUnsafeResolve(t *testing.T) {
 	}
 	if _, err := h.a.Services().Player.PrepareStream(t.Context(), tracks[0]); err == nil {
 		t.Fatal("unsafe audio address accepted")
+	}
+}
+
+func TestPluginSourceSearchCancelsFetch(t *testing.T) {
+	started, requestCanceled := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(requestCanceled)
+	}))
+	defer srv.Close()
+	js := `
+export default (api) => {
+  api.sources.register({
+    id: "slow",
+    name: "Slow",
+    hosts: ["*.kugou.com"],
+    async search() {
+      try { await fetch(` + "`" + `PLACEHOLDER` + "`" + `); } catch (e) { throw e }
+      return []
+    },
+    async resolve() { return { url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" } },
+  });
+}`
+	js = strings.Replace(js, "PLACEHOLDER", srv.URL, 1)
+	h := newTestHost(t)
+	h.install("slow", sourceManifest("slow", "network", "playback"), map[string]string{"index.js": js})
+	h.enable("slow")
+	source := media.PluginSource("slow", "slow")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.a.PluginSources().Search(ctx, source, "q")
+		done <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the plugin's request didn't start")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("search err = %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("search didn't stop after cancel")
+	}
+	select {
+	case <-requestCanceled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the plugin's HTTP request kept running after cancel")
 	}
 }

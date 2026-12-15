@@ -50,9 +50,24 @@ func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
 	if err == nil && u.Scheme != "https" && u.Scheme != "http" {
 		err = errors.New("fetch reads http and https addresses only")
 	}
+	sourceCalls := pl.activeSourceCalls()
 	return pl.async(func(ctx context.Context) (any, error) {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		entries := make([]*cancelEntry, 0, len(sourceCalls))
+		for _, call := range sourceCalls {
+			entries = append(entries, call.addCancel(cancel))
+		}
+		defer func() {
+			for i, call := range sourceCalls {
+				call.removeCancel(entries[i])
+			}
+		}()
 		if err != nil {
 			return nil, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 		var reader io.Reader
 		if body != "" {

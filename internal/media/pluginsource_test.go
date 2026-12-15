@@ -13,7 +13,7 @@ func TestPluginSourceRoundTrip(t *testing.T) {
 	if !ok || plugin != "kugou" || id != "kugou" {
 		t.Fatalf("ParsePluginSource = %q, %q, %v", plugin, id, ok)
 	}
-	unregister, err := RegisterPluginSource("kugou", "kugou")
+	unregister, err := RegisterPluginSource("kugou", "kugou", "Kugou Music")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestPluginSourceRoundTrip(t *testing.T) {
 	if rec := (Track{ID: trackID}).RecordingSource(); rec != source {
 		t.Fatalf("RecordingSource = %q", rec)
 	}
-	if _, err := RegisterPluginSource("kugou", "kugou"); err == nil {
+	if _, err := RegisterPluginSource("kugou", "kugou", "Kugou Music"); err == nil {
 		t.Fatal("duplicate plugin source registered")
 	}
 	unregister()
@@ -61,7 +61,7 @@ func TestPluginSourceIDsRejectBadShapes(t *testing.T) {
 			t.Errorf("ParseID(%q) accepted", id)
 		}
 	}
-	if _, err := RegisterPluginSource("Bad", "x"); err == nil {
+	if _, err := RegisterPluginSource("Bad", "x", "Bad"); err == nil {
 		t.Error("bad plugin id registered")
 	}
 }
@@ -70,7 +70,7 @@ func TestBuiltinSourcesStayCompatible(t *testing.T) {
 	if _, _, err := ParseID("yt:abcdefghijk"); err != nil {
 		t.Fatal(err)
 	}
-	unregister, err := RegisterPluginSource("kugou", "kugou")
+	unregister, err := RegisterPluginSource("kugou", "kugou", "Kugou Music")
 	if err != nil {
 		t.Fatal(err)
 	}

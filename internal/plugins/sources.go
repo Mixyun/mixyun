@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/grafana/sobek"
@@ -23,6 +24,76 @@ import (
 )
 
 const sourceCallTimeout = 30 * time.Second
+
+// sourceCall is one running source callback of a plugin. The fetches it
+// starts register their cancel function here, so canceling the caller (a
+// new search, leaving the page or closing the window) cancels the request
+// instead of letting it run on in the background.
+type sourceCall struct {
+	mu       sync.Mutex
+	canceled bool
+	cancels  map[*cancelEntry]struct{}
+}
+
+type cancelEntry struct{ cancel context.CancelFunc }
+
+func (c *sourceCall) addCancel(cancel context.CancelFunc) *cancelEntry {
+	c.mu.Lock()
+	if c.canceled {
+		c.mu.Unlock()
+		cancel()
+		return nil
+	}
+	if c.cancels == nil {
+		c.cancels = map[*cancelEntry]struct{}{}
+	}
+	entry := &cancelEntry{cancel: cancel}
+	c.cancels[entry] = struct{}{}
+	c.mu.Unlock()
+	return entry
+}
+
+func (c *sourceCall) removeCancel(entry *cancelEntry) {
+	if entry == nil {
+		return
+	}
+	c.mu.Lock()
+	delete(c.cancels, entry)
+	c.mu.Unlock()
+}
+
+func (c *sourceCall) cancelAll() {
+	c.mu.Lock()
+	c.canceled = true
+	entries := make([]*cancelEntry, 0, len(c.cancels))
+	for entry := range c.cancels {
+		entries = append(entries, entry)
+	}
+	clear(c.cancels)
+	c.mu.Unlock()
+	for _, entry := range entries {
+		entry.cancel()
+	}
+}
+
+// activeSourceCalls returns the source callbacks that haven't settled. It
+// runs on the plugin's loop, as fetch does.
+func (pl *plugin) activeSourceCalls() []*sourceCall {
+	return append([]*sourceCall(nil), pl.sourceCalls...)
+}
+
+func (pl *plugin) pushSourceCall(call *sourceCall) {
+	pl.sourceCalls = append(pl.sourceCalls, call)
+}
+
+func (pl *plugin) removeSourceCall(call *sourceCall) {
+	for i, c := range pl.sourceCalls {
+		if c == call {
+			pl.sourceCalls = append(pl.sourceCalls[:i], pl.sourceCalls[i+1:]...)
+			return
+		}
+	}
+}
 
 func (pl *plugin) hasPermission(permission string) bool {
 	return pl.permissions != nil && pl.permissions[permission]
@@ -126,10 +197,24 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		default:
 		}
 	}
+	call := &sourceCall{}
 	posted := pl.loop.post(func() {
 		if pl.stopping {
 			send(outcome{err: errors.New("the plugin is stopping")})
 			return
+		}
+		if err := ctx.Err(); err != nil {
+			send(outcome{err: err})
+			return
+		}
+		pl.pushSourceCall(call)
+		finished := false
+		finish := func(out outcome) {
+			if !finished {
+				finished = true
+				pl.removeSourceCall(call)
+			}
+			send(out)
 		}
 		value := sobek.Undefined()
 		if arg != nil {
@@ -137,24 +222,24 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		}
 		result, err := fn(sobek.Undefined(), value)
 		if err != nil {
-			send(outcome{err: jsError(err)})
+			finish(outcome{err: jsError(err)})
 			return
 		}
 		serialize := func(v sobek.Value) {
 			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
-				send(outcome{text: "null"})
+				finish(outcome{text: "null"})
 				return
 			}
 			out, err := pl.stringify(sobek.Undefined(), v)
 			if err != nil {
-				send(outcome{err: jsError(err)})
+				finish(outcome{err: jsError(err)})
 				return
 			}
 			if out == nil || sobek.IsUndefined(out) {
-				send(outcome{text: "null"})
+				finish(outcome{text: "null"})
 				return
 			}
-			send(outcome{text: out.String()})
+			finish(outcome{text: out.String()})
 		}
 		if _, ok := result.Export().(*sobek.Promise); !ok {
 			serialize(result)
@@ -163,7 +248,7 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		obj := result.ToObject(pl.vm)
 		then, ok := sobek.AssertFunction(obj.Get("then"))
 		if !ok {
-			send(outcome{err: errors.New("the source returned a value that is not a promise")})
+			finish(outcome{err: errors.New("the source returned a value that is not a promise")})
 			return
 		}
 		fulfilled := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
@@ -171,15 +256,19 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 			return sobek.Undefined()
 		})
 		rejected := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
-			send(outcome{err: jsValueError(call.Argument(0))})
+			finish(outcome{err: jsValueError(call.Argument(0))})
 			return sobek.Undefined()
 		})
 		if _, err := then(result, fulfilled, rejected); err != nil {
-			send(outcome{err: jsError(err)})
+			finish(outcome{err: jsError(err)})
 		}
 	})
 	if !posted {
 		return "", errors.New("the plugin is stopping")
+	}
+	drop := func() {
+		call.cancelAll()
+		pl.loop.post(func() { pl.removeSourceCall(call) })
 	}
 	timer := time.NewTimer(sourceCallTimeout)
 	defer timer.Stop()
@@ -191,10 +280,13 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, arg any) (string, err
 		}
 		return out.text, nil
 	case <-ctx.Done():
+		drop()
 		return "", ctx.Err()
 	case <-pl.ctx.Done():
+		drop()
 		return "", errors.New("the plugin stopped")
 	case <-timer.C:
+		drop()
 		return "", errors.New("the plugin source did not answer")
 	}
 }

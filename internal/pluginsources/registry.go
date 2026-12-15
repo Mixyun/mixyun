@@ -106,7 +106,7 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		r.mu.Unlock()
 		return nil, fmt.Errorf("source %q is already registered", id)
 	}
-	unregisterMedia, err := media.RegisterPluginSource(plugin, id)
+	unregisterMedia, err := media.RegisterPluginSource(plugin, id, name)
 	if err != nil {
 		r.mu.Unlock()
 		return nil, err

@@ -53,7 +53,7 @@ func ValidPluginNative(id string) bool { return pluginNativeRe.MatchString(id) }
 // RegisterPluginSource makes a plugin source known to catalog lookups and
 // the player. It refuses a malformed or built-in source, and one already
 // registered. The returned function removes it, and is idempotent.
-func RegisterPluginSource(plugin, id string) (func(), error) {
+func RegisterPluginSource(plugin, id, name string) (func(), error) {
 	if !pluginPartRe.MatchString(plugin) || !pluginPartRe.MatchString(id) {
 		return nil, errors.New("media: plugin source ids must be lowercase letters, digits and dashes")
 	}
@@ -71,6 +71,7 @@ func RegisterPluginSource(plugin, id string) (func(), error) {
 	}
 	pluginSources.info[source] = SourceInfo{
 		Prefix:   pluginPrefix + ":" + plugin + "/" + id,
+		Name:     strings.TrimSpace(name),
 		Playback: PluginPlayback,
 		Search:   true,
 	}
