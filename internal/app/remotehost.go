@@ -157,13 +157,17 @@ func (h remoteHost) player() *player.Player {
 	return h.a.goPlayer.Load()
 }
 
-// State is what the player does now.
+// State is what the player does now, and the version of the settings the
+// controller reloads from the shared settings.json when it changes.
 func (h remoteHost) State() remote.State {
-	p := h.player()
-	if p == nil {
-		return remote.State{}
+	var out remote.State
+	if p := h.player(); p != nil {
+		out = remoteStateOf(p.State())
 	}
-	return remoteStateOf(p.State())
+	if h.a != nil && h.a.settings != nil {
+		out.SettingsVersion = h.a.settings.Version()
+	}
+	return out
 }
 
 // remoteStateOf is the state the player's st tells the computer that
@@ -242,13 +246,21 @@ func (h remoteHost) Do(c remote.Command) {
 	}
 }
 
-// Watch has fn told as the player changes.
+// Watch has fn told as the player or the app's settings change: the
+// computer controlling this one reads the settings for its own lyrics.
 func (h remoteHost) Watch(fn func()) func() {
-	p := h.player()
-	if p == nil {
-		return func() {}
+	var stops []func()
+	if p := h.player(); p != nil {
+		stops = append(stops, p.Subscribe(func(player.Event) { fn() }))
 	}
-	return p.Subscribe(func(player.Event) { fn() })
+	if h.a != nil {
+		stops = append(stops, h.a.Watch(fn))
+	}
+	return func() {
+		for _, stop := range stops {
+			stop()
+		}
+	}
 }
 
 // localRemoteHost accepts connections only from this computer's own identity
