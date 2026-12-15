@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"sync/atomic"
 	"testing"
 
@@ -173,5 +174,119 @@ func TestPluginLyricsErrors(t *testing.T) {
 		if !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, tc.want)
 		}
+	}
+}
+
+// TestPluginLRCLIBKeepsVideoTimeline checks that a plugin of the lrclib
+// source keeps the original music-video behavior: LRCLIB has the song's
+// lyrics, so the provider is asked with the song's metadata, and synced
+// lines that don't match the video show untimed with the video's note.
+func TestPluginLRCLIBKeepsVideoTimeline(t *testing.T) {
+	v := newVideoLyrics(t)
+	onlySource(t, v.lyricsSources, settings.LyricsLRCLIB)
+	var asked atomic.Value
+	release := v.c.a.RegisterLyricsProvider(LyricsProvider{
+		ID:   settings.LyricsLRCLIB,
+		Name: "LRCLIB",
+		Query: func(_ context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+			asked.Store(q)
+			return lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{
+				{TimeMs: 1000, Text: "From plugin"},
+				{TimeMs: 4000, Text: "Again"},
+			}}, nil
+		},
+	})
+	defer release()
+
+	video := instantCrushVideo
+	video.DurationMs = (5*60 + 38 + 29) * 1000 // longer than its song
+	l, err := v.c.Lyrics(t.Context(), video)
+	if err != nil || l.Synced || l.Source != "LRCLIB" || l.Note == "" || len(l.Lines) != 2 || l.Lines[1].TimeMs != 0 {
+		t.Fatalf("plugin video lyrics = %+v, %v", l, err)
+	}
+	// The provider was asked for the song, not the longer video.
+	if q, _ := asked.Load().(lyrics.Query); q.Duration != 338*1e9 || q.Title == "" {
+		t.Errorf("provider asked %+v, want the song's length 338s", q)
+	}
+	// The built-in client wasn't asked at all, and the plugin's query is
+	// still the only one that reached a lyrics source.
+	if n := v.lrcAsks.Load(); n != 0 {
+		t.Errorf("legacy LRCLIB asked %d times beside the plugin", n)
+	}
+	if q, _ := v.lrclibAsked.Load().(url.Values); q != nil {
+		t.Errorf("legacy LRCLIB server asked %v", q)
+	}
+}
+
+// TestNoLegacyRequestAfterRelease is what disabling or uninstalling the
+// plugin does at the app's level: the host releases the provider on both,
+// and from then on the source is not asked, with no legacy fallback.
+func TestNoLegacyRequestAfterRelease(t *testing.T) {
+	ls := newLyricsSources(t)
+	ls.lrclib = status(http.StatusOK, lrclibSynced)
+	onlySource(t, ls, settings.LyricsLRCLIB)
+	release := ls.c.a.RegisterLyricsProvider(LyricsProvider{
+		ID:   settings.LyricsLRCLIB,
+		Name: "LRCLIB",
+		Query: func(_ context.Context, _ media.Track, _ lyrics.Query) (lyrics.Lyrics, error) {
+			return lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{
+				{TimeMs: 1000, Text: "From plugin"}, {TimeMs: 2000, Text: "Again"},
+			}}, nil
+		},
+	})
+	if _, err := ls.c.Lyrics(context.Background(), aSong); err != nil {
+		t.Fatal(err)
+	}
+	if n := ls.lrcAsks.Load(); n != 0 {
+		t.Fatalf("legacy LRCLIB asked %d times while the plugin ran", n)
+	}
+	release()
+	if _, err := ls.c.Lyrics(context.Background(), aSong); err == nil {
+		t.Fatal("lyrics loaded after release, from the legacy fallback")
+	}
+	if n := ls.lrcAsks.Load(); n != 0 {
+		t.Errorf("legacy LRCLIB asked %d times after release", n)
+	}
+}
+
+// TestLegacyLRCLIBOnFreshAppWithoutPlugin is the restart and no-plugin
+// platform case: with no provider registered, an old install still has its
+// built-in LRCLIB and keeps working.
+func TestLegacyLRCLIBOnFreshAppWithoutPlugin(t *testing.T) {
+	ls := newLyricsSources(t)
+	ls.lrclib = status(http.StatusOK, lrclibSynced)
+	l, err := ls.c.Lyrics(context.Background(), aSong)
+	if err != nil || l.Source != "LRCLIB" || !l.Synced {
+		t.Fatalf("fresh app without plugin: %+v, %v", l, err)
+	}
+	if n := ls.lrcAsks.Load(); n != 1 {
+		t.Errorf("legacy LRCLIB asked %d times, want 1", n)
+	}
+}
+
+// TestNoLegacyRequestWhenSourceOff switches LRCLIB off in Settings: it is
+// never asked, with or without a plugin registered for it.
+func TestNoLegacyRequestWhenSourceOff(t *testing.T) {
+	ls := newLyricsSources(t)
+	ls.lrclib = status(http.StatusOK, lrclibSynced)
+	ls.unison = status(http.StatusNotFound, unisonMiss)
+	withSources(t, ls, false,
+		settings.LyricsSource{Key: settings.LyricsUnison},
+		settings.LyricsSource{Key: settings.LyricsLRCLIB, Off: true},
+	)
+	release := ls.c.a.RegisterLyricsProvider(LyricsProvider{
+		ID:   settings.LyricsLRCLIB,
+		Name: "LRCLIB",
+		Query: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			t.Error("a plugin of a source switched off was asked")
+			return lyrics.Lyrics{}, lyrics.ErrNotFound
+		},
+	})
+	defer release()
+	if _, err := ls.c.Lyrics(context.Background(), aSong); err == nil {
+		t.Fatal("lyrics loaded with LRCLIB switched off")
+	}
+	if n := ls.lrcAsks.Load(); n != 0 {
+		t.Errorf("legacy LRCLIB asked %d times while switched off", n)
 	}
 }

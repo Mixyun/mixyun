@@ -63,8 +63,14 @@ func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Que
 			continue // native first
 		}
 		p := p
+		query := p.Query
+		if k == settings.LyricsLRCLIB {
+			query = func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+				return c.lrclibLookup(ctx, track, q, p.Query)
+			}
+		}
 		bound[k] = func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
-			l, err := p.Query(ctx, track, q)
+			l, err := query(ctx, track, q)
 			if err == nil && l.Source == "" {
 				if l.Source = p.Name; l.Source == "" {
 					l.Source = p.ID

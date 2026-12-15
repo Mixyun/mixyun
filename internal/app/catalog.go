@@ -670,21 +670,33 @@ func (c *Catalog) qqMusicTranslation(ctx context.Context, track media.Track, l l
 	return lyricssources.AlignQQMusicTranslation(found, l, to)
 }
 
-// lrclibLyrics returns LRCLIB's lyrics of a track. Unison looks a music
-// video up by its own ID, but LRCLIB has the lyrics of its song, timed for
-// the song (#290), which show timed to the video (videoLyrics).
-func (c *Catalog) lrclibLyrics(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+// lrclibLookup asks an LRCLIB provider for a track's lyrics, whether the
+// built-in client or a plugin registered under the lrclib source key.
+// Unison looks a music video up by its own ID, but LRCLIB has the lyrics of
+// its song, timed for it (#290): look the song up instead, and show synced
+// lines timed to the video when their times can be matched. Both the legacy
+// client and a plugin keep the same behavior this way.
+func (c *Catalog) lrclibLookup(ctx context.Context, track media.Track, q lyrics.Query,
+	query func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error)) (lyrics.Lyrics, error) {
 	song, ofSong := media.Track{}, false
 	if track.Video && q.VideoID != "" {
 		if song, ofSong = c.videoSong(ctx, track); ofSong {
 			q = lyricsQuery(song)
 		}
 	}
-	l, err := c.a.lyrics.Get(ctx, q)
+	l, err := query(ctx, track, q)
 	if err == nil && l.Synced && ofSong {
 		l = c.videoLyrics(ctx, track, song, l)
 	}
 	return l, err
+}
+
+// lrclibLyrics returns LRCLIB's built-in lyrics of a track, with the same
+// video handling a plugin of that source gets.
+func (c *Catalog) lrclibLyrics(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+	return c.lrclibLookup(ctx, track, q, func(ctx context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+		return c.a.lyrics.Get(ctx, q)
+	})
 }
 
 // videoID returns the ID of a track's recording on YouTube, to look its
