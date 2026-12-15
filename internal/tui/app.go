@@ -92,8 +92,10 @@ type App struct {
 
 	snap Snapshot
 
-	// Lyrics cache: bounded to current + next track (at most 2 entries).
+	// Lyrics cache: bounded to current + next track (at most 2 entries), for
+	// the lyrics settings last seen.
 	lyricsCache     map[string]*lyricsEntry
+	lyricsSettings  string
 	lyricsScroll    int
 	lyricsMaxScroll int
 
@@ -168,15 +170,16 @@ func New(opts Options) *App {
 	}
 	set := opts.Backend.Settings()
 	a := &App{
-		screen:      opts.Screen,
-		canvas:      NewCanvas(opts.Screen, opts.SyncOut),
-		backend:     opts.Backend,
-		clock:       clk,
-		msg:         NewMessages(opts.Locale),
-		theme:       NewTheme(set.Appearance, opts.Screen.Colors()),
-		view:        ViewLyrics,
-		lyricsCache: map[string]*lyricsEntry{},
-		asyncCh:     make(chan asyncMsg, 32),
+		screen:         opts.Screen,
+		canvas:         NewCanvas(opts.Screen, opts.SyncOut),
+		backend:        opts.Backend,
+		clock:          clk,
+		msg:            NewMessages(opts.Locale),
+		theme:          NewTheme(set.Appearance, opts.Screen.Colors()),
+		view:           ViewLyrics,
+		lyricsCache:    map[string]*lyricsEntry{},
+		lyricsSettings: lyricsSettingsKey(set),
+		asyncCh:        make(chan asyncMsg, 32),
 	}
 	a.snap = a.backend.Snapshot()
 	return a
@@ -840,6 +843,12 @@ func (a *App) removeQueueItem() {
 }
 
 func (a *App) syncLyricsForSnapshot() {
+	// A lyrics setting changed: every kept bundle was built under the old
+	// one, so fetch again under the new one, dropping late old answers.
+	if key := lyricsSettingsKey(a.backend.Settings()); key != a.lyricsSettings {
+		a.lyricsSettings = key
+		clear(a.lyricsCache)
+	}
 	// Keep lyrics ONLY for current and next track (at most 2 entries).
 	keep := map[string]bool{}
 	var curTrack, nextTrack *media.Track
@@ -874,13 +883,14 @@ func (a *App) ensureLyrics(t media.Track) {
 	if _, ok := a.lyricsCache[t.ID]; ok {
 		return
 	}
-	a.lyricsCache[t.ID] = &lyricsEntry{trackID: t.ID, loading: true}
+	entry := &lyricsEntry{trackID: t.ID, loading: true}
+	a.lyricsCache[t.ID] = entry
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		bundle, err := a.backend.Lyrics(ctx, t)
 		a.postAsync(func(a *App) {
-			if _, stillWanted := a.lyricsCache[t.ID]; !stillWanted {
+			if a.lyricsCache[t.ID] != entry {
 				return
 			}
 			a.lyricsCache[t.ID] = &lyricsEntry{
@@ -1112,6 +1122,8 @@ func sourceBadge(src media.Source) string {
 		return "Spotify"
 	case media.SourceNavidrome:
 		return "Navidrome"
+	case media.SourceJellyfin:
+		return "Jellyfin"
 	case media.SourceFile:
 		return "Local"
 	case media.SourceLocal:

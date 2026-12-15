@@ -143,6 +143,8 @@ func sourceName(s media.Source) string {
 		return "QQ 音乐"
 	case media.SourceNetEase:
 		return "网易云音乐"
+	case media.SourceJellyfin:
+		return "Jellyfin"
 	case media.SourceFile:
 		return locales.FormatThisComputer()
 	}

@@ -410,11 +410,11 @@ func finishSearch(t *testing.T, app *App) {
 }
 func (f *fakeBackend) Lyrics(_ context.Context, t media.Track) (LyricsBundle, error) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.lyricsAsks == nil {
 		f.lyricsAsks = map[string]int{}
 	}
 	f.lyricsAsks[t.ID]++
-	f.mu.Unlock()
 	if b, ok := f.lyricsByID[t.ID]; ok {
 		return b, nil
 	}

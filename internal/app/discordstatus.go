@@ -222,6 +222,8 @@ func discordServiceName(t media.Track) string {
 		return "Spotify"
 	case media.SourceNetEase:
 		return "NetEase Cloud Music"
+	case media.SourceJellyfin:
+		return "Jellyfin"
 	case media.SourceFile:
 		return "my computer"
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -32,13 +33,142 @@ import (
 // ephemeral Ed25519 identity (no pairing step, no second player or library copy).
 type RemoteBackend struct {
 	dirs    paths.Dirs
+	setMu   sync.RWMutex
 	set     settings.Settings
+	setData []byte
+	// setVersion is the desktop settings version last taken in, and
+	// setStat the file's stat for a desktop that tells no version.
+	setVersion    uint64
+	setVersionSet bool
+	setModTime    time.Time
+	setSize       int64
+	setStatSet    bool
+	// A failed reload retries on the next state, then backs off so
+	// progress states don't read the file over and over while it fails.
+	settingsFailSet     bool
+	settingsFailVersion uint64
+	settingsFailCount   int
+	settingsRetryAt     time.Time
+	// readFile reads settings.json; tests count its calls.
+	readFile func(string) ([]byte, error)
+	// now is the clock for retry backoff; tests control it.
+	now     func() time.Time
 	session *remote.Session
 
 	lyricsOnce   sync.Once
 	lrclib       *lyrics.Client
 	unison       *lyrics.Unison
 	betterLyrics *lyrics.BetterLyrics
+}
+
+// readRemoteSettings reads the settings the desktop keeps in the shared data
+// folder, or the defaults when it has none that read.
+func readRemoteSettings(dirs paths.Dirs) (settings.Settings, []byte) {
+	if dirs.Data == "" {
+		return settings.Default(), nil
+	}
+	data, err := os.ReadFile(filepath.Join(dirs.Data, "settings.json"))
+	if err != nil {
+		return settings.Default(), nil
+	}
+	parsed, err := settings.Decode(data)
+	if err != nil {
+		return settings.Default(), nil
+	}
+	return parsed.Clean(), data
+}
+
+const remoteSettingsRetry = 2 * time.Second
+
+func (r *RemoteBackend) readSettingsFile(path string) ([]byte, error) {
+	if r.readFile != nil {
+		return r.readFile(path)
+	}
+	return os.ReadFile(path)
+}
+
+func (r *RemoteBackend) currentTime() time.Time {
+	if r.now != nil {
+		return r.now()
+	}
+	return time.Now()
+}
+
+// recordSettingsFailure retries the same version on the next state, then
+// waits remoteSettingsRetry before trying again, so a file that stays
+// unreadable or malformed doesn't cause a read for every progress state.
+func (r *RemoteBackend) recordSettingsFailure(version uint64, now time.Time) {
+	r.setMu.Lock()
+	defer r.setMu.Unlock()
+	if !r.settingsFailSet || r.settingsFailVersion != version {
+		r.settingsFailSet = true
+		r.settingsFailVersion = version
+		r.settingsFailCount = 0
+	}
+	r.settingsFailCount++
+	if r.settingsFailCount >= 2 {
+		r.settingsRetryAt = now.Add(remoteSettingsRetry)
+	}
+}
+
+// reloadSettings takes in an edit of the desktop's settings.json when the
+// desktop's settings version changes. A desktop that tells no version
+// falls back to looking at the file's stat, not reading it on every state.
+func (r *RemoteBackend) reloadSettings(version uint64) {
+	if r.dirs.Data == "" {
+		return
+	}
+	path := filepath.Join(r.dirs.Data, "settings.json")
+	now := r.currentTime()
+	r.setMu.RLock()
+	seen := r.setVersionSet
+	last := r.setVersion
+	statSet, modTime, size := r.setStatSet, r.setModTime, r.setSize
+	failSet, failVersion, failCount, retryAt := r.settingsFailSet, r.settingsFailVersion, r.settingsFailCount, r.settingsRetryAt
+	r.setMu.RUnlock()
+	if seen && version != 0 && last == version {
+		return
+	}
+	var info os.FileInfo
+	if version == 0 {
+		var err error
+		if info, err = os.Stat(path); err != nil {
+			return
+		}
+		if seen && last == 0 && statSet && info.ModTime().Equal(modTime) && info.Size() == size {
+			return
+		}
+	}
+	if failSet && failVersion == version && failCount >= 2 && now.Before(retryAt) {
+		return
+	}
+	data, err := r.readSettingsFile(path)
+	if err != nil {
+		r.recordSettingsFailure(version, now)
+		return
+	}
+	parsed, decodeErr := settings.Decode(data)
+	if decodeErr != nil {
+		r.recordSettingsFailure(version, now)
+		return
+	}
+	set := parsed.Clean()
+	r.setMu.Lock()
+	defer r.setMu.Unlock()
+	// Commit the version and stat only once the file read and decoded, so a
+	// failed reload is retried by the next state of the same version.
+	r.setVersion, r.setVersionSet = version, true
+	if version == 0 && info != nil {
+		r.setModTime, r.setSize, r.setStatSet = info.ModTime(), info.Size(), true
+	} else {
+		r.setStatSet = false
+	}
+	r.settingsFailSet, r.settingsFailCount = false, 0
+	r.settingsRetryAt = time.Time{}
+	if bytes.Equal(data, r.setData) {
+		return
+	}
+	r.set, r.setData = set, data
 }
 
 // NewRemoteBackend connects to a running desktop Mixyun's local remote server
@@ -66,21 +196,20 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 		return nil, fmt.Errorf("connecting to desktop Mixyun at %s: %w", addr, err)
 	}
 
-	set := settings.Default()
-	if b, err := os.ReadFile(filepath.Join(dirs.Data, "settings.json")); err == nil {
-		if parsed, err := settings.Decode(b); err == nil {
-			set = parsed.Clean()
-		}
-	}
-
+	set, data := readRemoteSettings(dirs)
 	return &RemoteBackend{
 		dirs:    dirs,
 		set:     set,
+		setData: data,
 		session: sess,
 	}, nil
 }
 
-func (r *RemoteBackend) Settings() settings.Settings { return r.set }
+func (r *RemoteBackend) Settings() settings.Settings {
+	r.setMu.RLock()
+	defer r.setMu.RUnlock()
+	return r.set
+}
 
 func (r *RemoteBackend) Snapshot() tui.Snapshot {
 	st, at, ok := r.session.State()
@@ -145,12 +274,20 @@ func trackFromRemote(rt remote.Track) media.Track {
 }
 
 func (r *RemoteBackend) Subscribe(fn func()) (cancel func()) {
-	unsub := r.session.Watch(fn)
+	tell := func() {
+		var version uint64
+		if st, _, ok := r.session.State(); ok {
+			version = st.SettingsVersion
+		}
+		r.reloadSettings(version)
+		fn()
+	}
+	unsub := r.session.Watch(tell)
 	done := make(chan struct{})
 	go func() {
 		select {
 		case <-r.session.Done():
-			fn()
+			tell()
 		case <-done:
 		}
 	}()
@@ -240,24 +377,25 @@ func (r *RemoteBackend) initLyrics() {
 
 func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
 	r.initLyrics()
+	set := r.Settings()
 
 	// QQ Music's own lyrics come first for its recordings, as they do in this
 	// machine's own TUI: they are of that recording, not of a match
 	// elsewhere. Its translation of them comes with them, line by line.
-	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, r.set.Customize, qqGetLyrics)
+	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, set.Customize, qqGetLyrics)
 	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
 		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", t.ID, err)
 	}
 	if ok {
 		var tr *lyrics.Translation
-		to := r.set.Translation.LyricsTranslateTo
+		to := set.Translation.LyricsTranslateTo
 		if to == "" {
 			to = "zh"
 		}
 		if aligned, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
 			tr = &aligned
 		}
-		return buildLyricsBundle(ctx, l, r.set, r.unison, tr), nil
+		return buildLyricsBundle(ctx, l, set, r.unison, tr), nil
 	}
 
 	q := lyricssources.Query(t)
@@ -275,11 +413,11 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 			return r.lrclib.Get(ctx, q)
 		},
 	}
-	l, err = lyricssources.Ask(ctx, t, q, r.set.Lyrics, lookups)
+	l, err = lyricssources.Ask(ctx, t, q, set.Lyrics, lookups)
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}
-	return buildLyricsBundle(ctx, l, r.set, r.unison, nil), nil
+	return buildLyricsBundle(ctx, l, set, r.unison, nil), nil
 }
 
 func (r *RemoteBackend) AccountStatuses(context.Context) []tui.AccountStatus { return nil }

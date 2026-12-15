@@ -81,7 +81,7 @@ func run(daemon bool) error {
 		if daemon {
 			kind = "daemon"
 		}
-		clients := control.Clients{NetEase: sb.getNetEase, YouTube: sb.getYouTube, Spotify: sb.getSpotify, Navidrome: sb.getNavidrome, Local: func() []media.Track {
+		clients := control.Clients{NetEase: sb.getNetEase, YouTube: sb.getYouTube, Spotify: sb.getSpotify, Navidrome: sb.getNavidrome, Jellyfin: sb.jellyfinLookupNative, Local: func() []media.Track {
 			if index := sb.getLocalFiles(); index != nil {
 				return index.Tracks()
 			}

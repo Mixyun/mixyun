@@ -72,6 +72,9 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 	fn.Register(media.SourceNetEase, c.a.netease.Search)
 	fn.Register(media.SourceBilibili, bilibili.Search)
 	fn.Register(media.SourceQQMusic, qqmusic.Search)
+	if c.a.jellyfinSearchReady() {
+		fn.Register(media.SourceJellyfin, c.a.jellyfinSearch)
+	}
 	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
 	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
