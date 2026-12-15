@@ -60,6 +60,10 @@ func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
 		play()
 		return
 	}
+	if ts[i].RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili) {
+		b.refuse(errBilibiliOff)
+		return
+	}
 	mid, ok := qqPlayMID(ts[i])
 	if !ok {
 		play()
@@ -103,6 +107,10 @@ func (b *StandaloneBackend) PlayEntry(uid string) {
 	if i < 0 {
 		b.chosen()
 		b.player.PlayEntry(uid)
+		return
+	}
+	if i >= 0 && st.Queue[i].Track.RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili) {
+		b.refuse(errBilibiliOff)
 		return
 	}
 	mid, ok := qqPlayMID(st.Queue[i].Track)

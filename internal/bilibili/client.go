@@ -24,6 +24,10 @@ var videoID = regexp.MustCompile(`^BV[0-9A-Za-z]{10}$`)
 var highlight = regexp.MustCompile(`</?em(?: class="keyword")?>`)
 var ErrUnavailable = errors.New("Bilibili: no playable audio available")
 
+// ErrPartUnavailable is a video asked from a CID its pages no longer hold:
+// playing another page in its place could play a different recording.
+var ErrPartUnavailable = errors.New("Bilibili: this part is no longer in the video")
+
 // A bare BV identifies the default part. Explicit parts use the stable CID
 // so reordering the pages cannot change which recording plays.
 func splitID(id string) (string, int64, error) {
@@ -177,6 +181,30 @@ func orderedPages(pages []page) []page {
 		out = append(out, part)
 	}
 	return out
+}
+
+// Start is where playing a video's pages starts for id, a bare BV or BV.CID:
+// the page whose CID it names, else the first page of a bare BV. When it
+// names a CID the pages no longer hold, Start fails with ErrPartUnavailable
+// rather than playing whatever page now has that number.
+func Start(tracks []media.Track, id string) (int, error) {
+	bv, cid, err := splitID(id)
+	if err != nil {
+		return 0, err
+	}
+	if len(tracks) == 0 {
+		return 0, ErrUnavailable
+	}
+	if cid == 0 {
+		return 0, nil
+	}
+	want := media.ID(media.SourceBilibili, bv+"."+strconv.FormatInt(cid, 10))
+	for i, t := range tracks {
+		if t.ID == want {
+			return i, nil
+		}
+	}
+	return 0, ErrPartUnavailable
 }
 
 // Parts lists every playable page of a video in page order. It accepts a

@@ -537,21 +537,25 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 		return l, tr, nil
 	}
 
-	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase.
+	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase,
+	// when the user left its source on: switched off, they read what the
+	// other sources have, and ask it nothing.
 	b.initStream()
-	if neTrack, ok := b.matcher.Matched(track); ok && neTrack.Source == media.SourceNetEase {
-		if _, native, err := media.ParseID(neTrack.ID); err == nil {
-			if found, err := b.getNetEase().Lyrics(ctx, native); err == nil {
-				if l, ok := lyricssources.ParseNetEase(found); ok {
-					var tr *lyrics.Translation
-					to := set.Translation.LyricsTranslateTo
-					if to == "" {
-						to = "zh"
+	if b.Settings().SourceOn(settings.SourceNetEase) {
+		if neTrack, ok := b.matcher.Matched(track); ok && neTrack.Source == media.SourceNetEase {
+			if _, native, err := media.ParseID(neTrack.ID); err == nil {
+				if found, err := b.getNetEase().Lyrics(ctx, native); err == nil {
+					if l, ok := lyricssources.ParseNetEase(found); ok {
+						var tr *lyrics.Translation
+						to := set.Translation.LyricsTranslateTo
+						if to == "" {
+							to = "zh"
+						}
+						if t, ok := lyricssources.AlignNetEaseTranslation(found, l, to); ok {
+							tr = &t
+						}
+						return l, tr, nil
 					}
-					if t, ok := lyricssources.AlignNetEaseTranslation(found, l, to); ok {
-						tr = &t
-					}
-					return l, tr, nil
 				}
 			}
 		}
