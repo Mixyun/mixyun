@@ -10,9 +10,16 @@ import (
 // that old default; a self-hosted default is chosen separately.
 const LegacyRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry-2.json"
 
-// DefaultRegistryURL is the registry a new install uses. Until the
-// self-hosted marketplace address is chosen it remains the legacy registry.
-const DefaultRegistryURL = LegacyRegistryURL
+// DefaultRegistryURL is the independent community marketplace's registry, a
+// new install's source. Older Mixyun settings pointing at the upstream
+// default are migrated to it; custom HTTPS addresses are kept.
+const DefaultRegistryURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json"
+
+// MarketplaceRepoURL is the repository of the community marketplace.
+const MarketplaceRepoURL = "https://github.com/Shizuku11451/mixyun-plugins"
+
+// MarketplaceShareURL tells how to share an add-on with the marketplace.
+const MarketplaceShareURL = MarketplaceRepoURL + "/blob/main/README.md"
 
 // WebRegistryURL is the registry of the add-ons of the web interface,
 // which the versions of MixMusic before its own interface read, and kept

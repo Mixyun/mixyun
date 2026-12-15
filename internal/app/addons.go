@@ -228,7 +228,14 @@ func (d communityDir) RoundTrip(r *http.Request) (*http.Response, error) {
 	if !filepath.IsLocal(filepath.FromSlash(name)) {
 		return nil, fmt.Errorf("not a file of the community folder: %s", name)
 	}
-	data, err := os.ReadFile(filepath.Join(string(d), filepath.FromSlash(name)))
+	// The repository keeps the registry as community/registry-2.json while
+	// the marketplace serves it as registry.json; keep screenshots and
+	// fixtures of the community folder working with either name.
+	file := filepath.Join(string(d), filepath.FromSlash(name))
+	data, err := os.ReadFile(file)
+	if err != nil && name == "registry.json" {
+		data, err = os.ReadFile(filepath.Join(string(d), "registry-2.json"))
+	}
 	status := http.StatusOK
 	if err != nil {
 		status, data = http.StatusNotFound, nil

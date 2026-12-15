@@ -3,6 +3,8 @@ package addons
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,12 +42,16 @@ type Entry struct {
 	// plugin API it was written for.
 	Permissions []string `json:"permissions,omitempty"`
 	API         int      `json:"api,omitempty"`
+	// Checksums are the SHA-256 digests of the add-on's files, as lowercase
+	// hex, keyed by their name in the folder. They are optional for old
+	// registries; when present they must cover every file in Files.
+	Checksums map[string]string `json:"checksums,omitempty"`
 }
 
-// CommunityFilesURL is where the community's add-ons are downloaded from,
-// the baseUrl of its registries: the registry branch, where the Registry
-// workflow publishes them, with the plugins compiled from their TypeScript.
-const CommunityFilesURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/registry/"
+// CommunityFilesURL is where the independent community marketplace serves the
+// add-ons from: its main branch, with the plugins compiled from their
+// TypeScript. It is the baseUrl of its registries.
+const CommunityFilesURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
 
 // Registry is the community registry of themes and plugins.
 type Registry struct {
@@ -91,7 +97,69 @@ func (e Entry) validate(kind Kind) error {
 	if !hasManifest {
 		errs = append(errs, fmt.Errorf("files must list %s", manifestName(kind)))
 	}
+	if err := e.validateChecksums(); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
+}
+
+// validateChecksums checks the optional per-file SHA-256 digests. An empty
+// list is an old registry and is left alone; a non-empty one must name
+// every file of Files and no others.
+func (e Entry) validateChecksums() error {
+	if len(e.Checksums) == 0 {
+		return nil
+	}
+	var errs []error
+	inFiles := make(map[string]bool, len(e.Files))
+	for _, f := range e.Files {
+		inFiles[f] = true
+	}
+	for name, sum := range e.Checksums {
+		if !ValidFile(name) || !inFiles[name] {
+			errs = append(errs, fmt.Errorf("checksums: %q is not a file of the add-on", name))
+			continue
+		}
+		if !validSHA256(sum) {
+			errs = append(errs, fmt.Errorf("checksums: %q is not a lowercase SHA-256 hex digest", name))
+		}
+	}
+	for _, f := range e.Files {
+		if _, ok := e.Checksums[f]; !ok {
+			errs = append(errs, fmt.Errorf("checksums must list %s", f))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func validSHA256(s string) bool {
+	if len(s) != sha256.Size*2 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// verifyFile checks a downloaded file against the entry's checksums, when
+// the registry provides them.
+func (e Entry) verifyFile(name string, data []byte) error {
+	if len(e.Checksums) == 0 {
+		return nil
+	}
+	want, ok := e.Checksums[name]
+	if !ok {
+		return fmt.Errorf("addons: %s has no checksum", name)
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != want {
+		return fmt.Errorf("addons: %s does not match its SHA-256 checksum", name)
+	}
+	return nil
 }
 
 // Find returns the entry of an add-on.
@@ -210,6 +278,9 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 		data, err := m.download(ctx, r.BaseURL+e.Path+"/"+f)
 		if err != nil {
 			return fmt.Errorf("addons: downloading %s: %w", f, err)
+		}
+		if err := e.verifyFile(f, data); err != nil {
+			return err
 		}
 		if f == manifestName(kind) {
 			if err := checkManifest(kind, id, data); err != nil {

@@ -70,8 +70,11 @@ func TestMarketplaceSourceVerifySwitchAndDisableUI(t *testing.T) {
 			t.Fatalf("Settings › Plugins lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if !tt.HasText("This is the legacy upstream default") {
-		t.Fatalf("the legacy registry isn't called out: %q", tt.Texts())
+	if !tt.HasText(settings.DefaultRegistryURL) {
+		t.Fatalf("the independent marketplace isn't the default: %q", tt.Texts())
+	}
+	if tt.HasText("This is the legacy upstream default") {
+		t.Fatalf("a fresh install still points at the upstream registry: %q", tt.Texts())
 	}
 
 	// An installed plugin and its stored values stay untouched by switching

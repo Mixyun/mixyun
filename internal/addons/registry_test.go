@@ -2,13 +2,19 @@ package addons
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // registryServer serves a registry listing the theme "ocean" and the
@@ -160,5 +166,218 @@ func TestInstallDoesNotSilentlyReplaceOtherSource(t *testing.T) {
 	}
 	if err := m.Install(context.Background(), rb, KindTheme, "ocean"); err != nil {
 		t.Fatalf("installing from another registry after removal: %v", err)
+	}
+}
+
+func sha256Hex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+// customRegistryServer serves the given registry JSON at
+// /community/registry.json and files under /community/. The registry and
+// file maps may be changed between requests.
+func customRegistryServer(t *testing.T, registry *string, files map[string]string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/community/registry.json" {
+			w.Write([]byte(*registry))
+			return
+		}
+		data, ok := files[strings.TrimPrefix(r.URL.Path, "/community/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(data))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestFetchRegistryChecksums(t *testing.T) {
+	themeJSONText := themeJSON("ocean")
+	themeCSS := "body{}"
+	cssSum := sha256Hex(themeCSS)
+	// checksumEntries builds a registry with one valid entry whose
+	// checksums cover both files, plus a legacy entry without checksums.
+	valid := `{"version": 2,
+		"themes": [
+			{"id": "ocean", "name": "Ocean", "version": "1.0.0", "author": "A", "path": "themes/ocean",
+			 "files": ["theme.json", "theme.css"], "checksums": {"theme.json": "` + sha256Hex(themeJSONText) + `", "theme.css": "` + cssSum + `"}},
+			{"id": "legacy", "name": "Legacy", "version": "1.0.0", "author": "A", "path": "themes/legacy",
+			 "files": ["theme.json"]}
+		]}`
+
+	badEntries := map[string]string{
+		"missing checksum": `{"id": "bad", "name": "Bad", "version": "1.0.0", "author": "A", "path": "themes/bad", "files": ["theme.json", "theme.css"], "checksums": {"theme.json": "` + sha256Hex(themeJSONText) + `"}}`,
+		"extra checksum":   `{"id": "bad", "name": "Bad", "version": "1.0.0", "author": "A", "path": "themes/bad", "files": ["theme.json"], "checksums": {"theme.json": "` + sha256Hex(themeJSONText) + `", "theme.css": "` + cssSum + `"}}`,
+		"bad digest":       `{"id": "bad", "name": "Bad", "version": "1.0.0", "author": "A", "path": "themes/bad", "files": ["theme.json"], "checksums": {"theme.json": "abc"}}`,
+		"uppercase digest": `{"id": "bad", "name": "Bad", "version": "1.0.0", "author": "A", "path": "themes/bad", "files": ["theme.json"], "checksums": {"theme.json": "` + strings.ToUpper(sha256Hex(themeJSONText)) + `"}}`,
+		"unlisted file":    `{"id": "bad", "name": "Bad", "version": "1.0.0", "author": "A", "path": "themes/bad", "files": ["theme.json"], "checksums": {"theme.json": "` + sha256Hex(themeJSONText) + `", "../evil": "` + cssSum + `"}}`,
+	}
+	for name, entry := range badEntries {
+		regJSON := `{"version": 2, "themes": [` + entry + `]}`
+		srv := customRegistryServer(t, &regJSON, nil)
+		m := NewManager(t.TempDir(), nil)
+		m.HTTP = srv.Client()
+		r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(r.Themes) != 0 {
+			t.Errorf("%s: kept invalid entry %+v", name, r.Themes)
+		}
+		var parsed Registry
+		if err := json.Unmarshal([]byte(regJSON), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		if err := parsed.Validate(); err == nil {
+			t.Errorf("%s: registry validation accepted the entry", name)
+		}
+	}
+
+	srv := customRegistryServer(t, &valid, map[string]string{})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Themes) != 2 {
+		t.Fatalf("themes = %+v", r.Themes)
+	}
+	if got := r.Themes[0].Checksums["theme.css"]; got != cssSum {
+		t.Errorf("theme.css checksum = %q, want %q", got, cssSum)
+	}
+	if len(r.Themes[1].Checksums) != 0 {
+		t.Errorf("legacy entry got checksums: %+v", r.Themes[1].Checksums)
+	}
+}
+
+func TestInstallVerifiesChecksumsAndKeepsOldVersion(t *testing.T) {
+	v1Manifest := themeJSON("ocean")
+	v1CSS := "body { color: red; }"
+	v2Manifest := strings.Replace(themeJSON("ocean"), `"1.0.0"`, `"2.0.0"`, 1)
+	v2CSS := "body { color: blue; }"
+	files := map[string]string{
+		"themes/ocean/theme.json": v1Manifest,
+		"themes/ocean/theme.css":  v1CSS,
+	}
+	regJSON := fmt.Sprintf(`{"version": 2,
+		"themes": [
+			{"id": "ocean", "name": "Ocean", "version": "1.0.0", "author": "A", "path": "themes/ocean",
+			 "files": ["theme.json", "theme.css"],
+			 "checksums": {"theme.json": %q, "theme.css": %q}}
+		]}`, sha256Hex(v1Manifest), sha256Hex(v1CSS))
+	srv := customRegistryServer(t, &regJSON, files)
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	r1, err := m.FetchRegistry(context.Background(), srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Install(context.Background(), r1, KindTheme, "ocean"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A corrupt update fails its checksum and leaves version 1 running.
+	r2 := r1
+	r2.Themes = append([]Entry(nil), r1.Themes...)
+	r2.Themes[0].Version = "2.0.0"
+	r2.Themes[0].Checksums = map[string]string{
+		"theme.json": sha256Hex(v2Manifest),
+		"theme.css":  sha256Hex(v2CSS),
+	}
+	files["themes/ocean/theme.json"] = v2Manifest
+	files["themes/ocean/theme.css"] = "corrupted"
+	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err == nil {
+		t.Fatal("installed a theme with a corrupted file")
+	} else if !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.css")); err != nil || string(data) != v1CSS {
+		t.Fatalf("old theme.css = %q, %v", data, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.json")); err != nil || string(data) != v1Manifest {
+		t.Fatalf("old theme.json = %q, %v", data, err)
+	}
+	c := m.List()
+	if len(c.Themes) != 1 || c.Themes[0].Version != "1.0.0" || len(c.Problems) != 0 {
+		t.Fatalf("installed after failed update = %+v", c)
+	}
+	entries, err := os.ReadDir(filepath.Join(m.Dir, "themes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "ocean" {
+		t.Errorf("failed update left leftovers: %v", entries)
+	}
+
+	// A corrupt fresh install leaves nothing behind.
+	fresh := NewManager(t.TempDir(), nil)
+	fresh.HTTP = srv.Client()
+	if err := fresh.Install(context.Background(), r2, KindTheme, "ocean"); err == nil {
+		t.Fatal("installed a corrupted theme")
+	}
+	if entries, err := os.ReadDir(filepath.Join(fresh.Dir, "themes")); err == nil && len(entries) != 0 {
+		t.Errorf("failed install left %v", entries)
+	}
+
+	// The same registry entry with matching checksums updates in place.
+	files["themes/ocean/theme.css"] = v2CSS
+	if err := m.Install(context.Background(), r2, KindTheme, "ocean"); err != nil {
+		t.Fatalf("valid update: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(m.Dir, "themes", "ocean", "theme.css")); err != nil || string(data) != v2CSS {
+		t.Fatalf("updated theme.css = %q, %v", data, err)
+	}
+
+	// A legacy registry without checksums still installs.
+	legacyManifest := themeJSON("legacy")
+	legacyJSON := fmt.Sprintf(`{"version": 2,
+		"themes": [
+			{"id": "legacy", "name": "Legacy", "version": "1.0.0", "author": "A", "path": "themes/legacy",
+			 "files": ["theme.json"]}
+		]}`)
+	legacySrv := customRegistryServer(t, &legacyJSON, map[string]string{"themes/legacy/theme.json": legacyManifest})
+	legacy := NewManager(t.TempDir(), nil)
+	legacy.HTTP = legacySrv.Client()
+	lr, err := legacy.FetchRegistry(context.Background(), legacySrv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Install(context.Background(), lr, KindTheme, "legacy"); err != nil {
+		t.Fatalf("legacy registry: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy.Dir, "themes", "legacy", "theme.json")); err != nil {
+		t.Fatalf("legacy theme not installed: %v", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// TestDefaultRegistryDoesNotFallBackToUpstream keeps a failed fetch of the
+// independent default registry from trying the old upstream address.
+func TestDefaultRegistryDoesNotFallBackToUpstream(t *testing.T) {
+	if strings.Contains(settings.DefaultRegistryURL, "fzn0x") || strings.Contains(CommunityFilesURL, "fzn0x") {
+		t.Fatalf("default marketplace still uses upstream: %q %q", settings.DefaultRegistryURL, CommunityFilesURL)
+	}
+	if !strings.HasPrefix(settings.DefaultRegistryURL, CommunityFilesURL) {
+		t.Fatalf("default registry %q is not under static base %q", settings.DefaultRegistryURL, CommunityFilesURL)
+	}
+	var asked []string
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String())
+		return nil, errors.New("offline")
+	})}
+	if _, err := m.FetchRegistry(context.Background(), settings.DefaultRegistryURL); err == nil {
+		t.Fatal("offline default registry fetched")
+	}
+	if len(asked) != 1 || asked[0] != settings.DefaultRegistryURL {
+		t.Fatalf("requests = %v, want only the independent default registry", asked)
 	}
 }

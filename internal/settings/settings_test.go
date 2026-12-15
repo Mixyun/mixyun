@@ -208,6 +208,15 @@ func TestRegistryURL(t *testing.T) {
 	if !(Settings{Addons: Addons{RegistryURL: own, RegistryOff: true}}).Clean().RegistryOff {
 		t.Error("the remote marketplace off switch was lost")
 	}
+	if got := (Settings{Addons: Addons{RegistryURL: LegacyRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
+		t.Errorf("the old upstream default did not migrate to the independent registry: %q", got)
+	}
+	if DefaultRegistryURL == LegacyRegistryURL || !strings.Contains(DefaultRegistryURL, "-plugins/main/registry.json") {
+		t.Errorf("the new-install registry is %q", DefaultRegistryURL)
+	}
+	if !strings.Contains(MarketplaceShareURL, "-plugins/blob/main/README.md") {
+		t.Errorf("the submission README is %q", MarketplaceShareURL)
+	}
 }
 
 // TestDiscordPresence shows what plays on Discord in new installs and in
