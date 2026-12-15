@@ -81,14 +81,24 @@ func previousTrack(st player.State) (media.Track, bool) {
 	if !ok {
 		return media.Track{}, false
 	}
-	if st.Position > 3*time.Second {
+	speed := st.Speed
+	if speed <= 0 {
+		speed = 1
+	}
+	if time.Duration(float64(st.Position)/speed) > 3*time.Second {
 		return cur.Track, true
 	}
-	if st.Index > 0 {
-		return st.Queue[st.Index-1].Track, true
+	for i := st.Index - 1; i >= 0; i-- {
+		if st.Queue[i].Skip == "" {
+			return st.Queue[i].Track, true
+		}
 	}
 	if st.Repeat == player.RepeatAll && len(st.Queue) > 1 {
-		return st.Queue[len(st.Queue)-1].Track, true
+		for i := len(st.Queue) - 1; i >= 0; i-- {
+			if st.Queue[i].Skip == "" {
+				return st.Queue[i].Track, true
+			}
+		}
 	}
 	return cur.Track, true
 }
