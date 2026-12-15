@@ -23,6 +23,7 @@ type terminalPlaylistFixture struct {
 	pageSize  int
 	items     map[string][]jellyfin.Item
 	playlists map[string]terminalPlaylist
+	batches   [][]string
 }
 
 type terminalPlaylist struct {
@@ -154,8 +155,16 @@ func (f *terminalPlaylistFixture) serve(w http.ResponseWriter, r *http.Request) 
 		lib := q.Get("ParentId")
 		var found []jellyfin.Item
 		if ids := q.Get("Ids"); ids != "" {
+			parts := strings.Split(ids, ",")
+			f.mu.Lock()
+			f.batches = append(f.batches, parts)
+			f.mu.Unlock()
+			wanted := map[string]bool{}
+			for _, itemID := range parts {
+				wanted[itemID] = true
+			}
 			for _, item := range items[lib] {
-				if item.ID == ids {
+				if wanted[item.ID] {
 					item.ServerID = id
 					found = append(found, item)
 				}
@@ -367,5 +376,50 @@ func TestTerminalJellyfinAPIKeyKeepsSearchPlaybackAndNeedsUserToken(t *testing.T
 	}
 	if !strings.Contains(detail, "user access token needed for playlists") {
 		t.Fatalf("Jellyfin account detail = %q", detail)
+	}
+}
+
+func TestTerminalJellyfinLargePlaylistBatchesLookups(t *testing.T) {
+	dir := t.TempDir()
+	f := newTerminalPlaylistFixture(t)
+	f.mu.Lock()
+	f.pageSize = 100
+	items := f.items["lib-shared"]
+	ids := make([]string, 0, 251)
+	for i := range 250 {
+		id := fmt.Sprintf("big%03d", i)
+		ids = append(ids, id)
+		items = append(items, jellyfin.Item{ID: id, Name: fmt.Sprintf("Song %03d", i), Album: "Big", AlbumID: "alb-big",
+			AlbumArtist: "Artist", Artists: []string{"Artist"}, Ticks: 10000000, Track: i + 1, Disc: 1, Year: 2020, Container: "mp3"})
+	}
+	ids = append(ids, "big000")
+	f.items["lib-shared"] = items
+	f.playlists["big"] = terminalPlaylist{Info: jellyfin.Playlist{ID: "big", Name: "Big Mix", OwnerID: "user-a", ChildCount: len(ids)}, ItemIDs: ids}
+	f.mu.Unlock()
+	keeper := newJellyfinTestKeeper()
+	b := openTerminalJellyfin(t, dir)
+	defer b.Flush()
+	onlyJellyfinSource(t, b, true)
+	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
+		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
+	})
+	pid := media.ID(media.SourceJellyfin, "srv-a.user-a.big")
+	tracks, err := b.PlaylistTracks(t.Context(), pid)
+	if err != nil {
+		t.Fatalf("large playlist: %v", err)
+	}
+	if len(tracks) != 251 || tracks[0].Title != "Song 000" || tracks[249].Title != "Song 249" || tracks[250].Title != "Song 000" {
+		t.Fatalf("large playlist tracks = %d, first=%q last=%q dup=%q", len(tracks), tracks[0].Title, tracks[249].Title, tracks[250].Title)
+	}
+	f.mu.Lock()
+	batches := append([][]string(nil), f.batches...)
+	f.mu.Unlock()
+	if len(batches) != 3 {
+		t.Fatalf("lookup batches = %d, want 3 (100+100+50)", len(batches))
+	}
+	for _, batch := range batches {
+		if len(batch) > 100 {
+			t.Fatalf("lookup batch had %d IDs", len(batch))
+		}
 	}
 }

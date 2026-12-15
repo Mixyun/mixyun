@@ -363,6 +363,52 @@ func (b *StandaloneBackend) jellyfinPlaylists(ctx context.Context) ([]media.Play
 	}
 }
 
+const jellyfinLibraryBatchSize = 100
+
+func (b *StandaloneBackend) jellyfinTracksInLibrary(ctx context.Context, cred jellyfinCredential, items []jellyfin.Item) ([]media.Track, error) {
+	if err := b.jellyfinCheckSession(cred); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(items))
+	for _, item := range items {
+		if !jellyfin.ValidID(item.ID) || seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		unique = append(unique, item.ID)
+	}
+	found := make(map[string]jellyfin.Item, len(unique))
+	for start := 0; start < len(unique); start += jellyfinLibraryBatchSize {
+		end := min(start+jellyfinLibraryBatchSize, len(unique))
+		if err := b.jellyfinCheckSession(cred); err != nil {
+			return nil, err
+		}
+		batch, err := b.getJellyfin().LookupMany(ctx, cred.LibraryID, unique[start:end])
+		if err != nil {
+			if sessionErr := b.jellyfinCheckSession(cred); sessionErr != nil {
+				return nil, sessionErr
+			}
+			return nil, err
+		}
+		for id, item := range batch {
+			found[id] = item
+		}
+		if err := b.jellyfinCheckSession(cred); err != nil {
+			return nil, err
+		}
+	}
+	tracks := make([]media.Track, 0, len(items))
+	for _, item := range items {
+		looked, ok := found[item.ID]
+		if !ok || !jellyfin.ValidID(item.ID) {
+			continue
+		}
+		tracks = append(tracks, jellyfinTrack(cred, looked))
+	}
+	return tracks, nil
+}
+
 func (b *StandaloneBackend) jellyfinPlaylistTracks(ctx context.Context, native string) ([]media.Track, error) {
 	serverID, userID, playlistID, err := parseJellyfinPlaylistNative(native)
 	if err != nil {
@@ -397,22 +443,11 @@ func (b *StandaloneBackend) jellyfinPlaylistTracks(ctx context.Context, native s
 		if err := b.jellyfinCheckSession(cred); err != nil {
 			return nil, err
 		}
-		for _, item := range page.Items {
-			if err := b.jellyfinCheckSession(cred); err != nil {
-				return nil, err
-			}
-			if !jellyfin.ValidID(item.ID) {
-				continue
-			}
-			looked, err := b.getJellyfin().Lookup(ctx, cred.LibraryID, item.ID)
-			if err != nil {
-				if errors.Is(err, jellyfin.ErrNotFound) || errors.Is(err, jellyfin.ErrForeignItem) || errors.Is(err, jellyfin.ErrBadItemID) {
-					continue
-				}
-				return nil, err
-			}
-			out = append(out, jellyfinTrack(cred, looked))
+		tracks, err := b.jellyfinTracksInLibrary(ctx, cred, page.Items)
+		if err != nil {
+			return nil, err
 		}
+		out = append(out, tracks...)
 		offset += len(page.Items)
 		if len(page.Items) == 0 || offset >= page.Total {
 			return out, nil

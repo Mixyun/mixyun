@@ -65,6 +65,54 @@ func (c *Client) Lookup(ctx context.Context, libraryID, itemID string) (Item, er
 	return item, nil
 }
 
+// LookupMany reads songs of one library by a bounded group of IDs in one
+// request, with the library as ParentId and the audio filter. It returns the
+// items by ID; IDs not in the library are absent from the map, and the
+// caller keeps its own order and any duplicate occurrences.
+func (c *Client) LookupMany(ctx context.Context, libraryID string, itemIDs []string) (map[string]Item, error) {
+	if !validID(libraryID) {
+		return nil, ErrBadItemID
+	}
+	if len(itemIDs) == 0 {
+		return map[string]Item{}, nil
+	}
+	if len(itemIDs) > maxLimit {
+		return nil, fmt.Errorf("jellyfin: too many item IDs (%d)", len(itemIDs))
+	}
+	ids := make([]string, 0, len(itemIDs))
+	for _, id := range itemIDs {
+		if !validID(id) {
+			return nil, ErrBadItemID
+		}
+		ids = append(ids, id)
+	}
+	params := url.Values{
+		"Ids":              {strings.Join(ids, ",")},
+		"ParentId":         {libraryID},
+		"IncludeItemTypes": {"Audio"},
+		"Recursive":        {"true"},
+		"Limit":            {strconv.Itoa(len(ids))},
+		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear,Container"},
+	}
+	var r struct {
+		Items []Item `json:"Items"`
+	}
+	if err := c.call(ctx, "/Items", params, &r); err != nil {
+		return nil, err
+	}
+	out := make(map[string]Item, len(r.Items))
+	for _, item := range r.Items {
+		if !validID(item.ID) {
+			continue
+		}
+		if err := c.checkServer(ctx, item.ServerID); err != nil {
+			return nil, err
+		}
+		out[item.ID] = item
+	}
+	return out, nil
+}
+
 // checkServer refuses an item whose ServerId is another server's, so that
 // an ID carried over from one Jellyfin server never plays from another's
 // account. An item without a ServerId is left to the caller, which reads

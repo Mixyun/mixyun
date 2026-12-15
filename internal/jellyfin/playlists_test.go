@@ -120,3 +120,51 @@ func TestPlaylistRequestsPermissionsAndPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestLookupManyUsesOneBoundedRequest(t *testing.T) {
+	var got map[string]string
+	var tokens []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		tokens = append(tokens, q.Header.Get("X-Emby-Token"))
+		switch q.URL.Path {
+		case "/System/Info/Public":
+			w.Write([]byte(`{"ServerName":"Home","Id":"srv-a"}`))
+		case "/Items":
+			got = map[string]string{
+				"Ids":              q.URL.Query().Get("Ids"),
+				"ParentId":         q.URL.Query().Get("ParentId"),
+				"IncludeItemTypes": q.URL.Query().Get("IncludeItemTypes"),
+				"Recursive":        q.URL.Query().Get("Recursive"),
+				"Limit":            q.URL.Query().Get("Limit"),
+				"Fields":           q.URL.Query().Get("Fields"),
+			}
+			w.Write([]byte(`{"Items":[{"Id":"song1","Name":"Blue in Green","ServerId":"srv-a"},{"Id":"song2","Name":"Red Clay","ServerId":"srv-a"}]}`))
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(s.Close)
+	c := login(t, s, "user-token")
+	if _, err := c.ServerInfo(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	items, err := c.LookupMany(context.Background(), "lib-shared", []string{"song1", "song2"})
+	if err != nil || len(items) != 2 || items["song1"].Name != "Blue in Green" || items["song2"].Name != "Red Clay" {
+		t.Fatalf("LookupMany = %+v, %v", items, err)
+	}
+	if got["Ids"] != "song1,song2" || got["ParentId"] != "lib-shared" || got["IncludeItemTypes"] != "Audio" ||
+		got["Recursive"] != "true" || got["Limit"] != "2" || !strings.Contains(got["Fields"], "RunTimeTicks") {
+		t.Fatalf("LookupMany query = %v", got)
+	}
+	for _, token := range tokens {
+		if token != "user-token" {
+			t.Fatalf("LookupMany token = %q", token)
+		}
+	}
+	if _, err := c.LookupMany(context.Background(), "lib-shared", []string{"../x"}); !errors.Is(err, ErrBadItemID) {
+		t.Fatalf("bad item ID = %v", err)
+	}
+	if _, err := c.LookupMany(context.Background(), "lib-shared", make([]string, maxLimit+1)); err == nil {
+		t.Fatal("too many IDs were accepted")
+	}
+}

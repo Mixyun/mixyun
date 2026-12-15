@@ -213,14 +213,125 @@ func (a *App) jellyfinPlaylistContext(ctx context.Context, native string) (strin
 	return playlistID, cred, generation, nil
 }
 
+const jellyfinLibraryBatchSize = 100
+
+type jellyfinPlaylistBound struct {
+	libraryID  string
+	generation uint64
+}
+
+func jellyfinPlaylistMore(libraryID string, generation uint64, offset int) string {
+	return libraryID + "." + strconv.FormatUint(generation, 10) + "." + strconv.Itoa(offset)
+}
+
+func parseJellyfinPlaylistMore(token string) (jellyfinPlaylistBound, int, error) {
+	var bound jellyfinPlaylistBound
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 || !jellyfin.ValidID(parts[0]) {
+		return bound, 0, media.ErrBadID
+	}
+	generation, err := strconv.ParseUint(parts[1], 10, 64)
+	if err != nil {
+		return bound, 0, media.ErrBadID
+	}
+	offset, err := strconv.Atoi(parts[2])
+	if err != nil || offset < 0 {
+		return bound, 0, media.ErrBadID
+	}
+	bound.libraryID, bound.generation = parts[0], generation
+	return bound, offset, nil
+}
+
+// jellyfinContinuationCurrent checks a continuation against the current
+// source switch, library and session before asking the server for more.
+func (a *App) jellyfinContinuationCurrent(token string) error {
+	bound, _, err := parseJellyfinPlaylistMore(token)
+	if err != nil {
+		return err
+	}
+	if a.settings != nil && !a.settings.Get().MediaOn(media.SourceJellyfin) {
+		return errors.New("source disabled")
+	}
+	cred, generation := a.jellyfinCredentialWithGeneration()
+	if cred.Server == "" || cred.Token == "" {
+		return ErrJellyfinSessionChanged
+	}
+	if generation != bound.generation {
+		if cred.LibraryID != bound.libraryID {
+			return ErrJellyfinLibraryChanged
+		}
+		return ErrJellyfinSessionChanged
+	}
+	if cred.LibraryID != bound.libraryID {
+		return ErrJellyfinLibraryChanged
+	}
+	return nil
+}
+
+// jellyfinLibraryTracks resolves a playlist's raw items with bounded LookupMany
+// batches, keeping the server's order and every duplicate occurrence while
+// filtering to the selected library.
+func (a *App) jellyfinLibraryTracks(ctx context.Context, cred jellyfinCredential, generation uint64, items []jellyfin.Item) ([]media.Track, media.Unplayable, error) {
+	if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
+		return nil, media.Unplayable{}, err
+	}
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(items))
+	for _, item := range items {
+		if !jellyfin.ValidID(item.ID) || seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		unique = append(unique, item.ID)
+	}
+	found := make(map[string]jellyfin.Item, len(unique))
+	for start := 0; start < len(unique); start += jellyfinLibraryBatchSize {
+		end := min(start+jellyfinLibraryBatchSize, len(unique))
+		if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
+			return nil, media.Unplayable{}, err
+		}
+		batch, err := a.jellyfin.LookupMany(ctx, cred.LibraryID, unique[start:end])
+		if err != nil {
+			if sessionErr := a.jellyfinCheckSession(ctx, cred, generation); sessionErr != nil {
+				return nil, media.Unplayable{}, sessionErr
+			}
+			return nil, media.Unplayable{}, err
+		}
+		for id, item := range batch {
+			found[id] = item
+		}
+		if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
+			return nil, media.Unplayable{}, err
+		}
+	}
+	tracks := make([]media.Track, 0, len(items))
+	var left media.Unplayable
+	for _, item := range items {
+		looked, ok := found[item.ID]
+		if !ok || !jellyfin.ValidID(item.ID) {
+			left.Gone++
+			continue
+		}
+		tracks = append(tracks, jellyfinTrack(cred, looked))
+	}
+	return tracks, left, nil
+}
+
 // jellyfinPlaylistItemsPage reads one page of a playlist and keeps only the
-// tracks of the selected music library, checking each through Lookup (which
-// also checks the song's ServerId). Songs of another library or server count
-// as unplayable for this connection.
-func (a *App) jellyfinPlaylistItemsPage(ctx context.Context, native string, offset int) ([]media.Track, string, media.Unplayable, int, error) {
+// tracks of the selected music library, checking them in bounded LookupMany
+// batches. Songs of another library or server count as unplayable.
+func (a *App) jellyfinPlaylistItemsPage(ctx context.Context, native string, offset int, bound *jellyfinPlaylistBound) ([]media.Track, string, media.Unplayable, int, error) {
 	playlistID, cred, generation, err := a.jellyfinPlaylistContext(ctx, native)
 	if err != nil {
 		return nil, "", media.Unplayable{}, 0, err
+	}
+	if bound != nil {
+		if cred.LibraryID != bound.libraryID {
+			return nil, "", media.Unplayable{}, 0, ErrJellyfinLibraryChanged
+		}
+		if generation != bound.generation {
+			return nil, "", media.Unplayable{}, 0, ErrJellyfinSessionChanged
+		}
 	}
 	page, err := a.jellyfin.PlaylistItems(ctx, playlistID, cred.UserID, jellyfinPlaylistPageSize, offset)
 	if err != nil {
@@ -232,37 +343,16 @@ func (a *App) jellyfinPlaylistItemsPage(ctx context.Context, native string, offs
 	if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
 		return nil, "", media.Unplayable{}, 0, err
 	}
-	tracks := make([]media.Track, 0, len(page.Items))
-	var left media.Unplayable
-	for _, item := range page.Items {
-		if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
-			return nil, "", media.Unplayable{}, 0, err
-		}
-		if !jellyfin.ValidID(item.ID) {
-			left.Gone++
-			continue
-		}
-		looked, err := a.jellyfin.Lookup(ctx, cred.LibraryID, item.ID)
-		if err != nil {
-			if sessionErr := a.jellyfinCheckSession(ctx, cred, generation); sessionErr != nil {
-				return nil, "", media.Unplayable{}, 0, sessionErr
-			}
-			switch {
-			case errors.Is(err, jellyfin.ErrNotFound), errors.Is(err, jellyfin.ErrForeignItem), errors.Is(err, jellyfin.ErrBadItemID):
-				left.Gone++
-				continue
-			default:
-				return nil, "", media.Unplayable{}, 0, err
-			}
-		}
-		tracks = append(tracks, jellyfinTrack(cred, looked))
+	tracks, left, err := a.jellyfinLibraryTracks(ctx, cred, generation, page.Items)
+	if err != nil {
+		return nil, "", media.Unplayable{}, 0, err
 	}
 	if err := a.jellyfinCheckSession(ctx, cred, generation); err != nil {
 		return nil, "", media.Unplayable{}, 0, err
 	}
 	next := ""
 	if len(page.Items) > 0 && page.Start+len(page.Items) < page.Total {
-		next = strconv.Itoa(page.Start + len(page.Items))
+		next = jellyfinPlaylistMore(cred.LibraryID, generation, page.Start+len(page.Items))
 	}
 	return tracks, next, left, page.Total, nil
 }
@@ -305,7 +395,7 @@ func (a *App) jellyfinPlaylist(ctx context.Context, native string) (media.Playli
 		Tracks:      []media.Track{},
 		Mine:        info.OwnerID != "" && info.OwnerID == cred.UserID,
 	}
-	tracks, next, left, total, err := a.jellyfinPlaylistItemsPage(ctx, native, 0)
+	tracks, next, left, total, err := a.jellyfinPlaylistItemsPage(ctx, native, 0, nil)
 	if err != nil {
 		return media.Playlist{}, err
 	}
@@ -318,14 +408,15 @@ func (a *App) jellyfinPlaylist(ctx context.Context, native string) (media.Playli
 	return p, nil
 }
 
-// jellyfinPlaylistReader reads pages after the first for Playlist.ReadOn.
+// jellyfinPlaylistReader reads pages after the first for Playlist.ReadOn,
+// requiring the continuation's original library and session generation.
 func (a *App) jellyfinPlaylistReader(native string) media.CountedPageFunc {
 	return func(ctx context.Context, token string) ([]media.Track, string, media.Unplayable, error) {
-		offset, err := strconv.Atoi(token)
-		if err != nil || offset < 0 {
-			return nil, "", media.Unplayable{}, media.ErrBadID
+		bound, offset, err := parseJellyfinPlaylistMore(token)
+		if err != nil {
+			return nil, "", media.Unplayable{}, err
 		}
-		tracks, next, left, _, err := a.jellyfinPlaylistItemsPage(ctx, native, offset)
+		tracks, next, left, _, err := a.jellyfinPlaylistItemsPage(ctx, native, offset, &bound)
 		return tracks, next, left, err
 	}
 }

@@ -84,6 +84,8 @@ func newJellyfinPlaylistFixture(t *testing.T) *jellyfinPlaylistFixture {
 				ItemIDs: []string{"song2"}},
 			"private": {Info: jellyfin.Playlist{ID: "private", Name: "Private Mix", OwnerID: "user-b", ChildCount: 1},
 				ItemIDs: []string{"song1"}},
+			"foreign": {Info: jellyfin.Playlist{ID: "foreign", Name: "Other Library First", OwnerID: "user-a", ChildCount: 3},
+				ItemIDs: []string{"other1", "other2", "song1"}},
 		},
 	}
 	f.server = httptest.NewServer(http.HandlerFunc(f.serve))
@@ -219,8 +221,12 @@ func (f *jellyfinPlaylistFixture) serve(w http.ResponseWriter, r *http.Request) 
 		lib := q.Get("ParentId")
 		var found []jellyfin.Item
 		if ids := q.Get("Ids"); ids != "" {
+			wanted := map[string]bool{}
+			for _, itemID := range strings.Split(ids, ",") {
+				wanted[itemID] = true
+			}
 			for _, item := range items[lib] {
-				if item.ID == ids {
+				if wanted[item.ID] {
 					item.ServerID = id
 					found = append(found, item)
 				}
@@ -375,8 +381,12 @@ func TestJellyfinUserIdentityPlaylistPaginationAndFiltering(t *testing.T) {
 	}
 	if p.Title != "Evening Mix" || p.Description != "Read-only list" || p.Owner != "Alice" ||
 		p.TrackCount != 4 || len(p.Tracks) != 1 || p.Tracks[0].Title != "Blue in Green" ||
-		p.More != "2" || p.Unplayable.Gone != 1 {
+		p.Unplayable.Gone != 1 {
 		t.Fatalf("first page = %+v", p)
+	}
+	bound, offset, err := parseJellyfinPlaylistMore(p.More)
+	if err != nil || bound.libraryID != "lib-shared" || offset != 2 {
+		t.Fatalf("first page More = %q, %+v, %d, %v", p.More, bound, offset, err)
 	}
 	whole, err := (&Catalog{a: a}).ReadOn(t.Context(), p, nil)
 	if err != nil {
@@ -640,5 +650,94 @@ func TestJellyfinPlaylistLateLogoutAndAccountSwitch(t *testing.T) {
 	}
 	if got := a.jellyfinAccount(); got.UserID != "user-b" || got.UserName != "Bob" {
 		t.Fatalf("account after switch = %+v", got)
+	}
+}
+
+func TestJellyfinPlaylistBatchesLookupsAndKeepsOrder(t *testing.T) {
+	keeper := newKeeper()
+	f := newJellyfinPlaylistFixture(t)
+	f.mu.Lock()
+	f.pageSize = 100
+	items := f.items["lib-shared"]
+	ids := make([]string, 0, 251)
+	for i := range 250 {
+		id := fmt.Sprintf("big%03d", i)
+		ids = append(ids, id)
+		items = append(items, jellyfin.Item{ID: id, Name: fmt.Sprintf("Song %03d", i), Album: "Big", AlbumID: "alb-big",
+			AlbumArtist: "Artist", Artists: []string{"Artist"}, Ticks: 10000000, Track: i + 1, Disc: 1, Year: 2020, Container: "mp3"})
+	}
+	ids = append(ids, "big000")
+	f.items["lib-shared"] = items
+	f.playlists["big"] = jfTestPlaylist{Info: jellyfin.Playlist{ID: "big", Name: "Big Mix", OwnerID: "user-a", ChildCount: len(ids)}, ItemIDs: ids}
+	f.mu.Unlock()
+	a := newJellyfinSourceApp(t, keeper, "")
+	connectPlaylistUser(t, a, f, "tok-a")
+	pid := media.ID(media.SourceJellyfin, "srv-a.user-a.big")
+	p, err := (&Catalog{a: a}).Playlist(t.Context(), pid)
+	if err != nil {
+		t.Fatalf("Playlist(big): %v", err)
+	}
+	if len(p.Tracks) != 251 || p.Tracks[0].Title != "Song 000" || p.Tracks[249].Title != "Song 249" || p.Tracks[250].Title != "Song 000" {
+		t.Fatalf("big playlist tracks = %d, first=%q last=%q dup=%q", len(p.Tracks), p.Tracks[0].Title, p.Tracks[249].Title, p.Tracks[250].Title)
+	}
+	f.mu.Lock()
+	queries := append([]url.Values(nil), f.queries...)
+	paths := append([]string(nil), f.paths...)
+	f.mu.Unlock()
+	batches := 0
+	for i, q := range queries {
+		if paths[i] != "/Items" {
+			continue
+		}
+		if ids := q.Get("Ids"); ids != "" {
+			batches++
+			parts := strings.Split(ids, ",")
+			if len(parts) > jellyfinLibraryBatchSize || q.Get("ParentId") != "lib-shared" || q.Get("IncludeItemTypes") != "Audio" {
+				t.Fatalf("batch query = %v (%d ids)", q, len(parts))
+			}
+			if strings.Contains(q.Encode(), "tok-a") {
+				t.Fatalf("token in query: %v", q)
+			}
+		}
+	}
+	if batches != 3 {
+		t.Fatalf("lookup batches = %d, want 3 (100+100+50)", batches)
+	}
+}
+
+func TestJellyfinPlaylistContinuationBindsLibraryAndSession(t *testing.T) {
+	keeper := newKeeper()
+	f := newJellyfinPlaylistFixture(t)
+	a := newJellyfinSourceApp(t, keeper, "")
+	connectPlaylistUser(t, a, f, "tok-a")
+	foreignID := media.ID(media.SourceJellyfin, "srv-a.user-a.foreign")
+	p, err := (&Catalog{a: a}).PlaylistStart(t.Context(), foreignID)
+	if err != nil || len(p.Tracks) != 0 || p.More == "" || p.Unplayable.Gone != 2 {
+		t.Fatalf("foreign-first page = %+v, %v", p, err)
+	}
+	if err := (&Accounts{a: a}).JellyfinSelectLibrary(t.Context(), "lib-other"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := (&Catalog{a: a}).ReadOn(t.Context(), p, nil)
+	if !errors.Is(err, ErrJellyfinLibraryChanged) || len(got.Tracks) != 0 {
+		t.Fatalf("ReadOn after library switch = %d tracks, %v; want library changed and no append", len(got.Tracks), err)
+	}
+
+	// Reconnecting the same session also invalidates the continuation.
+	a2 := newJellyfinSourceApp(t, keeper, "")
+	connectPlaylistUser(t, a2, f, "tok-a")
+	p2, err := (&Catalog{a: a2}).PlaylistStart(t.Context(), foreignID)
+	if err != nil || p2.More == "" || len(p2.Tracks) != 0 {
+		t.Fatalf("second first page = %+v, %v", p2, err)
+	}
+	if _, err := (&Accounts{a: a2}).JellyfinConnect(t.Context(), f.server.URL, "tok-a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&Accounts{a: a2}).JellyfinSelectLibrary(t.Context(), "lib-shared"); err != nil {
+		t.Fatal(err)
+	}
+	got2, err := (&Catalog{a: a2}).ReadOn(t.Context(), p2, nil)
+	if !errors.Is(err, ErrJellyfinSessionChanged) || len(got2.Tracks) != 0 {
+		t.Fatalf("ReadOn after reconnect = %d tracks, %v; want session changed", len(got2.Tracks), err)
 	}
 }
