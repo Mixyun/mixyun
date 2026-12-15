@@ -135,26 +135,6 @@ func TestBilibiliMenuPlayKeepsOnePage(t *testing.T) {
 	}
 }
 
-// TestBilibiliStart keeps a CID the video no longer lists from playing a
-// page number that now names another recording, and lets a bare BV start
-// at the first page.
-func TestBilibiliStart(t *testing.T) {
-	tracks := biliPages()
-	if start, ok := bilibiliStart(tracks, tracks[1]); !ok || start != 1 {
-		t.Fatalf("P2 start %d %v", start, ok)
-	}
-	if _, ok := bilibiliStart(tracks, media.Track{ID: "bv:BV1Yiz3YxEJM.999", Source: media.SourceBilibili}); ok {
-		t.Fatal("a CID the video no longer lists started a page")
-	}
-	bare := media.Track{ID: "bv:BV1Yiz3YxEJM", Source: media.SourceBilibili}
-	if start, ok := bilibiliStart(tracks, bare); !ok || start != 0 {
-		t.Fatalf("bare BV start %d %v", start, ok)
-	}
-	if _, ok := bilibiliStart(nil, bare); ok {
-		t.Fatal("an empty video started")
-	}
-}
-
 // TestBilibiliPartsList tells a video's pages in order from other lists.
 func TestBilibiliPartsList(t *testing.T) {
 	pages := biliPages()

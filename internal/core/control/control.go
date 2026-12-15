@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -475,16 +476,14 @@ func partStart(tracks []media.Track, native string, part int) (int, error) {
 		}
 		return 0, fmt.Errorf("part %d not found", part)
 	}
-	if _, cid, ok := strings.Cut(native, "."); ok && cid != "" {
-		want := media.ID(media.SourceBilibili, native)
-		for i, t := range tracks {
-			if t.ID == want {
-				return i, nil
-			}
+	if i, err := bilibili.Start(tracks, native); err != nil {
+		if errors.Is(err, bilibili.ErrPartUnavailable) {
+			return 0, errors.New("part not found")
 		}
-		return 0, errors.New("part not found")
+		return 0, err
+	} else {
+		return i, nil
 	}
-	return 0, nil
 }
 
 func trackPage(t media.Track) int {

@@ -20,6 +20,7 @@ const (
 	ActionRepeat       Action = "repeat"
 	ActionLike         Action = "like"
 	ActionEnqueue      Action = "enqueue"
+	ActionPlayPart     Action = "play_part"
 	ActionSearch       Action = "search"
 	ActionViewLyrics   Action = "view_lyrics"
 	ActionViewQueue    Action = "view_queue"
@@ -55,6 +56,7 @@ var DefaultBindings = []KeyBinding{
 	{Display: "r", LabelKey: "key.repeat", Action: ActionRepeat},
 	{Display: "l", LabelKey: "key.like", Action: ActionLike},
 	{Display: "a", LabelKey: "key.enqueue", Action: ActionEnqueue},
+	{Display: "P", LabelKey: "key.playPart", Action: ActionPlayPart},
 	{Display: "/", LabelKey: "key.search", Action: ActionSearch},
 	{Display: "R", LabelKey: "key.retry"},
 	{Display: "1", LabelKey: "key.viewLyrics", Action: ActionViewLyrics},
@@ -119,6 +121,8 @@ func MatchKey(ev *tcell.EventKey) (Action, bool) {
 			return ActionLike, true
 		case 'a':
 			return ActionEnqueue, true
+		case 'P':
+			return ActionPlayPart, true
 		case '/':
 			return ActionSearch, true
 		case '1':

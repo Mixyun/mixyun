@@ -202,8 +202,12 @@ func (r *RemoteBackend) ClearUpcoming() {
 }
 
 func (r *RemoteBackend) PlayTracks([]media.Track, int) {}
-func (r *RemoteBackend) Enqueue(media.Track)           {}
-func (r *RemoteBackend) IsLiked(string) bool           { return false }
+
+// PlayPartsFrom does nothing in remote mode: the terminal never lists a
+// desktop's search results, so it has no remote pages to start from.
+func (r *RemoteBackend) PlayPartsFrom(media.Track) {}
+func (r *RemoteBackend) Enqueue(media.Track)       {}
+func (r *RemoteBackend) IsLiked(string) bool       { return false }
 func (r *RemoteBackend) ToggleLike(context.Context, media.Track) (bool, error) {
 	return false, errors.New("unsupported in remote mode")
 }

@@ -188,3 +188,26 @@ func TestPartsAllInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestStart picks a page by its CID, the first page of a bare BV, and
+// refuses a CID the pages no longer hold.
+func TestStart(t *testing.T) {
+	const bv = "BV1Yiz3YxEJM"
+	tracks := []media.Track{
+		{ID: "bv:" + bv + ".101", Source: media.SourceBilibili},
+		{ID: "bv:" + bv + ".202", Source: media.SourceBilibili},
+		{ID: "bv:" + bv + ".303", Source: media.SourceBilibili},
+	}
+	if i, err := Start(tracks, bv+".202"); err != nil || i != 1 {
+		t.Fatalf("CID start %d, %v", i, err)
+	}
+	if i, err := Start(tracks, bv); err != nil || i != 0 {
+		t.Fatalf("bare BV start %d, %v", i, err)
+	}
+	if _, err := Start(tracks, bv+".999"); !errors.Is(err, ErrPartUnavailable) {
+		t.Fatalf("vanished CID: %v", err)
+	}
+	if _, err := Start(nil, bv); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("empty video: %v", err)
+	}
+}
