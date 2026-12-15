@@ -18,6 +18,7 @@ type Clients struct {
 	YouTube   func() *youtube.Client
 	Spotify   func() *spotify.Client
 	Navidrome func() *subsonic.Client
+	Jellyfin  func(context.Context, string) (media.Track, error)
 	Local     func() []media.Track
 }
 
@@ -39,6 +40,10 @@ func (c Clients) Lookup(ctx context.Context, source media.Source, id string) (me
 		if nd := c.Navidrome(); nd != nil {
 			song, err := nd.Song(ctx, id)
 			return song.MediaTrack(), err
+		}
+	case media.SourceJellyfin:
+		if c.Jellyfin != nil {
+			return c.Jellyfin(ctx, id)
 		}
 	case media.SourceFile:
 		key := media.ID(source, id)

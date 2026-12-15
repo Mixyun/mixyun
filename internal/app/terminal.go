@@ -22,6 +22,7 @@ func (a *App) StartTerminalControl() (func(), error) {
 		Spotify:   func() *spotify.Client { return a.spotify },
 		YouTube:   func() *youtube.Client { return a.youtube },
 		Navidrome: func() *subsonic.Client { return a.navidrome },
+		Jellyfin:  a.jellyfinLookupNative,
 		Local:     a.localFiles.Tracks,
 	}
 	search := func(only media.Source) catalog.SearchFuncs {

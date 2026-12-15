@@ -429,3 +429,52 @@ func TestOpenRedirectKeepsOriginalOriginAfterReconnect(t *testing.T) {
 		t.Fatalf("the other origin was asked %d times", n)
 	}
 }
+
+// TestSearchLibraryUsesParentAndRefusesForeignItem keeps a selected
+// library's search on that library and refuses songs another server owns.
+func TestSearchLibraryUsesParentAndRefusesForeignItem(t *testing.T) {
+	var got map[string]string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		switch q.URL.Path {
+		case "/System/Info/Public":
+			w.Write([]byte(`{"ServerName":"Home","Id":"srv-a"}`))
+		case "/Items":
+			got = map[string]string{
+				"ParentId":   q.URL.Query().Get("ParentId"),
+				"searchTerm": q.URL.Query().Get("searchTerm"),
+				"Limit":      q.URL.Query().Get("Limit"),
+				"StartIndex": q.URL.Query().Get("StartIndex"),
+			}
+			w.Write([]byte(`{"Items":[{"Id":"song1","Name":"Blue","ServerId":"srv-a"}],"TotalRecordCount":1}`))
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(s.Close)
+	c := login(t, s, "t")
+	page, err := c.SearchLibrary(context.Background(), "lib-shared", "blue", 10, 0)
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != "song1" {
+		t.Fatalf("SearchLibrary = %+v, %v", page, err)
+	}
+	if got["ParentId"] != "lib-shared" || got["searchTerm"] != "blue" || got["Limit"] != "10" || got["StartIndex"] != "0" {
+		t.Fatalf("search params = %v", got)
+	}
+	if _, err := c.SearchLibrary(context.Background(), "../x", "blue", 10, 0); !errors.Is(err, ErrBadItemID) {
+		t.Fatalf("bad library ID = %v", err)
+	}
+
+	foreign := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		switch q.URL.Path {
+		case "/System/Info/Public":
+			w.Write([]byte(`{"ServerName":"Home","Id":"srv-a"}`))
+		case "/Items":
+			w.Write([]byte(`{"Items":[{"Id":"song1","Name":"Blue","ServerId":"srv-b"}],"TotalRecordCount":1}`))
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(foreign.Close)
+	if _, err := login(t, foreign, "t").SearchLibrary(context.Background(), "lib-shared", "blue", 10, 0); !errors.Is(err, ErrForeignItem) {
+		t.Fatalf("foreign search item = %v", err)
+	}
+}

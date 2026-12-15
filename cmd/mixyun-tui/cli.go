@@ -30,7 +30,7 @@ const usage = `Usage of mixyun:
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, bilibili, qqmusic, file, navidrome (when available). A query plays the first result.
+spotify, bilibili, qqmusic, jellyfin, file, navidrome (when available). A query plays the first result.
 QQ Music search and check also work without a player. Use qq:MID for playback
 and queue edits, or the 14-character MID alone for check.
 `

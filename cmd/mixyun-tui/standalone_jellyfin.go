@@ -1,0 +1,245 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/core/secrets"
+	"github.com/fzn0x/mixmusic/internal/jellyfin"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+)
+
+// jellyfinCredential is the connection the desktop kept in the shared
+// credential store, without the token leaving this package.
+type jellyfinCredential struct {
+	Server      string `json:"server"`
+	Token       string `json:"token"`
+	ServerID    string `json:"serverId,omitempty"`
+	LibraryID   string `json:"libraryId,omitempty"`
+	LibraryName string `json:"libraryName,omitempty"`
+}
+
+var (
+	errJellyfinOff            = errors.New("source disabled")
+	errJellyfinNoLibrary      = errors.New("choose a Jellyfin music library first")
+	errJellyfinLibraryChanged = errors.New("Jellyfin library changed; choose the library again")
+	errJellyfinServerChanged  = errors.New("Jellyfin server changed; reconnect to it")
+)
+
+// jellyfinNative names a Jellyfin track by its server, library and item IDs.
+func jellyfinNative(serverID, libraryID, itemID string) string {
+	if serverID != "" {
+		return serverID + "." + libraryID + "." + itemID
+	}
+	return libraryID + "." + itemID
+}
+
+func parseJellyfinNative(native string) (serverID, libraryID, itemID string, err error) {
+	parts := strings.Split(native, ".")
+	switch len(parts) {
+	case 3:
+		serverID, libraryID, itemID = parts[0], parts[1], parts[2]
+		if !jellyfin.ValidID(serverID) {
+			return "", "", "", media.ErrBadID
+		}
+	case 2:
+		libraryID, itemID = parts[0], parts[1]
+	default:
+		return "", "", "", media.ErrBadID
+	}
+	if !jellyfin.ValidID(libraryID) || !jellyfin.ValidID(itemID) {
+		return "", "", "", media.ErrBadID
+	}
+	return serverID, libraryID, itemID, nil
+}
+
+// getJellyfin lazily opens the shared Jellyfin credential and client.
+func (b *StandaloneBackend) getJellyfin() *jellyfin.Client {
+	b.jellyfinOnce.Do(func() {
+		b.jellyfin = jellyfin.New()
+		b.jellyfinStore = secrets.JSON[jellyfinCredential]{
+			Store: secrets.NewStoreWithKeeper(b.dirs.Data, secrets.KeyJellyfin, "", "jellyfin.dpapi", b.keeper),
+		}
+		b.loadJellyfin()
+	})
+	return b.jellyfin
+}
+
+func (b *StandaloneBackend) loadJellyfin() {
+	client := b.jellyfin
+	cred, err := b.jellyfinStore.Load()
+	if err != nil || cred.Server == "" || cred.Token == "" {
+		if client != nil {
+			_ = client.SetLogin("", "")
+		}
+		b.jellyfinMu.Lock()
+		b.jellyfinState = jellyfinCredential{}
+		b.jellyfinMu.Unlock()
+		return
+	}
+	if err := client.SetLogin(cred.Server, cred.Token); err != nil {
+		_ = client.SetLogin("", "")
+		b.jellyfinMu.Lock()
+		b.jellyfinState = jellyfinCredential{}
+		b.jellyfinMu.Unlock()
+		return
+	}
+	b.jellyfinMu.Lock()
+	b.jellyfinState = cred
+	b.jellyfinMu.Unlock()
+}
+
+// reloadJellyfin re-reads the shared credential, as a restart or an edit
+// made by the desktop does.
+func (b *StandaloneBackend) reloadJellyfin() {
+	b.getJellyfin()
+	b.loadJellyfin()
+}
+
+func (b *StandaloneBackend) jellyfinCredentialState() jellyfinCredential {
+	b.jellyfinMu.Lock()
+	defer b.jellyfinMu.Unlock()
+	return b.jellyfinState
+}
+
+func (b *StandaloneBackend) jellyfinSourceCredential() (jellyfinCredential, error) {
+	if !b.Settings().MediaOn(media.SourceJellyfin) {
+		return jellyfinCredential{}, errJellyfinOff
+	}
+	b.getJellyfin()
+	cred := b.jellyfinCredentialState()
+	if cred.Server == "" || cred.Token == "" {
+		return cred, jellyfin.ErrSignedOut
+	}
+	if cred.LibraryID == "" {
+		return cred, errJellyfinNoLibrary
+	}
+	return cred, nil
+}
+
+func (b *StandaloneBackend) jellyfinVerifyServer(ctx context.Context, cred jellyfinCredential) error {
+	info, err := b.getJellyfin().ServerInfo(ctx)
+	if err != nil {
+		return err
+	}
+	if cred.ServerID != "" && info.ID != cred.ServerID {
+		return errJellyfinServerChanged
+	}
+	if current := b.jellyfinCredentialState(); current != cred {
+		return errJellyfinServerChanged
+	}
+	return nil
+}
+
+func (b *StandaloneBackend) jellyfinItem(ctx context.Context, native string) (jellyfin.Item, jellyfinCredential, error) {
+	cred, err := b.jellyfinSourceCredential()
+	if err != nil {
+		return jellyfin.Item{}, cred, err
+	}
+	serverID, libraryID, itemID, err := parseJellyfinNative(native)
+	if err != nil {
+		return jellyfin.Item{}, cred, err
+	}
+	if serverID != cred.ServerID {
+		return jellyfin.Item{}, cred, errJellyfinServerChanged
+	}
+	if libraryID != cred.LibraryID {
+		return jellyfin.Item{}, cred, errJellyfinLibraryChanged
+	}
+	if err := b.jellyfinVerifyServer(ctx, cred); err != nil {
+		return jellyfin.Item{}, cred, err
+	}
+	item, err := b.getJellyfin().Lookup(ctx, cred.LibraryID, itemID)
+	if err != nil {
+		return jellyfin.Item{}, cred, err
+	}
+	if current := b.jellyfinCredentialState(); current != cred {
+		return jellyfin.Item{}, cred, errJellyfinServerChanged
+	}
+	return item, cred, nil
+}
+
+func jellyfinTrack(cred jellyfinCredential, item jellyfin.Item) media.Track {
+	artists := make([]media.Ref, 0, len(item.Artists))
+	for _, name := range item.Artists {
+		if name = strings.TrimSpace(name); name != "" {
+			artists = append(artists, media.Ref{Name: name})
+		}
+	}
+	if len(artists) == 0 && strings.TrimSpace(item.AlbumArtist) != "" {
+		artists = append(artists, media.Ref{Name: strings.TrimSpace(item.AlbumArtist)})
+	}
+	var album *media.Ref
+	if item.Album != "" {
+		album = &media.Ref{Name: item.Album}
+	}
+	return media.Track{
+		ID:         media.ID(media.SourceJellyfin, jellyfinNative(cred.ServerID, cred.LibraryID, item.ID)),
+		Source:     media.SourceJellyfin,
+		Title:      item.Name,
+		Artists:    artists,
+		Album:      album,
+		DurationMs: int(item.DurationMs()),
+	}
+}
+
+func (b *StandaloneBackend) jellyfinSearch(ctx context.Context, query string) (media.SearchResults, error) {
+	out := catalog.EmptyResults()
+	cred, err := b.jellyfinSourceCredential()
+	if err != nil {
+		return out, err
+	}
+	if err := b.jellyfinVerifyServer(ctx, cred); err != nil {
+		return out, err
+	}
+	page, err := b.getJellyfin().SearchLibrary(ctx, cred.LibraryID, query, 50, 0)
+	if err != nil {
+		return out, err
+	}
+	if current := b.jellyfinCredentialState(); current != cred {
+		return out, errJellyfinServerChanged
+	}
+	out.Tracks = make([]media.Track, 0, len(page.Items))
+	for _, item := range page.Items {
+		if !jellyfin.ValidID(item.ID) {
+			continue
+		}
+		out.Tracks = append(out.Tracks, jellyfinTrack(cred, item))
+	}
+	return out, nil
+}
+
+func (b *StandaloneBackend) jellyfinLookupNative(ctx context.Context, native string) (media.Track, error) {
+	item, cred, err := b.jellyfinItem(ctx, native)
+	if err != nil {
+		return media.Track{}, err
+	}
+	return jellyfinTrack(cred, item), nil
+}
+
+func (b *StandaloneBackend) openJellyfinStream(ctx context.Context, native string, interrupted func() bool) (audio.Source, error) {
+	item, _, err := b.jellyfinItem(ctx, native)
+	if err != nil {
+		return nil, err
+	}
+	return b.getJellyfin().OpenWithInterrupt(ctx, item, interrupted)
+}
+
+func (b *StandaloneBackend) prepareJellyfinStream(ctx context.Context, track media.Track) (player.Source, error) {
+	source, native, err := media.ParseID(track.ID)
+	if err != nil || source != media.SourceJellyfin {
+		return player.Source{}, media.ErrBadID
+	}
+	if _, _, err := b.jellyfinItem(ctx, native); err != nil {
+		return player.Source{}, err
+	}
+	return player.Source{Mode: player.ModeStream, URL: "stream://mixyun/jellyfin/" + native, Track: track}, nil
+}
+
+func (b *StandaloneBackend) jellyfinOff(t media.Track) bool {
+	return t.RecordingSource() == media.SourceJellyfin && !b.Settings().MediaOn(media.SourceJellyfin)
+}
