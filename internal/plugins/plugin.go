@@ -93,8 +93,11 @@ func newPlugin(h *Host, p addons.Plugin) *plugin {
 // activate loads the plugin's module and calls its default export with
 // the API.
 func (pl *plugin) activate(p addons.Plugin) error {
-	if p.API != addons.PluginAPI {
+	if p.API < 2 {
 		return errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
+	}
+	if err := p.APICompatible(addons.PluginAPI); err != nil {
+		return err
 	}
 	files, err := pl.h.a.AddonFiles(addons.KindPlugin, p.ID)
 	if err != nil {

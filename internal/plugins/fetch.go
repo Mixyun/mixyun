@@ -31,6 +31,7 @@ type fetchResult struct {
 // method, headers and a text body, whose response gives its status, its
 // headers and its body, as text, JSON or bytes.
 func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
+	pl.requirePermission("network")
 	method, body := http.MethodGet, ""
 	headers := map[string]string{}
 	if opts, ok := call.Argument(1).(*sobek.Object); ok {

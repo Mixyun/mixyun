@@ -40,6 +40,9 @@ type SearchResponse struct {
 	SpotifySignedIn bool `json:"spotifySignedIn"`
 	// Errors are the services' errors, for those that failed.
 	Errors []string `json:"errors"`
+	// Aggregated merges the tracks of every service into logical songs,
+	// keeping each platform's original entry and source.
+	Aggregated []match.AggregatedTrack `json:"aggregated,omitempty"`
 }
 
 func emptyResults() media.SearchResults {
@@ -121,6 +124,16 @@ func (c *Catalog) runSearch(ctx context.Context, query string, publish func(cata
 }
 
 func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
+	bySource := map[media.Source]media.SearchResults{
+		media.SourceYouTube:   coreRes.YouTube,
+		media.SourceNetEase:   coreRes.NetEase,
+		media.SourceSpotify:   coreRes.Spotify,
+		media.SourceFile:      coreRes.Local,
+		media.SourceNavidrome: coreRes.Navidrome,
+	}
+	for source, results := range coreRes.Additional {
+		bySource[source] = results
+	}
 	return SearchResponse{
 		Additional:      coreRes.Additional,
 		YouTube:         coreRes.YouTube,
@@ -128,6 +141,7 @@ func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 		Spotify:         coreRes.Spotify,
 		SpotifySignedIn: coreRes.SpotifySignedIn,
 		Errors:          coreRes.Errors,
+		Aggregated:      match.AggregateMap(bySource),
 	}
 }
 

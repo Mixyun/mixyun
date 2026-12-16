@@ -112,9 +112,12 @@ func (a *App) watchMemory() {
 
 // freeMemory forgets the results MixMusic keeps of what it asked for, which
 // it asks for again: the shelves of related music, the details of
-// episodes and the colours of artwork.
+// episodes, the colours of artwork and the cover palettes.
 func (a *App) freeMemory() {
 	a.related.clear()
 	a.episodeDetails.clear()
 	a.colors.clear()
+	if a.palettes != nil {
+		a.palettes.clear()
+	}
 }

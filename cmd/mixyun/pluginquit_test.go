@@ -15,7 +15,7 @@ func TestPluginsStopAtQuit(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		"plugin.json": `{"id": "bye", "name": "Bye", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2}`,
+		"plugin.json": `{"id": "bye", "name": "Bye", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2, "permissions": ["storage"]}`,
 		"index.js":    `export default (api) => () => api.storage.set("quit", "stopped");`,
 	}
 	for name, data := range files {

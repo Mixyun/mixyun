@@ -3,6 +3,8 @@ package recommend
 import (
 	"slices"
 	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 type Origin uint8
@@ -27,8 +29,11 @@ const (
 )
 
 type Event struct {
-	PlayID   uint64
-	TrackID  string
+	PlayID  uint64
+	TrackID string
+	// Track is the track played, when the player knew it: its artists and
+	// genre feed the long-term preference profile.
+	Track    media.Track
 	Origin   Origin
 	Reason   EndReason
 	Duration time.Duration
@@ -44,6 +49,33 @@ func (event Event) Coverage() (float64, bool) {
 		return 0, false
 	}
 	return float64(event.Covered) / float64(event.Duration), true
+}
+
+// QuickSkip tells whether the user moved on from the track before it got
+// going: a skip of their own, under a quarter of a song of known length,
+// or under half a minute of one whose length isn't known. A playback
+// failure, a move from another device and a late skip are not quick
+// skips: they say nothing of whether the user wants the song.
+func (event Event) QuickSkip() bool {
+	if event.Reason != UserSkip || event.Origin == OtherListener || event.Covered <= 0 {
+		return false
+	}
+	if ratio, known := event.Coverage(); known {
+		return ratio < 0.25
+	}
+	return event.Covered < 30*time.Second
+}
+
+// Finished tells whether the track played to its end, or very nearly so:
+// a natural end of a song of known length the user heard at least nine
+// tenths of, or of one whose length isn't known. A skip, however late, is
+// not a finish.
+func (event Event) Finished() bool {
+	if event.Reason != NaturalEnd || event.Covered <= 0 {
+		return false
+	}
+	ratio, known := event.Coverage()
+	return !known || ratio >= 0.9
 }
 
 type interval struct {

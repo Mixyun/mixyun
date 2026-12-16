@@ -12,7 +12,7 @@ import (
 
 func themeJSON(id string) string { return strings.Replace(validTheme, `"test-theme"`, `"`+id+`"`, 1) }
 
-const pluginJSON = `{"id": "hello", "name": "Hello", "version": "1.0.0", "author": "A", "main": "index.js"}`
+const pluginJSON = `{"id": "hello", "name": "Hello", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2}`
 
 func testManager(t *testing.T) *Manager {
 	t.Helper()

@@ -78,45 +78,56 @@ func (pl *plugin) natives() *sobek.Object {
 	set("plugin", pl.id)
 
 	// The player.
-	set("playerState", func() sobek.Value { return pl.fromGo(pl.playerState()) })
-	set("play", func() { h.p.Play() })
-	set("pause", func() { h.p.Pause() })
-	set("toggle", func() { h.p.Toggle() })
-	set("next", func() { h.p.Next() })
-	set("previous", func() { h.p.Previous() })
-	set("seek", func(ms float64) { h.p.Seek(time.Duration(max(ms, 0) * float64(time.Millisecond))) })
-	set("setVolume", func(v float64) { h.p.SetVolume(min(max(v, 0), 1)) })
+	set("playerState", func() sobek.Value { pl.requirePermission("playback"); return pl.fromGo(pl.playerState()) })
+	set("play", func() { pl.requirePermission("playback"); h.p.Play() })
+	set("pause", func() { pl.requirePermission("playback"); h.p.Pause() })
+	set("toggle", func() { pl.requirePermission("playback"); h.p.Toggle() })
+	set("next", func() { pl.requirePermission("playback"); h.p.Next() })
+	set("previous", func() { pl.requirePermission("playback"); h.p.Previous() })
+	set("seek", func(ms float64) {
+		pl.requirePermission("playback")
+		h.p.Seek(time.Duration(max(ms, 0) * float64(time.Millisecond)))
+	})
+	set("setVolume", func(v float64) { pl.requirePermission("playback"); h.p.SetVolume(min(max(v, 0), 1)) })
 	set("playTracks", func(call sobek.FunctionCall) sobek.Value {
+		pl.requirePermission("playback")
 		h.p.PlayTracks(tracks(call.Argument(0)), int(call.Argument(1).ToInteger()))
 		return sobek.Undefined()
 	})
-	set("playNext", func(v sobek.Value) { h.p.PlayNext(tracks(v)) })
-	set("enqueue", func(v sobek.Value) { h.p.Enqueue(tracks(v)) })
+	set("playNext", func(v sobek.Value) { pl.requirePermission("playback"); h.p.PlayNext(tracks(v)) })
+	set("enqueue", func(v sobek.Value) { pl.requirePermission("playback"); h.p.Enqueue(tracks(v)) })
 	set("on", func(call sobek.FunctionCall) sobek.Value {
+		pl.requirePermission("playback")
 		return remover(pl.on(call.Argument(0).String(), function(call.Argument(1), "the listener")))
 	})
-	set("analyser", func() sobek.Value { return pl.analyserObject() })
+	set("analyser", func() sobek.Value { pl.requirePermission("playback"); return pl.analyserObject() })
 
 	// The catalog.
 	set("search", func(q string) sobek.Value {
+		pl.requirePermission("network")
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
+		pl.requirePermission("network")
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Album(ctx, id) })
 	})
 	set("artist", func(id string) sobek.Value {
+		pl.requirePermission("network")
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Artist(ctx, id) })
 	})
 	set("playlist", func(id string) sobek.Value {
+		pl.requirePermission("network")
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Playlist(ctx, id) })
 	})
 	set("radio", func(v sobek.Value) sobek.Value {
+		pl.requirePermission("network")
 		t := track(v)
 		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Radio(ctx, t) })
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
+		pl.requirePermission("network")
 		t := track(v)
-		if h.ownsLyricsProvider(pl.id) {
+		if h.ownsLyricsProvider(pl.id) || pl.inSourceLyricsCallback() {
 			// A provider asking catalog.lyrics for its fallback gets only
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
@@ -132,6 +143,7 @@ func (pl *plugin) natives() *sobek.Object {
 	// The lyrics providers the plugin contributes to the lyrics source
 	// order. A provider's ID is the source's key, as "lrclib".
 	set("registerLyricsProvider", func(call sobek.FunctionCall) sobek.Value {
+		pl.requirePermission("network")
 		id := call.Argument(0).String()
 		name(id, "the lyrics provider's id")
 		return remover(pl.registerLyricsProvider(id, call.Argument(1).String(),
@@ -140,9 +152,12 @@ func (pl *plugin) natives() *sobek.Object {
 
 	// The library. The player hears of a dislike at once, as the
 	// interface's own buttons tell it: liking a disliked track takes the
-	// dislike back.
+	// dislike back. Either call changes the queue when skipping disliked
+	// songs is on, so both need the playback permission before anything
+	// happens.
 	set("isLiked", func(id string) bool { return h.a.IsLiked(id) })
 	set("setLiked", func(v sobek.Value, liked bool) sobek.Value {
+		pl.requirePermission("playback")
 		t := track(v)
 		if liked && h.a.IsDisliked(t.ID) {
 			h.p.Disliked(t.ID, false)
@@ -151,6 +166,7 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("isDisliked", func(id string) bool { return h.a.IsDisliked(id) })
 	set("setDisliked", func(v sobek.Value, disliked bool) sobek.Value {
+		pl.requirePermission("playback")
 		t := track(v)
 		h.p.Disliked(t.ID, disliked)
 		return pl.async(func(ctx context.Context) (any, error) {
@@ -211,9 +227,14 @@ func (pl *plugin) natives() *sobek.Object {
 		name := call.Argument(1).String()
 		var hosts []string
 		pl.toGo(call.Argument(2), &hosts)
-		search := function(call.Argument(3), "the source's search")
-		resolve := function(call.Argument(4), "the source's resolve")
-		remove, err := pl.registerSource(id, name, hosts, search, resolve)
+		selectQuality := call.Argument(3).ToBoolean()
+		search := function(call.Argument(4), "the source's search")
+		resolve := function(call.Argument(5), "the source's resolve")
+		var lyrics jsFunc
+		if v := call.Argument(6); v != nil && !sobek.IsUndefined(v) && !sobek.IsNull(v) {
+			lyrics = function(v, "the source's lyrics")
+		}
+		remove, err := pl.registerSource(id, name, hosts, selectQuality, search, resolve, lyrics)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}
@@ -238,6 +259,7 @@ func (pl *plugin) natives() *sobek.Object {
 		return v
 	})
 	set("storageGet", func(key string) sobek.Value {
+		pl.requirePermission("storage")
 		return pl.async(func(context.Context) (any, error) {
 			values, err := svc.Addons.Storage(pl.id)
 			if v, ok := values[key]; ok && err == nil {
@@ -247,12 +269,15 @@ func (pl *plugin) natives() *sobek.Object {
 		})
 	})
 	set("storageSet", func(key, value string) sobek.Value {
+		pl.requirePermission("storage")
 		return pl.async(func(context.Context) (any, error) { return none{}, svc.Addons.StorageSet(pl.id, key, value) })
 	})
 	set("storageDelete", func(key string) sobek.Value {
+		pl.requirePermission("storage")
 		return pl.async(func(context.Context) (any, error) { return none{}, svc.Addons.StorageDelete(pl.id, key) })
 	})
 	set("notify", func(title, body string) sobek.Value {
+		pl.requirePermission("notifications")
 		return pl.async(func(context.Context) (any, error) { return none{}, svc.System.Notify(title, body) })
 	})
 	set("openExternal", func(url string) sobek.Value {

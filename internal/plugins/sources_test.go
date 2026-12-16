@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 const testHash = "ABCDEF0123456789ABCDEF0123456789"
@@ -407,6 +409,124 @@ export default (api) => {
 	case <-time.After(3 * time.Second):
 		t.Fatal("search didn't return")
 	}
+}
+
+func TestPluginSourceQualityLyricsAndIdentity(t *testing.T) {
+	h := newTestHost(t)
+	h.install("rich", sourceManifest("rich", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "rich",
+    name: "Rich Music",
+    hosts: ["*.kugou.com"],
+    selectQuality: true,
+    async search() {
+      return [{ id: "ABC", title: "晴天", artists: [{ name: "周杰伦" }], durationMs: 269000, artwork: [] }];
+    },
+    async resolve(track, options) {
+      return {
+        url: "https://audio.kugou.com/" + track.id.split(":").pop() + ".mp3?q=" + (options?.quality ?? "none"),
+        mimeType: "audio/mpeg",
+        trackId: track.id,
+        title: track.title,
+        durationMs: 270000,
+      };
+    },
+    async lyrics(track) {
+      return { synced: true, source: "Kugou Lyrics", lines: [
+        { timeMs: 1000, text: "第一句 " + track.title },
+        { timeMs: 2000, text: "第二句" },
+      ] };
+    },
+  });
+}`})
+	h.enable("rich")
+	source := media.PluginSource("rich", "rich")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	if info := source.Info(); !info.SelectQuality || !info.NativeLyrics {
+		t.Fatalf("source info = %+v", info)
+	}
+	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
+	if err != nil || len(tracks) != 1 {
+		t.Fatalf("search = %+v, %v", tracks, err)
+	}
+	track := tracks[0]
+	audio, err := h.a.PluginSources().ResolveQuality(t.Context(), track, pluginsources.QualitySaver)
+	if err != nil || !strings.Contains(audio.URL, "q=saver") {
+		t.Fatalf("resolve saver = %+v, %v", audio, err)
+	}
+	audio, err = h.a.PluginSources().Resolve(t.Context(), track)
+	if err != nil || !strings.Contains(audio.URL, "q=best") {
+		t.Fatalf("resolve best = %+v, %v", audio, err)
+	}
+	l, err := h.a.Services().Catalog.Lyrics(t.Context(), track)
+	if err != nil || !l.Synced || l.Source != "Kugou Lyrics" || len(l.Lines) != 2 || l.Lines[0].Text != "第一句 晴天" {
+		t.Fatalf("lyrics = %+v, %v", l, err)
+	}
+}
+
+func TestPluginSourceRefusesMismatchedAudio(t *testing.T) {
+	h := newTestHost(t)
+	h.install("wrong", sourceManifest("wrong", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "wrong",
+    name: "Wrong",
+    hosts: ["*.kugou.com"],
+    search: () => [{ id: "ABC", title: "晴天", artists: [], durationMs: 269000, artwork: [] }],
+    resolve: (track) => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg",
+      trackId: "pl:wrong/wrong:OTHER" }),
+  });
+}`})
+	h.enable("wrong")
+	source := media.PluginSource("wrong", "wrong")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	tracks, err := h.a.PluginSources().Search(t.Context(), source, "q")
+	if err != nil || len(tracks) != 1 {
+		t.Fatalf("search = %+v, %v", tracks, err)
+	}
+	if _, err := h.a.PluginSources().Resolve(t.Context(), tracks[0]); !errors.Is(err, pluginsources.ErrMismatch) {
+		t.Fatalf("resolve err = %v, want ErrMismatch", err)
+	}
+}
+
+func TestPluginSourceLyricsDoesNotReenter(t *testing.T) {
+	h := newTestHost(t)
+	if _, err := h.a.Services().Preferences.Update(func(s *settings.Settings) {
+		s.LyricsSources = nil
+		for _, k := range settings.LyricsSourceKeys {
+			s.LyricsSources = append(s.LyricsSources, settings.LyricsSource{Key: k, Off: true})
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.install("own", sourceManifest("own", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "own",
+    name: "Own",
+    hosts: ["*.kugou.com"],
+    search: () => [{ id: "ABC", title: "Song", artists: [], durationMs: 1000, artwork: [] }],
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+    async lyrics(track) {
+      try { await api.catalog.lyrics(track); api.ui.toast("nested allowed"); }
+      catch (e) { api.ui.toast("nested refused"); }
+      return { synced: true, source: "Own", lines: [{ timeMs: 0, text: "own line" }] };
+    },
+  });
+}`})
+	h.enable("own")
+	source := media.PluginSource("own", "own")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	tracks, err := h.a.PluginSources().Search(t.Context(), source, "q")
+	if err != nil || len(tracks) != 1 {
+		t.Fatalf("search = %+v, %v", tracks, err)
+	}
+	l, err := h.a.Services().Catalog.Lyrics(t.Context(), tracks[0])
+	if err != nil || !l.Synced || l.Lines[0].Text != "own line" {
+		t.Fatalf("lyrics = %+v, %v", l, err)
+	}
+	h.wait("the nested lookup", func() bool { return h.ui.said("nested refused") })
 }
 
 func TestPluginSourceCanceledCallsAreReleased(t *testing.T) {

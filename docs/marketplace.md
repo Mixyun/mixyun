@@ -97,14 +97,20 @@ for:
 
 | It asks for | What it does |
 |---|---|
-| `playback` | controls the player |
+| `playback` | controls the player, and likes or dislikes a track |
 | `network` | talks to the internet |
 | `notifications` | shows desktop notifications |
 | `storage` | keeps values between runs |
 
-These tell you what the plugin does. They aren't enforced: every plugin can
-use the whole API, which is why MixMusic asks you to trust it, and why the
-community's reviewers read every line of it before it reaches the
+These tell you what the plugin does, and Mixyun enforces them: a plugin
+that asks for `playback` can control the player and like or dislike a track
+(which changes the queue when skipping disliked songs is on), one that asks
+for `network`
+can reach the internet through `fetch`, the catalog, lyrics and music
+sources, one that asks for `storage` can keep values, and one that asks for
+`notifications` can show desktop notifications. Calls without the matching
+permission fail. Mixyun still asks you to trust a plugin before enabling it,
+and the community's reviewers read every line of it before it reaches the
 marketplace.
 
 ## Update and remove
