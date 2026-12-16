@@ -284,7 +284,7 @@ func TestStreamNames(t *testing.T) {
 			t.Errorf("NetEase's %s: %s in %s", mime, s.Codec, s.Container)
 		}
 	}
-	if neteaseLevel(stream.QualityBest) != "lossless" || neteaseLevel(stream.QualitySaver) != "standard" {
+	if neteaseLevel(stream.QualityBest) != "hires" || neteaseLevel(stream.QualitySaver) != "standard" {
 		t.Error("NetEase's levels don't follow the quality")
 	}
 	if s := trackStream(stream.Stream{Live: true}); s.Codec != "AAC" || s.Container != "ADTS" {

@@ -186,6 +186,9 @@ type Stream struct {
 	Size     int64
 	Duration time.Duration
 	Codec    string
+	// Level is the audio quality level a service names for the stream, as
+	// NetEase Cloud Music's "hires", "lossless" or "exhigh"; "" otherwise.
+	Level string
 	// Bitrate is in kbit/s.
 	Bitrate float64
 	Expires time.Time

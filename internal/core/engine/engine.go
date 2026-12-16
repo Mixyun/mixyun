@@ -5,7 +5,11 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
@@ -79,34 +83,120 @@ func StreamKey(t media.Track) (string, error) {
 	return "", media.ErrBadID
 }
 
-// NetEaseLevel returns the NetEase audio quality level for q.
+// NetEaseLevel returns the NetEase audio quality level for q: best asks
+// for Hi-Res lossless first, then lossless and exhigh; data saver stays at
+// standard.
 func NetEaseLevel(q stream.Quality) string {
 	if q == stream.QualitySaver {
 		return "standard"
 	}
-	return "lossless"
+	return "hires"
 }
 
-// ResolveNetEaseStream fetches the playable stream for a NetEase song ID.
+// netEaseLevels is the order of levels asked through NetEase's eapi:
+// best tries Hi-Res lossless, then each lower level down to standard;
+// lossless starts at lossless, exhigh at exhigh, and saver and metered
+// levels are asked alone.
+func netEaseLevels(level string) []string {
+	switch level {
+	case "hires":
+		return []string{"hires", "lossless", "exhigh", "higher", "standard"}
+	case "lossless":
+		return []string{"lossless", "exhigh", "higher", "standard"}
+	case "exhigh":
+		return []string{"exhigh", "higher", "standard"}
+	default:
+		return []string{level}
+	}
+}
+
+func netEaseLevelRank(level string) int {
+	switch strings.ToLower(level) {
+	case "standard":
+		return 1
+	case "higher":
+		return 2
+	case "exhigh":
+		return 3
+	case "lossless":
+		return 4
+	case "hires":
+		return 5
+	}
+	return 0
+}
+
+// ResolveNetEaseStream fetches the playable stream for a NetEase song ID
+// through its desktop eapi. It only falls back to a lower requested level
+// when NetEase reports the higher one unavailable or a preview; a refused
+// or malformed answer is returned as is. The stream tells the level and
+// format NetEase actually returned.
 func ResolveNetEaseStream(ctx context.Context, client *netease.Client, songID string, level string) (stream.Stream, error) {
-	au, err := client.SongAudio(ctx, songID, level)
-	if errors.Is(err, netease.ErrUnavailable) && level == "lossless" {
-		au, err = client.SongAudio(ctx, songID, "exhigh")
+	levels := netEaseLevels(level)
+	var (
+		best     netease.Audio
+		bestRank int
+		lastErr  error
+	)
+	for i, want := range levels {
+		au, err := client.SongAudio(ctx, songID, want)
+		if err != nil {
+			if errors.Is(err, netease.ErrUnavailable) {
+				lastErr = err
+				continue
+			}
+			// A lower level already verified stays usable through a later
+			// transient network failure, never over cancellation or refusal.
+			if bestRank > 0 && netEaseTransient(err) {
+				return netEaseStream(best), nil
+			}
+			return stream.Stream{}, err
+		}
+		rank := netEaseLevelRank(au.Level)
+		if rank == 0 {
+			return stream.Stream{}, fmt.Errorf("NetEase Cloud Music answered an unknown audio level %q", au.Level)
+		}
+		if rank >= bestRank {
+			best, bestRank = au, rank
+		}
+		if i+1 == len(levels) || rank > 0 && rank >= netEaseLevelRank(levels[i+1]) {
+			return netEaseStream(best), nil
+		}
 	}
-	if err != nil {
-		return stream.Stream{}, err
+	if bestRank > 0 {
+		return netEaseStream(best), nil
 	}
+	if lastErr != nil {
+		return stream.Stream{}, lastErr
+	}
+	return stream.Stream{}, netease.ErrUnavailable
+}
+
+func netEaseTransient(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, netease.ErrSignedOut) || errors.Is(err, netease.ErrRefused) || errors.Is(err, netease.ErrOtherRecording) {
+		return false
+	}
+	var ne net.Error
+	return errors.As(err, &ne) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
+func netEaseStream(au netease.Audio) stream.Stream {
 	mime := "audio/mpeg"
-	if au.Type == "flac" {
+	switch strings.ToLower(au.Type) {
+	case "flac":
 		mime = "audio/flac"
+	case "m4a", "mp4", "aac":
+		mime = "audio/mp4"
 	}
 	return stream.Stream{
 		URL:      au.URL,
 		MimeType: mime,
 		Size:     au.Size,
 		Bitrate:  float64(au.Bitrate) / 1000,
+		Level:    au.Level,
 		Expires:  au.Expires,
-	}, nil
+	}
 }
 
 // ResolveNavidromeStream builds a stream.Stream for a Navidrome song ID.
