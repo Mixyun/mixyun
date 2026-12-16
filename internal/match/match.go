@@ -6,10 +6,8 @@ package match
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strings"
 	"sync"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -18,8 +16,11 @@ import (
 	"github.com/fzn0x/mixmusic/internal/youtube"
 )
 
-// threshold is the lowest score of a match MixMusic plays.
-const threshold = 0.6
+// Threshold is the lowest score of a match MixMusic plays.
+const Threshold = 0.6
+
+// threshold keeps the package's older name for Threshold.
+const threshold = Threshold
 
 // ErrNoMatch is returned when YouTube Music has no recording close enough.
 var ErrNoMatch = errors.New("no matching recording found on YouTube Music")
@@ -180,36 +181,53 @@ func (m *Matcher) searchIn(ctx context.Context, searcher Searcher, t media.Track
 	return media.Track{}, ErrNoMatch
 }
 
-// Best returns the candidate closest to t, if one is close enough.
+// Best returns the candidate closest to t, if one is close enough and its
+// title does not name another recording. A candidate whose titles cannot
+// tell it from t is not returned: weak evidence stays out of the way.
 func Best(t media.Track, candidates []media.Item) (media.Track, bool) {
-	var best media.Track
-	bestScore := 0.0
+	best, v := BestVerdict(t, candidates)
+	return best, v == VerdictSame
+}
+
+// BestVerdict returns the candidate closest to t and what its title tells
+// of the recording: the closest one that is not another recording, and
+// VerdictUncertain when only such a one is close enough, so that a caller
+// can ask the user instead of playing the wrong audio.
+func BestVerdict(t media.Track, candidates []media.Item) (media.Track, Verdict) {
+	var same, unsure media.Track
+	sameScore, unsureScore := 0.0, 0.0
 	for _, c := range candidates {
 		if c.Kind != media.ItemTrack {
 			continue
 		}
-		if s := Score(t, *c.Track); s > bestScore {
-			best, bestScore = *c.Track, s
+		v, s := Judge(t, *c.Track)
+		if s < threshold {
+			continue
+		}
+		switch v {
+		case VerdictSame:
+			if s > sameScore {
+				same, sameScore = *c.Track, s
+			}
+		case VerdictUncertain:
+			if s > unsureScore {
+				unsure, unsureScore = *c.Track, s
+			}
 		}
 	}
-	return best, bestScore >= threshold
+	if sameScore > 0 {
+		return same, VerdictSame
+	}
+	if unsureScore > 0 {
+		return unsure, VerdictUncertain
+	}
+	return media.Track{}, VerdictDifferent
 }
 
 // Score rates how likely candidate is the recording of t, from 0 to 1, by
-// their titles, artists and durations.
-func Score(t, candidate media.Track) float64 {
-	title := similarity(words(CleanTitle(t.Title)), words(CleanTitle(candidate.Title)))
-	artist := artistScore(t.Artists, candidate)
-	duration := durationScore(t.DurationMs, candidate.DurationMs)
-	score := 0.45*title + 0.35*artist + 0.2*duration
-	if !candidate.Video {
-		score += 0.05 // audio tracks are the released recordings
-	}
-	if title < 0.5 {
-		score *= 0.5 // another song, whoever sings it
-	}
-	return min(score, 1)
-}
+// their titles, artists, durations, albums and ISRCs. Evaluate returns the
+// same score with its dimensions and the version verdict.
+func Score(t, candidate media.Track) float64 { return Evaluate(t, candidate).Score }
 
 // artistScore rates whether the candidate is by one of the artists, by its
 // artists, or failing that its title, as "Artist - Song" videos have it.
@@ -252,31 +270,47 @@ func durationScore(a, b int) float64 {
 	return 0
 }
 
-// noise matches the parts of titles that name a release rather than the
-// song: "(Remastered 2011)", "- Radio Edit", "[Official Video]".
-var noise = regexp.MustCompile(`(?i)\s*([(\[][^)\]]*(remaster|version|edit|mono|stereo|deluxe|official|video|audio|lyrics?|visuali[sz]er|feat\.?|ft\.?|with )[^)\]]*[)\]]|\s-\s.*(remaster|version|edit|mono|stereo)\b.*$)`)
-
-// CleanTitle removes from a title what names the release rather than the
-// song, such as "(Remastered 2011)" or "[Official Video]".
-func CleanTitle(s string) string { return noise.ReplaceAllString(s, "") }
-
-// normalize lowercases s, strips its accents and punctuation, and
-// collapses its spaces.
-func normalize(s string) string {
-	var b strings.Builder
-	space := false
-	for _, r := range norm.NFKD.String(strings.ToLower(s)) {
-		switch {
-		case unicode.Is(unicode.Mn, r): // accents
-		case unicode.IsLetter(r) || unicode.IsNumber(r):
-			b.WriteRune(r)
-			space = false
-		case !space && b.Len() > 0:
-			b.WriteByte(' ')
-			space = true
+// CleanTitle removes from a title what names the release or an upload
+// rather than the song, such as "(Remastered 2011)" or "[Official Video]",
+// and the artists a feat. clause names. Unlike ParseVersion it keeps the
+// marks of another recording, such as "(Live)" or "(Remix)", so that Song
+// can still tell those uploads apart by their extra words.
+func CleanTitle(s string) string {
+	rest := strings.TrimSpace(norm.NFKC.String(s))
+	original := rest
+	for range 6 {
+		head, tail, bracketed, ok := cutTrailing(rest)
+		if !ok || strings.TrimSpace(tail) == "" {
+			break
 		}
+		if _, ok := featuredOf(tail, bracketed); ok {
+			rest = head
+			continue
+		}
+		if m, ok := markOf(tail); ok {
+			if m.family == VersionRemaster || m.family == VersionEdit {
+				rest = head
+				continue
+			}
+			break
+		}
+		if isNoise(tail) {
+			rest = head
+			continue
+		}
+		break
 	}
-	return strings.TrimSpace(b.String())
+	if _, head, ok := cutInlineFeat(rest); ok {
+		rest = head
+	}
+	if _, head, ok := cutBracketWith(rest); ok {
+		rest = head
+	}
+	base := strings.TrimSpace(strings.Trim(rest, " \t-–—:|·"))
+	if base == "" {
+		return original
+	}
+	return base
 }
 
 func words(s string) []string { return strings.Fields(normalize(s)) }
