@@ -80,7 +80,19 @@ type Lyrics struct {
 	// Note says why the lyrics don't show as their source has them, as
 	// synchronized lyrics shown without their times; "" when they do.
 	Note string `json:"note,omitempty"`
+	// MatchedTitle, MatchedArtist and MatchedDurationMs name the recording
+	// a source matched these lyrics to, when it tells it: its own title,
+	// artist and length. They are empty (and 0) for sources that don't say,
+	// and let candidate ranking tell another version of the song (a live
+	// take, a remix, an instrumental) from the track's own recording.
+	MatchedTitle      string `json:"matchedTitle,omitempty"`
+	MatchedArtist     string `json:"matchedArtist,omitempty"`
+	MatchedDurationMs int    `json:"matchedDurationMs,omitempty"`
 }
+
+// Matched reports whether the source named the recording it matched these
+// lyrics to.
+func (l Lyrics) Matched() bool { return l.MatchedTitle != "" || l.MatchedArtist != "" }
 
 // Untimed returns the lyrics without their times, as plain lyrics.
 func (l Lyrics) Untimed() Lyrics {
@@ -215,7 +227,13 @@ func (c *Client) Get(ctx context.Context, t Query) (Lyrics, error) {
 	} else if err != nil {
 		return Lyrics{}, err
 	}
-	return rec.lyrics()
+	l, err := rec.lyrics()
+	if err != nil {
+		return l, err
+	}
+	l.MatchedTitle, l.MatchedArtist = rec.TrackName, rec.ArtistName
+	l.MatchedDurationMs = int(math.Round(rec.Duration * 1000))
+	return l, nil
 }
 
 func (r record) lyrics() (Lyrics, error) {
