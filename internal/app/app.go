@@ -246,12 +246,16 @@ type App struct {
 	// lyricsOffset keeps how far the listener moved tracks' lyrics
 	// (lyricsoffset.go).
 	lyricsOffset *lyricsOffsets
-	related      *memo[[]media.Shelf]
-	artwork      *artwork.Client
-	artStore     *artwork.Store
-	clips        *clips.Store // the clips of moving covers (movingcovers.go)
-	colors       *memo[string]
-	palettes     *memo[artwork.Palette]
+	// lyricsPicks keeps each track's lyrics preference: the candidate
+	// picked, its translation source, timing and version confirmation
+	// (lyricspick.go).
+	lyricsPicks *lyricsPicks
+	related     *memo[[]media.Shelf]
+	artwork     *artwork.Client
+	artStore    *artwork.Store
+	clips       *clips.Store // the clips of moving covers (movingcovers.go)
+	colors      *memo[string]
+	palettes    *memo[artwork.Palette]
 	// colorFile follows the colour file the settings name.
 	colorFile colorFile
 	// episodeDetails keeps the details of the episodes the player showed.
@@ -398,6 +402,7 @@ func New(opts Options) (*App, error) {
 	}
 	a.lyricsOffset = newLyricsOffsets(filepath.Join(opts.DataDir, "lyrics-offsets"))
 	a.OnFlush(a.lyricsOffset.flush)
+	a.lyricsPicks = newLyricsPicks(filepath.Join(opts.DataDir, "lyrics-picks"))
 	if a.updates, err = store.Open(filepath.Join(opts.DataDir, "updater.json"), updatePrefs{}); err != nil {
 		return nil, fmt.Errorf("opening the update preferences: %w", err)
 	}

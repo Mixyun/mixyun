@@ -177,20 +177,47 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	for i, line := range l.Lines {
 		lines[i] = line.Text
 	}
-	// QQ Music's own translation of its lyrics comes first too, as its
-	// lyrics do: it is of that recording's words, line by line.
-	if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
-		return tr, nil
-	}
-	// NetEase Cloud Music's own translation of its lyrics comes first.
-	if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
-		return tr, nil
+	// A saved translation source for the track chooses which source asks
+	// for its translation: its own lyrics' source, the language model, or
+	// Unison. An explicit QQ Music or NetEase Cloud Music choice may use
+	// that source's translation of the recording even when the lyrics came
+	// from elsewhere; if it has none, the other sources still try.
+	pref := c.LyricsPreference(track)
+	translationSource := pref.TranslationSource
+	switch translationSource {
+	case TranslationQQ:
+		if tr, ok := c.qqMusicTranslationAny(ctx, track, l, to); ok {
+			return tr, nil
+		}
+		if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
+			return tr, nil
+		}
+	case TranslationNetEase:
+		if tr, ok := c.neteaseTranslationAny(ctx, track, l, to); ok {
+			return tr, nil
+		}
+		if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
+			return tr, nil
+		}
+	case TranslationUnison, TranslationLLM:
+		// Skip the sources' own translations and use the chosen one below.
+	default:
+		// QQ Music's own translation of its lyrics comes first too, as its
+		// lyrics do: it is of that recording's words, line by line.
+		if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
+			return tr, nil
+		}
+		// NetEase Cloud Music's own translation of its lyrics comes first.
+		if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
+			return tr, nil
+		}
 	}
 	// The user's language model, when they chose one, in place of Unison:
 	// its translations are kept apart, by its server and model.
 	set := c.a.settings.Get().Clean()
+	useLLM := set.LLM() && translationSource != TranslationUnison
 	key := translationKey(track.ID, to, lines)
-	if set.LLM() {
+	if useLLM {
 		key = translationKey(track.ID, to+"\x00"+set.LyricsLLMURL+"\x00"+set.LyricsLLMModel, lines)
 	}
 	if tr, ok := c.a.translations.get(key, len(lines)); ok {
@@ -198,7 +225,7 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	}
 	var tr lyrics.Translation
 	var err error
-	if set.LLM() {
+	if useLLM {
 		llm := lyrics.LLM{URL: set.LyricsLLMURL, Model: set.LyricsLLMModel, Key: c.a.llm.load()}
 		tr, err = llm.Translate(ctx, lines, to, l.Language)
 	} else {

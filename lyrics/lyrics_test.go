@@ -223,3 +223,25 @@ func TestGetJunkSynced(t *testing.T) {
 		}
 	}
 }
+
+// TestGetKeepsMatchedRecord keeps the record LRCLIB matched the lyrics to,
+// which candidate ranking uses to tell another version of the song apart.
+func TestGetKeepsMatchedRecord(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"trackName":"Song","artistName":"Artist","duration":200.4,
+			"syncedLyrics":"[00:01.00]Hello\n[00:04.00]Again"}`))
+	}))
+	defer srv.Close()
+	c := New("test")
+	c.BaseURL = srv.URL
+	l, err := c.Get(context.Background(), song)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l.Matched() || l.MatchedTitle != "Song" || l.MatchedArtist != "Artist" || l.MatchedDurationMs != 200400 {
+		t.Errorf("matched record = %q, %q, %d", l.MatchedTitle, l.MatchedArtist, l.MatchedDurationMs)
+	}
+	if (Lyrics{}).Matched() {
+		t.Error("lyrics without a record report Matched")
+	}
+}

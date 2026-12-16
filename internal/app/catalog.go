@@ -662,6 +662,17 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		log.Printf("mixmusic: the lyrics of %s: %v", track.ID, err)
 		return lyrics.Lyrics{}, lyricsError{"Lyrics can't be loaded right now. Check your connection, or try again in a moment.", err}
 	}
+	// A source that named another version of the song, or matched weakly,
+	// asks for a rematch across all candidates before the lyrics show.
+	if !restricted {
+		if cur := lyricssources.NewCandidate("", l, lyricssources.CandidateInfo{}).Scored(track); cur.NeedsRematch() {
+			best, err := c.RematchLyrics(ctx, track)
+			if err != nil {
+				return lyrics.Lyrics{}, err
+			}
+			l = best.Lyrics
+		}
+	}
 	if l.Language == "" {
 		l.Language = lyrics.GuessLanguage(l.Lines)
 	}
@@ -712,10 +723,28 @@ func (c *Catalog) qqMusicTranslation(ctx context.Context, track media.Track, l l
 	if l.Source != lyricssources.QQMusicSource {
 		return lyrics.Translation{}, false
 	}
+	return c.qqMusicTranslationAny(ctx, track, l, to)
+}
+
+// qqMusicTranslationAny aligns QQ Music's own translation of a recording to
+// the lyrics l, whatever source l came from: the translation is timed to
+// the same recording, so another source's lines of it can carry it.
+func (c *Catalog) qqMusicTranslationAny(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
 	if c.a.settings == nil || !c.a.settings.Get().Customize.SourceOn(media.QQMusicSetting) {
 		return lyrics.Translation{}, false
 	}
 	mid, ok := lyricssources.QQMusicMID(track)
+	if !ok {
+		pref := c.LyricsPreference(track)
+		qq, found := c.recordingFromPreference(track, pref, media.SourceQQMusic)
+		if !found {
+			qq, found = c.qqMusicRecording(ctx, track, c.lyricsSettings())
+		}
+		if !found {
+			return lyrics.Translation{}, false
+		}
+		mid, ok = lyricssources.QQMusicMID(qq)
+	}
 	if !ok {
 		return lyrics.Translation{}, false
 	}
@@ -888,13 +917,8 @@ func (c *Catalog) neteaseLyrics(ctx context.Context, track media.Track) (lyrics.
 // ne of track, as the match was taken once for the key the answer is kept
 // under.
 func (c *Catalog) neteaseLyricsOf(ctx context.Context, track, ne media.Track) (lyrics.Lyrics, bool) {
-	_, native, _ := media.ParseID(ne.ID)
-	found, err := c.a.netease.Lyrics(ctx, native)
-	if err != nil {
-		log.Printf("mixmusic: the lyrics of %s, on NetEase Cloud Music: %v", track.ID, err)
-		return lyrics.Lyrics{}, false
-	}
-	return lyricssources.ParseNetEase(found)
+	l, _, ok := c.neteaseLyricsAnswer(ctx, track, ne)
+	return l, ok
 }
 
 // sourceOn reports whether the user left a source on, as the settings say: a
@@ -919,14 +943,32 @@ const neteaseLyricsSource = lyricssources.NetEaseSource
 // wrote them for the song, line by line. None for lyrics of elsewhere,
 // another language, or a song it has no translation of.
 func (c *Catalog) neteaseTranslation(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
-	if to != "zh" || l.Source != neteaseLyricsSource || !c.sourceOn(settings.SourceNetEase) {
+	if l.Source != neteaseLyricsSource {
 		return lyrics.Translation{}, false
 	}
-	ne, ok := c.neteaseMatch(track)
+	return c.neteaseTranslationAny(ctx, track, l, to)
+}
+
+// neteaseTranslationAny aligns NetEase Cloud Music's own translation of a
+// recording to lyrics l of another source, when NetEase has the recording.
+func (c *Catalog) neteaseTranslationAny(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
+	if to != "zh" || !c.sourceOn(settings.SourceNetEase) || c.a.netease == nil {
+		return lyrics.Translation{}, false
+	}
+	ne, ok := c.recordingFromPreference(track, c.LyricsPreference(track), media.SourceNetEase)
+	if !ok {
+		ne, ok = c.neteaseMatch(track)
+	}
+	if !ok {
+		ne, ok = c.neteaseRecording(ctx, track, c.lyricsSettings())
+	}
 	if !ok {
 		return lyrics.Translation{}, false
 	}
-	_, native, _ := media.ParseID(ne.ID)
+	_, native, err := media.ParseID(ne.ID)
+	if err != nil {
+		return lyrics.Translation{}, false
+	}
 	found, err := c.a.netease.Lyrics(ctx, native)
 	if err != nil {
 		return lyrics.Translation{}, false
