@@ -73,6 +73,9 @@ type LyricsPreference struct {
 	// RecordingVersion is the recording version the user confirmed, when
 	// they named one: "studio", "live", "remix", "instrumental" and so on.
 	RecordingVersion string `json:"recordingVersion,omitempty"`
+	// RecordingID names the recording on the picked source (as "ne:123" or
+	// "qq:MID"), when the source matched one; "" when not known.
+	RecordingID string `json:"recordingId,omitempty"`
 	// UpdatedAt is when the preference was last written, in Unix seconds.
 	UpdatedAt int64 `json:"updatedAt,omitempty"`
 }
@@ -81,7 +84,7 @@ type LyricsPreference struct {
 // translation, no timing and no version confirmation.
 func (p LyricsPreference) Empty() bool {
 	return p.SourceKey == "" && p.SourceName == "" && (p.TranslationSource == "" || p.TranslationSource == TranslationAuto) &&
-		p.OffsetMs == 0 && !p.VersionConfirmed && p.RecordingVersion == ""
+		p.OffsetMs == 0 && !p.VersionConfirmed && p.RecordingVersion == "" && p.RecordingID == ""
 }
 
 // cleanPreference normalizes p for trackID.
@@ -105,6 +108,10 @@ func cleanPreference(p LyricsPreference, trackID string) LyricsPreference {
 	if len(p.RecordingVersion) > 32 {
 		p.RecordingVersion = ""
 	}
+	p.RecordingID = strings.TrimSpace(p.RecordingID)
+	if len(p.RecordingID) > 128 {
+		p.RecordingID = ""
+	}
 	return p
 }
 
@@ -120,6 +127,7 @@ type rawPreference struct {
 	OffsetMs          int    `json:"offsetMs,omitempty"`
 	VersionConfirmed  bool   `json:"versionConfirmed,omitempty"`
 	RecordingVersion  string `json:"recordingVersion,omitempty"`
+	RecordingID       string `json:"recordingId,omitempty"`
 	UpdatedAt         int64  `json:"updatedAt,omitempty"`
 }
 
@@ -142,6 +150,7 @@ func decodePreference(data []byte, trackID string) (LyricsPreference, error) {
 		OffsetMs:          raw.OffsetMs,
 		VersionConfirmed:  raw.VersionConfirmed,
 		RecordingVersion:  raw.RecordingVersion,
+		RecordingID:       raw.RecordingID,
 		UpdatedAt:         raw.UpdatedAt,
 	}
 	if raw.Version <= 0 {

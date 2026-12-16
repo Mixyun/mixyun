@@ -121,17 +121,21 @@ func RecordingVersion(title string) string {
 // listener can choose by. Lyrics itself is not written to JSON, which
 // keeps the list light for the windows.
 type Candidate struct {
-	Key             string        `json:"key"`
-	Source          string        `json:"source"`
-	Language        string        `json:"language,omitempty"`
-	Timeline        Timeline      `json:"timeline"`
-	Lines           int           `json:"lines"`
-	HasTranslation  bool          `json:"hasTranslation"`
-	HasRomanization bool          `json:"hasRomanization"`
-	Quality         float64       `json:"quality"`
-	Match           MatchVerdict  `json:"match"`
-	Version         string        `json:"version,omitempty"`
-	Lyrics          lyrics.Lyrics `json:"-"`
+	Key             string       `json:"key"`
+	Source          string       `json:"source"`
+	Language        string       `json:"language,omitempty"`
+	Timeline        Timeline     `json:"timeline"`
+	Lines           int          `json:"lines"`
+	HasTranslation  bool         `json:"hasTranslation"`
+	HasRomanization bool         `json:"hasRomanization"`
+	Quality         float64      `json:"quality"`
+	Match           MatchVerdict `json:"match"`
+	Version         string       `json:"version,omitempty"`
+	// RecordingID names the recording on the source (as "ne:123" or
+	// "qq:MID"), when the source or a match named one; "" for sources that
+	// don't. A saved preference uses it to fetch the same recording again.
+	RecordingID string        `json:"recordingId,omitempty"`
+	Lyrics      lyrics.Lyrics `json:"-"`
 }
 
 // CandidateInfo is source-specific metadata a candidate carries besides
@@ -144,6 +148,7 @@ type CandidateInfo struct {
 	MatchedArtist   string
 	MatchedDuration int
 	Version         string
+	RecordingID     string
 }
 
 // NewCandidate builds a candidate of source key from l and info. Missing
@@ -170,6 +175,7 @@ func NewCandidate(key string, l lyrics.Lyrics, info CandidateInfo) Candidate {
 		HasTranslation:  info.HasTranslation,
 		HasRomanization: info.HasRomanization,
 		Version:         info.Version,
+		RecordingID:     info.RecordingID,
 		Lyrics:          l,
 	}
 	if c.Source == "" {

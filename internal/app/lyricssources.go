@@ -47,9 +47,10 @@ var legacyLyricsLookups = map[string]lyricsLookup{
 // Lyrics for one without an album.
 var errNotAsked = lyricssources.ErrNotAsked
 
-// askLyrics delegates to internal/core/lyricssources.Ask so desktop and TUI
-// share one canonical copy of the lyrics source ordering and ranking logic.
-func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Query, set settings.Lyrics) (lyrics.Lyrics, error) {
+// lyricsBound returns the lookup of every source this catalog can ask:
+// native sources, plugin providers (unless ctx is a plugin's native-only
+// fallback) and legacy implementations of sources that moved to plugins.
+func (c *Catalog) lyricsBound(ctx context.Context) map[string]lyricssources.Lookup {
 	providers, managed, _ := c.a.lyricsPluginSnapshot()
 	nativeOnly := NativeOnlyLyrics(ctx)
 	bound := make(map[string]lyricssources.Lookup, len(lyricsLookups)+len(providers)+len(legacyLyricsLookups))
@@ -89,7 +90,13 @@ func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Que
 			return fn(c, ctx, track, q)
 		}
 	}
-	return lyricssources.Ask(ctx, track, q, set, bound)
+	return bound
+}
+
+// askLyrics delegates to internal/core/lyricssources.Ask so desktop and TUI
+// share one canonical copy of the lyrics source ordering and ranking logic.
+func (c *Catalog) askLyrics(ctx context.Context, track media.Track, q lyrics.Query, set settings.Lyrics) (lyrics.Lyrics, error) {
+	return lyricssources.Ask(ctx, track, q, set, c.lyricsBound(ctx))
 }
 
 func betterLyrics(l, best lyrics.Lyrics, words bool) bool {

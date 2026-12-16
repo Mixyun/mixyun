@@ -12,13 +12,17 @@ import (
 // maxLRC bounds the bytes of a .lrc file that is read.
 const maxLRC = lyricssources.MaxLRC
 
-// Lyrics returns the lyrics of a track. Those a file of this computer
-// holds (localLyrics) come first, then those of the .lrc beside a NAS
-// track (nasLyrics): synced, they are final; plain, they give way only to
+// Lyrics returns the lyrics of a track. The candidate the listener picked
+// for the track (pickedLyrics) comes first. Then those a file of this
+// computer holds (localLyrics), then those of the .lrc beside a NAS track
+// (nasLyrics): synced, they are final; plain, they give way only to
 // synced lyrics of the sources, and stay when the sources have none or
 // can't be reached. Other tracks' come from the sources of lyrics that
 // are on (onlineLyrics).
 func (c *Catalog) Lyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
+	if l, ok, err := c.pickedLyrics(ctx, track); ok {
+		return l, err
+	}
 	local, ok := c.localLyrics(track)
 	if !ok {
 		local, ok = c.nasLyrics(ctx, track)
