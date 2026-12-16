@@ -89,18 +89,8 @@ func Resolve(ctx context.Context, mid string) (string, error) {
 }
 
 func playableURL(p Playback) (string, error) {
-	if p.URL == "" {
-		switch {
-		case p.Paid && p.Code == 104003:
-			return "", fmt.Errorf("%w (code %d)", ErrRestricted, p.Code)
-		case p.Code != 0:
-			return "", fmt.Errorf("%w (code %d)", ErrUnavailable, p.Code)
-		default:
-			return "", ErrUnavailable
-		}
-	}
-	if p.Preview || previewName(p.URL) {
-		return "", fmt.Errorf("%w (code %d)", ErrPreview, p.Code)
+	if err := playbackError(p); err != nil {
+		return "", err
 	}
 	return p.URL, nil
 }

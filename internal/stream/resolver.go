@@ -290,6 +290,9 @@ type Resolver struct {
 	// NetEase, when set, finds the audio of NetEase Cloud Music songs, by
 	// their song ID, in quality.
 	NetEase func(ctx context.Context, songID string, quality Quality) (Stream, error)
+	// QQMusic, when set, finds the audio of QQ Music songs, by their MID, in
+	// quality, as the account the app signed in.
+	QQMusic func(ctx context.Context, mid string, quality Quality) (Stream, error)
 	// Navidrome, when set, finds the audio of the user's Navidrome songs,
 	// by their song ID.
 	Navidrome func(ctx context.Context, songID string) (Stream, error)
@@ -498,6 +501,19 @@ func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality)
 		}, nil
 	}
 	if mid, ok := strings.CutPrefix(videoID, "qq."); ok {
+		if r.QQMusic != nil {
+			s, err := r.QQMusic(ctx, mid, quality)
+			if err != nil {
+				return Stream{}, err
+			}
+			if s.MimeType == "" {
+				s.MimeType = qqAudioMime(s.URL)
+			}
+			if s.Expires.IsZero() {
+				s.Expires = time.Now().Add(expiryMargin + 5*time.Minute)
+			}
+			return s, nil
+		}
 		link, err := qqmusic.Resolve(ctx, mid)
 		if err != nil {
 			return Stream{}, err

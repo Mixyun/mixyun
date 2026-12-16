@@ -199,6 +199,23 @@ func netEaseStream(au netease.Audio) stream.Stream {
 	}
 }
 
+// QQMusicLevel returns the QQ Music audio quality level for q, before the
+// signed-in account's entitlement caps it.
+func QQMusicLevel(q stream.Quality) qqmusic.Level {
+	return qqmusic.LevelForQuality(string(q))
+}
+
+// ResolveQQMusicStream fetches the playable stream of a QQ Music song ID as
+// the client's account allows. The stream resolver fills its MIME type and
+// expiry from the address.
+func ResolveQQMusicStream(ctx context.Context, client *qqmusic.Client, mid string, level qqmusic.Level) (stream.Stream, error) {
+	p, err := client.ResolveLevel(ctx, mid, level)
+	if err != nil {
+		return stream.Stream{}, err
+	}
+	return stream.Stream{URL: p.URL, Level: string(p.Level)}, nil
+}
+
 // ResolveNavidromeStream builds a stream.Stream for a Navidrome song ID.
 func ResolveNavidromeStream(ctx context.Context, client *subsonic.Client, songID string) (stream.Stream, error) {
 	song, err := client.Song(ctx, songID)

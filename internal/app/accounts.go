@@ -45,6 +45,7 @@ type AccountsStatus struct {
 	Spotify  SpotifyAccount `json:"spotify"`
 	YouTube  YouTubeAccount `json:"youtube"`
 	NetEase  NetEaseAccount `json:"netease"`
+	QQMusic  QQMusicAccount `json:"qqmusic"`
 	Lastfm   LastfmAccount  `json:"lastfm"`
 	// ListenBrainz is the connection to ListenBrainz, or to the user's own
 	// server of its API.
@@ -100,6 +101,7 @@ func (a *App) knownAccountsStatus() AccountsStatus {
 		Spotify:  a.spotifyAccount(),
 		YouTube:  YouTubeAccount{SignedIn: a.youtube.SignedIn(), Account: youtubeMe},
 		NetEase:  NetEaseAccount{SignedIn: a.netease.SignedIn(), Profile: neteaseMe},
+		QQMusic:  a.qqMusicAccount(),
 		Lastfm:   a.lastfmAccount(),
 	}
 	status.Spotify.Profile = spotifyMe
@@ -165,7 +167,7 @@ func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 			sp.Profile = &me
 		}
 	}
-	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
+	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), QQMusic: a.qqMusicAccount(), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
 }
 
 // spotifyProfile returns the signed-in Spotify user, asking Spotify once.
