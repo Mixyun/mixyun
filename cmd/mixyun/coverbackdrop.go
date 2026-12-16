@@ -14,8 +14,6 @@ const (
 	backdropPixels = 96
 	backdropSigma  = backdropBlur
 	backdropBleed  = 3 * backdropSigma
-	// backdropBands is how many strips the backdrop wash is painted in.
-	backdropBands = 24
 )
 
 // backdropState is the cover backdrop shown, and the cover fading out
@@ -145,14 +143,7 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 // cover: the ambient background washing down into the theme's ground.
 func (s *shell) backdropGround(c *ui.Context, amb ambient) {
 	ui.Box(c.Key("backdrop-fallback")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			for i := range backdropBands {
-				t0 := float32(i) / float32(backdropBands)
-				t1 := float32(i+1) / float32(backdropBands)
-				p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H*t0, W: r.W, H: r.H*(t1-t0) + 1},
-					backdropFallback(amb, s.lk.bg, (t0+t1)/2), 0)
-			}
-		})
+		Gradient(backdropFallback(amb, s.lk.bg, 0), backdropFallback(amb, s.lk.bg, 1), 180)
 }
 
 // backdropWash paints the veil over the cover backdrop (or the fallback
@@ -161,14 +152,7 @@ func (s *shell) backdropGround(c *ui.Context, amb ambient) {
 func (s *shell) backdropWash(c *ui.Context, amb ambient) {
 	veil := float32(s.set.CoverBackdropVeil)
 	ui.Box(c.Key("backdrop-wash")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			for i := range backdropBands {
-				t0 := float32(i) / float32(backdropBands)
-				t1 := float32(i+1) / float32(backdropBands)
-				p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H*t0, W: r.W, H: r.H*(t1-t0) + 1},
-					backdropWash(amb, s.lk.bg, veil, (t0+t1)/2), 0)
-			}
-		})
+		Gradient(backdropWash(amb, s.lk.bg, veil, 0), backdropWash(amb, s.lk.bg, veil, 1), 180)
 }
 
 // fadeBackdrop fades the previous cover out over the new one. The first
