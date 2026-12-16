@@ -12,9 +12,17 @@ import (
 
 const (
 	backdropPixels = 96
-	backdropSigma  = 60
+	backdropSigma  = backdropBlur
 	backdropBleed  = 3 * backdropSigma
+	// backdropBands is how many strips the backdrop wash is painted in.
+	backdropBands = 24
 )
+
+// backdropState is the cover backdrop shown, and the cover fading out
+// under it as the track changes.
+type backdropState struct {
+	url, prevURL string
+}
 
 func (a *artworks) backdrop(c *ui.Context, images []media.Image) *ui.Bitmap {
 	return a.bitmap(c, artKey{
@@ -89,4 +97,110 @@ func blurBackdrop(src image.Image) image.Image {
 		}
 	}
 	return out
+}
+
+// coverBackdrop fills the now playing page with the softened cover, under
+// a wash of the cover's toned palette that keeps the text readable. A
+// track without a cover gets the ambient fallback ground instead, and a
+// track change cross-fades from the previous cover unless the desktop
+// asks for less motion.
+func (s *shell) coverBackdrop(c *ui.Context) {
+	cur, ok := s.st.Current()
+	if !ok || !s.onBackdrop() {
+		return
+	}
+	tok := s.lk.tokens()
+	url := artworkURL(cur.Track.Artwork, backdropPixels)
+	reduce := c.Preferences().ReduceMotion
+	if url != s.backdrop.url {
+		if backdropCrossfade(s.backdrop.url, url, reduce) {
+			s.backdrop.prevURL = s.backdrop.url
+		} else {
+			s.backdrop.prevURL = ""
+		}
+		s.backdrop.url = url
+	}
+	amb := s.ambientOf(cur.Track.Artwork)
+	b := s.art.backdrop(c, cur.Track.Artwork)
+	if b != nil {
+		backdropImage(c, b)
+		if prev := s.backdrop.prevURL; prev != "" && prev != url {
+			s.fadeBackdrop(c, prev, tok)
+		}
+	} else if prev := s.backdrop.prevURL; prev != "" && prev != url {
+		// The new cover is still loading: keep the previous one showing until
+		// it arrives, then cross-fade.
+		if pb := s.art.backdropURL(c, prev); pb != nil {
+			backdropImage(c, pb)
+		} else {
+			s.backdropGround(c, amb)
+		}
+	} else {
+		s.backdropGround(c, amb)
+	}
+	s.backdropWash(c, amb)
+}
+
+// backdropGround paints the opaque fallback ground for a track without a
+// cover: the ambient background washing down into the theme's ground.
+func (s *shell) backdropGround(c *ui.Context, amb ambient) {
+	ui.Box(c.Key("backdrop-fallback")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			for i := range backdropBands {
+				t0 := float32(i) / float32(backdropBands)
+				t1 := float32(i+1) / float32(backdropBands)
+				p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H*t0, W: r.W, H: r.H*(t1-t0) + 1},
+					backdropFallback(amb, s.lk.bg, (t0+t1)/2), 0)
+			}
+		})
+}
+
+// backdropWash paints the veil over the cover backdrop (or the fallback
+// ground), from the cover's toned background at the top to the theme's
+// ground at the foot.
+func (s *shell) backdropWash(c *ui.Context, amb ambient) {
+	veil := float32(s.set.CoverBackdropVeil)
+	ui.Box(c.Key("backdrop-wash")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			for i := range backdropBands {
+				t0 := float32(i) / float32(backdropBands)
+				t1 := float32(i+1) / float32(backdropBands)
+				p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H*t0, W: r.W, H: r.H*(t1-t0) + 1},
+					backdropWash(amb, s.lk.bg, veil, (t0+t1)/2), 0)
+			}
+		})
+}
+
+// fadeBackdrop fades the previous cover out over the new one. It starts at
+// full opacity in one build, then animates down; once settled it clears
+// itself.
+func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) {
+	pb := s.art.backdropURL(c, prevURL)
+	if pb == nil {
+		s.backdrop.prevURL = ""
+		return
+	}
+	el := backdropImage(c.Key("backdrop-prev-"+prevURL), pb)
+	started := ui.Local(el, "fade", func() bool { return false })
+	op := float32(1)
+	if *started {
+		op = el.AnimateTo("out", 0, ui.Animation{Duration: tok.MotionSlow, Ease: ui.EaseOut})
+	} else {
+		*started = true
+		c.Invalidate()
+	}
+	el.Opacity(op)
+	if *started && !el.Transitioning() && op <= 0.001 {
+		s.backdrop.prevURL = ""
+		c.Invalidate()
+	}
+}
+
+// ambientOf resolves the immersive colours for the artwork images: the
+// cover's palette when it is known, else the fallback toned from the
+// theme's accent.
+func (s *shell) ambientOf(images []media.Image) ambient {
+	key := paletteKey(artworkURL(images, 120), s.lk.dark)
+	has := s.artPaletteOK && s.artPaletteKey == key
+	return ambientFor(s.artPalette, has, s.lk.accent, s.lk.dark)
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/artwork"
 	"github.com/fzn0x/mixmusic/internal/colorfile"
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -151,6 +152,14 @@ type shell struct {
 	// once known: the colour Greenroom's and Glasshouse's grounds take
 	// too.
 	artURL, artColor string
+	// artPalette is the cover's palette once known, artPaletteOK set when
+	// it is, and artPaletteKey the artwork and mode it was made for.
+	artPalette    artwork.Palette
+	artPaletteOK  bool
+	artPaletteKey string
+	// backdrop is the cover backdrop shown and the one fading out as the
+	// track changes.
+	backdrop backdropState
 	// tint is the colour of the cover the ground takes, as it changes;
 	// impact is the track that last burst Anime's speed lines as it
 	// started to play, tone Anime's screentone, drawn once for the
@@ -696,35 +705,41 @@ func (s *shell) followArtwork() {
 	if cur, ok := s.st.Current(); ok {
 		url = artworkURL(cur.Track.Artwork, 120)
 	}
+	key := paletteKey(url, s.lk.dark)
 	switch {
 	case url == "":
 		s.artURL = ""
-		if s.artColor != "" {
+		if s.artColor != "" || s.artPaletteOK {
 			s.artColor = ""
+			s.artPalette, s.artPaletteOK, s.artPaletteKey = artwork.Palette{}, false, ""
 			s.restyle()
 		}
 		return
-	case !s.set.DynamicAccent && !s.lk.fx.wash && !s.lk.fx.cover, url == s.artURL:
+	case !s.wantsArtworkPalette(), key == s.artPaletteKey && s.artURL == url:
 		return
 	}
-	s.artURL = url
+	s.artURL, s.artPaletteKey = url, key
+	dark := s.lk.dark
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		color, err := s.svc.System.ArtworkColor(ctx, url)
+		pal, err := s.svc.System.ArtworkPalette(ctx, url, dark)
 		s.update(func() {
-			if s.artURL != url {
+			if s.artPaletteKey != key {
 				return // another track's meanwhile
 			}
+			color := ""
 			if err != nil {
-				color = ""
 				time.AfterFunc(artColorWait(err), func() {
 					s.update(func() {
-						if s.artURL == url {
-							s.artURL = "" // the next frame asks again
+						if s.artPaletteKey == key {
+							s.artURL, s.artPaletteKey = "", "" // the next frame asks again
 						}
 					})
 				})
+			} else {
+				color = artwork.Hex(pal.Accent)
+				s.artPalette, s.artPaletteOK = pal, true
 			}
 			if color != s.artColor {
 				s.artColor = color
@@ -732,6 +747,22 @@ func (s *shell) followArtwork() {
 			}
 		})
 	}()
+}
+
+// paletteKey names a palette by its artwork address and the interface's
+// mode.
+func paletteKey(url string, dark bool) string {
+	if dark {
+		return url + "|dark"
+	}
+	return url + "|light"
+}
+
+// wantsArtworkPalette reports whether the cover's palette is used now: by
+// the accent, a theme's ground, or the now playing page's backdrop.
+func (s *shell) wantsArtworkPalette() bool {
+	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
+		(s.set.CoverBackdrop && s.router.Path() == "/now-playing")
 }
 
 // question is what a dialog asks before an action: run does it, and
