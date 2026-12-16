@@ -155,6 +155,14 @@ func (pl *plugin) hasPermission(permission string) bool {
 	return pl.permissions != nil && pl.permissions[permission]
 }
 
+// requirePermission panics with a TypeError for the plugin's JavaScript when
+// its manifest did not declare permission.
+func (pl *plugin) requirePermission(permission string) {
+	if !pl.hasPermission(permission) {
+		panic(pl.vm.NewTypeError(fmt.Sprintf("this plugin did not declare the %q permission", permission)))
+	}
+}
+
 func (pl *plugin) addSourceRemover(remove func()) {
 	pl.sourcesMu.Lock()
 	pl.sourceRemovers = append(pl.sourceRemovers, remove)

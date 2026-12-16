@@ -114,12 +114,47 @@ type Plugin struct {
 	// 2, that of MixMusic's own interface, or 1, the web interface's,
 	// which MixMusic no longer runs.
 	API int `json:"api,omitempty"`
+	// APIMin and APIMax bound the plugin API versions the plugin can run
+	// on, when they differ from API. Omitted, the plugin runs on API only.
+	APIMin int `json:"apiMin,omitempty"`
+	APIMax int `json:"apiMax,omitempty"`
 
 	Builtin bool `json:"builtin"`
 }
 
 // PluginAPI is the version of the plugin API MixMusic runs.
 const PluginAPI = 2
+
+// APIRange returns the plugin API versions the plugin can run on. Without
+// apiMin and apiMax, that is the version it was written for.
+func (p Plugin) APIRange() (min, max int) {
+	min, max = p.APIMin, p.APIMax
+	if min == 0 {
+		min = p.API
+	}
+	if max == 0 {
+		max = p.API
+	}
+	return min, max
+}
+
+// APICompatible reports whether a host of plugin API version host can run
+// the plugin, or why it can't.
+func (p Plugin) APICompatible(host int) error {
+	min, max := p.APIRange()
+	switch {
+	case host < min:
+		return fmt.Errorf("it needs plugin API %d, but Mixyun has %d", min, host)
+	case host > max:
+		return fmt.Errorf("it supports plugin API up to %d, but Mixyun has %d", max, host)
+	}
+	return nil
+}
+
+// HasPermission reports whether the plugin declares permission.
+func (p Plugin) HasPermission(permission string) bool {
+	return slices.Contains(p.Permissions, permission)
+}
 
 var (
 	versionRe = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$`)
@@ -254,8 +289,21 @@ func (p Plugin) Validate() error {
 		}
 	}
 	errs = append(errs, validateFiles(p.Files, "plugin.json", p.Main))
-	if p.API < 0 || p.API > PluginAPI {
-		errs = append(errs, fmt.Errorf("api %d is unknown: Mixyun runs plugins of api %d", p.API, PluginAPI))
+	if p.API < 0 {
+		errs = append(errs, errors.New("api must be 0 or greater"))
+	}
+	if p.APIMin < 0 || p.APIMax < 0 {
+		errs = append(errs, errors.New("apiMin and apiMax must be 0 or greater"))
+	}
+	min, max := p.APIRange()
+	if p.APIMin != 0 || p.APIMax != 0 {
+		if p.API == 0 {
+			errs = append(errs, errors.New("api is required with apiMin or apiMax"))
+		} else if min > max {
+			errs = append(errs, errors.New("apiMin must not be above apiMax"))
+		} else if p.API < min || p.API > max {
+			errs = append(errs, errors.New("api must be between apiMin and apiMax"))
+		}
 	}
 	return errors.Join(errs...)
 }

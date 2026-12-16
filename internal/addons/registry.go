@@ -441,7 +441,8 @@ func (m *Manager) writeUninstalls(staged map[string]string) error {
 	return writeJSON(filepath.Join(m.Dir, ".registry-uninstalls.json"), staged)
 }
 
-// checkManifest checks a downloaded manifest is valid and of id.
+// checkManifest checks a downloaded manifest is valid and of id, and for a
+// plugin that Mixyun's plugin API can run it.
 func checkManifest(kind Kind, id string, data []byte) error {
 	var gotID string
 	var err error
@@ -453,6 +454,13 @@ func checkManifest(kind Kind, id string, data []byte) error {
 		var p Plugin
 		p, err = ParsePlugin(data)
 		gotID = p.ID
+		if err == nil {
+			if p.API < 2 {
+				err = errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
+			} else {
+				err = p.APICompatible(PluginAPI)
+			}
+		}
 	}
 	switch {
 	case err != nil:

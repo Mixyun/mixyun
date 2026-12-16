@@ -13,6 +13,9 @@
   (a fork of goja with ES modules), on a goroutine of its own: their
   modules, `console`, timers and `fetch`, and the API of
   [plugins.md](../plugins.md), built in `api.js` over Go natives. The host
+  checks each plugin's manifest API range when it loads and enforces the
+  permissions the manifest declares at every API call; installation
+  refuses a plugin whose API range excludes the app's. The host
   stops them as MixMusic quits, with what the app saves then (`pluginui.go`
   hands `Host.Close` to `App.OnFlush`), and waits for their stop functions
   and what they keep in storage, 3 seconds at most. What they add
