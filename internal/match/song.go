@@ -2,7 +2,6 @@ package match
 
 import (
 	"context"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -84,21 +83,6 @@ func titleWords(video media.Track) []string {
 		}
 	}
 	return ws
-}
-
-// joiners split a byline into the artists it joins.
-var joiners = regexp.MustCompile(`(?i)\s+(?:ft\.?|feat\.?|featuring|&|x|with)\s+|\s*,\s*`)
-
-// artistNames returns a byline's name, and the names it joins with "ft.",
-// "feat.", "&", "," or "x", normalized.
-func artistNames(s string) []string {
-	var out []string
-	for _, part := range append([]string{s}, joiners.Split(s, -1)...) {
-		if n := normalize(part); n != "" {
-			out = append(out, n)
-		}
-	}
-	return out
 }
 
 // holds reports whether part has words, and every one of them is in whole.
