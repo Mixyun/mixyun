@@ -1,0 +1,463 @@
+package recommend
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+)
+
+// RoamMode is how a roam weighs the songs the listener knows against the
+// ones they have not heard.
+type RoamMode uint8
+
+const (
+	// RoamBalanced mixes discoveries with familiar songs, two discoveries
+	// for each familiar one once the profile has something to know.
+	RoamBalanced RoamMode = iota
+	// RoamFamiliar leads with songs the listener replays, saved or played.
+	RoamFamiliar
+	// RoamExplore leads with songs, artists and genres the listener has
+	// not heard yet.
+	RoamExplore
+)
+
+func (mode RoamMode) String() string {
+	switch mode {
+	case RoamFamiliar:
+		return "familiar"
+	case RoamExplore:
+		return "explore"
+	default:
+		return "balanced"
+	}
+}
+
+// ParseRoamMode reads "familiar", "balanced" or "explore". An unknown or
+// empty value is not a mode.
+func ParseRoamMode(name string) (RoamMode, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "familiar":
+		return RoamFamiliar, true
+	case "balanced":
+		return RoamBalanced, true
+	case "explore":
+		return RoamExplore, true
+	}
+	return RoamBalanced, false
+}
+
+// RoamModeOf reads name, falling back to RoamBalanced.
+func RoamModeOf(name string) RoamMode {
+	if mode, ok := ParseRoamMode(name); ok {
+		return mode
+	}
+	return RoamBalanced
+}
+
+// The tiers a recommendation can fall into: a song the listener replays or
+// saved, one they merely played before, one they have never heard, one the
+// last roam pushed, and one they skipped quickly.
+const (
+	TierReplay    = "replay"
+	TierFamiliar  = "familiar"
+	TierDiscovery = "discovery"
+	TierRecent    = "recent"
+	TierSkipped   = "skipped"
+)
+
+// Choice is one recommendation with the score that placed it, the tier it
+// fell into, and a readable reason drawn from the signal, artist or genre
+// that moved it.
+type Choice struct {
+	Track     media.Track `json:"track"`
+	Score     float64     `json:"score"`
+	Tier      string      `json:"tier"`
+	Reason    string      `json:"reason"`
+	Replay    bool        `json:"replay,omitempty"`
+	Discovery bool        `json:"discovery,omitempty"`
+}
+
+// RankOptions is what a roam knows when it ranks its candidates.
+type RankOptions struct {
+	Mode RoamMode
+	Now  time.Time
+	// Recent holds the keys of the songs the last roam pushed, oldest
+	// first; they come last so a roam does not repeat itself.
+	Recent []string
+	// Played holds the keys of the songs the listener played before.
+	Played map[string]bool
+	// Profile is the long- and short-term taste; nil means none.
+	Profile *Profile
+	// Key names a song across uploads and versions; nil names it by ID.
+	Key func(media.Track) string
+}
+
+type rankedItem struct {
+	choice       Choice
+	key          string
+	recentAt     int
+	order        int
+	quickSkipped bool
+}
+
+func defaultKey(track media.Track) string {
+	if track.ID != "" {
+		return track.ID
+	}
+	artist := ""
+	if len(track.Artists) > 0 {
+		artist = track.Artists[0].Name
+	}
+	return strings.ToLower(strings.TrimSpace(track.Title)) + "|" + strings.ToLower(strings.TrimSpace(artist))
+}
+
+// Rank scores, deduplicates, explains and spaces the candidates of a roam.
+// Songs the profile dislikes are left out; another upload of a song the
+// last roam pushed is the same song and does not lead again. The first
+// artist of a track is kept apart from the one before it while possible.
+func Rank(candidates []media.Track, opts RankOptions) []Choice {
+	if len(candidates) == 0 {
+		return nil
+	}
+	now := opts.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	keyFn := opts.Key
+	if keyFn == nil {
+		keyFn = defaultKey
+	}
+	snap := opts.Profile.Snapshot(now)
+	pushedAt := make(map[string]int, len(opts.Recent))
+	for index, key := range opts.Recent {
+		pushedAt[key] = index + 1
+	}
+
+	items := make([]rankedItem, 0, len(candidates))
+	for order, track := range candidates {
+		key := keyFn(track)
+		tp := snap.Track(track)
+		if tp.Disliked {
+			continue
+		}
+		played := opts.Played[key] || tp.Plays > 0
+		replay := tp.ReplayFavorite()
+		discovery := tp.Discovery(played)
+		quickSkipped := tp.Skips > tp.Plays
+		artistName := ""
+		if len(track.Artists) > 0 {
+			artistName = track.Artists[0].Name
+		}
+		artistAff := snap.Artist(artistName)
+		genreAff := snap.Genre(track.Genre)
+		knownArtist := snap.HasArtist(artistName)
+		knownGenre := snap.HasGenre(track.Genre)
+
+		score := rankScore(opts.Mode, tp.Score, artistAff, genreAff, played, replay, discovery, knownArtist, knownGenre, track.Genre != "")
+		recentAt := pushedAt[key]
+		if quickSkipped {
+			score -= 5
+		}
+		tier := TierDiscovery
+		switch {
+		case recentAt > 0:
+			tier = TierRecent
+		case quickSkipped:
+			tier = TierSkipped
+		case replay:
+			tier = TierReplay
+		case played:
+			tier = TierFamiliar
+		}
+		reason := roamReason(opts.Mode, track, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		items = append(items, rankedItem{
+			choice: Choice{
+				Track: track, Score: score, Tier: tier, Reason: reason,
+				Replay: replay, Discovery: discovery,
+			},
+			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped,
+		})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	items = dedupeRanked(items)
+	ordered := orderRanked(items, opts, snap)
+	ordered = spaceRankedArtists(ordered)
+	choices := make([]Choice, len(ordered))
+	for index, item := range ordered {
+		choices[index] = item.choice
+	}
+	return choices
+}
+
+func rankScore(mode RoamMode, trackAff, artistAff, genreAff float64, played, replay, discovery, knownArtist, knownGenre, hasGenre bool) float64 {
+	tpPos, tpNeg := splitAffinity(trackAff)
+	arPos, arNeg := splitAffinity(artistAff)
+	grPos, grNeg := splitAffinity(genreAff)
+	switch mode {
+	case RoamFamiliar:
+		score := 2*tpPos + 1.2*arPos + 0.8*grPos + 1.5*tpNeg + 1.2*arNeg + 0.8*grNeg
+		if replay {
+			score += 3
+		}
+		if played {
+			score += 1.5
+		}
+		if discovery {
+			score -= 1.5
+		}
+		return score
+	case RoamExplore:
+		score := -0.8*tpPos - 0.6*arPos - 0.4*grPos + 0.8*tpNeg + 0.6*arNeg + 0.4*grNeg
+		if discovery {
+			score += 3
+		}
+		if !knownArtist {
+			score += 1.5
+		}
+		if hasGenre && !knownGenre {
+			score += 1
+		}
+		if replay {
+			score -= 2
+		}
+		if played {
+			score -= 1.5
+		}
+		return score
+	default:
+		score := tpPos + 0.8*arPos + 0.6*grPos + tpNeg + 0.8*arNeg + 0.6*grNeg
+		if discovery {
+			score += 0.5
+		}
+		if replay {
+			score += 0.5
+		}
+		return score
+	}
+}
+
+func splitAffinity(value float64) (positive, negative float64) {
+	if value > 0 {
+		return value, 0
+	}
+	return 0, value
+}
+
+func roamReason(mode RoamMode, track media.Track, tp TrackPreference, artistAff, genreAff float64, artist string, played, replay, discovery, knownArtist, knownGenre bool, recentAt int, quickSkipped bool) string {
+	switch {
+	case recentAt > 0:
+		return "pushed by the last roam"
+	case quickSkipped:
+		return "you skipped it quickly before"
+	case tp.Favorite || (tp.Liked && tp.Plays >= 2):
+		return "a favorite you replay"
+	case tp.Liked:
+		return "you liked this song"
+	case tp.Plays >= 2:
+		return "you replay this song"
+	case artistAff > 0 && artist != "":
+		return fmt.Sprintf("you like %s", artist)
+	case genreAff > 0 && track.Genre != "":
+		return fmt.Sprintf("you enjoy %s", track.Genre)
+	case discovery:
+		switch {
+		case artist != "" && !knownArtist && track.Genre != "" && !knownGenre:
+			return fmt.Sprintf("a new song and new genre by new artist %s", artist)
+		case artist != "" && !knownArtist:
+			return fmt.Sprintf("a new song by new artist %s", artist)
+		case track.Genre != "" && !knownGenre:
+			return fmt.Sprintf("a new song in new genre %s", track.Genre)
+		default:
+			return "a new song to discover"
+		}
+	case played || tp.Plays > 0:
+		return "you played it before"
+	case mode == RoamFamiliar:
+		return "a familiar pick"
+	case mode == RoamExplore:
+		return "something new to explore"
+	default:
+		return "a balanced pick"
+	}
+}
+
+func dedupeRanked(items []rankedItem) []rankedItem {
+	seen := make(map[string]int, len(items))
+	out := make([]rankedItem, 0, len(items))
+	for _, item := range items {
+		if at, ok := seen[item.key]; ok {
+			if item.choice.Score > out[at].choice.Score {
+				out[at] = item
+			}
+			continue
+		}
+		seen[item.key] = len(out)
+		out = append(out, item)
+	}
+	return out
+}
+
+func orderRanked(items []rankedItem, opts RankOptions, snap Snapshot) []rankedItem {
+	allRecent := true
+	for _, item := range items {
+		if item.recentAt == 0 {
+			allRecent = false
+			break
+		}
+	}
+	if allRecent {
+		// A library smaller than the remembered window keeps the fresh
+		// draw's order rather than freezing the previous roam's.
+		return items
+	}
+	var normal, recent, skipped []rankedItem
+	for _, item := range items {
+		switch {
+		case item.recentAt > 0:
+			recent = append(recent, item)
+		case item.quickSkipped:
+			skipped = append(skipped, item)
+		default:
+			normal = append(normal, item)
+		}
+	}
+	slices.SortStableFunc(normal, func(a, b rankedItem) int {
+		if c := cmp.Compare(b.choice.Score, a.choice.Score); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.order, b.order)
+	})
+	slices.SortStableFunc(recent, func(a, b rankedItem) int {
+		if c := cmp.Compare(a.recentAt, b.recentAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.order, b.order)
+	})
+	slices.SortStableFunc(skipped, func(a, b rankedItem) int {
+		if c := cmp.Compare(b.choice.Score, a.choice.Score); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.order, b.order)
+	})
+
+	var ordered []rankedItem
+	if opts.Mode == RoamBalanced {
+		var discoveries, familiar []rankedItem
+		for _, item := range normal {
+			if item.choice.Tier == TierDiscovery {
+				discoveries = append(discoveries, item)
+			} else {
+				familiar = append(familiar, item)
+			}
+		}
+		if snap.Empty() {
+			ordered = append(ordered, discoveries...)
+			ordered = append(ordered, familiar...)
+		} else {
+			ordered = append(ordered, balanceRanked(discoveries, familiar)...)
+		}
+	} else {
+		ordered = append(ordered, normal...)
+	}
+	ordered = append(ordered, recent...)
+	ordered = append(ordered, skipped...)
+	return ordered
+}
+
+// balanceRanked takes two discoveries, then one familiar song, and so on.
+func balanceRanked(discoveries, familiar []rankedItem) []rankedItem {
+	out := make([]rankedItem, 0, len(discoveries)+len(familiar))
+	next, known := 0, 0
+	for next < len(discoveries) || known < len(familiar) {
+		for range 2 {
+			if next < len(discoveries) {
+				out = append(out, discoveries[next])
+				next++
+			}
+		}
+		if known < len(familiar) {
+			out = append(out, familiar[known])
+			known++
+		}
+	}
+	return out
+}
+
+// spaceRankedArtists keeps the first artist of a song apart from the one
+// before it while it can, pulling forward an artist with a strict majority
+// before any other when one remains.
+func spaceRankedArtists(items []rankedItem) []rankedItem {
+	if len(items) < 2 {
+		return items
+	}
+	out := slices.Clone(items)
+	artists := make([]string, len(out))
+	remaining := make(map[string]int)
+	for index, item := range out {
+		artists[index] = firstArtistKey(item.choice.Track, item.key)
+		remaining[artists[index]]++
+	}
+	previous := ""
+	for position := range out {
+		slots := len(out) - position
+		majority := ""
+		for artist, count := range remaining {
+			if artist != previous && count*2 > slots {
+				majority = artist
+				break
+			}
+		}
+		best := -1
+		for index := position; index < len(out); index++ {
+			if artists[index] == previous {
+				continue
+			}
+			if majority != "" && artists[index] != majority {
+				continue
+			}
+			best = index
+			break
+		}
+		if best < 0 {
+			for index := position; index < len(out); index++ {
+				if artists[index] != previous {
+					best = index
+					break
+				}
+			}
+		}
+		if best < 0 {
+			best = position
+		}
+		if best != position {
+			item := out[best]
+			artist := artists[best]
+			copy(out[position+1:best+1], out[position:best])
+			copy(artists[position+1:best+1], artists[position:best])
+			out[position] = item
+			artists[position] = artist
+		}
+		remaining[artists[position]]--
+		previous = artists[position]
+	}
+	return out
+}
+
+func firstArtistKey(track media.Track, fallback string) string {
+	if len(track.Artists) > 0 {
+		artist := track.Artists[0]
+		if artist.ID != "" {
+			return "id:" + artist.ID
+		}
+		if name := normalizeName(artist.Name); name != "" {
+			return "name:" + name
+		}
+	}
+	return "track:" + fallback
+}
