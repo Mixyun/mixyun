@@ -53,7 +53,7 @@ func request(ctx context.Context, address string, params url.Values, cookie stri
 	if err != nil {
 		return nil, errors.New("Bilibili: invalid request")
 	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	if bv := params.Get("bvid"); bv != "" {
 		req.Header.Set("Referer", site+"video/"+bv+"/")
 	} else if cookie != "" || strings.HasPrefix(address, passport) {

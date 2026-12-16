@@ -60,7 +60,7 @@ func (c *Client) QRKey(ctx context.Context) (QRChallenge, error) {
 	if err != nil {
 		return QRChallenge{}, fmt.Errorf("qqmusic: building the QR request: %w", err)
 	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	resp, err := c.http().Do(req)
 	if err != nil {
 		return QRChallenge{}, fmt.Errorf("qqmusic: asking for a QR code: %w", err)
@@ -124,7 +124,7 @@ func (c *Client) QRCheck(ctx context.Context, key string) (QRStatus, Session, er
 	if err != nil {
 		return 0, Session{}, fmt.Errorf("qqmusic: building the QR check: %w", err)
 	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	req.Header.Set("Cookie", "qrsig="+key)
 	resp, err := c.http().Do(req)
 	if err != nil {
@@ -191,7 +191,7 @@ func (c *Client) followLogin(ctx context.Context, rawURL string, cookies map[str
 		if err != nil {
 			return nil, fmt.Errorf("qqmusic: building the authorization request: %w", err)
 		}
-		req.Header.Set("User-Agent", "Mixyun/0.9.1")
+		req.Header.Set("User-Agent", "Mixyun/0.9.2")
 		req.Header.Set("Cookie", cookieHeaderOf(cookies))
 		client := *c.http()
 		// Follow redirects by hand, so every hop's cookies are kept.
