@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -70,8 +71,11 @@ func (c *Client) VerifySession(ctx context.Context, s Session) (Session, error) 
 		return Session{}, fmt.Errorf("qqmusic: QQ Music refused the session (codes %d and %d)", *a.Code, *a.Req.Code)
 	}
 	// The gateway answers a session it does not accept as a guest.
-	if a.Req.Data.UIN == 0 {
+	if a.Req.Data.UIN <= 0 {
 		return Session{}, fmt.Errorf("%w: QQ Music answered as a guest", ErrSignedOut)
+	}
+	if strconv.Itoa(int(a.Req.Data.UIN)) != strings.TrimLeft(s.UIN, "0") {
+		return Session{}, fmt.Errorf("%w: QQ Music verified a different account", ErrSignedOut)
 	}
 	s.VIP = bool(a.Req.Data.VIP) || bool(a.Req.Data.SVIP)
 	return s, nil

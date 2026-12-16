@@ -47,8 +47,8 @@ func newLoginServer(t *testing.T, vip, noKey, guest bool) *loginServer {
 		case "/oauth/callback":
 			if !ls.noKey {
 				http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "KEY"})
-				http.SetCookie(w, &http.Cookie{Name: "p_skey", Value: "PS"})
 			}
+			http.SetCookie(w, &http.Cookie{Name: "p_skey", Value: "PS"})
 			_, _ = w.Write([]byte("ok"))
 		default:
 			ls.gateway(t, w, r)

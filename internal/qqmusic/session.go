@@ -72,7 +72,7 @@ func (s Session) normalize() Session {
 	}
 	s.UIN = normalizeUIN(s.UIN)
 	if s.Key == "" {
-		s.Key = cookieValue(cookies, "qm_keyst", "qqmusic_key", "p_skey")
+		s.Key = cookieValue(cookies, "qm_keyst", "qqmusic_key")
 	}
 	return s
 }

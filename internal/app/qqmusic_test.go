@@ -31,7 +31,11 @@ func TestQQMusicQRCheckKeepsSession(t *testing.T) {
 				_, _ = w.Write([]byte(`ptuiCB('66','0','','0','请扫描二维码','')`))
 				return
 			}
-			http.SetCookie(w, &http.Cookie{Name: "uin", Value: "o12345"})
+			uin := "o12345"
+			if polls == 3 {
+				uin = "o67890"
+			}
+			http.SetCookie(w, &http.Cookie{Name: "uin", Value: uin})
 			_, _ = w.Write([]byte(`ptuiCB('0','0','` + srv.URL + `/oauth/jump','0','登录成功！','昵称')`))
 		case "/oauth/jump":
 			http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "KEY"})
@@ -77,6 +81,15 @@ func TestQQMusicQRCheckKeepsSession(t *testing.T) {
 	kept, ok := keeper.kept[qqMusicSecret]
 	if !ok || !strings.Contains(string(kept), `"uin":"12345"`) {
 		t.Errorf("kept = %q, ok %v", kept, ok)
+	}
+
+	// A second login with a mismatched gateway identity must leave the
+	// verified account intact in memory and in the credential store.
+	if _, _, err := accounts.QQMusicQRCheck(ctx, ch.Key); err == nil {
+		t.Fatal("accepted a session verified for another account")
+	}
+	if a.qq.Session().UIN != "12345" || string(keeper.kept[qqMusicSecret]) != string(kept) {
+		t.Fatal("mismatched login replaced the verified session")
 	}
 
 	// The next run loads the kept session.
