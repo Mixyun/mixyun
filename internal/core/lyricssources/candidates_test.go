@@ -81,13 +81,13 @@ func TestScoreCandidateExplainsMatch(t *testing.T) {
 	if s := ScoreCandidate(track, live); s.Verdict != VerdictDifferent || s.VersionFactor != 0.25 || s.Total >= 0.5 {
 		t.Errorf("live recording: %+v", s)
 	}
-	// A different artist is the same song by another artist, uncertain.
+	// A conflicting artist identifies another recording.
 	otherArtist := NewCandidate("lrclib", lyrics.Lyrics{
 		Synced: true, Source: "LRCLIB",
 		MatchedTitle: "Song", MatchedArtist: "Someone Else", MatchedDurationMs: 200000,
 		Lines: []lyrics.Line{{TimeMs: 0, Text: "one"}, {TimeMs: 1000, Text: "two"}},
 	}, CandidateInfo{})
-	if s := ScoreCandidate(track, otherArtist); s.Verdict != VerdictUncertain {
+	if s := ScoreCandidate(track, otherArtist); s.Verdict != VerdictDifferent {
 		t.Errorf("other artist: %+v", s)
 	}
 	unknown := NewCandidate("unison", syncedLines("u"), CandidateInfo{})
@@ -122,9 +122,7 @@ func TestRankAndChooseCandidates(t *testing.T) {
 	}
 	same := NewCandidate(settings.LyricsLRCLIB, matched("Song"), CandidateInfo{})
 	unknown := NewCandidate(settings.LyricsUnison, syncedLines("unison"), CandidateInfo{})
-	uncertain := NewCandidate(settings.LyricsBetterLyrics, lyrics.Lyrics{Synced: true, Source: "Better Lyrics",
-		MatchedTitle: "Song", MatchedArtist: "Someone Else", MatchedDurationMs: 200000,
-		Lines: []lyrics.Line{{TimeMs: 0, Text: "one"}, {TimeMs: 1000, Text: "two"}}}, CandidateInfo{})
+	uncertain := NewCandidate(settings.LyricsBetterLyrics, matched("Love Song"), CandidateInfo{})
 	different := NewCandidate(settings.LyricsLRCLIB, matched("Song (Live)"), CandidateInfo{})
 	ranked := RankCandidates(track, []Candidate{different, uncertain, unknown, same}, set)
 	want := []MatchVerdict{VerdictSame, VerdictUnknown, VerdictUncertain, VerdictDifferent}

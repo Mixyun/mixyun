@@ -218,7 +218,7 @@ func ScoreCandidate(track media.Track, c Candidate) MatchScore {
 	if l.MatchedArtist != "" {
 		rec.Artists = []media.Ref{{Name: l.MatchedArtist}}
 	}
-	base := match.Score(track, rec)
+	identity, base := match.Judge(track, rec)
 	trackVersion := RecordingVersion(track.Title)
 	candVersion := RecordingVersion(l.MatchedTitle)
 	factor := 1.0
@@ -229,9 +229,9 @@ func ScoreCandidate(track media.Track, c Candidate) MatchScore {
 	}
 	total := base * factor
 	verdict := VerdictDifferent
-	if factor == 1 {
+	if factor == 1 && identity != match.VerdictDifferent {
 		switch {
-		case base >= 0.75:
+		case identity == match.VerdictSame && base >= 0.75:
 			verdict = VerdictSame
 		case base >= 0.45:
 			verdict = VerdictUncertain

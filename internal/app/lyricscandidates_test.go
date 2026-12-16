@@ -48,8 +48,9 @@ func TestLyricsCandidatesListsSources(t *testing.T) {
 		}
 	}
 	// LRCLIB named this recording, so it ranks first despite coming after
-	// Unison in the source order.
-	if cands[0].Key != settings.LyricsLRCLIB || cands[0].Match != "same" || cands[0].Quality < 0.9 {
+	// Unison in the source order. LRCLIB credits only Artist out of the
+	// track's two artists, so the artist component contributes 0.35 / 2.
+	if cands[0].Key != settings.LyricsLRCLIB || cands[0].Match != "same" || cands[0].Quality != 0.875 {
 		t.Errorf("first candidate = %+v", cands[0])
 	}
 	custom := cands[byKey["custom"]]
@@ -262,6 +263,20 @@ func TestLyricsPreferenceOverLocal(t *testing.T) {
 	}
 	if l, err := ls.c.Lyrics(context.Background(), track); err != nil || l.Source != "Unison" {
 		t.Errorf("picked online over local: %+v, %v", l, err)
+	}
+}
+
+func TestLyricsRejectPartialTitleWithoutFallback(t *testing.T) {
+	ls := newLyricsSources(t)
+	withSources(t, ls, false, settings.LyricsSource{Key: settings.LyricsLRCLIB})
+	ls.lrclib = status(http.StatusOK, `{"trackName":"Love Song","artistName":"Artist","duration":180,
+		"syncedLyrics":"[00:01.00]Wrong song\n[00:04.00]Again"}`)
+	track := aSong
+	track.Title = "Love Story"
+	track.Artists = []media.Ref{{Name: "Artist"}}
+	track.DurationMs = 180000
+	if l, err := ls.c.Lyrics(t.Context(), track); err == nil || len(l.Lines) != 0 {
+		t.Fatalf("accepted a partial title match: %+v, %v", l, err)
 	}
 }
 

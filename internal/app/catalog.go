@@ -666,9 +666,11 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	// asks for a rematch across all candidates before the lyrics show.
 	if !restricted {
 		if cur := lyricssources.NewCandidate("", l, lyricssources.CandidateInfo{}).Scored(track); cur.NeedsRematch() {
-			if best, rerr := c.RematchLyrics(ctx, track); rerr == nil && len(best.Lyrics.Lines) > 0 {
-				l = best.Lyrics
+			best, err := c.RematchLyrics(ctx, track)
+			if err != nil {
+				return lyrics.Lyrics{}, err
 			}
+			l = best.Lyrics
 		}
 	}
 	if l.Language == "" {
