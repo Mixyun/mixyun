@@ -398,11 +398,17 @@ func (c *Catalog) recordingFromPreference(track media.Track, pref LyricsPreferen
 
 // pickedLyrics returns the lyrics of the candidate the listener picked for
 // track, if one is saved and still available. ok is false when there is no
-// preference or it couldn't be read, so Lyrics falls back to the automatic
-// path.
+// preference, its source is off or gone, or it couldn't be read, so Lyrics
+// falls back to the automatic path.
 func (c *Catalog) pickedLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, bool, error) {
 	pref := c.LyricsPreference(track)
 	if pref.Empty() || (pref.SourceKey == "" && pref.SourceName == "") || NativeOnlyLyrics(ctx) {
+		return lyrics.Lyrics{}, false, nil
+	}
+	// The picked source may have been switched off, or its plugin removed,
+	// since the lyrics were kept: a kept entry must not serve what the
+	// source may not answer now.
+	if !c.pickedSourceAvailable(ctx, c.lyricsSettings(), pref) {
 		return lyrics.Lyrics{}, false, nil
 	}
 	key := fmt.Sprintf("%s pick=%s|%s|%s|%t", track.ID, pref.SourceKey, pref.SourceName, pref.RecordingID, pref.VersionConfirmed)
@@ -425,4 +431,26 @@ func (c *Catalog) pickedLyrics(ctx context.Context, track media.Track) (lyrics.L
 		c.a.lyricsMemo.put(key, l)
 	}
 	return l, true, nil
+}
+
+// pickedSourceAvailable reports whether the source a preference picked can
+// answer now: local lyrics always, NetEase Cloud Music and QQ Music while
+// their sources are on, and any other source while its lyrics switch is on
+// and a provider answers for it.
+func (c *Catalog) pickedSourceAvailable(ctx context.Context, s settings.Settings, pref LyricsPreference) bool {
+	switch pref.SourceKey {
+	case "lrc", "local", "nas":
+		return true
+	case "":
+		// A preference saved by file name only, of a local .lrc.
+		return pref.SourceName != ""
+	case settings.SourceNetEase:
+		return s.SourceOn(settings.SourceNetEase)
+	case settings.SourceQQMusic:
+		return s.SourceOn(settings.SourceQQMusic)
+	}
+	if !lyricsSourceEnabled(s.Lyrics, pref.SourceKey) {
+		return false
+	}
+	return c.lyricsBound(ctx)[pref.SourceKey] != nil
 }

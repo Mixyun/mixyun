@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -95,6 +96,108 @@ func TestLyricsCandidatesNetEaseMetadata(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("no NetEase candidate in %+v", cands)
+	}
+}
+
+func sourceOff(t *testing.T, c *Catalog, source string, off bool) {
+	t.Helper()
+	if err := c.a.settings.Update(func(s *settings.Settings) error {
+		s.SourcesOff = slicesDelete(s.SourcesOff, source)
+		if off {
+			s.SourcesOff = append(s.SourcesOff, source)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPickedLyricsRespectsSourceSwitches checks that a picked source turned
+// off falls back to the automatic lookup instead of serving the kept
+// lyrics, and answers again once it is back on; QQ Music and a plugin
+// source fall back the same way.
+func TestPickedLyricsRespectsSourceSwitches(t *testing.T) {
+	ctx := context.Background()
+
+	// NetEase Cloud Music picked, switched off, then on again.
+	ne := newNetEaseOwnLyrics(t, nil)
+	ls := neteaseLyricsCatalog(t, ne)
+	ls.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
+	track := neteaseTrack("ne:1")
+	if err := ls.c.SetLyricsPreference(track, LyricsPreference{
+		SourceKey: settings.SourceNetEase, SourceName: lyricssources.NetEaseSource, RecordingID: "ne:1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := ls.c.Lyrics(ctx, track); err != nil || l.Source != lyricssources.NetEaseSource {
+		t.Fatalf("picked NetEase lyrics = %+v, %v", l, err)
+	}
+	asked := ne.asks.Load()
+	neteaseOff(t, ls, true)
+	if l, err := ls.c.Lyrics(ctx, track); err == nil {
+		t.Fatalf("picked NetEase lyrics served with the source off: %+v", l)
+	}
+	if n := ne.asks.Load(); n != asked {
+		t.Errorf("NetEase asked %d times with the source off", n-asked)
+	}
+	neteaseOff(t, ls, false)
+	if l, err := ls.c.Lyrics(ctx, track); err != nil || l.Source != lyricssources.NetEaseSource {
+		t.Fatalf("picked NetEase lyrics once on again = %+v, %v", l, err)
+	}
+	if n := ne.asks.Load(); n != asked {
+		t.Errorf("NetEase asked again once on, though the lyrics were kept: %d asks", n-asked)
+	}
+
+	// QQ Music picked, switched off: the automatic order answers.
+	qqSrv := newQQLyricsServer(t, func(string) (int, string) {
+		return 0, "[00:01.00]From QQ Music\n[00:05.50]Second line"
+	})
+	qq := qqCatalog(t, qqSrv)
+	qq.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
+	qq.lrclib = status(http.StatusOK, lrclibSynced)
+	qqTr := qqTrack("qq:" + qqMIDOne)
+	if err := qq.c.SetLyricsPreference(qqTr, LyricsPreference{
+		SourceKey: settings.SourceQQMusic, SourceName: lyricssources.QQMusicSource, RecordingID: qqTr.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "QQ Music" {
+		t.Fatalf("picked QQ lyrics = %+v, %v", l, err)
+	}
+	qqAsked := qqSrv.asks.Load()
+	sourceOff(t, qq.c, settings.SourceQQMusic, true)
+	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "LRCLIB" {
+		t.Fatalf("picked QQ lyrics with the source off = %+v, %v", l, err)
+	}
+	if n := qqSrv.asks.Load(); n != qqAsked {
+		t.Errorf("QQ Music asked %d times with the source off", n-qqAsked)
+	}
+	sourceOff(t, qq.c, settings.SourceQQMusic, false)
+	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "QQ Music" {
+		t.Fatalf("picked QQ lyrics once on again = %+v, %v", l, err)
+	}
+
+	// A plugin source picked and removed: the automatic order answers.
+	pl := newLyricsSources(t)
+	pl.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
+	pl.unison = status(http.StatusOK, unisonSynced)
+	release := pl.c.a.RegisterLyricsProvider(LyricsProvider{
+		ID: "custom", Name: "Custom",
+		Query: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			return lyrics.Lyrics{Synced: true, Source: "Custom", Lines: []lyrics.Line{
+				{TimeMs: 1000, Text: "一行"}, {TimeMs: 4000, Text: "二行"},
+			}}, nil
+		},
+	})
+	if err := pl.c.SetLyricsPreference(aSong, LyricsPreference{SourceKey: "custom", SourceName: "Custom"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := pl.c.Lyrics(ctx, aSong); err != nil || l.Source != "Custom" {
+		t.Fatalf("picked plugin lyrics = %+v, %v", l, err)
+	}
+	release()
+	if l, err := pl.c.Lyrics(ctx, aSong); err != nil || l.Source != "Unison" {
+		t.Fatalf("picked plugin lyrics after the plugin left = %+v, %v", l, err)
 	}
 }
 
