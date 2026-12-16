@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -96,8 +97,15 @@ func qrToken(qrsig string) string {
 
 var qrAnswer = regexp.MustCompile(`ptuiCB\('(\d+)','\d+','([^']*)','\d+','([^']*)','([^']*)'\)`)
 
-// QRCheck polls key once. When the user confirmed the sign-in, it returns
-// QRSigned and the session of the cookies QQ answered with.
+// maxLoginHops bounds how many redirects the authorization exchange may
+// follow.
+const maxLoginHops = 10
+
+// QRCheck polls key once. When the user confirmed the sign-in, it completes
+// the authorization exchange at the address QQ answered with, verifies the
+// resulting QQ Music session against the gateway, and returns it with the
+// membership the gateway reported. A session without the music key, or one
+// the gateway refuses, is an error and no session.
 func (c *Client) QRCheck(ctx context.Context, key string) (QRStatus, Session, error) {
 	if strings.TrimSpace(key) == "" {
 		return 0, Session{}, errors.New("qqmusic: empty QR key")
@@ -142,15 +150,123 @@ func (c *Client) QRCheck(ctx context.Context, key string) (QRStatus, Session, er
 	if status != QRSigned {
 		return status, Session{}, nil
 	}
-	cookies := map[string]string{}
-	for _, cookie := range resp.Cookies() {
-		if cookie.Name != "" && cookie.Value != "" {
-			cookies[cookie.Name] = cookie.Value
-		}
+	cookies := cookiesOf(resp.Cookies())
+	jump := strings.TrimSpace(string(m[2]))
+	if jump == "" {
+		return 0, Session{}, errors.New("qqmusic: sign-in answered without an authorization address")
+	}
+	exchanged, err := c.followLogin(ctx, jump, cookies)
+	if err != nil {
+		return 0, Session{}, err
+	}
+	for name, value := range exchanged {
+		cookies[name] = value
 	}
 	session := Session{Cookies: cookies}.normalize()
 	if !session.SignedIn() {
-		return 0, Session{}, errors.New("qqmusic: sign-in did not return a session")
+		return 0, Session{}, errors.New("qqmusic: sign-in did not return a music key")
+	}
+	session, err = c.VerifySession(ctx, session)
+	if err != nil {
+		return 0, Session{}, err
 	}
 	return status, session, nil
+}
+
+// followLogin completes the authorization exchange: it opens the address
+// QQ's QR check answered with, follows its redirects, and returns the
+// cookies each answer sets. cookies is what the QR check already holds.
+func (c *Client) followLogin(ctx context.Context, rawURL string, cookies map[string]string) (map[string]string, error) {
+	collected := map[string]string{}
+	current := rawURL
+	for hop := 0; hop < maxLoginHops; hop++ {
+		u, err := url.Parse(current)
+		if err != nil {
+			return nil, fmt.Errorf("qqmusic: bad authorization address: %w", err)
+		}
+		if err := c.checkLoginURL(u); err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		if err != nil {
+			return nil, fmt.Errorf("qqmusic: building the authorization request: %w", err)
+		}
+		req.Header.Set("User-Agent", "Mixyun/0.9.1")
+		req.Header.Set("Cookie", cookieHeaderOf(cookies))
+		client := *c.http()
+		// Follow redirects by hand, so every hop's cookies are kept.
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("qqmusic: completing the sign-in: %w", err)
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		for name, value := range cookiesOf(resp.Cookies()) {
+			cookies[name] = value
+			collected[name] = value
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			location := resp.Header.Get("Location")
+			if location == "" {
+				return nil, errors.New("qqmusic: authorization redirected without an address")
+			}
+			next, err := u.Parse(location)
+			if err != nil {
+				return nil, fmt.Errorf("qqmusic: bad authorization redirect: %w", err)
+			}
+			current = next.String()
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("qqmusic: authorization answered HTTP %d", resp.StatusCode)
+		}
+		return collected, nil
+	}
+	return nil, errors.New("qqmusic: too many redirects during sign-in")
+}
+
+// checkLoginURL refuses an authorization address the exchange may not open:
+// one with another scheme, a user or a port, or, outside tests, one that is
+// not QQ's.
+func (c *Client) checkLoginURL(u *url.URL) error {
+	if u.User != nil {
+		return fmt.Errorf("qqmusic: refusing authorization address %q", u.Redacted())
+	}
+	if c.QRBaseURL != "" {
+		// Tests point the QR endpoints at their own server.
+		if u.Scheme != "https" && u.Scheme != "http" {
+			return fmt.Errorf("qqmusic: refusing authorization address %q", u.Redacted())
+		}
+		return nil
+	}
+	host := strings.ToLower(u.Hostname())
+	if u.Port() != "" || u.Scheme != "https" || (host != "qq.com" && !strings.HasSuffix(host, ".qq.com")) {
+		return fmt.Errorf("qqmusic: refusing authorization address %q", u.Redacted())
+	}
+	return nil
+}
+
+func cookiesOf(cookies []*http.Cookie) map[string]string {
+	out := make(map[string]string, len(cookies))
+	for _, cookie := range cookies {
+		if cookie.Name != "" && cookie.Value != "" {
+			out[cookie.Name] = cookie.Value
+		}
+	}
+	return out
+}
+
+// cookieHeaderOf writes cookies as a Cookie header, sorted by name.
+func cookieHeaderOf(cookies map[string]string) string {
+	names := make([]string, 0, len(cookies))
+	for name := range cookies {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, name+"="+cookies[name])
+	}
+	return strings.Join(parts, "; ")
 }

@@ -47,9 +47,11 @@ type Session struct {
 }
 
 // SignedIn reports whether s carries what the gateway needs to ask as an
-// account.
+// account: the account number and a music key. A session with only the
+// account number, as a sign-in still waiting for its key has, is not signed
+// in.
 func (s Session) SignedIn() bool {
-	return s.UIN != "" && (s.Key != "" || len(s.Cookies) > 0)
+	return s.UIN != "" && s.Key != ""
 }
 
 // normalize fills UIN and Key from the cookies when they are missing and

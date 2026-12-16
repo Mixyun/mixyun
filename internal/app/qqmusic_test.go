@@ -19,7 +19,8 @@ const testQQMID = "0039MnYb0qxYhV"
 func TestQQMusicQRCheckKeepsSession(t *testing.T) {
 	keeper := newKeeper()
 	polls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ptqrshow":
 			http.SetCookie(w, &http.Cookie{Name: "qrsig", Value: "sig-1"})
@@ -31,16 +32,20 @@ func TestQQMusicQRCheckKeepsSession(t *testing.T) {
 				return
 			}
 			http.SetCookie(w, &http.Cookie{Name: "uin", Value: "o12345"})
+			_, _ = w.Write([]byte(`ptuiCB('0','0','` + srv.URL + `/oauth/jump','0','登录成功！','昵称')`))
+		case "/oauth/jump":
 			http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "KEY"})
-			_, _ = w.Write([]byte(`ptuiCB('0','0','https://graph.qq.com/oauth2.0/login_jump','0','登录成功！','昵称')`))
+			_, _ = w.Write([]byte("ok"))
 		default:
-			http.NotFound(w, r)
+			// The gateway's GetLoginUserInfo: a free account.
+			_, _ = w.Write([]byte(`{"code":0,"req_0":{"code":0,"data":{"uin":12345,"vip":0}}}`))
 		}
 	}))
 	defer srv.Close()
 
 	a := newQuietApp(t, func(o *Options) { o.SecretKeeper = keeper })
 	a.qq.QRBaseURL = srv.URL
+	a.qq.BaseURL = srv.URL
 	accounts := &Accounts{a: a}
 	ctx := context.Background()
 

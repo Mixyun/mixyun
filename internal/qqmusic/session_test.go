@@ -239,7 +239,8 @@ func TestPlaybackAtRejectsUnknownLevel(t *testing.T) {
 
 func TestQRKeyAndCheck(t *testing.T) {
 	var gotToken, gotCookie string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ptqrshow":
 			if r.URL.Query().Get("appid") != qrAppID || r.URL.Query().Get("pt_3rd_aid") != qr3rdAID {
@@ -253,14 +254,20 @@ func TestQRKeyAndCheck(t *testing.T) {
 			switch gotToken {
 			case qrToken("sig-123"):
 				http.SetCookie(w, &http.Cookie{Name: "uin", Value: "o12345"})
-				http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "KEY"})
-				_, _ = w.Write([]byte(`ptuiCB('0','0','https://graph.qq.com/oauth2.0/login_jump','0','登录成功！','昵称')`))
+				_, _ = w.Write([]byte(`ptuiCB('0','0','` + srv.URL + `/jump','0','登录成功！','昵称')`))
 			default:
 				t.Errorf("ptqrtoken = %q", gotToken)
 				_, _ = w.Write([]byte(`ptuiCB('65','0','','0','二维码已失效','')`))
 			}
+		case "/jump":
+			if !strings.Contains(r.Header.Get("Cookie"), "uin=o12345") {
+				t.Errorf("jump cookie = %q", r.Header.Get("Cookie"))
+			}
+			http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "KEY"})
+			_, _ = w.Write([]byte("ok"))
 		default:
-			http.NotFound(w, r)
+			// The gateway's GetLoginUserInfo.
+			_, _ = w.Write([]byte(`{"code":0,"req_0":{"code":0,"data":{"uin":12345,"vip":0}}}`))
 		}
 	}))
 	defer srv.Close()
@@ -271,7 +278,7 @@ func TestQRKeyAndCheck(t *testing.T) {
 		t.Fatalf("QRKey = %+v, %v", ch, err)
 	}
 	st, session, err := c.QRCheck(context.Background(), ch.Key)
-	if err != nil || st != QRSigned || session.UIN != "12345" || session.Key != "KEY" || !session.SignedIn() {
+	if err != nil || st != QRSigned || session.UIN != "12345" || session.Key != "KEY" || !session.SignedIn() || session.VIP {
 		t.Fatalf("QRCheck = %v, %+v, %v", st, session, err)
 	}
 	if !strings.Contains(gotCookie, "qrsig=sig-123") {
