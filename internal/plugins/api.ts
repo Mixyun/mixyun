@@ -47,7 +47,7 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
-  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: (track: Track, options: { quality: string }) => unknown, lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null): () => void;
+  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
