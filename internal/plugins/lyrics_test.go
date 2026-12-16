@@ -35,7 +35,7 @@ func onlyLyricsSource(t *testing.T, h *testHost) {
 func TestLyricsProviderRegisterAndRelease(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("lyr", manifest("lyr"), map[string]string{"index.js": `
+	h.install("lyr", manifest("lyr", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib",
@@ -114,7 +114,7 @@ export default function activate(api) {
 func TestLyricsProviderErrorCodes(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("missing", manifest("missing"), map[string]string{"index.js": `
+	h.install("missing", manifest("missing", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib",
@@ -154,7 +154,7 @@ func contains(s, sub string) bool {
 func TestLyricsProviderEmptyAnswerFallsThrough(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("blank", manifest("blank"), map[string]string{"index.js": `
+	h.install("blank", manifest("blank", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB", query: () => ({ synced: true, source: "LRCLIB", lines: [] }),
@@ -172,7 +172,7 @@ export default function activate(api) {
 func TestLyricsProviderInstrumentalNeedsNoLines(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("inst", manifest("inst"), map[string]string{"index.js": `
+	h.install("inst", manifest("inst", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB",
@@ -195,7 +195,7 @@ export default function activate(api) {
 func TestLyricsProviderCannotRecurse(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("recurse", manifest("recurse"), map[string]string{"index.js": `
+	h.install("recurse", manifest("recurse", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB",
@@ -247,8 +247,8 @@ export default function activate(api) {
   api.ui.toast("ready");
 }`
 	}
-	h.install("a", manifest("a"), map[string]string{"index.js": plugin("A", "lrclib", "callA")})
-	h.install("b", manifest("b"), map[string]string{"index.js": plugin("B", "custom-lyrics", "callB")})
+	h.install("a", manifest("a", "network"), map[string]string{"index.js": plugin("A", "lrclib", "callA")})
+	h.install("b", manifest("b", "network"), map[string]string{"index.js": plugin("B", "custom-lyrics", "callB")})
 	h.enable("a", "b")
 	h.wait("both providers", func() bool {
 		return h.ui.said("ready") && providerCount(h) == 2
@@ -302,8 +302,8 @@ export default function activate(api) {
   api.ui.toast("ready");
 }`
 	}
-	h.install("a", manifest("a"), map[string]string{"index.js": provider("lrclib", "callA")})
-	h.install("b", manifest("b"), map[string]string{"index.js": provider("custom-lyrics", "callB")})
+	h.install("a", manifest("a", "network"), map[string]string{"index.js": provider("lrclib", "callA")})
+	h.install("b", manifest("b", "network"), map[string]string{"index.js": provider("custom-lyrics", "callB")})
 	h.enable("a", "b")
 	h.wait("both providers", func() bool { return providerCount(h) == 2 })
 
@@ -344,7 +344,7 @@ export default function activate(api) {
 func TestLyricsProviderConcurrentCancellationIsolated(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("slow", manifest("slow"), map[string]string{"index.js": `
+	h.install("slow", manifest("slow", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB",
@@ -397,7 +397,7 @@ export default function activate(api) {
 func TestLyricsProviderHangingPromiseIsCleanedUp(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("hang", manifest("hang"), map[string]string{"index.js": `
+	h.install("hang", manifest("hang", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB", query: () => new Promise(() => {}),
@@ -418,7 +418,7 @@ export default function activate(api) {
 	}
 
 	h.enable() // disable the plugin whose promise never settles
-	h.install("hang", manifest("hang"), map[string]string{"index.js": `
+	h.install("hang", manifest("hang", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB", query: () => ({
@@ -446,7 +446,7 @@ export default function activate(api) {
 func TestDisplayOnlyPluginReadsProvidedLyrics(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
-	h.install("lrclib", manifest("lrclib"), map[string]string{"index.js": `
+	h.install("lrclib", manifest("lrclib", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   api.lyrics.registerProvider({
     id: "lrclib", name: "LRCLIB",
@@ -459,7 +459,7 @@ export default function activate(api) {
   });
   api.ui.toast("ready");
 }`})
-	h.install("display", manifest("display"), map[string]string{"index.js": `
+	h.install("display", manifest("display", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   const song = { id: "yt:abcdefghijk", source: "youtube", title: "Song",
     artists: [{ name: "Artist" }], durationMs: 200400, artwork: [] };

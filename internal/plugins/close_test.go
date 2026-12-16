@@ -36,7 +36,7 @@ export default (api) => api.ui.toast("started");`})
 
 func TestCloseKeepsWhatStopFunctionsStore(t *testing.T) {
 	h := newTestHost(t)
-	h.install("keeper", manifest("keeper"), map[string]string{"index.js": `
+	h.install("keeper", manifest("keeper", "storage"), map[string]string{"index.js": `
 export default (api) => () => { api.storage.set("last", "stopped"); api.storage.setJSON("count", 3) };`})
 	h.enable("keeper")
 	h.Close()

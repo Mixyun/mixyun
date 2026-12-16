@@ -184,7 +184,7 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 					if s.button(c, "remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(busy).Clicked() {
 						s.uninstall(kind, e)
 					}
-				case kind == addons.KindPlugin && e.API != addons.PluginAPI:
+				case kind == addons.KindPlugin && !e.APICompatible(addons.PluginAPI):
 					ui.Text(c, k.sentence(locales.MarketplaceOlder())).FontSize(k.smallSize()).TextColor(k.muted)
 				default:
 					label := locales.MarketplaceInstall()

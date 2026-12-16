@@ -30,16 +30,20 @@ my-plugin/
 ```
 
 `api` is the version of the plugin API the plugin is written for: 2, that
-of MixMusic's own interface. MixMusic runs plugins of `api` 2 only: those
-written for the web interface of MixMusic 0.4 and before need their
+of MixMusic's own interface. A plugin may also declare `apiMin` and `apiMax`,
+the range of plugin API versions it runs on; without them it runs on `api`
+only. Mixyun refuses to install or start a plugin whose range does not
+include its own plugin API, saying which version it needs or supports.
+Plugins written for the web interface of MixMusic 0.4 and before need their
 author to move them to the API of this page.
 
-`permissions` tell users what the plugin does that they should know of
-before they enable it: `playback` (controls the player), `network` (talks to
-the internet), `notifications` (shows desktop notifications), `storage`
-(keeps values). They are shown, not enforced: every plugin can use the
-whole API, which is why MixMusic asks the user to trust a plugin before
-enabling it.
+`permissions` declare what the plugin may do, and Mixyun enforces them: a
+call to an API the plugin did not ask for throws. `playback` controls the
+player and its state, events and analyser; `network` reaches the internet
+through `fetch`, the catalog, lyrics providers and music sources; `storage`
+keeps values; `notifications` shows desktop notifications. Registering a
+music source needs both `network` and `playback`. The permissions are also
+shown before the user enables or installs the plugin.
 
 ## The module
 
@@ -143,24 +147,43 @@ const off = api.sources.register({
   id: "example",
   name: "Example Music",
   hosts: ["*.example.com"],
+  selectQuality: true,
   async search(query) {
     // Returns tracks with source-local ids; the bridge prefixes them.
     return [{ id: "song-1", title: "Song", artists: [], durationMs: 1000, artwork: [] }];
   },
-  async resolve(track) {
-    // track.id is the canonical id the bridge gave the track.
-    return { url: "https://audio.example.com/song.mp3", mimeType: "audio/mpeg" };
+  async resolve(track, options) {
+    // track.id is the canonical id the bridge gave the track; options.quality
+    // is "best" or "saver" when Settings asks for data saver.
+    return {
+      url: "https://audio.example.com/song.mp3",
+      mimeType: "audio/mpeg",
+      trackId: track.id,
+      title: track.title,
+      durationMs: track.durationMs,
+    };
+  },
+  async lyrics(track) {
+    // Optional: the source's own lyrics for its tracks, before the lyrics
+    // sources are asked.
+    return { synced: true, source: "Example Music", lines: [{ timeMs: 1000, text: "..." }] };
   },
 });
 ```
 
 `hosts` lists exact or `*.domain` public host names; loopback, private hosts,
 credentials in URLs, non-https addresses and ports other than the default are
-refused. Search results may also be read with
-`await api.sources.search("example", "query")`.
+refused. With `selectQuality`, `resolve` gets the quality Settings asks for in
+its second argument. `resolve` may declare `trackId`, `title` and
+`durationMs` of the recording it found: when they disagree with the requested
+track, the bridge refuses the audio as another recording rather than playing
+it. A source that supplies `lyrics` answers lyrics for its own tracks before
+the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
+callback does not re-enter plugin sources. Search results may also be read
+with `await api.sources.search("example", "query")`.
 ### Lyrics providers
 
-A plugin may provide a source of lyrics, by registering it under the key the
+A plugin with the `network` permission may provide a source of lyrics, by registering it under the key the
 user's lyrics source order uses, as `"lrclib"` does:
 
 ```js

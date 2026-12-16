@@ -50,12 +50,26 @@ func PluginSourceID(plugin, id, native string) string {
 // source: a short URL-safe token without a path separator or colon.
 func ValidPluginNative(id string) bool { return pluginNativeRe.MatchString(id) }
 
+// PluginSourceCapabilities are the optional capabilities a plugin source
+// declares beyond search and playback.
+type PluginSourceCapabilities struct {
+	// SelectQuality is set when the source resolves audio at the quality
+	// Settings asks for: best or data saver.
+	SelectQuality bool
+	// Lyrics is set when the source supplies its own lyrics for its tracks.
+	Lyrics bool
+}
+
 // RegisterPluginSource makes a plugin source known to catalog lookups and
 // the player. It refuses a malformed or built-in source, and one already
 // registered. The returned function removes it, and is idempotent.
-func RegisterPluginSource(plugin, id, name string) (func(), error) {
+func RegisterPluginSource(plugin, id, name string, caps ...PluginSourceCapabilities) (func(), error) {
 	if !pluginPartRe.MatchString(plugin) || !pluginPartRe.MatchString(id) {
 		return nil, errors.New("media: plugin source ids must be lowercase letters, digits and dashes")
+	}
+	var cap PluginSourceCapabilities
+	if len(caps) > 0 {
+		cap = caps[0]
 	}
 	source := PluginSource(plugin, id)
 	if _, builtin := sources[source]; builtin {
@@ -70,10 +84,12 @@ func RegisterPluginSource(plugin, id, name string) (func(), error) {
 		pluginSources.info = map[Source]SourceInfo{}
 	}
 	pluginSources.info[source] = SourceInfo{
-		Prefix:   pluginPrefix + ":" + plugin + "/" + id,
-		Name:     strings.TrimSpace(name),
-		Playback: PluginPlayback,
-		Search:   true,
+		Prefix:        pluginPrefix + ":" + plugin + "/" + id,
+		Name:          strings.TrimSpace(name),
+		Playback:      PluginPlayback,
+		Search:        true,
+		SelectQuality: cap.SelectQuality,
+		NativeLyrics:  cap.Lyrics,
 	}
 	pluginSources.Unlock()
 	var once sync.Once

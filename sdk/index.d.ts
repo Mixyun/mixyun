@@ -328,14 +328,35 @@ export interface MixMusicAPI {
      * prefixes them as "pl:<plugin>/<source>:<id>"), and resolve receives
      * the canonical track. hosts is the allowlist of public https host names
      * (exact or *.domain) the source may return audio, artwork and track links
-     * on. Returns the function that unregisters it.
+     * on.
+     *
+     * With selectQuality, resolve gets the quality Settings asks for in its
+     * second argument. resolve may declare trackId, title and durationMs of
+     * the audio it found; when they disagree with the requested track the
+     * bridge refuses it as another recording. With lyrics, the source
+     * answers lyrics for its own tracks before the lyrics sources.
+     * Returns the function that unregisters it.
      */
     register(source: {
       id: string;
       name: string;
       hosts: string[];
+      selectQuality?: boolean;
       search(query: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
-      resolve(track: Track): { url: string; mimeType: string } | Promise<{ url: string; mimeType: string }>;
+      resolve(track: Track, options?: { quality: "best" | "saver" }): {
+        url: string;
+        mimeType: string;
+        trackId?: string;
+        title?: string;
+        durationMs?: number;
+      } | Promise<{
+        url: string;
+        mimeType: string;
+        trackId?: string;
+        title?: string;
+        durationMs?: number;
+      }>;
+      lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
     }): () => void;
     /** Searches one of this plugin's registered sources through the bridge. */
     search(id: string, query: string): Promise<Track[]>;
