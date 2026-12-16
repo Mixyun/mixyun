@@ -167,8 +167,9 @@ func collect(community string, kind addons.Kind, builtin map[string]bool, api in
 		case err != nil:
 		case kind == addons.KindTheme && builtin[e.ID]:
 			err = errors.New("a theme MixMusic ships with has this id")
-		case kind == addons.KindPlugin && max(e.API, 1) != api:
-			err = fmt.Errorf(`plugins here are made for the plugin API %d: "api": %d`, api, api)
+		case kind == addons.KindPlugin && !e.APICompatible(api):
+			min, max := e.APIRange()
+			err = fmt.Errorf("plugins here must run on the plugin API %d: it supports %d to %d", api, min, max)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", folder, d.Name(), err))
@@ -201,7 +202,7 @@ func entry(dir string, kind addons.Kind, name string) (addons.Entry, error) {
 		if err != nil {
 			return e, err
 		}
-		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Permissions: p.Permissions, API: p.API}
+		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Permissions: p.Permissions, API: p.API, APIMin: p.APIMin, APIMax: p.APIMax}
 		files = p.Files
 	}
 	if e.ID != name {

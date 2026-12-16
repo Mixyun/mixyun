@@ -42,6 +42,11 @@ type Entry struct {
 	// plugin API it was written for.
 	Permissions []string `json:"permissions,omitempty"`
 	API         int      `json:"api,omitempty"`
+	// APIMin and APIMax bound the plugin API versions the plugin can run
+	// on, when they differ from API. An old registry has neither, and its
+	// plugins run on API only.
+	APIMin int `json:"apiMin,omitempty"`
+	APIMax int `json:"apiMax,omitempty"`
 	// Checksums are the SHA-256 digests of the add-on's files, as lowercase
 	// hex, keyed by their name in the folder. They are optional for old
 	// registries; when present they must cover every file in Files.
@@ -63,6 +68,51 @@ type Registry struct {
 	// SourceURL is the registry address it was read from, which names the
 	// source that installed add-ons keep. It is not part of the JSON format.
 	SourceURL string `json:"-"`
+}
+
+// APIRange returns the plugin API versions the entry can run on. Without
+// apiMin and apiMax, that is the API it was written for; an old entry
+// without api is API 1, which Mixyun no longer runs.
+func (e Entry) APIRange() (min, max int) {
+	api := e.API
+	if api == 0 {
+		api = 1
+	}
+	min, max = e.APIMin, e.APIMax
+	if min == 0 {
+		min = api
+	}
+	if max == 0 {
+		max = api
+	}
+	return min, max
+}
+
+// APICompatible reports whether a host of plugin API version host can run
+// the entry, as Plugin.APICompatible decides for a manifest.
+func (e Entry) APICompatible(host int) bool {
+	min, max := e.APIRange()
+	return apiRangeCompatible(host, min, max)
+}
+
+func (e Entry) validateAPI() error {
+	if e.APIMin == 0 && e.APIMax == 0 {
+		return nil
+	}
+	if e.APIMin < 0 || e.APIMax < 0 {
+		return errors.New("apiMin and apiMax must be 0 or greater")
+	}
+	if e.API == 0 {
+		return errors.New("api is required with apiMin or apiMax")
+	}
+	min, max := e.APIRange()
+	if min > max {
+		return errors.New("apiMin must not be above apiMax")
+	}
+	if e.API < min || e.API > max {
+		return errors.New("api must be between apiMin and apiMax")
+	}
+	return nil
 }
 
 // Validate checks the entries of a registry.
@@ -96,6 +146,11 @@ func (e Entry) validate(kind Kind) error {
 	}
 	if !hasManifest {
 		errs = append(errs, fmt.Errorf("files must list %s", manifestName(kind)))
+	}
+	if kind == KindPlugin {
+		if err := e.validateAPI(); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if err := e.validateChecksums(); err != nil {
 		errs = append(errs, err)

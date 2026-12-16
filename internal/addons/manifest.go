@@ -142,13 +142,20 @@ func (p Plugin) APIRange() (min, max int) {
 // the plugin, or why it can't.
 func (p Plugin) APICompatible(host int) error {
 	min, max := p.APIRange()
-	switch {
-	case host < min:
-		return fmt.Errorf("it needs plugin API %d, but Mixyun has %d", min, host)
-	case host > max:
-		return fmt.Errorf("it supports plugin API up to %d, but Mixyun has %d", max, host)
+	if apiRangeCompatible(host, min, max) {
+		return nil
 	}
-	return nil
+	if host < min {
+		return fmt.Errorf("it needs plugin API %d, but Mixyun has %d", min, host)
+	}
+	return fmt.Errorf("it supports plugin API up to %d, but Mixyun has %d", max, host)
+}
+
+// apiRangeCompatible reports whether a host of plugin API version host can
+// run a plugin that supports plugin API versions min to max. Manifests and
+// registry entries share it, so the market offers what the app would run.
+func apiRangeCompatible(host, min, max int) bool {
+	return host >= min && host <= max
 }
 
 // HasPermission reports whether the plugin declares permission.

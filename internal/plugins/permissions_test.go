@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 // TestPermissionsEnforced checks that APIs gated by a manifest permission
@@ -83,6 +85,75 @@ export default function activate(api) {
 	h.wait("the command", func() bool { return len(h.Commands()) == 1 })
 	h.Commands()[0].Run()
 	h.wait("the probe", func() bool { return h.ui.said("ok true v 200") })
+}
+
+// TestLibraryCallsNeedPlaybackPermission checks that liking and disliking
+// from a plugin without the playback permission throws before anything
+// changes: the queue, the current track and the library stay as they were.
+func TestLibraryCallsNeedPlaybackPermission(t *testing.T) {
+	h := newTestHost(t)
+	strobe := media.Track{ID: "yt:1", Source: media.SourceYouTube, Title: "Strobe",
+		Artists: []media.Ref{{Name: "deadmau5"}}, DurationMs: 1000}
+	teardrop := media.Track{ID: "yt:2", Source: media.SourceYouTube, Title: "Teardrop",
+		Artists: []media.Ref{{Name: "Massive Attack"}}, DurationMs: 1000}
+	h.p.PlayTracks([]media.Track{strobe, teardrop}, 0)
+	h.wait("Strobe playing", func() bool {
+		cur, ok := h.p.State().Current()
+		return ok && cur.Track.ID == "yt:1" && h.p.State().Playing
+	})
+	h.install("noplay", manifest("noplay"), map[string]string{"index.js": `
+const strobe = { id: "yt:1", source: "youtube", title: "Strobe", artists: [{ name: "deadmau5" }], durationMs: 1000, artwork: [] };
+export default function activate(api) {
+  api.commands.register({ id: "dislike", title: "Dislike", run: async () => {
+    try { await api.library.setDisliked(strobe, true); api.ui.toast("dislike allowed"); }
+    catch (e) { api.ui.toast("dislike refused: " + e.message); }
+  } });
+  api.commands.register({ id: "like", title: "Like", run: async () => {
+    try { await api.library.setLiked(strobe, true); api.ui.toast("like allowed"); }
+    catch (e) { api.ui.toast("like refused: " + e.message); }
+  } });
+}`})
+	h.enable("noplay")
+	h.wait("the commands", func() bool { return len(h.Commands()) == 2 })
+	run := func(id string) {
+		t.Helper()
+		for _, c := range h.Commands() {
+			if c.ID == "noplay."+id {
+				c.Run()
+				return
+			}
+		}
+		t.Fatalf("no command %s", id)
+	}
+	run("dislike")
+	h.wait("the dislike refusal", func() bool { return h.ui.said("dislike refused:") })
+	run("like")
+	h.wait("the like refusal", func() bool { return h.ui.said("like refused:") })
+	h.ui.mu.Lock()
+	report := strings.Join(h.ui.toasts, "|")
+	h.ui.mu.Unlock()
+	for _, want := range []string{
+		`dislike refused: this plugin did not declare the "playback" permission`,
+		`like refused: this plugin did not declare the "playback" permission`,
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("report %q lacks %q", report, want)
+		}
+	}
+	if strings.Contains(report, "allowed") {
+		t.Errorf("a library call ran without playback: %q", report)
+	}
+	state := h.p.State()
+	cur, ok := state.Current()
+	if !ok || state.Index != 0 || cur.Track.ID != "yt:1" || !state.Playing {
+		t.Errorf("the player moved on: index %d current %q playing %v", state.Index, cur.Track.ID, state.Playing)
+	}
+	if len(state.Queue) != 2 || state.Queue[0].Skip != "" {
+		t.Errorf("the queue changed: %+v", state.Queue)
+	}
+	if h.a.IsDisliked("yt:1") || h.a.IsLiked("yt:1") {
+		t.Errorf("the library changed: liked %v disliked %v", h.a.IsLiked("yt:1"), h.a.IsDisliked("yt:1"))
+	}
 }
 
 // TestAPICompatibilityAtLoad checks that a plugin whose declared API range

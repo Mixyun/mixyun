@@ -152,9 +152,12 @@ func (pl *plugin) natives() *sobek.Object {
 
 	// The library. The player hears of a dislike at once, as the
 	// interface's own buttons tell it: liking a disliked track takes the
-	// dislike back.
+	// dislike back. Either call changes the queue when skipping disliked
+	// songs is on, so both need the playback permission before anything
+	// happens.
 	set("isLiked", func(id string) bool { return h.a.IsLiked(id) })
 	set("setLiked", func(v sobek.Value, liked bool) sobek.Value {
+		pl.requirePermission("playback")
 		t := track(v)
 		if liked && h.a.IsDisliked(t.ID) {
 			h.p.Disliked(t.ID, false)
@@ -163,6 +166,7 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("isDisliked", func(id string) bool { return h.a.IsDisliked(id) })
 	set("setDisliked", func(v sobek.Value, disliked bool) sobek.Value {
+		pl.requirePermission("playback")
 		t := track(v)
 		h.p.Disliked(t.ID, disliked)
 		return pl.async(func(ctx context.Context) (any, error) {
