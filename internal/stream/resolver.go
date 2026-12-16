@@ -228,6 +228,10 @@ type Stream struct {
 	// packed audio of the segments of an HLS media playlist, which has no
 	// size, nor a length.
 	Live bool
+	// quality is the quality the resolution asked for, kept with the
+	// stream so its cache entry is labelled by that request even if the
+	// setting changes before the stream finishes.
+	quality Quality
 }
 
 // Route is how a stream was found.
@@ -406,6 +410,7 @@ func (r *Resolver) share(ctx context.Context, videoID string, surround bool,
 			cancel()
 			later := s.later
 			s.later = nil
+			s.quality = quality
 			res.stream, res.err = s, err
 			close(res.done)
 			// The TV app's answer of 5.1 audio that came after the stream.

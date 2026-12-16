@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -77,7 +78,11 @@ func (s Stream) Version() string {
 	if q.Get("itag") != "" && q.Get("lmt") != "" {
 		return q.Get("itag") + "/" + cmp.Or(q.Get("clen"), strconv.FormatInt(s.Size, 10)) + "/" + q.Get("lmt")
 	}
-	return s.MimeType + "/" + strconv.FormatInt(s.Size, 10)
+	version := s.MimeType + "/" + strconv.FormatInt(s.Size, 10)
+	if s.Level != "" {
+		version += "/" + strings.ToLower(s.Level)
+	}
+	return version
 }
 
 // Itag is the number of the stream's format on YouTube, as its URL tells,

@@ -210,18 +210,32 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 	// holds its stereo audio, else the cache's copy, else its stream.
 	if path, ok := a.downloads.Snapshot().VideoFile(video); ok && !info.Surround {
 		info.File = readTrackFile(FileDownload, path, false)
-	} else if path, _, ok := a.cache.Find(key); ok {
-		info.File = readTrackFile(FileCache, path, false)
 	} else {
-		known := a.resolver.Known
-		if info.Surround {
-			known = a.resolver.KnownSurround
+		keys := []string{key}
+		if !info.Surround {
+			quality := stream.QualityBest
+			if a.resolver != nil {
+				quality = a.resolver.Quality()
+			}
+			if a.offline() {
+				keys = stream.OfflineCacheKeys(video, quality)
+			} else {
+				keys = stream.CacheKeys(video, quality)
+			}
 		}
-		if s, ok := known(video); ok {
-			info.Stream = trackStream(s)
-			// A Navidrome song's address carries the credentials.
-			if _, nd := stream.NavidromeSong(video); nd || stream.IsBilibiliKey(video) || stream.IsQQMusicKey(video) {
-				info.Stream.URL = ""
+		if path, _, ok := a.cache.FindAny(keys...); ok {
+			info.File = readTrackFile(FileCache, path, false)
+		} else {
+			known := a.resolver.Known
+			if info.Surround {
+				known = a.resolver.KnownSurround
+			}
+			if s, ok := known(video); ok {
+				info.Stream = trackStream(s)
+				// A Navidrome song's address carries the credentials.
+				if _, nd := stream.NavidromeSong(video); nd || stream.IsBilibiliKey(video) || stream.IsQQMusicKey(video) {
+					info.Stream.URL = ""
+				}
 			}
 		}
 	}

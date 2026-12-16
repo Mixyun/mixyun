@@ -11,6 +11,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
 // Downloads keeps the tracks the user chose to play without the network,
@@ -179,5 +180,9 @@ func (a *App) playsOffline(t media.Track) bool {
 	if err != nil {
 		return false
 	}
-	return a.downloads.Snapshot().HasVideo(video) || a.cache != nil && a.cache.Has(video)
+	quality := stream.QualityBest
+	if a.resolver != nil {
+		quality = a.resolver.Quality()
+	}
+	return a.downloads.Snapshot().HasVideo(video) || a.cache.HasAny(stream.OfflineCacheKeys(video, quality)...)
 }
