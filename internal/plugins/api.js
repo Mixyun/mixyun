@@ -58,7 +58,7 @@
             analyser: () => native.analyser(),
         }),
         sources: Object.freeze({
-            register: ({ id, name, hosts, search, resolve }) => native.registerSource(String(id), String(name), hosts.map(String), search, resolve),
+            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
             search: (id, query) => native.sourcesSearch(String(id), String(query)),
         }),
         catalog: Object.freeze({

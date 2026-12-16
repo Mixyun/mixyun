@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 const (
@@ -27,7 +28,41 @@ const (
 	maxHosts        = 16
 	heldLifetime    = 30 * time.Minute
 	maxHeld         = 256
+	// maxDurationDrift is how far a resolved audio's reported length may
+	// differ from the track's before the bridge treats it as another
+	// recording: sources such as Kuwo sign addresses for any id.
+	maxDurationDrift = 3000
 )
+
+// Stream qualities a source may be asked to resolve.
+const (
+	QualityBest  = "best"
+	QualitySaver = "saver"
+)
+
+type qualityKey struct{}
+
+// WithQuality carries the requested stream quality on ctx.
+func WithQuality(ctx context.Context, quality string) context.Context {
+	return context.WithValue(ctx, qualityKey{}, NormalizeQuality(quality))
+}
+
+// Quality returns the requested stream quality on ctx, QualityBest when
+// none was set.
+func Quality(ctx context.Context) string {
+	if q, ok := ctx.Value(qualityKey{}).(string); ok && q != "" {
+		return q
+	}
+	return QualityBest
+}
+
+// NormalizeQuality maps any quality to QualityBest or QualitySaver.
+func NormalizeQuality(quality string) string {
+	if quality == QualitySaver {
+		return QualitySaver
+	}
+	return QualityBest
+}
 
 var (
 	// ErrDisabled is returned for a track of a source whose plugin is no
@@ -36,13 +71,21 @@ var (
 	// ErrBadAudio is returned when a source resolves an address the main
 	// program won't fetch as audio.
 	ErrBadAudio = errors.New("plugin source returned an unsafe audio address")
+	// ErrMismatch is returned when a source resolves audio that its own
+	// identity fields say is another recording than the requested track.
+	ErrMismatch = errors.New("plugin source resolved audio for a different recording")
 )
 
 // Audio is what a source resolves a track to. The address is temporary and
-// is kept only in memory by the main program, never logged or saved.
+// is kept only in memory by the main program, never logged or saved. The
+// optional identity fields let a source state which recording the audio
+// is, so the bridge can refuse a mismatched one.
 type Audio struct {
-	URL      string `json:"url"`
-	MimeType string `json:"mimeType"`
+	URL        string `json:"url"`
+	MimeType   string `json:"mimeType"`
+	TrackID    string `json:"trackId,omitempty"`
+	Title      string `json:"title,omitempty"`
+	DurationMs int64  `json:"durationMs,omitempty"`
 }
 
 // SearchFunc searches a source. Track IDs it returns are source-local ids;
@@ -50,17 +93,33 @@ type Audio struct {
 type SearchFunc func(ctx context.Context, query string) ([]media.Track, error)
 
 // ResolveFunc resolves one canonical track to its temporary audio address.
+// The requested stream quality is on ctx, as Quality(ctx).
 type ResolveFunc func(ctx context.Context, track media.Track) (Audio, error)
+
+// LyricsFunc returns the lyrics of a track of the source, or
+// lyrics.ErrNotFound when it has none.
+type LyricsFunc func(ctx context.Context, track media.Track) (lyrics.Lyrics, error)
+
+// Options are the optional capabilities a source declares.
+type Options struct {
+	// SelectQuality is set when resolve honors Quality(ctx).
+	SelectQuality bool
+	// Lyrics supplies lyrics for the source's own tracks, or nil.
+	Lyrics LyricsFunc
+}
 
 // Entry is a registered source.
 type Entry struct {
-	Source  media.Source
-	Plugin  string
-	ID      string
-	Name    string
-	Hosts   []string
-	search  SearchFunc
-	resolve ResolveFunc
+	Source        media.Source
+	Plugin        string
+	ID            string
+	Name          string
+	Hosts         []string
+	SelectQuality bool
+	Lyrics        bool
+	search        SearchFunc
+	resolve       ResolveFunc
+	lyrics        LyricsFunc
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -87,9 +146,13 @@ func New() *Registry {
 // Register adds a source of a plugin. The plugin must be allowed by its
 // manifest's permissions by the caller; this validates the source's own
 // name, host declaration and that it does not shadow a built-in source.
-func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string, search SearchFunc, resolve ResolveFunc) (func(), error) {
+func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string, search SearchFunc, resolve ResolveFunc, options ...Options) (func(), error) {
 	if search == nil || resolve == nil {
 		return nil, errors.New("a source needs search and resolve functions")
+	}
+	var opt Options
+	if len(options) > 0 {
+		opt = options[0]
 	}
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 120 {
@@ -100,13 +163,15 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		return nil, err
 	}
 	source := media.PluginSource(plugin, id)
-	entry := &Entry{Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts, search: search, resolve: resolve}
+	entry := &Entry{Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
+		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, search: search, resolve: resolve, lyrics: opt.Lyrics}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
 		return nil, fmt.Errorf("source %q is already registered", id)
 	}
-	unregisterMedia, err := media.RegisterPluginSource(plugin, id, name)
+	unregisterMedia, err := media.RegisterPluginSource(plugin, id, name,
+		media.PluginSourceCapabilities{SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil})
 	if err != nil {
 		r.mu.Unlock()
 		return nil, err
@@ -160,7 +225,8 @@ func (r *Registry) List() []Entry {
 }
 
 func publicEntry(entry *Entry) Entry {
-	return Entry{Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name, Hosts: append([]string(nil), entry.Hosts...)}
+	return Entry{Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
+		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics}
 }
 
 // Has reports whether a source is currently registered.
@@ -203,9 +269,17 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 	return out, nil
 }
 
-// Resolve asks the source of track for its audio, verifies the track and
-// the returned address, and returns it without keeping it.
+// Resolve asks the source of track for its audio at the best quality,
+// verifies the track and the returned address, and returns it without
+// keeping it.
 func (r *Registry) Resolve(ctx context.Context, track media.Track) (Audio, error) {
+	return r.ResolveQuality(ctx, track, QualityBest)
+}
+
+// ResolveQuality asks the source of track for its audio at quality, verifies
+// the track, the audio's declared identity and its address, and returns it
+// without keeping it.
+func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, quality string) (Audio, error) {
 	source, _, err := media.ParseID(track.ID)
 	if err != nil {
 		return Audio{}, media.ErrBadID
@@ -219,8 +293,11 @@ func (r *Registry) Resolve(ctx context.Context, track media.Track) (Audio, error
 	if !ok {
 		return Audio{}, ErrDisabled
 	}
-	audio, err := entry.resolve(ctx, track)
+	audio, err := entry.resolve(WithQuality(ctx, quality), track)
 	if err != nil {
+		return Audio{}, err
+	}
+	if err := validateIdentity(track, audio); err != nil {
 		return Audio{}, err
 	}
 	rawURL, err := ValidateAudioURL(audio.URL, entry.Hosts)
@@ -232,6 +309,62 @@ func (r *Registry) Resolve(ctx context.Context, track media.Track) (Audio, error
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
 	return Audio{URL: rawURL, MimeType: mimeType}, nil
+}
+
+// validateIdentity refuses audio whose declared track id, title or length
+// says it is a different recording than the requested track. A source that
+// does not declare an identity field is left to the caller's host checks.
+func validateIdentity(track media.Track, audio Audio) error {
+	if audio.TrackID != "" && audio.TrackID != track.ID {
+		return fmt.Errorf("%w: it named track %q, not %q", ErrMismatch, audio.TrackID, track.ID)
+	}
+	if audio.Title != "" && track.Title != "" && normalizeText(audio.Title) != normalizeText(track.Title) {
+		return fmt.Errorf("%w: its title is %q, the track's %q", ErrMismatch, audio.Title, track.Title)
+	}
+	if audio.DurationMs > 0 && track.DurationMs > 0 {
+		diff := audio.DurationMs - int64(track.DurationMs)
+		if diff < 0 {
+			diff = -diff
+		}
+		if diff > maxDurationDrift {
+			return fmt.Errorf("%w: its audio lasts %d ms, the track %d ms", ErrMismatch, audio.DurationMs, track.DurationMs)
+		}
+	}
+	return nil
+}
+
+func normalizeText(s string) string {
+	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
+}
+
+// Lyrics asks a source for the lyrics of one of its tracks. has is false
+// when the source supplies no lyrics; otherwise the lyrics are returned,
+// with ErrNotFound when the source has none for the track.
+func (r *Registry) Lyrics(ctx context.Context, track media.Track) (l lyrics.Lyrics, has bool, err error) {
+	source, _, err := media.ParseID(track.ID)
+	if err != nil {
+		return lyrics.Lyrics{}, false, media.ErrBadID
+	}
+	if track.Source != "" && track.Source != source {
+		return lyrics.Lyrics{}, false, media.ErrBadID
+	}
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return lyrics.Lyrics{}, false, ErrDisabled
+	}
+	if entry.lyrics == nil {
+		return lyrics.Lyrics{}, false, nil
+	}
+	l, err = entry.lyrics(ctx, track)
+	if err != nil {
+		return lyrics.Lyrics{}, true, err
+	}
+	if l.Source == "" {
+		l.Source = entry.Name
+	}
+	return l, true, nil
 }
 
 // Hold keeps a prepared, verified audio address under a fresh opaque token

@@ -19,6 +19,9 @@ const maxLRC = lyricssources.MaxLRC
 // can't be reached. Other tracks' come from the sources of lyrics that
 // are on (onlineLyrics).
 func (c *Catalog) Lyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
+	if l, ok := c.pluginSourceLyrics(ctx, track); ok {
+		return l, nil
+	}
 	local, ok := c.localLyrics(track)
 	if !ok {
 		local, ok = c.nasLyrics(ctx, track)
@@ -33,6 +36,23 @@ func (c *Catalog) Lyrics(ctx context.Context, track media.Track) (lyrics.Lyrics,
 		return l, nil
 	}
 	return local, nil
+}
+
+// pluginSourceLyrics asks the source of a plugin track for its lyrics when
+// that source supplies them. A lookup made from a plugin provider or source
+// callback asks no plugin source, so it cannot re-enter one.
+func (c *Catalog) pluginSourceLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, bool) {
+	if NativeOnlyLyrics(ctx) {
+		return lyrics.Lyrics{}, false
+	}
+	if _, _, ok := media.ParsePluginSource(track.RecordingSource()); !ok {
+		return lyrics.Lyrics{}, false
+	}
+	l, has, err := c.a.PluginSources().Lyrics(ctx, track)
+	if err != nil || !has || (len(l.Lines) == 0 && !l.Instrumental) {
+		return lyrics.Lyrics{}, false
+	}
+	return l, true
 }
 
 // localLyrics delegates to internal/core/lyricssources.LocalLyrics.

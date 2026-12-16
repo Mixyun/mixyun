@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 func registerTest(t *testing.T, r *Registry, search SearchFunc, resolve ResolveFunc) func() {
@@ -175,5 +176,95 @@ func TestDuplicateSourceRejected(t *testing.T) {
 	if _, err := r.Register("kugou", "Kugou", "kugou", "Again", []string{"*.kugou.com"}, func(context.Context, string) ([]media.Track, error) { return nil, nil },
 		func(context.Context, media.Track) (Audio, error) { return Audio{}, nil }); err == nil || !strings.Contains(err.Error(), "already") {
 		t.Fatalf("duplicate err = %v", err)
+	}
+}
+
+func TestSourceOptionsQualityAndLyrics(t *testing.T) {
+	r := New()
+	asked := ""
+	remove, err := r.Register("kugou", "Kugou", "kugou", "Kugou Music", []string{"*.kugou.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(ctx context.Context, _ media.Track) (Audio, error) {
+			asked = Quality(ctx)
+			return Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg"}, nil
+		},
+		Options{
+			SelectQuality: true,
+			Lyrics: func(_ context.Context, track media.Track) (lyrics.Lyrics, error) {
+				if track.ID != "pl:kugou/kugou:ABC" {
+					return lyrics.Lyrics{}, errors.New("unexpected track")
+				}
+				return lyrics.Lyrics{Synced: true, Lines: []lyrics.Line{{TimeMs: 1000, Text: "line"}}}, nil
+			},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	source := media.PluginSource("kugou", "kugou")
+	if entry, ok := r.Get(source); !ok || !entry.SelectQuality || !entry.Lyrics {
+		t.Fatalf("entry = %+v, ok=%v", entry, ok)
+	}
+	info := source.Info()
+	if !info.SelectQuality || !info.NativeLyrics {
+		t.Fatalf("source info = %+v", info)
+	}
+	track := media.Track{ID: "pl:kugou/kugou:ABC", Source: source, Title: "Song"}
+	if _, err := r.ResolveQuality(context.Background(), track, QualitySaver); err != nil {
+		t.Fatal(err)
+	}
+	if asked != QualitySaver {
+		t.Errorf("resolve saw quality %q, want %q", asked, QualitySaver)
+	}
+	l, has, err := r.Lyrics(context.Background(), track)
+	if err != nil || !has || !l.Synced || l.Lines[0].Text != "line" || l.Source != "Kugou Music" {
+		t.Fatalf("lyrics = %+v, has=%v, err=%v", l, has, err)
+	}
+	// A source without lyrics supplies none.
+	remove()
+	plain := New()
+	removePlain := registerTest(t, plain, nil, nil)
+	defer removePlain()
+	if _, has, err := plain.Lyrics(context.Background(), track); has || err != nil {
+		t.Errorf("plain source lyrics = has %v, err %v", has, err)
+	}
+}
+
+func TestResolveRefusesMismatchedRecording(t *testing.T) {
+	track := media.Track{ID: "pl:kugou/kugou:ABC", Source: media.PluginSource("kugou", "kugou"),
+		Title: "晴天", DurationMs: 269000}
+	cases := []struct {
+		name  string
+		audio Audio
+		ok    bool
+	}{
+		{"identity match", Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg", TrackID: track.ID, Title: " 晴天 ", DurationMs: 270000}, true},
+		{"no identity", Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg"}, true},
+		{"other track id", Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg", TrackID: "pl:kugou/kugou:XYZ"}, false},
+		{"other title", Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg", Title: "另一首"}, false},
+		{"other duration", Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg", DurationMs: 300000}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := New()
+			remove, err := r.Register("kugou", "Kugou", "kugou", "Kugou", []string{"*.kugou.com"},
+				func(context.Context, string) ([]media.Track, error) { return nil, nil },
+				func(context.Context, media.Track) (Audio, error) { return tc.audio, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer remove()
+			audio, err := r.Resolve(context.Background(), track)
+			if tc.ok {
+				if err != nil || audio.URL != "https://audio.kugou.com/a.mp3" {
+					t.Fatalf("resolve = %+v, %v", audio, err)
+				}
+				if audio.TrackID != "" || audio.Title != "" || audio.DurationMs != 0 {
+					t.Errorf("identity fields stayed on resolved audio: %+v", audio)
+				}
+			} else if !errors.Is(err, ErrMismatch) {
+				t.Errorf("resolve err = %v, want ErrMismatch", err)
+			}
+		})
 	}
 }

@@ -127,7 +127,7 @@ func (pl *plugin) natives() *sobek.Object {
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		pl.requirePermission("network")
 		t := track(v)
-		if h.ownsLyricsProvider(pl.id) {
+		if h.ownsLyricsProvider(pl.id) || pl.inSourceLyricsCallback() {
 			// A provider asking catalog.lyrics for its fallback gets only
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
@@ -223,9 +223,14 @@ func (pl *plugin) natives() *sobek.Object {
 		name := call.Argument(1).String()
 		var hosts []string
 		pl.toGo(call.Argument(2), &hosts)
-		search := function(call.Argument(3), "the source's search")
-		resolve := function(call.Argument(4), "the source's resolve")
-		remove, err := pl.registerSource(id, name, hosts, search, resolve)
+		selectQuality := call.Argument(3).ToBoolean()
+		search := function(call.Argument(4), "the source's search")
+		resolve := function(call.Argument(5), "the source's resolve")
+		var lyrics jsFunc
+		if v := call.Argument(6); v != nil && !sobek.IsUndefined(v) && !sobek.IsNull(v) {
+			lyrics = function(v, "the source's lyrics")
+		}
+		remove, err := pl.registerSource(id, name, hosts, selectQuality, search, resolve, lyrics)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}

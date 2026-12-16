@@ -200,8 +200,16 @@ func (pl *plugin) lyricsResult(v sobek.Value) (lyrics.Lyrics, error) {
 	if err != nil || s == nil || sobek.IsUndefined(s) || sobek.IsNull(s) {
 		return lyrics.Lyrics{}, fmt.Errorf("%w: the lyrics provider returned an unusable value", lyrics.ErrUnavailable)
 	}
+	return pl.lyricsFromJSON(s.String())
+}
+
+// lyricsFromJSON turns the JSON of a source's lyrics callback into lyrics.
+func (pl *plugin) lyricsFromJSON(text string) (lyrics.Lyrics, error) {
+	if text == "" || text == "null" {
+		return lyrics.Lyrics{}, lyrics.ErrNotFound
+	}
 	var l lyrics.Lyrics
-	if err := json.Unmarshal([]byte(s.String()), &l); err != nil {
+	if err := json.Unmarshal([]byte(text), &l); err != nil {
 		return lyrics.Lyrics{}, fmt.Errorf("%w: the lyrics provider returned invalid lyrics: %v", lyrics.ErrUnavailable, err)
 	}
 	// Empty lyrics of a track that isn't instrumental aren't lyrics: let

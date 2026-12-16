@@ -47,7 +47,7 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
-  registerSource(id: string, name: string, hosts: string[], search: (query: string) => unknown, resolve: (track: Track) => unknown): () => void;
+  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: (track: Track, options: { quality: string }) => unknown, lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
@@ -112,8 +112,8 @@ interface Natives {
       analyser: () => native.analyser(),
     }),
     sources: Object.freeze({
-      register: ({ id, name, hosts, search, resolve }: Parameters<API["sources"]["register"]>[0]) =>
-        native.registerSource(String(id), String(name), hosts.map(String), search, resolve),
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }: Parameters<API["sources"]["register"]>[0]) =>
+        native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
       search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({

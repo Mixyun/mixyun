@@ -8,6 +8,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // PluginSources returns the app's registry of music sources that plugins
@@ -38,7 +39,11 @@ func (p *Player) preparePluginStream(ctx context.Context, track media.Track) (Pl
 	if p.a.offline() {
 		return PlaybackSource{}, player.ErrOffline
 	}
-	audio, err := p.a.PluginSources().Resolve(ctx, track)
+	quality := pluginsources.QualityBest
+	if p.a.settings != nil && p.a.streamQuality(p.a.settings.Get()) == settings.QualitySaver {
+		quality = pluginsources.QualitySaver
+	}
+	audio, err := p.a.PluginSources().ResolveQuality(ctx, track, quality)
 	if err != nil {
 		return PlaybackSource{}, err
 	}
