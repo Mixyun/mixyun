@@ -27,7 +27,7 @@ func (c *Client) Suggest(ctx context.Context, query string, limit int) ([]Song, 
 	if err != nil {
 		return nil, fmt.Errorf("qqmusic: building the suggest request: %w", err)
 	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http().Do(req)
 	if err != nil {

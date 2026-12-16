@@ -25,7 +25,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/tui"
 )
 
-var version = "0.9.1"
+var version = "0.9.2"
 
 func main() {
 	args := os.Args[1:]

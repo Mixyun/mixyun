@@ -77,7 +77,7 @@ func (c *Client) postAs(ctx context.Context, s Session, body any) ([]byte, error
 		return nil, fmt.Errorf("qqmusic: building the request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	req.Header.Set("Accept", "application/json")
 	if cookie := s.cookieHeader(); cookie != "" {
 		req.Header.Set("Cookie", cookie)
