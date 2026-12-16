@@ -154,9 +154,13 @@ type shell struct {
 	artURL, artColor string
 	// artPalette is the cover's palette once known, artPaletteOK set when
 	// it is, and artPaletteKey the artwork and mode it was made for.
+	// artPaletteAsk is the artwork and mode being asked for now, which
+	// differs from artPaletteKey while a new cover's palette loads: the old
+	// palette is not the new cover's until artPaletteKey moves to it.
 	artPalette    artwork.Palette
 	artPaletteOK  bool
 	artPaletteKey string
+	artPaletteAsk string
 	// backdrop is the cover backdrop shown and the one fading out as the
 	// track changes.
 	backdrop backdropState
@@ -709,37 +713,40 @@ func (s *shell) followArtwork() {
 	switch {
 	case url == "":
 		s.artURL = ""
+		s.artPaletteAsk = ""
 		if s.artColor != "" || s.artPaletteOK {
 			s.artColor = ""
 			s.artPalette, s.artPaletteOK, s.artPaletteKey = artwork.Palette{}, false, ""
 			s.restyle()
 		}
 		return
-	case !s.wantsArtworkPalette(), key == s.artPaletteKey && s.artURL == url:
+	case !s.wantsArtworkPalette(), key == s.artPaletteAsk && s.artURL == url:
 		return
 	}
-	s.artURL, s.artPaletteKey = url, key
+	s.artURL, s.artPaletteAsk = url, key
 	dark := s.lk.dark
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		pal, err := s.svc.System.ArtworkPalette(ctx, url, dark)
 		s.update(func() {
-			if s.artPaletteKey != key {
+			if s.artPaletteAsk != key {
 				return // another track's meanwhile
 			}
 			color := ""
 			if err != nil {
 				time.AfterFunc(artColorWait(err), func() {
 					s.update(func() {
-						if s.artPaletteKey == key {
-							s.artURL, s.artPaletteKey = "", "" // the next frame asks again
+						if s.artPaletteAsk == key {
+							s.artURL, s.artPaletteAsk = "", "" // the next frame asks again
 						}
 					})
 				})
 			} else {
 				color = artwork.Hex(pal.Accent)
-				s.artPalette, s.artPaletteOK = pal, true
+				// The palette becomes the new cover's only now: until here
+				// the previous cover's palette stays under its own key.
+				s.artPalette, s.artPaletteOK, s.artPaletteKey = pal, true, key
 			}
 			if color != s.artColor {
 				s.artColor = color

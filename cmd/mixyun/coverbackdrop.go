@@ -171,10 +171,16 @@ func (s *shell) backdropWash(c *ui.Context, amb ambient) {
 		})
 }
 
-// fadeBackdrop fades the previous cover out over the new one. It starts at
-// full opacity in one build, then animates down; once settled it clears
-// itself.
+// fadeBackdrop fades the previous cover out over the new one. The first
+// frame opens the fade at full opacity and the next frame heads it for
+// zero: AnimateTo starts a new channel at its first target, so heading for
+// zero at once would jump there instead of fading. Once settled it clears
+// itself, and while the desktop asks for less motion it clears at once.
 func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) {
+	if c.Preferences().ReduceMotion {
+		s.backdrop.prevURL = ""
+		return
+	}
 	pb := s.art.backdropURL(c, prevURL)
 	if pb == nil {
 		s.backdrop.prevURL = ""
@@ -182,15 +188,17 @@ func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) {
 	}
 	el := backdropImage(c.Key("backdrop-prev-"+prevURL), pb)
 	started := ui.Local(el, "fade", func() bool { return false })
+	anim := ui.Animation{Duration: tok.MotionSlow, Ease: ui.EaseOut}
 	op := float32(1)
 	if *started {
-		op = el.AnimateTo("out", 0, ui.Animation{Duration: tok.MotionSlow, Ease: ui.EaseOut})
+		op = el.AnimateTo("out", 0, anim)
 	} else {
 		*started = true
+		op = el.AnimateTo("out", 1, anim)
 		c.Invalidate()
 	}
 	el.Opacity(op)
-	if *started && !el.Transitioning() && op <= 0.001 {
+	if *started && op <= 0.001 {
 		s.backdrop.prevURL = ""
 		c.Invalidate()
 	}
