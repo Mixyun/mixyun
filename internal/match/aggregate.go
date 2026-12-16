@@ -33,7 +33,8 @@ type PlatformTrack struct {
 // AggregatedTrack is one logical song found by one or more services.
 type AggregatedTrack struct {
 	// Key is a deterministic identity of the logical song: canonical title,
-	// artists and version kind.
+	// artists, version kind, and the recording's ISRC or length bucket where
+	// the title alone could name two recordings.
 	Key        string          `json:"key"`
 	Title      string          `json:"title"`
 	Artists    []media.Ref     `json:"artists"`
@@ -197,7 +198,17 @@ func aggregateKey(rep media.Track, v Version) string {
 	if v.Identity != "" {
 		version += ":" + v.Identity
 	}
-	return title + "|" + strings.Join(artists, ",") + "|" + version
+	key := title + "|" + strings.Join(artists, ",") + "|" + version
+	// Recordings the title cannot tell apart get what does: an ISRC when
+	// the representative has one, else its length in ten-second steps, which
+	// keeps two takes of one title far apart in length on separate keys.
+	if isrc := normalizeISRC(rep.ISRC); isrc != "" {
+		return key + "|isrc:" + isrc
+	}
+	if rep.DurationMs > 0 {
+		return key + "|dur:" + strconv.Itoa((rep.DurationMs+5000)/10000)
+	}
+	return key
 }
 
 func identitiesNames(featured []string) []string {
