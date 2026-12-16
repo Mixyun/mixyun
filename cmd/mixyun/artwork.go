@@ -136,6 +136,15 @@ func bucket(px int) int {
 	return 1024
 }
 
+// backdropURL returns the softened backdrop of the artwork at rawURL,
+// reusing the cache the page already loaded.
+func (a *artworks) backdropURL(c *ui.Context, rawURL string) *ui.Bitmap {
+	if rawURL == "" {
+		return nil
+	}
+	return a.bitmap(c, artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
+}
+
 func (a *artworks) fetch(k artKey, e *artEntry) {
 	img, err := a.load(k)
 	if err != nil {

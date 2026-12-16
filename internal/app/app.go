@@ -249,6 +249,7 @@ type App struct {
 	artStore     *artwork.Store
 	clips        *clips.Store // the clips of moving covers (movingcovers.go)
 	colors       *memo[string]
+	palettes     *memo[artwork.Palette]
 	// colorFile follows the colour file the settings name.
 	colorFile colorFile
 	// episodeDetails keeps the details of the episodes the player showed.
@@ -502,6 +503,7 @@ func New(opts Options) (*App, error) {
 	a.artwork = artwork.New()
 	a.artwork.Store = a.artStore
 	a.colors = newMemo[string](500)
+	a.palettes = newMemo[artwork.Palette](500)
 	a.addons = addons.NewManager(filepath.Join(opts.DataDir, "addons"), opts.Builtin)
 	if opts.AddonsHTTP != nil {
 		a.addons.HTTP = opts.AddonsHTTP
