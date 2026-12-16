@@ -1,6 +1,7 @@
 package addons
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -72,6 +73,75 @@ func TestParsePlugin(t *testing.T) {
 		if _, err := ParsePlugin([]byte(bad)); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+func TestPluginAPIRange(t *testing.T) {
+	parse := func(api int, extra string) Plugin {
+		t.Helper()
+		raw := fmt.Sprintf(`{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js", "api": %d%s}`, api, extra)
+		p, err := ParsePlugin([]byte(raw))
+		if err != nil {
+			t.Fatalf("ParsePlugin(%d, %s): %v", api, extra, err)
+		}
+		return p
+	}
+	plain := parse(2, "")
+	if min, max := plain.APIRange(); min != 2 || max != 2 {
+		t.Errorf("plain range = %d..%d", min, max)
+	}
+	if err := plain.APICompatible(2); err != nil {
+		t.Errorf("plain compatible with 2: %v", err)
+	}
+	if err := plain.APICompatible(3); err == nil || !strings.Contains(err.Error(), "up to 2") {
+		t.Errorf("plain compatible with 3: %v", err)
+	}
+	if !parse(2, `, "permissions": ["network"]`).HasPermission("network") || plain.HasPermission("network") {
+		t.Error("HasPermission is wrong")
+	}
+	ranged := parse(2, `, "apiMin": 1, "apiMax": 3`)
+	if err := ranged.APICompatible(1); err != nil {
+		t.Errorf("ranged compatible with 1: %v", err)
+	}
+	if err := ranged.APICompatible(4); err == nil {
+		t.Error("ranged accepted api 4")
+	}
+	future := parse(3, `, "apiMin": 3, "apiMax": 4`)
+	if err := future.APICompatible(2); err == nil || !strings.Contains(err.Error(), "needs plugin API 3") {
+		t.Errorf("future compatible with 2: %v", err)
+	}
+	for name, extra := range map[string]string{
+		"min above max": `, "apiMin": 3, "apiMax": 2`,
+		"api outside":   `, "apiMin": 1, "apiMax": 1`,
+		"negative min":  `, "apiMin": -1`,
+		"range no api":  `, "apiMin": 2, "apiMax": 3`,
+	} {
+		if name == "range no api" {
+			raw := `{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js"` + extra + `}`
+			if _, err := ParsePlugin([]byte(raw)); err == nil {
+				t.Errorf("%s: accepted", name)
+			}
+			continue
+		}
+		raw := `{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2` + extra + `}`
+		if _, err := ParsePlugin([]byte(raw)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestCheckManifestAPICompatibility(t *testing.T) {
+	manifest := func(api string) []byte {
+		return []byte(`{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js"` + api + `}`)
+	}
+	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 2`)); err != nil {
+		t.Fatalf("current api refused: %v", err)
+	}
+	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 3, "apiMin": 3, "apiMax": 4`)); err == nil || !strings.Contains(err.Error(), "needs plugin API 3") {
+		t.Errorf("future api = %v", err)
+	}
+	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 1`)); err == nil || !strings.Contains(err.Error(), "web interface") {
+		t.Errorf("old api = %v", err)
 	}
 }
 
