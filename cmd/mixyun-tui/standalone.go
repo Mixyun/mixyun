@@ -1130,11 +1130,19 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 		URL:   "stream://mixyun" + stream.Path(key),
 		Track: matched,
 	}
-	if s.b.cache.Has(key) {
+	quality := s.b.resolver.Quality()
+	keys := stream.CacheKeys(key, quality)
+	if s.b.onlineMon != nil && s.b.onlineMon.Offline() {
+		keys = stream.OfflineCacheKeys(key, quality)
+	}
+	if s.b.cache.HasAny(keys...) {
 		return src, nil
 	}
 	st, err := s.b.resolver.Resolve(ctx, key)
 	if err != nil {
+		if s.b.cache.HasAny(stream.OfflineCacheKeys(key, quality)...) {
+			return src, nil
+		}
 		return player.Source{}, err
 	}
 	if st.Live {

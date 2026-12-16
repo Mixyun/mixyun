@@ -181,9 +181,11 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
-	// qq asks QQ Music for its own lyrics of its recordings.
-	qq     *qqmusic.Client
-	qqOnce sync.Once
+	// qq asks QQ Music for its own lyrics of its recordings and plays its
+	// songs as the signed-in account.
+	qq             *qqmusic.Client
+	qqOnce         sync.Once
+	qqSessionStore jsonSecret[qqmusic.Session]
 	// qqLyricsMemo keeps QQ Music's answers by MID: the lyrics of a song,
 	// with their translation, come in one answer, which its translation
 	// reads too.
@@ -423,6 +425,7 @@ func New(opts Options) (*App, error) {
 	a.qq = qqmusic.New()
 	a.bili.init(opts.DataDir, opts.SecretKeeper)
 	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
+	a.qqSessionStore = jsonSecret[qqmusic.Session]{a.secretStore(opts.DataDir, qqMusicSecret, "qqmusic-session.json", "qqmusic-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{a.secretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
 	a.jellyfin = jellyfin.New()
@@ -472,6 +475,7 @@ func New(opts Options) (*App, error) {
 	a.cache = stream.NewCache(filepath.Join(opts.CacheDir, "audio"), 0)
 	a.proxy = stream.NewProxy(a.resolver)
 	a.openNetEase()
+	a.openQQMusic()
 	a.openNavidrome()
 	a.openJellyfin()
 	// The player asks whether the network answers, which audio coming

@@ -101,7 +101,7 @@ func TestNetEaseSaverOnMetered(t *testing.T) {
 			t.Errorf("quality %s on mobile data: NetEase gives %q, want %q", c.quality, got, c.want)
 		}
 		a.setMetered(false)
-		if got := a.neteaseLevelNow(a.resolver.Quality()); got != "lossless" && c.quality == settings.QualityBest {
+		if got := a.neteaseLevelNow(a.resolver.Quality()); got != "hires" && c.quality == settings.QualityBest {
 			t.Errorf("off mobile data: NetEase gives %q", got)
 		}
 	}

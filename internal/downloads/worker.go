@@ -202,8 +202,14 @@ func (m *Manager) fromCache(j *job, dir, video string) bool {
 	if m.opts.Cache == nil {
 		return false
 	}
-	path, _, ok := m.opts.Cache.Find(video)
-	if !ok {
+	var cacheKey, path string
+	for _, key := range stream.CacheKeys(video, stream.Quality(j.quality)) {
+		if p, _, ok := m.opts.Cache.Find(key); ok {
+			cacheKey, path = key, p
+			break
+		}
+	}
+	if cacheKey == "" {
 		return false
 	}
 	a, err := inspect(path, -1)
@@ -212,7 +218,7 @@ func (m *Manager) fromCache(j *job, dir, video string) bool {
 	}
 	name := "audio/" + video + extension(a.format)
 	final := filepath.Join(dir, filepath.FromSlash(name))
-	if ok, err := m.opts.Cache.Take(video, final); !ok || err != nil {
+	if ok, err := m.opts.Cache.Take(cacheKey, final); !ok || err != nil {
 		return false
 	}
 	if a, err = inspect(final, a.bytes); err != nil {

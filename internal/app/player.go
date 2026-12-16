@@ -150,9 +150,14 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	src := PlaybackSource{Mode: PlaybackStream, URL: streamURL(videoID), Track: yt}
 	surroundURL := schemeURL(streamScheme) + strings.TrimPrefix(stream.SurroundPath(videoID), "/")
 	offline := p.a.offline()
+	cacheQuality := p.a.resolver.Quality()
+	cacheKeys := stream.CacheKeys(videoID, cacheQuality)
+	if offline {
+		cacheKeys = stream.OfflineCacheKeys(videoID, cacheQuality)
+	}
 	// The stereo audio of its recording may be downloaded for another
 	// track.
-	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.Has(videoID)
+	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.HasAny(cacheKeys...)
 	if cachedSurround := p.a.cache.Has(stream.SurroundKey(videoID)); cachedSurround || stereo {
 		surround := p.a.settings.Get().Surround
 		if cachedSurround {
@@ -200,6 +205,10 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	}
 	s, err := p.a.resolveStream(ctx, videoID)
 	if err != nil {
+		if p.a.cache.HasAny(stream.OfflineCacheKeys(videoID, cacheQuality)...) {
+			src.Cached = true
+			return src, nil
+		}
 		return PlaybackSource{}, err
 	}
 	p.a.downloads.SetLive(videoID, s.Live)
