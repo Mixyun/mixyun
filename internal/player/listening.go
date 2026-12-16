@@ -11,6 +11,7 @@ import (
 type listening struct {
 	sequence uint64
 	play     *recommend.Play
+	track    media.Track
 	last     time.Time
 	position time.Duration
 	duration time.Duration
@@ -62,6 +63,7 @@ func (p *Player) observeListening() {
 		if p.more != nil && p.indexOf(p.moreOf) >= 0 {
 			origin = recommend.Roam
 		}
+		history.track = entry.Track
 		history.play = recommend.Start(history.sequence, entry.Track.ID, origin, true)
 	}
 	now := history.clock()
@@ -87,6 +89,11 @@ func (p *Player) finishListening(reason recommend.EndReason) {
 	if !ok || reason == recommend.RemoteSkip || reason == recommend.PlaybackError || reason == recommend.Interrupted {
 		return
 	}
+	if event.TrackID == "" {
+		event.TrackID = history.track.ID
+	}
+	event.Track = history.track
+	history.track = media.Track{}
 	const limit = 100
 	if len(history.events) == limit {
 		copy(history.events, history.events[1:])

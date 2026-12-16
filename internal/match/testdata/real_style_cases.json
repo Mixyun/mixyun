@@ -1,0 +1,185 @@
+{
+  "note": "Hand-written, offline test set in the style of real search results: Chinese, Japanese and English titles with remasters, live takes, covers, instrumentals, edits, aliases, script differences and featured credits. No network or account data is used.",
+  "pairs": [
+    {
+      "id": "zh01", "label": "same", "tags": ["zh", "alias", "remaster"],
+      "source": {"title": "晴天", "artists": ["周杰伦"], "album": "叶惠美", "durationMs": 269000},
+      "candidate": {"title": "晴天 (Remastered 2025)", "artists": ["周杰伦 (Jay Chou)"], "album": "叶惠美", "durationMs": 269000},
+      "note": "a remaster with a romanized alias in brackets"
+    },
+    {
+      "id": "zh02", "label": "same", "tags": ["zh", "script"],
+      "source": {"title": "小幸運", "artists": ["田馥甄"], "durationMs": 265000},
+      "candidate": {"title": "小幸运", "artists": ["田馥甄"], "durationMs": 265000},
+      "note": "traditional against simplified characters"
+    },
+    {
+      "id": "zh03", "label": "same", "tags": ["zh", "feat", "multi-artist"],
+      "source": {"title": "屋顶 (feat. 温岚)", "artists": ["周杰伦"], "durationMs": 325000},
+      "candidate": {"title": "屋顶", "artists": ["周杰伦", "温岚"], "durationMs": 325000},
+      "note": "the feature is in the title on one service, in the artist list on the other"
+    },
+    {
+      "id": "zh04", "label": "different", "tags": ["zh", "instrumental"],
+      "source": {"title": "起风了", "artists": ["买辣椒也用券"], "durationMs": 325000},
+      "candidate": {"title": "起风了 (伴奏)", "artists": ["买辣椒也用券"], "durationMs": 325000},
+      "note": "a backing track, same artist and length"
+    },
+    {
+      "id": "zh05", "label": "different", "tags": ["zh", "live"],
+      "source": {"title": "消愁", "artists": ["毛不易"], "durationMs": 265000},
+      "candidate": {"title": "消愁 (Live)", "artists": ["毛不易"], "durationMs": 289000},
+      "note": "a live take by the same artist"
+    },
+    {
+      "id": "zh06", "label": "different", "tags": ["zh", "same-title"],
+      "source": {"title": "后来", "artists": ["刘若英"], "durationMs": 315000},
+      "candidate": {"title": "后来", "artists": ["张敬轩"], "durationMs": 300000},
+      "note": "a cover sold under the same title"
+    },
+    {
+      "id": "zh07", "label": "different", "tags": ["zh", "cover"],
+      "source": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 223000},
+      "candidate": {"title": "稻香 (翻唱)", "artists": ["周杰伦"], "durationMs": 223000},
+      "note": "a cover mark on one side"
+    },
+    {
+      "id": "zh08", "label": "different", "tags": ["zh", "edit"],
+      "source": {"title": "告白气球", "artists": ["周杰伦"], "durationMs": 215000},
+      "candidate": {"title": "告白气球 (剪辑版)", "artists": ["周杰伦"], "durationMs": 95000},
+      "note": "a short-video edit"
+    },
+    {
+      "id": "zh09", "label": "same", "tags": ["zh", "alias"],
+      "source": {"title": "十年", "artists": ["陈奕迅"], "durationMs": 205000},
+      "candidate": {"title": "十年", "artists": ["Eason Chan"], "durationMs": 208000},
+      "note": "Chinese name against its romanization, slightly different lengths"
+    },
+    {
+      "id": "zh10", "label": "different", "tags": ["zh", "dj"],
+      "source": {"title": "演员", "artists": ["薛之谦"], "durationMs": 261000},
+      "candidate": {"title": "演员 (DJ版)", "artists": ["薛之谦"], "durationMs": 240000},
+      "note": "a DJ edit"
+    },
+    {
+      "id": "ja01", "label": "same", "tags": ["ja", "alternate-title"],
+      "source": {"title": "アイドル", "artists": ["YOASOBI"], "durationMs": 213000},
+      "candidate": {"title": "アイドル - Idol", "artists": ["YOASOBI"], "durationMs": 213000},
+      "note": "a service appends the romanized title"
+    },
+    {
+      "id": "ja02", "label": "same", "tags": ["ja", "alias", "remaster"],
+      "source": {"title": "残響散歌", "artists": ["Aimer"], "durationMs": 185000},
+      "candidate": {"title": "Zankyosanka (Remastered 2023)", "artists": ["Aimer"], "durationMs": 185000},
+      "note": "romanized title with a remaster tag"
+    },
+    {
+      "id": "ja03", "label": "same", "tags": ["ja", "alias"],
+      "source": {"title": "Lemon", "artists": ["米津玄師"], "durationMs": 255000},
+      "candidate": {"title": "Lemon", "artists": ["Kenshi Yonezu"], "durationMs": 255000},
+      "note": "Japanese artist name against its romanization"
+    },
+    {
+      "id": "ja04", "label": "different", "tags": ["ja", "live", "multi-artist"],
+      "source": {"title": "打上花火", "artists": ["DAOKO", "米津玄師"], "durationMs": 289000},
+      "candidate": {"title": "打上花火 (Live)", "artists": ["DAOKO", "米津玄師"], "durationMs": 305000},
+      "note": "a live performance by the same artists"
+    },
+    {
+      "id": "ja05", "label": "different", "tags": ["ja", "instrumental"],
+      "source": {"title": "夜に駆ける", "artists": ["YOASOBI"], "durationMs": 261000},
+      "candidate": {"title": "夜に駆ける (インスト)", "artists": ["YOASOBI"], "durationMs": 261000},
+      "note": "an instrumental version"
+    },
+    {
+      "id": "ja06", "label": "different", "tags": ["ja", "cover"],
+      "source": {"title": "カタオモイ", "artists": ["Aimer"], "durationMs": 216000},
+      "candidate": {"title": "カタオモイ (Cover)", "artists": ["Aimer"], "durationMs": 216000},
+      "note": "a cover mark on one side"
+    },
+    {
+      "id": "ja07", "label": "different", "tags": ["ja", "edit"],
+      "source": {"title": "アイドル", "artists": ["YOASOBI"], "durationMs": 213000},
+      "candidate": {"title": "アイドル (Short Ver.)", "artists": ["YOASOBI"], "durationMs": 90000},
+      "note": "the TV-size short edit"
+    },
+    {
+      "id": "en01", "label": "same", "tags": ["en", "feat", "remaster"],
+      "source": {"title": "Get Lucky (feat. Pharrell Williams) - Remastered", "artists": ["Daft Punk"], "durationMs": 369000},
+      "candidate": {"title": "Get Lucky (feat. Pharrell Williams)", "artists": ["Daft Punk", "Pharrell Williams"], "durationMs": 369000},
+      "note": "remaster and featured credit in different places"
+    },
+    {
+      "id": "en02", "label": "same", "tags": ["en", "width"],
+      "source": {"title": "Ｌｅｔ Ｉｔ Ｂｅ", "artists": ["Ｔｈｅ Ｂｅａｔｌｅｓ"], "durationMs": 243000},
+      "candidate": {"title": "Let It Be", "artists": ["The Beatles"], "durationMs": 243000},
+      "note": "full-width letters"
+    },
+    {
+      "id": "en03", "label": "different", "tags": ["en", "live"],
+      "source": {"title": "Yellow", "artists": ["Coldplay"], "durationMs": 266000},
+      "candidate": {"title": "Yellow (Live)", "artists": ["Coldplay"], "durationMs": 300000},
+      "note": "a live take"
+    },
+    {
+      "id": "en04", "label": "different", "tags": ["en", "same-title"],
+      "source": {"title": "Creep", "artists": ["Radiohead"], "durationMs": 238000},
+      "candidate": {"title": "Creep", "artists": ["Postmodern Jukebox"], "durationMs": 210000},
+      "note": "a cover by another artist"
+    },
+    {
+      "id": "en05", "label": "different", "tags": ["en", "mashup"],
+      "source": {"title": "Shape of You", "artists": ["Ed Sheeran"], "durationMs": 233000},
+      "candidate": {"title": "Shape of You vs. Cheap Thrills (Mashup)", "artists": ["Ed Sheeran"], "durationMs": 231000},
+      "note": "a mashup"
+    },
+    {
+      "id": "en06", "label": "same", "tags": ["en", "isrc", "video"],
+      "source": {"title": "Blinding Lights", "artists": ["The Weeknd"], "durationMs": 200040, "isrc": "USUG11904206"},
+      "candidate": {"title": "Blinding Lights (Official Video)", "artists": ["The Weeknd"], "durationMs": 200040, "video": true, "isrc": "USUG11904206"},
+      "note": "same ISRC, official video upload"
+    },
+    {
+      "id": "en07", "label": "different", "tags": ["en", "isrc"],
+      "source": {"title": "Blinding Lights", "artists": ["The Weeknd"], "durationMs": 200040, "isrc": "USUG11904206"},
+      "candidate": {"title": "Blinding Lights", "artists": ["The Weeknd"], "durationMs": 200040, "isrc": "USUG11904207"},
+      "note": "different ISRCs despite identical title, artist and length"
+    },
+    {
+      "id": "en08", "label": "same", "tags": ["en", "album"],
+      "source": {"title": "One More Time", "artists": ["Daft Punk"], "album": "Discovery", "durationMs": 320357},
+      "candidate": {"title": "One More Time", "artists": ["Daft Punk"], "album": "Discovery", "durationMs": 320000},
+      "note": "same album and recording"
+    },
+    {
+      "id": "en09", "label": "different", "tags": ["en", "remix"],
+      "source": {"title": "Clarity", "artists": ["Zedd"], "durationMs": 268000},
+      "candidate": {"title": "Clarity (DJ Snake Remix)", "artists": ["Zedd"], "durationMs": 240000},
+      "note": "a named remix"
+    },
+    {
+      "id": "en10", "label": "same", "tags": ["en", "feat", "multi-artist"],
+      "source": {"title": "Stay (with Justin Bieber)", "artists": ["The Kid LAROI", "Justin Bieber"], "durationMs": 155000},
+      "candidate": {"title": "Stay", "artists": ["The Kid LAROI", "Justin Bieber"], "durationMs": 155000},
+      "note": "a with-clause in the title, both artists listed"
+    },
+    {
+      "id": "en11", "label": "same", "tags": ["en", "width"],
+      "source": {"title": "Back In Black", "artists": ["AC/DC"], "durationMs": 255000},
+      "candidate": {"title": "Back in Black", "artists": ["ＡＣ／ＤＣ"], "durationMs": 255000},
+      "note": "a slash inside a full-width artist name"
+    },
+    {
+      "id": "en12", "label": "different", "tags": ["en", "sped"],
+      "source": {"title": "One Kiss", "artists": ["Dua Lipa"], "durationMs": 202000},
+      "candidate": {"title": "One Kiss (Sped Up)", "artists": ["Dua Lipa"], "durationMs": 168000},
+      "note": "a sped-up take"
+    },
+    {
+      "id": "en13", "label": "uncertain", "tags": ["en", "remaster"],
+      "source": {"title": "Bohemian Rhapsody - 2011 Remaster", "artists": ["Queen"], "durationMs": 354000},
+      "candidate": {"title": "Bohemian Rhapsody (Remastered 2022)", "artists": ["Queen"], "durationMs": 359000},
+      "note": "two different remaster years"
+    }
+  ]
+}

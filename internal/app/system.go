@@ -83,6 +83,27 @@ func (s *System) ArtworkColor(ctx context.Context, url string) (string, error) {
 	return c, nil
 }
 
+// ArtworkPalette returns the palette of a piece of artwork, for the
+// immersive player and the shared design tokens, in the dark or light
+// interface of the window. It is kept with the accent's colours.
+func (s *System) ArtworkPalette(ctx context.Context, url string, dark bool) (artwork.Palette, error) {
+	key := url + "|"
+	if dark {
+		key += "dark"
+	} else {
+		key += "light"
+	}
+	if p, ok := s.a.palettes.get(key); ok {
+		return p, nil
+	}
+	p, err := s.a.artwork.Palette(ctx, url, dark)
+	if err != nil {
+		return artwork.Palette{}, err
+	}
+	s.a.palettes.put(key, p)
+	return p, nil
+}
+
 // OpenExternal opens a web page in the default browser.
 func (s *System) OpenExternal(rawURL string) error {
 	u, err := url.Parse(rawURL)

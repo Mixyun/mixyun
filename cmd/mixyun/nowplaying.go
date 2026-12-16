@@ -14,6 +14,7 @@ import (
 // shortcut: the visualizer, the quality line and plugins' widgets always show; switches for them once users ask (#6).
 func (s *shell) nowPlayingPage(c *ui.Context) {
 	k := &s.lk
+	tok := k.tokens()
 	cur, ok := s.st.Current()
 	if !ok {
 		s.pageScroll(c, func() {
@@ -25,36 +26,30 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 	}
 	// The page fits the pane and doesn't scroll: only its lyrics do.
 	// The cover's backdrop under it is the window's: shell.view paints it.
-	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(8, k.gutter, 24).Gap(24).Children(func() {
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(tok.Space2, k.gutter, tok.Space5).Gap(tok.Space5).Children(func() {
 		t := cur.Track
 		ui.Text(c, t.Title).FontSize(k.titleSize()).FontWeight(k.displayWeight()).Font(k.display).
 			LetterSpacing(k.tracking(-0.02, k.titleSize())).TextColor(k.text).SingleLine().MinWidth(0).Shrink(0)
 		pane := s.paneWidth(c) - 2*k.gutter
-		// The sleeve goes above the lyrics only where both can't sit side by side.
-		stack := pane < 640
 		grid := ui.Row(c.Key("now-grid")).Gap(48).AlignItems(ui.Start).Grow(1).MinHeight(0)
-		if stack {
-			grid.Column().AlignItems(ui.Stretch)
-		}
 		// The grid takes the height under the title; the sleeve grows with
 		// it, leaving room for the credits under it. Bounds are the frame
 		// before's: one more frame settles a resize.
 		room := grid.LayoutBounds().H
-		if room <= 0 {
-			room = 300 // the first frame has no bounds yet
-		}
 		if room != s.lyricsView.room {
 			s.lyricsView.room = room
 			c.Invalidate()
 		}
-		sleeve := max(0, min(max(200, pane*0.4), room-48))
-		if stack {
-			// Above the lyrics, it leaves them room.
-			sleeve = min(pane, max(160, room*0.4))
+		lay := nowPlayingLayout(pane, room, tok, k.gutter)
+		grid.Gap(lay.Gap)
+		if lay.Stack {
+			// The sleeve goes above the lyrics only where both can't sit side by side.
+			grid.Column().AlignItems(ui.Stretch)
 		}
+		sleeve := lay.Sleeve
 		// The transport is the player bar's: the pane keeps the lyrics room.
 		grid.Children(func() {
-			ui.Column(c).Width(sleeve).Shrink(0).Gap(16).Children(func() {
+			ui.Column(c).Width(sleeve).Shrink(0).Gap(lay.CreditGap).Children(func() {
 				s.sleeve(c, t, sleeve)
 				ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 					s.sourceMark(c, t.Source, false)
@@ -84,8 +79,14 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 				})
 				s.nowQualityLine(c, t)
 			})
-			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(24).Children(func() {
-				ui.Column(c).Grow(1).MinHeight(0).Children(func() { s.lyrics(c, true) })
+			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5).Children(func() {
+				lyrics := ui.Column(c).Grow(1).MinHeight(0)
+				if lay.LyricsMax > 0 {
+					// A readable measure: long lines wrap rather than run the
+					// width of a wide window.
+					lyrics.MaxWidth(lay.LyricsMax).AlignSelf(ui.Start)
+				}
+				lyrics.Children(func() { s.lyrics(c, true) })
 				s.pluginWidgets(c)
 			})
 		})
@@ -99,21 +100,6 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 func (s *shell) onBackdrop() bool {
 	_, ok := s.st.Current()
 	return ok && s.set.CoverBackdrop && s.router.Path() == "/now-playing"
-}
-
-// coverBackdrop fills the now playing page with the softened cover, under
-// a veil of the theme's ground that keeps the text readable.
-func (s *shell) coverBackdrop(c *ui.Context) {
-	cur, ok := s.st.Current()
-	if !ok || !s.onBackdrop() {
-		return
-	}
-	b := s.art.backdrop(c, cur.Track.Artwork)
-	if b == nil {
-		return
-	}
-	backdropImage(c, b)
-	ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Background(withAlpha(s.lk.bg, s.set.CoverBackdropVeil)).PassThrough()
 }
 
 // visualizer draws the spectrum of what plays over the foot of the sleeve,
