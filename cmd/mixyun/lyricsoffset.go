@@ -71,7 +71,13 @@ func (s *shell) songTiming(c *ui.Context, ly lyrics.Lyrics, where string) {
 	if !ok || !ly.Synced || s.set.LyricsPlain {
 		return
 	}
-	t := cur.Track
+	s.songTimingOf(c, cur.Track, ly, where)
+}
+
+func (s *shell) songTimingOf(c *ui.Context, t media.Track, ly lyrics.Lyrics, where string) {
+	if !ly.Synced {
+		return
+	}
 	d := s.svc.Catalog.LyricsOffset(t, ly)
 	set := func(v time.Duration) { s.svc.Catalog.SetLyricsOffset(t, ly, v) }
 	// Reset goes under the rest where there's no room beside it.

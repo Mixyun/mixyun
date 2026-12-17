@@ -337,6 +337,9 @@ type shell struct {
 	covering mixCovering
 	// lyricPick is the lines of lyrics being chosen to share (lyricsshare.go).
 	lyricPick lyricsPick
+	// lyricsChoice is the per-track lyrics source, confirmation and timing
+	// dialog (lyricschoice.go).
+	lyricsChoice lyricsChoiceView
 	// spotifyLiked are the liked songs on Spotify the library shows: the
 	// first page, of answer spotifyLikedAt of spotifyLikedOf, then those
 	// loaded past it, while loadingMore.
@@ -923,12 +926,13 @@ type loaded[T any] struct {
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
 	// A plugin registering or releasing a lyrics provider changes which
 	// source answers a track. Every window keeps its own lyrics loads under
-	// "lyrics:<track id>", so drop them all before one is served again.
-	if strings.HasPrefix(key, "lyrics:") {
+	// "lyrics:<track id>" and candidates under "lyrics-candidates:<track id>",
+	// so drop them all before one is served again.
+	if strings.HasPrefix(key, "lyrics:") || strings.HasPrefix(key, "lyrics-candidates:") {
 		if rev := s.a.LyricsProviderRevision(); rev != s.lyricsProviders {
 			s.lyricsProviders = rev
 			for k := range s.loads {
-				if strings.HasPrefix(k, "lyrics:") {
+				if strings.HasPrefix(k, "lyrics:") || strings.HasPrefix(k, "lyrics-candidates:") {
 					delete(s.loads, k)
 				}
 			}

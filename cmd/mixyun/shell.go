@@ -105,6 +105,7 @@ func (s *shell) dialogs(c *ui.Context) {
 	s.audioAsAccountOffer(c)
 	s.questionDialog(c)
 	s.trackInfoDialog(c)
+	s.lyricsChoiceDialog(c)
 	s.tagDialog(c)
 	s.moveDialog(c)
 	s.copiesDialog(c)
