@@ -16,6 +16,29 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 )
 
+func TestBackdropWashHasNoHorizontalSeams(t *testing.T) {
+	s := &shell{}
+	white := ui.Color{R: 255, G: 255, B: 255, A: 255}
+	s.lk.bg = white
+	s.set.CoverBackdropVeil = 0.5
+	view := func(c *ui.Context) {
+		ui.Box(c).Fill().Background(ui.Color{A: 255})
+		s.backdropWash(c, ambient{Background: white})
+	}
+	img := ui.NewTester(view, 48, 640).Image()
+	prev := img.RGBAAt(24, 0).R
+	for y := 1; y < 640; y++ {
+		cur := img.RGBAAt(24, y).R
+		if delta := int(cur) - int(prev); delta < -1 || delta > 2 {
+			t.Fatalf("backdrop seam at row %d: %d to %d", y, prev, cur)
+		}
+		prev = cur
+	}
+	if prev <= img.RGBAAt(24, 0).R {
+		t.Fatal("expected the wash to brighten toward the bottom")
+	}
+}
+
 // solidWhiteCover is a cover of one colour, for the backdrop fade to draw.
 func solidWhiteCover(n int) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, n, n))
