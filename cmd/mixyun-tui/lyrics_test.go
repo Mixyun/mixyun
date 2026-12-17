@@ -161,7 +161,7 @@ func TestStandaloneLyricsOtherSourcesNeverAskQQMusic(t *testing.T) {
 	}
 	b.initLyrics()
 	b.lrclib.BaseURL = lrclib.URL
-	bundle, err := b.Lyrics(context.Background(), media.Track{ID: "bv:1", Source: media.SourceBilibili,
+	bundle, err := b.Lyrics(context.Background(), media.Track{ID: media.PluginSourceID("test", "test", "1"), Source: media.PluginSource("test", "test"),
 		Title: "Same Title", Artists: []media.Ref{{Name: "Artist"}}, Album: &media.Ref{Name: "Album"}, DurationMs: 200400})
 	if err != nil || bundle.Lyrics.Source != "LRCLIB" {
 		t.Fatalf("lyrics = %+v, %v", bundle.Lyrics, err)

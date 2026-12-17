@@ -27,7 +27,6 @@ const (
 	// SourceJellyfin is the user's own Jellyfin server, through its API.
 	SourceJellyfin Source = "jellyfin"
 	SourceNAS      Source = "nas"
-	SourceBilibili Source = "bilibili"
 	// SourceQQMusic is QQ Music (QQ 音乐).
 	SourceQQMusic Source = "qqmusic"
 	// SourceLocal is MixMusic itself: playlists made in the app.

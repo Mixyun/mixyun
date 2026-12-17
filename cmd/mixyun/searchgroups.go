@@ -679,11 +679,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					row.Background(k.accent.Alpha(0.12))
 				}
 				menu := func(m *ui.Menu) {
-					if o.parts != nil && t.RecordingSource() == media.SourceBilibili {
-						s.trackMenuWith(m, t, -1, locales.TracksPlayFromPart(bilibiliPartLabel(t)), func() { o.parts(i, t) })
-					} else {
-						s.trackMenu(m, t)
-					}
+					s.trackMenu(m, t)
 					if o.menu != nil {
 						o.menu(m, i, t)
 					}

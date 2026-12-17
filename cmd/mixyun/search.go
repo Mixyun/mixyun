@@ -34,7 +34,6 @@ const (
 	// youtubeScope is YouTube's own search: the website's videos, which
 	// YouTube Music doesn't list.
 	youtubeScope
-	bilibiliScope
 	qqmusicScope
 	jellyfinScope
 	// Plugin scopes follow the built-in services and YouTube videos.
@@ -43,12 +42,12 @@ const (
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐", "Jellyfin"}
+	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "QQ 音乐", "Jellyfin"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceJellyfin}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceQQMusic, settings.SourceJellyfin}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -98,14 +97,11 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 			break
 		}
 	}
-	if !clone && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin)) {
+	if !clone && (!s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin)) {
 		clone = true
 	}
 	if clone {
 		r.Additional = maps.Clone(r.Additional)
-		if !s.sourceOn(media.SourceBilibili) {
-			delete(r.Additional, media.SourceBilibili)
-		}
 		if !s.sourceOn(media.SourceQQMusic) {
 			delete(r.Additional, media.SourceQQMusic)
 		}
@@ -147,8 +143,6 @@ func interleave[T any](lists ...[]T) []T {
 // is asked apart, by youtubeResults.
 func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source) media.SearchResults {
 	switch scope {
-	case bilibiliScope:
-		return r.Additional[media.SourceBilibili]
 	case qqmusicScope:
 		return r.Additional[media.SourceQQMusic]
 	case jellyfinScope:
@@ -164,7 +158,7 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 		return r.Additional[source]
 	}
 	tracks := [][]media.Track{r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks,
-		r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks}
+		r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks}
 	videos := [][]media.Track{r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos}
 	albums := [][]media.Album{r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums}
 	artists := [][]media.Artist{r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists}
@@ -328,12 +322,6 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 				}
 			}
 			o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
-			// A Bilibili video's pages sit here as songs: the menu can
-			// play them from the one picked on through the whole video,
-			// while a click still plays that page alone.
-			if slices.ContainsFunc(all, func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }) {
-				o.parts = func(i int, t media.Track) { s.playBilibiliPartsFrom(all, i, t) }
-			}
 			ui.Column(c.Key("search-songs-section")).Margin(0, 0, sectionGap).Children(func() {
 				if useGroups {
 					s.searchGroupList(c, "results", groups, tracks, order, o)

@@ -218,8 +218,6 @@ func videoOf(t media.Track) string {
 	case err != nil:
 	case t.Source == media.SourceYouTube:
 		return id
-	case t.Source == media.SourceBilibili:
-		return stream.BilibiliKey(id)
 	case t.Source == media.SourceNetEase:
 		return stream.NetEaseKey(id)
 	}

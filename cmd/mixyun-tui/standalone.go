@@ -16,7 +16,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/audio/output"
-	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
@@ -224,31 +223,31 @@ func (b *StandaloneBackend) Subscribe(fn func()) (cancel func()) {
 func (b *StandaloneBackend) Toggle() {
 	st := b.player.State()
 	if !(st.Playing || st.Waiting && st.WillPlay) {
-		if cur, ok := st.Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
-			b.refuse(errBilibiliOff)
+		if cur, ok := st.Current(); ok && b.pluginSourceOff(cur.Track) {
+			b.refuse(errPluginSourceOff)
 			return
 		}
 	}
 	b.player.ToggleOnce()
 }
 func (b *StandaloneBackend) Play() {
-	if cur, ok := b.player.State().Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
-		b.refuse(errBilibiliOff)
+	if cur, ok := b.player.State().Current(); ok && b.pluginSourceOff(cur.Track) {
+		b.refuse(errPluginSourceOff)
 		return
 	}
 	b.player.Play()
 }
 func (b *StandaloneBackend) Pause() { b.player.Pause() }
 func (b *StandaloneBackend) Next() {
-	if !b.player.NextWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) && !b.pluginSourceOff(it.Track) }) {
-		b.refuse(errBilibiliOff)
+	if !b.player.NextWhen(func(it player.Item) bool { return !b.pluginSourceOff(it.Track) }) {
+		b.refuse(errPluginSourceOff)
 		return
 	}
 	b.chosen()
 }
 func (b *StandaloneBackend) Previous() {
-	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) && !b.pluginSourceOff(it.Track) }) {
-		b.refuse(errBilibiliOff)
+	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.pluginSourceOff(it.Track) }) {
+		b.refuse(errPluginSourceOff)
 		return
 	}
 	b.chosen()
@@ -256,8 +255,8 @@ func (b *StandaloneBackend) Previous() {
 func (b *StandaloneBackend) Seek(pos time.Duration) {
 	st := b.player.State()
 	if st.Source == nil {
-		if cur, ok := st.Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
-			b.refuse(errBilibiliOff)
+		if cur, ok := st.Current(); ok && b.pluginSourceOff(cur.Track) {
+			b.refuse(errPluginSourceOff)
 			return
 		}
 	}
@@ -512,9 +511,6 @@ func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(
 	}
 	if want(media.SourceNetEase) {
 		fn.Register(media.SourceNetEase, b.getNetEase().Search)
-	}
-	if want(media.SourceBilibili) {
-		fn.Register(media.SourceBilibili, bilibili.Search)
 	}
 	if want(media.SourceQQMusic) {
 		fn.Register(media.SourceQQMusic, qqmusic.Search)

@@ -8,7 +8,6 @@ import (
 
 // The music sources the user may turn off, by their keys in SourcesOff.
 const (
-	SourceBilibili     = media.BilibiliSetting
 	SourceQQMusic      = media.QQMusicSetting
 	SourceNetEase      = media.NetEaseSetting
 	SourceSpotify      = media.SpotifySetting
@@ -38,7 +37,7 @@ const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order
 // The marketplace's Sources area and Settings › Plugins list them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin}
+var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceQQMusic, SourceJellyfin}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.

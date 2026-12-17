@@ -45,7 +45,7 @@ func TestSuggestionSourceChange(t *testing.T) {
 func TestSourcesOff(t *testing.T) {
 	s := newTestShell(t)
 	customize(t, s, func(c *settings.Customize) {
-		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic}
+		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceQQMusic}
 	})
 	tt := testerOf(t, s, 1280, 1400)
 	delete(s.loads, "home:spotify")
@@ -103,29 +103,6 @@ func TestRailPages(t *testing.T) {
 	}
 	if want := []string{"home", "search", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
 		t.Errorf("the sidebar shows %v, want %v", ids, want)
-	}
-}
-
-func TestBilibiliSearchScope(t *testing.T) {
-	s := newTestShell(t)
-	tt := testerOf(t, s, 1280, 1400)
-	track := media.Track{ID: "bv:BV1Yiz3YxEJM.27041205413", Source: media.SourceBilibili, Title: "P2 Spring Light", Plays: 300}
-	response := app.SearchResponse{Additional: map[media.Source]media.SearchResults{media.SourceBilibili: {Tracks: []media.Track{track}}}}
-	s.loads["search:spring"] = &loaded[app.SearchResponse]{done: true, value: response}
-	s.searchScope = bilibiliScope
-	show(s, tt, searchPath("spring"))
-	if !tt.HasText(track.Title) || !tt.HasText("Bilibili") {
-		t.Fatalf("missing Bilibili result: %q", tt.Texts())
-	}
-	if got := playedResults(response, allScope, s.shownResults); len(got.Tracks) != 1 || got.Tracks[0].ID != track.ID {
-		t.Fatal(got)
-	}
-	s.set.SourcesOff = []string{settings.SourceBilibili}
-	if slices.Contains(s.searchScopes(), bilibiliScope) || len(mergeResults(s.ofSourcesOn(response), allScope).Tracks) != 0 {
-		t.Error("disabled Bilibili result visible")
-	}
-	if len(response.Additional[media.SourceBilibili].Tracks) != 1 {
-		t.Error("cached results mutated")
 	}
 }
 

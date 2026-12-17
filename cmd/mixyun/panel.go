@@ -720,12 +720,6 @@ func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuAt(m, t, -1) }
 // of another track when queued is -1: in the queue, Play plays that entry,
 // and the entry can be taken out, but the current one.
 func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
-	s.trackMenuWith(m, t, queued, "", nil)
-}
-
-// trackMenuWith is trackMenuAt with, when fromPart is set, an item named
-// so that plays a Bilibili video from the track's part on, after Play.
-func (s *shell) trackMenuWith(m *ui.Menu, t media.Track, queued int, fromPart string, play func()) {
 	one := []media.Track{t}
 	switch {
 	case queued >= 0:
@@ -742,9 +736,6 @@ func (s *shell) trackMenuWith(m *ui.Menu, t media.Track, queued int, fromPart st
 	default:
 		if m.Item(locales.PlayerPlay()).Chosen() {
 			s.playTracks(one, 0)
-		}
-		if fromPart != "" && m.Item(fromPart).Chosen() {
-			play()
 		}
 		if m.Item(locales.PanelPlayNext()).Chosen() {
 			s.playNextTrack(t)

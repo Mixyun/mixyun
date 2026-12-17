@@ -110,7 +110,6 @@ type fakeBackend struct {
 	flushed    int
 	lastSeek   time.Duration
 	lastPlayed string
-	partsFrom  []media.Track
 	enqueued   []media.Track
 	lyricsAsks map[string]int
 }
@@ -346,12 +345,6 @@ func (f *fakeBackend) PlayTracks(ts []media.Track, idx int) {
 			f.snap.Playing = true
 		}
 	}
-	f.mu.Unlock()
-	f.notify()
-}
-func (f *fakeBackend) PlayPartsFrom(t media.Track) {
-	f.mu.Lock()
-	f.partsFrom = append(f.partsFrom, t)
 	f.mu.Unlock()
 	f.notify()
 }

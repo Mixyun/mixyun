@@ -63,8 +63,6 @@ func serviceName(s media.Source) string {
 	switch s {
 	case media.SourceQQMusic:
 		return "QQ 音乐"
-	case media.SourceBilibili:
-		return "Bilibili"
 	case media.SourceJellyfin:
 		return "Jellyfin"
 	case media.SourceYouTube:

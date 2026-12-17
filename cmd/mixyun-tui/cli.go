@@ -27,11 +27,10 @@ const usage = `Usage of mixyun:
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun sources [--json]
        mixyun check --source qqmusic --id MID [--json]
-       mixyun bilibili parts BV | bilibili queue BV | bilibili play BV [--part N] [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, bilibili, qqmusic, jellyfin, file, navidrome, or enabled plugin
+spotify, qqmusic, jellyfin, file, navidrome, or enabled plugin
 sources listed by "mixyun sources" (plugin:<plugin>/<source>). A query plays the first result.
 QQ Music search and check also work without a player. Use qq:MID for playback
 and queue edits, or the 14-character MID alone for check.
@@ -50,8 +49,6 @@ func parseCommand(args []string) (control.Request, error) {
 	switch r.Command {
 	case "queue":
 		return parseQueue(args)
-	case "bilibili":
-		return parseBilibili(args)
 	case "volume", "seek":
 		if len(args) != 1 {
 			return r, errors.New("expected one number")
@@ -162,7 +159,7 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		for _, playlist := range response.Playlists {
 			fmt.Fprintf(out, "%s\t%s\t%d\n", playlist.ID, playlist.Title, playlist.TrackCount)
 		}
-	} else if r.Command == "search" || r.Command == "queue" || r.Command == "playlist" || r.Command == "bilibili-parts" {
+	} else if r.Command == "search" || r.Command == "queue" || r.Command == "playlist" {
 		for index, track := range response.Tracks {
 			if r.Command == "queue" && len(words) > 1 {
 				fmt.Fprintf(out, "%d\t", index)
@@ -243,55 +240,6 @@ func parseQueue(args []string) (control.Request, error) {
 		r.To, r.ToUID, err = parseEntry(args[2])
 	}
 	return r, err
-}
-
-// parseBilibili names a multi-part video's pages without going through the
-// ordinary search or single-track play paths. A bare BV is enough.
-func parseBilibili(args []string) (control.Request, error) {
-	var r control.Request
-	if len(args) == 0 {
-		return r, errors.New("expected parts, queue or play")
-	}
-	switch args[0] {
-	case "parts", "queue":
-		r.Command = "bilibili-" + args[0]
-	case "play":
-		r.Command = "bilibili-play"
-	default:
-		return r, errors.New("expected parts, queue or play")
-	}
-	args = args[1:]
-	for len(args) > 0 {
-		arg := args[0]
-		args = args[1:]
-		if arg == "--part" && r.Command == "bilibili-play" {
-			if len(args) == 0 {
-				return r, errors.New("missing part number")
-			}
-			n, err := strconv.Atoi(args[0])
-			args = args[1:]
-			if err != nil || n < 1 {
-				return r, errors.New("part must be 1 or more")
-			}
-			r.Part = n
-			continue
-		}
-		if strings.HasPrefix(arg, "-") || r.ID != "" {
-			return r, fmt.Errorf("unexpected argument %q", arg)
-		}
-		r.ID = arg
-	}
-	if r.ID == "" {
-		return r, errors.New("missing video ID")
-	}
-	if strings.Contains(r.ID, ":") {
-		if !strings.HasPrefix(r.ID, "bv:") {
-			return r, errors.New("expected a Bilibili BV ID")
-		}
-	} else {
-		r.ID = "bv:" + r.ID
-	}
-	return r, r.Validate()
 }
 
 func parseEntry(arg string) (int, string, error) {

@@ -13,18 +13,18 @@ import (
 )
 
 // librarySections are the library's pivots, by their paths' last part.
-var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "netease", "bilibili", "navidrome", "nas", "jellyfin"}
+var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "netease", "navidrome", "nas", "jellyfin"}
 
 var phoneLibraryGroups = [][]string{
 	{"liked", "mixes", "artists", "podcasts"},
 	{"downloads", "computer", "history", "disliked"},
-	{"spotify", "youtube", "netease", "bilibili", "navidrome", "nas", "jellyfin"},
+	{"spotify", "youtube", "netease", "navidrome", "nas", "jellyfin"},
 }
 
 var libraryIcons = map[string]string{
 	"liked": "heart", "mixes": "queue", "artists": "user", "podcasts": "mic",
 	"downloads": "download", "computer": "folder", "history": "clock", "disliked": "dislike",
-	"spotify": "disc", "youtube": "video", "netease": "disc", "bilibili": "video", "navidrome": "speaker", "nas": "folder", "jellyfin": "disc",
+	"spotify": "disc", "youtube": "video", "netease": "disc", "navidrome": "speaker", "nas": "folder", "jellyfin": "disc",
 }
 
 // librarySectionLabel is the label of the pivot id of the library.
@@ -52,8 +52,6 @@ func librarySectionLabel(id string) string {
 		return "YouTube Music"
 	case "netease":
 		return "网易云音乐"
-	case "bilibili":
-		return "Bilibili"
 	case "navidrome":
 		return "Navidrome"
 	case "nas":
@@ -83,9 +81,6 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 	disliked := s.svc.Collection.Disliked()
 	var ids, labels []string
 	for _, sec := range librarySections {
-		if sec == "bilibili" && !accounts.Bilibili {
-			continue
-		}
 		if sec == "nas" && nas == nil {
 			continue
 		}
@@ -158,8 +153,6 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 			s.youtubeLibrary(c)
 		case "netease":
 			s.neteaseLibrary(c)
-		case "bilibili":
-			s.bilibiliLibrary(c)
 		case "navidrome":
 			s.navidromeLibrary(c)
 		case "nas":
@@ -219,8 +212,6 @@ func (s *shell) librarySectionOn(sec string) bool {
 	switch sec {
 	case "spotify":
 		return s.sourceOn(media.SourceSpotify)
-	case "bilibili":
-		return s.sourceOn(media.SourceBilibili)
 	case "netease":
 		return s.sourceOn(media.SourceNetEase)
 	case "youtube":

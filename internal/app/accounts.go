@@ -41,12 +41,11 @@ type SpotifyAccount struct {
 
 // AccountsStatus is the state of the user's accounts.
 type AccountsStatus struct {
-	Bilibili bool           `json:"bilibili"`
-	Spotify  SpotifyAccount `json:"spotify"`
-	YouTube  YouTubeAccount `json:"youtube"`
-	NetEase  NetEaseAccount `json:"netease"`
-	QQMusic  QQMusicAccount `json:"qqmusic"`
-	Lastfm   LastfmAccount  `json:"lastfm"`
+	Spotify SpotifyAccount `json:"spotify"`
+	YouTube YouTubeAccount `json:"youtube"`
+	NetEase NetEaseAccount `json:"netease"`
+	QQMusic QQMusicAccount `json:"qqmusic"`
+	Lastfm  LastfmAccount  `json:"lastfm"`
 	// ListenBrainz is the connection to ListenBrainz, or to the user's own
 	// server of its API.
 	ListenBrainz ListenBrainzAccount `json:"listenbrainz"`
@@ -97,12 +96,11 @@ func (a *App) knownAccountsStatus() AccountsStatus {
 	spotifyMe, youtubeMe, neteaseMe, errs := a.spotifyMe, a.youtubeMe, a.neteaseMe, a.profileErrs
 	a.mu.Unlock()
 	status := AccountsStatus{
-		Bilibili: a.bili.connected(),
-		Spotify:  a.spotifyAccount(),
-		YouTube:  YouTubeAccount{SignedIn: a.youtube.SignedIn(), Account: youtubeMe},
-		NetEase:  NetEaseAccount{SignedIn: a.netease.SignedIn(), Profile: neteaseMe},
-		QQMusic:  a.qqMusicAccount(),
-		Lastfm:   a.lastfmAccount(),
+		Spotify: a.spotifyAccount(),
+		YouTube: YouTubeAccount{SignedIn: a.youtube.SignedIn(), Account: youtubeMe},
+		NetEase: NetEaseAccount{SignedIn: a.netease.SignedIn(), Profile: neteaseMe},
+		QQMusic: a.qqMusicAccount(),
+		Lastfm:  a.lastfmAccount(),
 	}
 	status.Spotify.Profile = spotifyMe
 	status.ListenBrainz = a.listenbrainzAccount()
@@ -167,7 +165,7 @@ func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 			sp.Profile = &me
 		}
 	}
-	return AccountsStatus{Bilibili: a.bili.connected(), Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), QQMusic: a.qqMusicAccount(), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
+	return AccountsStatus{Spotify: sp, YouTube: a.youtubeAccount(ctx), NetEase: a.neteaseAccount(ctx), QQMusic: a.qqMusicAccount(), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
 }
 
 // spotifyProfile returns the signed-in Spotify user, asking Spotify once.

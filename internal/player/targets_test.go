@@ -284,33 +284,33 @@ func TestNextWhenUsesSourceAtMoveTime(t *testing.T) {
 	}
 }
 
-func biliTarget(id string) media.Track {
-	return media.Track{ID: "bv:" + id, Source: media.SourceBilibili, Title: id}
+func pluginTarget(id string) media.Track {
+	return media.Track{ID: media.PluginSourceID("test", "test", id), Source: media.PluginSource("test", "test"), Title: id}
 }
 
-func onlyBilibiliAllowed(it Item) bool {
-	return it.Track.RecordingSource() != media.SourceBilibili
+func onlyPluginAllowed(it Item) bool {
+	return it.Track.RecordingSource() != media.PluginSource("test", "test")
 }
 
 // TestNextWhenPendingLabelGate keeps the guard on the resolved move: a
 // second Next while B is still being checked must not jump from the pending
-// gate to the disabled Bilibili entry after it.
+// gate to the disabled plugin source entry after it.
 func TestNextWhenPendingLabelGate(t *testing.T) {
 	gate := make(chan struct{})
 	a, b := tracks("a", "b")[0], tracks("b")[0]
-	c := biliTarget("BV1Yiz3YxEJM.303")
+	c := pluginTarget("BV1Yiz3YxEJM.303")
 	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, nil)
 	l.with(func(l *labeled) { l.gate = gate })
 	h.p.Play()
 	h.wait("a playing", playing("a"))
 	h.p.Time(5*time.Second, 200*time.Second)
 	h.wait("a at 5s", func(p *Player) bool { return p.s.Position == 5*time.Second })
-	if !h.p.NextWhen(onlyBilibiliAllowed) {
+	if !h.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("first Next did not start checking the allowed B")
 	}
 	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
-	if h.p.NextWhen(onlyBilibiliAllowed) {
-		t.Fatal("second Next while B is checked loaded the disabled Bilibili entry")
+	if h.p.NextWhen(onlyPluginAllowed) {
+		t.Fatal("second Next while B is checked loaded the disabled plugin source entry")
 	}
 	h.on(func(p *Player) {
 		cur, _ := p.s.Current()
@@ -319,29 +319,29 @@ func TestNextWhenPendingLabelGate(t *testing.T) {
 		}
 	})
 	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
-		t.Fatalf("disabled Bilibili was loaded: %q", h.stream.copy())
+		t.Fatalf("disabled plugin source was loaded: %q", h.stream.copy())
 	}
 	close(gate)
 	h.wait("b playing", playing("b"))
 	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
-		t.Fatalf("disabled Bilibili was loaded after B passed: %q", h.stream.copy())
+		t.Fatalf("disabled plugin source was loaded after B passed: %q", h.stream.copy())
 	}
 }
 
 // TestNextWhenLabelSkipChecksContinuation keeps a label check that skips B
-// from continuing onto a disabled Bilibili entry; it restores the current
+// from continuing onto a disabled plugin source entry; it restores the current
 // entry, and an allowed next source still switches normally.
 func TestNextWhenLabelSkipChecksContinuation(t *testing.T) {
 	gate := make(chan struct{})
 	a, b := tracks("a", "b")[0], tracks("b")[0]
-	c := biliTarget("BV1Yiz3YxEJM.303")
+	c := pluginTarget("BV1Yiz3YxEJM.303")
 	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, []string{"b"})
 	l.with(func(l *labeled) { l.gate = gate })
 	h.p.Play()
 	h.wait("a playing", playing("a"))
 	h.p.Time(5*time.Second, 200*time.Second)
 	h.wait("a at 5s", func(p *Player) bool { return p.s.Position == 5*time.Second })
-	if !h.p.NextWhen(onlyBilibiliAllowed) {
+	if !h.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("Next did not start checking B")
 	}
 	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
@@ -362,7 +362,7 @@ func TestNextWhenLabelSkipChecksContinuation(t *testing.T) {
 		}
 	})
 	if strings.Contains(strings.Join(h.stream.copy(), "\n"), "BV1Yiz3YxEJM") {
-		t.Fatalf("disabled Bilibili was loaded after label skip: %q", h.stream.copy())
+		t.Fatalf("disabled plugin source was loaded after label skip: %q", h.stream.copy())
 	}
 
 	// The same label skip reaches an allowed next source normally.
@@ -371,7 +371,7 @@ func TestNextWhenLabelSkipChecksContinuation(t *testing.T) {
 	l2.with(func(l *labeled) { l.known["yt:b"] = LabelAI })
 	h2.p.Play()
 	h2.wait("a playing", playing("a"))
-	if !h2.p.NextWhen(onlyBilibiliAllowed) {
+	if !h2.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("Next refused the allowed next source")
 	}
 	h2.wait("d playing", playing("d"))

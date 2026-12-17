@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
@@ -85,7 +84,6 @@ func (c *Catalog) SearchBuiltin(ctx context.Context, query string) (SearchRespon
 func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
 	fn.Register(media.SourceNetEase, c.a.netease.Search)
-	fn.Register(media.SourceBilibili, bilibili.Search)
 	fn.Register(media.SourceQQMusic, qqmusic.Search)
 	if c.a.jellyfinSearchReady() {
 		fn.Register(media.SourceJellyfin, c.a.jellyfinSearch)
@@ -155,17 +153,6 @@ func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.Search
 		return emptyResults(), nil
 	}
 	return c.a.youtube.SearchWeb(ctx, query)
-}
-
-// BilibiliParts lists a Bilibili video's pages in page order, by its BV ID:
-// a search of the ID lists them too, and a track's menu plays them from the
-// page chosen on through the whole video. The pages keep their CIDs, so a
-// reordered upload plays the same recordings.
-func (c *Catalog) BilibiliParts(ctx context.Context, id string) ([]media.Track, error) {
-	if !c.a.settings.Get().MediaOn(media.SourceBilibili) {
-		return nil, errors.New("Bilibili is turned off")
-	}
-	return bilibili.Parts(ctx, id)
 }
 
 // Suggestions returns what to suggest for what the user typed: the
@@ -364,8 +351,6 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 		return p, err
 	case media.SourceNetEase:
 		return a.netease.Playlist(ctx, native, a.neteaseUserID(ctx))
-	case media.SourceBilibili:
-		return a.biliPage(ctx, native, 1)
 	case media.SourceJellyfin:
 		return a.jellyfinPlaylist(ctx, native)
 	case media.SourceLocal:

@@ -155,7 +155,6 @@ func (s *shell) syncNetEasePlaylistToLiked(id, title string) {
 }
 
 type neteaseQRState struct {
-	bilibili bool
 	qqmusic  bool
 	open     bool
 	seq      int
@@ -263,16 +262,12 @@ func (s *shell) netEaseLoginResult(seq int, status netease.QRStatus, err error) 
 	case status == 0:
 		dialog.retrying = true
 	case status == netease.QRSigned:
-		bili := dialog.bilibili
 		qq := dialog.qqmusic
 		s.cancelNetEaseLogin()
 		clear(s.loads)
-		switch {
-		case bili:
-			s.notes = append(s.notes, notice(locales.AccountSettingsSignedIn()))
-		case qq:
+		if qq {
 			s.notes = append(s.notes, notice(locales.AccountSettingsQQMusicSignedIn()))
-		default:
+		} else {
 			s.notes = append(s.notes, notice(locales.AccountSettingsNetEaseSignedIn()))
 		}
 	case status == netease.QRExpired:
@@ -297,12 +292,7 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 	title := locales.AccountSettingsNetEaseSignInTitle()
 	waiting, confirm := locales.AccountSettingsNetEaseQRWaiting(), locales.AccountSettingsNetEaseQRConfirm()
 	retry := func() { s.startNetEaseLogin(false) }
-	if q.bilibili {
-		title = locales.AccountSettingsBilibiliTitle()
-		waiting = locales.AccountSettingsBilibiliHint()
-		confirm = locales.AccountSettingsBilibiliConfirm()
-		retry = s.startBilibiliLogin
-	} else if q.qqmusic {
+	if q.qqmusic {
 		title = locales.AccountSettingsQQMusicTitle()
 		waiting = locales.AccountSettingsQQMusicQRWaiting()
 		confirm = locales.AccountSettingsQQMusicQRConfirm()

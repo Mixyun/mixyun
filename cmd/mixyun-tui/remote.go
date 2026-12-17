@@ -425,9 +425,6 @@ func (r *RemoteBackend) PlayTracks(tracks []media.Track, index int) {
 	}()
 }
 
-// PlayPartsFrom does nothing in remote mode: the terminal never lists a
-// desktop's search results, so it has no remote pages to start from.
-func (r *RemoteBackend) PlayPartsFrom(media.Track) {}
 func (r *RemoteBackend) Enqueue(t media.Track) {
 	if !r.canSearch || r.dirs.Data == "" || t.ID == "" {
 		return

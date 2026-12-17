@@ -215,9 +215,9 @@ func TestLyricsOfOtherSourcesNeverAskQQMusic(t *testing.T) {
 	if l, err := ls.c.Lyrics(context.Background(), aSong); err != nil || l.Source != "LRCLIB" {
 		t.Errorf("a YouTube Music track: %+v, %v", l, err)
 	}
-	if l, err := ls.c.Lyrics(context.Background(), media.Track{ID: "bv:1", Source: media.SourceBilibili,
+	if l, err := ls.c.Lyrics(context.Background(), media.Track{ID: media.PluginSourceID("test", "test", "1"), Source: media.PluginSource("test", "test"),
 		Title: "Same Title", Artists: []media.Ref{{Name: "Artist"}}}); err != nil || l.Source != "LRCLIB" {
-		t.Errorf("a video of Bilibili: %+v, %v", l, err)
+		t.Errorf("a plugin source track: %+v, %v", l, err)
 	}
 	if n := srv.asks.Load(); n != 0 {
 		t.Errorf("QQ Music asked %d times for tracks of other sources", n)

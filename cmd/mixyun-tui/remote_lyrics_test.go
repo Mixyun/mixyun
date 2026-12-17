@@ -185,7 +185,7 @@ func TestRemoteLyricsOtherSourceNeverAsksQQMusic(t *testing.T) {
 	r := remoteLyricsBackend(t, set)
 	lrclibAnswers(t, r, nil)
 
-	track := media.Track{ID: "bv:1", Source: media.SourceBilibili, Title: "Same Title",
+	track := media.Track{ID: media.PluginSourceID("test", "test", "1"), Source: media.PluginSource("test", "test"), Title: "Same Title",
 		Artists: []media.Ref{{Name: "Artist"}}, Album: &media.Ref{Name: "Album"}, DurationMs: 200400}
 	bundle, err := r.Lyrics(context.Background(), track)
 	if err != nil || bundle.Lyrics.Source != "LRCLIB" {
