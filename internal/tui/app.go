@@ -1129,8 +1129,6 @@ func (a *App) sourceLabel(src media.Source) string {
 
 func sourceBadge(src media.Source) string {
 	switch src {
-	case media.SourceQQMusic:
-		return "QQ Music"
 	case media.SourceNetEase:
 		return "NetEase"
 	case media.SourceYouTube:

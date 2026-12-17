@@ -210,8 +210,6 @@ type shell struct {
 	showSuggestions *bool
 	searchBox       ui.Handle
 	queueList       ui.ListState
-	// qqPlayAsked invalidates outstanding QQ checks on any new track choice.
-	qqPlayAsked int
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool

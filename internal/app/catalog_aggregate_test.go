@@ -17,8 +17,8 @@ func TestSearchResponseAggregatesAcrossPlatforms(t *testing.T) {
 			{ID: "ne:2", Source: media.SourceNetEase, Title: "晴天 (Live)", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 300000},
 		}},
 		Additional: map[media.Source]media.SearchResults{
-			media.SourceQQMusic: {Tracks: []media.Track{
-				{ID: "qq:1", Source: media.SourceQQMusic, Title: "晴天", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000},
+			media.SourceJellyfin: {Tracks: []media.Track{
+				{ID: "jf:1", Source: media.SourceJellyfin, Title: "晴天", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000},
 			}},
 		},
 	}
@@ -38,6 +38,6 @@ func TestSearchResponseAggregatesAcrossPlatforms(t *testing.T) {
 		}
 	}
 	if !studio {
-		t.Errorf("no entry merged YouTube, NetEase and QQ Music: %+v", res.Aggregated)
+		t.Errorf("no entry merged YouTube, NetEase and Jellyfin: %+v", res.Aggregated)
 	}
 }

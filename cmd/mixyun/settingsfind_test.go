@@ -270,7 +270,6 @@ func TestSettingsFindNothingElse(t *testing.T) {
 			s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{
 				Spotify: app.SpotifyAccount{SignedIn: true, Error: "refused"},
 				YouTube: app.YouTubeAccount{SignedIn: true, Error: "expired"},
-				QQMusic: app.QQMusicAccount{SignedIn: true, UIN: "12345", Expired: true},
 				Lastfm:  app.LastfmAccount{Connected: true, Expired: true, Name: "someone"},
 			}}
 		}},
@@ -278,7 +277,6 @@ func TestSettingsFindNothingElse(t *testing.T) {
 			s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{
 				Spotify: app.SpotifyAccount{SignedIn: true},
 				YouTube: app.YouTubeAccount{SignedIn: true},
-				QQMusic: app.QQMusicAccount{SignedIn: true, UIN: "12345", VIP: true},
 				Lastfm:  app.LastfmAccount{Connected: true, Name: "someone"},
 			}}
 			s.loads["channels"] = &loaded[[]youtube.AccountChannel]{done: true, value: []youtube.AccountChannel{

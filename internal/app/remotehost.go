@@ -238,7 +238,7 @@ func remoteMediaID(t media.Track) string {
 		return t.ID
 	}
 	switch src {
-	case media.SourceNetEase, media.SourceSpotify, media.SourceQQMusic, media.SourceYouTube:
+	case media.SourceNetEase, media.SourceSpotify, media.SourceYouTube:
 		return t.ID
 	}
 	return ""

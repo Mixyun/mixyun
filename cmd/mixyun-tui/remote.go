@@ -20,7 +20,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/romanize"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -637,25 +636,6 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 	r.initLyrics()
 	set := r.Settings()
 
-	// QQ Music's own lyrics come first for its recordings, as they do in this
-	// machine's own TUI: they are of that recording, not of a match
-	// elsewhere. Its translation of them comes with them, line by line.
-	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, t, set.Customize, qqGetLyrics)
-	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
-		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", t.ID, err)
-	}
-	if ok {
-		var tr *lyrics.Translation
-		to := set.Translation.LyricsTranslateTo
-		if to == "" {
-			to = "zh"
-		}
-		if aligned, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
-			tr = &aligned
-		}
-		return buildLyricsBundle(ctx, l, set, r.unison, tr), nil
-	}
-
 	// NetEase Cloud Music's own lyrics come next, of its songs and of the
 	// tracks matched to one, when the user left its source on. The desktop
 	// sends the recording identity separately from the queue entry.
@@ -696,7 +676,7 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 			return r.lrclib.Get(ctx, q)
 		},
 	}
-	l, err = lyricssources.Ask(ctx, t, q, set.Lyrics, lookups)
+	l, err := lyricssources.Ask(ctx, t, q, set.Lyrics, lookups)
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}

@@ -33,17 +33,3 @@ func TestMediaSourceSettingsCompatibility(t *testing.T) {
 		}
 	}
 }
-
-// TestQQMusicSourceSetting turns QQ Music off by its own key, and on
-// again.
-func TestQQMusicSourceSetting(t *testing.T) {
-	config := Default()
-	config.SourcesOff = []string{SourceQQMusic}
-	config = config.Clean()
-	if config.MediaOn(media.SourceQQMusic) || config.SourceOn(SourceQQMusic) {
-		t.Error("QQ Music stays on")
-	}
-	if !slices.Contains(MusicSources, SourceQQMusic) {
-		t.Error("QQ Music is not listed in the music sources")
-	}
-}

@@ -236,7 +236,7 @@ func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T)
 	run := &interactiveSearch{
 		query: "qingtian", location: searchPath("qingtian"),
 		ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{},
-		sources: []media.Source{media.SourceYouTube, media.SourceNetEase, media.SourceSpotify, media.SourceQQMusic},
+		sources: []media.Source{media.SourceYouTube, media.SourceNetEase, media.SourceSpotify, media.SourceJellyfin},
 	}
 	s.searchRun = run
 	s.loads["search:qingtian"] = run.result
@@ -327,17 +327,17 @@ func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T)
 		return ok && cur.Track.ID == ne1.ID
 	})
 	qq1 := media.Track{
-		ID: "qq:1", Source: media.SourceQQMusic, Title: "晴天",
+		ID: "jf:1", Source: media.SourceJellyfin, Title: "晴天",
 		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
 	}
 	run.accept(catalog.SearchUpdate{
-		Source:  media.SourceQQMusic,
+		Source:  media.SourceJellyfin,
 		Results: media.SearchResults{Tracks: []media.Track{qq1}},
 	})
 	run.result.value, run.result.done = run.partial, true
 	tt.Frame()
 
-	if !tt.HasText("4 sources") || !tt.HasText("QQ 音乐") || !tt.HasText(locales.SearchGroupSelected()) {
+	if !tt.HasText("4 sources") || !tt.HasText("Jellyfin") || !tt.HasText(locales.SearchGroupSelected()) {
 		t.Fatalf("late QQ Music arrival broke expanded state or selection: %q", tt.Texts())
 	}
 }

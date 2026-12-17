@@ -115,8 +115,8 @@ func sourceOff(t *testing.T, c *Catalog, source string, off bool) {
 
 // TestPickedLyricsRespectsSourceSwitches checks that a picked source turned
 // off falls back to the automatic lookup instead of serving the kept
-// lyrics, and answers again once it is back on; QQ Music and a plugin
-// source fall back the same way.
+// lyrics, and answers again once it is back on; a plugin source falls back
+// the same way.
 func TestPickedLyricsRespectsSourceSwitches(t *testing.T) {
 	ctx := context.Background()
 
@@ -147,35 +147,6 @@ func TestPickedLyricsRespectsSourceSwitches(t *testing.T) {
 	}
 	if n := ne.asks.Load(); n != asked {
 		t.Errorf("NetEase asked again once on, though the lyrics were kept: %d asks", n-asked)
-	}
-
-	// QQ Music picked, switched off: the automatic order answers.
-	qqSrv := newQQLyricsServer(t, func(string) (int, string) {
-		return 0, "[00:01.00]From QQ Music\n[00:05.50]Second line"
-	})
-	qq := qqCatalog(t, qqSrv)
-	qq.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
-	qq.lrclib = status(http.StatusOK, lrclibSynced)
-	qqTr := qqTrack("qq:" + qqMIDOne)
-	if err := qq.c.SetLyricsPreference(qqTr, LyricsPreference{
-		SourceKey: settings.SourceQQMusic, SourceName: lyricssources.QQMusicSource, RecordingID: qqTr.ID,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "QQ Music" {
-		t.Fatalf("picked QQ lyrics = %+v, %v", l, err)
-	}
-	qqAsked := qqSrv.asks.Load()
-	sourceOff(t, qq.c, settings.SourceQQMusic, true)
-	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "LRCLIB" {
-		t.Fatalf("picked QQ lyrics with the source off = %+v, %v", l, err)
-	}
-	if n := qqSrv.asks.Load(); n != qqAsked {
-		t.Errorf("QQ Music asked %d times with the source off", n-qqAsked)
-	}
-	sourceOff(t, qq.c, settings.SourceQQMusic, false)
-	if l, err := qq.c.Lyrics(ctx, qqTr); err != nil || l.Source != "QQ Music" {
-		t.Fatalf("picked QQ lyrics once on again = %+v, %v", l, err)
 	}
 
 	// A plugin source picked and removed: the automatic order answers.
@@ -306,46 +277,5 @@ func TestLyricsRematchOnAnotherVersion(t *testing.T) {
 	}
 	if l, err := ls.c.Lyrics(context.Background(), aSong); err != nil || l.Source != "LRCLIB" {
 		t.Errorf("confirmed lyrics = %+v, %v", l, err)
-	}
-}
-
-// TestTranslateLyricsPreference picks the saved translation source: Unison
-// skips QQ Music's own translation, and QQ Music's translation can serve
-// lyrics of another source.
-func TestTranslateLyricsPreference(t *testing.T) {
-	srv := newQQTranslationServer(t, func(string) (string, string) {
-		return "[00:01.00]line one\n[00:04.00]line two", "[00:01.00]第一行\n[00:04.00]第二行"
-	})
-	tc := newQQTranslationCatalog(t, srv)
-	c := tc.c
-	c.a.lyricsPicks = newLyricsPicks(t.TempDir())
-	track := qqTrack("qq:" + qqMIDOne)
-	qqLyrics := lyrics.Lyrics{Synced: true, Language: "ja", Source: "QQ Music", Lines: []lyrics.Line{
-		{TimeMs: 1000, Text: "line one"}, {TimeMs: 4000, Text: "line two"},
-	}}
-	tr, err := c.TranslateLyrics(context.Background(), track, qqLyrics, "zh")
-	if err != nil || len(tr.Lines) != 2 || tr.Lines[0].Text != "第一行" {
-		t.Fatalf("QQ translation = %+v, %v", tr, err)
-	}
-	if tc.unisonAsks.Load() != 0 {
-		t.Errorf("Unison asked %d times for QQ Music's own translation", tc.unisonAsks.Load())
-	}
-	if err := c.SetLyricsPreference(track, LyricsPreference{TranslationSource: TranslationUnison}); err != nil {
-		t.Fatal(err)
-	}
-	tr, err = c.TranslateLyrics(context.Background(), track, qqLyrics, "zh")
-	if err != nil || tr.Lines[0].Text != "Unison line 0" || tc.unisonAsks.Load() != 1 {
-		t.Errorf("Unison translation = %+v, %v; asked %d", tr, err, tc.unisonAsks.Load())
-	}
-	// QQ Music's translation serves NetEase lyrics of the same recording
-	// when the preference asks for it.
-	if err := c.SetLyricsPreference(track, LyricsPreference{TranslationSource: TranslationQQ}); err != nil {
-		t.Fatal(err)
-	}
-	neLyrics := qqLyrics
-	neLyrics.Source = "NetEase Cloud Music"
-	tr, err = c.TranslateLyrics(context.Background(), track, neLyrics, "zh")
-	if err != nil || len(tr.Lines) != 2 || tr.Lines[1].Text != "第二行" {
-		t.Errorf("QQ translation of NetEase lyrics = %+v, %v", tr, err)
 	}
 }

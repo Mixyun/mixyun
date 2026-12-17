@@ -36,7 +36,7 @@ func disableBuiltinLyricsSources(t *testing.T, s *shell) {
 		{Key: settings.LyricsYouTubeMusic, Off: true},
 		{Key: settings.LyricsCaptions, Off: false},
 	}
-	st.SourcesOff = []string{settings.SourceNetEase, settings.SourceQQMusic}
+	st.SourcesOff = []string{settings.SourceNetEase}
 	if _, err := s.svc.Preferences.Set(st); err != nil {
 		t.Fatal(err)
 	}

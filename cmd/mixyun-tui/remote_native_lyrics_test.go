@@ -22,7 +22,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tui"
@@ -161,33 +160,6 @@ func TestRemoteNativeLyricsFromDesktopState(t *testing.T) {
 		}
 	})
 
-	t.Run("QQ own", func(t *testing.T) {
-		track := oneQQTrack()
-		asked := ""
-		var asks atomic.Int32
-		withQQLyrics(t, func(_ context.Context, mid string) (qqmusic.SongLyrics, error) {
-			asked = mid
-			asks.Add(1)
-			return qqmusic.SongLyrics{MID: mid, LRC: "[00:01.00]QQ LINE ONE\n[00:04.00]QQ LINE TWO"}, nil
-		})
-		d := startRemoteDesktop(t, []media.Track{track})
-		rb := startRemoteBackend(t, d, nil)
-		snap := waitRemoteTrack(t, rb, track.Title)
-		if snap.Track.ID != track.ID {
-			t.Fatalf("remote media ID = %q, want %q", snap.Track.ID, track.ID)
-		}
-		bundle, err := rb.Lyrics(context.Background(), *snap.Track)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if bundle.Lyrics.Source != lyricssources.QQMusicSource || len(bundle.Lyrics.Lines) == 0 || bundle.Lyrics.Lines[0].Text != "QQ LINE ONE" {
-			t.Fatalf("remote QQ lyrics = %+v", bundle.Lyrics)
-		}
-		_, wantMID, _ := media.ParseID(track.ID)
-		if asked != wantMID || asks.Load() != 1 {
-			t.Errorf("QQ asked %q %d times, want %q once", asked, asks.Load(), wantMID)
-		}
-	})
 }
 
 func TestRemoteNativeLyricsNetEaseOffAsksNothing(t *testing.T) {
@@ -414,65 +386,6 @@ func stopTUI(t *testing.T, cancel context.CancelFunc, done chan error, rb *Remot
 	})
 }
 
-func TestRemoteNativeLyricsOldQueueQQIDOnly(t *testing.T) {
-	base := t.TempDir()
-	dirs, err := paths.ResolveWith("linux", base, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := dirs.Ensure(); err != nil {
-		t.Fatal(err)
-	}
-	stopControl, err := control.Listen(dirs.Data, "desktop", control.Service{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stopControl)
-	id, err := control.LocalIdentity(dirs.Data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	qqTrack := oneQQTrack()
-	host := &fakeRemoteHost{self: id.Fingerprint(), state: remote.State{
-		Track:  &remote.Track{Title: "Old QQ", Entry: "old-qq", ID: qqTrack.ID},
-		Volume: 1,
-	}}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := &remote.Server{Identity: id, Name: "Desktop", Host: host}
-	go func() { _ = srv.Serve(ln) }()
-	t.Cleanup(func() { _ = srv.Close() })
-
-	var asked atomic.Value
-	withQQLyrics(t, func(_ context.Context, mid string) (qqmusic.SongLyrics, error) {
-		asked.Store(mid)
-		return qqmusic.SongLyrics{MID: mid, LRC: "[00:01.00]OLD QQ LINE\n[00:04.00]Old QQ two"}, nil
-	})
-	rb, err := NewRemoteBackend(context.Background(), dirs, ln.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = rb.Flush() })
-	rb.initLyrics()
-	snap := waitRemoteTrack(t, rb, "Old QQ")
-	if snap.Track.ID != qqTrack.ID || snap.Queue[0].UID != "old-qq" {
-		t.Fatalf("ID-only QQ remote track = %+v (UID %q)", snap.Track, snap.Queue[0].UID)
-	}
-	bundle, err := rb.Lyrics(context.Background(), *snap.Track)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bundle.Lyrics.Source != lyricssources.QQMusicSource || len(bundle.Lyrics.Lines) == 0 || bundle.Lyrics.Lines[0].Text != "OLD QQ LINE" {
-		t.Fatalf("ID-only QQ lyrics = %+v", bundle.Lyrics)
-	}
-	_, wantMID, _ := media.ParseID(qqTrack.ID)
-	if got, _ := asked.Load().(string); got != wantMID {
-		t.Errorf("QQ asked MID %q, want %q", got, wantMID)
-	}
-}
-
 func TestRemoteMismatchedSourceIDRejected(t *testing.T) {
 	base := t.TempDir()
 	dirs, err := paths.ResolveWith("linux", base, "")
@@ -501,7 +414,7 @@ func TestRemoteMismatchedSourceIDRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := &fakeRemoteHost{self: id.Fingerprint(), state: remote.State{
-		Track:  &remote.Track{Title: "Mismatch", Entry: "e-mismatch", Source: "qqmusic", ID: "ne:42"},
+		Track:  &remote.Track{Title: "Mismatch", Entry: "e-mismatch", Source: "spotify", ID: "ne:42"},
 		Volume: 1,
 	}}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -511,11 +424,6 @@ func TestRemoteMismatchedSourceIDRejected(t *testing.T) {
 	srv := &remote.Server{Identity: id, Name: "Desktop", Host: host}
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
-	var qqAsks atomic.Int32
-	withQQLyrics(t, func(context.Context, string) (qqmusic.SongLyrics, error) {
-		qqAsks.Add(1)
-		return qqmusic.SongLyrics{LRC: "[00:01.00]QQ SHOULD NOT APPEAR\n[00:04.00]Two"}, nil
-	})
 	neClient, neAsks := netEaseStub(t, func(int32) string { return `{"code":200,"lrc":{"lyric":""}}` })
 	lrcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"syncedLyrics":"[00:01.00]FALLBACK LINE\n[00:04.00]Again"}`))
@@ -534,7 +442,7 @@ func TestRemoteMismatchedSourceIDRejected(t *testing.T) {
 	if err != nil || bundle.Lyrics.Source != "LRCLIB" || bundle.Lyrics.Lines[0].Text != "FALLBACK LINE" {
 		t.Fatalf("mismatched source lyrics = %+v, %v", bundle.Lyrics, err)
 	}
-	if qqAsks.Load() != 0 || neAsks.Load() != 0 {
-		t.Errorf("mismatched source asked QQ %d, NetEase %d times", qqAsks.Load(), neAsks.Load())
+	if neAsks.Load() != 0 {
+		t.Errorf("mismatched source asked NetEase %d times", neAsks.Load())
 	}
 }

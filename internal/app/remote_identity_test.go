@@ -18,8 +18,8 @@ func TestRemoteStateCarriesMediaAndMatchIdentities(t *testing.T) {
 		{UID: "entry-1", Track: media.Track{ID: "sp:x", Source: media.SourceSpotify, Title: "Song"}},
 		{UID: "entry-2", Track: media.Track{ID: "ne:9", Source: media.SourceNetEase, Title: "Other"}},
 		{UID: "entry-3", Track: media.Track{ID: "file:cGF0aA==", Source: media.SourceFile, Title: "Local"}},
-		{UID: "entry-qq", Track: media.Track{ID: "qq:AbCdEf12345678", Title: "Old QQ"}},
-		{UID: "entry-mismatch", Track: media.Track{ID: "ne:9", Source: media.SourceQQMusic, Title: "Mismatch"}},
+		{UID: "entry-ne", Track: media.Track{ID: "ne:11", Title: "Old NE"}},
+		{UID: "entry-mismatch", Track: media.Track{ID: "ne:9", Source: media.SourceSpotify, Title: "Mismatch"}},
 	}
 	match := func(t media.Track) (media.Track, bool) {
 		switch t.ID {
@@ -43,8 +43,8 @@ func TestRemoteStateCarriesMediaAndMatchIdentities(t *testing.T) {
 	if got.Next[1].ID != "" || got.Next[1].NeteaseID != "" || got.Next[1].Entry != "entry-3" {
 		t.Errorf("local track leaked an identity: %+v", got.Next[1])
 	}
-	if got.Next[2].ID != "qq:AbCdEf12345678" || got.Next[2].Entry != "entry-qq" {
-		t.Errorf("ID-only QQ entry lost its media ID: %+v", got.Next[2])
+	if got.Next[2].ID != "ne:11" || got.Next[2].Entry != "entry-ne" {
+		t.Errorf("ID-only entry lost its media ID: %+v", got.Next[2])
 	}
 	if got.Next[3].ID != "" || got.Next[3].Entry != "entry-mismatch" {
 		t.Errorf("mismatched source kept its media ID: %+v", got.Next[3])

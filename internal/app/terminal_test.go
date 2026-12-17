@@ -6,7 +6,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 )
 
 func TestDesktopTerminalControl(t *testing.T) {
@@ -41,51 +40,6 @@ func TestDesktopTerminalControl(t *testing.T) {
 	}
 	if call("previous", 0).Track.ID != "yt:one" {
 		t.Error("wrong previous track")
-	}
-}
-
-// TestDesktopTerminalControlLyrics reads a QQ Music track's own lyrics through
-// the desktop's terminal endpoint, as a desktop does: QQ Music's lyrics first,
-// with the desktop's lyrics offset.
-func TestDesktopTerminalControlLyrics(t *testing.T) {
-	srv := newQQLyricsServer(t, func(string) (int, string) {
-		return 0, "[00:01.00]From QQ Music\n[00:05.00]Second line\n[00:09.00]Third line"
-	})
-	a := newQuietApp(t, nil)
-	a.qq = &qqmusic.Client{BaseURL: srv.srv.URL}
-	stop, err := a.StartTerminalControl()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stop()
-	// No current track is no_track, not an error.
-	if res, err := control.Call(t.Context(), a.opts.DataDir, control.Request{Command: "lyrics"}); err != nil || !res.OK ||
-		res.Instance != "desktop" || res.Lyrics == nil || res.Lyrics.State != control.LyricNoTrack {
-		t.Fatalf("no track: %+v, %v", res, err)
-	}
-	p := a.GoPlayer()
-	p.PlayTracks([]media.Track{qqTrack("qq:" + qqMIDOne)}, 0)
-	waitPlayer(t, p, "QQ track", func(s player.State) bool {
-		cur, ok := s.Current()
-		return ok && cur.Track.ID == "qq:"+qqMIDOne
-	})
-	if res, err := control.Call(t.Context(), a.opts.DataDir, control.Request{Command: "seek", Value: 5.2}); err != nil || !res.OK || res.Status.Position != 5200 {
-		t.Fatalf("seek: %+v, %v", res, err)
-	}
-	res, err := control.Call(t.Context(), a.opts.DataDir, control.Request{Command: "lyrics"})
-	if err != nil || !res.OK || res.Instance != "desktop" || res.Lyrics == nil {
-		t.Fatalf("lyrics: %+v, %v", res, err)
-	}
-	l := res.Lyrics
-	if l.State != control.LyricSynced || l.TrackID != "qq:"+qqMIDOne || l.Source != "QQ Music" ||
-		l.Line != "Second line" || l.LineIndex != 1 || l.LineTimeMs != 5000 || l.PositionMs != 5200 {
-		t.Fatalf("lyrics = %+v", l)
-	}
-	if srv.asks.Load() != 1 {
-		t.Fatalf("QQ Music asked %d times", srv.asks.Load())
-	}
-	if got := srv.mids.Load(); got != qqMIDOne {
-		t.Fatalf("asked MID %v", got)
 	}
 }
 
@@ -139,66 +93,5 @@ func TestDesktopTerminalControlPlaylists(t *testing.T) {
 		after.Position != before.Position || after.Playing != before.Playing ||
 		after.Queue[0].Track.ID != before.Queue[0].Track.ID {
 		t.Fatalf("browsing changed playback: %+v -> %+v", before, after)
-	}
-}
-
-// TestDesktopTerminalControlLyricsSpeed moves the settings' timing of every
-// song with the speed the desktop plays at, positive and negative, keeping a
-// track's own timing where it is, and returns the status of the snapshot
-// the line was chosen in.
-func TestDesktopTerminalControlLyricsSpeed(t *testing.T) {
-	srv := newQQLyricsServer(t, func(string) (int, string) {
-		return 0, "[00:01.00]First\n[00:05.00]Second\n[00:09.00]Third"
-	})
-	for _, tc := range []struct {
-		name  string
-		speed float64
-		every int
-		pos   float64
-		line  string
-		index int
-		shift int
-	}{
-		{"2x positive", 2, 1000, 3.5, "Second", 1, 2000},
-		{"2x negative", 2, -1000, 6.5, "First", 0, -2000},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newQuietApp(t, nil)
-			a.qq = &qqmusic.Client{BaseURL: srv.srv.URL}
-			st := a.settings.Get()
-			st.SongSpeed = tc.speed
-			st.LyricsOffset = tc.every
-			if err := a.settings.Set(st); err != nil {
-				t.Fatal(err)
-			}
-			stop, err := a.StartTerminalControl()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer stop()
-			p := a.GoPlayer()
-			p.PlayTracks([]media.Track{qqTrack("qq:" + qqMIDOne)}, 0)
-			waitPlayer(t, p, "QQ track", func(s player.State) bool {
-				cur, ok := s.Current()
-				return ok && cur.Track.ID == "qq:"+qqMIDOne
-			})
-			p.SettingsChanged(st)
-			waitPlayer(t, p, "speed", func(s player.State) bool { return s.Speed == tc.speed })
-			if res, err := control.Call(t.Context(), a.opts.DataDir, control.Request{Command: "seek", Value: tc.pos}); err != nil || !res.OK {
-				t.Fatalf("seek: %+v, %v", res, err)
-			}
-			res, err := control.Call(t.Context(), a.opts.DataDir, control.Request{Command: "lyrics"})
-			if err != nil || !res.OK || res.Lyrics == nil || res.Status == nil {
-				t.Fatalf("lyrics: %+v, %v", res, err)
-			}
-			l := res.Lyrics
-			if l.State != control.LyricSynced || l.Line != tc.line || l.LineIndex != tc.index ||
-				l.OffsetMs != tc.shift || l.PositionMs != int64(tc.pos*1000) {
-				t.Fatalf("lyrics = %+v", l)
-			}
-			if res.Status.Position != l.PositionMs || res.Status.Track == nil || res.Status.Track.ID != l.TrackID {
-				t.Fatalf("status = %+v, lyrics = %+v", res.Status, l)
-			}
-		})
 	}
 }

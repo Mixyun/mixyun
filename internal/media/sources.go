@@ -37,7 +37,6 @@ type SourceInfo struct {
 
 // These persisted keys differ from media IDs for files and YouTube Music.
 const (
-	QQMusicSetting      = "qqmusic"
 	NetEaseSetting      = "netease"
 	SpotifySetting      = "spotify"
 	YouTubeMusicSetting = "youtubeMusic"
@@ -61,7 +60,6 @@ var sources = map[Source]SourceInfo{
 		Prefix: "sp", Setting: SpotifySetting, Playback: SpotifyPlayback,
 		Search: true, Playlists: true, SyncLikes: true, Radio: true,
 	},
-	SourceQQMusic:   {Prefix: "qq", Setting: QQMusicSetting, Playback: NativeStream, Search: true, NativeLyrics: true},
 	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
 	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true, Playlists: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},
