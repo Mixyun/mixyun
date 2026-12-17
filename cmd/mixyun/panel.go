@@ -249,6 +249,7 @@ func (s *shell) lyricsPanel(c *ui.Context) {
 	var actions func()
 	if cur, ok := s.st.Current(); ok && !cur.Track.IsEpisode() {
 		actions = func() {
+			s.lyricsChoiceButton(c, cur.Track, "panel", 16)
 			if s.iconButton(c, "lyrics-stage", "expand", locales.LyricsFullScreen(), false, 16).Clicked() {
 				s.toggleStage()
 			}

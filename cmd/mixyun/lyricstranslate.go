@@ -400,6 +400,7 @@ func (s *shell) lyricsRail(c *ui.Context, t media.Track, ly lyrics.Lyrics, lang 
 				s.lyricPick = lyricsPick{on: true, track: t.ID}
 			}
 		}
+		s.lyricsChoiceButton(c, t, "page", 18)
 	})
 }
 

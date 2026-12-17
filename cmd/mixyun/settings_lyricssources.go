@@ -182,6 +182,7 @@ func (s *shell) setLyricsSources(order []settings.LyricsSource) {
 func (s *shell) lyricsAgain() {
 	if cur, ok := s.st.Current(); ok {
 		s.forget("lyrics:" + cur.Track.ID)
+		s.forget(lyricsCandidatesKey(cur.Track))
 		s.forget("transcript:" + cur.Track.ID)
 	}
 }

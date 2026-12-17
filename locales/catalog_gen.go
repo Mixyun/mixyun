@@ -3752,6 +3752,16 @@ func (msgs Messages) CmdViewLyrics() string {
 	return Catalog.Format(msgs.locale, "cmdViewLyrics", nil)
 }
 
+// CmdViewLyricsChoice says "Choose lyrics source"
+// in the language the app shows.
+func CmdViewLyricsChoice() string { return In(i18n.Locale()).CmdViewLyricsChoice() }
+
+// CmdViewLyricsChoice says "Choose lyrics source"
+// in the language of msgs.
+func (msgs Messages) CmdViewLyricsChoice() string {
+	return Catalog.Format(msgs.locale, "cmdViewLyricsChoice", nil)
+}
+
 // CmdViewLyricsStage says "Show or hide the full-screen lyrics"
 // in the language the app shows.
 func CmdViewLyricsStage() string { return In(i18n.Locale()).CmdViewLyricsStage() }
@@ -12044,6 +12054,508 @@ func LyricsCaptionLanguageOriginal() string { return In(i18n.Locale()).LyricsCap
 // in the language of msgs.
 func (msgs Messages) LyricsCaptionLanguageOriginal() string {
 	return Catalog.Format(msgs.locale, "lyricsCaptionLanguageOriginal", nil)
+}
+
+// LyricsChoiceAbout says "Choose which source or recording supplies this track's lyrics and adjust its timing without interrupting playback."
+// in the language the app shows.
+func LyricsChoiceAbout() string { return In(i18n.Locale()).LyricsChoiceAbout() }
+
+// LyricsChoiceAbout says "Choose which source or recording supplies this track's lyrics and adjust its timing without interrupting playback."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAbout() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAbout", nil)
+}
+
+// LyricsChoiceActive says "active"
+// in the language the app shows.
+func LyricsChoiceActive() string { return In(i18n.Locale()).LyricsChoiceActive() }
+
+// LyricsChoiceActive says "active"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceActive() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceActive", nil)
+}
+
+// LyricsChoiceAutomatic says "Using automatic source"
+// in the language the app shows.
+func LyricsChoiceAutomatic() string { return In(i18n.Locale()).LyricsChoiceAutomatic() }
+
+// LyricsChoiceAutomatic says "Using automatic source"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAutomatic() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAutomatic", nil)
+}
+
+// LyricsChoiceAutomaticSource says "Using automatic source: {source}"
+// in the language the app shows.
+func LyricsChoiceAutomaticSource(source string) string {
+	return In(i18n.Locale()).LyricsChoiceAutomaticSource(source)
+}
+
+// LyricsChoiceAutomaticSource says "Using automatic source: {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAutomaticSource(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAutomaticSource", map[string]any{"source": source})
+}
+
+// LyricsChoiceCandidates says "Lyrics candidates"
+// in the language the app shows.
+func LyricsChoiceCandidates() string { return In(i18n.Locale()).LyricsChoiceCandidates() }
+
+// LyricsChoiceCandidates says "Lyrics candidates"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceCandidates() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceCandidates", nil)
+}
+
+// LyricsChoiceChosen says "chosen"
+// in the language the app shows.
+func LyricsChoiceChosen() string { return In(i18n.Locale()).LyricsChoiceChosen() }
+
+// LyricsChoiceChosen says "chosen"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceChosen() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceChosen", nil)
+}
+
+// LyricsChoiceChosenSource says "Using chosen source: {source}"
+// in the language the app shows.
+func LyricsChoiceChosenSource(source string) string {
+	return In(i18n.Locale()).LyricsChoiceChosenSource(source)
+}
+
+// LyricsChoiceChosenSource says "Using chosen source: {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceChosenSource(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceChosenSource", map[string]any{"source": source})
+}
+
+// LyricsChoiceClose says "close"
+// in the language the app shows.
+func LyricsChoiceClose() string { return In(i18n.Locale()).LyricsChoiceClose() }
+
+// LyricsChoiceClose says "close"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceClose() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceClose", nil)
+}
+
+// LyricsChoiceConfirm says "confirm"
+// in the language the app shows.
+func LyricsChoiceConfirm() string { return In(i18n.Locale()).LyricsChoiceConfirm() }
+
+// LyricsChoiceConfirm says "confirm"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirm() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirm", nil)
+}
+
+// LyricsChoiceConfirmLabel says "Confirm recording from {source}"
+// in the language the app shows.
+func LyricsChoiceConfirmLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceConfirmLabel(source)
+}
+
+// LyricsChoiceConfirmLabel says "Confirm recording from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirmLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirmLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceConfirmed says "confirmed"
+// in the language the app shows.
+func LyricsChoiceConfirmed() string { return In(i18n.Locale()).LyricsChoiceConfirmed() }
+
+// LyricsChoiceConfirmed says "confirmed"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirmed() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirmed", nil)
+}
+
+// LyricsChoiceEmpty says "No lyrics candidates found for this track."
+// in the language the app shows.
+func LyricsChoiceEmpty() string { return In(i18n.Locale()).LyricsChoiceEmpty() }
+
+// LyricsChoiceEmpty says "No lyrics candidates found for this track."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceEmpty() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceEmpty", nil)
+}
+
+// LyricsChoiceHasRomanization says "romanization"
+// in the language the app shows.
+func LyricsChoiceHasRomanization() string { return In(i18n.Locale()).LyricsChoiceHasRomanization() }
+
+// LyricsChoiceHasRomanization says "romanization"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceHasRomanization() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceHasRomanization", nil)
+}
+
+// LyricsChoiceHasTranslation says "translation"
+// in the language the app shows.
+func LyricsChoiceHasTranslation() string { return In(i18n.Locale()).LyricsChoiceHasTranslation() }
+
+// LyricsChoiceHasTranslation says "translation"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceHasTranslation() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceHasTranslation", nil)
+}
+
+// LyricsChoiceLines says "{count, plural, one {# line} other {# lines}}"
+// in the language the app shows.
+func LyricsChoiceLines(count int) string { return In(i18n.Locale()).LyricsChoiceLines(count) }
+
+// LyricsChoiceLines says "{count, plural, one {# line} other {# lines}}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceLines(count int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceLines", map[string]any{"count": count})
+}
+
+// LyricsChoiceLoading says "Looking for lyrics candidates…"
+// in the language the app shows.
+func LyricsChoiceLoading() string { return In(i18n.Locale()).LyricsChoiceLoading() }
+
+// LyricsChoiceLoading says "Looking for lyrics candidates…"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceLoading() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceLoading", nil)
+}
+
+// LyricsChoiceMatchDifferent says "different version · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchDifferent(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchDifferent(percent)
+}
+
+// LyricsChoiceMatchDifferent says "different version · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchDifferent(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchDifferent", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchSame says "recording match · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchSame(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchSame(percent)
+}
+
+// LyricsChoiceMatchSame says "recording match · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchSame(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchSame", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchUncertain says "uncertain match · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchUncertain(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchUncertain(percent)
+}
+
+// LyricsChoiceMatchUncertain says "uncertain match · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchUncertain(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchUncertain", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchUnknown says "no recording metadata"
+// in the language the app shows.
+func LyricsChoiceMatchUnknown() string { return In(i18n.Locale()).LyricsChoiceMatchUnknown() }
+
+// LyricsChoiceMatchUnknown says "no recording metadata"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchUnknown() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchUnknown", nil)
+}
+
+// LyricsChoiceOpen says "Lyrics source & timing"
+// in the language the app shows.
+func LyricsChoiceOpen() string { return In(i18n.Locale()).LyricsChoiceOpen() }
+
+// LyricsChoiceOpen says "Lyrics source & timing"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceOpen() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceOpen", nil)
+}
+
+// LyricsChoiceRefresh says "refresh"
+// in the language the app shows.
+func LyricsChoiceRefresh() string { return In(i18n.Locale()).LyricsChoiceRefresh() }
+
+// LyricsChoiceRefresh says "refresh"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRefresh() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRefresh", nil)
+}
+
+// LyricsChoiceReject says "reject"
+// in the language the app shows.
+func LyricsChoiceReject() string { return In(i18n.Locale()).LyricsChoiceReject() }
+
+// LyricsChoiceReject says "reject"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceReject() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceReject", nil)
+}
+
+// LyricsChoiceRejectLabel says "Reject recording from {source}"
+// in the language the app shows.
+func LyricsChoiceRejectLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceRejectLabel(source)
+}
+
+// LyricsChoiceRejectLabel says "Reject recording from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRejectLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRejectLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceRejected says "rejected"
+// in the language the app shows.
+func LyricsChoiceRejected() string { return In(i18n.Locale()).LyricsChoiceRejected() }
+
+// LyricsChoiceRejected says "rejected"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRejected() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRejected", nil)
+}
+
+// LyricsChoiceReset says "reset to default"
+// in the language the app shows.
+func LyricsChoiceReset() string { return In(i18n.Locale()).LyricsChoiceReset() }
+
+// LyricsChoiceReset says "reset to default"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceReset() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceReset", nil)
+}
+
+// LyricsChoiceTimelineInstrumental says "instrumental"
+// in the language the app shows.
+func LyricsChoiceTimelineInstrumental() string {
+	return In(i18n.Locale()).LyricsChoiceTimelineInstrumental()
+}
+
+// LyricsChoiceTimelineInstrumental says "instrumental"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineInstrumental() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineInstrumental", nil)
+}
+
+// LyricsChoiceTimelineLine says "synced"
+// in the language the app shows.
+func LyricsChoiceTimelineLine() string { return In(i18n.Locale()).LyricsChoiceTimelineLine() }
+
+// LyricsChoiceTimelineLine says "synced"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineLine() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineLine", nil)
+}
+
+// LyricsChoiceTimelinePlain says "plain"
+// in the language the app shows.
+func LyricsChoiceTimelinePlain() string { return In(i18n.Locale()).LyricsChoiceTimelinePlain() }
+
+// LyricsChoiceTimelinePlain says "plain"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelinePlain() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelinePlain", nil)
+}
+
+// LyricsChoiceTimelineWord says "word-synced"
+// in the language the app shows.
+func LyricsChoiceTimelineWord() string { return In(i18n.Locale()).LyricsChoiceTimelineWord() }
+
+// LyricsChoiceTimelineWord says "word-synced"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineWord() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineWord", nil)
+}
+
+// LyricsChoiceTiming says "Timing offset"
+// in the language the app shows.
+func LyricsChoiceTiming() string { return In(i18n.Locale()).LyricsChoiceTiming() }
+
+// LyricsChoiceTiming says "Timing offset"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTiming() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTiming", nil)
+}
+
+// LyricsChoiceTimingUnavailable says "Timing adjustment is available when synced lyrics are active."
+// in the language the app shows.
+func LyricsChoiceTimingUnavailable() string { return In(i18n.Locale()).LyricsChoiceTimingUnavailable() }
+
+// LyricsChoiceTimingUnavailable says "Timing adjustment is available when synced lyrics are active."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimingUnavailable() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimingUnavailable", nil)
+}
+
+// LyricsChoiceTitle says "Lyrics source & timing"
+// in the language the app shows.
+func LyricsChoiceTitle() string { return In(i18n.Locale()).LyricsChoiceTitle() }
+
+// LyricsChoiceTitle says "Lyrics source & timing"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTitle() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTitle", nil)
+}
+
+// LyricsChoiceTranslation says "Translation source"
+// in the language the app shows.
+func LyricsChoiceTranslation() string { return In(i18n.Locale()).LyricsChoiceTranslation() }
+
+// LyricsChoiceTranslation says "Translation source"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslation() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslation", nil)
+}
+
+// LyricsChoiceTranslationAuto says "Automatic"
+// in the language the app shows.
+func LyricsChoiceTranslationAuto() string { return In(i18n.Locale()).LyricsChoiceTranslationAuto() }
+
+// LyricsChoiceTranslationAuto says "Automatic"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslationAuto() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslationAuto", nil)
+}
+
+// LyricsChoiceTranslationLLM says "Language model"
+// in the language the app shows.
+func LyricsChoiceTranslationLLM() string { return In(i18n.Locale()).LyricsChoiceTranslationLLM() }
+
+// LyricsChoiceTranslationLLM says "Language model"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslationLLM() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslationLLM", nil)
+}
+
+// LyricsChoiceUse says "use"
+// in the language the app shows.
+func LyricsChoiceUse() string { return In(i18n.Locale()).LyricsChoiceUse() }
+
+// LyricsChoiceUse says "use"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUse() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUse", nil)
+}
+
+// LyricsChoiceUseLabel says "Use lyrics from {source}"
+// in the language the app shows.
+func LyricsChoiceUseLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceUseLabel(source)
+}
+
+// LyricsChoiceUseLabel says "Use lyrics from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUseLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUseLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceUsing says "using"
+// in the language the app shows.
+func LyricsChoiceUsing() string { return In(i18n.Locale()).LyricsChoiceUsing() }
+
+// LyricsChoiceUsing says "using"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUsing() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUsing", nil)
+}
+
+// LyricsChoiceVersion says "version: {version}"
+// in the language the app shows.
+func LyricsChoiceVersion(version string) string {
+	return In(i18n.Locale()).LyricsChoiceVersion(version)
+}
+
+// LyricsChoiceVersion says "version: {version}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersion(version string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersion", map[string]any{"version": version})
+}
+
+// LyricsChoiceVersionAcoustic says "acoustic"
+// in the language the app shows.
+func LyricsChoiceVersionAcoustic() string { return In(i18n.Locale()).LyricsChoiceVersionAcoustic() }
+
+// LyricsChoiceVersionAcoustic says "acoustic"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionAcoustic() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionAcoustic", nil)
+}
+
+// LyricsChoiceVersionAltered says "altered"
+// in the language the app shows.
+func LyricsChoiceVersionAltered() string { return In(i18n.Locale()).LyricsChoiceVersionAltered() }
+
+// LyricsChoiceVersionAltered says "altered"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionAltered() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionAltered", nil)
+}
+
+// LyricsChoiceVersionCover says "cover"
+// in the language the app shows.
+func LyricsChoiceVersionCover() string { return In(i18n.Locale()).LyricsChoiceVersionCover() }
+
+// LyricsChoiceVersionCover says "cover"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionCover() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionCover", nil)
+}
+
+// LyricsChoiceVersionDemo says "demo"
+// in the language the app shows.
+func LyricsChoiceVersionDemo() string { return In(i18n.Locale()).LyricsChoiceVersionDemo() }
+
+// LyricsChoiceVersionDemo says "demo"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionDemo() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionDemo", nil)
+}
+
+// LyricsChoiceVersionInstrumental says "instrumental"
+// in the language the app shows.
+func LyricsChoiceVersionInstrumental() string {
+	return In(i18n.Locale()).LyricsChoiceVersionInstrumental()
+}
+
+// LyricsChoiceVersionInstrumental says "instrumental"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionInstrumental() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionInstrumental", nil)
+}
+
+// LyricsChoiceVersionLive says "live"
+// in the language the app shows.
+func LyricsChoiceVersionLive() string { return In(i18n.Locale()).LyricsChoiceVersionLive() }
+
+// LyricsChoiceVersionLive says "live"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionLive() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionLive", nil)
+}
+
+// LyricsChoiceVersionRemix says "remix"
+// in the language the app shows.
+func LyricsChoiceVersionRemix() string { return In(i18n.Locale()).LyricsChoiceVersionRemix() }
+
+// LyricsChoiceVersionRemix says "remix"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionRemix() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionRemix", nil)
+}
+
+// LyricsChoiceVersionStudio says "studio"
+// in the language the app shows.
+func LyricsChoiceVersionStudio() string { return In(i18n.Locale()).LyricsChoiceVersionStudio() }
+
+// LyricsChoiceVersionStudio says "studio"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionStudio() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionStudio", nil)
 }
 
 // LyricsCreditBy says " · submitted by {by}"

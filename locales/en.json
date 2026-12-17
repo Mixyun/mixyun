@@ -657,6 +657,7 @@
   },
   "cmdViewKeepOnTop": "Keep the window on top, or not",
   "cmdViewLyrics": "Show or hide the lyrics",
+  "cmdViewLyricsChoice": "Choose lyrics source",
   "cmdViewLyricsStage": "Show or hide the full-screen lyrics",
   "cmdViewMini": "Mini player",
   "cmdViewMovingCovers": "Show or hide moving covers",
@@ -3490,6 +3491,124 @@
   "lyricsCaptionLanguage": "Caption language",
   "lyricsCaptionLanguageDescription": "Lyrics from YouTube captions come in this language when the video has captions in it, and in the video's own else.",
   "lyricsCaptionLanguageOriginal": "Original",
+  "lyricsChoiceAbout": "Choose which source or recording supplies this track's lyrics and adjust its timing without interrupting playback.",
+  "lyricsChoiceActive": "active",
+  "lyricsChoiceAutomatic": "Using automatic source",
+  "lyricsChoiceAutomaticSource": "Using automatic source: {source}",
+  "@lyricsChoiceAutomaticSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceCandidates": "Lyrics candidates",
+  "lyricsChoiceChosen": "chosen",
+  "lyricsChoiceChosenSource": "Using chosen source: {source}",
+  "@lyricsChoiceChosenSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceClose": "close",
+  "lyricsChoiceConfirm": "confirm",
+  "lyricsChoiceConfirmLabel": "Confirm recording from {source}",
+  "@lyricsChoiceConfirmLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceConfirmed": "confirmed",
+  "lyricsChoiceEmpty": "No lyrics candidates found for this track.",
+  "lyricsChoiceHasRomanization": "romanization",
+  "lyricsChoiceHasTranslation": "translation",
+  "lyricsChoiceLines": "{count, plural, one {# line} other {# lines}}",
+  "@lyricsChoiceLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsChoiceLoading": "Looking for lyrics candidates…",
+  "lyricsChoiceMatchDifferent": "different version · {percent}%",
+  "@lyricsChoiceMatchDifferent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsChoiceMatchSame": "recording match · {percent}%",
+  "@lyricsChoiceMatchSame": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsChoiceMatchUncertain": "uncertain match · {percent}%",
+  "@lyricsChoiceMatchUncertain": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsChoiceMatchUnknown": "no recording metadata",
+  "lyricsChoiceOpen": "Lyrics source & timing",
+  "lyricsChoiceRefresh": "refresh",
+  "lyricsChoiceReject": "reject",
+  "lyricsChoiceRejectLabel": "Reject recording from {source}",
+  "@lyricsChoiceRejectLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceRejected": "rejected",
+  "lyricsChoiceReset": "reset to default",
+  "lyricsChoiceTimelineInstrumental": "instrumental",
+  "lyricsChoiceTimelineLine": "synced",
+  "lyricsChoiceTimelinePlain": "plain",
+  "lyricsChoiceTimelineWord": "word-synced",
+  "lyricsChoiceTiming": "Timing offset",
+  "lyricsChoiceTimingUnavailable": "Timing adjustment is available when synced lyrics are active.",
+  "lyricsChoiceTitle": "Lyrics source & timing",
+  "lyricsChoiceTranslation": "Translation source",
+  "lyricsChoiceTranslationAuto": "Automatic",
+  "lyricsChoiceTranslationLLM": "Language model",
+  "lyricsChoiceUse": "use",
+  "lyricsChoiceUseLabel": "Use lyrics from {source}",
+  "@lyricsChoiceUseLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceUsing": "using",
+  "lyricsChoiceVersion": "version: {version}",
+  "@lyricsChoiceVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsChoiceVersionAcoustic": "acoustic",
+  "lyricsChoiceVersionAltered": "altered",
+  "lyricsChoiceVersionCover": "cover",
+  "lyricsChoiceVersionDemo": "demo",
+  "lyricsChoiceVersionInstrumental": "instrumental",
+  "lyricsChoiceVersionLive": "live",
+  "lyricsChoiceVersionRemix": "remix",
+  "lyricsChoiceVersionStudio": "studio",
   "lyricsCreditBy": " · submitted by {by}",
   "@lyricsCreditBy": {
     "placeholders": {
