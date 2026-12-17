@@ -95,6 +95,10 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 			run.sources = append(run.sources, source)
 		}
 	}
+	// A plugin source's search is issued once, by Catalog.SearchProgress,
+	// together with the built-in services; the run only tracks it here so
+	// its status shows while the answer is on its way.
+	run.sources = append(run.sources, s.pluginSearchSources()...)
 	s.searchRun = run
 	run.result = fetch(s, key, func(parent context.Context) (app.SearchResponse, error) {
 		request, stop := context.WithCancel(parent)
@@ -184,7 +188,10 @@ func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
 		if !s.sourceOn(source) {
 			continue
 		}
-		label := sourceName(source)
+		if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
+			continue
+		}
+		label := s.searchScopeSourceLabel(source)
 		if err := run.failed[source]; err != nil {
 			ui.Text(c, label+" · "+err.Error()).TextColor(s.lk.danger)
 			if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Disabled(!run.result.done).Clicked() {

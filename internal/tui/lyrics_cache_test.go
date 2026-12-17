@@ -210,3 +210,121 @@ func TestLateLyricsDroppedAfterSettingsChange(t *testing.T) {
 		t.Errorf("the late old answer replaced the new lyrics: source %q", got)
 	}
 }
+
+type identityLyricsBackend struct {
+	*fakeBackend
+	mu       sync.Mutex
+	identity string
+}
+
+func (b *identityLyricsBackend) LyricsIdentity(t media.Track) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.identity != "" {
+		return b.identity
+	}
+	return t.ID
+}
+
+func (b *identityLyricsBackend) setIdentity(identity string) {
+	b.mu.Lock()
+	b.identity = identity
+	b.mu.Unlock()
+}
+
+// TestLyricsCacheInvalidatedByIdentityChange refetches a Spotify track when
+// the desktop matches it to another NetEase recording.
+func TestLyricsCacheInvalidatedByIdentityChange(t *testing.T) {
+	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	fb := newFakeBackend(base)
+	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "first recording"}}}}
+	b := &identityLyricsBackend{fakeBackend: fb, identity: "sp:x|ne:1"}
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: b, Clock: newFakeClock(base)})
+	track := media.Track{ID: "sp:x", Source: media.SourceSpotify, Title: "Song", DurationMs: 200000}
+	app.snap.Track = &track
+	app.snap.Index = 0
+	app.snap.Queue = []QueueItem{{UID: "e1", Track: track}}
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "sp:x")
+	if got := app.lyricsCache["sp:x"].bundle.Lyrics.Lines[0].Text; got != "first recording" {
+		t.Fatalf("first lyric = %q", got)
+	}
+
+	fb.mu.Lock()
+	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "second recording"}}}}
+	fb.mu.Unlock()
+	b.setIdentity("sp:x|ne:2")
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "sp:x")
+	if n := fb.askedLyrics("sp:x"); n != 2 {
+		t.Errorf("lyrics asked %d times after rematch, want 2", n)
+	}
+	if got := app.lyricsCache["sp:x"].bundle.Lyrics.Lines[0].Text; got != "second recording" {
+		t.Errorf("lyric after rematch = %q, want second recording", got)
+	}
+}
+
+type delayedTrackBackend struct {
+	*fakeBackend
+	trackID  string
+	started  chan struct{}
+	release  chan struct{}
+	once     sync.Once
+	oldLines []lyrics.Line
+}
+
+func (b *delayedTrackBackend) Lyrics(ctx context.Context, t media.Track) (LyricsBundle, error) {
+	if t.ID == b.trackID {
+		b.once.Do(func() { close(b.started) })
+		select {
+		case <-b.release:
+		case <-ctx.Done():
+			return LyricsBundle{}, ctx.Err()
+		}
+		return LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: b.oldLines}}, nil
+	}
+	return b.fakeBackend.Lyrics(ctx, t)
+}
+
+// TestLateLyricsOfTrackBeforeDroppedOnSwitch keeps an answer from the track
+// before from replacing later state after the track changed.
+func TestLateLyricsOfTrackBeforeDroppedOnSwitch(t *testing.T) {
+	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	fb := newFakeBackend(base)
+	fb.lyricsByID["yt:200"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Unison",
+		Lines: []lyrics.Line{{TimeMs: 1000, Text: "next track lyric"}}}}
+	b := &delayedTrackBackend{fakeBackend: fb, trackID: "ne:100",
+		started: make(chan struct{}), release: make(chan struct{}),
+		oldLines: []lyrics.Line{{TimeMs: 1000, Text: "old track lyric"}}}
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: b, Clock: newFakeClock(base)})
+	app.syncLyricsForSnapshot()
+	select {
+	case <-b.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("old track lyrics ask did not start")
+	}
+	next := app.snap.Queue[1].Track
+	app.snap.Track = &next
+	app.snap.Index = 0
+	app.snap.Queue = app.snap.Queue[1:]
+	app.syncLyricsForSnapshot()
+	settleLyrics(t, app, "yt:200")
+	if got := app.lyricsCache["yt:200"].bundle.Lyrics.Lines[0].Text; got != "next track lyric" {
+		t.Fatalf("next track lyric = %q", got)
+	}
+	close(b.release)
+	select {
+	case msg := <-app.asyncCh:
+		msg.fn(app)
+	case <-time.After(2 * time.Second):
+		t.Fatal("late old track answer did not arrive")
+	}
+	if _, kept := app.lyricsCache["ne:100"]; kept {
+		t.Error("late old track answer was kept")
+	}
+	if got := app.lyricsCache["yt:200"].bundle.Lyrics.Lines[0].Text; got != "next track lyric" {
+		t.Errorf("next track lyric changed to %q", got)
+	}
+}

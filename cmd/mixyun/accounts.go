@@ -36,7 +36,7 @@ func (s *shell) accountSettings(c *ui.Context) {
 	if s.sourceOn(media.SourceYouTube) {
 		s.youtubeAccount(c, st.YouTube)
 	}
-	// shortcut: Navidrome has no switch in Settings › Sources; add one if asked.
+	// shortcut: Navidrome has no switch in the music sources; add one if asked.
 	s.navidromeAccount(c, st.Navidrome)
 	if s.sourceOn(media.SourceJellyfin) {
 		s.jellyfinAccount(c, st.Jellyfin)

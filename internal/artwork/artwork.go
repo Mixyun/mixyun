@@ -4,16 +4,13 @@ package artwork
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	_ "image/jpeg" // artwork is mostly JPEG
 	_ "image/png"
-	"io"
 	"math"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -34,32 +31,9 @@ func New() *Client { return &Client{HTTP: &http.Client{Timeout: 15 * time.Second
 
 // Color returns the accent color of the artwork at rawURL, as "#rrggbb".
 func (c *Client) Color(ctx context.Context, rawURL string) (string, error) {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme != "https" {
-		return "", errors.New("artwork: only https artwork is read")
-	}
-	if c.Store != nil {
-		img, err := c.Store.Image(ctx, u.String())
-		if err != nil {
-			return "", err
-		}
-		return Hex(Pick(img)), nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	img, err := c.image(ctx, rawURL)
 	if err != nil {
 		return "", err
-	}
-	res, err := c.HTTP.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("artwork: %w", err)
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("artwork: HTTP %d", res.StatusCode)
-	}
-	img, _, err := image.Decode(io.LimitReader(res.Body, maxSize))
-	if err != nil {
-		return "", fmt.Errorf("artwork: %w", err)
 	}
 	return Hex(Pick(img)), nil
 }

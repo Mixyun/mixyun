@@ -6,10 +6,10 @@ import "testing"
 // own switch, prefix and native file playback route.
 func TestJellyfinSource(t *testing.T) {
 	info := SourceJellyfin.Info()
-	if info.Prefix != "jf" || info.Setting != JellyfinSetting || info.Playback != JellyfinFile || !info.Search {
+	if info.Prefix != "jf" || info.Setting != JellyfinSetting || info.Playback != JellyfinFile || !info.Search || !info.Playlists {
 		t.Fatalf("Jellyfin capabilities = %+v", info)
 	}
-	if info.SelectQuality || info.Playlists || info.SyncLikes || info.Suggestions || info.Radio {
+	if info.SelectQuality || info.SyncLikes || info.Suggestions || info.Radio {
 		t.Fatalf("Jellyfin has capabilities it doesn't implement: %+v", info)
 	}
 	if id := ID(SourceJellyfin, "srv-a.lib-shared.song1"); id != "jf:srv-a.lib-shared.song1" {

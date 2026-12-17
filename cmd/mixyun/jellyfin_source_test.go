@@ -61,7 +61,7 @@ func TestJellyfinSourceSettings(t *testing.T) {
 	}
 }
 
-// TestJellyfinSourceRender draws the real Settings › Music sources entry and
+// TestJellyfinSourceRender draws the real Marketplace › Sources entry and
 // the Jellyfin search results to MIXMUSIC_RENDER, for isolated evidence.
 func TestJellyfinSourceRender(t *testing.T) {
 	dir := os.Getenv("MIXMUSIC_RENDER")
@@ -70,9 +70,9 @@ func TestJellyfinSourceRender(t *testing.T) {
 	}
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)
-	show(s, tt, "/settings/sources")
+	show(s, tt, "/marketplace/sources")
 	if !tt.HasText("Jellyfin") {
-		t.Fatalf("Settings › Music sources doesn't show Jellyfin: %q", tt.Texts())
+		t.Fatalf("Marketplace › Sources doesn't show Jellyfin: %q", tt.Texts())
 	}
 	renderTo(t, s, tt, dir, "jellyfin-source-switch")
 

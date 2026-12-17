@@ -27,14 +27,13 @@ import (
 const neteaseSecret = "netease-session"
 
 // neteaseLevel is the quality NetEase is asked for, as Settings › Quality
-// says: lossless (FLAC) at best, of which NetEase gives the most the
-// account may have, 320 kbit/s MP3 to one who isn't a member; 128 kbit/s
-// MP3 to save data.
+// says: best asks for Hi-Res lossless first, then lossless and exhigh;
+// 128 kbit/s standard to save data.
 func neteaseLevel(q stream.Quality) string { return engine.NetEaseLevel(q) }
 
 // neteaseLevelNow is neteaseLevel, but when data saver comes only of the
 // metered connection (SaverOnMetered), as a phone's mobile data, NetEase
-// drops one step from lossless: 320 kbit/s, not 128.
+// drops one step from lossless: 320 kbit/s exhigh, not 128 kbit/s standard.
 func (a *App) neteaseLevelNow(q stream.Quality) string {
 	if q == stream.QualitySaver && a.settings.Get().Quality != settings.QualitySaver {
 		return "exhigh"

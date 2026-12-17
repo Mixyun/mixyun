@@ -10,7 +10,7 @@ import (
 // moves on from at once, and take the dislike back with a like.
 func TestDislike(t *testing.T) {
 	h := newTestHost(t)
-	h.install("thumbs", manifest("thumbs"), map[string]string{"index.js": `
+	h.install("thumbs", manifest("thumbs", "playback"), map[string]string{"index.js": `
 const strobe = { id: "yt:1", source: "youtube", title: "Strobe", artists: [{ name: "deadmau5" }], durationMs: 1000, artwork: [] };
 const teardrop = { id: "yt:2", source: "youtube", title: "Teardrop", artists: [{ name: "Massive Attack" }], durationMs: 1000, artwork: [] };
 export default function activate(api) {

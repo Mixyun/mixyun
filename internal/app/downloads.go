@@ -185,7 +185,11 @@ func (a *App) playsOffline(t media.Track) bool {
 	if err != nil {
 		return false
 	}
-	return a.downloads.Snapshot().HasVideo(video) || a.cache != nil && a.cache.Has(video)
+	quality := stream.QualityBest
+	if a.resolver != nil {
+		quality = a.resolver.Quality()
+	}
+	return a.downloads.Snapshot().HasVideo(video) || a.cache.HasAny(stream.OfflineCacheKeys(video, quality)...)
 }
 
 // kugouCachedKey returns the stream key of t when t is a valid Kugou

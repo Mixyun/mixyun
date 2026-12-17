@@ -26,6 +26,14 @@ var ErrSignedOut = errors.New("not connected to Jellyfin")
 // ErrUnauthorized is returned when the server refuses the token.
 var ErrUnauthorized = errors.New("jellyfin: the server refused the token")
 
+// ErrForbidden is returned when the token is accepted but lacks permission
+// for the item or playlist asked for.
+var ErrForbidden = errors.New("jellyfin: permission denied")
+
+// ErrNoUser is returned by CurrentUser for a token that belongs to no user,
+// such as a Dashboard API key.
+var ErrNoUser = errors.New("jellyfin: the token belongs to no user")
+
 // ErrEmptyQuery is returned by Search for a search of nothing.
 var ErrEmptyQuery = errors.New("jellyfin: empty search")
 
@@ -157,13 +165,16 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		return fmt.Errorf("Jellyfin doesn't answer: %w", err)
 	}
 	defer resp.Body.Close()
-	switch {
-	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
 		return ErrUnauthorized
-	case resp.StatusCode == http.StatusNotFound:
+	case http.StatusForbidden:
+		return ErrForbidden
+	case http.StatusNotFound:
 		return ErrNotFound
-	case resp.StatusCode != http.StatusOK:
-		return fmt.Errorf("Jellyfin answered HTTP %d", resp.StatusCode)
+	case http.StatusOK:
+	default:
+		return &statusError{code: resp.StatusCode}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
@@ -176,6 +187,37 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		return errors.New("this isn't Jellyfin's JSON")
 	}
 	return nil
+}
+
+// statusError is an HTTP status the client doesn't map to a named error.
+type statusError struct{ code int }
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("Jellyfin answered HTTP %d", e.code)
+}
+
+// User is the Jellyfin user a token belongs to.
+type User struct {
+	ID   string `json:"Id"`
+	Name string `json:"Name"`
+}
+
+// CurrentUser confirms the token's user identity by GET /Users/Me. A token
+// that belongs to no user, such as a Dashboard API key, returns ErrNoUser;
+// the caller keeps the connection for library search and playback alone.
+func (c *Client) CurrentUser(ctx context.Context) (User, error) {
+	var out User
+	if err := c.call(ctx, "/Users/Me", nil, &out); err != nil {
+		var se *statusError
+		if errors.As(err, &se) && se.code == http.StatusBadRequest {
+			return User{}, ErrNoUser
+		}
+		return User{}, err
+	}
+	if !validID(out.ID) {
+		return User{}, ErrNoUser
+	}
+	return out, nil
 }
 
 // ServerInfo is what a server says of itself, without signing in.
@@ -318,6 +360,132 @@ func (c *Client) search(ctx context.Context, libraryID, query string, limit, off
 		StartIndex       int    `json:"StartIndex"`
 	}
 	if err := c.call(ctx, "/Items", params, &r); err != nil {
+		return Page{}, err
+	}
+	if r.Items == nil {
+		r.Items = []Item{}
+	}
+	for _, item := range r.Items {
+		if err := c.checkServer(ctx, item.ServerID); err != nil {
+			return Page{}, err
+		}
+	}
+	return Page{Items: r.Items, Total: r.TotalRecordCount, Start: offset, Limit: limit}, nil
+}
+
+// Playlist is one playlist in a user's Jellyfin library.
+type Playlist struct {
+	ID         string `json:"Id"`
+	Name       string `json:"Name"`
+	Overview   string `json:"Overview,omitempty"`
+	ChildCount int    `json:"ChildCount,omitempty"`
+	OwnerID    string `json:"OwnerUserId,omitempty"`
+	OpenAccess bool   `json:"OpenAccess,omitempty"`
+	ServerID   string `json:"ServerId,omitempty"`
+}
+
+// PlaylistPage is one page of a user's playlists.
+type PlaylistPage struct {
+	Items []Playlist
+	Total int
+	Start int
+	Limit int
+}
+
+// UserPlaylists lists the playlists of userID, a page at a time. The user ID
+// is sent with the request, so a token serving several users never lists
+// another user's playlists.
+func (c *Client) UserPlaylists(ctx context.Context, userID string, limit, offset int) (PlaylistPage, error) {
+	if !validID(userID) {
+		return PlaylistPage{}, ErrBadItemID
+	}
+	if limit <= 0 {
+		limit = defaultLimit
+	}
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	params := url.Values{
+		"IncludeItemTypes": {"Playlist"},
+		"Recursive":        {"true"},
+		"userId":           {userID},
+		"StartIndex":       {fmt.Sprint(offset)},
+		"Limit":            {fmt.Sprint(limit)},
+		"Fields":           {"ChildCount,Overview"},
+	}
+	var r struct {
+		Items            []Playlist `json:"Items"`
+		TotalRecordCount int        `json:"TotalRecordCount"`
+		StartIndex       int        `json:"StartIndex"`
+	}
+	if err := c.call(ctx, "/Items", params, &r); err != nil {
+		return PlaylistPage{}, err
+	}
+	if r.Items == nil {
+		r.Items = []Playlist{}
+	}
+	for _, p := range r.Items {
+		if p.ServerID != "" {
+			if err := c.checkServer(ctx, p.ServerID); err != nil {
+				return PlaylistPage{}, err
+			}
+		}
+	}
+	return PlaylistPage{Items: r.Items, Total: r.TotalRecordCount, Start: offset, Limit: limit}, nil
+}
+
+// PlaylistInfo reads one playlist's name and ownership. The server checks
+// whether the signed-in user may open it.
+func (c *Client) PlaylistInfo(ctx context.Context, playlistID string) (Playlist, error) {
+	if !validID(playlistID) {
+		return Playlist{}, ErrBadItemID
+	}
+	var out Playlist
+	if err := c.call(ctx, "/Playlists/"+url.PathEscape(playlistID), nil, &out); err != nil {
+		return Playlist{}, err
+	}
+	if out.ID == "" {
+		out.ID = playlistID
+	}
+	if out.ServerID != "" {
+		if err := c.checkServer(ctx, out.ServerID); err != nil {
+			return Playlist{}, err
+		}
+	}
+	return out, nil
+}
+
+// PlaylistItems reads one page of a playlist's tracks for userID. The server
+// enforces whether userID owns the playlist, has a share for it, or it is
+// open; a refusal is ErrForbidden and a missing playlist ErrNotFound.
+func (c *Client) PlaylistItems(ctx context.Context, playlistID, userID string, limit, offset int) (Page, error) {
+	if !validID(playlistID) || !validID(userID) {
+		return Page{}, ErrBadItemID
+	}
+	if limit <= 0 {
+		limit = defaultLimit
+	}
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	params := url.Values{
+		"userId":     {userID},
+		"StartIndex": {fmt.Sprint(offset)},
+		"Limit":      {fmt.Sprint(limit)},
+		"Fields":     {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear,Container"},
+	}
+	var r struct {
+		Items            []Item `json:"Items"`
+		TotalRecordCount int    `json:"TotalRecordCount"`
+		StartIndex       int    `json:"StartIndex"`
+	}
+	if err := c.call(ctx, "/Playlists/"+url.PathEscape(playlistID)+"/Items", params, &r); err != nil {
 		return Page{}, err
 	}
 	if r.Items == nil {

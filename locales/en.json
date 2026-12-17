@@ -104,6 +104,8 @@
   "accountSettingsJellyfinSignedIn": "Signed in to Jellyfin",
   "accountSettingsJellyfinToken": "API token",
   "accountSettingsJellyfinUse": "Use {name}",
+  "accountSettingsJellyfinUser": "Jellyfin user",
+  "accountSettingsJellyfinUserTokenNeeded": "Playlists need a Jellyfin user access token. An API key has no user identity; library search and playback still work.",
   "accountSettingsJellyfinWaiting": "connecting…",
   "@accountSettingsLastfmWaiting": {
     "placeholders": {
@@ -3777,6 +3779,20 @@
   "lyricsTranslationFailed": "Translation isn't available right now.",
   "lyricsTranslationWaiting": "Translation is on its way…",
   "lyricsUnisonFirstTip": "Shows the lyrics in Latin letters too. While it's on, the lyrics of the track playing and its video ID go to Unison, which has Google romanize them with the vowels their script leaves out; until they come, or when they can't, they're made on this computer.",
+  "marketplaceSource": "Marketplace source",
+  "marketplaceSourceGroup": "Community marketplace",
+  "marketplaceRemote": "Remote marketplace",
+  "marketplaceRemoteAbout": "Read themes and plugins from the HTTPS registry. Turning it off keeps installed add-ons and their data.",
+  "marketplaceRegistryURL": "Registry address",
+  "marketplaceRegistryVerify": "verify",
+  "marketplaceRegistryUse": "use this registry",
+  "marketplaceRegistryVerified": "Registry verified: {themes} themes, {plugins} plugins.",
+  "marketplaceRegistrySwitched": "Switched to this registry.",
+  "marketplaceRegistryCurrent": "Current: {url}",
+  "marketplaceRegistryOff": "Off",
+  "marketplaceLegacyRegistry": "This is the legacy upstream default. Set a self-hosted HTTPS registry when ready; custom addresses are kept.",
+  "marketplaceOff": "The remote marketplace is turned off. Installed themes and plugins still work.",
+  "marketplaceManageSource": "Manage marketplace source",
   "marketplaceAsksForList": "asks for {permissions}",
   "@marketplaceAsksForList": {
     "placeholders": {
@@ -3833,6 +3849,7 @@
   "marketplaceShareYours": "Share yours",
   "marketplaceThemes": "themes",
   "marketplaceTitle": "Marketplace",
+  "marketplaceSources": "sources",
   "marketplaceUpdateTo": "update to {version}",
   "@marketplaceUpdateTo": {
     "placeholders": {
@@ -5556,7 +5573,6 @@
   "settingsTabPlayback": "playback",
   "settingsTabPlugins": "plugins",
   "settingsTabShortcuts": "shortcuts",
-  "settingsTabSources": "sources",
   "settingsTabStorage": "storage",
   "settingsTabSync": "cloud sync",
   "settingsTitle": "Settings",
@@ -5791,7 +5807,7 @@
   "sourcesFiles": "Local files",
   "sourcesGroup": "Music sources",
   "sourcesMatchNote": "Spotify's songs play by finding them here: matching still looks here while it's off, but if it can't, some Spotify songs may not play.",
-  "sourcesResetAbout": "Turns every music source on.",
+  "sourcesResetAbout": "Restores the default music sources.",
   "sourcesYouTube": "YouTube videos",
   "speedAt": "{speed}, at their own pitch.",
   "@speedAt": {

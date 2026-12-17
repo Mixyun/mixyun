@@ -49,6 +49,8 @@ func (s *shell) pluginSettings(c *ui.Context) {
 		}
 		s.problems(c, addons.KindPlugin)
 	})
+	s.sourceSettings(c)
+	s.marketplaceSourceSettings(c)
 }
 
 // enablePlugin enables a plugin, once the user said they trust it, or

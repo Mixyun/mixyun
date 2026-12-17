@@ -66,6 +66,37 @@ func TestLocalLyricsBesideFile(t *testing.T) {
 	}
 }
 
+func TestAskExtraPluginSourcesAfterKnownSources(t *testing.T) {
+	known := lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{{TimeMs: 1000, Text: "known"}, {TimeMs: 2000, Text: "two"}}}
+	extra := lyrics.Lyrics{Synced: true, Source: "Plugin", Lines: []lyrics.Line{{TimeMs: 1000, Text: "extra"}, {TimeMs: 2000, Text: "two"}}}
+	set := settings.Lyrics{LyricsSources: []settings.LyricsSource{{Key: settings.LyricsLRCLIB}}}
+	tasks := 0
+	got, err := Ask(context.Background(), media.Track{ID: "yt:1", Title: "Song"}, lyrics.Query{Title: "Song"}, set, map[string]Lookup{
+		settings.LyricsLRCLIB: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			return lyrics.Lyrics{}, lyrics.ErrNotFound
+		},
+		"plugin-source": func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			tasks++
+			return extra, nil
+		},
+	})
+	if err != nil || got.Source != "Plugin" || tasks != 1 {
+		t.Fatalf("lyrics = %+v, %v; tasks %d", got, err, tasks)
+	}
+	// A synced native answer stops before extra plugin sources are asked.
+	tasks = 0
+	got, err = Ask(context.Background(), media.Track{ID: "yt:1", Title: "Song"}, lyrics.Query{Title: "Song"}, set, map[string]Lookup{
+		settings.LyricsLRCLIB: func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) { return known, nil },
+		"plugin-source": func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error) {
+			tasks++
+			return extra, nil
+		},
+	})
+	if err != nil || got.Source != "LRCLIB" || tasks != 0 {
+		t.Fatalf("native first: lyrics = %+v, %v; tasks %d", got, err, tasks)
+	}
+}
+
 func TestParseNetEase(t *testing.T) {
 	l, ok := ParseNetEase(netease.SongLyrics{
 		LRC: "[00:01.00]Line 1\n[00:05.00]Line 2\n",

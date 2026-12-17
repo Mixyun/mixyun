@@ -3,6 +3,8 @@ package addons
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,12 +42,21 @@ type Entry struct {
 	// plugin API it was written for.
 	Permissions []string `json:"permissions,omitempty"`
 	API         int      `json:"api,omitempty"`
+	// APIMin and APIMax bound the plugin API versions the plugin can run
+	// on, when they differ from API. An old registry has neither, and its
+	// plugins run on API only.
+	APIMin int `json:"apiMin,omitempty"`
+	APIMax int `json:"apiMax,omitempty"`
+	// Checksums are the SHA-256 digests of the add-on's files, as lowercase
+	// hex, keyed by their name in the folder. They are optional for old
+	// registries; when present they must cover every file in Files.
+	Checksums map[string]string `json:"checksums,omitempty"`
 }
 
-// CommunityFilesURL is where the community's add-ons are downloaded from,
-// the baseUrl of its registries: the registry branch, where the Registry
-// workflow publishes them, with the plugins compiled from their TypeScript.
-const CommunityFilesURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/registry/"
+// CommunityFilesURL is where the independent community marketplace serves the
+// add-ons from: its main branch, with the plugins compiled from their
+// TypeScript. It is the baseUrl of its registries.
+const CommunityFilesURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
 
 // Registry is the community registry of themes and plugins.
 type Registry struct {
@@ -54,6 +65,54 @@ type Registry struct {
 	BaseURL string  `json:"baseUrl"`
 	Themes  []Entry `json:"themes"`
 	Plugins []Entry `json:"plugins"`
+	// SourceURL is the registry address it was read from, which names the
+	// source that installed add-ons keep. It is not part of the JSON format.
+	SourceURL string `json:"-"`
+}
+
+// APIRange returns the plugin API versions the entry can run on. Without
+// apiMin and apiMax, that is the API it was written for; an old entry
+// without api is API 1, which Mixyun no longer runs.
+func (e Entry) APIRange() (min, max int) {
+	api := e.API
+	if api == 0 {
+		api = 1
+	}
+	min, max = e.APIMin, e.APIMax
+	if min == 0 {
+		min = api
+	}
+	if max == 0 {
+		max = api
+	}
+	return min, max
+}
+
+// APICompatible reports whether a host of plugin API version host can run
+// the entry, as Plugin.APICompatible decides for a manifest.
+func (e Entry) APICompatible(host int) bool {
+	min, max := e.APIRange()
+	return apiRangeCompatible(host, min, max)
+}
+
+func (e Entry) validateAPI() error {
+	if e.APIMin == 0 && e.APIMax == 0 {
+		return nil
+	}
+	if e.APIMin < 0 || e.APIMax < 0 {
+		return errors.New("apiMin and apiMax must be 0 or greater")
+	}
+	if e.API == 0 {
+		return errors.New("api is required with apiMin or apiMax")
+	}
+	min, max := e.APIRange()
+	if min > max {
+		return errors.New("apiMin must not be above apiMax")
+	}
+	if e.API < min || e.API > max {
+		return errors.New("api must be between apiMin and apiMax")
+	}
+	return nil
 }
 
 // Validate checks the entries of a registry.
@@ -88,7 +147,74 @@ func (e Entry) validate(kind Kind) error {
 	if !hasManifest {
 		errs = append(errs, fmt.Errorf("files must list %s", manifestName(kind)))
 	}
+	if kind == KindPlugin {
+		if err := e.validateAPI(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := e.validateChecksums(); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
+}
+
+// validateChecksums checks the optional per-file SHA-256 digests. An empty
+// list is an old registry and is left alone; a non-empty one must name
+// every file of Files and no others.
+func (e Entry) validateChecksums() error {
+	if len(e.Checksums) == 0 {
+		return nil
+	}
+	var errs []error
+	inFiles := make(map[string]bool, len(e.Files))
+	for _, f := range e.Files {
+		inFiles[f] = true
+	}
+	for name, sum := range e.Checksums {
+		if !ValidFile(name) || !inFiles[name] {
+			errs = append(errs, fmt.Errorf("checksums: %q is not a file of the add-on", name))
+			continue
+		}
+		if !validSHA256(sum) {
+			errs = append(errs, fmt.Errorf("checksums: %q is not a lowercase SHA-256 hex digest", name))
+		}
+	}
+	for _, f := range e.Files {
+		if _, ok := e.Checksums[f]; !ok {
+			errs = append(errs, fmt.Errorf("checksums must list %s", f))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func validSHA256(s string) bool {
+	if len(s) != sha256.Size*2 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// verifyFile checks a downloaded file against the entry's checksums, when
+// the registry provides them.
+func (e Entry) verifyFile(name string, data []byte) error {
+	if len(e.Checksums) == 0 {
+		return nil
+	}
+	want, ok := e.Checksums[name]
+	if !ok {
+		return fmt.Errorf("addons: %s has no checksum", name)
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != want {
+		return fmt.Errorf("addons: %s does not match its SHA-256 checksum", name)
+	}
+	return nil
 }
 
 // Find returns the entry of an add-on.
@@ -128,6 +254,7 @@ func (m *Manager) FetchRegistry(ctx context.Context, url string) (Registry, erro
 	if !strings.HasSuffix(r.BaseURL, "/") {
 		r.BaseURL += "/"
 	}
+	r.SourceURL = url
 	// Leave out invalid entries rather than the whole registry.
 	keep := func(kind Kind, in []Entry) []Entry {
 		out := []Entry{}
@@ -142,9 +269,40 @@ func (m *Manager) FetchRegistry(ctx context.Context, url string) (Registry, erro
 	return r, nil
 }
 
+// ErrAlreadyInstalled is returned when an add-on with the same ID is
+// already in the user's folder and wasn't installed from a registry.
+var ErrAlreadyInstalled = errors.New("addons: an add-on with this ID is already installed; remove it first")
+
+// ErrOtherSource is returned when an add-on with the same ID is installed
+// from another registry: installing from a new source never silently
+// replaces it.
+var ErrOtherSource = errors.New("addons: this add-on is installed from another registry; remove it first")
+
+// checkInstallable reports whether an add-on of key may be installed from
+// sourceKey: it must be absent, or installed from that same source, never
+// placed in the folder by hand or installed from another registry.
+func (m *Manager) checkInstallable(final string, sources map[string]string, key, sourceKey string) error {
+	if _, err := os.Stat(final); err == nil {
+		installed := sources[key]
+		if installed == "" {
+			return ErrAlreadyInstalled
+		}
+		if installed != sourceKey {
+			return ErrOtherSource
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Install downloads an add-on of the registry into the user's add-ons,
-// replacing the version installed. The add-on's manifest must be valid and
-// of the id the registry lists, or nothing changes.
+// replacing the version installed from the same registry. The add-on's
+// manifest must be valid and of the id the registry lists, or nothing
+// changes. An add-on installed from another source, or placed in the folder
+// by hand, is never silently overwritten. The download runs without the
+// manager's lock, so a slow registry cannot block an uninstall on the UI
+// thread; the lock is taken again to commit, rechecking what changed.
 func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string) error {
 	if !settings.ValidID(id) {
 		return errors.New("addons: bad add-on id")
@@ -159,6 +317,25 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 	if m.isBuiltin(folder(kind), id) {
 		return ErrBuiltin
 	}
+	sourceKey := r.SourceURL
+	if sourceKey == "" {
+		sourceKey = r.BaseURL
+	}
+	key := folder(kind) + "/" + id
+	final := filepath.Join(m.Dir, folder(kind), id)
+
+	// A quick check under the lock fails early for a hand-placed or foreign
+	// add-on, before any slow download.
+	m.mu.Lock()
+	sources, err := m.readSources()
+	if err == nil {
+		err = m.checkInstallable(final, sources, key, sourceKey)
+	}
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+
 	parent, err := m.FolderOf(kind)
 	if err != nil {
 		return err
@@ -173,6 +350,9 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 		if err != nil {
 			return fmt.Errorf("addons: downloading %s: %w", f, err)
 		}
+		if err := e.verifyFile(f, data); err != nil {
+			return err
+		}
 		if f == manifestName(kind) {
 			if err := checkManifest(kind, id, data); err != nil {
 				return err
@@ -186,20 +366,138 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 			return err
 		}
 	}
-	final := filepath.Join(parent, id)
+
+	// Commit under the lock, rechecking the folder and the source record:
+	// they may have changed while the files were downloading.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sources, err = m.readSources()
+	if err != nil {
+		return err
+	}
+	if err := m.checkInstallable(final, sources, key, sourceKey); err != nil {
+		return err
+	}
 	old := final + ".old"
 	os.RemoveAll(old)
+	hadOld := false
 	if err := os.Rename(final, old); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Rename(old, final) // put the installed version back
+	if _, err := os.Stat(old); err == nil {
+		hadOld = true
+	}
+	prev, hadPrev := sources[key]
+	sources[key] = sourceKey
+	// Keep the installed version until the source record is written
+	// atomically: if that fails, the add-on and its record stay as they were.
+	if err := m.writeSources(sources); err != nil {
+		if hadOld {
+			os.Rename(old, final)
+		}
 		return err
 	}
-	return os.RemoveAll(old)
+	if err := os.Rename(tmp, final); err != nil {
+		os.RemoveAll(final)
+		if hadOld {
+			os.Rename(old, final)
+		}
+		if hadPrev {
+			sources[key] = prev
+		} else {
+			delete(sources, key)
+		}
+		m.writeSources(sources)
+		return err
+	}
+	os.RemoveAll(old)
+	return nil
 }
 
-// checkManifest checks a downloaded manifest is valid and of id.
+func (m *Manager) readSources() (map[string]string, error) {
+	sources := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(m.Dir, ".registry-sources.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return sources, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &sources); err != nil {
+		return nil, fmt.Errorf("addons: reading registry sources: %w", err)
+	}
+	if sources == nil {
+		sources = map[string]string{}
+	}
+	return sources, nil
+}
+
+// writeJSON writes v to path via a temporary file and rename, so a shared
+// record is never left truncated if a write fails partway through.
+func writeJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".registry-tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+func (m *Manager) writeSources(sources map[string]string) error {
+	if m.sourceWriteErr != nil {
+		return m.sourceWriteErr
+	}
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(m.Dir, ".registry-sources.json"), sources)
+}
+
+// readUninstalls and writeUninstalls keep the exact staging folders of
+// uninstalls that were committed but whose cleanup failed. Only these
+// recorded paths are retried, never a prefix of sibling folders.
+func (m *Manager) readUninstalls() (map[string]string, error) {
+	staged := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(m.Dir, ".registry-uninstalls.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return staged, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &staged); err != nil {
+		return nil, fmt.Errorf("addons: reading pending uninstalls: %w", err)
+	}
+	if staged == nil {
+		staged = map[string]string{}
+	}
+	return staged, nil
+}
+
+func (m *Manager) writeUninstalls(staged map[string]string) error {
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(m.Dir, ".registry-uninstalls.json"), staged)
+}
+
+// checkManifest checks a downloaded manifest is valid and of id, and for a
+// plugin that Mixyun's plugin API can run it.
 func checkManifest(kind Kind, id string, data []byte) error {
 	var gotID string
 	var err error
@@ -211,6 +509,13 @@ func checkManifest(kind Kind, id string, data []byte) error {
 		var p Plugin
 		p, err = ParsePlugin(data)
 		gotID = p.ID
+		if err == nil {
+			if p.API < 2 {
+				err = errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
+			} else {
+				err = p.APICompatible(PluginAPI)
+			}
+		}
 	}
 	switch {
 	case err != nil:

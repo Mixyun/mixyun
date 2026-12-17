@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -37,6 +38,40 @@ func TestKugouSearchScope(t *testing.T) {
 	}
 	if len(response.Additional[media.SourceKugou].Tracks) != 1 {
 		t.Error("cached results mutated")
+	}
+}
+
+func TestKugouAndPluginSearchScopes(t *testing.T) {
+	s := newTestShell(t)
+	s.set.SourcesOff = slices.DeleteFunc(s.set.SourcesOff, func(k string) bool { return k == settings.SourceKugou })
+	remove, source := registerDesktopSource(t, s, "kugou", "Kugou plugin",
+		func(context.Context, string) ([]media.Track, error) { return nil, nil })
+	t.Cleanup(remove)
+	native := media.Track{ID: "kg:0123456789ABCDEF0123456789ABCDEF", Source: media.SourceKugou}
+	plugin := media.Track{ID: media.PluginSourceID("kugou", "kugou", "ABC"), Source: source}
+	response := app.SearchResponse{Additional: map[media.Source]media.SearchResults{
+		media.SourceKugou: {Tracks: []media.Track{native}},
+		source:            {Tracks: []media.Track{plugin}},
+	}}
+	scopes, labels := s.searchScopes(), s.searchScopeLabels()
+	for _, tc := range []struct {
+		scope int
+		label string
+		track media.Track
+	}{
+		{kugouScope, "酷狗音乐", native},
+		{pluginScopeBase, "Kugou plugin", plugin},
+	} {
+		if !slices.Contains(scopes, tc.scope) || tc.scope >= len(labels) || labels[tc.scope] != tc.label {
+			t.Fatalf("scope %d: want label %q, scopes %v have labels %v", tc.scope, tc.label, scopes, labels)
+		}
+		got := mergeResults(response, tc.scope, s.pluginSearchSources()...)
+		if len(got.Tracks) != 1 || got.Tracks[0].ID != tc.track.ID {
+			t.Errorf("scope %q: want %q, got %+v", tc.label, tc.track.ID, got.Tracks)
+		}
+	}
+	if got := mergeResults(response, allScope, s.pluginSearchSources()...); len(got.Tracks) != 2 {
+		t.Errorf("All should include both sources, got %+v", got.Tracks)
 	}
 }
 

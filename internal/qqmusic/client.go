@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,12 @@ type Client struct {
 	HTTP *http.Client
 	// BaseURL is where the gateway is asked; tests change it.
 	BaseURL string
+	// QRBaseURL is where the QR login endpoints are asked; tests change
+	// it. Empty means QQ's ptlogin2 host.
+	QRBaseURL string
+
+	sessionMu sync.RWMutex
+	session   Session
 }
 
 // New returns a client of the public gateway.
@@ -52,8 +59,15 @@ func (c *Client) baseURL() string {
 	return searchURL
 }
 
-// post asks the gateway for body and returns the response's raw bytes.
+// post asks the gateway for body as the client's session and returns the
+// response's raw bytes.
 func (c *Client) post(ctx context.Context, body any) ([]byte, error) {
+	return c.postAs(ctx, c.Session(), body)
+}
+
+// postAs asks the gateway for body as s and returns the response's raw
+// bytes.
+func (c *Client) postAs(ctx context.Context, s Session, body any) ([]byte, error) {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("qqmusic: encoding the request: %w", err)
@@ -63,8 +77,11 @@ func (c *Client) post(ctx context.Context, body any) ([]byte, error) {
 		return nil, fmt.Errorf("qqmusic: building the request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	req.Header.Set("Accept", "application/json")
+	if cookie := s.cookieHeader(); cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
 	resp, err := c.http().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("qqmusic: asking QQ Music: %w", err)

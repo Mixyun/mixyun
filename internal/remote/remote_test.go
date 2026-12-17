@@ -766,10 +766,21 @@ func TestCodes(t *testing.T) {
 // cover only from https, and no more than MaxNext tracks after.
 func TestClean(t *testing.T) {
 	next := make([]Track, MaxNext+5)
-	st := cleanState(State{Track: &Track{Title: "A\x00b\n", Artists: []string{"", "X"}, Artwork: "file:///etc/passwd"},
+	st := cleanState(State{Track: &Track{Title: "A\x00b\n", Artists: []string{"", "X"}, Artwork: "file:///etc/passwd",
+		ID: "ne:42", NeteaseID: "ne:43", Entry: "entry-1"},
 		Volume: 7, PositionMs: -4, Next: next})
-	if st.Track.Title != "Ab" || !slices.Equal(st.Track.Artists, []string{"X"}) || st.Track.Artwork != "" {
+	if st.Track.Title != "Ab" || !slices.Equal(st.Track.Artists, []string{"X"}) || st.Track.Artwork != "" ||
+		st.Track.ID != "ne:42" || st.Track.NeteaseID != "ne:43" || st.Track.Entry != "entry-1" {
 		t.Errorf("track %+v", st.Track)
+	}
+	for _, tr := range []Track{
+		{ID: "file:c29tZQ==", NeteaseID: "nas:c29tZQ=="},
+		{ID: "nas:share", NeteaseID: "sp:x"},
+		{ID: "sp:bad path"},
+	} {
+		if got := cleanTrack(tr); got.ID != "" || got.NeteaseID != "" {
+			t.Errorf("private or malformed IDs kept: %+v from %+v", got, tr)
+		}
 	}
 	if st.Volume != 1 || st.PositionMs != 0 || len(st.Next) != MaxNext {
 		t.Errorf("state %+v", st)

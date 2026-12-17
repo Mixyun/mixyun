@@ -6,6 +6,64 @@ All notable changes to MixMusic are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-16
+
+### Added
+
+- Search and play public QQ Music tracks with native lyrics and translations.
+  Browse Bilibili favorites and play individual parts of a video or the
+  parts in order (#151, #152, #156, #161, #165, #169).
+- Browse and index WebDAV music folders, read embedded artwork and load
+  matching LRC files alongside songs. NAS has its own source switch
+  (#122, #127, #158, #162, #163).
+- Connect Jellyfin in Settings › Accounts, choose a music library, search
+  it, browse read-only playlists and play original files with seeking
+  (#168, #172, #175).
+- Control a running player from the terminal, edit its queue, query lyrics
+  and manage local playlists. Run `mixyun daemon` for headless playback
+  or use `mixyun --help` to see the available commands (#148–#150, #164).
+- Browse NetEase Cloud Music genres and subgenres in Roam. New batches
+  favor songs the current session has not suggested recently (#145, #160).
+- Manage marketplace sources and install music source and lyrics plugins.
+  Source plugins can request a quality level, provide their own lyrics and
+  report recording details for verification (#177–#179, #181).
+
+### Changed
+
+- Search results appear as each service responds. Play the first matches
+  while other sources load and retry an individual failed source. In the
+  terminal, press `R` to retry the first failure (#129, #131).
+- NetEase Cloud Music requests up to Hi-Res where the account allows it,
+  falls back to a playable level and separates cached audio by quality
+  (#180).
+- The Now Playing backdrop follows the cover palette and respects reduced
+  motion. Long lyrics wrap on wide windows. Desktop and mobile share a
+  new cloud-and-headphones icon (#108, #185).
+- Run the terminal player with `mixyun`. Archives include `mixyun-tui`
+  for existing scripts. On Linux use `playerctl -p mixyun`. The terminal
+  supports mouse seeking, volume scrolling and in-place search editing
+  (#109, #130, #131).
+- **Plugin compatibility:** plugins must declare permissions for playback,
+  network access, storage and notifications as needed. Older plugins may
+  need an updated manifest. Authors can specify `apiMin` and `apiMax`
+  (#181).
+- The core now supports QQ Music QR sessions, grouped search responses,
+  per-track lyrics preferences and three local recommendation modes.
+  Desktop controls for these features are still in development (#180,
+  #182, #183, #184).
+
+### Fixed
+
+- Disabled music sources stop receiving search suggestions. Cached lyrics
+  respect source settings, and recording matching distinguishes more
+  covers, live takes and numbered parts (#128, #167, #182, #183).
+- Bilibili favorites retain covers and pagination across repeated entries
+  (#176).
+
+### Removed
+
+- Listening rooms have been removed (#112).
+
 ## [0.9.1] - 2026-12-11
 
 ### Added
@@ -2443,7 +2501,8 @@ player, for macOS, Windows and Linux.
 - Apps for macOS 12 and later (Apple silicon and Intel), Windows 10 and 11,
   and Linux, on x64 and Arm64.
 
-[Unreleased]: https://github.com/Shizuku11451/mixyun/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/Shizuku11451/mixyun/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/Shizuku11451/mixyun/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Shizuku11451/mixyun/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Shizuku11451/mixyun/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Shizuku11451/mixyun/compare/v0.7.4...v0.8.0

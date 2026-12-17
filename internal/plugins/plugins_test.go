@@ -153,8 +153,17 @@ func (h *testHost) wait(what string, ok func() bool) {
 	}
 }
 
-func manifest(id string) string {
-	return fmt.Sprintf(`{"id": %q, "name": %q, "version": "1.0.0", "author": "A", "main": "index.js", "api": 2}`, id, strings.ToUpper(id))
+func manifest(id string, perms ...string) string {
+	extra := ""
+	if len(perms) > 0 {
+		quoted := make([]string, len(perms))
+		for i, p := range perms {
+			quoted[i] = `"` + p + `"`
+		}
+		extra = `, "permissions": [` + strings.Join(quoted, ", ") + `]`
+	}
+	return fmt.Sprintf(`{"id": %q, "name": %q, "version": "1.0.0", "author": "A", "main": "index.js", "api": 2%s}`,
+		id, strings.ToUpper(id), extra)
 }
 
 func TestActivateAndStop(t *testing.T) {
@@ -239,7 +248,7 @@ export default async function activate(api) {
 
 func TestPlayer(t *testing.T) {
 	h := newTestHost(t)
-	h.install("listen", manifest("listen"), map[string]string{"index.js": `
+	h.install("listen", manifest("listen", "playback"), map[string]string{"index.js": `
 export default function activate(api) {
   api.player.on("trackchange", () => {
     const s = api.player.state();
@@ -396,7 +405,7 @@ export default function activate(api) {
 
 func TestTimersAndStorage(t *testing.T) {
 	h := newTestHost(t)
-	h.install("timers", manifest("timers"), map[string]string{"index.js": `
+	h.install("timers", manifest("timers", "storage"), map[string]string{"index.js": `
 export default async function activate(api) {
   let n = 0;
   const id = setInterval(() => { if (++n === 3) { clearInterval(id); api.ui.toast("ticked " + n) } }, 1);
@@ -450,7 +459,7 @@ func TestFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 	h := newTestHost(t)
-	h.install("net", manifest("net"), map[string]string{"index.js": fmt.Sprintf(`
+	h.install("net", manifest("net", "network"), map[string]string{"index.js": fmt.Sprintf(`
 export default async function activate(api) {
   const res = await fetch(%q, { method: "POST", headers: { "X-Asked": "yes" }, body: "hi" });
   const body = await res.json();

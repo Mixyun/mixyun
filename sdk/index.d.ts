@@ -19,8 +19,19 @@
 // actions, widgets, commands and listeners) is removed for it when it
 // stops, and its timers stop. See docs/plugins.md.
 
-/** A service tracks come from; "local" is a mix made in MixMusic. */
-export type Source = "youtube" | "spotify" | "local";
+/** A service tracks come from; "local" is a mix made in MixMusic. Plugin sources use "plugin:<plugin id>/<source id>". */
+export type Source =
+  | "youtube"
+  | "spotify"
+  | "local"
+  | "netease"
+  | "bilibili"
+  | "qqmusic"
+  | "navidrome"
+  | "jellyfin"
+  | "nas"
+  | "file"
+  | `plugin:${string}`;
 
 export interface Image {
   url: string;
@@ -305,6 +316,52 @@ export interface MixMusicAPI {
     analyser(): Analyser;
   };
 
+  /**
+   * Music sources this plugin registers: the main program bridges search and
+   * playback, validates hosts and audio, namespaces track IDs, and removes
+   * the source when this plugin stops. A source requires the plugin's
+   * "network" and "playback" permissions.
+   */
+  sources: {
+    /**
+     * Registers a source. Returned tracks have source-local ids (the bridge
+     * prefixes them as "pl:<plugin>/<source>:<id>"), and resolve receives
+     * the canonical track. hosts is the allowlist of public https host names
+     * (exact or *.domain) the source may return audio, artwork and track links
+     * on.
+     *
+     * With selectQuality, resolve gets the quality Settings asks for in its
+     * second argument. resolve may declare trackId, title and durationMs of
+     * the audio it found; when they disagree with the requested track the
+     * bridge refuses it as another recording. With lyrics, the source
+     * answers lyrics for its own tracks before the lyrics sources.
+     * Returns the function that unregisters it.
+     */
+    register(source: {
+      id: string;
+      name: string;
+      hosts: string[];
+      selectQuality?: boolean;
+      search(query: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+      resolve(track: Track, options?: { quality: "best" | "saver" }): {
+        url: string;
+        mimeType: string;
+        trackId?: string;
+        title?: string;
+        durationMs?: number;
+      } | Promise<{
+        url: string;
+        mimeType: string;
+        trackId?: string;
+        title?: string;
+        durationMs?: number;
+      }>;
+      lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
+    }): () => void;
+    /** Searches one of this plugin's registered sources through the bridge. */
+    search(id: string, query: string): Promise<Track[]>;
+  };
+
   catalog: {
     /** Searches YouTube Music, and Spotify when the user signed in. */
     search(query: string): Promise<SearchResponse>;
@@ -365,6 +422,11 @@ export interface MixMusicAPI {
     register(command: { id: string; title: string; shortcut?: string; run(): void }): () => void;
   };
 
+  lyrics: {
+    /** Registers a lyrics provider; returns the function that unregisters it. It is unregistered when the plugin stops. */
+    registerProvider(provider: LyricsProvider): () => void;
+  };
+
   settings: {
     /** The user's settings, read only. */
     get(): Readonly<Record<string, unknown>>;
@@ -383,6 +445,33 @@ export interface MixMusicAPI {
   notify(title: string, body: string): Promise<void>;
   /** Opens a web page in the default browser. */
   openExternal(url: string): Promise<void>;
+}
+
+/** The track query a lyrics provider is asked with. */
+export interface LyricsProviderQuery {
+  title: string;
+  artist: string;
+  album: string;
+  /** The track's length in milliseconds, 0 when unknown. */
+  durationMs: number;
+  /** The video's YouTube ID, when the track is or matches a YouTube video; "" when unknown. */
+  videoId: string;
+}
+
+/**
+ * A source of lyrics a plugin provides. Its id is the source's key in the
+ * lyrics source order, as "lrclib" is: while the plugin runs, its provider
+ * answers that source in the user's order, replacing a built-in fallback.
+ * Built-in native sources take precedence over a plugin of the same id.
+ *
+ * `query` returns the lyrics, or null when the source has none of the track.
+ * A rejection is the source being unavailable; set `error.code` to
+ * "not-found", "not-found-yet" or "not-asked" when it says which.
+ */
+export interface LyricsProvider {
+  id: string;
+  name?: string;
+  query(track: Track, query: LyricsProviderQuery): Lyrics | null | Promise<Lyrics | null>;
 }
 
 /** The function a plugin's module exports by default. */

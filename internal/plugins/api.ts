@@ -7,6 +7,8 @@
 
 type API = import("../../sdk").MixMusicAPI;
 type Track = import("../../sdk").Track;
+type LyricsProviderQuery = import("../../sdk").LyricsProviderQuery;
+type LyricsProvider = import("../../sdk").LyricsProvider;
 
 /** What the Go side gives the API to build on (natives.go). */
 interface Natives {
@@ -45,6 +47,9 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
+  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null): () => void;
+  sourcesSearch(id: string, query: string): Promise<Track[]>;
+  registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
   storageGet(key: string): Promise<string | undefined>;
   storageSet(key: string, value: string): Promise<void>;
@@ -106,6 +111,11 @@ interface Natives {
       on: (event: string, listener: () => void) => native.on(String(event), listener),
       analyser: () => native.analyser(),
     }),
+    sources: Object.freeze({
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }: Parameters<API["sources"]["register"]>[0]) =>
+        native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
+      search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
+    }),
     catalog: Object.freeze({
       search: (query: string) => native.search(String(query)),
       album: (id: string) => native.album(String(id)),
@@ -136,6 +146,10 @@ interface Natives {
     commands: Object.freeze({
       register: ({ id, title, shortcut, run }: Parameters<API["commands"]["register"]>[0]) =>
         native.registerCommand(String(id), String(title), String(shortcut ?? ""), run),
+    }),
+    lyrics: Object.freeze({
+      registerProvider: ({ id, name, query }: Parameters<API["lyrics"]["registerProvider"]>[0]) =>
+        native.registerLyricsProvider(String(id), String(name ?? ""), query),
     }),
     settings: Object.freeze({
       get: () => native.settings(),

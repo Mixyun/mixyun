@@ -11,6 +11,7 @@ import (
 type listening struct {
 	sequence uint64
 	play     *recommend.Play
+	track    media.Track
 	last     time.Time
 	position time.Duration
 	duration time.Duration
@@ -62,6 +63,7 @@ func (p *Player) observeListening() {
 		if p.more != nil && p.indexOf(p.moreOf) >= 0 {
 			origin = recommend.Roam
 		}
+		history.track = entry.Track
 		history.play = recommend.Start(history.sequence, entry.Track.ID, origin, true)
 	}
 	now := history.clock()
@@ -87,6 +89,11 @@ func (p *Player) finishListening(reason recommend.EndReason) {
 	if !ok || reason == recommend.RemoteSkip || reason == recommend.PlaybackError || reason == recommend.Interrupted {
 		return
 	}
+	if event.TrackID == "" {
+		event.TrackID = history.track.ID
+	}
+	event.Track = history.track
+	history.track = media.Track{}
 	const limit = 100
 	if len(history.events) == limit {
 		copy(history.events, history.events[1:])
@@ -95,6 +102,17 @@ func (p *Player) finishListening(reason recommend.EndReason) {
 	history.events = append(history.events, event)
 	p.s.LearnedPlays = len(history.events)
 	p.emit(StateChange)
+}
+
+// acceptMove commits the manual Next's user skip when the move is actually
+// accepted, before the next entry starts and interrupts the listening play.
+// A refused move never commits it, keeping the active interval and count.
+func (p *Player) acceptMove(m *move) {
+	if m == nil || !m.userSkip || m.skipDone {
+		return
+	}
+	m.skipDone = true
+	p.finishListening(recommend.UserSkip)
 }
 
 func (p *Player) RemoteNext() {

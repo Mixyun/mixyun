@@ -36,7 +36,21 @@ var (
 	// ErrUnavailable is returned for a song whose audio NetEase doesn't
 	// give: no rights in the region, or for members only.
 	ErrUnavailable = errors.New("NetEase Cloud Music doesn't play this song for this account (no rights, or VIP only)")
+	// ErrRefused is returned when NetEase explicitly refuses a request,
+	// as for a song this account may not have at an audio quality: asking
+	// another quality does not bypass it.
+	ErrRefused = errors.New("netease: request refused")
+	// ErrOtherRecording is returned when NetEase answers the audio of
+	// another recording than the one asked for.
+	ErrOtherRecording = errors.New("netease: answered another recording")
 )
+
+// refusedError is post's refusal of a path, with the message NetEase gave:
+// errors.Is(err, ErrRefused) matches it, while Error keeps the old words.
+type refusedError struct{ path, msg string }
+
+func (e refusedError) Error() string        { return "NetEase Cloud Music refused " + e.path + ": " + e.msg }
+func (e refusedError) Is(target error) bool { return target == ErrRefused }
 
 // Client asks NetEase Cloud Music, as the user's session when it has one.
 type Client struct {
@@ -176,7 +190,7 @@ func (c *Client) post(ctx context.Context, address, path string, form url.Values
 		if msg == "" {
 			msg = "code " + strconv.Itoa(status.Code)
 		}
-		return fmt.Errorf("NetEase Cloud Music refused %s: %s", path, msg)
+		return refusedError{path: path, msg: msg}
 	}
 	if out == nil {
 		return nil

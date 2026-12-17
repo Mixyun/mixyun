@@ -42,6 +42,9 @@ func (p *Preferences) Update(fn func(s *settings.Settings)) (settings.Settings, 
 		a.settingsRead()
 	}
 	s := a.settings.Get().Clean()
+	if prev.RegistryURL != s.RegistryURL || prev.RegistryOff != s.RegistryOff {
+		clearRegistryCache()
+	}
 	a.settingsChanged(prev, s, false)
 	a.rewatch()
 	return s, nil

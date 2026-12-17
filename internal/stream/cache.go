@@ -73,6 +73,35 @@ func (c *Cache) Has(videoID string) bool {
 // cache holds one.
 func (c *Cache) Find(videoID string) (path, mime string, ok bool) { return c.find(videoID) }
 
+// HasAny reports whether the cache holds any of keys.
+func (c *Cache) HasAny(keys ...string) bool {
+	if c == nil {
+		return false
+	}
+	for _, key := range keys {
+		if key != "" && c.Has(key) {
+			return true
+		}
+	}
+	return false
+}
+
+// FindAny returns the first cached file among keys, and its content type.
+func (c *Cache) FindAny(keys ...string) (path, mime string, ok bool) {
+	if c == nil {
+		return "", "", false
+	}
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		if path, mime, ok := c.Find(key); ok {
+			return path, mime, true
+		}
+	}
+	return "", "", false
+}
+
 // Take moves the cached audio of a video to dst, out of the cache, and
 // reports whether the cache held it: a download of a track the cache holds
 // costs no network. A file it can't move, as on another volume, or open on

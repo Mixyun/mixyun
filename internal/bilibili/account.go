@@ -53,7 +53,7 @@ func request(ctx context.Context, address string, params url.Values, cookie stri
 	if err != nil {
 		return nil, errors.New("Bilibili: invalid request")
 	}
-	req.Header.Set("User-Agent", "Mixyun/0.9.1")
+	req.Header.Set("User-Agent", "Mixyun/0.9.2")
 	if bv := params.Get("bvid"); bv != "" {
 		req.Header.Set("Referer", site+"video/"+bv+"/")
 	} else if cookie != "" || strings.HasPrefix(address, passport) {
@@ -163,7 +163,10 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 	// returns the folder artwork, including manually selected covers.
 	params := url.Values{"up_mid": {strconv.FormatInt(s.MID, 10)}, "type": {"2"}, "ps": {"20"}}
 	var playlists []media.Playlist
-	seen := make(map[int64]bool)
+	// The paging window can show a folder on two pages. It is listed once,
+	// and a cover that comes with the repeat fills the one listed.
+	seen := make(map[int64]int)
+	stalled := 0
 	for page := 1; ; page++ {
 		var result struct {
 			List []folder
@@ -173,15 +176,37 @@ func (s Session) Favorites(ctx context.Context) ([]media.Playlist, error) {
 		if _, err := request(ctx, api+"v3/fav/folder/created/list", params, s.Cookie, &result); err != nil {
 			return nil, err
 		}
-		before := len(playlists)
+		progress := false
 		for _, f := range result.List {
-			if f.ID > 0 && !seen[f.ID] {
-				seen[f.ID] = true
-				playlists = append(playlists, f.playlist(s))
+			if f.ID <= 0 {
+				continue
 			}
+			if at, ok := seen[f.ID]; ok {
+				if len(f.Cover) > 0 && len(playlists[at].Artwork) == 0 {
+					if art := artwork(f.Cover); len(art) > 0 {
+						playlists[at].Artwork = art
+						progress = true
+					}
+				}
+				continue
+			}
+			seen[f.ID] = len(playlists)
+			playlists = append(playlists, f.playlist(s))
+			progress = true
 		}
-		if !result.More || len(playlists) == before {
+		if !result.More || len(result.List) == 0 {
 			break
+		}
+		// A transient duplicate page is read on, as the paging window can
+		// slide without a new folder; stop after repeated pages with no new
+		// folder or newly filled artwork, whatever their order or covers.
+		if progress {
+			stalled = 0
+		} else {
+			stalled++
+			if stalled >= 2 {
+				break
+			}
 		}
 	}
 	return playlists, nil

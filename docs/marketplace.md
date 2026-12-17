@@ -17,8 +17,10 @@ MixMusic's repository on GitHub.
 - **Marketplace** in the [command palette](settings.md#the-command-palette)
   (<kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>⌘</kbd> <kbd>K</kbd> on macOS).
 
-Its two pivots, **themes** and **plugins**, say how many of each there
-are. Each add-on has a card: a preview (a theme's own ground and tile
+Its pivots, **themes**, **plugins** and **sources**, say how many of each
+there are. The **sources** pivot manages Mixyun's built-in music sources
+and stays available offline and while the remote marketplace is off. Each
+add-on has a card: a preview (a theme's own ground and tile
 colours, or its picture), its name, version and author, what it is in one
 sentence, and for a plugin, what it asks for.
 
@@ -95,14 +97,20 @@ for:
 
 | It asks for | What it does |
 |---|---|
-| `playback` | controls the player |
+| `playback` | controls the player, and likes or dislikes a track |
 | `network` | talks to the internet |
 | `notifications` | shows desktop notifications |
 | `storage` | keeps values between runs |
 
-These tell you what the plugin does. They aren't enforced: every plugin can
-use the whole API, which is why MixMusic asks you to trust it, and why the
-community's reviewers read every line of it before it reaches the
+These tell you what the plugin does, and Mixyun enforces them: a plugin
+that asks for `playback` can control the player and like or dislike a track
+(which changes the queue when skipping disliked songs is on), one that asks
+for `network`
+can reach the internet through `fetch`, the catalog, lyrics and music
+sources, one that asks for `storage` can keep values, and one that asks for
+`notifications` can show desktop notifications. Calls without the matching
+permission fail. Mixyun still asks you to trust a plugin before enabling it,
+and the community's reviewers read every line of it before it reaches the
 marketplace.
 
 ## Update and remove
@@ -136,6 +144,6 @@ and **open plugins folder** in Settings › Plugins open them.
   and shows a complete one.
 - [Plugins](plugins.md) documents the plugin API, with its types, and how
   to try a plugin from the plugins folder.
-- [community/README.md](../community/README.md) tells how to share yours:
-  you add its folder to the repository in a pull request, and once it's
-  merged, it shows in everyone's marketplace.
+- [the marketplace repository's README](https://github.com/Shizuku11451/mixyun-plugins/blob/main/README.md)
+  tells how to share yours: you add its folder in a pull request, and once
+  it's merged, it shows in everyone's marketplace.

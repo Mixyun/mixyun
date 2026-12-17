@@ -30,16 +30,20 @@ my-plugin/
 ```
 
 `api` is the version of the plugin API the plugin is written for: 2, that
-of MixMusic's own interface. MixMusic runs plugins of `api` 2 only: those
-written for the web interface of MixMusic 0.4 and before need their
+of MixMusic's own interface. A plugin may also declare `apiMin` and `apiMax`,
+the range of plugin API versions it runs on; without them it runs on `api`
+only. Mixyun refuses to install or start a plugin whose range does not
+include its own plugin API, saying which version it needs or supports.
+Plugins written for the web interface of MixMusic 0.4 and before need their
 author to move them to the API of this page.
 
-`permissions` tell users what the plugin does that they should know of
-before they enable it: `playback` (controls the player), `network` (talks to
-the internet), `notifications` (shows desktop notifications), `storage`
-(keeps values). They are shown, not enforced: every plugin can use the
-whole API, which is why MixMusic asks the user to trust a plugin before
-enabling it.
+`permissions` declare what the plugin may do, and Mixyun enforces them: a
+call to an API the plugin did not ask for throws. `playback` controls the
+player and its state, events and analyser; `network` reaches the internet
+through `fetch`, the catalog, lyrics providers and music sources; `storage`
+keeps values; `notifications` shows desktop notifications. Registering a
+music source needs both `network` and `playback`. The permissions are also
+shown before the user enables or installs the plugin.
 
 ## The module
 
@@ -123,9 +127,90 @@ its artists name the show.
 | `api.library` | liked and disliked songs (`isLiked`, `setLiked`, `isDisliked`, `setDisliked`), and the user's mixes; while Settings › Content skips disliked songs, `api.player.next()` passes over them as Next does, and they never fire `trackchange` |
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
 | `api.commands` | `register` a command of the command palette, with an optional shortcut |
+| `api.sources` | register a music source the main program bridges, and search one of the plugin's sources |
+| `api.lyrics` | `registerProvider` a lyrics source the plugin provides |
 | `api.settings` | the user's settings, read only |
 | `api.storage` | strings, or JSON, the plugin keeps between runs, up to 1 MB |
 | `api.notify`, `api.openExternal` | a desktop notification; a web page in the browser |
+
+### Music sources
+
+A plugin with the `network` and `playback` permissions may register a music
+source. The source supplies its own search and resolve functions; the main
+program owns track IDs (`pl:<plugin>/<source>:<native>`), validates the
+declared public https hosts and audio URLs, and streams the audio through its
+own range opener. Nothing of the source reaches the engine directly, and
+disabling the plugin unregisters it and drops prepared audio handles.
+
+```js
+const off = api.sources.register({
+  id: "example",
+  name: "Example Music",
+  hosts: ["*.example.com"],
+  selectQuality: true,
+  async search(query) {
+    // Returns tracks with source-local ids; the bridge prefixes them.
+    return [{ id: "song-1", title: "Song", artists: [], durationMs: 1000, artwork: [] }];
+  },
+  async resolve(track, options) {
+    // track.id is the canonical id the bridge gave the track; options.quality
+    // is "best" or "saver" when Settings asks for data saver.
+    return {
+      url: "https://audio.example.com/song.mp3",
+      mimeType: "audio/mpeg",
+      trackId: track.id,
+      title: track.title,
+      durationMs: track.durationMs,
+    };
+  },
+  async lyrics(track) {
+    // Optional: the source's own lyrics for its tracks, before the lyrics
+    // sources are asked.
+    return { synced: true, source: "Example Music", lines: [{ timeMs: 1000, text: "..." }] };
+  },
+});
+```
+
+`hosts` lists exact or `*.domain` public host names; loopback, private hosts,
+credentials in URLs, non-https addresses and ports other than the default are
+refused. With `selectQuality`, `resolve` gets the quality Settings asks for in
+its second argument. `resolve` may declare `trackId`, `title` and
+`durationMs` of the recording it found: when they disagree with the requested
+track, the bridge refuses the audio as another recording rather than playing
+it. A source that supplies `lyrics` answers lyrics for its own tracks before
+the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
+callback does not re-enter plugin sources. Search results may also be read
+with `await api.sources.search("example", "query")`.
+### Lyrics providers
+
+A plugin with the `network` permission may provide a source of lyrics, by registering it under the key the
+user's lyrics source order uses, as `"lrclib"` does:
+
+```js
+export default function activate(api) {
+  return api.lyrics.registerProvider({
+    id: "lrclib",
+    name: "LRCLIB",
+    async query(track, query) {
+      // query: { title, artist, album, durationMs, videoId }
+      const res = await fetch(`https://lrclib.net/api/get?track_name=${encodeURIComponent(query.title)}&artist_name=${encodeURIComponent(query.artist)}`);
+      if (res.status === 404) return null; // no lyrics here
+      const rec = await res.json();
+      return { synced: true, source: "LRCLIB", lines: [{ timeMs: 1000, text: "..." }, { timeMs: 4000, text: "..." }] };
+    },
+  });
+}
+```
+
+The provider is asked in the user's existing lyrics source order (Settings ›
+Playback › Lyrics), and its lyrics may be timed line by line or word by word
+like any other `Lyrics`. Built-in native sources take precedence over a
+plugin of the same id; the LRCLIB source that moved to a plugin falls back to
+the built-in implementation only where no plugin has taken it over. A query
+returns `null` for no lyrics and throws for an unavailable source, with
+`error.code` set to `"not-found"`, `"not-found-yet"` or `"not-asked"` when
+it says which. The registration is removed when the plugin stops, and the
+returned function removes it sooner.
 
 ### Pages and widgets
 

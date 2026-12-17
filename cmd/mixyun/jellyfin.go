@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -20,6 +21,15 @@ func (s *shell) jellyfinAccount(c *ui.Context, jf app.JellyfinAccount) {
 					s.account("", "", func(ctx context.Context) error { return s.svc.Accounts.JellyfinLogout(ctx) })
 				}
 			}, "jellyfin sign out, disconnect")
+			if jf.UserName != "" || jf.UserID != "" {
+				user := jf.UserName
+				if user == "" {
+					user = jf.UserID
+				}
+				s.row(c, locales.AccountSettingsJellyfinUser(), user, func() {})
+			} else {
+				s.hint(c, locales.AccountSettingsJellyfinUserTokenNeeded())
+			}
 			libs := fetch(s, "jellyfin:libraries", s.svc.Accounts.JellyfinLibraries)
 			switch {
 			case !libs.done:
@@ -76,4 +86,19 @@ func (s *shell) jellyfinAccount(c *ui.Context, jf app.JellyfinAccount) {
 			s.hint(c, locales.AccountSettingsJellyfinHint())
 		})
 	})
+}
+
+// jellyfinLibrary shows the playlists of the connected Jellyfin user. An
+// API key with no user keeps library search and playback, and here says a
+// user access token is needed.
+func (s *shell) jellyfinLibrary(c *ui.Context) {
+	col := s.svc.Collection
+	noneAlbums := func(context.Context) ([]media.Album, error) { return nil, nil }
+	noneArtists := func(context.Context) ([]media.Artist, error) { return nil, nil }
+	s.serviceLibrary(c, "jellyfin",
+		fetch(s, "jellyfin:playlists", col.JellyfinPlaylists),
+		fetch(s, "jellyfin:albums", noneAlbums),
+		fetch(s, "jellyfin:artists", noneArtists),
+		func(*ui.Context) {},
+	)
 }

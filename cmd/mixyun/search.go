@@ -38,6 +38,8 @@ const (
 	qqmusicScope
 	jellyfinScope
 	kugouScope
+	// Plugin scopes follow the built-in services and YouTube videos.
+	pluginScopeBase
 )
 
 // searchScopeLabels follows the order of scopeSources after All.
@@ -63,6 +65,9 @@ func (s *shell) searchScopes() []int {
 		}
 		on = append(on, allScope+1+i)
 	}
+	for i := range s.pluginSearchSources() {
+		on = append(on, pluginScopeBase+i)
+	}
 	switch {
 	case len(on) == 1 && on[0] == youtubeScope:
 		return on
@@ -84,7 +89,20 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
 	}
-	if r.Additional != nil && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin) || !s.sourceOn(media.SourceKugou)) {
+	if r.Additional == nil {
+		return r
+	}
+	clone := false
+	for source := range r.Additional {
+		if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
+			clone = true
+			break
+		}
+	}
+	if !clone && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin) || !s.sourceOn(media.SourceKugou)) {
+		clone = true
+	}
+	if clone {
 		r.Additional = maps.Clone(r.Additional)
 		if !s.sourceOn(media.SourceBilibili) {
 			delete(r.Additional, media.SourceBilibili)
@@ -97,6 +115,11 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 		}
 		if !s.sourceOn(media.SourceJellyfin) {
 			delete(r.Additional, media.SourceJellyfin)
+		}
+		for source := range r.Additional {
+			if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
+				delete(r.Additional, source)
+			}
 		}
 	}
 	return r
@@ -123,7 +146,7 @@ func interleave[T any](lists ...[]T) []T {
 // mergeResults are the results of the services of scope: 0 both, 1
 // Spotify, 2 NetEase Cloud Music, 3 YouTube Music. YouTube's own search
 // is asked apart, by youtubeResults.
-func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
+func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source) media.SearchResults {
 	switch scope {
 	case bilibiliScope:
 		return r.Additional[media.SourceBilibili]
@@ -140,12 +163,29 @@ func mergeResults(r app.SearchResponse, scope int) media.SearchResults {
 	case youtubeMusicScope:
 		return r.YouTube
 	}
+	if source, ok := pluginScopeSource(scope, pluginSources); ok {
+		return r.Additional[source]
+	}
+	tracks := [][]media.Track{r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks,
+		r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks}
+	videos := [][]media.Track{r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos}
+	albums := [][]media.Album{r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums}
+	artists := [][]media.Artist{r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists}
+	playlists := [][]media.Playlist{r.NetEase.Playlists, r.Spotify.Playlists, r.YouTube.Playlists}
+	for _, source := range pluginSources {
+		found := r.Additional[source]
+		tracks = append(tracks, found.Tracks)
+		videos = append(videos, found.Videos)
+		albums = append(albums, found.Albums)
+		artists = append(artists, found.Artists)
+		playlists = append(playlists, found.Playlists)
+	}
 	return media.SearchResults{
-		Tracks:    interleave(r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks),
-		Videos:    interleave(r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos),
-		Albums:    interleave(r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums),
-		Artists:   interleave(r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists),
-		Playlists: interleave(r.NetEase.Playlists, r.Spotify.Playlists, r.YouTube.Playlists),
+		Tracks:    interleave(tracks...),
+		Videos:    interleave(videos...),
+		Albums:    interleave(albums...),
+		Artists:   interleave(artists...),
+		Playlists: interleave(playlists...),
 	}
 }
 
@@ -177,7 +217,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			nasTracks = s.nasMatches(q)
 		}
 		if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
-			r := s.shownResults(mergeResults(found, s.searchScope))
+			r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 			// An album counts once, however many versions it has.
 			albums := len(s.albumGroups("album", r.Albums))
 			counts = []int{-1, len(r.Tracks) + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
@@ -236,12 +276,12 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		if len(found.Errors) > 0 && run == nil {
 			ui.Text(c, strings.Join(found.Errors, " · ")).FontSize(k.smallSize()).TextColor(k.danger).Margin(0, 0, 16)
 		}
-		r := s.shownResults(mergeResults(found, s.searchScope))
+		r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 		if run != nil && s.searchScope == allScope {
 			r = s.shownResults(run.ordered(found))
 		}
 		if order == sortMostPlayed {
-			r = playedResults(found, s.searchScope, s.shownResults)
+			r = playedResults(found, s.searchScope, s.shownResults, s.pluginSearchSources()...)
 			// NetEase Cloud Music's songs have no counts either, signed in to
 			// Spotify or not.
 			if s.searchScope == allScope {
@@ -377,7 +417,7 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 			})
 		}
 		if len(scopes) > 1 {
-			all := searchScopeLabels()
+			all := s.searchScopeLabels()
 			if s.phone.on {
 				all[allScope] = locales.SearchAllServices()
 				label := all[s.searchScope]

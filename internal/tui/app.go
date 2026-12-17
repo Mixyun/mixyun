@@ -62,10 +62,11 @@ type asyncMsg struct {
 }
 
 type lyricsEntry struct {
-	trackID string
-	bundle  LyricsBundle
-	err     error
-	loading bool
+	trackID  string
+	identity string
+	bundle   LyricsBundle
+	err      error
+	loading  bool
 }
 
 type drillLevel struct {
@@ -876,14 +877,22 @@ func (a *App) syncLyricsForSnapshot() {
 	}
 }
 
+func (a *App) lyricsIdentity(t media.Track) string {
+	if b, ok := a.backend.(interface{ LyricsIdentity(media.Track) string }); ok {
+		return b.LyricsIdentity(t)
+	}
+	return ""
+}
+
 func (a *App) ensureLyrics(t media.Track) {
 	if t.ID == "" {
 		return
 	}
-	if _, ok := a.lyricsCache[t.ID]; ok {
+	identity := a.lyricsIdentity(t)
+	if e, ok := a.lyricsCache[t.ID]; ok && e.identity == identity {
 		return
 	}
-	entry := &lyricsEntry{trackID: t.ID, loading: true}
+	entry := &lyricsEntry{trackID: t.ID, identity: identity, loading: true}
 	a.lyricsCache[t.ID] = entry
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -894,9 +903,10 @@ func (a *App) ensureLyrics(t media.Track) {
 				return
 			}
 			a.lyricsCache[t.ID] = &lyricsEntry{
-				trackID: t.ID,
-				bundle:  bundle,
-				err:     err,
+				trackID:  t.ID,
+				identity: identity,
+				bundle:   bundle,
+				err:      err,
 			}
 		})
 	}()

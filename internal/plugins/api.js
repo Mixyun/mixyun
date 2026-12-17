@@ -57,6 +57,10 @@
             on: (event, listener) => native.on(String(event), listener),
             analyser: () => native.analyser(),
         }),
+        sources: Object.freeze({
+            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
+            search: (id, query) => native.sourcesSearch(String(id), String(query)),
+        }),
         catalog: Object.freeze({
             search: (query) => native.search(String(query)),
             album: (id) => native.album(String(id)),
@@ -85,6 +89,9 @@
         }),
         commands: Object.freeze({
             register: ({ id, title, shortcut, run }) => native.registerCommand(String(id), String(title), String(shortcut ?? ""), run),
+        }),
+        lyrics: Object.freeze({
+            registerProvider: ({ id, name, query }) => native.registerLyricsProvider(String(id), String(name ?? ""), query),
         }),
         settings: Object.freeze({
             get: () => native.settings(),

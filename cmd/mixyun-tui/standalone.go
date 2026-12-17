@@ -209,12 +209,48 @@ func (b *StandaloneBackend) Subscribe(fn func()) (cancel func()) {
 	return b.player.Subscribe(func(player.Event) { fn() })
 }
 
-func (b *StandaloneBackend) Toggle()                            { b.player.ToggleOnce() }
-func (b *StandaloneBackend) Play()                              { b.player.Play() }
-func (b *StandaloneBackend) Pause()                             { b.player.Pause() }
-func (b *StandaloneBackend) Next()                              { b.chosen(); b.player.Next() }
-func (b *StandaloneBackend) Previous()                          { b.chosen(); b.player.Previous() }
-func (b *StandaloneBackend) Seek(pos time.Duration)             { b.player.Seek(pos) }
+func (b *StandaloneBackend) Toggle() {
+	st := b.player.State()
+	if !(st.Playing || st.Waiting && st.WillPlay) {
+		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+			b.refuse(errBilibiliOff)
+			return
+		}
+	}
+	b.player.ToggleOnce()
+}
+func (b *StandaloneBackend) Play() {
+	if cur, ok := b.player.State().Current(); ok && b.bilibiliOff(cur.Track) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.player.Play()
+}
+func (b *StandaloneBackend) Pause() { b.player.Pause() }
+func (b *StandaloneBackend) Next() {
+	if !b.player.NextWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.chosen()
+}
+func (b *StandaloneBackend) Previous() {
+	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
+		b.refuse(errBilibiliOff)
+		return
+	}
+	b.chosen()
+}
+func (b *StandaloneBackend) Seek(pos time.Duration) {
+	st := b.player.State()
+	if st.Source == nil {
+		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+			b.refuse(errBilibiliOff)
+			return
+		}
+	}
+	b.player.Seek(pos)
+}
 func (b *StandaloneBackend) SetVolume(v float64)                { b.player.SetVolume(v) }
 func (b *StandaloneBackend) ChangeVolume(delta float64)         { b.player.ChangeVolume(delta) }
 func (b *StandaloneBackend) ToggleMute()                        { b.player.ToggleMute() }
@@ -271,6 +307,16 @@ func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.Service
 			groups = append(groups, tui.ServicePlaylistGroup{Service: "Spotify", Playlists: pls})
 		} else if err != nil {
 			errs = append(errs, "Spotify: "+err.Error())
+		}
+	}
+	if b.Settings().MediaOn(media.SourceJellyfin) {
+		b.getJellyfin()
+		if jf := b.jellyfinCredentialState(); jf.Server != "" && jf.Token != "" {
+			if pls, err := b.jellyfinPlaylists(ctx); err == nil && len(pls) > 0 {
+				groups = append(groups, tui.ServicePlaylistGroup{Service: "Jellyfin", Playlists: pls})
+			} else if err != nil {
+				errs = append(errs, "Jellyfin: "+err.Error())
+			}
 		}
 	}
 	if nd := b.getNavidrome(); navidromeSignedIn(nd) {
@@ -337,6 +383,8 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 	case media.SourceNavidrome:
 		al, err := b.getNavidrome().Album(ctx, native)
 		return al.Tracks, err
+	case media.SourceJellyfin:
+		return b.jellyfinPlaylistTracks(ctx, native)
 	case media.SourceFile:
 		if lf := b.getLocalFiles(); lf != nil {
 			if al, ok := lf.Album(id); ok {
@@ -663,6 +711,11 @@ func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountSt
 		jfDetail = jf.Server
 		if jf.LibraryName != "" {
 			jfDetail += " · " + jf.LibraryName
+		}
+		if jf.UserName != "" {
+			jfDetail += " · " + jf.UserName
+		} else if jf.UserID == "" {
+			jfDetail += " · user access token needed for playlists"
 		}
 	}
 	return []tui.AccountStatus{
@@ -1086,11 +1139,19 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 		URL:   "stream://mixyun" + stream.Path(key),
 		Track: matched,
 	}
-	if s.b.cache.Has(key) {
+	quality := s.b.resolver.Quality()
+	keys := stream.CacheKeys(key, quality)
+	if s.b.onlineMon != nil && s.b.onlineMon.Offline() {
+		keys = stream.OfflineCacheKeys(key, quality)
+	}
+	if s.b.cache.HasAny(keys...) {
 		return src, nil
 	}
 	st, err := s.b.resolver.Resolve(ctx, key)
 	if err != nil {
+		if s.b.cache.HasAny(stream.OfflineCacheKeys(key, quality)...) {
+			return src, nil
+		}
 		return player.Source{}, err
 	}
 	if track.Source == media.SourceKugou {

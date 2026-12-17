@@ -1,0 +1,391 @@
+package plugins
+
+// The plugin side of the main program's music-source bridge. A plugin
+// declares a source's id, name and allowed hosts, and supplies search and
+// resolve callbacks. The main program owns the source's track IDs, checks
+// permissions, validates results and hosts, and streams the audio through
+// its own range-capable opener, so plugin code never hands the engine an
+// arbitrary URL.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/grafana/sobek"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/lyrics"
+)
+
+const sourceCallTimeout = 30 * time.Second
+
+// sourceContextTracker carries the active source callback across promise
+// reactions. Sofbek captures Grab's value when a promise reaction is added
+// (an await) and calls Resumed with it before the reaction runs, so an
+// async function that awaits a fetch keeps its owner on every continuation.
+type sourceContextTracker struct{ pl *plugin }
+
+func (t *sourceContextTracker) Grab() interface{} { return t.pl.currentSourceCall }
+
+func (t *sourceContextTracker) Resumed(context interface{}) {
+	if call, ok := context.(*sourceCall); ok {
+		t.pl.currentSourceCall = call
+	} else {
+		t.pl.currentSourceCall = nil
+	}
+}
+
+func (t *sourceContextTracker) Exited() { t.pl.currentSourceCall = nil }
+
+// sourceCall is one running source callback of a plugin. The fetches it
+// starts register their cancel function here, so canceling the caller (a
+// new search, leaving the page or closing the window) cancels the request
+// instead of letting it run on in the background.
+type sourceCall struct {
+	mu          sync.Mutex
+	canceled    bool
+	settled     bool
+	outstanding int
+	cancels     map[*cancelEntry]struct{}
+	// sourceLyrics marks a source's lyrics callback, so an
+	// api.catalog.lyrics call inside it does not re-enter plugin sources.
+	sourceLyrics bool
+}
+
+// cancelEntry ties one fetch to the source callback that started it.
+type cancelEntry struct {
+	call   *sourceCall
+	cancel context.CancelFunc
+}
+
+func (c *sourceCall) addCancel(cancel context.CancelFunc) *cancelEntry {
+	c.mu.Lock()
+	if c.canceled {
+		c.mu.Unlock()
+		cancel()
+		return nil
+	}
+	if c.cancels == nil {
+		c.cancels = map[*cancelEntry]struct{}{}
+	}
+	entry := &cancelEntry{call: c, cancel: cancel}
+	c.cancels[entry] = struct{}{}
+	c.outstanding++
+	c.mu.Unlock()
+	return entry
+}
+
+func (e *cancelEntry) release() {
+	if e == nil {
+		return
+	}
+	c := e.call
+	c.mu.Lock()
+	if _, ok := c.cancels[e]; ok {
+		delete(c.cancels, e)
+		c.outstanding--
+	}
+	c.mu.Unlock()
+}
+
+func (c *sourceCall) cancelAll() {
+	c.mu.Lock()
+	c.canceled, c.settled = true, true
+	entries := make([]*cancelEntry, 0, len(c.cancels))
+	for entry := range c.cancels {
+		entries = append(entries, entry)
+	}
+	clear(c.cancels)
+	c.outstanding = 0
+	c.mu.Unlock()
+	for _, entry := range entries {
+		entry.cancel()
+	}
+}
+
+func (c *sourceCall) settle() {
+	c.mu.Lock()
+	c.settled = true
+	c.mu.Unlock()
+}
+
+// done tells whether a callback is both finished and has no fetch of its
+// own still running: it stays registered until then so its fetches can be
+// canceled by the caller.
+func (c *sourceCall) done() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.settled && c.outstanding == 0
+}
+
+// inSourceLyricsCallback reports whether the plugin's JavaScript is running
+// a source's lyrics callback now, including after an await.
+func (pl *plugin) inSourceLyricsCallback() bool {
+	return pl.currentSourceCall != nil && pl.currentSourceCall.sourceLyrics
+}
+
+// withSourceCall marks the JavaScript run on the loop as belonging to call,
+// so a fetch it starts, even from a promise continuation, is tied to it.
+func (pl *plugin) withSourceCall(call *sourceCall, run func()) {
+	previous := pl.currentSourceCall
+	pl.currentSourceCall = call
+	run()
+	pl.currentSourceCall = previous
+}
+
+// trimSourceCall drops a callback that settled and whose fetches are done.
+// It runs on the loop, which owns the list.
+func (pl *plugin) trimSourceCall(call *sourceCall) {
+	if call.done() {
+		pl.removeSourceCall(call)
+	}
+}
+
+func (pl *plugin) pushSourceCall(call *sourceCall) {
+	pl.sourceCalls = append(pl.sourceCalls, call)
+}
+
+func (pl *plugin) removeSourceCall(call *sourceCall) {
+	for i, c := range pl.sourceCalls {
+		if c == call {
+			pl.sourceCalls = append(pl.sourceCalls[:i], pl.sourceCalls[i+1:]...)
+			return
+		}
+	}
+}
+
+func (pl *plugin) hasPermission(permission string) bool {
+	return pl.permissions != nil && pl.permissions[permission]
+}
+
+// requirePermission panics with a TypeError for the plugin's JavaScript when
+// its manifest did not declare permission.
+func (pl *plugin) requirePermission(permission string) {
+	if !pl.hasPermission(permission) {
+		panic(pl.vm.NewTypeError(fmt.Sprintf("this plugin did not declare the %q permission", permission)))
+	}
+}
+
+func (pl *plugin) addSourceRemover(remove func()) {
+	pl.sourcesMu.Lock()
+	pl.sourceRemovers = append(pl.sourceRemovers, remove)
+	pl.sourcesMu.Unlock()
+}
+
+// closeSources unregisters everything the plugin registered. It is
+// idempotent and may be called off the plugin's loop.
+func (pl *plugin) closeSources() {
+	pl.sourcesMu.Lock()
+	removers := pl.sourceRemovers
+	pl.sourceRemovers = nil
+	pl.sourcesMu.Unlock()
+	for i := len(removers) - 1; i >= 0; i-- {
+		removers[i]()
+	}
+}
+
+func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality bool, searchFn, resolveFn, lyricsFn jsFunc) (func(), error) {
+	if pl.stopping {
+		return nil, errors.New("the plugin is stopping")
+	}
+	if !nameRe.MatchString(id) {
+		return nil, fmt.Errorf("source %q is not lowercase letters, digits and dashes", id)
+	}
+	if !pl.hasPermission("network") || !pl.hasPermission("playback") {
+		return nil, errors.New("a music source needs the plugin's \"network\" and \"playback\" permissions")
+	}
+	source := media.PluginSource(pl.id, id)
+	search := func(ctx context.Context, query string) ([]media.Track, error) {
+		out, err := pl.callJSON(ctx, searchFn, query)
+		if err != nil {
+			return nil, err
+		}
+		var tracks []media.Track
+		if err := json.Unmarshal([]byte(out), &tracks); err != nil {
+			var wrapped struct {
+				Tracks []media.Track `json:"tracks"`
+			}
+			if err2 := json.Unmarshal([]byte(out), &wrapped); err2 != nil {
+				return nil, fmt.Errorf("the source's search returned neither tracks nor {tracks}: %v", err)
+			}
+			tracks = wrapped.Tracks
+		}
+		canonical := make([]media.Track, 0, len(tracks))
+		for _, track := range tracks {
+			native := strings.TrimSpace(track.ID)
+			if !media.ValidPluginNative(native) {
+				continue
+			}
+			track.ID = media.ID(source, native)
+			track.Source = source
+			canonical = append(canonical, track)
+		}
+		return canonical, nil
+	}
+	resolve := func(ctx context.Context, track media.Track) (pluginsources.Audio, error) {
+		out, err := pl.callJSON(ctx, resolveFn, track, map[string]string{"quality": pluginsources.Quality(ctx)})
+		if err != nil {
+			return pluginsources.Audio{}, err
+		}
+		var raw struct {
+			URL        string `json:"url"`
+			MimeType   string `json:"mimeType"`
+			Mime       string `json:"mime"`
+			TrackID    string `json:"trackId"`
+			Title      string `json:"title"`
+			DurationMs int64  `json:"durationMs"`
+		}
+		if err := json.Unmarshal([]byte(out), &raw); err != nil {
+			return pluginsources.Audio{}, errors.New("the source's resolve returned no {url, mimeType}")
+		}
+		if raw.MimeType == "" {
+			raw.MimeType = raw.Mime
+		}
+		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType,
+			TrackID: raw.TrackID, Title: raw.Title, DurationMs: raw.DurationMs}, nil
+	}
+	opts := pluginsources.Options{SelectQuality: selectQuality}
+	if lyricsFn != nil {
+		opts.Lyrics = func(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
+			out, err := pl.callJSONKind(ctx, lyricsFn, true, track)
+			if err != nil {
+				return lyrics.Lyrics{}, err
+			}
+			return pl.lyricsFromJSON(out)
+		}
+	}
+	remove, err := pl.h.a.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve, opts)
+	if err != nil {
+		return nil, err
+	}
+	pl.addSourceRemover(remove)
+	return remove, nil
+}
+
+// callJSON calls a plugin callback on its loop with args converted from Go,
+// waits for its value or promise, and returns the value's JSON. The caller
+// must not hold the loop while waiting: a callback's fetch posts its result
+// back to the same loop.
+func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string, error) {
+	return pl.callJSONKind(ctx, fn, false, args...)
+}
+
+func (pl *plugin) callJSONKind(ctx context.Context, fn jsFunc, sourceLyrics bool, args ...any) (string, error) {
+	type outcome struct {
+		text string
+		err  error
+	}
+	ch := make(chan outcome, 1)
+	send := func(o outcome) {
+		select {
+		case ch <- o:
+		default:
+		}
+	}
+	call := &sourceCall{sourceLyrics: sourceLyrics}
+	posted := pl.loop.post(func() {
+		if pl.stopping {
+			send(outcome{err: errors.New("the plugin is stopping")})
+			return
+		}
+		if err := ctx.Err(); err != nil {
+			send(outcome{err: err})
+			return
+		}
+		pl.pushSourceCall(call)
+		finished := false
+		finish := func(out outcome) {
+			if !finished {
+				finished = true
+				call.settle()
+				pl.trimSourceCall(call)
+			}
+			send(out)
+		}
+		values := make([]sobek.Value, len(args))
+		for i, arg := range args {
+			if arg == nil {
+				values[i] = sobek.Undefined()
+			} else {
+				values[i] = pl.fromGo(arg)
+			}
+		}
+		var result sobek.Value
+		var err error
+		pl.withSourceCall(call, func() { result, err = fn(sobek.Undefined(), values...) })
+		if err != nil {
+			finish(outcome{err: jsError(err)})
+			return
+		}
+		serialize := func(v sobek.Value) {
+			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
+				finish(outcome{text: "null"})
+				return
+			}
+			out, err := pl.stringify(sobek.Undefined(), v)
+			if err != nil {
+				finish(outcome{err: jsError(err)})
+				return
+			}
+			if out == nil || sobek.IsUndefined(out) {
+				finish(outcome{text: "null"})
+				return
+			}
+			finish(outcome{text: out.String()})
+		}
+		if _, ok := result.Export().(*sobek.Promise); !ok {
+			serialize(result)
+			return
+		}
+		obj := result.ToObject(pl.vm)
+		then, ok := sobek.AssertFunction(obj.Get("then"))
+		if !ok {
+			finish(outcome{err: errors.New("the source returned a value that is not a promise")})
+			return
+		}
+		fulfilled := pl.vm.ToValue(func(v sobek.FunctionCall) sobek.Value {
+			pl.withSourceCall(call, func() { serialize(v.Argument(0)) })
+			return sobek.Undefined()
+		})
+		rejected := pl.vm.ToValue(func(v sobek.FunctionCall) sobek.Value {
+			pl.withSourceCall(call, func() { finish(outcome{err: jsValueError(v.Argument(0))}) })
+			return sobek.Undefined()
+		})
+		if _, err := then(result, fulfilled, rejected); err != nil {
+			finish(outcome{err: jsError(err)})
+		}
+	})
+	if !posted {
+		return "", errors.New("the plugin is stopping")
+	}
+	drop := func() {
+		call.cancelAll()
+		pl.loop.post(func() { pl.trimSourceCall(call) })
+	}
+	timer := time.NewTimer(sourceCallTimeout)
+	defer timer.Stop()
+	select {
+	case out := <-ch:
+		if out.err != nil {
+			log.Printf("mixmusic: plugin %s source call: %v", pl.id, out.err)
+			return "", out.err
+		}
+		return out.text, nil
+	case <-ctx.Done():
+		drop()
+		return "", ctx.Err()
+	case <-pl.ctx.Done():
+		drop()
+		return "", errors.New("the plugin stopped")
+	case <-timer.C:
+		drop()
+		return "", errors.New("the plugin source did not answer")
+	}
+}

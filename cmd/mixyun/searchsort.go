@@ -157,12 +157,22 @@ func newestFirst(albums []media.Album) []media.Album {
 // of Most played: with all of them, YouTube Music's first, then NetEase
 // Cloud Music's, whose songs have no counts, then Spotify's, which has none,
 // then each sorted by its count.
-func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResults) media.SearchResults) media.SearchResults {
-	out := mergeResults(r, scope)
+func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResults) media.SearchResults, pluginSources ...media.Source) media.SearchResults {
+	out := mergeResults(r, scope, pluginSources...)
 	if scope == allScope {
-		out.Tracks = slices.Concat(r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks, r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks)
-		out.Videos = slices.Concat(r.YouTube.Videos, r.NetEase.Videos, r.Spotify.Videos)
-		out.Playlists = slices.Concat(r.YouTube.Playlists, r.NetEase.Playlists, r.Spotify.Playlists)
+		tracks := [][]media.Track{r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks,
+			r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks}
+		videos := [][]media.Track{r.YouTube.Videos, r.NetEase.Videos, r.Spotify.Videos}
+		playlists := [][]media.Playlist{r.YouTube.Playlists, r.NetEase.Playlists, r.Spotify.Playlists}
+		for _, source := range pluginSources {
+			found := r.Additional[source]
+			tracks = append(tracks, found.Tracks)
+			videos = append(videos, found.Videos)
+			playlists = append(playlists, found.Playlists)
+		}
+		out.Tracks = slices.Concat(tracks...)
+		out.Videos = slices.Concat(videos...)
+		out.Playlists = slices.Concat(playlists...)
 	}
 	out = shown(out)
 	out.Tracks = sortTracks(out.Tracks)

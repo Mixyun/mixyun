@@ -35,6 +35,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/nowplaying"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -122,6 +123,9 @@ type Options struct {
 	// Clips finds the clips of the albums' moving covers: none while it's
 	// nil, as until a source of them is chosen (#569).
 	Clips ClipSource
+	// AddonsHTTP fetches the marketplace registry and add-ons in place of
+	// the default HTTPS client: tests set it for an isolated mock server.
+	AddonsHTTP *http.Client
 	// CastBrowse, when set, finds the cast devices on the network in place
 	// of mDNS: tests set it.
 	CastBrowse func(ctx context.Context) ([]cast.Device, error)
@@ -159,6 +163,10 @@ type App struct {
 	// lastCrash is the crash report of the run before, until the user
 	// answers about it.
 	lastCrash string
+	// pluginSources holds the music sources plugins registered at runtime,
+	// and the temporary audio handles prepared for them.
+	pluginSourcesOnce sync.Once
+	pluginSources     *pluginsources.Registry
 	// memory records how MixMusic uses its memory while the user asks, in
 	// the logs folder (memory.go): made at its first use.
 	memory      *diag.MemoryRecorder
@@ -173,9 +181,11 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
-	// qq asks QQ Music for its own lyrics of its recordings.
-	qq     *qqmusic.Client
-	qqOnce sync.Once
+	// qq asks QQ Music for its own lyrics of its recordings and plays its
+	// songs as the signed-in account.
+	qq             *qqmusic.Client
+	qqOnce         sync.Once
+	qqSessionStore jsonSecret[qqmusic.Session]
 	// qqLyricsMemo keeps QQ Music's answers by MID: the lyrics of a song,
 	// with their translation, come in one answer, which its translation
 	// reads too.
@@ -212,17 +222,18 @@ type App struct {
 	// localFiles is the index of the music on the computer, and
 	// localScans its scans; phoneMedia the permission to read a phone's
 	// (phonemusic.go).
-	localFiles   *localfiles.Index
-	localScans   localScans
-	phoneMedia   phoneMedia
-	loudness     *loudnessBook
-	matcher      *match.Matcher
-	labels       *labelCache
-	parts        *partCache
-	lyrics       *lyrics.Client
-	unison       *lyrics.Unison
-	llm          llmKeyStore
-	betterLyrics *lyrics.BetterLyrics
+	localFiles    *localfiles.Index
+	localScans    localScans
+	phoneMedia    phoneMedia
+	loudness      *loudnessBook
+	matcher       *match.Matcher
+	labels        *labelCache
+	parts         *partCache
+	lyrics        *lyrics.Client
+	lyricsPlugins lyricsPluginRegistry
+	unison        *lyrics.Unison
+	llm           llmKeyStore
+	betterLyrics  *lyrics.BetterLyrics
 	// captions reads the captions of videos, which lyrics come from too.
 	captions     *stream.Direct
 	translations *translations
@@ -235,11 +246,16 @@ type App struct {
 	// lyricsOffset keeps how far the listener moved tracks' lyrics
 	// (lyricsoffset.go).
 	lyricsOffset *lyricsOffsets
-	related      *memo[[]media.Shelf]
-	artwork      *artwork.Client
-	artStore     *artwork.Store
-	clips        *clips.Store // the clips of moving covers (movingcovers.go)
-	colors       *memo[string]
+	// lyricsPicks keeps each track's lyrics preference: the candidate
+	// picked, its translation source, timing and version confirmation
+	// (lyricspick.go).
+	lyricsPicks *lyricsPicks
+	related     *memo[[]media.Shelf]
+	artwork     *artwork.Client
+	artStore    *artwork.Store
+	clips       *clips.Store // the clips of moving covers (movingcovers.go)
+	colors      *memo[string]
+	palettes    *memo[artwork.Palette]
 	// colorFile follows the colour file the settings name.
 	colorFile colorFile
 	// episodeDetails keeps the details of the episodes the player showed.
@@ -386,6 +402,7 @@ func New(opts Options) (*App, error) {
 	}
 	a.lyricsOffset = newLyricsOffsets(filepath.Join(opts.DataDir, "lyrics-offsets"))
 	a.OnFlush(a.lyricsOffset.flush)
+	a.lyricsPicks = newLyricsPicks(filepath.Join(opts.DataDir, "lyrics-picks"))
 	if a.updates, err = store.Open(filepath.Join(opts.DataDir, "updater.json"), updatePrefs{}); err != nil {
 		return nil, fmt.Errorf("opening the update preferences: %w", err)
 	}
@@ -413,6 +430,7 @@ func New(opts Options) (*App, error) {
 	a.qq = qqmusic.New()
 	a.bili.init(opts.DataDir, opts.SecretKeeper)
 	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
+	a.qqSessionStore = jsonSecret[qqmusic.Session]{a.secretStore(opts.DataDir, qqMusicSecret, "qqmusic-session.json", "qqmusic-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{a.secretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
 	a.jellyfin = jellyfin.New()
@@ -462,6 +480,7 @@ func New(opts Options) (*App, error) {
 	a.cache = stream.NewCache(filepath.Join(opts.CacheDir, "audio"), 0)
 	a.proxy = stream.NewProxy(a.resolver)
 	a.openNetEase()
+	a.openQQMusic()
 	a.openNavidrome()
 	a.openJellyfin()
 	// The player asks whether the network answers, which audio coming
@@ -493,7 +512,11 @@ func New(opts Options) (*App, error) {
 	a.artwork = artwork.New()
 	a.artwork.Store = a.artStore
 	a.colors = newMemo[string](500)
+	a.palettes = newMemo[artwork.Palette](500)
 	a.addons = addons.NewManager(filepath.Join(opts.DataDir, "addons"), opts.Builtin)
+	if opts.AddonsHTTP != nil {
+		a.addons.HTTP = opts.AddonsHTTP
+	}
 	a.storage = addons.NewStorage(filepath.Join(opts.DataDir, "addons", ".storage"))
 	a.openDownloads(s.DownloadsFolder)
 	if err := a.openLocalFiles(); err != nil {

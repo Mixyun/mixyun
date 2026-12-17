@@ -18,6 +18,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/artwork"
 	"github.com/fzn0x/mixmusic/internal/colorfile"
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -123,13 +124,16 @@ type shell struct {
 	// colorFile is what the app read of the colour file the settings
 	// name, and oneMode is set while the look wears a file with one set of
 	// colours, which decides light or dark.
-	colorFile    app.ColorFileStatus
-	oneMode      bool
-	art          *artworks
-	loads        map[string]any
-	notes        []player.Notice
-	actionToasts []actionToast
-	stop         []func()
+	colorFile app.ColorFileStatus
+	oneMode   bool
+	art       *artworks
+	loads     map[string]any
+	// lyricsProviders is the provider revision the lyrics loads in loads
+	// were fetched with; a change drops them so each window asks again.
+	lyricsProviders uint64
+	notes           []player.Notice
+	actionToasts    []actionToast
+	stop            []func()
 	// clearingCovers is set while the covers kept on disk are removed.
 	clearingCovers bool
 	// peqProblem is why the last headphone profile didn't import, "" when
@@ -148,6 +152,18 @@ type shell struct {
 	// once known: the colour Greenroom's and Glasshouse's grounds take
 	// too.
 	artURL, artColor string
+	// artPalette is the cover's palette once known, artPaletteOK set when
+	// it is, and artPaletteKey the artwork and mode it was made for.
+	// artPaletteAsk is the artwork and mode being asked for now, which
+	// differs from artPaletteKey while a new cover's palette loads: the old
+	// palette is not the new cover's until artPaletteKey moves to it.
+	artPalette    artwork.Palette
+	artPaletteOK  bool
+	artPaletteKey string
+	artPaletteAsk string
+	// backdrop is the cover backdrop shown and the one fading out as the
+	// track changes.
+	backdrop backdropState
 	// tint is the colour of the cover the ground takes, as it changes;
 	// impact is the track that last burst Anime's speed lines as it
 	// started to play, tone Anime's screentone, drawn once for the
@@ -248,6 +264,11 @@ type shell struct {
 	artistPivot int
 	artistOf    string
 	searchScope int
+	// frameSearchSources is the plugin sources captured once at the start
+	// of a frame, so scope indices, labels and result selection all use the
+	// same ordered list even if a plugin unregisters a source mid-frame.
+	frameSearchSources []searchSourceInfo
+	frameSourcesSet    bool
 	// searchSort is the order chosen for the search results (searchsort.go).
 	searchSort  searchSorting
 	libraryTab  int
@@ -442,7 +463,9 @@ type shell struct {
 	// confirms.
 	installingAddon  string
 	pluginToInstall  addons.Entry
+	pluginSource     string
 	confirmingPlugin bool
+	registryBusy     bool
 	// The downloads: what the pages miss of their collections, the
 	// collection the downloads page shows, the tracks it lists, and the
 	// move of their folder under way, which moveDone of moveTotal bytes
@@ -686,35 +709,44 @@ func (s *shell) followArtwork() {
 	if cur, ok := s.st.Current(); ok {
 		url = artworkURL(cur.Track.Artwork, 120)
 	}
+	key := paletteKey(url, s.lk.dark)
 	switch {
 	case url == "":
 		s.artURL = ""
-		if s.artColor != "" {
+		s.artPaletteAsk = ""
+		if s.artColor != "" || s.artPaletteOK {
 			s.artColor = ""
+			s.artPalette, s.artPaletteOK, s.artPaletteKey = artwork.Palette{}, false, ""
 			s.restyle()
 		}
 		return
-	case !s.set.DynamicAccent && !s.lk.fx.wash && !s.lk.fx.cover, url == s.artURL:
+	case !s.wantsArtworkPalette(), key == s.artPaletteAsk && s.artURL == url:
 		return
 	}
-	s.artURL = url
+	s.artURL, s.artPaletteAsk = url, key
+	dark := s.lk.dark
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		color, err := s.svc.System.ArtworkColor(ctx, url)
+		pal, err := s.svc.System.ArtworkPalette(ctx, url, dark)
 		s.update(func() {
-			if s.artURL != url {
+			if s.artPaletteAsk != key {
 				return // another track's meanwhile
 			}
+			color := ""
 			if err != nil {
-				color = ""
 				time.AfterFunc(artColorWait(err), func() {
 					s.update(func() {
-						if s.artURL == url {
-							s.artURL = "" // the next frame asks again
+						if s.artPaletteAsk == key {
+							s.artURL, s.artPaletteAsk = "", "" // the next frame asks again
 						}
 					})
 				})
+			} else {
+				color = artwork.Hex(pal.Accent)
+				// The palette becomes the new cover's only now: until here
+				// the previous cover's palette stays under its own key.
+				s.artPalette, s.artPaletteOK, s.artPaletteKey = pal, true, key
 			}
 			if color != s.artColor {
 				s.artColor = color
@@ -722,6 +754,22 @@ func (s *shell) followArtwork() {
 			}
 		})
 	}()
+}
+
+// paletteKey names a palette by its artwork address and the interface's
+// mode.
+func paletteKey(url string, dark bool) string {
+	if dark {
+		return url + "|dark"
+	}
+	return url + "|light"
+}
+
+// wantsArtworkPalette reports whether the cover's palette is used now: by
+// the accent, a theme's ground, or the now playing page's backdrop.
+func (s *shell) wantsArtworkPalette() bool {
+	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
+		(s.set.CoverBackdrop && s.router.Path() == "/now-playing")
 }
 
 // question is what a dialog asks before an action: run does it, and
@@ -873,6 +921,19 @@ type loaded[T any] struct {
 // by refetch or a refresh, it keeps what it got until the new answer
 // comes, and a refresh that fails keeps it after.
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
+	// A plugin registering or releasing a lyrics provider changes which
+	// source answers a track. Every window keeps its own lyrics loads under
+	// "lyrics:<track id>", so drop them all before one is served again.
+	if strings.HasPrefix(key, "lyrics:") {
+		if rev := s.a.LyricsProviderRevision(); rev != s.lyricsProviders {
+			s.lyricsProviders = rev
+			for k := range s.loads {
+				if strings.HasPrefix(k, "lyrics:") {
+					delete(s.loads, k)
+				}
+			}
+		}
+	}
 	// What the page shown fetches, a refresh asks again for. The accounts
 	// follow the app's changes (refresh): no page refreshes them.
 	if s.collecting && key != "accounts" && key != "nas-index" && key != "nas-account" {

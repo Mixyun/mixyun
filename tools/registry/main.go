@@ -1,13 +1,14 @@
 // Command registry builds the index of the community's themes and plugins
-// that MixMusic's marketplace reads, community/registry-2.json, of
+// that Mixyun's marketplace reads, community/registry-2.json, of
 // community/themes and community/plugins, and checks every add-on on the
-// way. Apps download the add-ons from the registry branch, where the
-// Registry workflow publishes them: the plugins' JavaScript, compiled from
-// their TypeScript by `bun run build:plugins`, which main doesn't keep.
+// way. Apps download the add-ons from the independent marketplace
+// repository's main branch, whose layout this tool stages: the plugins'
+// JavaScript, compiled from their TypeScript by `bun run build:plugins`,
+// which this repository's main doesn't keep.
 //
 // community/registry.json is the registry of the web interface of MixMusic
 // 0.4 and before, which keep reading it: it stays as it is, with its
-// add-ons in web/ of the registry branch.
+// add-ons in web/ of the marketplace repository.
 //
 //	go run ./tools/registry                 # write registry-2.json
 //	go run ./tools/registry -check          # fail when it is out of date or an add-on is invalid
@@ -31,8 +32,8 @@ import (
 	"github.com/fzn0x/mixmusic/internal/addons"
 )
 
-// baseURL is where the app downloads the add-ons listed: the registry
-// branch, which the Registry workflow publishes them to.
+// baseURL is where the app downloads the add-ons listed: the independent
+// community marketplace's main branch.
 const baseURL = addons.CommunityFilesURL
 
 // webBaseURL is where MixMusic 0.4 and before download the add-ons of
@@ -166,8 +167,9 @@ func collect(community string, kind addons.Kind, builtin map[string]bool, api in
 		case err != nil:
 		case kind == addons.KindTheme && builtin[e.ID]:
 			err = errors.New("a theme MixMusic ships with has this id")
-		case kind == addons.KindPlugin && max(e.API, 1) != api:
-			err = fmt.Errorf(`plugins here are made for the plugin API %d: "api": %d`, api, api)
+		case kind == addons.KindPlugin && !e.APICompatible(api):
+			min, max := e.APIRange()
+			err = fmt.Errorf("plugins here must run on the plugin API %d: it supports %d to %d", api, min, max)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", folder, d.Name(), err))
@@ -200,7 +202,7 @@ func entry(dir string, kind addons.Kind, name string) (addons.Entry, error) {
 		if err != nil {
 			return e, err
 		}
-		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Permissions: p.Permissions, API: p.API}
+		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Permissions: p.Permissions, API: p.API, APIMin: p.APIMin, APIMax: p.APIMax}
 		files = p.Files
 	}
 	if e.ID != name {

@@ -161,6 +161,17 @@ belongs to its main thread: what finishes elsewhere comes back through
   replace the theme's, kept readable (`colorfile.go`). The layout design
   the user chose, Blend, Expressive, Crate or Tiles, sets the shapes, the
   density and the styles of the parts in whatever theme (`layout.go`).
+  The shared design tokens (`tokens.go`) collect the spacing grid, radii,
+  type scale, backdrop blur, veil and motion durations the immersive
+  player and later pages read from one place. The cover's palette
+  (`internal/artwork/palette.go`) is extracted once per cover and mode
+  and kept by the app (`System.ArtworkPalette`); the now playing page
+  uses its accent, toned ground, surface and inks for the blurred
+  backdrop, the wash that keeps text readable, and a fallback toned from
+  the theme's accent when a track has no cover. Changing track
+  cross-fades the previous cover under the new one unless the desktop
+  asks for less motion, and wide windows bound the lyrics' measure so
+  long lines wrap readably.
   The windows draw the effects of the built-in themes, as their options
   say (`effects.go`): Mix's textures, Aurora's drifting lights and frosted
   dialogs, Sakura's petals, Terminal's scanlines, glow and phosphor

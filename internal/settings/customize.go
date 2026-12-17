@@ -38,7 +38,7 @@ const settingsSchema = 3
 const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order
-// Settings › Music sources lists them.
+// The marketplace's Sources area and Settings › Plugins list them.
 var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin, SourceKugou}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;

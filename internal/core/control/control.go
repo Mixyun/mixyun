@@ -390,6 +390,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no current track")
 		}
 	}
+	if err := refuseDisabledPlay(svc, r, state, selected); err != nil {
+		return out, err
+	}
 	switch r.Command {
 	case "queue-add":
 		p.Enqueue([]media.Track{*selected})
@@ -440,9 +443,17 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			}
 		}
 	case "next":
-		p.Next()
+		if !p.NextWhen(func(it player.Item) bool {
+			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+		}) {
+			return out, errors.New("source disabled")
+		}
 	case "previous":
-		p.Previous()
+		if !p.PreviousWhen(func(it player.Item) bool {
+			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+		}) {
+			return out, errors.New("source disabled")
+		}
 	case "volume":
 		p.SetVolume(r.Value / 100)
 	case "seek":
@@ -488,6 +499,33 @@ func statusOf(state player.State) *Status {
 		status.Track = &track
 	}
 	return status
+}
+
+// refuseDisabledPlay keeps play and seek from loading audio of a source
+// the user turned off, as a restored queue's current page may be after a
+// restart: resuming it or seeking a track that isn't loaded yet asks the
+// source to play it. Next and Previous check their actual target on the
+// player goroutine in the move's own task.
+func refuseDisabledPlay(svc Service, r Request, state player.State, selected *media.Track) error {
+	if svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) {
+		return nil
+	}
+	bilibiliOff := func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }
+	switch r.Command {
+	case "play":
+		if selected == nil {
+			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+				return errors.New("source disabled")
+			}
+		}
+	case "seek":
+		if state.Source == nil {
+			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+				return errors.New("source disabled")
+			}
+		}
+	}
+	return nil
 }
 
 // partStart is where a multi-part video starts: the page named by part,

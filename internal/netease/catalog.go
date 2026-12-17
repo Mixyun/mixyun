@@ -5,6 +5,7 @@ import (
 	"crypto/md5"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -618,40 +619,89 @@ type Audio struct {
 	Type string
 	// Bitrate is in bit/s, 0 when NetEase doesn't tell.
 	Bitrate int
+	// Level is the quality level NetEase actually returned: "standard",
+	// "higher", "exhigh", "lossless" or "hires".
+	Level string
 	// Expires is when the URL stops working.
 	Expires time.Time
 }
 
 // SongAudio returns where the audio of a song is, at level: "standard",
-// "exhigh" (320 kbit/s) or "lossless". NetEase gives only a sample of a
-// song for members to one who isn't: ErrUnavailable then, as for a song
-// it has no rights to.
+// "exhigh" (320 kbit/s), "lossless" or "hires". It asks the desktop
+// client's eapi, as the signed-in session when there is one, and never
+// falls back to the web player's weapi. A preview (freeTrialInfo) is not
+// a full song: ErrUnavailable then, as for a song the account has no
+// rights to. The zero Audio is returned on error.
 func (c *Client) SongAudio(ctx context.Context, native, level string) (Audio, error) {
 	var r struct {
 		Data []struct {
+			ID            int64           `json:"id"`
 			URL           string          `json:"url"`
 			Size          int64           `json:"size"`
 			Type          string          `json:"type"`
 			Br            int             `json:"br"`
 			Expi          int             `json:"expi"`
 			FreeTrialInfo json.RawMessage `json:"freeTrialInfo"`
+			Level         string          `json:"level"`
+			EncodeType    string          `json:"encodeType"`
+			Code          int             `json:"code"`
 		} `json:"data"`
 	}
-	if err := c.call(ctx, "/song/enhance/player/url/v1", map[string]any{"ids": "[" + native + "]", "level": level, "encodeType": "flac"}, &r); err != nil {
+	path := "/song/enhance/player/url/v1"
+	if err := c.eapiCall(ctx, path, map[string]any{"ids": "[" + native + "]", "level": level, "encodeType": "flac"}, &r); err != nil {
 		return Audio{}, err
 	}
-	if len(r.Data) == 0 || r.Data[0].URL == "" {
+	if len(r.Data) == 0 {
 		return Audio{}, ErrUnavailable
 	}
 	d := r.Data[0]
-	if len(d.FreeTrialInfo) > 0 && string(d.FreeTrialInfo) != "null" {
+	if d.Code != 0 && d.Code != 200 {
+		return Audio{}, fmt.Errorf("%w (%s code %d)", ErrRefused, path, d.Code)
+	}
+	if d.ID != 0 && strconv.FormatInt(d.ID, 10) != native {
+		return Audio{}, ErrOtherRecording
+	}
+	if trial := strings.TrimSpace(string(d.FreeTrialInfo)); trial != "" && trial != "null" {
+		return Audio{}, fmt.Errorf("%w (only a preview is available at %s)", ErrUnavailable, level)
+	}
+	if strings.TrimSpace(d.URL) == "" {
 		return Audio{}, ErrUnavailable
+	}
+	typ := strings.ToLower(strings.TrimSpace(d.Type))
+	if typ == "" {
+		typ = strings.ToLower(strings.TrimSpace(d.EncodeType))
+	}
+	switch typ {
+	case "mp3", "flac", "m4a", "mp4", "aac":
+	default:
+		return Audio{}, fmt.Errorf("NetEase Cloud Music answered an unknown audio format %q", d.Type)
+	}
+	actual := strings.ToLower(strings.TrimSpace(d.Level))
+	if actual == "" {
+		switch {
+		case typ == "flac":
+			actual = "lossless"
+		case d.Br >= 320000:
+			actual = "exhigh"
+		case d.Br >= 160000:
+			actual = "higher"
+		case d.Br > 0:
+			actual = "standard"
+		}
+	}
+	switch actual {
+	case "standard", "higher", "exhigh", "lossless", "hires":
+	default:
+		return Audio{}, fmt.Errorf("NetEase Cloud Music answered an unknown audio level %q", d.Level)
+	}
+	if (actual == "lossless" || actual == "hires") && typ != "flac" {
+		return Audio{}, fmt.Errorf("%w (NetEase Cloud Music answered %s for %s)", ErrUnavailable, typ, actual)
 	}
 	expi := d.Expi
 	if expi <= 0 {
 		expi = 1200
 	}
-	return Audio{URL: d.URL, Size: d.Size, Type: d.Type, Bitrate: d.Br, Expires: time.Now().Add(time.Duration(expi) * time.Second)}, nil
+	return Audio{URL: d.URL, Size: d.Size, Type: typ, Bitrate: d.Br, Level: actual, Expires: time.Now().Add(time.Duration(expi) * time.Second)}, nil
 }
 
 // RoamTags are the tags of NetEase's playlist catalogue to roam by, as

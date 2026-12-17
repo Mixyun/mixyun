@@ -53,6 +53,9 @@ func ParseID(id string) (Source, string, error) {
 	if !ok || native == "" {
 		return "", "", ErrBadID
 	}
+	if prefix == pluginPrefix {
+		return parsePluginID(native)
+	}
 	for source, info := range sources {
 		if info.Prefix == prefix {
 			return source, native, nil

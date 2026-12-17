@@ -19,6 +19,12 @@ const bilibiliTimeout = 30 * time.Second
 // user turned the source off.
 var errBilibiliOff = errors.New("source disabled")
 
+// bilibiliOff reports whether t is a Bilibili track while the user turned
+// the source off, as a restored queue's entry or its next page may be.
+func (b *StandaloneBackend) bilibiliOff(t media.Track) bool {
+	return t.RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili)
+}
+
 // PlayPartsFrom plays the Bilibili video t is a page of from t's part on,
 // through the video's pages in order, while Enter still plays that page
 // alone. The pages come from the shared Bilibili reader; a choice or a

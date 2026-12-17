@@ -42,6 +42,9 @@ var lyricsOffsetWait = 3 * time.Second
 // track, earlier above 0: 0 while they didn't, or moved those of another
 // source.
 func (c *Catalog) LyricsOffset(track media.Track, ly lyrics.Lyrics) time.Duration {
+	if pref := c.LyricsPreference(track); pref.OffsetMs != 0 && pref.matchesLyrics(ly) {
+		return time.Duration(pref.OffsetMs) * time.Millisecond
+	}
 	k := c.a.lyricsOffset.get(track.ID)
 	if k.Ms == 0 || k.Source != lyricsOffsetSource(ly) {
 		return 0
@@ -53,7 +56,16 @@ func (c *Catalog) LyricsOffset(track media.Track, ly lyrics.Lyrics) time.Duratio
 // the millisecond and settings.MaxLyricsOffset at most either way: 0 shows
 // them as timed. It holds for the lyrics of their source alone.
 func (c *Catalog) SetLyricsOffset(track media.Track, ly lyrics.Lyrics, d time.Duration) {
-	c.a.lyricsOffset.set(track.ID, lyricsOffsetSource(ly), settings.CleanLyricsOffset(int(d/time.Millisecond)))
+	ms := settings.CleanLyricsOffset(int(d / time.Millisecond))
+	c.a.lyricsOffset.set(track.ID, lyricsOffsetSource(ly), ms)
+	// A picked preference keeps its own timing; keep it in step with the
+	// listener's controls while it is the lyrics on screen.
+	if pref := c.LyricsPreference(track); !pref.Empty() && pref.matchesLyrics(ly) && pref.OffsetMs != ms {
+		pref.OffsetMs = ms
+		if err := c.SetLyricsPreference(track, pref); err != nil {
+			log.Printf("mixmusic: keeping the lyrics preference of %s: %v", track.ID, err)
+		}
+	}
 }
 
 // MovedLyrics are lyrics with how far they show moved, as plugins get

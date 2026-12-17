@@ -11,13 +11,19 @@ const (
 	LocalFile
 	NASFile
 	JellyfinFile
+	// PluginPlayback is a stream supplied by a plugin source, resolved
+	// and validated by the main program before the engine opens it.
+	PluginPlayback
 )
 
 // SourceInfo describes capabilities implemented by Mixyun. Account state,
 // playlist ownership and individual track rights are checked at request time.
 // An empty Setting means the service has no independent visibility switch.
 type SourceInfo struct {
-	Prefix        string
+	Prefix string
+	// Name is the source's display name, for a plugin source whose
+	// plugin supplies it; built-in sources name themselves in the UI.
+	Name          string
 	Setting       string
 	Playback      PlaybackRoute
 	Search        bool
@@ -61,14 +67,23 @@ var sources = map[Source]SourceInfo{
 	SourceQQMusic:   {Prefix: "qq", Setting: QQMusicSetting, Playback: NativeStream, Search: true, NativeLyrics: true},
 	SourceKugou:     {Prefix: "kg", Setting: KugouSetting, Playback: NativeStream, Search: true},
 	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
-	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true},
+	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true, Playlists: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},
 	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},
-	SourceLocal:     {Prefix: "mx", Playlists: true},
+
+	SourceLocal: {Prefix: "mx", Playlists: true},
 }
 
 // Info returns a copy. Unknown sources have no capabilities.
-func (s Source) Info() SourceInfo { return sources[s] }
+func (s Source) Info() SourceInfo {
+	if info, ok := sources[s]; ok {
+		return info
+	}
+	if info, ok := pluginInfo(s); ok {
+		return info
+	}
+	return SourceInfo{}
+}
 
 // RecordingSource recovers the service of older queue entries with only an ID.
 func (t Track) RecordingSource() Source {

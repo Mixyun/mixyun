@@ -36,32 +36,6 @@ Without Install updates without asking, a new version asks in a pop-up:
 this version**. The `.deb`, the `.rpm`, the AppImage and the Flatpak can't
 replace their own files, so they offer the new version's download instead.
 
-### Sources
-
-| Group | What's there |
-|---|---|
-| Music sources | A switch for each of NetEase Cloud Music, Spotify, YouTube Music, YouTube videos, local files, NAS (WebDAV), podcasts, Bilibili, QQ Music and Kugou Music; all on at first except Kugou, which is experimental and off until turned on. One stays on. **Reset to default** turns the others on and leaves Kugou off. |
-
-A source turned off leaves Home, whose shelves of it aren't even fetched,
-Search's All and its services, the library's tabs, the pivots and the
-sign-ins of Accounts; Explore, YouTube Music's alone, leaves the sidebar
-with it. Its account stays signed in, and what you liked, added or
-downloaded of it comes back once it's on again. With one service left, the
-pivots of Home and Search hide. Spotify's songs play matched on NetEase
-Cloud Music and YouTube Music, which matching still searches while they're
-off. They're kept in `sourcesOff`. Home's pivot, chosen last, is kept in
-`homePivot` for the next launch.
-
-Kugou (酷狗音乐) is experimental: a new install, and a settings file written
-before it, keep it off until you turn it on, and **Reset to default** leaves
-it off. The file's `schema` records source-schema history: a file from
-before any schema, and a Kuwo-experiment schema-2 file, keep their source
-choices (including Kuwo's saved choice) and start Kugou off; schema 3 keeps
-the user's Kugou choice across restarts, and a later version's file keeps
-its own schema and choices. Its public playback endpoint refuses paid or
-restricted recordings; no signed gateway or bypass is used, and its
-temporary audio addresses are kept in memory only.
-
 ### Appearance
 
 How MixMusic looks; [Look and feel](look-and-feel.md) tells all of it.
@@ -141,7 +115,22 @@ loves**.
 a switch that enables it, and a button that removes it. **get plugins**
 opens the marketplace, **open plugins folder** opens the folder of your
 own, and **reload** finds them again. Plugins that didn't load are listed
-with the reason. [Marketplace](marketplace.md) tells more.
+with the reason. **Music sources** lists each built-in source with its
+switch, accounts link and **Reset to default**; the same area is in the
+marketplace's **sources** pivot. A source turned off leaves Home, whose
+shelves of it aren't even fetched, Search's All and its services, the
+library's tabs, the pivots and the sign-ins of Accounts; Explore, YouTube
+Music's alone, leaves the sidebar with it. One source stays on. Its account
+stays signed in, and what you liked, added or downloaded of it comes back
+once it's on again. They're kept in `sourcesOff`. [Marketplace](marketplace.md)
+tells more.
+
+Kugou (酷狗音乐) is experimental. It starts off on new installs and when
+upgrading from a settings file without a schema or from the Kuwo experiment
+(schema 2). **Reset to default** also leaves it off. Schema 3 preserves the
+user's Kugou choice across restarts and keeps any saved Kuwo choice. The
+public playback endpoint refuses paid or restricted recordings, and
+its temporary audio addresses are kept in memory only.
 
 ### Desktop
 
