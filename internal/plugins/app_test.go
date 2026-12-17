@@ -71,8 +71,10 @@ func (e appTestEnv) Mixes() []media.Playlist { return e.a.Services().Collection.
 func (e appTestEnv) CreateMix(title string, tracks []media.Track) (media.Playlist, error) {
 	return e.a.Services().Collection.CreatePlaylist(title, "", tracks)
 }
-func (e appTestEnv) Notify(title, body string) error  { return e.a.Services().System.Notify(title, body) }
-func (e appTestEnv) OpenExternal(url string) error    { return e.a.Services().System.OpenExternal(url) }
+func (e appTestEnv) Notify(title, body string) error {
+	return e.a.Services().System.Notify(title, body)
+}
+func (e appTestEnv) OpenExternal(url string) error { return e.a.Services().System.OpenExternal(url) }
 func (e appTestEnv) NativeAnalyser(decibels, waveform bool) AnalyserData {
 	d := e.a.Services().Player.NativeAnalyser(decibels, waveform)
 	return AnalyserData{Bytes: d.Bytes, Decibels: d.Decibels, Waveform: d.Waveform}

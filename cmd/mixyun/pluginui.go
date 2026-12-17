@@ -101,8 +101,10 @@ func (e appPluginEnv) Mixes() []media.Playlist { return e.a.Services().Collectio
 func (e appPluginEnv) CreateMix(title string, tracks []media.Track) (media.Playlist, error) {
 	return e.a.Services().Collection.CreatePlaylist(title, "", tracks)
 }
-func (e appPluginEnv) Notify(title, body string) error { return e.a.Services().System.Notify(title, body) }
-func (e appPluginEnv) OpenExternal(url string) error   { return e.a.Services().System.OpenExternal(url) }
+func (e appPluginEnv) Notify(title, body string) error {
+	return e.a.Services().System.Notify(title, body)
+}
+func (e appPluginEnv) OpenExternal(url string) error { return e.a.Services().System.OpenExternal(url) }
 func (e appPluginEnv) NativeAnalyser(decibels, waveform bool) plugins.AnalyserData {
 	d := e.a.Services().Player.NativeAnalyser(decibels, waveform)
 	return plugins.AnalyserData{Bytes: d.Bytes, Decibels: d.Decibels, Waveform: d.Waveform}

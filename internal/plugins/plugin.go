@@ -42,9 +42,9 @@ type plugin struct {
 	loop              *loop
 	// runtime is the plugin's runtime, for stopping it from another
 	// goroutine; ctx ends the work of its calls when it stops.
-	runtime atomic.Pointer[sobek.Runtime]
-	ctx     context.Context
-	cancel  context.CancelFunc
+	runtime   atomic.Pointer[sobek.Runtime]
+	ctx       context.Context
+	cancel    context.CancelFunc
 	ready     chan struct{}
 	readyOnce sync.Once
 	// work counts the calls of the API at work beside the loop, which only

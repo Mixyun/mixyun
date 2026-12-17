@@ -123,17 +123,17 @@ type App struct {
 	availSourcesLoaded  bool
 	availSourcesLoading bool
 	searchCursor        int
-	searchCaret    int
-	searchCancel   context.CancelFunc
-	searchID       int
-	searchPending  int
-	searchContext  context.Context
-	searchQuery    string
-	searchRes      media.SearchResults
-	searchSources  []sourceStatus
-	searchTop      int
-	searchRecorded bool
-	searchDrill    *drillLevel
+	searchCaret         int
+	searchCancel        context.CancelFunc
+	searchID            int
+	searchPending       int
+	searchContext       context.Context
+	searchQuery         string
+	searchRes           media.SearchResults
+	searchSources       []sourceStatus
+	searchTop           int
+	searchRecorded      bool
+	searchDrill         *drillLevel
 
 	// Accounts / NetEase QR state.
 	accounts        []AccountStatus
