@@ -78,6 +78,11 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 					}
 				})
 				s.nowQualityLine(c, t)
+				if s.st.Roaming {
+					if reason := s.roamReasonLabel(t.ID); reason != "" {
+						ui.Text(c, locales.RoamReasonLine(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
+					}
+				}
 			})
 			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5).Children(func() {
 				lyrics := ui.Column(c).Grow(1).MinHeight(0)

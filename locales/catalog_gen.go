@@ -18606,6 +18606,36 @@ func (msgs Messages) RoamClear() string {
 	return Catalog.Format(msgs.locale, "roamClear", nil)
 }
 
+// RoamExport says "Export"
+// in the language the app shows.
+func RoamExport() string { return In(i18n.Locale()).RoamExport() }
+
+// RoamExport says "Export"
+// in the language of msgs.
+func (msgs Messages) RoamExport() string {
+	return Catalog.Format(msgs.locale, "roamExport", nil)
+}
+
+// RoamExportTitle says "Export local taste profile"
+// in the language the app shows.
+func RoamExportTitle() string { return In(i18n.Locale()).RoamExportTitle() }
+
+// RoamExportTitle says "Export local taste profile"
+// in the language of msgs.
+func (msgs Messages) RoamExportTitle() string {
+	return Catalog.Format(msgs.locale, "roamExportTitle", nil)
+}
+
+// RoamExported says "Exported preferences to {file}"
+// in the language the app shows.
+func RoamExported(file string) string { return In(i18n.Locale()).RoamExported(file) }
+
+// RoamExported says "Exported preferences to {file}"
+// in the language of msgs.
+func (msgs Messages) RoamExported(file string) string {
+	return Catalog.Format(msgs.locale, "roamExported", map[string]any{"file": file})
+}
+
 // RoamForYou says "For you"
 // in the language the app shows.
 func RoamForYou() string { return In(i18n.Locale()).RoamForYou() }
@@ -18616,11 +18646,51 @@ func (msgs Messages) RoamForYou() string {
 	return Catalog.Format(msgs.locale, "roamForYou", nil)
 }
 
-// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// RoamForget says "Forget"
+// in the language the app shows.
+func RoamForget() string { return In(i18n.Locale()).RoamForget() }
+
+// RoamForget says "Forget"
+// in the language of msgs.
+func (msgs Messages) RoamForget() string {
+	return Catalog.Format(msgs.locale, "roamForget", nil)
+}
+
+// RoamKindArtist says "Artist"
+// in the language the app shows.
+func RoamKindArtist() string { return In(i18n.Locale()).RoamKindArtist() }
+
+// RoamKindArtist says "Artist"
+// in the language of msgs.
+func (msgs Messages) RoamKindArtist() string {
+	return Catalog.Format(msgs.locale, "roamKindArtist", nil)
+}
+
+// RoamKindGenre says "Genre"
+// in the language the app shows.
+func RoamKindGenre() string { return In(i18n.Locale()).RoamKindGenre() }
+
+// RoamKindGenre says "Genre"
+// in the language of msgs.
+func (msgs Messages) RoamKindGenre() string {
+	return Catalog.Format(msgs.locale, "roamKindGenre", nil)
+}
+
+// RoamKindTrack says "Song"
+// in the language the app shows.
+func RoamKindTrack() string { return In(i18n.Locale()).RoamKindTrack() }
+
+// RoamKindTrack says "Song"
+// in the language of msgs.
+func (msgs Messages) RoamKindTrack() string {
+	return Catalog.Format(msgs.locale, "roamKindTrack", nil)
+}
+
+// RoamLearn says "Learn local listening preferences (never uploaded)"
 // in the language the app shows.
 func RoamLearn() string { return In(i18n.Locale()).RoamLearn() }
 
-// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// RoamLearn says "Learn local listening preferences (never uploaded)"
 // in the language of msgs.
 func (msgs Messages) RoamLearn() string {
 	return Catalog.Format(msgs.locale, "roamLearn", nil)
@@ -18646,6 +18716,108 @@ func (msgs Messages) RoamLocal() string {
 	return Catalog.Format(msgs.locale, "roamLocal", nil)
 }
 
+// RoamLocalPrivacy says "Stored strictly on this device. Never uploaded or synced."
+// in the language the app shows.
+func RoamLocalPrivacy() string { return In(i18n.Locale()).RoamLocalPrivacy() }
+
+// RoamLocalPrivacy says "Stored strictly on this device. Never uploaded or synced."
+// in the language of msgs.
+func (msgs Messages) RoamLocalPrivacy() string {
+	return Catalog.Format(msgs.locale, "roamLocalPrivacy", nil)
+}
+
+// RoamLocalSummary says "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} …"
+// in the language the app shows.
+func RoamLocalSummary(tracks int, artists int, genres int) string {
+	return In(i18n.Locale()).RoamLocalSummary(tracks, artists, genres)
+}
+
+// RoamLocalSummary says "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} …"
+// in the language of msgs.
+func (msgs Messages) RoamLocalSummary(tracks int, artists int, genres int) string {
+	return Catalog.Format(msgs.locale, "roamLocalSummary", map[string]any{"tracks": tracks, "artists": artists, "genres": genres})
+}
+
+// RoamModeBalanced says "Balanced"
+// in the language the app shows.
+func RoamModeBalanced() string { return In(i18n.Locale()).RoamModeBalanced() }
+
+// RoamModeBalanced says "Balanced"
+// in the language of msgs.
+func (msgs Messages) RoamModeBalanced() string {
+	return Catalog.Format(msgs.locale, "roamModeBalanced", nil)
+}
+
+// RoamModeBalancedDesc says "Mixes new discoveries with familiar favorites"
+// in the language the app shows.
+func RoamModeBalancedDesc() string { return In(i18n.Locale()).RoamModeBalancedDesc() }
+
+// RoamModeBalancedDesc says "Mixes new discoveries with familiar favorites"
+// in the language of msgs.
+func (msgs Messages) RoamModeBalancedDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeBalancedDesc", nil)
+}
+
+// RoamModeExplore says "Explore"
+// in the language the app shows.
+func RoamModeExplore() string { return In(i18n.Locale()).RoamModeExplore() }
+
+// RoamModeExplore says "Explore"
+// in the language of msgs.
+func (msgs Messages) RoamModeExplore() string {
+	return Catalog.Format(msgs.locale, "roamModeExplore", nil)
+}
+
+// RoamModeExploreDesc says "Prioritizes unfamiliar songs, artists, and genres"
+// in the language the app shows.
+func RoamModeExploreDesc() string { return In(i18n.Locale()).RoamModeExploreDesc() }
+
+// RoamModeExploreDesc says "Prioritizes unfamiliar songs, artists, and genres"
+// in the language of msgs.
+func (msgs Messages) RoamModeExploreDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeExploreDesc", nil)
+}
+
+// RoamModeFamiliar says "Familiar"
+// in the language the app shows.
+func RoamModeFamiliar() string { return In(i18n.Locale()).RoamModeFamiliar() }
+
+// RoamModeFamiliar says "Familiar"
+// in the language of msgs.
+func (msgs Messages) RoamModeFamiliar() string {
+	return Catalog.Format(msgs.locale, "roamModeFamiliar", nil)
+}
+
+// RoamModeFamiliarDesc says "Prioritizes songs, artists, and genres you replay or saved"
+// in the language the app shows.
+func RoamModeFamiliarDesc() string { return In(i18n.Locale()).RoamModeFamiliarDesc() }
+
+// RoamModeFamiliarDesc says "Prioritizes songs, artists, and genres you replay or saved"
+// in the language of msgs.
+func (msgs Messages) RoamModeFamiliarDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeFamiliarDesc", nil)
+}
+
+// RoamModeLabel says "Roam mode"
+// in the language the app shows.
+func RoamModeLabel() string { return In(i18n.Locale()).RoamModeLabel() }
+
+// RoamModeLabel says "Roam mode"
+// in the language of msgs.
+func (msgs Messages) RoamModeLabel() string {
+	return Catalog.Format(msgs.locale, "roamModeLabel", nil)
+}
+
+// RoamNotInterested says "Not interested"
+// in the language the app shows.
+func RoamNotInterested() string { return In(i18n.Locale()).RoamNotInterested() }
+
+// RoamNotInterested says "Not interested"
+// in the language of msgs.
+func (msgs Messages) RoamNotInterested() string {
+	return Catalog.Format(msgs.locale, "roamNotInterested", nil)
+}
+
 // RoamNothing says "NetEase Cloud Music has no songs to roam in {tag} right now."
 // in the language the app shows.
 func RoamNothing(tag string) string { return In(i18n.Locale()).RoamNothing(tag) }
@@ -18654,6 +18826,284 @@ func RoamNothing(tag string) string { return In(i18n.Locale()).RoamNothing(tag) 
 // in the language of msgs.
 func (msgs Messages) RoamNothing(tag string) string {
 	return Catalog.Format(msgs.locale, "roamNothing", map[string]any{"tag": tag})
+}
+
+// RoamNowTitle says "Now roaming"
+// in the language the app shows.
+func RoamNowTitle() string { return In(i18n.Locale()).RoamNowTitle() }
+
+// RoamNowTitle says "Now roaming"
+// in the language of msgs.
+func (msgs Messages) RoamNowTitle() string {
+	return Catalog.Format(msgs.locale, "roamNowTitle", nil)
+}
+
+// RoamPrefDisliked says "disliked"
+// in the language the app shows.
+func RoamPrefDisliked() string { return In(i18n.Locale()).RoamPrefDisliked() }
+
+// RoamPrefDisliked says "disliked"
+// in the language of msgs.
+func (msgs Messages) RoamPrefDisliked() string {
+	return Catalog.Format(msgs.locale, "roamPrefDisliked", nil)
+}
+
+// RoamPrefFavorite says "saved"
+// in the language the app shows.
+func RoamPrefFavorite() string { return In(i18n.Locale()).RoamPrefFavorite() }
+
+// RoamPrefFavorite says "saved"
+// in the language of msgs.
+func (msgs Messages) RoamPrefFavorite() string {
+	return Catalog.Format(msgs.locale, "roamPrefFavorite", nil)
+}
+
+// RoamPrefLiked says "liked"
+// in the language the app shows.
+func RoamPrefLiked() string { return In(i18n.Locale()).RoamPrefLiked() }
+
+// RoamPrefLiked says "liked"
+// in the language of msgs.
+func (msgs Messages) RoamPrefLiked() string {
+	return Catalog.Format(msgs.locale, "roamPrefLiked", nil)
+}
+
+// RoamPrefPlays says "{n, plural, one {1 play} other {{n} plays}}"
+// in the language the app shows.
+func RoamPrefPlays(n int) string { return In(i18n.Locale()).RoamPrefPlays(n) }
+
+// RoamPrefPlays says "{n, plural, one {1 play} other {{n} plays}}"
+// in the language of msgs.
+func (msgs Messages) RoamPrefPlays(n int) string {
+	return Catalog.Format(msgs.locale, "roamPrefPlays", map[string]any{"n": n})
+}
+
+// RoamPrefSkips says "{n, plural, one {1 skip} other {{n} skips}}"
+// in the language the app shows.
+func RoamPrefSkips(n int) string { return In(i18n.Locale()).RoamPrefSkips(n) }
+
+// RoamPrefSkips says "{n, plural, one {1 skip} other {{n} skips}}"
+// in the language of msgs.
+func (msgs Messages) RoamPrefSkips(n int) string {
+	return Catalog.Format(msgs.locale, "roamPrefSkips", map[string]any{"n": n})
+}
+
+// RoamPreferences says "Preferences"
+// in the language the app shows.
+func RoamPreferences() string { return In(i18n.Locale()).RoamPreferences() }
+
+// RoamPreferences says "Preferences"
+// in the language of msgs.
+func (msgs Messages) RoamPreferences() string {
+	return Catalog.Format(msgs.locale, "roamPreferences", nil)
+}
+
+// RoamPrefsEmpty says "No preferences recorded yet. Turn on learning to build a local taste profile."
+// in the language the app shows.
+func RoamPrefsEmpty() string { return In(i18n.Locale()).RoamPrefsEmpty() }
+
+// RoamPrefsEmpty says "No preferences recorded yet. Turn on learning to build a local taste profile."
+// in the language of msgs.
+func (msgs Messages) RoamPrefsEmpty() string {
+	return Catalog.Format(msgs.locale, "roamPrefsEmpty", nil)
+}
+
+// RoamPrefsTitle says "Local taste preferences"
+// in the language the app shows.
+func RoamPrefsTitle() string { return In(i18n.Locale()).RoamPrefsTitle() }
+
+// RoamPrefsTitle says "Local taste preferences"
+// in the language of msgs.
+func (msgs Messages) RoamPrefsTitle() string {
+	return Catalog.Format(msgs.locale, "roamPrefsTitle", nil)
+}
+
+// RoamQueueLine says "{line} · {reason}"
+// in the language the app shows.
+func RoamQueueLine(line string, reason string) string {
+	return In(i18n.Locale()).RoamQueueLine(line, reason)
+}
+
+// RoamQueueLine says "{line} · {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamQueueLine(line string, reason string) string {
+	return Catalog.Format(msgs.locale, "roamQueueLine", map[string]any{"line": line, "reason": reason})
+}
+
+// RoamReasonArtist says "you like {artist}"
+// in the language the app shows.
+func RoamReasonArtist(artist string) string { return In(i18n.Locale()).RoamReasonArtist(artist) }
+
+// RoamReasonArtist says "you like {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonArtist(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonArtist", map[string]any{"artist": artist})
+}
+
+// RoamReasonBalanced says "a balanced pick"
+// in the language the app shows.
+func RoamReasonBalanced() string { return In(i18n.Locale()).RoamReasonBalanced() }
+
+// RoamReasonBalanced says "a balanced pick"
+// in the language of msgs.
+func (msgs Messages) RoamReasonBalanced() string {
+	return Catalog.Format(msgs.locale, "roamReasonBalanced", nil)
+}
+
+// RoamReasonDiscovery says "a new song to discover"
+// in the language the app shows.
+func RoamReasonDiscovery() string { return In(i18n.Locale()).RoamReasonDiscovery() }
+
+// RoamReasonDiscovery says "a new song to discover"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscovery() string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscovery", nil)
+}
+
+// RoamReasonDiscoveryArtist says "a new song by new artist {artist}"
+// in the language the app shows.
+func RoamReasonDiscoveryArtist(artist string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryArtist(artist)
+}
+
+// RoamReasonDiscoveryArtist says "a new song by new artist {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryArtist(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryArtist", map[string]any{"artist": artist})
+}
+
+// RoamReasonDiscoveryArtistGenre says "a new song and new genre by new artist {artist}"
+// in the language the app shows.
+func RoamReasonDiscoveryArtistGenre(artist string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryArtistGenre(artist)
+}
+
+// RoamReasonDiscoveryArtistGenre says "a new song and new genre by new artist {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryArtistGenre(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryArtistGenre", map[string]any{"artist": artist})
+}
+
+// RoamReasonDiscoveryGenre says "a new song in new genre {genre}"
+// in the language the app shows.
+func RoamReasonDiscoveryGenre(genre string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryGenre(genre)
+}
+
+// RoamReasonDiscoveryGenre says "a new song in new genre {genre}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryGenre(genre string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryGenre", map[string]any{"genre": genre})
+}
+
+// RoamReasonExplore says "something new to explore"
+// in the language the app shows.
+func RoamReasonExplore() string { return In(i18n.Locale()).RoamReasonExplore() }
+
+// RoamReasonExplore says "something new to explore"
+// in the language of msgs.
+func (msgs Messages) RoamReasonExplore() string {
+	return Catalog.Format(msgs.locale, "roamReasonExplore", nil)
+}
+
+// RoamReasonFamiliar says "a familiar pick"
+// in the language the app shows.
+func RoamReasonFamiliar() string { return In(i18n.Locale()).RoamReasonFamiliar() }
+
+// RoamReasonFamiliar says "a familiar pick"
+// in the language of msgs.
+func (msgs Messages) RoamReasonFamiliar() string {
+	return Catalog.Format(msgs.locale, "roamReasonFamiliar", nil)
+}
+
+// RoamReasonFavoriteReplay says "a favorite you replay"
+// in the language the app shows.
+func RoamReasonFavoriteReplay() string { return In(i18n.Locale()).RoamReasonFavoriteReplay() }
+
+// RoamReasonFavoriteReplay says "a favorite you replay"
+// in the language of msgs.
+func (msgs Messages) RoamReasonFavoriteReplay() string {
+	return Catalog.Format(msgs.locale, "roamReasonFavoriteReplay", nil)
+}
+
+// RoamReasonGenre says "you enjoy {genre}"
+// in the language the app shows.
+func RoamReasonGenre(genre string) string { return In(i18n.Locale()).RoamReasonGenre(genre) }
+
+// RoamReasonGenre says "you enjoy {genre}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonGenre(genre string) string {
+	return Catalog.Format(msgs.locale, "roamReasonGenre", map[string]any{"genre": genre})
+}
+
+// RoamReasonLabel says "Why: {reason}"
+// in the language the app shows.
+func RoamReasonLabel(reason string) string { return In(i18n.Locale()).RoamReasonLabel(reason) }
+
+// RoamReasonLabel says "Why: {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLabel(reason string) string {
+	return Catalog.Format(msgs.locale, "roamReasonLabel", map[string]any{"reason": reason})
+}
+
+// RoamReasonLiked says "you liked this song"
+// in the language the app shows.
+func RoamReasonLiked() string { return In(i18n.Locale()).RoamReasonLiked() }
+
+// RoamReasonLiked says "you liked this song"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLiked() string {
+	return Catalog.Format(msgs.locale, "roamReasonLiked", nil)
+}
+
+// RoamReasonLine says "Roam · {reason}"
+// in the language the app shows.
+func RoamReasonLine(reason string) string { return In(i18n.Locale()).RoamReasonLine(reason) }
+
+// RoamReasonLine says "Roam · {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLine(reason string) string {
+	return Catalog.Format(msgs.locale, "roamReasonLine", map[string]any{"reason": reason})
+}
+
+// RoamReasonPlayed says "you played it before"
+// in the language the app shows.
+func RoamReasonPlayed() string { return In(i18n.Locale()).RoamReasonPlayed() }
+
+// RoamReasonPlayed says "you played it before"
+// in the language of msgs.
+func (msgs Messages) RoamReasonPlayed() string {
+	return Catalog.Format(msgs.locale, "roamReasonPlayed", nil)
+}
+
+// RoamReasonRecent says "pushed by the last roam"
+// in the language the app shows.
+func RoamReasonRecent() string { return In(i18n.Locale()).RoamReasonRecent() }
+
+// RoamReasonRecent says "pushed by the last roam"
+// in the language of msgs.
+func (msgs Messages) RoamReasonRecent() string {
+	return Catalog.Format(msgs.locale, "roamReasonRecent", nil)
+}
+
+// RoamReasonReplay says "you replay this song"
+// in the language the app shows.
+func RoamReasonReplay() string { return In(i18n.Locale()).RoamReasonReplay() }
+
+// RoamReasonReplay says "you replay this song"
+// in the language of msgs.
+func (msgs Messages) RoamReasonReplay() string {
+	return Catalog.Format(msgs.locale, "roamReasonReplay", nil)
+}
+
+// RoamReasonSkipped says "you skipped it quickly before"
+// in the language the app shows.
+func RoamReasonSkipped() string { return In(i18n.Locale()).RoamReasonSkipped() }
+
+// RoamReasonSkipped says "you skipped it quickly before"
+// in the language of msgs.
+func (msgs Messages) RoamReasonSkipped() string {
+	return Catalog.Format(msgs.locale, "roamReasonSkipped", nil)
 }
 
 // RoamStarting says "Roaming {tag}…"

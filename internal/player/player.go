@@ -19,6 +19,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
@@ -101,6 +102,7 @@ const (
 type State struct {
 	Learning     bool `json:"-"`
 	LearnedPlays int  `json:"-"`
+	Roaming      bool `json:"-"`
 
 	Queue []Item
 	// Index is the current entry's, or -1.
@@ -373,6 +375,13 @@ type Offline interface {
 	// PlaysOffline reports whether track plays without the network: it is
 	// downloaded, or the offline cache holds it.
 	PlaysOffline(track media.Track) bool
+}
+
+// ListeningRecorder receives finished listening intervals (completions and
+// active user skips, never playback errors, interrupted plays, or remote skips)
+// when learning is enabled.
+type ListeningRecorder interface {
+	RecordListening(event recommend.Event)
 }
 
 // Services are what the player asks of the app.

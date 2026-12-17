@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -15,10 +16,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fzn0x/mixmusic/builtin"
+	"github.com/fzn0x/mixmusic/internal/gitsync"
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 )
@@ -613,5 +617,245 @@ func TestRoamCatalogRealEntry(t *testing.T) {
 	}
 	if !slices.Equal(after, before) {
 		t.Error("roaming rewrote the library file")
+	}
+}
+
+func openTestRoamApp(t *testing.T, dir string) *App {
+	t.Helper()
+	a, err := New(Options{
+		DataDir:      filepath.Join(dir, "data"),
+		CacheDir:     filepath.Join(dir, "cache"),
+		LogsDir:      filepath.Join(dir, "logs"),
+		Builtin:      builtin.FS,
+		Version:      "test",
+		ProblemWait:  -1,
+		SecretKeeper: newKeeper(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.Close)
+	return a
+}
+
+func TestRoamModeLearningPersistenceAndPrivacy(t *testing.T) {
+	dir := t.TempDir()
+	a := openTestRoamApp(t, dir)
+	r := a.Services().Roam
+
+	if r.Mode() != recommend.RoamBalanced {
+		t.Fatalf("default mode = %q, want balanced", r.Mode())
+	}
+	if r.Learning() {
+		t.Fatal("learning enabled by default, want false")
+	}
+
+	if err := r.SetMode(recommend.RoamFamiliar); err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode() != recommend.RoamFamiliar {
+		t.Fatalf("mode = %q, want familiar", r.Mode())
+	}
+	if err := r.SetMode(recommend.RoamExplore); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetLearning(true); err != nil {
+		t.Fatal(err)
+	}
+	a.Close()
+
+	// Reopen on the same DataDir to verify local persistence across restart.
+	b := openTestRoamApp(t, dir)
+	rb := b.Services().Roam
+	if rb.Mode() != recommend.RoamExplore {
+		t.Fatalf("persisted mode = %q, want explore", rb.Mode())
+	}
+	if !rb.Learning() {
+		t.Fatal("persisted learning = false, want true")
+	}
+
+	// Strictly local: roam.json and recommend.json must never be in sync/backup parts.
+	for _, forbidden := range []string{"roam.json", "recommend.json"} {
+		if slices.Contains(gitsync.Parts, forbidden) || slices.Contains(backupParts, forbidden) {
+			t.Fatalf("%s must remain strictly local and never uploaded/synced", forbidden)
+		}
+	}
+}
+
+func TestRoamEventIngestionAndLearningGuard(t *testing.T) {
+	dir := t.TempDir()
+	a := openTestRoamApp(t, dir)
+	svc := a.Services()
+	ctx := t.Context()
+
+	liked := media.Track{ID: "ne:10", Source: media.SourceNetEase, Title: "Liked Song", Artists: []media.Ref{{Name: "Artist A"}}, Genre: "pop", DurationMs: 200000}
+	fresh := media.Track{ID: "ne:20", Source: media.SourceNetEase, Title: "Fresh Song", Artists: []media.Ref{{Name: "Artist B"}}, Genre: "jazz", DurationMs: 200000}
+	skipped := media.Track{ID: "ne:30", Source: media.SourceNetEase, Title: "Skipped Song", Artists: []media.Ref{{Name: "Artist C"}}, Genre: "rock", DurationMs: 200000}
+	saved := media.Track{ID: "ne:40", Source: media.SourceNetEase, Title: "Saved Song", Artists: []media.Ref{{Name: "Artist D"}}, Genre: "folk", DurationMs: 200000}
+
+	// Learning is OFF by default: events and ratings must record nothing in taste profile.
+	a.RecordListening(recommend.Event{Track: liked, Origin: recommend.Roam, Reason: recommend.NaturalEnd, Duration: 100 * time.Second, Covered: 95 * time.Second})
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.UserSkip, Duration: 100 * time.Second, Covered: 10 * time.Second})
+	if err := svc.Collection.SetLiked(ctx, liked, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Collection.SetDisliked(ctx, fresh, true); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := svc.Collection.CreatePlaylist("My Mix", "", []media.Track{saved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.Roam.Summary(); len(got) != 0 {
+		t.Fatalf("learning off recorded taste preferences: %+v", got)
+	}
+	if err := svc.Collection.SetLiked(ctx, liked, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Collection.SetDisliked(ctx, fresh, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// Turn learning ON.
+	if err := svc.Roam.SetLearning(true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Playback errors, remote skips, interruptions, and late skips must NOT record skips or plays.
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.PlaybackError, Duration: 100 * time.Second, Covered: 5 * time.Second})
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.RemoteSkip, Duration: 100 * time.Second, Covered: 5 * time.Second})
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.Interrupted, Duration: 100 * time.Second, Covered: 5 * time.Second})
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.UserSkip, Duration: 100 * time.Second, Covered: 60 * time.Second})
+	if got := svc.Roam.Summary(); len(got) != 0 {
+		t.Fatalf("non-skip/error events recorded preferences: %+v", got)
+	}
+
+	// Completion, quick skip, like, favorite, dislike, and dislike undo.
+	a.RecordListening(recommend.Event{Track: liked, Origin: recommend.Roam, Reason: recommend.NaturalEnd, Duration: 100 * time.Second, Covered: 95 * time.Second})
+	a.RecordListening(recommend.Event{Track: skipped, Origin: recommend.Roam, Reason: recommend.UserSkip, Duration: 100 * time.Second, Covered: 10 * time.Second})
+	if err := svc.Collection.SetLiked(ctx, liked, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Collection.AddToPlaylist(ctx, pl.ID, []media.Track{saved}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Collection.SetDisliked(ctx, fresh, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if !a.taste.IsDisliked(fresh.ID) {
+		t.Fatal("fresh track not marked disliked in taste profile")
+	}
+	// Disliked track is excluded from ranked roam choices.
+	if err := svc.Roam.SetMode(recommend.RoamFamiliar); err != nil {
+		t.Fatal(err)
+	}
+	choices, err := a.orderRoamChoices(ctx, "摇滚", []media.Track{fresh, skipped, liked})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(choices) != 2 || choices[0].Track.ID != liked.ID || choices[1].Track.ID != skipped.ID {
+		t.Fatalf("familiar choices = %+v, want [liked, skipped] without disliked", choices)
+	}
+	if ch, ok := svc.Roam.Reason(liked.ID); !ok || ch.Reason != "you liked this song" {
+		t.Fatalf("stored reason for liked = %+v (%v)", ch, ok)
+	}
+
+	// Undo dislike and switch to Explore: fresh discovery leads.
+	if err := svc.Collection.SetDisliked(ctx, fresh, false); err != nil {
+		t.Fatal(err)
+	}
+	if a.taste.IsDisliked(fresh.ID) {
+		t.Fatal("dislike was not undone in taste profile")
+	}
+	if err := svc.Roam.SetMode(recommend.RoamExplore); err != nil {
+		t.Fatal(err)
+	}
+	explore, err := a.orderRoamChoices(ctx, "jazz", []media.Track{liked, fresh})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(explore) != 2 || explore[0].Track.ID != fresh.ID {
+		t.Fatalf("explore choices = %+v, want fresh first", explore)
+	}
+	a.Close()
+
+	// Reopen and verify summary + labels survive restart.
+	b := openTestRoamApp(t, dir)
+	rb := b.Services().Roam
+	tracks, artists, genres := rb.Counts()
+	if tracks < 3 || artists < 3 || genres < 3 {
+		t.Fatalf("counts after restart = (%d, %d, %d), want >= 3 each", tracks, artists, genres)
+	}
+	var foundLiked bool
+	for _, item := range rb.Summary() {
+		if item.Kind == "track" && item.Key == liked.ID {
+			foundLiked = true
+			if !item.Liked || item.Plays != 1 || item.Label != "Liked Song - Artist A" {
+				t.Fatalf("persisted summary item = %+v", item)
+			}
+		}
+	}
+	if !foundLiked {
+		t.Fatal("liked track missing from summary after restart")
+	}
+}
+
+func TestRoamExportForgetAndClear(t *testing.T) {
+	dir := t.TempDir()
+	a := openTestRoamApp(t, dir)
+	r := a.Services().Roam
+	if err := r.SetMode(recommend.RoamFamiliar); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetLearning(true); err != nil {
+		t.Fatal(err)
+	}
+	song := media.Track{ID: "ne:99", Source: media.SourceNetEase, Title: "Night Drive", Artists: []media.Ref{{Name: "Synth"}}, Genre: "electronic"}
+	if err := a.Services().Collection.SetLiked(t.Context(), song, true); err != nil {
+		t.Fatal(err)
+	}
+
+	exportPath := filepath.Join(dir, "export.json")
+	if err := r.Export(exportPath); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(exportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc RoamExport
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Mode != "familiar" || !doc.Learning || len(doc.Preferences) == 0 {
+		t.Fatalf("unexpected exported doc: %+v", doc)
+	}
+
+	if err := r.ForgetTrack(song.ID); err != nil {
+		t.Fatal(err)
+	}
+	if tracks, _, _ := r.Counts(); tracks != 0 {
+		t.Fatalf("tracks after ForgetTrack = %d, want 0", tracks)
+	}
+
+	if err := a.Services().Collection.SetLiked(t.Context(), song, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Summary(); len(got) != 0 {
+		t.Fatalf("summary after Clear = %+v, want empty", got)
+	}
+	a.Close()
+
+	b := openTestRoamApp(t, dir)
+	rb := b.Services().Roam
+	if len(rb.Summary()) != 0 {
+		t.Fatalf("summary persisted after Clear: %+v", rb.Summary())
+	}
+	if rb.Mode() != recommend.RoamFamiliar {
+		t.Fatalf("Clear reset mode to %q, want familiar", rb.Mode())
 	}
 }
