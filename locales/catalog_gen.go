@@ -18766,6 +18766,78 @@ func (msgs Messages) SearchFindAnything() string {
 	return Catalog.Format(msgs.locale, "searchFindAnything", nil)
 }
 
+// SearchGroupOfficialVideo says "Official video"
+// in the language the app shows.
+func SearchGroupOfficialVideo() string { return In(i18n.Locale()).SearchGroupOfficialVideo() }
+
+// SearchGroupOfficialVideo says "Official video"
+// in the language of msgs.
+func (msgs Messages) SearchGroupOfficialVideo() string {
+	return Catalog.Format(msgs.locale, "searchGroupOfficialVideo", nil)
+}
+
+// SearchGroupOffline says "Offline"
+// in the language the app shows.
+func SearchGroupOffline() string { return In(i18n.Locale()).SearchGroupOffline() }
+
+// SearchGroupOffline says "Offline"
+// in the language of msgs.
+func (msgs Messages) SearchGroupOffline() string {
+	return Catalog.Format(msgs.locale, "searchGroupOffline", nil)
+}
+
+// SearchGroupPickLabel says "Play {title} on {source}"
+// in the language the app shows.
+func SearchGroupPickLabel(source string, title string) string {
+	return In(i18n.Locale()).SearchGroupPickLabel(source, title)
+}
+
+// SearchGroupPickLabel says "Play {title} on {source}"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPickLabel(source string, title string) string {
+	return Catalog.Format(msgs.locale, "searchGroupPickLabel", map[string]any{"source": source, "title": title})
+}
+
+// SearchGroupSelected says "Selected"
+// in the language the app shows.
+func SearchGroupSelected() string { return In(i18n.Locale()).SearchGroupSelected() }
+
+// SearchGroupSelected says "Selected"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSelected() string {
+	return Catalog.Format(msgs.locale, "searchGroupSelected", nil)
+}
+
+// SearchGroupSources says "{count, plural, one {# source} other {# sources}}"
+// in the language the app shows.
+func SearchGroupSources(count int) string { return In(i18n.Locale()).SearchGroupSources(count) }
+
+// SearchGroupSources says "{count, plural, one {# source} other {# sources}}"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSources(count int) string {
+	return Catalog.Format(msgs.locale, "searchGroupSources", map[string]any{"count": count})
+}
+
+// SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"
+// in the language the app shows.
+func SearchGroupVersion(kind string) string { return In(i18n.Locale()).SearchGroupVersion(kind) }
+
+// SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"
+// in the language of msgs.
+func (msgs Messages) SearchGroupVersion(kind string) string {
+	return Catalog.Format(msgs.locale, "searchGroupVersion", map[string]any{"kind": kind})
+}
+
+// SearchGroupVideo says "Video"
+// in the language the app shows.
+func SearchGroupVideo() string { return In(i18n.Locale()).SearchGroupVideo() }
+
+// SearchGroupVideo says "Video"
+// in the language of msgs.
+func (msgs Messages) SearchGroupVideo() string {
+	return Catalog.Format(msgs.locale, "searchGroupVideo", nil)
+}
+
 // SearchIntro says "One search looks through YouTube Music, NetEase Cloud Music and, once you sign in, Spotify."
 // in the language the app shows.
 func SearchIntro() string { return In(i18n.Locale()).SearchIntro() }

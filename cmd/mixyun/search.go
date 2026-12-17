@@ -122,6 +122,9 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 			}
 		}
 	}
+	if len(r.Aggregated) > 0 {
+		r.Aggregated = s.filterAggregatedSources(r.Aggregated)
+	}
 	return r
 }
 
@@ -220,7 +223,11 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 			// An album counts once, however many versions it has.
 			albums := len(s.albumGroups("album", r.Albums))
-			counts = []int{-1, len(r.Tracks) + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
+			songsCount := len(r.Tracks)
+			if s.searchScope == allScope && len(found.Aggregated) > 0 {
+				songsCount = len(s.searchSongGroups(found, r))
+			}
+			counts = []int{-1, songsCount + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
 		}
 		// YouTube's own search lists videos only, so it has no pivots.
 		pivots, pivotSel := searchPivotLabels(), &s.searchPivot
@@ -302,12 +309,29 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			tracks := all
 			var activePlay *searchPlayTarget
 			if run != nil && order == sortMostPlayed && s.searchScope == allScope {
-				target.keepPosition(tracks, pivot)
 				activePlay = &run.activePlay
 			}
-			if pivot == "all" {
-				s.sectionTitle(c, locales.SearchSongs())
-				tracks = tracks[:min(len(tracks), 10)]
+			useGroups := s.searchScope == allScope && len(found.Aggregated) > 0
+			var groups []searchSongGroup
+			if useGroups {
+				s.searchGroups.prepare(q, order)
+				groups = s.searchSongGroups(found, r)
+				if activePlay != nil {
+					target.keepGroupPosition(groups, pivot)
+				}
+				if pivot == "all" {
+					s.sectionTitle(c, locales.SearchSongs())
+					groups = groups[:min(len(groups), 10)]
+				}
+				tracks = s.primaryTracks(groups, order)
+			} else {
+				if activePlay != nil {
+					target.keepPosition(tracks, pivot)
+				}
+				if pivot == "all" {
+					s.sectionTitle(c, locales.SearchSongs())
+					tracks = tracks[:min(len(tracks), 10)]
+				}
 			}
 			o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
 			// A Bilibili video's pages sit here as songs: the menu can
@@ -316,8 +340,12 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			if slices.ContainsFunc(all, func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }) {
 				o.parts = func(i int, t media.Track) { s.playBilibiliPartsFrom(all, i, t) }
 			}
-			ui.Column(c).Margin(0, 0, sectionGap).Children(func() {
-				s.trackList(c, "results", tracks, o)
+			ui.Column(c.Key("search-songs-section")).Margin(0, 0, sectionGap).Children(func() {
+				if useGroups {
+					s.searchGroupList(c, "results", groups, tracks, order, o)
+				} else {
+					s.trackList(c, "results", tracks, o)
+				}
 			})
 			if activePlay != nil && target.trackID != "" && target != *activePlay {
 				c.Invalidate()
@@ -336,7 +364,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			if s.searchScope == spotifyScope {
 				empty = locales.SearchOnlyYouTubeVideos()
 			}
-			ui.Column(c).Margin(0, 0, sectionGap).Children(func() {
+			ui.Column(c.Key("search-videos-section")).Margin(0, 0, sectionGap).Children(func() {
 				s.trackList(c, "video-results", videos, trackListOptions{art: true, plays: true, empty: empty})
 			})
 		}

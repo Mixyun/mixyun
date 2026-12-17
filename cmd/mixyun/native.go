@@ -270,8 +270,9 @@ type shell struct {
 	frameSearchSources []searchSourceInfo
 	frameSourcesSet    bool
 	// searchSort is the order chosen for the search results (searchsort.go).
-	searchSort  searchSorting
-	libraryTab  int
+	searchSort   searchSorting
+	searchGroups searchGroupState
+	libraryTab   int
 	settingsTab int
 	statsRange  int
 	// statsDay is the day the stats' chart tells of, and statsTable

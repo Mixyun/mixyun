@@ -5377,6 +5377,37 @@
   "searchClear": "clear",
   "searchClearRecent": "Clear the recent searches",
   "searchFindAnything": "Find anything",
+  "searchGroupOfficialVideo": "Official video",
+  "searchGroupOffline": "Offline",
+  "searchGroupPickLabel": "Play {title} on {source}",
+  "@searchGroupPickLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "searchGroupSelected": "Selected",
+  "searchGroupSources": "{count, plural, one {# source} other {# sources}}",
+  "@searchGroupSources": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchGroupVersion": "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acoustic} sped {Sped up} mashup {Mashup} edit {Edit} dj {DJ} other {Original}}",
+  "@searchGroupVersion": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "searchGroupVideo": "Video",
   "searchIntro": "One search looks through YouTube Music, NetEase Cloud Music and, once you sign in, Spotify.",
   "searchNetEaseOnly": "Searching NetEase Cloud Music and YouTube Music only. ",
   "searchNoSongs": "No songs match.",

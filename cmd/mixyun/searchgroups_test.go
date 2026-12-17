@@ -1,0 +1,473 @@
+package main
+
+import (
+	"context"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/localfiles"
+	"github.com/fzn0x/mixmusic/internal/match"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/locales"
+)
+
+func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
+	s := newTestShell(t)
+	spStudio := media.Track{
+		ID: "sp:1", Source: media.SourceSpotify, Title: "晴天",
+		Artists: []media.Ref{{Name: "周杰伦"}}, Album: &media.Ref{Name: "叶惠美"},
+		DurationMs: 269000, ISRC: "TWK97123456",
+	}
+	neRemaster := media.Track{
+		ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered 2025)",
+		Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}},
+		DurationMs: 269000,
+	}
+	ytAudio := media.Track{
+		ID: "yt:1", Source: media.SourceYouTube, Title: "晴天",
+		Artists: []media.Ref{{Name: "周杰伦"}},
+		DurationMs: 269000, ISRC: "TWK97123456",
+	}
+	ytVideo := media.Track{
+		ID: "yt:2", Source: media.SourceYouTube, Title: "周杰伦 - 晴天 (Official Video)",
+		Artists: []media.Ref{{Name: "周杰伦"}},
+		DurationMs: 270000, Video: true, VideoType: media.VideoOfficial, Plays: 1_200_000,
+	}
+	neLive := media.Track{
+		ID: "ne:live", Source: media.SourceNetEase, Title: "晴天 (Live)",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 300000,
+	}
+	ytCover := media.Track{
+		ID: "yt:cover", Source: media.SourceYouTube, Title: "晴天",
+		Artists: []media.Ref{{Name: "翻唱歌手"}}, DurationMs: 270000,
+	}
+	spInst := media.Track{
+		ID: "sp:inst", Source: media.SourceSpotify, Title: "晴天 (伴奏)",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
+	}
+	neCover := media.Track{
+		ID: "ne:cover2", Source: media.SourceNetEase, Title: "晴天 (翻唱)",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
+	}
+
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{spStudio, spInst}},
+		NetEase:         media.SearchResults{Tracks: []media.Track{neRemaster, neLive, neCover}},
+		YouTube:         media.SearchResults{Tracks: []media.Track{ytAudio, ytCover}, Videos: []media.Track{ytVideo}},
+	}
+	res.Aggregated = aggregateSearchResponse(res)
+
+	s.loads["search:晴天"] = &loaded[app.SearchResponse]{done: true, value: res}
+	tt := testerOf(t, s, 1280, 1400)
+	show(s, tt, searchPath("晴天"))
+
+	// Studio group across Spotify, NetEase, YouTube audio & official video collapses into 1 group (3 sources).
+	if !tt.HasText("3 sources") {
+		t.Fatalf("expected studio group with '3 sources', got: %q", tt.Texts())
+	}
+	// Distinct recordings (live, cover, instrumental) remain separate standalone rows.
+	for _, want := range []string{"晴天 (Live)", "翻唱歌手", "晴天 (伴奏)", "晴天 (翻唱)"} {
+		if !tt.HasText(want) {
+			t.Fatalf("distinct recording %q missing from results: %q", want, tt.Texts())
+		}
+	}
+	// Official video and NetEase remaster title stay hidden inside the Songs group until expanded.
+	if tt.HasText("晴天 (Remastered 2025)") {
+		t.Fatalf("collapsed group already rendered expanded variant rows: %q", tt.Texts())
+	}
+
+	// Expand the group to inspect available sources and version/variant details.
+	click(t, s, tt, "3 sources")
+	for _, want := range []string{
+		"Spotify", "网易云音乐", "YouTube Music",
+		"晴天 (Remastered 2025)", "周杰伦 - 晴天 (Official Video)",
+		"Remaster · 2025", locales.SearchGroupOfficialVideo(), locales.SearchGroupSelected(),
+		"1.2M views",
+	} {
+		if !tt.HasText(want) {
+			t.Errorf("expanded group missing %q: %q", want, tt.Texts())
+		}
+	}
+
+	// Collapse again.
+	click(t, s, tt, "3 sources")
+	if tt.HasText("晴天 (Remastered 2025)") || tt.HasText(locales.SearchGroupSelected()) {
+		t.Fatalf("group did not collapse: %q", tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsLowConfidenceSeparate(t *testing.T) {
+	s := newTestShell(t)
+	spA := media.Track{ID: "sp:a", Source: media.SourceSpotify, Title: "Skyline", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 200000}
+	neA := media.Track{ID: "ne:a", Source: media.SourceNetEase, Title: "Skyline (Remastered)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 200000}
+	ytLow := media.Track{ID: "yt:low", Source: media.SourceYouTube, Title: "Skyline (Acoustic Bootleg)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 215000}
+
+	spB := media.Track{ID: "sp:b", Source: media.SourceSpotify, Title: "Harbour", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 180000}
+	ytLowB := media.Track{ID: "yt:lowb", Source: media.SourceYouTube, Title: "Harbour (Demo)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 196000}
+
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{spA, spB}},
+		NetEase:         media.SearchResults{Tracks: []media.Track{neA}},
+		YouTube:         media.SearchResults{Tracks: []media.Track{ytLow, ytLowB}},
+		Aggregated: []match.AggregatedTrack{
+			{
+				Key: "skyline|ada field|original", Title: spA.Title, Artists: spA.Artists, Version: match.VersionOriginal,
+				Platforms: []match.PlatformTrack{
+					{Source: media.SourceNetEase, Track: neA, Score: 0.96},
+					{Source: media.SourceSpotify, Track: spA, Score: 1.0},
+					{Source: media.SourceYouTube, Track: ytLow, Score: 0.72}, // below high-confidence threshold
+				},
+			},
+			{
+				Key: "harbour|ada field|original", Title: spB.Title, Artists: spB.Artists, Version: match.VersionOriginal,
+				Platforms: []match.PlatformTrack{
+					{Source: media.SourceSpotify, Track: spB, Score: 1.0},
+					{Source: media.SourceYouTube, Track: ytLowB, Score: 0.65}, // only 1 high-confidence + 1 low-confidence
+				},
+			},
+		},
+	}
+
+	s.loads["search:skyline"] = &loaded[app.SearchResponse]{done: true, value: res}
+	tt := testerOf(t, s, 1280, 1400)
+	show(s, tt, searchPath("skyline"))
+
+	// Group A groups only the 2 high-confidence sources; low-confidence ytLow stays visible separately!
+	if !tt.HasText("2 sources") {
+		t.Fatalf("expected high-confidence '2 sources' group, got: %q", tt.Texts())
+	}
+	if !tt.HasText("Skyline (Acoustic Bootleg)") {
+		t.Fatalf("low-confidence match was hidden inside group instead of separate row: %q", tt.Texts())
+	}
+	// Group B had only 1 high-confidence + 1 low-confidence, so both render as standalone rows.
+	if !tt.HasText("Harbour") || !tt.HasText("Harbour (Demo)") {
+		t.Fatalf("low-confidence Harbour pair not shown separately: %q", tt.Texts())
+	}
+	if textCount(tt, "2 sources") != 2 {
+		t.Fatalf("expected exactly 1 expandable group, got %d in %q", textCount(tt, "2 sources")/2, tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsManualPickQualityAndPlaylistIntegrity(t *testing.T) {
+	spTrack := media.Track{
+		ID: "sp:song1", Source: media.SourceSpotify, Title: "Night Drive",
+		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
+		DurationMs: 240000, ISRC: "US1234500001",
+	}
+	neTrack := media.Track{
+		ID: "ne:song1", Source: media.SourceNetEase, Title: "Night Drive (Remastered)",
+		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
+		DurationMs: 240000,
+	}
+	ytTrack := media.Track{
+		ID: "yt:aaaaaaaaaaa", Source: media.SourceYouTube, Title: "Night Drive",
+		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
+		DurationMs: 240000, ISRC: "US1234500001",
+	}
+	playlist := media.Playlist{
+		ID: "yt:PL-orig-123", Source: media.SourceYouTube, Title: "Synthwave Mix",
+	}
+
+	// Seed YouTube track as downloaded offline so quality/availability indicator shows.
+	s, _ := newKeptShell(t, ytTrack)
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{spTrack}},
+		NetEase:         media.SearchResults{Tracks: []media.Track{neTrack}},
+		YouTube: media.SearchResults{
+			Tracks:    []media.Track{ytTrack},
+			Playlists: []media.Playlist{playlist},
+		},
+	}
+	res.Aggregated = aggregateSearchResponse(res)
+
+	s.loads["search:night drive"] = &loaded[app.SearchResponse]{done: true, value: res}
+	tt := testerOf(t, s, 1280, 1400)
+	show(s, tt, searchPath("night drive"))
+
+	click(t, s, tt, "3 sources")
+	if !tt.HasText(locales.SearchGroupOffline()) {
+		t.Fatalf("expected offline availability badge for downloaded YouTube variant, got: %q", tt.Texts())
+	}
+
+	// Manually pick and play the NetEase remastered version.
+	click(t, s, tt, locales.SearchGroupPickLabel("网易云音乐", neTrack.Title))
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && st.Playing && cur.Track.ID == neTrack.ID
+	})
+	cur, ok := s.p.State().Current()
+	if !ok || cur.Track.ID != "ne:song1" || cur.Track.Source != media.SourceNetEase {
+		t.Fatalf("played %+v, want original unmutated NetEase track", cur.Track)
+	}
+
+	// Verify original playlist ID and cached response IDs were never mutated.
+	cached := s.loads["search:night drive"].(*loaded[app.SearchResponse]).value
+	if cached.YouTube.Playlists[0].ID != "yt:PL-orig-123" {
+		t.Fatalf("playlist ID mutated to %q", cached.YouTube.Playlists[0].ID)
+	}
+	if cached.Spotify.Tracks[0].ID != "sp:song1" || cached.NetEase.Tracks[0].ID != "ne:song1" || cached.YouTube.Tracks[0].ID != "yt:aaaaaaaaaaa" {
+		t.Fatalf("cached track IDs mutated: %+v", cached)
+	}
+
+	// Collapsing keeps the manually picked version on the group header.
+	click(t, s, tt, "3 sources")
+	if !tt.HasText("Night Drive (Remastered)") {
+		t.Fatalf("group header did not reflect picked NetEase version after collapse: %q", tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 1400)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	run := &interactiveSearch{
+		query: "qingtian", location: searchPath("qingtian"),
+		ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{},
+		sources: []media.Source{media.SourceYouTube, media.SourceNetEase, media.SourceSpotify, media.SourceQQMusic},
+	}
+	s.searchRun = run
+	s.loads["search:qingtian"] = run.result
+
+	// 1. YouTube arrives first (no ISRC yet).
+	yt1 := media.Track{
+		ID: "yt:1", Source: media.SourceYouTube, Title: "晴天",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
+	}
+	ytLive := media.Track{
+		ID: "yt:live", Source: media.SourceYouTube, Title: "晴天 (Live)",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 300000,
+	}
+	run.accept(catalog.SearchUpdate{
+		Source:  media.SourceYouTube,
+		Results: media.SearchResults{Tracks: []media.Track{yt1, ytLive}},
+	})
+	show(s, tt, run.location)
+
+	playLabel := locales.TracksPlay(yt1.Title)
+	beforePlay, ok := tt.Find(playLabel)
+	if !ok {
+		t.Fatalf("missing initial play button: %q", tt.Texts())
+	}
+	tabTo(t, tt, playLabel, yt1.Title)
+
+	// 2. NetEase arrives late with matching song: must NOT steal focus or shift Y.
+	ne1 := media.Track{
+		ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered)",
+		Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}}, Album: &media.Ref{Name: "叶惠美"}, DurationMs: 269000,
+	}
+	run.accept(catalog.SearchUpdate{
+		Source:  media.SourceNetEase,
+		Results: media.SearchResults{Tracks: []media.Track{ne1}},
+	})
+	tt.Frame()
+
+	afterPlay, ok := tt.Find(playLabel)
+	if !ok || math.Abs(float64(afterPlay.Y-beforePlay.Y)) > 0.001 {
+		t.Fatalf("play button moved from %v to %v on late NetEase arrival", beforePlay, afterPlay)
+	}
+	if !tt.Focused(playLabel) || tt.Focused(yt1.Title) {
+		t.Fatalf("late NetEase arrival stole keyboard focus from %q", playLabel)
+	}
+	if !tt.HasText("2 sources") {
+		t.Fatalf("expected '2 sources' group pill after NetEase arrived: %q", tt.Texts())
+	}
+
+	// 3. Tab to "2 sources" and expand via keyboard Enter.
+	tabTo(t, tt, "2 sources", "")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !tt.HasText("晴天 (Remastered)") {
+		t.Fatalf("group did not expand via keyboard: %q", tt.Texts())
+	}
+	if !tt.Focused("2 sources") {
+		t.Fatalf("focus lost right after expanding via Enter; texts=%q", tt.Texts())
+	}
+
+	// 4. Spotify arrives late WITH an ISRC (changing AggregatedTrack.Key from |dur:27 to |isrc:...).
+	// Group must stay expanded and keep focus!
+	sp1 := media.Track{
+		ID: "sp:1", Source: media.SourceSpotify, Title: "晴天",
+		Artists: []media.Ref{{Name: "周杰伦"}}, Album: &media.Ref{Name: "叶惠美"},
+		DurationMs: 269000, ISRC: "TWK97123456",
+	}
+	run.accept(catalog.SearchUpdate{
+		Source:  media.SourceSpotify,
+		Results: media.SearchResults{Tracks: []media.Track{sp1}},
+	})
+	tt.Frame()
+
+	if !tt.HasText("3 sources") {
+		t.Fatalf("expected '3 sources' after Spotify arrived: %q", tt.Texts())
+	}
+	if !tt.Focused("3 sources") {
+		t.Fatalf("late Spotify arrival stole focus from expand button")
+	}
+	if !tt.HasText("晴天 (Remastered)") || !tt.HasText("Spotify") {
+		t.Fatalf("expanded drawer collapsed when ISRC changed group key: %q", tt.Texts())
+	}
+
+	// 5. Manually pick NetEase variant, then QQ Music arrives late to finish search:
+	// manual selection and expanded state must remain intact.
+	click(t, s, tt, locales.SearchGroupPickLabel("网易云音乐", ne1.Title))
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == ne1.ID
+	})
+	qq1 := media.Track{
+		ID: "qq:1", Source: media.SourceQQMusic, Title: "晴天",
+		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
+	}
+	run.accept(catalog.SearchUpdate{
+		Source:  media.SourceQQMusic,
+		Results: media.SearchResults{Tracks: []media.Track{qq1}},
+	})
+	run.result.value, run.result.done = run.partial, true
+	tt.Frame()
+
+	if !tt.HasText("4 sources") || !tt.HasText("QQ 音乐") || !tt.HasText(locales.SearchGroupSelected()) {
+		t.Fatalf("late QQ Music arrival broke expanded state or selection: %q", tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsDisabledSourceAndExplicitFilter(t *testing.T) {
+	s := newTestShell(t)
+	sp := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Explicit: true}
+	ne := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	yt := media.Track{ID: "yt:1", Source: media.SourceYouTube, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{sp}},
+		NetEase:         media.SearchResults{Tracks: []media.Track{ne}},
+		YouTube:         media.SearchResults{Tracks: []media.Track{yt}},
+	}
+	res.Aggregated = aggregateSearchResponse(res)
+	s.loads["search:echo"] = &loaded[app.SearchResponse]{done: true, value: res}
+
+	// Turning off Spotify removes it from the group without mutating cached Aggregated.
+	s.set.SourcesOff = append(slices.Clone(s.set.SourcesOff), settings.SourceSpotify)
+	tt := testerOf(t, s, 1280, 1400)
+	show(s, tt, searchPath("echo"))
+	if !tt.HasText("2 sources") || tt.HasText("3 sources") {
+		t.Fatalf("disabled Spotify still counted in group: %q", tt.Texts())
+	}
+	if len(res.Aggregated[0].Platforms) != 3 {
+		t.Fatalf("cached Aggregated mutated: %+v", res.Aggregated[0].Platforms)
+	}
+
+	// Re-enable Spotify and enable HideExplicit: explicit Spotify track is excluded from group.
+	s.set.SourcesOff = slices.DeleteFunc(s.set.SourcesOff, func(k string) bool { return k == settings.SourceSpotify })
+	s.set.HideExplicit = true
+	tt.Frame()
+	if !tt.HasText("2 sources") {
+		t.Fatalf("explicit track not filtered from group: %q", tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsLocalQualityAndMissingAvailability(t *testing.T) {
+	s, music := copiesShell(t)
+	local := s.svc.LocalFiles.Search("Paper Kites", 10).Tracks
+	if len(local) == 0 {
+		t.Fatalf("expected scanned local track for Paper Kites")
+	}
+	localTrack := local[0]
+	missingPath := filepath.Join(music, "Missing", "01.flac")
+	missingTrack := media.Track{
+		ID: localfiles.TrackID(missingPath), Source: media.SourceFile, Title: "Paper Kites",
+		Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: localTrack.DurationMs,
+	}
+	ytTrack := media.Track{
+		ID: "yt:kites-1", Source: media.SourceYouTube, Title: "Paper Kites",
+		Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: localTrack.DurationMs,
+	}
+	_ = os.Remove(missingPath)
+
+	res := app.SearchResponse{
+		YouTube: media.SearchResults{Tracks: []media.Track{ytTrack}},
+		Additional: map[media.Source]media.SearchResults{
+			media.SourceFile: {Tracks: []media.Track{localTrack, missingTrack}},
+		},
+	}
+	res.Aggregated = match.AggregateMap(map[media.Source]media.SearchResults{
+		media.SourceYouTube: res.YouTube,
+		media.SourceFile:    res.Additional[media.SourceFile],
+	})
+	s.loads["search:paper kites"] = &loaded[app.SearchResponse]{done: true, value: res}
+
+	tt := testerOf(t, s, 1280, 1400)
+	show(s, tt, searchPath("paper kites"))
+	click(t, s, tt, "2 sources")
+	if !tt.HasText("FLAC · 16-bit · 44.1 kHz") {
+		t.Fatalf("expected FLAC quality indicator in expanded drawer: %q", tt.Texts())
+	}
+	if !tt.HasText(locales.TracksFileNotFound()) {
+		t.Fatalf("expected missing file availability indicator in expanded drawer: %q", tt.Texts())
+	}
+}
+
+func TestSearchRecordingGroupsPhoneAndMostPlayedProgressive(t *testing.T) {
+	defer func(was bool) { onPhone = was }(onPhone)
+	onPhone = true
+
+	s := newTestShell(t)
+	tt := testerOf(t, s, 360, 1400)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	run := &interactiveSearch{
+		query: "kites", location: searchPath("kites"),
+		ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{},
+		sources: []media.Source{media.SourceNetEase, media.SourceSpotify, media.SourceYouTube},
+	}
+	s.searchRun = run
+	s.loads["search:kites"] = run.result
+	s.searchSort = searchSorting{query: run.query, general: sortMostPlayed}
+
+	ne1 := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Early Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	sp1 := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Early Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	run.accept(catalog.SearchUpdate{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{ne1}}})
+	run.accept(catalog.SearchUpdate{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{sp1}}})
+	show(s, tt, run.location)
+
+	// Phone layout shows compact source count on the expand button and expands on tap.
+	expandLabel := locales.SearchGroupSources(2)
+	btn, ok := tt.Find(expandLabel)
+	if !ok {
+		t.Fatalf("missing group expand button on phone: %q", tt.Texts())
+	}
+	tabTo(t, tt, expandLabel, ne1.Title)
+
+	// Late YouTube track with high plays arrives while expand button is focused:
+	// keepGroupPosition prevents jumping above the focused group.
+	ytPopular := media.Track{ID: "yt:pop", Source: media.SourceYouTube, Title: "Popular Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000, Plays: 5_000_000}
+	run.accept(catalog.SearchUpdate{Source: media.SourceYouTube, Results: media.SearchResults{Tracks: []media.Track{ytPopular}}})
+	run.result.value, run.result.done = run.partial, true
+	tt.Frame()
+
+	after, ok := tt.Find(expandLabel)
+	if !ok || math.Abs(float64(after.Y-btn.Y)) > 0.001 {
+		t.Fatalf("focused group moved from %v to %v on late Most played result", btn, after)
+	}
+	if !tt.Focused(expandLabel) {
+		t.Fatal("late result stole focus from group expand button")
+	}
+
+	// Expanding on phone shows both sources and allows picking one.
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !tt.HasText("Spotify") || !tt.HasText("网易云音乐") {
+		t.Fatalf("phone expanded drawer missing sources: %q", tt.Texts())
+	}
+}
+

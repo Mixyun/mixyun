@@ -155,6 +155,7 @@ func (run *interactiveSearch) accept(update catalog.SearchUpdate) {
 		}
 		run.partial.Additional[update.Source] = update.Results
 	}
+	run.partial.Aggregated = aggregateSearchResponse(run.partial)
 }
 
 func sourceResults(response app.SearchResponse, source media.Source) media.SearchResults {
