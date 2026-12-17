@@ -82,11 +82,12 @@ var (
 // optional identity fields let a source state which recording the audio
 // is, so the bridge can refuse a mismatched one.
 type Audio struct {
-	URL        string `json:"url"`
-	MimeType   string `json:"mimeType"`
-	TrackID    string `json:"trackId,omitempty"`
-	Title      string `json:"title,omitempty"`
-	DurationMs int64  `json:"durationMs,omitempty"`
+	URL        string            `json:"url"`
+	MimeType   string            `json:"mimeType"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	TrackID    string            `json:"trackId,omitempty"`
+	Title      string            `json:"title,omitempty"`
+	DurationMs int64             `json:"durationMs,omitempty"`
 }
 
 // SearchFunc searches a source. Track IDs it returns are source-local ids;
@@ -363,7 +364,11 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
-	return Audio{URL: rawURL, MimeType: mimeType}, nil
+	headers, err := validateAudioHeaders(audio.Headers)
+	if err != nil {
+		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
+	}
+	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers}, nil
 }
 
 // validateIdentity refuses audio whose declared track id, title or length
@@ -456,7 +461,8 @@ func (r *Registry) Hold(track media.Track, audio Audio) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(b[:])
-	r.held[token] = &Held{Source: source, Track: track, Audio: audio, until: now.Add(heldLifetime)}
+	heldAudio := Audio{URL: audio.URL, MimeType: audio.MimeType, Headers: cloneHeaders(audio.Headers)}
+	r.held[token] = &Held{Source: source, Track: track, Audio: heldAudio, until: now.Add(heldLifetime)}
 	return token, nil
 }
 
@@ -469,7 +475,11 @@ func (r *Registry) Held(token string) (Held, bool) {
 		return Held{}, false
 	}
 	_, loaded := r.bySource[h.Source]
-	value := Held{Source: h.Source, Track: h.Track, Audio: h.Audio}
+	value := Held{
+		Source: h.Source,
+		Track:  h.Track,
+		Audio:  Audio{URL: h.Audio.URL, MimeType: h.Audio.MimeType, Headers: cloneHeaders(h.Audio.Headers)},
+	}
 	r.mu.RUnlock()
 	if !loaded || time.Now().After(h.until) {
 		return Held{}, false
@@ -674,4 +684,51 @@ func validateAudioMime(raw string) (string, error) {
 		return "", fmt.Errorf("MIME type %q is not an audio type Mixyun plays", base)
 	}
 	return base, nil
+}
+
+var allowedAudioHeaders = map[string]string{
+	"referer":    "Referer",
+	"user-agent": "User-Agent",
+	"origin":     "Origin",
+}
+
+func validateAudioHeaders(raw map[string]string) (map[string]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		canon, ok := allowedAudioHeaders[strings.ToLower(strings.TrimSpace(k))]
+		if !ok {
+			return nil, fmt.Errorf("audio header %q is not allowed", k)
+		}
+		val := strings.TrimSpace(v)
+		if val == "" || len(val) > 512 {
+			return nil, fmt.Errorf("audio header %q is empty or too long", canon)
+		}
+		for _, r := range val {
+			if r < 0x20 || r >= 0x7f {
+				return nil, fmt.Errorf("audio header %q has an invalid character", canon)
+			}
+		}
+		if canon == "Referer" || canon == "Origin" {
+			u, err := url.Parse(val)
+			if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil || u.Fragment != "" || !validPublicHostname(strings.ToLower(u.Hostname())) {
+				return nil, fmt.Errorf("audio header %q must be a public https URL", canon)
+			}
+		}
+		out[canon] = val
+	}
+	return out, nil
+}
+
+func cloneHeaders(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }

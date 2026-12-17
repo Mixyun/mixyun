@@ -17,6 +17,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
@@ -52,7 +53,8 @@ type fakeServices struct {
 	reportHook func()
 	saveHook   func(Saved)
 	// disliked holds the tracks the user dislikes, by ID.
-	disliked map[string]bool
+	disliked  map[string]bool
+	listening []recommend.Event
 }
 
 func newServices() *fakeServices {
@@ -95,6 +97,12 @@ func (f *fakeServices) RecordPlay(t media.Track) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.played = append(f.played, t.ID)
+}
+
+func (f *fakeServices) RecordListening(ev recommend.Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listening = append(f.listening, ev)
 }
 
 func (f *fakeServices) Radio(context.Context, media.Track) ([]media.Track, error) {

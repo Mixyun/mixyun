@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -239,6 +240,45 @@ func (pl *plugin) globals() {
 	performance.Set("now", func() float64 { return float64(time.Since(pl.start).Microseconds()) / 1000 })
 	vm.Set("performance", performance)
 	vm.Set("fetch", pl.fetch)
+	vm.Set("atob", func(call sobek.FunctionCall) sobek.Value {
+		if len(call.Arguments) == 0 {
+			panic(vm.NewTypeError("atob requires 1 argument"))
+		}
+		raw := strings.Map(func(r rune) rune {
+			switch r {
+			case ' ', '\t', '\n', '\r', '\f':
+				return -1
+			}
+			return r
+		}, call.Argument(0).String())
+		dec, err := base64.StdEncoding.DecodeString(raw)
+		if err != nil {
+			dec, err = base64.RawStdEncoding.DecodeString(raw)
+		}
+		if err != nil {
+			panic(vm.NewTypeError("atob: invalid base64 string"))
+		}
+		// Standard atob maps each decoded byte to a Latin-1 code point.
+		runes := make([]rune, len(dec))
+		for i, b := range dec {
+			runes[i] = rune(b)
+		}
+		return vm.ToValue(string(runes))
+	})
+	vm.Set("btoa", func(call sobek.FunctionCall) sobek.Value {
+		if len(call.Arguments) == 0 {
+			panic(vm.NewTypeError("btoa requires 1 argument"))
+		}
+		s := call.Argument(0).String()
+		bytes := make([]byte, 0, len(s))
+		for _, r := range s {
+			if r > 0xff {
+				panic(vm.NewTypeError("btoa: string contains characters outside Latin-1 range"))
+			}
+			bytes = append(bytes, byte(r))
+		}
+		return vm.ToValue(base64.StdEncoding.EncodeToString(bytes))
+	})
 	vm.SetAsyncContextTracker(&sourceContextTracker{pl: pl})
 	if _, err := vm.RunString(`globalThis.queueMicrotask = (fn) => void Promise.resolve().then(fn);`); err != nil {
 		panic(err)

@@ -2,13 +2,26 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo"
+
+	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/browser"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/player/playertest"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/internal/tools"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -156,5 +169,267 @@ func TestRoamFirstBatchNotices(t *testing.T) {
 		if len(s.notes) != before+1 || s.roamContext != nil {
 			t.Fatal("missing retry feedback or unfinished request")
 		}
+	}
+}
+
+func openRoamTestShellAt(t *testing.T, dir string) *shell {
+	t.Helper()
+	for _, d := range []string{"data", "cache", "logs"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settingsPath := filepath.Join(dir, "data", "settings.json")
+	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
+		if err := os.WriteFile(settingsPath, []byte(`{"layout": "tiles"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts := app.Options{
+		DataDir:       filepath.Join(dir, "data"),
+		CacheDir:      filepath.Join(dir, "cache"),
+		LogsDir:       filepath.Join(dir, "logs"),
+		Builtin:       builtin.FS,
+		Version:       "0.4.0",
+		ProblemWait:   -1,
+		OutputDevices: func() ([]app.OutputDevice, error) { return nil, nil },
+		Browsers:      &app.BrowserSignIn{Find: func() []browser.Browser { return nil }},
+		Firewall:      &app.Firewall{},
+	}
+	a, err := app.New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.Close)
+	stream := &testStream{}
+	p := player.New(testPlayer{a: a}, stream, playertest.Device{}, player.Saved{})
+	stream.mu.Lock()
+	stream.p = p
+	stream.mu.Unlock()
+	t.Cleanup(p.Close)
+	registerFonts()
+	s := newShell(a, p)
+	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true}
+	s.loads["tools"] = &loaded[tools.Status]{done: true}
+	return s
+}
+
+func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
+	dir := t.TempDir()
+	s := openRoamTestShellAt(t, dir)
+	tt := testerOf(t, s, 1280, 900)
+	show(s, tt, "/roam")
+
+	if s.svc.Roam.Mode() != recommend.RoamBalanced {
+		t.Fatalf("default mode = %q, want balanced", s.svc.Roam.Mode())
+	}
+	if !tt.HasText(locales.RoamModeBalancedDesc()) {
+		t.Fatalf("missing balanced mode description: %q", tt.Texts())
+	}
+
+	click(t, s, tt, s.lk.words(locales.RoamModeFamiliar()))
+	if s.svc.Roam.Mode() != recommend.RoamFamiliar {
+		t.Fatalf("after click Familiar, mode = %q", s.svc.Roam.Mode())
+	}
+	if !tt.HasText(locales.RoamModeFamiliarDesc()) {
+		t.Fatalf("missing familiar mode description: %q", tt.Texts())
+	}
+
+	balRect, ok := tt.Find(s.lk.words(locales.RoamModeBalanced()))
+	if !ok {
+		t.Fatal("missing balanced mode segment")
+	}
+	tt.ClickAt(balRect.X+balRect.W+12, balRect.Y+balRect.H/2)
+	s.drain()
+	tt.Frame()
+	click(t, s, tt, locales.RoamLearn())
+	s.settle(t, func(st player.State) bool { return st.Learning })
+	if s.svc.Roam.Mode() != recommend.RoamExplore || !s.svc.Roam.Learning() {
+		t.Fatalf("before restart: mode=%q learning=%v", s.svc.Roam.Mode(), s.svc.Roam.Learning())
+	}
+
+	// Simulate restart with a fresh App + Player + shell on the same DataDir.
+	s.p.Close()
+	s.a.Close()
+	restarted := openRoamTestShellAt(t, dir)
+	tt2 := testerOf(t, restarted, 1280, 900)
+	show(restarted, tt2, "/roam")
+	if restarted.svc.Roam.Mode() != recommend.RoamExplore {
+		t.Fatalf("after restart: mode = %q, want explore", restarted.svc.Roam.Mode())
+	}
+	if !restarted.svc.Roam.Learning() || !restarted.p.State().Learning {
+		t.Fatalf("after restart: learning not persisted (svc=%v player=%v)", restarted.svc.Roam.Learning(), restarted.p.State().Learning)
+	}
+	if !tt2.HasText(locales.RoamModeExploreDesc()) {
+		t.Fatalf("after restart: missing explore description: %q", tt2.Texts())
+	}
+}
+
+func TestRoamReasonsAndNotInterestedUndo(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 900)
+	show(s, tt, "/roam")
+
+	click(t, s, tt, locales.RoamLearn())
+	s.settle(t, func(st player.State) bool { return st.Learning })
+
+	first := media.Track{ID: "ne:101", Source: media.SourceNetEase, Title: "Midnight Roam", Artists: []media.Ref{{Name: "Artist One"}}, Genre: "pop", DurationMs: 200000}
+	second := media.Track{ID: "ne:102", Source: media.SourceNetEase, Title: "Sunrise Drift", Artists: []media.Ref{{Name: "Artist Two"}}, Genre: "jazz", DurationMs: 200000}
+
+	if err := s.svc.Collection.SetLiked(context.Background(), first, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.svc.Roam.SetMode(recommend.RoamFamiliar); err != nil {
+		t.Fatal(err)
+	}
+	choices, err := s.svc.Roam.RankChoices(context.Background(), "pop", []media.Track{second, first})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(choices) != 2 || choices[0].Track.ID != first.ID {
+		t.Fatalf("unexpected ranked choices: %+v", choices)
+	}
+	tracks := []media.Track{choices[0].Track, choices[1].Track}
+	req := s.startRoamRequest()
+	s.finishRoam(req, "pop", "pop", tracks, nil)
+	s.settle(t, func(st player.State) bool { return st.Roaming && st.Playing && len(st.Queue) == 2 })
+
+	tt.Frame()
+	if !tt.HasText(s.lk.words(locales.RoamNowTitle())) {
+		t.Fatalf("missing Now roaming card: %q", tt.Texts())
+	}
+	wantReason := locales.RoamReasonLiked()
+	if !tt.HasText(locales.RoamReasonLabel(wantReason)) {
+		t.Fatalf("missing recommendation reason %q in %q", locales.RoamReasonLabel(wantReason), tt.Texts())
+	}
+
+	// Queue panel also displays the recommendation reason.
+	s.panel = "queue"
+	tt.Frame()
+	if !tt.HasText(locales.RoamQueueLine("Artist One", wantReason)) {
+		t.Fatalf("missing queue reason in %q", tt.Texts())
+	}
+	s.panel = ""
+
+	// Now Playing page also displays the recommendation reason.
+	show(s, tt, "/now-playing")
+	if !tt.HasText(locales.RoamReasonLine(wantReason)) {
+		t.Fatalf("missing now-playing reason in %q", tt.Texts())
+	}
+
+	// Negative feedback ("Not interested") on /roam dislikes, skips, and supports Undo.
+	show(s, tt, "/roam")
+	click(t, s, tt, locales.RoamNotInterested())
+	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing })
+	eventually(t, s, "first track disliked", func() bool { return s.a.IsDisliked(first.ID) })
+	tt.Frame()
+	if !tt.HasText(locales.PlayerDisliked(first.Title)) {
+		t.Fatalf("missing dislike undo toast: %q", tt.Texts())
+	}
+
+	// Undo restores the track and removes dislike from both library and taste profile.
+	click(t, s, tt, locales.PlayerUndo())
+	s.settle(t, func(st player.State) bool { return st.Index == 0 && st.Playing })
+	eventually(t, s, "dislike undone", func() bool { return !s.a.IsDisliked(first.ID) })
+	for _, item := range s.svc.Roam.Summary() {
+		if item.Kind == "track" && item.Key == first.ID && (item.Disliked || !item.Liked) {
+			t.Fatalf("taste profile after undo = %+v, want liked restored and not disliked", item)
+		}
+	}
+}
+
+func TestRoamPreferencesDialogSummaryExportAndClear(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 900)
+	show(s, tt, "/roam")
+
+	click(t, s, tt, locales.RoamLearn())
+	s.settle(t, func(st player.State) bool { return st.Learning })
+
+	song := media.Track{ID: "ne:201", Source: media.SourceNetEase, Title: "Neon Echo", Artists: []media.Ref{{Name: "Echoes"}}, Genre: "synthwave"}
+	if err := s.svc.Collection.SetLiked(context.Background(), song, true); err != nil {
+		t.Fatal(err)
+	}
+
+	click(t, s, tt, locales.RoamPreferences())
+	if !tt.HasText(locales.RoamPrefsTitle()) || !tt.HasText(locales.RoamLocalPrivacy()) {
+		t.Fatalf("preferences dialog did not open: %q", tt.Texts())
+	}
+	if !tt.HasText("Neon Echo - Echoes") {
+		t.Fatalf("preferences summary missing track label: %q", tt.Texts())
+	}
+
+	exportPath := filepath.Join(t.TempDir(), "taste-export.json")
+	wasSave := saveFileDialog
+	saveFileDialog = func(mygo.SaveDialogOptions) (string, error) { return exportPath, nil }
+	t.Cleanup(func() { saveFileDialog = wasSave })
+
+	click(t, s, tt, locales.RoamExport())
+	eventually(t, s, "exported file written", func() bool {
+		_, err := os.Stat(exportPath)
+		return err == nil
+	})
+	tt.Frame()
+	if !tt.HasText(locales.RoamExported("taste-export.json")) {
+		t.Fatalf("missing export toast: %q", tt.Texts())
+	}
+	data, err := os.ReadFile(exportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exported app.RoamExport
+	if err := json.Unmarshal(data, &exported); err != nil {
+		t.Fatal(err)
+	}
+	if len(exported.Preferences) == 0 {
+		t.Fatalf("exported preferences empty: %s", data)
+	}
+
+	// Clear records from inside the preferences dialog.
+	click(t, s, tt, locales.RoamClear())
+	if got := s.svc.Roam.Summary(); len(got) != 0 {
+		t.Fatalf("summary after clear = %+v, want empty", got)
+	}
+	if !tt.HasText(locales.RoamPrefsEmpty()) {
+		t.Fatalf("missing empty state after clear: %q", tt.Texts())
+	}
+}
+
+type failingNePlayer struct{ testPlayer }
+
+func (p failingNePlayer) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
+	if t.ID == "ne:301" {
+		return player.Source{}, errors.New("network timeout")
+	}
+	return p.testPlayer.Prepare(ctx, t)
+}
+
+func TestRoamUIPlaybackFailureDoesNotRecordSkip(t *testing.T) {
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return failingNePlayer{testPlayer{a: a}} }, player.Saved{})
+	tt := testerOf(t, s, 1280, 900)
+	show(s, tt, "/roam")
+
+	click(t, s, tt, locales.RoamLearn())
+	s.settle(t, func(st player.State) bool { return st.Learning })
+
+	bad := media.Track{ID: "ne:301", Source: media.SourceNetEase, Title: "Broken Stream", Artists: []media.Ref{{Name: "BadNet"}}, Genre: "pop", DurationMs: 200000}
+	good := media.Track{ID: "ne:302", Source: media.SourceNetEase, Title: "Good Stream", Artists: []media.Ref{{Name: "GoodNet"}}, Genre: "pop", DurationMs: 200000}
+	third := media.Track{ID: "ne:303", Source: media.SourceNetEase, Title: "Third Stream", Artists: []media.Ref{{Name: "ThirdNet"}}, Genre: "pop", DurationMs: 200000}
+	s.p.PlayTracks([]media.Track{bad, good, third}, 0)
+
+	// Wait for network timeout failure on ne:301 to advance to ne:302.
+	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing && !st.Loading })
+
+	// Also ensure advancing while stalled/buffering does NOT record a user skip.
+	s.p.Time(5*time.Second, 200*time.Second)
+	s.p.Buffering(true)
+	s.settle(t, func(st player.State) bool { return st.Buffering })
+	s.p.Next()
+	s.settle(t, func(st player.State) bool { return st.Index == 2 && st.Playing })
+
+	time.Sleep(25 * time.Millisecond)
+	s.drain()
+	if got := s.svc.Roam.Summary(); len(got) != 0 {
+		t.Fatalf("playback error or stalled skip recorded preference: %+v", got)
 	}
 }

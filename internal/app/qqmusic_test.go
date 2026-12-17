@@ -3,9 +3,11 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
@@ -112,6 +114,106 @@ func TestQQMusicQRCheckKeepsSession(t *testing.T) {
 	}
 	if got := a.knownAccountsStatus().QQMusic; got.SignedIn || got.Level != qqmusic.LevelStandard {
 		t.Errorf("status after logout = %+v", got)
+	}
+}
+
+// TestQQMusicVerifyDetectsExpiryAndRescans checks that QQMusicVerify updates
+// membership on success, preserves the session on transient failures, and
+// clears an expired session while marking it expired for re-scan.
+func TestQQMusicVerifyDetectsExpiryAndRescans(t *testing.T) {
+	keeper := newKeeper()
+	keeper.kept[qqMusicSecret] = []byte(`{"uin":"12345","key":"OLDKEY","cookies":{"uin":"o12345","qm_keyst":"OLDKEY"}}`)
+
+	var mode atomic.Int32 // 0 = vip, 1 = transient 500, 2 = guest (expired), 3 = new login vip
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ptqrshow":
+			http.SetCookie(w, &http.Cookie{Name: "qrsig", Value: "sig-rescan"})
+			_, _ = w.Write([]byte("PNG"))
+		case "/ptqrlogin":
+			http.SetCookie(w, &http.Cookie{Name: "uin", Value: "o12345"})
+			_, _ = w.Write([]byte(`ptuiCB('0','0','` + srv.URL + `/oauth/jump','0','登录成功！','昵称')`))
+		case "/oauth/jump":
+			http.SetCookie(w, &http.Cookie{Name: "qm_keyst", Value: "NEWKEY"})
+			_, _ = w.Write([]byte("ok"))
+		default:
+			switch mode.Load() {
+			case 1:
+				http.Error(w, "down", http.StatusInternalServerError)
+			case 2:
+				_, _ = w.Write([]byte(`{"code":0,"req_0":{"code":0,"data":{"uin":0,"vip":0}}}`))
+			default:
+				_, _ = w.Write([]byte(`{"code":0,"req_0":{"code":0,"data":{"uin":12345,"vip":1}}}`))
+			}
+		}
+	}))
+	defer srv.Close()
+
+	a := newQuietApp(t, func(o *Options) { o.SecretKeeper = keeper })
+	a.qq.QRBaseURL = srv.URL
+	a.qq.BaseURL = srv.URL
+	accounts := &Accounts{a: a}
+	ctx := context.Background()
+
+	// Refresh membership (free -> VIP).
+	status, err := accounts.QQMusicVerify(ctx)
+	if err != nil {
+		t.Fatalf("verify valid: %v", err)
+	}
+	if !status.QQMusic.SignedIn || !status.QQMusic.VIP || status.QQMusic.Level != qqmusic.LevelHires || status.QQMusic.Expired {
+		t.Fatalf("verified status = %+v", status.QQMusic)
+	}
+
+	// Transient error keeps the session intact.
+	mode.Store(1)
+	if _, err := accounts.QQMusicVerify(ctx); err == nil {
+		t.Fatal("expected error on gateway 500")
+	}
+	if got := a.knownAccountsStatus().QQMusic; !got.SignedIn || got.Expired {
+		t.Fatalf("transient error altered status = %+v", got)
+	}
+
+	// Gateway answering as guest marks the session expired and clears secrets.
+	mode.Store(2)
+	status, err = accounts.QQMusicVerify(ctx)
+	if !errors.Is(err, qqmusic.ErrSignedOut) {
+		t.Fatalf("verify expired err = %v, want ErrSignedOut", err)
+	}
+	if status.QQMusic.SignedIn || !status.QQMusic.Expired || status.QQMusic.UIN != "12345" || status.QQMusic.Level != qqmusic.LevelStandard {
+		t.Fatalf("expired status = %+v", status.QQMusic)
+	}
+	if a.qq.Session().SignedIn() {
+		t.Fatal("expired session stayed active on client")
+	}
+	if _, ok := keeper.kept[qqMusicSecret]; ok {
+		t.Fatal("expired session stayed in credential store")
+	}
+
+	// Re-scanning restores the session and clears the expired flag.
+	mode.Store(3)
+	ch, err := accounts.QQMusicQR(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, status, err := accounts.QQMusicQRCheck(ctx, ch.Key)
+	if err != nil || st != qqmusic.QRSigned {
+		t.Fatalf("rescan check = %v, %v", st, err)
+	}
+	if !status.QQMusic.SignedIn || status.QQMusic.Expired || !status.QQMusic.VIP || status.QQMusic.UIN != "12345" {
+		t.Fatalf("rescanned status = %+v", status.QQMusic)
+	}
+
+	// Logout clears expired state as well.
+	mode.Store(2)
+	if _, err := accounts.QQMusicVerify(ctx); !errors.Is(err, qqmusic.ErrSignedOut) {
+		t.Fatalf("second expire err = %v", err)
+	}
+	if err := accounts.QQMusicLogout(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.knownAccountsStatus().QQMusic; got.SignedIn || got.Expired || got.UIN != "" {
+		t.Fatalf("status after logout = %+v", got)
 	}
 }
 

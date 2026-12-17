@@ -37,6 +37,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -120,6 +121,10 @@ type Options struct {
 	// romaji downloads, comes from: romaji.DictionaryURL when empty. Tests
 	// give their own.
 	RomajiURL string
+	// QQMusicBaseURL and QQMusicQRBaseURL override QQ Music's gateway and QR
+	// login endpoints: tests set them to a local test server.
+	QQMusicBaseURL   string
+	QQMusicQRBaseURL string
 	// Clips finds the clips of the albums' moving covers: none while it's
 	// nil, as until a source of them is chosen (#569).
 	Clips ClipSource
@@ -186,6 +191,10 @@ type App struct {
 	qq             *qqmusic.Client
 	qqOnce         sync.Once
 	qqSessionStore jsonSecret[qqmusic.Session]
+	qqMu           sync.Mutex
+	qqGen          uint64
+	qqExpired      bool
+	qqExpiredUIN   string
 	// qqLyricsMemo keeps QQ Music's answers by MID: the lyrics of a song,
 	// with their translation, come in one answer, which its translation
 	// reads too.
@@ -264,8 +273,12 @@ type App struct {
 	releases releaseBook
 	// roamPushed keeps what each roam tag pushed last, so that its next
 	// roam leads with other songs (netease.go).
-	roamMu     sync.Mutex
-	roamPushed map[string][]string
+	roamMu      sync.Mutex
+	roamPushed  map[string][]string
+	roamChoices map[string]recommend.Choice
+	roamPrefs   *store.File[roamPrefs]
+	taste       *recommend.Profile
+	clock       func() time.Time
 
 	presence presence
 	// overlay serves what plays to the overlays of streams (overlay.go).
@@ -400,6 +413,12 @@ func New(opts Options) (*App, error) {
 	if a.positions, err = library.OpenPositions(filepath.Join(opts.DataDir, "positions.json")); err != nil {
 		return nil, fmt.Errorf("opening where episodes were left: %w", err)
 	}
+	if a.roamPrefs, err = store.Open(filepath.Join(opts.DataDir, "roam.json"), roamPrefs{Mode: recommend.RoamBalanced.String()}); err != nil {
+		return nil, fmt.Errorf("opening roam preferences: %w", err)
+	}
+	if a.taste, err = recommend.OpenProfile(filepath.Join(opts.DataDir, "recommend.json")); err != nil {
+		return nil, fmt.Errorf("opening the taste profile: %w", err)
+	}
 	a.lyricsOffset = newLyricsOffsets(filepath.Join(opts.DataDir, "lyrics-offsets"))
 	a.OnFlush(a.lyricsOffset.flush)
 	a.lyricsPicks = newLyricsPicks(filepath.Join(opts.DataDir, "lyrics-picks"))
@@ -428,6 +447,12 @@ func New(opts Options) (*App, error) {
 	a.youtube = youtube.New()
 	a.netease = netease.New()
 	a.qq = qqmusic.New()
+	if opts.QQMusicBaseURL != "" {
+		a.qq.BaseURL = opts.QQMusicBaseURL
+	}
+	if opts.QQMusicQRBaseURL != "" {
+		a.qq.QRBaseURL = opts.QQMusicQRBaseURL
+	}
 	a.bili.init(opts.DataDir, opts.SecretKeeper)
 	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.qqSessionStore = jsonSecret[qqmusic.Session]{a.secretStore(opts.DataDir, qqMusicSecret, "qqmusic-session.json", "qqmusic-session.dpapi")}

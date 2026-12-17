@@ -28,6 +28,9 @@ type trackListOptions struct {
 	parts      func(i int, t media.Track)
 	empty      string
 	activePlay *searchPlayTarget
+	rowKey     func(i int, t media.Track) string
+	sourceSlot func(c *ui.Context, i int, t media.Track, current bool)
+	titleBadge func(c *ui.Context, i int, t media.Track, ink, sub ui.Color)
 }
 
 // trackList lists tracks: number or art, title and artists, album, source,
@@ -61,11 +64,21 @@ func (s *shell) trackList(c *ui.Context, key string, tracks []media.Track, o tra
 	})
 }
 
+func trackRowSuffix(i int, t media.Track, o trackListOptions) (rowKey, itemKey string) {
+	if o.rowKey != nil {
+		itemKey = o.rowKey(i, t)
+		return itemKey, itemKey
+	}
+	itemKey = count(i)
+	return itemKey + "-" + t.ID, itemKey
+}
+
 func (s *shell) trackRow(c *ui.Context, key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
 	// A finger swipes a phone's row aside to like the track, or to queue
 	// it (#912), but while tracks are picked, when a tap picks.
 	if onPhone && !s.picking(key) {
-		mobile.SwipeRow(c.Key(key+"-swipe-"+count(i)+"-"+t.ID), nil, s.trackSwipes(t), func() {
+		rowSuffix, _ := trackRowSuffix(i, t, o)
+		mobile.SwipeRow(c.Key(key+"-swipe-"+rowSuffix), nil, s.trackSwipes(t), func() {
 			s.trackRowBody(c, key, i, t, tracks, current, o)
 		})
 		return
@@ -94,7 +107,8 @@ func (s *shell) trackSwipes(t media.Track) mobile.SwipeOptions {
 // trackRowBody is the row of a track itself, as trackRow shows it.
 func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
 	k := &s.lk
-	row := ui.Row(c.Key(key+"-"+count(i)+"-"+t.ID)).Height(k.row).Padding(0, 8).Gap(16).Radius(k.radiusSm)
+	rowSuffix, itemKey := trackRowSuffix(i, t, o)
+	row := ui.Row(c.Key(key+"-"+rowSuffix)).Height(k.row).Padding(0, 8).Gap(16).Radius(k.radiusSm)
 	if s.phone.on {
 		row.Gap(8).Padding(0, 4)
 	}
@@ -155,7 +169,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	}
 	row.Children(func() {
 		s.pickBox(c, key, i, t, tracks)
-		lead := s.buttonBase(c.Key(key+"-lead-"+count(i))).Size(art, art).Shrink(0).Cursor(ui.CursorPointer)
+		lead := s.buttonBase(c.Key(key+"-lead-"+itemKey)).Size(art, art).Shrink(0).Cursor(ui.CursorPointer)
 		label := locales.TracksPlay(t.Title)
 		if current && s.st.Playing {
 			label = locales.TracksPause(t.Title)
@@ -173,7 +187,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		lead.Children(func() {
 			switch {
 			case o.art:
-				s.cover(c, key+"-cover-"+count(i), t.Artwork, art, false)
+				s.cover(c, key+"-cover-"+itemKey, t.Artwork, art, false)
 				if hovered || current {
 					name := "play"
 					if current && s.st.Playing {
@@ -197,6 +211,9 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			ui.Row(c).Gap(6).MinWidth(0).Children(func() {
 				ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
 				s.explicitMark(c, t, sub)
+				if o.titleBadge != nil {
+					o.titleBadge(c, i, t, ink, sub)
+				}
 			})
 			switch {
 			case missing:
@@ -204,12 +221,12 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			case playsAfter != "":
 				// The artists give way; the plays keep their width.
 				ui.Row(c).MinWidth(0).Gap(k.smallSize() / 4).Children(func() {
-					s.artistLine(c, key+"-artists-"+count(i), t, sub)
+					s.artistLine(c, key+"-artists-"+itemKey, t, sub)
 					ui.Text(c, "·").FontSize(k.smallSize()).TextColor(sub).Shrink(0)
 					ui.Text(c, playsAfter).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").SingleLine().Shrink(0)
 				})
 			default:
-				s.artistLine(c, key+"-artists-"+count(i), t, sub)
+				s.artistLine(c, key+"-artists-"+itemKey, t, sub)
 			}
 		})
 		// A narrow pane gives the title the album's room.
@@ -223,7 +240,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 					return
 				}
 				// A button keeps its width; the link gives way, as its name.
-				link := s.buttonBase(c.Key(key + "-album-" + count(i))).Shrink(1).MinWidth(0).Justify(ui.Start).Label(t.Album.Name).Cursor(ui.CursorPointer)
+				link := s.buttonBase(c.Key(key + "-album-" + itemKey)).Shrink(1).MinWidth(0).Justify(ui.Start).Label(t.Album.Name).Cursor(ui.CursorPointer)
 				if link.Clicked() {
 					s.navigate(albumPath(t.Album.ID))
 				}
@@ -238,16 +255,20 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			ui.Text(c, playsLabel(t)).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").
 				Width(88).TextAlign(ui.End).Shrink(0)
 		}
-		s.sourceMark(c, t.Source, current)
-		s.downloadMark(c, key+"-dl-"+count(i), t, current)
+		if o.sourceSlot != nil {
+			o.sourceSlot(c, i, t, current)
+		} else {
+			s.sourceMark(c, t.Source, current)
+		}
+		s.downloadMark(c, key+"-dl-"+itemKey, t, current)
 		// The thumb takes the heart's place on a disliked song. A phone
 		// keeps no room for a heart it doesn't show: a finger likes with a
 		// swipe (#912), and the title needs the room.
 		switch {
 		case disliked:
-			s.dislikeButton(c, key+"-dislike-"+count(i), t, 16)
+			s.dislikeButton(c, key+"-dislike-"+itemKey, t, 16)
 		case hovered || s.a.IsLiked(t.ID):
-			s.likeButton(c, key+"-like-"+count(i), t, 16)
+			s.likeButton(c, key+"-like-"+itemKey, t, 16)
 		case !s.phone.on:
 			ui.Box(c).Size(32, 32).Shrink(0)
 		}
@@ -271,7 +292,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		if o.parts != nil && t.RecordingSource() == media.SourceBilibili {
 			// A page of a Bilibili video plays on from here through the
 			// video, beside Play that still plays this page alone.
-			parts := s.iconButton(c, key+"-parts-"+count(i), "queue", locales.TracksPlayFromPart(bilibiliPartLabel(t)), false, 18)
+			parts := s.iconButton(c, key+"-parts-"+itemKey, "queue", locales.TracksPlayFromPart(bilibiliPartLabel(t)), false, 18)
 			if parts.Clicked() {
 				o.parts(i, t)
 			}
@@ -279,7 +300,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 				parts.Opacity(0)
 			}
 		}
-		more := s.iconButton(c, key+"-more-"+count(i), "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
+		more := s.iconButton(c, key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
 		if s.phone.on {
 			more.Size(44, min(44, k.row)).Shrink(0)
 		}

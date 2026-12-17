@@ -188,6 +188,11 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 				if it.Radio {
 					line = locales.PanelRadioLine(line)
 				}
+				if s.st.Roaming && !skipped && !missing {
+					if reason := s.roamReasonLabel(t.ID); reason != "" {
+						line = locales.RoamQueueLine(line, reason)
+					}
+				}
 				switch {
 				case missing:
 					line = locales.PanelFileNotFound()
@@ -244,6 +249,7 @@ func (s *shell) lyricsPanel(c *ui.Context) {
 	var actions func()
 	if cur, ok := s.st.Current(); ok && !cur.Track.IsEpisode() {
 		actions = func() {
+			s.lyricsChoiceButton(c, cur.Track, "panel", 16)
 			if s.iconButton(c, "lyrics-stage", "expand", locales.LyricsFullScreen(), false, 16).Clicked() {
 				s.toggleStage()
 			}

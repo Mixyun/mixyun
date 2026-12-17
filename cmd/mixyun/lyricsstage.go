@@ -383,6 +383,15 @@ func (s *shell) lyricsEmpty(c *ui.Context, o lyricsOptions, text string) {
 	}
 	if o.stage == nil {
 		s.emptyIn(c, text)
+		if o.large && !o.sheet {
+			if cur, ok := s.st.Current(); ok && !cur.Track.IsEpisode() {
+				ui.Row(c).Padding(0, 24, 8).Children(func() {
+					if s.button(c, "lyrics-choice-empty-page", locales.LyricsChoiceOpen(), false).Clicked() {
+						s.openLyricsChoice(cur.Track)
+					}
+				})
+			}
+		}
 		return
 	}
 	ui.Text(c, text).FontSize(s.lk.size(1.25)).TextColor(stageDim).Padding(8, 28)

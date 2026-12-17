@@ -270,10 +270,11 @@ type shell struct {
 	frameSearchSources []searchSourceInfo
 	frameSourcesSet    bool
 	// searchSort is the order chosen for the search results (searchsort.go).
-	searchSort  searchSorting
-	libraryTab  int
-	settingsTab int
-	statsRange  int
+	searchSort   searchSorting
+	searchGroups searchGroupState
+	libraryTab   int
+	settingsTab  int
+	statsRange   int
 	// statsDay is the day the stats' chart tells of, and statsTable
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay dayTip
@@ -337,6 +338,9 @@ type shell struct {
 	covering mixCovering
 	// lyricPick is the lines of lyrics being chosen to share (lyricsshare.go).
 	lyricPick lyricsPick
+	// lyricsChoice is the per-track lyrics source, confirmation and timing
+	// dialog (lyricschoice.go).
+	lyricsChoice lyricsChoiceView
 	// spotifyLiked are the liked songs on Spotify the library shows: the
 	// first page, of answer spotifyLikedAt of spotifyLikedOf, then those
 	// loaded past it, while loadingMore.
@@ -487,10 +491,11 @@ type shell struct {
 	// file is settings.json as refresh read it last, toldFile the last of
 	// its notices the window told or let go, and fileNotice the one the
 	// next frame tells.
-	main       bool
-	file       app.SettingsFile
-	toldFile   int
-	fileNotice *app.FileNotice
+	main          bool
+	file          app.SettingsFile
+	toldFile      int
+	fileNotice    *app.FileNotice
+	roamPrefsOpen bool
 }
 
 func newShell(a *app.App, p *player.Player) *shell {
@@ -509,6 +514,9 @@ func newShell(a *app.App, p *player.Player) *shell {
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
+	if a.RoamLearning() && s.set.SourceOn(settings.SourceNetEase) {
+		p.SetLearning(true)
+	}
 	// The side panel the user left.
 	s.panel = shownPanel(s.set.Panel)
 	// What became of settings.json before the window opened, as the tray
@@ -923,12 +931,13 @@ type loaded[T any] struct {
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
 	// A plugin registering or releasing a lyrics provider changes which
 	// source answers a track. Every window keeps its own lyrics loads under
-	// "lyrics:<track id>", so drop them all before one is served again.
-	if strings.HasPrefix(key, "lyrics:") {
+	// "lyrics:<track id>" and candidates under "lyrics-candidates:<track id>",
+	// so drop them all before one is served again.
+	if strings.HasPrefix(key, "lyrics:") || strings.HasPrefix(key, "lyrics-candidates:") {
 		if rev := s.a.LyricsProviderRevision(); rev != s.lyricsProviders {
 			s.lyricsProviders = rev
 			for k := range s.loads {
-				if strings.HasPrefix(k, "lyrics:") {
+				if strings.HasPrefix(k, "lyrics:") || strings.HasPrefix(k, "lyrics-candidates:") {
 					delete(s.loads, k)
 				}
 			}

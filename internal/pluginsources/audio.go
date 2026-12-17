@@ -134,6 +134,9 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 	req.Header.Set("User-Agent", pluginUserAgent)
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("Accept-Encoding", "identity")
+	for k, v := range held.Audio.Headers {
+		req.Header.Set(k, v)
+	}
 	if clientFn == nil {
 		clientFn = DefaultAudioClient
 	}

@@ -1248,6 +1248,120 @@ func (msgs Messages) AccountSettingsNetEaseSignedInDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNetEaseSignedInDesc", nil)
 }
 
+// AccountSettingsQQMusicExpiredBody says "Scan the QR code again to keep playing with your QQ Music account."
+// in the language the app shows.
+func AccountSettingsQQMusicExpiredBody() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicExpiredBody()
+}
+
+// AccountSettingsQQMusicExpiredBody says "Scan the QR code again to keep playing with your QQ Music account."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicExpiredBody() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicExpiredBody", nil)
+}
+
+// AccountSettingsQQMusicExpiredTitle says "QQ Music session expired"
+// in the language the app shows.
+func AccountSettingsQQMusicExpiredTitle() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicExpiredTitle()
+}
+
+// AccountSettingsQQMusicExpiredTitle says "QQ Music session expired"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicExpiredTitle() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicExpiredTitle", nil)
+}
+
+// AccountSettingsQQMusicHint says "Scan with QQ or the QQ Music app to play tracks at your account's quality."
+// in the language the app shows.
+func AccountSettingsQQMusicHint() string { return In(i18n.Locale()).AccountSettingsQQMusicHint() }
+
+// AccountSettingsQQMusicHint says "Scan with QQ or the QQ Music app to play tracks at your account's quality."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicHint() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicHint", nil)
+}
+
+// AccountSettingsQQMusicQRConfirm says "Scanned — confirm in the QQ or QQ Music app."
+// in the language the app shows.
+func AccountSettingsQQMusicQRConfirm() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicQRConfirm()
+}
+
+// AccountSettingsQQMusicQRConfirm says "Scanned — confirm in the QQ or QQ Music app."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicQRConfirm() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicQRConfirm", nil)
+}
+
+// AccountSettingsQQMusicQRWaiting says "Scan with QQ or the QQ Music app."
+// in the language the app shows.
+func AccountSettingsQQMusicQRWaiting() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicQRWaiting()
+}
+
+// AccountSettingsQQMusicQRWaiting says "Scan with QQ or the QQ Music app."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicQRWaiting() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicQRWaiting", nil)
+}
+
+// AccountSettingsQQMusicRefused says "QQ Music refused the session"
+// in the language the app shows.
+func AccountSettingsQQMusicRefused() string { return In(i18n.Locale()).AccountSettingsQQMusicRefused() }
+
+// AccountSettingsQQMusicRefused says "QQ Music refused the session"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicRefused() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicRefused", nil)
+}
+
+// AccountSettingsQQMusicScanAgain says "scan again"
+// in the language the app shows.
+func AccountSettingsQQMusicScanAgain() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicScanAgain()
+}
+
+// AccountSettingsQQMusicScanAgain says "scan again"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicScanAgain() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicScanAgain", nil)
+}
+
+// AccountSettingsQQMusicSignedIn says "Signed in to QQ Music"
+// in the language the app shows.
+func AccountSettingsQQMusicSignedIn() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicSignedIn()
+}
+
+// AccountSettingsQQMusicSignedIn says "Signed in to QQ Music"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicSignedIn() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicSignedIn", nil)
+}
+
+// AccountSettingsQQMusicSignedInDesc says "Streams play up to your QQ Music account's quality entitlement."
+// in the language the app shows.
+func AccountSettingsQQMusicSignedInDesc() string {
+	return In(i18n.Locale()).AccountSettingsQQMusicSignedInDesc()
+}
+
+// AccountSettingsQQMusicSignedInDesc says "Streams play up to your QQ Music account's quality entitlement."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicSignedInDesc() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicSignedInDesc", nil)
+}
+
+// AccountSettingsQQMusicTitle says "Sign in to QQ Music"
+// in the language the app shows.
+func AccountSettingsQQMusicTitle() string { return In(i18n.Locale()).AccountSettingsQQMusicTitle() }
+
+// AccountSettingsQQMusicTitle says "Sign in to QQ Music"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsQQMusicTitle() string {
+	return Catalog.Format(msgs.locale, "accountSettingsQQMusicTitle", nil)
+}
+
 // AccountSettingsScrobbleDesc says "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes."
 // in the language the app shows.
 func AccountSettingsScrobbleDesc() string { return In(i18n.Locale()).AccountSettingsScrobbleDesc() }
@@ -2072,6 +2186,16 @@ func AccountsNetEaseGroup() string { return In(i18n.Locale()).AccountsNetEaseGro
 // in the language of msgs.
 func (msgs Messages) AccountsNetEaseGroup() string {
 	return Catalog.Format(msgs.locale, "accountsNetEaseGroup", nil)
+}
+
+// AccountsQQMusicGroup says "QQ Music"
+// in the language the app shows.
+func AccountsQQMusicGroup() string { return In(i18n.Locale()).AccountsQQMusicGroup() }
+
+// AccountsQQMusicGroup says "QQ Music"
+// in the language of msgs.
+func (msgs Messages) AccountsQQMusicGroup() string {
+	return Catalog.Format(msgs.locale, "accountsQQMusicGroup", nil)
 }
 
 // AlreadyInAddAnyway says "add anyway"
@@ -3750,6 +3874,16 @@ func CmdViewLyrics() string { return In(i18n.Locale()).CmdViewLyrics() }
 // in the language of msgs.
 func (msgs Messages) CmdViewLyrics() string {
 	return Catalog.Format(msgs.locale, "cmdViewLyrics", nil)
+}
+
+// CmdViewLyricsChoice says "Choose lyrics source"
+// in the language the app shows.
+func CmdViewLyricsChoice() string { return In(i18n.Locale()).CmdViewLyricsChoice() }
+
+// CmdViewLyricsChoice says "Choose lyrics source"
+// in the language of msgs.
+func (msgs Messages) CmdViewLyricsChoice() string {
+	return Catalog.Format(msgs.locale, "cmdViewLyricsChoice", nil)
 }
 
 // CmdViewLyricsStage says "Show or hide the full-screen lyrics"
@@ -12046,6 +12180,508 @@ func (msgs Messages) LyricsCaptionLanguageOriginal() string {
 	return Catalog.Format(msgs.locale, "lyricsCaptionLanguageOriginal", nil)
 }
 
+// LyricsChoiceAbout says "Choose which source or recording supplies this track's lyrics and adjust its timing without interrupting playback."
+// in the language the app shows.
+func LyricsChoiceAbout() string { return In(i18n.Locale()).LyricsChoiceAbout() }
+
+// LyricsChoiceAbout says "Choose which source or recording supplies this track's lyrics and adjust its timing without interrupting playback."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAbout() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAbout", nil)
+}
+
+// LyricsChoiceActive says "active"
+// in the language the app shows.
+func LyricsChoiceActive() string { return In(i18n.Locale()).LyricsChoiceActive() }
+
+// LyricsChoiceActive says "active"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceActive() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceActive", nil)
+}
+
+// LyricsChoiceAutomatic says "Using automatic source"
+// in the language the app shows.
+func LyricsChoiceAutomatic() string { return In(i18n.Locale()).LyricsChoiceAutomatic() }
+
+// LyricsChoiceAutomatic says "Using automatic source"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAutomatic() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAutomatic", nil)
+}
+
+// LyricsChoiceAutomaticSource says "Using automatic source: {source}"
+// in the language the app shows.
+func LyricsChoiceAutomaticSource(source string) string {
+	return In(i18n.Locale()).LyricsChoiceAutomaticSource(source)
+}
+
+// LyricsChoiceAutomaticSource says "Using automatic source: {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceAutomaticSource(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceAutomaticSource", map[string]any{"source": source})
+}
+
+// LyricsChoiceCandidates says "Lyrics candidates"
+// in the language the app shows.
+func LyricsChoiceCandidates() string { return In(i18n.Locale()).LyricsChoiceCandidates() }
+
+// LyricsChoiceCandidates says "Lyrics candidates"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceCandidates() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceCandidates", nil)
+}
+
+// LyricsChoiceChosen says "chosen"
+// in the language the app shows.
+func LyricsChoiceChosen() string { return In(i18n.Locale()).LyricsChoiceChosen() }
+
+// LyricsChoiceChosen says "chosen"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceChosen() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceChosen", nil)
+}
+
+// LyricsChoiceChosenSource says "Using chosen source: {source}"
+// in the language the app shows.
+func LyricsChoiceChosenSource(source string) string {
+	return In(i18n.Locale()).LyricsChoiceChosenSource(source)
+}
+
+// LyricsChoiceChosenSource says "Using chosen source: {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceChosenSource(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceChosenSource", map[string]any{"source": source})
+}
+
+// LyricsChoiceClose says "close"
+// in the language the app shows.
+func LyricsChoiceClose() string { return In(i18n.Locale()).LyricsChoiceClose() }
+
+// LyricsChoiceClose says "close"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceClose() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceClose", nil)
+}
+
+// LyricsChoiceConfirm says "confirm"
+// in the language the app shows.
+func LyricsChoiceConfirm() string { return In(i18n.Locale()).LyricsChoiceConfirm() }
+
+// LyricsChoiceConfirm says "confirm"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirm() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirm", nil)
+}
+
+// LyricsChoiceConfirmLabel says "Confirm recording from {source}"
+// in the language the app shows.
+func LyricsChoiceConfirmLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceConfirmLabel(source)
+}
+
+// LyricsChoiceConfirmLabel says "Confirm recording from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirmLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirmLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceConfirmed says "confirmed"
+// in the language the app shows.
+func LyricsChoiceConfirmed() string { return In(i18n.Locale()).LyricsChoiceConfirmed() }
+
+// LyricsChoiceConfirmed says "confirmed"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceConfirmed() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceConfirmed", nil)
+}
+
+// LyricsChoiceEmpty says "No lyrics candidates found for this track."
+// in the language the app shows.
+func LyricsChoiceEmpty() string { return In(i18n.Locale()).LyricsChoiceEmpty() }
+
+// LyricsChoiceEmpty says "No lyrics candidates found for this track."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceEmpty() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceEmpty", nil)
+}
+
+// LyricsChoiceHasRomanization says "romanization"
+// in the language the app shows.
+func LyricsChoiceHasRomanization() string { return In(i18n.Locale()).LyricsChoiceHasRomanization() }
+
+// LyricsChoiceHasRomanization says "romanization"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceHasRomanization() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceHasRomanization", nil)
+}
+
+// LyricsChoiceHasTranslation says "translation"
+// in the language the app shows.
+func LyricsChoiceHasTranslation() string { return In(i18n.Locale()).LyricsChoiceHasTranslation() }
+
+// LyricsChoiceHasTranslation says "translation"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceHasTranslation() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceHasTranslation", nil)
+}
+
+// LyricsChoiceLines says "{count, plural, one {# line} other {# lines}}"
+// in the language the app shows.
+func LyricsChoiceLines(count int) string { return In(i18n.Locale()).LyricsChoiceLines(count) }
+
+// LyricsChoiceLines says "{count, plural, one {# line} other {# lines}}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceLines(count int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceLines", map[string]any{"count": count})
+}
+
+// LyricsChoiceLoading says "Looking for lyrics candidates…"
+// in the language the app shows.
+func LyricsChoiceLoading() string { return In(i18n.Locale()).LyricsChoiceLoading() }
+
+// LyricsChoiceLoading says "Looking for lyrics candidates…"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceLoading() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceLoading", nil)
+}
+
+// LyricsChoiceMatchDifferent says "different version · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchDifferent(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchDifferent(percent)
+}
+
+// LyricsChoiceMatchDifferent says "different version · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchDifferent(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchDifferent", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchSame says "recording match · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchSame(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchSame(percent)
+}
+
+// LyricsChoiceMatchSame says "recording match · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchSame(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchSame", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchUncertain says "uncertain match · {percent}%"
+// in the language the app shows.
+func LyricsChoiceMatchUncertain(percent int) string {
+	return In(i18n.Locale()).LyricsChoiceMatchUncertain(percent)
+}
+
+// LyricsChoiceMatchUncertain says "uncertain match · {percent}%"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchUncertain(percent int) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchUncertain", map[string]any{"percent": percent})
+}
+
+// LyricsChoiceMatchUnknown says "no recording metadata"
+// in the language the app shows.
+func LyricsChoiceMatchUnknown() string { return In(i18n.Locale()).LyricsChoiceMatchUnknown() }
+
+// LyricsChoiceMatchUnknown says "no recording metadata"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceMatchUnknown() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceMatchUnknown", nil)
+}
+
+// LyricsChoiceOpen says "Lyrics source & timing"
+// in the language the app shows.
+func LyricsChoiceOpen() string { return In(i18n.Locale()).LyricsChoiceOpen() }
+
+// LyricsChoiceOpen says "Lyrics source & timing"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceOpen() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceOpen", nil)
+}
+
+// LyricsChoiceRefresh says "refresh"
+// in the language the app shows.
+func LyricsChoiceRefresh() string { return In(i18n.Locale()).LyricsChoiceRefresh() }
+
+// LyricsChoiceRefresh says "refresh"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRefresh() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRefresh", nil)
+}
+
+// LyricsChoiceReject says "reject"
+// in the language the app shows.
+func LyricsChoiceReject() string { return In(i18n.Locale()).LyricsChoiceReject() }
+
+// LyricsChoiceReject says "reject"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceReject() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceReject", nil)
+}
+
+// LyricsChoiceRejectLabel says "Reject recording from {source}"
+// in the language the app shows.
+func LyricsChoiceRejectLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceRejectLabel(source)
+}
+
+// LyricsChoiceRejectLabel says "Reject recording from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRejectLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRejectLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceRejected says "rejected"
+// in the language the app shows.
+func LyricsChoiceRejected() string { return In(i18n.Locale()).LyricsChoiceRejected() }
+
+// LyricsChoiceRejected says "rejected"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceRejected() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceRejected", nil)
+}
+
+// LyricsChoiceReset says "reset to default"
+// in the language the app shows.
+func LyricsChoiceReset() string { return In(i18n.Locale()).LyricsChoiceReset() }
+
+// LyricsChoiceReset says "reset to default"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceReset() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceReset", nil)
+}
+
+// LyricsChoiceTimelineInstrumental says "instrumental"
+// in the language the app shows.
+func LyricsChoiceTimelineInstrumental() string {
+	return In(i18n.Locale()).LyricsChoiceTimelineInstrumental()
+}
+
+// LyricsChoiceTimelineInstrumental says "instrumental"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineInstrumental() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineInstrumental", nil)
+}
+
+// LyricsChoiceTimelineLine says "synced"
+// in the language the app shows.
+func LyricsChoiceTimelineLine() string { return In(i18n.Locale()).LyricsChoiceTimelineLine() }
+
+// LyricsChoiceTimelineLine says "synced"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineLine() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineLine", nil)
+}
+
+// LyricsChoiceTimelinePlain says "plain"
+// in the language the app shows.
+func LyricsChoiceTimelinePlain() string { return In(i18n.Locale()).LyricsChoiceTimelinePlain() }
+
+// LyricsChoiceTimelinePlain says "plain"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelinePlain() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelinePlain", nil)
+}
+
+// LyricsChoiceTimelineWord says "word-synced"
+// in the language the app shows.
+func LyricsChoiceTimelineWord() string { return In(i18n.Locale()).LyricsChoiceTimelineWord() }
+
+// LyricsChoiceTimelineWord says "word-synced"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimelineWord() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimelineWord", nil)
+}
+
+// LyricsChoiceTiming says "Timing offset"
+// in the language the app shows.
+func LyricsChoiceTiming() string { return In(i18n.Locale()).LyricsChoiceTiming() }
+
+// LyricsChoiceTiming says "Timing offset"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTiming() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTiming", nil)
+}
+
+// LyricsChoiceTimingUnavailable says "Timing adjustment is available when synced lyrics are active."
+// in the language the app shows.
+func LyricsChoiceTimingUnavailable() string { return In(i18n.Locale()).LyricsChoiceTimingUnavailable() }
+
+// LyricsChoiceTimingUnavailable says "Timing adjustment is available when synced lyrics are active."
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTimingUnavailable() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTimingUnavailable", nil)
+}
+
+// LyricsChoiceTitle says "Lyrics source & timing"
+// in the language the app shows.
+func LyricsChoiceTitle() string { return In(i18n.Locale()).LyricsChoiceTitle() }
+
+// LyricsChoiceTitle says "Lyrics source & timing"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTitle() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTitle", nil)
+}
+
+// LyricsChoiceTranslation says "Translation source"
+// in the language the app shows.
+func LyricsChoiceTranslation() string { return In(i18n.Locale()).LyricsChoiceTranslation() }
+
+// LyricsChoiceTranslation says "Translation source"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslation() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslation", nil)
+}
+
+// LyricsChoiceTranslationAuto says "Automatic"
+// in the language the app shows.
+func LyricsChoiceTranslationAuto() string { return In(i18n.Locale()).LyricsChoiceTranslationAuto() }
+
+// LyricsChoiceTranslationAuto says "Automatic"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslationAuto() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslationAuto", nil)
+}
+
+// LyricsChoiceTranslationLLM says "Language model"
+// in the language the app shows.
+func LyricsChoiceTranslationLLM() string { return In(i18n.Locale()).LyricsChoiceTranslationLLM() }
+
+// LyricsChoiceTranslationLLM says "Language model"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceTranslationLLM() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceTranslationLLM", nil)
+}
+
+// LyricsChoiceUse says "use"
+// in the language the app shows.
+func LyricsChoiceUse() string { return In(i18n.Locale()).LyricsChoiceUse() }
+
+// LyricsChoiceUse says "use"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUse() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUse", nil)
+}
+
+// LyricsChoiceUseLabel says "Use lyrics from {source}"
+// in the language the app shows.
+func LyricsChoiceUseLabel(source string) string {
+	return In(i18n.Locale()).LyricsChoiceUseLabel(source)
+}
+
+// LyricsChoiceUseLabel says "Use lyrics from {source}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUseLabel(source string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUseLabel", map[string]any{"source": source})
+}
+
+// LyricsChoiceUsing says "using"
+// in the language the app shows.
+func LyricsChoiceUsing() string { return In(i18n.Locale()).LyricsChoiceUsing() }
+
+// LyricsChoiceUsing says "using"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceUsing() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceUsing", nil)
+}
+
+// LyricsChoiceVersion says "version: {version}"
+// in the language the app shows.
+func LyricsChoiceVersion(version string) string {
+	return In(i18n.Locale()).LyricsChoiceVersion(version)
+}
+
+// LyricsChoiceVersion says "version: {version}"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersion(version string) string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersion", map[string]any{"version": version})
+}
+
+// LyricsChoiceVersionAcoustic says "acoustic"
+// in the language the app shows.
+func LyricsChoiceVersionAcoustic() string { return In(i18n.Locale()).LyricsChoiceVersionAcoustic() }
+
+// LyricsChoiceVersionAcoustic says "acoustic"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionAcoustic() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionAcoustic", nil)
+}
+
+// LyricsChoiceVersionAltered says "altered"
+// in the language the app shows.
+func LyricsChoiceVersionAltered() string { return In(i18n.Locale()).LyricsChoiceVersionAltered() }
+
+// LyricsChoiceVersionAltered says "altered"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionAltered() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionAltered", nil)
+}
+
+// LyricsChoiceVersionCover says "cover"
+// in the language the app shows.
+func LyricsChoiceVersionCover() string { return In(i18n.Locale()).LyricsChoiceVersionCover() }
+
+// LyricsChoiceVersionCover says "cover"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionCover() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionCover", nil)
+}
+
+// LyricsChoiceVersionDemo says "demo"
+// in the language the app shows.
+func LyricsChoiceVersionDemo() string { return In(i18n.Locale()).LyricsChoiceVersionDemo() }
+
+// LyricsChoiceVersionDemo says "demo"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionDemo() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionDemo", nil)
+}
+
+// LyricsChoiceVersionInstrumental says "instrumental"
+// in the language the app shows.
+func LyricsChoiceVersionInstrumental() string {
+	return In(i18n.Locale()).LyricsChoiceVersionInstrumental()
+}
+
+// LyricsChoiceVersionInstrumental says "instrumental"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionInstrumental() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionInstrumental", nil)
+}
+
+// LyricsChoiceVersionLive says "live"
+// in the language the app shows.
+func LyricsChoiceVersionLive() string { return In(i18n.Locale()).LyricsChoiceVersionLive() }
+
+// LyricsChoiceVersionLive says "live"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionLive() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionLive", nil)
+}
+
+// LyricsChoiceVersionRemix says "remix"
+// in the language the app shows.
+func LyricsChoiceVersionRemix() string { return In(i18n.Locale()).LyricsChoiceVersionRemix() }
+
+// LyricsChoiceVersionRemix says "remix"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionRemix() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionRemix", nil)
+}
+
+// LyricsChoiceVersionStudio says "studio"
+// in the language the app shows.
+func LyricsChoiceVersionStudio() string { return In(i18n.Locale()).LyricsChoiceVersionStudio() }
+
+// LyricsChoiceVersionStudio says "studio"
+// in the language of msgs.
+func (msgs Messages) LyricsChoiceVersionStudio() string {
+	return Catalog.Format(msgs.locale, "lyricsChoiceVersionStudio", nil)
+}
+
 // LyricsCreditBy says " · submitted by {by}"
 // in the language the app shows.
 func LyricsCreditBy(by string) string { return In(i18n.Locale()).LyricsCreditBy(by) }
@@ -18606,6 +19242,36 @@ func (msgs Messages) RoamClear() string {
 	return Catalog.Format(msgs.locale, "roamClear", nil)
 }
 
+// RoamExport says "Export"
+// in the language the app shows.
+func RoamExport() string { return In(i18n.Locale()).RoamExport() }
+
+// RoamExport says "Export"
+// in the language of msgs.
+func (msgs Messages) RoamExport() string {
+	return Catalog.Format(msgs.locale, "roamExport", nil)
+}
+
+// RoamExportTitle says "Export local taste profile"
+// in the language the app shows.
+func RoamExportTitle() string { return In(i18n.Locale()).RoamExportTitle() }
+
+// RoamExportTitle says "Export local taste profile"
+// in the language of msgs.
+func (msgs Messages) RoamExportTitle() string {
+	return Catalog.Format(msgs.locale, "roamExportTitle", nil)
+}
+
+// RoamExported says "Exported preferences to {file}"
+// in the language the app shows.
+func RoamExported(file string) string { return In(i18n.Locale()).RoamExported(file) }
+
+// RoamExported says "Exported preferences to {file}"
+// in the language of msgs.
+func (msgs Messages) RoamExported(file string) string {
+	return Catalog.Format(msgs.locale, "roamExported", map[string]any{"file": file})
+}
+
 // RoamForYou says "For you"
 // in the language the app shows.
 func RoamForYou() string { return In(i18n.Locale()).RoamForYou() }
@@ -18616,11 +19282,51 @@ func (msgs Messages) RoamForYou() string {
 	return Catalog.Format(msgs.locale, "roamForYou", nil)
 }
 
-// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// RoamForget says "Forget"
+// in the language the app shows.
+func RoamForget() string { return In(i18n.Locale()).RoamForget() }
+
+// RoamForget says "Forget"
+// in the language of msgs.
+func (msgs Messages) RoamForget() string {
+	return Catalog.Format(msgs.locale, "roamForget", nil)
+}
+
+// RoamKindArtist says "Artist"
+// in the language the app shows.
+func RoamKindArtist() string { return In(i18n.Locale()).RoamKindArtist() }
+
+// RoamKindArtist says "Artist"
+// in the language of msgs.
+func (msgs Messages) RoamKindArtist() string {
+	return Catalog.Format(msgs.locale, "roamKindArtist", nil)
+}
+
+// RoamKindGenre says "Genre"
+// in the language the app shows.
+func RoamKindGenre() string { return In(i18n.Locale()).RoamKindGenre() }
+
+// RoamKindGenre says "Genre"
+// in the language of msgs.
+func (msgs Messages) RoamKindGenre() string {
+	return Catalog.Format(msgs.locale, "roamKindGenre", nil)
+}
+
+// RoamKindTrack says "Song"
+// in the language the app shows.
+func RoamKindTrack() string { return In(i18n.Locale()).RoamKindTrack() }
+
+// RoamKindTrack says "Song"
+// in the language of msgs.
+func (msgs Messages) RoamKindTrack() string {
+	return Catalog.Format(msgs.locale, "roamKindTrack", nil)
+}
+
+// RoamLearn says "Learn local listening preferences (never uploaded)"
 // in the language the app shows.
 func RoamLearn() string { return In(i18n.Locale()).RoamLearn() }
 
-// RoamLearn says "Record NetEase listening and skips on this device until exit"
+// RoamLearn says "Learn local listening preferences (never uploaded)"
 // in the language of msgs.
 func (msgs Messages) RoamLearn() string {
 	return Catalog.Format(msgs.locale, "roamLearn", nil)
@@ -18646,6 +19352,108 @@ func (msgs Messages) RoamLocal() string {
 	return Catalog.Format(msgs.locale, "roamLocal", nil)
 }
 
+// RoamLocalPrivacy says "Stored strictly on this device. Never uploaded or synced."
+// in the language the app shows.
+func RoamLocalPrivacy() string { return In(i18n.Locale()).RoamLocalPrivacy() }
+
+// RoamLocalPrivacy says "Stored strictly on this device. Never uploaded or synced."
+// in the language of msgs.
+func (msgs Messages) RoamLocalPrivacy() string {
+	return Catalog.Format(msgs.locale, "roamLocalPrivacy", nil)
+}
+
+// RoamLocalSummary says "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} …"
+// in the language the app shows.
+func RoamLocalSummary(tracks int, artists int, genres int) string {
+	return In(i18n.Locale()).RoamLocalSummary(tracks, artists, genres)
+}
+
+// RoamLocalSummary says "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} …"
+// in the language of msgs.
+func (msgs Messages) RoamLocalSummary(tracks int, artists int, genres int) string {
+	return Catalog.Format(msgs.locale, "roamLocalSummary", map[string]any{"tracks": tracks, "artists": artists, "genres": genres})
+}
+
+// RoamModeBalanced says "Balanced"
+// in the language the app shows.
+func RoamModeBalanced() string { return In(i18n.Locale()).RoamModeBalanced() }
+
+// RoamModeBalanced says "Balanced"
+// in the language of msgs.
+func (msgs Messages) RoamModeBalanced() string {
+	return Catalog.Format(msgs.locale, "roamModeBalanced", nil)
+}
+
+// RoamModeBalancedDesc says "Mixes new discoveries with familiar favorites"
+// in the language the app shows.
+func RoamModeBalancedDesc() string { return In(i18n.Locale()).RoamModeBalancedDesc() }
+
+// RoamModeBalancedDesc says "Mixes new discoveries with familiar favorites"
+// in the language of msgs.
+func (msgs Messages) RoamModeBalancedDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeBalancedDesc", nil)
+}
+
+// RoamModeExplore says "Explore"
+// in the language the app shows.
+func RoamModeExplore() string { return In(i18n.Locale()).RoamModeExplore() }
+
+// RoamModeExplore says "Explore"
+// in the language of msgs.
+func (msgs Messages) RoamModeExplore() string {
+	return Catalog.Format(msgs.locale, "roamModeExplore", nil)
+}
+
+// RoamModeExploreDesc says "Prioritizes unfamiliar songs, artists, and genres"
+// in the language the app shows.
+func RoamModeExploreDesc() string { return In(i18n.Locale()).RoamModeExploreDesc() }
+
+// RoamModeExploreDesc says "Prioritizes unfamiliar songs, artists, and genres"
+// in the language of msgs.
+func (msgs Messages) RoamModeExploreDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeExploreDesc", nil)
+}
+
+// RoamModeFamiliar says "Familiar"
+// in the language the app shows.
+func RoamModeFamiliar() string { return In(i18n.Locale()).RoamModeFamiliar() }
+
+// RoamModeFamiliar says "Familiar"
+// in the language of msgs.
+func (msgs Messages) RoamModeFamiliar() string {
+	return Catalog.Format(msgs.locale, "roamModeFamiliar", nil)
+}
+
+// RoamModeFamiliarDesc says "Prioritizes songs, artists, and genres you replay or saved"
+// in the language the app shows.
+func RoamModeFamiliarDesc() string { return In(i18n.Locale()).RoamModeFamiliarDesc() }
+
+// RoamModeFamiliarDesc says "Prioritizes songs, artists, and genres you replay or saved"
+// in the language of msgs.
+func (msgs Messages) RoamModeFamiliarDesc() string {
+	return Catalog.Format(msgs.locale, "roamModeFamiliarDesc", nil)
+}
+
+// RoamModeLabel says "Roam mode"
+// in the language the app shows.
+func RoamModeLabel() string { return In(i18n.Locale()).RoamModeLabel() }
+
+// RoamModeLabel says "Roam mode"
+// in the language of msgs.
+func (msgs Messages) RoamModeLabel() string {
+	return Catalog.Format(msgs.locale, "roamModeLabel", nil)
+}
+
+// RoamNotInterested says "Not interested"
+// in the language the app shows.
+func RoamNotInterested() string { return In(i18n.Locale()).RoamNotInterested() }
+
+// RoamNotInterested says "Not interested"
+// in the language of msgs.
+func (msgs Messages) RoamNotInterested() string {
+	return Catalog.Format(msgs.locale, "roamNotInterested", nil)
+}
+
 // RoamNothing says "NetEase Cloud Music has no songs to roam in {tag} right now."
 // in the language the app shows.
 func RoamNothing(tag string) string { return In(i18n.Locale()).RoamNothing(tag) }
@@ -18654,6 +19462,284 @@ func RoamNothing(tag string) string { return In(i18n.Locale()).RoamNothing(tag) 
 // in the language of msgs.
 func (msgs Messages) RoamNothing(tag string) string {
 	return Catalog.Format(msgs.locale, "roamNothing", map[string]any{"tag": tag})
+}
+
+// RoamNowTitle says "Now roaming"
+// in the language the app shows.
+func RoamNowTitle() string { return In(i18n.Locale()).RoamNowTitle() }
+
+// RoamNowTitle says "Now roaming"
+// in the language of msgs.
+func (msgs Messages) RoamNowTitle() string {
+	return Catalog.Format(msgs.locale, "roamNowTitle", nil)
+}
+
+// RoamPrefDisliked says "disliked"
+// in the language the app shows.
+func RoamPrefDisliked() string { return In(i18n.Locale()).RoamPrefDisliked() }
+
+// RoamPrefDisliked says "disliked"
+// in the language of msgs.
+func (msgs Messages) RoamPrefDisliked() string {
+	return Catalog.Format(msgs.locale, "roamPrefDisliked", nil)
+}
+
+// RoamPrefFavorite says "saved"
+// in the language the app shows.
+func RoamPrefFavorite() string { return In(i18n.Locale()).RoamPrefFavorite() }
+
+// RoamPrefFavorite says "saved"
+// in the language of msgs.
+func (msgs Messages) RoamPrefFavorite() string {
+	return Catalog.Format(msgs.locale, "roamPrefFavorite", nil)
+}
+
+// RoamPrefLiked says "liked"
+// in the language the app shows.
+func RoamPrefLiked() string { return In(i18n.Locale()).RoamPrefLiked() }
+
+// RoamPrefLiked says "liked"
+// in the language of msgs.
+func (msgs Messages) RoamPrefLiked() string {
+	return Catalog.Format(msgs.locale, "roamPrefLiked", nil)
+}
+
+// RoamPrefPlays says "{n, plural, one {1 play} other {{n} plays}}"
+// in the language the app shows.
+func RoamPrefPlays(n int) string { return In(i18n.Locale()).RoamPrefPlays(n) }
+
+// RoamPrefPlays says "{n, plural, one {1 play} other {{n} plays}}"
+// in the language of msgs.
+func (msgs Messages) RoamPrefPlays(n int) string {
+	return Catalog.Format(msgs.locale, "roamPrefPlays", map[string]any{"n": n})
+}
+
+// RoamPrefSkips says "{n, plural, one {1 skip} other {{n} skips}}"
+// in the language the app shows.
+func RoamPrefSkips(n int) string { return In(i18n.Locale()).RoamPrefSkips(n) }
+
+// RoamPrefSkips says "{n, plural, one {1 skip} other {{n} skips}}"
+// in the language of msgs.
+func (msgs Messages) RoamPrefSkips(n int) string {
+	return Catalog.Format(msgs.locale, "roamPrefSkips", map[string]any{"n": n})
+}
+
+// RoamPreferences says "Preferences"
+// in the language the app shows.
+func RoamPreferences() string { return In(i18n.Locale()).RoamPreferences() }
+
+// RoamPreferences says "Preferences"
+// in the language of msgs.
+func (msgs Messages) RoamPreferences() string {
+	return Catalog.Format(msgs.locale, "roamPreferences", nil)
+}
+
+// RoamPrefsEmpty says "No preferences recorded yet. Turn on learning to build a local taste profile."
+// in the language the app shows.
+func RoamPrefsEmpty() string { return In(i18n.Locale()).RoamPrefsEmpty() }
+
+// RoamPrefsEmpty says "No preferences recorded yet. Turn on learning to build a local taste profile."
+// in the language of msgs.
+func (msgs Messages) RoamPrefsEmpty() string {
+	return Catalog.Format(msgs.locale, "roamPrefsEmpty", nil)
+}
+
+// RoamPrefsTitle says "Local taste preferences"
+// in the language the app shows.
+func RoamPrefsTitle() string { return In(i18n.Locale()).RoamPrefsTitle() }
+
+// RoamPrefsTitle says "Local taste preferences"
+// in the language of msgs.
+func (msgs Messages) RoamPrefsTitle() string {
+	return Catalog.Format(msgs.locale, "roamPrefsTitle", nil)
+}
+
+// RoamQueueLine says "{line} · {reason}"
+// in the language the app shows.
+func RoamQueueLine(line string, reason string) string {
+	return In(i18n.Locale()).RoamQueueLine(line, reason)
+}
+
+// RoamQueueLine says "{line} · {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamQueueLine(line string, reason string) string {
+	return Catalog.Format(msgs.locale, "roamQueueLine", map[string]any{"line": line, "reason": reason})
+}
+
+// RoamReasonArtist says "you like {artist}"
+// in the language the app shows.
+func RoamReasonArtist(artist string) string { return In(i18n.Locale()).RoamReasonArtist(artist) }
+
+// RoamReasonArtist says "you like {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonArtist(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonArtist", map[string]any{"artist": artist})
+}
+
+// RoamReasonBalanced says "a balanced pick"
+// in the language the app shows.
+func RoamReasonBalanced() string { return In(i18n.Locale()).RoamReasonBalanced() }
+
+// RoamReasonBalanced says "a balanced pick"
+// in the language of msgs.
+func (msgs Messages) RoamReasonBalanced() string {
+	return Catalog.Format(msgs.locale, "roamReasonBalanced", nil)
+}
+
+// RoamReasonDiscovery says "a new song to discover"
+// in the language the app shows.
+func RoamReasonDiscovery() string { return In(i18n.Locale()).RoamReasonDiscovery() }
+
+// RoamReasonDiscovery says "a new song to discover"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscovery() string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscovery", nil)
+}
+
+// RoamReasonDiscoveryArtist says "a new song by new artist {artist}"
+// in the language the app shows.
+func RoamReasonDiscoveryArtist(artist string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryArtist(artist)
+}
+
+// RoamReasonDiscoveryArtist says "a new song by new artist {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryArtist(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryArtist", map[string]any{"artist": artist})
+}
+
+// RoamReasonDiscoveryArtistGenre says "a new song and new genre by new artist {artist}"
+// in the language the app shows.
+func RoamReasonDiscoveryArtistGenre(artist string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryArtistGenre(artist)
+}
+
+// RoamReasonDiscoveryArtistGenre says "a new song and new genre by new artist {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryArtistGenre(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryArtistGenre", map[string]any{"artist": artist})
+}
+
+// RoamReasonDiscoveryGenre says "a new song in new genre {genre}"
+// in the language the app shows.
+func RoamReasonDiscoveryGenre(genre string) string {
+	return In(i18n.Locale()).RoamReasonDiscoveryGenre(genre)
+}
+
+// RoamReasonDiscoveryGenre says "a new song in new genre {genre}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonDiscoveryGenre(genre string) string {
+	return Catalog.Format(msgs.locale, "roamReasonDiscoveryGenre", map[string]any{"genre": genre})
+}
+
+// RoamReasonExplore says "something new to explore"
+// in the language the app shows.
+func RoamReasonExplore() string { return In(i18n.Locale()).RoamReasonExplore() }
+
+// RoamReasonExplore says "something new to explore"
+// in the language of msgs.
+func (msgs Messages) RoamReasonExplore() string {
+	return Catalog.Format(msgs.locale, "roamReasonExplore", nil)
+}
+
+// RoamReasonFamiliar says "a familiar pick"
+// in the language the app shows.
+func RoamReasonFamiliar() string { return In(i18n.Locale()).RoamReasonFamiliar() }
+
+// RoamReasonFamiliar says "a familiar pick"
+// in the language of msgs.
+func (msgs Messages) RoamReasonFamiliar() string {
+	return Catalog.Format(msgs.locale, "roamReasonFamiliar", nil)
+}
+
+// RoamReasonFavoriteReplay says "a favorite you replay"
+// in the language the app shows.
+func RoamReasonFavoriteReplay() string { return In(i18n.Locale()).RoamReasonFavoriteReplay() }
+
+// RoamReasonFavoriteReplay says "a favorite you replay"
+// in the language of msgs.
+func (msgs Messages) RoamReasonFavoriteReplay() string {
+	return Catalog.Format(msgs.locale, "roamReasonFavoriteReplay", nil)
+}
+
+// RoamReasonGenre says "you enjoy {genre}"
+// in the language the app shows.
+func RoamReasonGenre(genre string) string { return In(i18n.Locale()).RoamReasonGenre(genre) }
+
+// RoamReasonGenre says "you enjoy {genre}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonGenre(genre string) string {
+	return Catalog.Format(msgs.locale, "roamReasonGenre", map[string]any{"genre": genre})
+}
+
+// RoamReasonLabel says "Why: {reason}"
+// in the language the app shows.
+func RoamReasonLabel(reason string) string { return In(i18n.Locale()).RoamReasonLabel(reason) }
+
+// RoamReasonLabel says "Why: {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLabel(reason string) string {
+	return Catalog.Format(msgs.locale, "roamReasonLabel", map[string]any{"reason": reason})
+}
+
+// RoamReasonLiked says "you liked this song"
+// in the language the app shows.
+func RoamReasonLiked() string { return In(i18n.Locale()).RoamReasonLiked() }
+
+// RoamReasonLiked says "you liked this song"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLiked() string {
+	return Catalog.Format(msgs.locale, "roamReasonLiked", nil)
+}
+
+// RoamReasonLine says "Roam · {reason}"
+// in the language the app shows.
+func RoamReasonLine(reason string) string { return In(i18n.Locale()).RoamReasonLine(reason) }
+
+// RoamReasonLine says "Roam · {reason}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonLine(reason string) string {
+	return Catalog.Format(msgs.locale, "roamReasonLine", map[string]any{"reason": reason})
+}
+
+// RoamReasonPlayed says "you played it before"
+// in the language the app shows.
+func RoamReasonPlayed() string { return In(i18n.Locale()).RoamReasonPlayed() }
+
+// RoamReasonPlayed says "you played it before"
+// in the language of msgs.
+func (msgs Messages) RoamReasonPlayed() string {
+	return Catalog.Format(msgs.locale, "roamReasonPlayed", nil)
+}
+
+// RoamReasonRecent says "pushed by the last roam"
+// in the language the app shows.
+func RoamReasonRecent() string { return In(i18n.Locale()).RoamReasonRecent() }
+
+// RoamReasonRecent says "pushed by the last roam"
+// in the language of msgs.
+func (msgs Messages) RoamReasonRecent() string {
+	return Catalog.Format(msgs.locale, "roamReasonRecent", nil)
+}
+
+// RoamReasonReplay says "you replay this song"
+// in the language the app shows.
+func RoamReasonReplay() string { return In(i18n.Locale()).RoamReasonReplay() }
+
+// RoamReasonReplay says "you replay this song"
+// in the language of msgs.
+func (msgs Messages) RoamReasonReplay() string {
+	return Catalog.Format(msgs.locale, "roamReasonReplay", nil)
+}
+
+// RoamReasonSkipped says "you skipped it quickly before"
+// in the language the app shows.
+func RoamReasonSkipped() string { return In(i18n.Locale()).RoamReasonSkipped() }
+
+// RoamReasonSkipped says "you skipped it quickly before"
+// in the language of msgs.
+func (msgs Messages) RoamReasonSkipped() string {
+	return Catalog.Format(msgs.locale, "roamReasonSkipped", nil)
 }
 
 // RoamStarting says "Roaming {tag}…"
@@ -18764,6 +19850,78 @@ func SearchFindAnything() string { return In(i18n.Locale()).SearchFindAnything()
 // in the language of msgs.
 func (msgs Messages) SearchFindAnything() string {
 	return Catalog.Format(msgs.locale, "searchFindAnything", nil)
+}
+
+// SearchGroupOfficialVideo says "Official video"
+// in the language the app shows.
+func SearchGroupOfficialVideo() string { return In(i18n.Locale()).SearchGroupOfficialVideo() }
+
+// SearchGroupOfficialVideo says "Official video"
+// in the language of msgs.
+func (msgs Messages) SearchGroupOfficialVideo() string {
+	return Catalog.Format(msgs.locale, "searchGroupOfficialVideo", nil)
+}
+
+// SearchGroupOffline says "Offline"
+// in the language the app shows.
+func SearchGroupOffline() string { return In(i18n.Locale()).SearchGroupOffline() }
+
+// SearchGroupOffline says "Offline"
+// in the language of msgs.
+func (msgs Messages) SearchGroupOffline() string {
+	return Catalog.Format(msgs.locale, "searchGroupOffline", nil)
+}
+
+// SearchGroupPickLabel says "Play {title} on {source}"
+// in the language the app shows.
+func SearchGroupPickLabel(source string, title string) string {
+	return In(i18n.Locale()).SearchGroupPickLabel(source, title)
+}
+
+// SearchGroupPickLabel says "Play {title} on {source}"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPickLabel(source string, title string) string {
+	return Catalog.Format(msgs.locale, "searchGroupPickLabel", map[string]any{"source": source, "title": title})
+}
+
+// SearchGroupSelected says "Selected"
+// in the language the app shows.
+func SearchGroupSelected() string { return In(i18n.Locale()).SearchGroupSelected() }
+
+// SearchGroupSelected says "Selected"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSelected() string {
+	return Catalog.Format(msgs.locale, "searchGroupSelected", nil)
+}
+
+// SearchGroupSources says "{count, plural, one {# source} other {# sources}}"
+// in the language the app shows.
+func SearchGroupSources(count int) string { return In(i18n.Locale()).SearchGroupSources(count) }
+
+// SearchGroupSources says "{count, plural, one {# source} other {# sources}}"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSources(count int) string {
+	return Catalog.Format(msgs.locale, "searchGroupSources", map[string]any{"count": count})
+}
+
+// SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"
+// in the language the app shows.
+func SearchGroupVersion(kind string) string { return In(i18n.Locale()).SearchGroupVersion(kind) }
+
+// SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"
+// in the language of msgs.
+func (msgs Messages) SearchGroupVersion(kind string) string {
+	return Catalog.Format(msgs.locale, "searchGroupVersion", map[string]any{"kind": kind})
+}
+
+// SearchGroupVideo says "Video"
+// in the language the app shows.
+func SearchGroupVideo() string { return In(i18n.Locale()).SearchGroupVideo() }
+
+// SearchGroupVideo says "Video"
+// in the language of msgs.
+func (msgs Messages) SearchGroupVideo() string {
+	return Catalog.Format(msgs.locale, "searchGroupVideo", nil)
 }
 
 // SearchIntro says "One search looks through YouTube Music, NetEase Cloud Music and, once you sign in, Spotify."

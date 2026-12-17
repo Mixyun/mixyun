@@ -20,6 +20,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tools"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -83,6 +84,12 @@ func (p testPlayer) Skip(t media.Track) string {
 		return player.SkipDisliked
 	}
 	return ""
+}
+
+func (p testPlayer) RecordListening(event recommend.Event) {
+	if p.a != nil {
+		p.a.RecordListening(event)
+	}
 }
 
 // testStream is an engine that plays at once, silently: its time moves
