@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -335,6 +336,20 @@ func (c *Catalog) RoamStyles(ctx context.Context) ([]netease.Style, error) {
 // after what the user liked for netease.RoamLiked, but those the settings
 // hide, as a radio leaves them out.
 func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
+	choices, err := c.RoamChoices(ctx, tag)
+	if err != nil {
+		return nil, err
+	}
+	tracks := make([]media.Track, len(choices))
+	for i, ch := range choices {
+		tracks[i] = ch.Track
+	}
+	return tracks, nil
+}
+
+// RoamChoices returns ranked roam recommendations of tag with their mode
+// score, tier, and readable reason.
+func (c *Catalog) RoamChoices(ctx context.Context, tag string) ([]recommend.Choice, error) {
 	if !c.a.settings.Get().SourceOn(settings.SourceNetEase) {
 		return nil, context.Canceled
 	}
@@ -356,32 +371,36 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 	if c.a.settings.Get().SkipDisliked {
 		tracks = withoutDisliked(tracks, c.a.library.Disliked())
 	}
-	tracks, err = c.a.orderRoam(ctx, tag, tracks)
-	if err != nil {
-		return nil, err
-	}
-	return tracks, nil
+	return c.a.orderRoamChoices(ctx, tag, tracks)
 }
 
 // roamRemembered is how many songs of a roam MixMusic keeps from pushing
 // again in the roam after: three batches of 20.
 const roamRemembered = 60
 
-// orderRoam orders a roam's candidates after what the roam before pushed
-// for the same tag, and after what the user played before, and keeps the
-// head of what it returns for the next roam of the tag (roamPushed): a
-// roam starts with songs it did not push, and of those with ones the user
-// has not played, so that it leads to discoveries rather than replays;
-// songs it pushed last come after, the least recent first, since a small
-// library has no others to play.
+// orderRoam orders a roam's candidates using orderRoamChoices.
 func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Track) ([]media.Track, error) {
-	played := func(track media.Track) bool { return false }
+	choices, err := a.orderRoamChoices(ctx, tag, candidates)
+	if err != nil {
+		return nil, err
+	}
+	tracks := make([]media.Track, len(choices))
+	for i, ch := range choices {
+		tracks[i] = ch.Track
+	}
+	return tracks, nil
+}
+
+// orderRoamChoices ranks a roam's candidates according to the local taste
+// profile, roam mode, play history, and previously pushed tracks for tag,
+// keeping the head for the next roam and caching each choice's reason.
+func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []media.Track) ([]recommend.Choice, error) {
+	var history map[string]bool
 	if a.library != nil {
-		history := make(map[string]bool)
+		history = make(map[string]bool)
 		for _, play := range a.library.History(1000) {
 			history[player.SongKey(play.Track)] = true
 		}
-		played = func(track media.Track) bool { return history[player.SongKey(track)] }
 	}
 	a.roamMu.Lock()
 	defer a.roamMu.Unlock()
@@ -390,21 +409,49 @@ func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Trac
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	tracks := orderRoamBatch(candidates, a.roamPushed[tag], played)
+	choices := recommend.Rank(roamSongCandidates(candidates), recommend.RankOptions{
+		Mode:    a.RoamMode(),
+		Now:     a.nowTime(),
+		Recent:  a.roamPushed[tag],
+		Played:  history,
+		Profile: a.taste,
+		Key:     player.SongKey,
+	})
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.
-	if len(tracks) == 0 {
-		return tracks, nil
+	if len(choices) == 0 {
+		return choices, nil
 	}
 	pushed := make([]string, 0, roamRemembered)
-	for _, track := range tracks[:min(roamRemembered, len(tracks))] {
-		pushed = append(pushed, player.SongKey(track))
+	for _, ch := range choices[:min(roamRemembered, len(choices))] {
+		pushed = append(pushed, player.SongKey(ch.Track))
 	}
 	if a.roamPushed == nil {
 		a.roamPushed = make(map[string][]string)
 	}
 	a.roamPushed[tag] = pushed
-	return tracks, nil
+	if a.roamChoices == nil {
+		a.roamChoices = make(map[string]recommend.Choice)
+	}
+	for _, ch := range choices {
+		if ch.Track.ID != "" {
+			a.roamChoices[ch.Track.ID] = ch
+		}
+	}
+	return choices, nil
+}
+
+func roamSongCandidates(candidates []media.Track) []media.Track {
+	songs := make([]media.Track, 0, len(candidates))
+	for _, t := range candidates {
+		if !t.Video {
+			songs = append(songs, t)
+		}
+	}
+	if len(songs) > 0 {
+		return songs
+	}
+	return candidates
 }
 
 // orderRoamBatch orders a roam's candidates: those recent does not hold

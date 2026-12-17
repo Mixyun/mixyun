@@ -32,8 +32,19 @@ func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([
 	p.do(func() {
 		if p.playTracks(tracks, 0) {
 			p.more, p.moreOf = more, p.s.Queue[len(p.s.Queue)-1].UID
+			p.syncRoaming()
+			p.emit(StateChange)
 		}
 	})
+}
+
+func (p *Player) syncRoaming() {
+	if p.more != nil && p.indexOf(p.moreOf) >= 0 {
+		p.s.Roaming = true
+		return
+	}
+	p.more, p.moreOf = nil, ""
+	p.s.Roaming = false
 }
 
 // PlayWithRadio replaces the queue with t, which the user chose, and plays
@@ -386,6 +397,7 @@ func (p *Player) RemoveAt(i int) {
 		if i < p.s.Index {
 			p.s.Index--
 		}
+		p.syncRoaming()
 		p.emit(QueueChange)
 	})
 }
@@ -413,6 +425,7 @@ func (p *Player) Move(from, to int) {
 func (p *Player) ClearUpcoming() {
 	p.do(func() {
 		p.s.Queue = slices.Clone(p.s.Queue[:p.s.Index+1])
+		p.syncRoaming()
 		p.emit(QueueChange)
 	})
 }
@@ -497,6 +510,7 @@ func (p *Player) playItemsOrdered(items []Item, first int) {
 	p.unshuffled = nil
 	p.setPlayed(nil)
 	p.s.Queue, p.s.Index = items, -1
+	p.syncRoaming()
 	p.emit(QueueChange)
 	p.playAt(first, 0, true)
 }
@@ -517,6 +531,7 @@ func (p *Player) playItems(items []Item, first int, list bool) {
 	// queue before would name one of its entries, which then wouldn't
 	// become current, as an episode resumes as it does (#275).
 	p.s.Queue, p.s.Index = items, -1
+	p.syncRoaming()
 	p.emit(QueueChange)
 	if !list || !p.skipsAI() {
 		p.playAt(first, 0, true)
@@ -650,6 +665,7 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 		if added && endless {
 			p.moreOf = p.s.Queue[len(p.s.Queue)-1].UID
 		}
+		p.syncRoaming()
 		then(added, err)
 	})
 }

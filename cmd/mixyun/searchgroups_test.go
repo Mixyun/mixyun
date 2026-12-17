@@ -29,17 +29,17 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 	}
 	neRemaster := media.Track{
 		ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered 2025)",
-		Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}},
+		Artists:    []media.Ref{{Name: "周杰伦 (Jay Chou)"}},
 		DurationMs: 269000,
 	}
 	ytAudio := media.Track{
 		ID: "yt:1", Source: media.SourceYouTube, Title: "晴天",
-		Artists: []media.Ref{{Name: "周杰伦"}},
+		Artists:    []media.Ref{{Name: "周杰伦"}},
 		DurationMs: 269000, ISRC: "TWK97123456",
 	}
 	ytVideo := media.Track{
 		ID: "yt:2", Source: media.SourceYouTube, Title: "周杰伦 - 晴天 (Official Video)",
-		Artists: []media.Ref{{Name: "周杰伦"}},
+		Artists:    []media.Ref{{Name: "周杰伦"}},
 		DurationMs: 270000, Video: true, VideoType: media.VideoOfficial, Plays: 1_200_000,
 	}
 	neLive := media.Track{
@@ -470,4 +470,3 @@ func TestSearchRecordingGroupsPhoneAndMostPlayedProgressive(t *testing.T) {
 		t.Fatalf("phone expanded drawer missing sources: %q", tt.Texts())
 	}
 }
-

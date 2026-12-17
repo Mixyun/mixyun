@@ -102,6 +102,9 @@ func (p *Player) finishListening(reason recommend.EndReason) {
 	history.events = append(history.events, event)
 	p.s.LearnedPlays = len(history.events)
 	p.emit(StateChange)
+	if recorder, ok := p.svc.(ListeningRecorder); ok {
+		go recorder.RecordListening(event)
+	}
 }
 
 // acceptMove commits the manual Next's user skip when the move is actually
