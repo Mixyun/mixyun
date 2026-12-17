@@ -1,6 +1,7 @@
 package player
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -67,11 +68,49 @@ func TestLearningIntervals(t *testing.T) {
 				if len(events) != 1 || events[0].TrackID != "ne:1" || events[0].SkippedByUser() != (end == "next") || events[0].Covered != 5*time.Second-time.Millisecond {
 					t.Fatalf("unexpected listening events: %+v", events)
 				}
+				deadline := time.Now().Add(2 * time.Second)
+				for {
+					var recorded []recommend.Event
+					harness.svc.with(func(f *fakeServices) { recorded = slices.Clone(f.listening) })
+					if len(recorded) == 1 {
+						if recorded[0].TrackID != "ne:1" || recorded[0].SkippedByUser() != (end == "next") {
+							t.Fatalf("unexpected recorded event: %+v", recorded)
+						}
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatalf("ListeningRecorder did not receive event for %s", end)
+					}
+					time.Sleep(time.Millisecond)
+				}
 				player.ClearLearning()
 				harness.wait("cleared", func(current *Player) bool { return current.s.LearnedPlays == 0 && len(current.listening.events) == 0 })
 			} else if len(events) > 0 {
 				t.Fatalf("unexpected feedback: %+v", events)
+			} else {
+				time.Sleep(15 * time.Millisecond)
+				var recorded []recommend.Event
+				harness.svc.with(func(f *fakeServices) { recorded = slices.Clone(f.listening) })
+				if len(recorded) > 0 {
+					t.Fatalf("unexpected recorded feedback for %s: %+v", end, recorded)
+				}
 			}
 		})
 	}
+}
+
+func TestStateRoamingLifecycle(t *testing.T) {
+	h := newHarness(t, Saved{})
+	queue := tracks("one", "two")
+	h.p.PlayEndless(queue, func(context.Context) ([]media.Track, error) { return nil, nil })
+	h.wait("roaming active", func(p *Player) bool { return p.s.Roaming })
+
+	h.p.ClearUpcoming()
+	h.wait("roaming cleared on ClearUpcoming", func(p *Player) bool { return !p.s.Roaming })
+
+	h.p.PlayEndless(queue, func(context.Context) ([]media.Track, error) { return nil, nil })
+	h.wait("roaming active again", func(p *Player) bool { return p.s.Roaming })
+
+	h.p.PlayTracks(tracks("three"), 0)
+	h.wait("roaming cleared on PlayTracks", func(p *Player) bool { return !p.s.Roaming })
 }
