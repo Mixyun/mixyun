@@ -36,7 +36,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -121,10 +120,6 @@ type Options struct {
 	// romaji downloads, comes from: romaji.DictionaryURL when empty. Tests
 	// give their own.
 	RomajiURL string
-	// QQMusicBaseURL and QQMusicQRBaseURL override QQ Music's gateway and QR
-	// login endpoints: tests set them to a local test server.
-	QQMusicBaseURL   string
-	QQMusicQRBaseURL string
 	// Clips finds the clips of the albums' moving covers: none while it's
 	// nil, as until a source of them is chosen (#569).
 	Clips ClipSource
@@ -186,20 +181,6 @@ type App struct {
 	youtube      *youtube.Client
 	netease      *netease.Client
 	neteaseStore jsonSecret[string]
-	// qq asks QQ Music for its own lyrics of its recordings and plays its
-	// songs as the signed-in account.
-	qq             *qqmusic.Client
-	qqOnce         sync.Once
-	qqSessionStore jsonSecret[qqmusic.Session]
-	qqMu           sync.Mutex
-	qqGen          uint64
-	qqExpired      bool
-	qqExpiredUIN   string
-	// qqLyricsMemo keeps QQ Music's answers by MID: the lyrics of a song,
-	// with their translation, come in one answer, which its translation
-	// reads too.
-	qqLyricsMemo *memo[qqmusic.SongLyrics]
-
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -445,15 +426,7 @@ func New(opts Options) (*App, error) {
 
 	a.youtube = youtube.New()
 	a.netease = netease.New()
-	a.qq = qqmusic.New()
-	if opts.QQMusicBaseURL != "" {
-		a.qq.BaseURL = opts.QQMusicBaseURL
-	}
-	if opts.QQMusicQRBaseURL != "" {
-		a.qq.QRBaseURL = opts.QQMusicQRBaseURL
-	}
 	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
-	a.qqSessionStore = jsonSecret[qqmusic.Session]{a.secretStore(opts.DataDir, qqMusicSecret, "qqmusic-session.json", "qqmusic-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{a.secretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
 	a.jellyfin = jellyfin.New()
@@ -503,7 +476,6 @@ func New(opts Options) (*App, error) {
 	a.cache = stream.NewCache(filepath.Join(opts.CacheDir, "audio"), 0)
 	a.proxy = stream.NewProxy(a.resolver)
 	a.openNetEase()
-	a.openQQMusic()
 	a.openNavidrome()
 	a.openJellyfin()
 	// The player asks whether the network answers, which audio coming
@@ -527,7 +499,6 @@ func New(opts Options) (*App, error) {
 	a.llm.key = jsonSecret[string]{a.secretStore(opts.DataDir, llmSecret, "lyrics-llm-key.json", "lyrics-llm-key.dpapi")}
 	a.romaji = newRomaji(opts, userAgent)
 	a.lyricsMemo = newMemo[lyrics.Lyrics](200)
-	a.qqLyricsMemo = newMemo[qqmusic.SongLyrics](100)
 	a.related = newMemo[[]media.Shelf](100)
 	a.episodeDetails = newMemo[media.EpisodeDetails](100)
 	a.artStore = artwork.NewStore(filepath.Join(opts.CacheDir, "artwork"), artworkLimit)

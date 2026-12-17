@@ -32,7 +32,7 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 	pref := LyricsPreference{
 		SourceKey:         settings.SourceNetEase,
 		SourceName:        "NetEase Cloud Music",
-		TranslationSource: TranslationQQ,
+		TranslationSource: TranslationNetEase,
 		OffsetMs:          350,
 		VersionConfirmed:  true,
 		RecordingVersion:  "live",
@@ -42,7 +42,7 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 	}
 	got := c.LyricsPreference(aSong)
 	if got.Version != lyricsPickVersion || got.Track != aSong.ID || got.SourceKey != settings.SourceNetEase ||
-		got.TranslationSource != TranslationQQ || got.OffsetMs != 350 || !got.VersionConfirmed ||
+		got.TranslationSource != TranslationNetEase || got.OffsetMs != 350 || !got.VersionConfirmed ||
 		got.RecordingVersion != "live" || got.UpdatedAt == 0 {
 		t.Fatalf("preference = %+v", got)
 	}

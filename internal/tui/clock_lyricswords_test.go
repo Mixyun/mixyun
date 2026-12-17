@@ -6,10 +6,10 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// TestActiveLyricIndexQQMusic follows lyrics of QQ Music's, timed line by
+// TestActiveLyricIndexTimed follows parsed lyrics, timed line by
 // line, through a seek: before the song starts, at a line, between lines,
 // exactly at a line's time, and after a line sung twice at one time.
-func TestActiveLyricIndexQQMusic(t *testing.T) {
+func TestActiveLyricIndexTimed(t *testing.T) {
 	l := lyrics.ParseLRC("[00:00.00]\n[00:01.20]First\n[00:04.123]Second\n[00:04.123]Second again\n[00:09.25]Last")
 	if len(l) != 5 {
 		t.Fatalf("lines = %+v", l)

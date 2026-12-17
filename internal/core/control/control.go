@@ -15,7 +15,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -290,11 +289,6 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no matching track")
 		}
 		selected = &tracks[0]
-		// Check QQ Music access before replacing the active queue, including
-		// when an aggregate query picks one of its results.
-		if selected.RecordingSource() == media.SourceQQMusic {
-			r.ID = selected.ID
-		}
 	}
 	if r.ID != "" {
 		source, id, err := media.ParseID(r.ID)
@@ -305,9 +299,6 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("source disabled")
 		}
 		track, err := svc.Lookup(ctx, source, id)
-		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
-			return out, err
-		}
 		if errors.Is(err, pluginsources.ErrDisabled) {
 			return out, errors.New("source disabled")
 		}
@@ -489,8 +480,6 @@ func builtinSourceName(src media.Source) string {
 		return "NetEase Cloud Music"
 	case media.SourceSpotify:
 		return "Spotify"
-	case media.SourceQQMusic:
-		return "QQ Music"
 	case media.SourceNavidrome:
 		return "Navidrome"
 	case media.SourceJellyfin:

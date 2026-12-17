@@ -260,7 +260,7 @@ func streamVideo(src player.Source) (string, bool) {
 	}
 	videoID, ok := strings.CutPrefix(u.Path, stream.Path(""))
 	videoID = strings.TrimSuffix(videoID, stream.SurroundSuffix)
-	return videoID, ok && stream.ValidVideoID(videoID) && !stream.IsQQMusicKey(videoID)
+	return videoID, ok && stream.ValidVideoID(videoID)
 }
 
 var _ player.Marked = playerServices{}

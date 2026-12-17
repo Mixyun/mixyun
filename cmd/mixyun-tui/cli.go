@@ -26,14 +26,11 @@ const usage = `Usage of mixyun:
        mixyun playlist ID [--offset N] [--limit 1..100] [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
        mixyun sources [--json]
-       mixyun check --source qqmusic --id MID [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, qqmusic, jellyfin, file, navidrome, or enabled plugin
+spotify, jellyfin, file, navidrome, or enabled plugin
 sources listed by "mixyun sources" (plugin:<plugin>/<source>). A query plays the first result.
-QQ Music search and check also work without a player. Use qq:MID for playback
-and queue edits, or the 14-character MID alone for check.
 `
 
 func parseCommand(args []string) (control.Request, error) {
@@ -107,9 +104,6 @@ func parseCommand(args []string) (control.Request, error) {
 			return r, fmt.Errorf("unexpected argument %q", key)
 		}
 	}
-	if r.Command == "check" {
-		return r, validateQQCheck(r)
-	}
 	return r, r.Validate()
 }
 
@@ -124,12 +118,6 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 	}
 	r, err := parseCommand(words)
-	if r.Command == "check" {
-		return qqCheckCommand(ctx, r, err, asJSON, out, errOut)
-	}
-	if err == nil && r.Command == "search" && r.Source == qqSourceName {
-		return qqCommand(ctx, r, asJSON, out, errOut)
-	}
 	code := 2
 	var response control.Response
 	if err == nil {

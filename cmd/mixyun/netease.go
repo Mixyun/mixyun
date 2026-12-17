@@ -155,7 +155,6 @@ func (s *shell) syncNetEasePlaylistToLiked(id, title string) {
 }
 
 type neteaseQRState struct {
-	qqmusic  bool
 	open     bool
 	seq      int
 	cancel   context.CancelFunc
@@ -163,7 +162,6 @@ type neteaseQRState struct {
 	loading  bool
 	retrying bool
 	matrix   [][]bool
-	image    *ui.Bitmap
 	status   netease.QRStatus
 	err      string
 }
@@ -262,24 +260,15 @@ func (s *shell) netEaseLoginResult(seq int, status netease.QRStatus, err error) 
 	case status == 0:
 		dialog.retrying = true
 	case status == netease.QRSigned:
-		qq := dialog.qqmusic
 		s.cancelNetEaseLogin()
 		clear(s.loads)
-		if qq {
-			s.notes = append(s.notes, notice(locales.AccountSettingsQQMusicSignedIn()))
-		} else {
-			s.notes = append(s.notes, notice(locales.AccountSettingsNetEaseSignedIn()))
-		}
+		s.notes = append(s.notes, notice(locales.AccountSettingsNetEaseSignedIn()))
 	case status == netease.QRExpired:
-		dialog.status, dialog.matrix, dialog.image = status, nil, nil
+		dialog.status, dialog.matrix = status, nil
 	case status == netease.QRWaiting || status == netease.QRConfirm:
 		dialog.status = status
 	default:
-		if dialog.qqmusic {
-			dialog.err = locales.AccountSettingsQQMusicRefused()
-		} else {
-			dialog.err = locales.AccountSettingsNetEaseRefused()
-		}
+		dialog.err = locales.AccountSettingsNetEaseRefused()
 	}
 }
 
@@ -292,12 +281,6 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 	title := locales.AccountSettingsNetEaseSignInTitle()
 	waiting, confirm := locales.AccountSettingsNetEaseQRWaiting(), locales.AccountSettingsNetEaseQRConfirm()
 	retry := func() { s.startNetEaseLogin(false) }
-	if q.qqmusic {
-		title = locales.AccountSettingsQQMusicTitle()
-		waiting = locales.AccountSettingsQQMusicQRWaiting()
-		confirm = locales.AccountSettingsQQMusicQRConfirm()
-		retry = s.startQQMusicLogin
-	}
 	s.dialog(c, &q.open, dialogOptions{key: "netease-qr", title: title, width: 360}, func() {
 		ui.Column(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
 			switch {
@@ -309,35 +292,29 @@ func (s *shell) neteaseQRDialog(c *ui.Context) {
 				ui.Text(c, locales.AccountSettingsNetEaseQRExpired()).FontSize(k.bodySize()).TextColor(k.text).TextAlign(ui.Center)
 			case q.loading:
 				ui.Text(c, locales.AccountSettingsNetEaseQRLoading()).FontSize(k.bodySize()).TextColor(k.muted).TextAlign(ui.Center)
-			case len(q.matrix) > 0 || q.image != nil:
+			case len(q.matrix) > 0:
 				w, _ := c.Size()
 				side := min(max(w-120, 140), 220)
-				if len(q.matrix) > 0 {
-					matrix := q.matrix
-					ui.Box(c.Key("netease-qr-img")).Size(side, side).Radius(k.radiusSm).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
-						p.Fill(r, ui.RGBA(255, 255, 255, 1), 0)
-						n := len(matrix)
-						quiet := 4
-						mod := r.W / float32(n+2*quiet)
-						dark := ui.RGBA(0, 0, 0, 1)
-						for row := 0; row < n; row++ {
-							for col := 0; col < n; col++ {
-								if matrix[row][col] {
-									p.Fill(ui.Rect{
-										X: r.X + float32(col+quiet)*mod,
-										Y: r.Y + float32(row+quiet)*mod,
-										W: mod + 0.5,
-										H: mod + 0.5,
-									}, dark, 0)
-								}
+				matrix := q.matrix
+				ui.Box(c.Key("netease-qr-img")).Size(side, side).Radius(k.radiusSm).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
+					p.Fill(r, ui.RGBA(255, 255, 255, 1), 0)
+					n := len(matrix)
+					quiet := 4
+					mod := r.W / float32(n+2*quiet)
+					dark := ui.RGBA(0, 0, 0, 1)
+					for row := 0; row < n; row++ {
+						for col := 0; col < n; col++ {
+							if matrix[row][col] {
+								p.Fill(ui.Rect{
+									X: r.X + float32(col+quiet)*mod,
+									Y: r.Y + float32(row+quiet)*mod,
+									W: mod + 0.5,
+									H: mod + 0.5,
+								}, dark, 0)
 							}
 						}
-					})
-				} else {
-					ui.Box(c.Key("qqmusic-qr-img")).Size(side, side).Radius(k.radiusSm).Clip().Background(ui.RGBA(255, 255, 255, 1)).Center().Children(func() {
-						ui.Image(c, q.image).Size(side, side).Fit(ui.Contain)
-					})
-				}
+					}
+				})
 				msg := waiting
 				switch {
 				case q.retrying:

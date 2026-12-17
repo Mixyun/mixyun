@@ -276,9 +276,6 @@ func (s *shell) lyricsTranslationSelect(c *ui.Context, t media.Track, pref app.L
 		label string
 	}
 	opts := []trOpt{{app.TranslationAuto, locales.LyricsChoiceTranslationAuto()}}
-	if s.set.SourceOn(settings.SourceQQMusic) || pref.TranslationSource == app.TranslationQQ {
-		opts = append(opts, trOpt{app.TranslationQQ, "QQ Music"})
-	}
 	if s.set.SourceOn(settings.SourceNetEase) || pref.TranslationSource == app.TranslationNetEase {
 		opts = append(opts, trOpt{app.TranslationNetEase, "NetEase Cloud Music"})
 	}

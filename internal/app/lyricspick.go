@@ -40,13 +40,12 @@ const (
 // Unison).
 const (
 	TranslationAuto    = "auto"
-	TranslationQQ      = "qq"
 	TranslationNetEase = "netease"
 	TranslationUnison  = "unison"
 	TranslationLLM     = "llm"
 )
 
-var translationSources = []string{TranslationAuto, TranslationQQ, TranslationNetEase, TranslationUnison, TranslationLLM}
+var translationSources = []string{TranslationAuto, TranslationNetEase, TranslationUnison, TranslationLLM}
 
 // LyricsPreference is what the user chose for one track's lyrics.
 type LyricsPreference struct {
@@ -180,8 +179,6 @@ func sourceKeyByName(name string) string {
 		return settings.LyricsCaptions
 	case strings.ToLower(lyricssources.NetEaseSource):
 		return settings.SourceNetEase
-	case strings.ToLower(lyricssources.QQMusicSource):
-		return settings.SourceQQMusic
 	}
 	return ""
 }
@@ -372,8 +369,6 @@ func lyricsSourceKey(ly lyrics.Lyrics) string {
 		return settings.LyricsCaptions
 	case lyricssources.NetEaseSource:
 		return settings.SourceNetEase
-	case lyricssources.QQMusicSource:
-		return settings.SourceQQMusic
 	}
 	return ""
 }

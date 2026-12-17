@@ -32,7 +32,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/plugins"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -128,10 +127,9 @@ type StandaloneBackend struct {
 	reportMu    sync.Mutex
 	onReport    func(player.Now)
 
-	// qqMu orders the QQ Music access questions a play asks: a choice
-	// made meanwhile makes a question of an older one stale (qqplay.go).
-	qqMu    sync.Mutex
-	qqAsked int
+	// choiceMu orders a choice made while an earlier one was pending.
+	choiceMu sync.Mutex
+	choice   int
 }
 
 // NewStandalone opens only the minimal local state files (settings, library,
@@ -512,9 +510,6 @@ func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(
 	if want(media.SourceNetEase) {
 		fn.Register(media.SourceNetEase, b.getNetEase().Search)
 	}
-	if want(media.SourceQQMusic) {
-		fn.Register(media.SourceQQMusic, qqmusic.Search)
-	}
 	if want(media.SourceYouTube) {
 		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
 	}
@@ -611,25 +606,6 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 		}
 	}
 
-	// QQ Music's own lyrics come first for its recordings: they are of that
-	// recording, not of a match elsewhere. Its translation of them comes
-	// with them, line by line.
-	l, found, ok, err := lyricssources.QQMusicLyricsOf(ctx, track, set.Customize, qqGetLyrics)
-	if err != nil && !errors.Is(err, qqmusic.ErrNoLyrics) {
-		log.Printf("mixyun: the lyrics of %s, on QQ Music: %v", track.ID, err)
-	}
-	if ok {
-		var tr *lyrics.Translation
-		to := set.Translation.LyricsTranslateTo
-		if to == "" {
-			to = "zh"
-		}
-		if t, ok := lyricssources.AlignQQMusicTranslation(found, l, to); ok {
-			tr = &t
-		}
-		return l, tr, nil
-	}
-
 	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase,
 	// when the user left its source on: switched off, they read what the
 	// other sources have, and ask it nothing.
@@ -693,7 +669,7 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 		},
 	}
 
-	l, err = lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
+	l, err := lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
 	if err != nil {
 		if hasLocal {
 			return localLyr, nil, nil

@@ -1194,120 +1194,6 @@ func (msgs Messages) AccountSettingsNetEaseSignedInDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNetEaseSignedInDesc", nil)
 }
 
-// AccountSettingsQQMusicExpiredBody says "Scan the QR code again to keep playing with your QQ Music account."
-// in the language the app shows.
-func AccountSettingsQQMusicExpiredBody() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicExpiredBody()
-}
-
-// AccountSettingsQQMusicExpiredBody says "Scan the QR code again to keep playing with your QQ Music account."
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicExpiredBody() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicExpiredBody", nil)
-}
-
-// AccountSettingsQQMusicExpiredTitle says "QQ Music session expired"
-// in the language the app shows.
-func AccountSettingsQQMusicExpiredTitle() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicExpiredTitle()
-}
-
-// AccountSettingsQQMusicExpiredTitle says "QQ Music session expired"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicExpiredTitle() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicExpiredTitle", nil)
-}
-
-// AccountSettingsQQMusicHint says "Scan with QQ or the QQ Music app to play tracks at your account's quality."
-// in the language the app shows.
-func AccountSettingsQQMusicHint() string { return In(i18n.Locale()).AccountSettingsQQMusicHint() }
-
-// AccountSettingsQQMusicHint says "Scan with QQ or the QQ Music app to play tracks at your account's quality."
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicHint() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicHint", nil)
-}
-
-// AccountSettingsQQMusicQRConfirm says "Scanned — confirm in the QQ or QQ Music app."
-// in the language the app shows.
-func AccountSettingsQQMusicQRConfirm() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicQRConfirm()
-}
-
-// AccountSettingsQQMusicQRConfirm says "Scanned — confirm in the QQ or QQ Music app."
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicQRConfirm() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicQRConfirm", nil)
-}
-
-// AccountSettingsQQMusicQRWaiting says "Scan with QQ or the QQ Music app."
-// in the language the app shows.
-func AccountSettingsQQMusicQRWaiting() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicQRWaiting()
-}
-
-// AccountSettingsQQMusicQRWaiting says "Scan with QQ or the QQ Music app."
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicQRWaiting() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicQRWaiting", nil)
-}
-
-// AccountSettingsQQMusicRefused says "QQ Music refused the session"
-// in the language the app shows.
-func AccountSettingsQQMusicRefused() string { return In(i18n.Locale()).AccountSettingsQQMusicRefused() }
-
-// AccountSettingsQQMusicRefused says "QQ Music refused the session"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicRefused() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicRefused", nil)
-}
-
-// AccountSettingsQQMusicScanAgain says "scan again"
-// in the language the app shows.
-func AccountSettingsQQMusicScanAgain() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicScanAgain()
-}
-
-// AccountSettingsQQMusicScanAgain says "scan again"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicScanAgain() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicScanAgain", nil)
-}
-
-// AccountSettingsQQMusicSignedIn says "Signed in to QQ Music"
-// in the language the app shows.
-func AccountSettingsQQMusicSignedIn() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicSignedIn()
-}
-
-// AccountSettingsQQMusicSignedIn says "Signed in to QQ Music"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicSignedIn() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicSignedIn", nil)
-}
-
-// AccountSettingsQQMusicSignedInDesc says "Streams play up to your QQ Music account's quality entitlement."
-// in the language the app shows.
-func AccountSettingsQQMusicSignedInDesc() string {
-	return In(i18n.Locale()).AccountSettingsQQMusicSignedInDesc()
-}
-
-// AccountSettingsQQMusicSignedInDesc says "Streams play up to your QQ Music account's quality entitlement."
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicSignedInDesc() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicSignedInDesc", nil)
-}
-
-// AccountSettingsQQMusicTitle says "Sign in to QQ Music"
-// in the language the app shows.
-func AccountSettingsQQMusicTitle() string { return In(i18n.Locale()).AccountSettingsQQMusicTitle() }
-
-// AccountSettingsQQMusicTitle says "Sign in to QQ Music"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsQQMusicTitle() string {
-	return Catalog.Format(msgs.locale, "accountSettingsQQMusicTitle", nil)
-}
-
 // AccountSettingsScrobbleDesc says "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes."
 // in the language the app shows.
 func AccountSettingsScrobbleDesc() string { return In(i18n.Locale()).AccountSettingsScrobbleDesc() }
@@ -2132,16 +2018,6 @@ func AccountsNetEaseGroup() string { return In(i18n.Locale()).AccountsNetEaseGro
 // in the language of msgs.
 func (msgs Messages) AccountsNetEaseGroup() string {
 	return Catalog.Format(msgs.locale, "accountsNetEaseGroup", nil)
-}
-
-// AccountsQQMusicGroup says "QQ Music"
-// in the language the app shows.
-func AccountsQQMusicGroup() string { return In(i18n.Locale()).AccountsQQMusicGroup() }
-
-// AccountsQQMusicGroup says "QQ Music"
-// in the language of msgs.
-func (msgs Messages) AccountsQQMusicGroup() string {
-	return Catalog.Format(msgs.locale, "accountsQQMusicGroup", nil)
 }
 
 // AlreadyInAddAnyway says "add anyway"

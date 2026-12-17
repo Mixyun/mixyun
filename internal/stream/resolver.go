@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/proc"
-	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/tools"
 )
 
@@ -131,41 +130,10 @@ func NavidromeSong(key string) (string, bool) {
 // ErrBadVideoID is returned for strings that are not YouTube video IDs.
 var ErrBadVideoID = errors.New("stream: not a YouTube video id")
 
-// ValidVideoID reports whether id is a YouTube video ID, or the key of a
-// NetEase, Navidrome or QQ Music recording.
+// ValidVideoID reports whether id is a YouTube video ID or the key of a
+// NetEase or Navidrome recording.
 func ValidVideoID(id string) bool {
-	return videoIDRe.MatchString(id) || IsQQMusicKey(id)
-}
-
-// QQMusicKey returns the key the proxy and the cache know a QQ Music song's
-// audio by: "qq." and the song's MID.
-func QQMusicKey(mid string) string { return "qq." + mid }
-
-// IsQQMusicKey reports whether key is the key of a QQ Music song.
-func IsQQMusicKey(key string) bool {
-	mid, ok := strings.CutPrefix(key, "qq.")
-	return ok && qqmusic.ValidMID(mid)
-}
-
-// qqAudioMime returns the MIME type of a QQ Music audio URL, from the file
-// name its path ends in, and audio/mp4 when it names none of those.
-func qqAudioMime(link string) string {
-	u, err := url.Parse(link)
-	if err != nil {
-		return "audio/mp4"
-	}
-	lowered := strings.ToLower(u.Path)
-	for _, kind := range []struct{ suffix, mime string }{
-		{".flac", "audio/flac"},
-		{".mp3", "audio/mpeg"},
-		{".ogg", "audio/ogg"},
-		{".aac", "audio/aac"},
-	} {
-		if strings.HasSuffix(lowered, kind.suffix) {
-			return kind.mime
-		}
-	}
-	return "audio/mp4"
+	return videoIDRe.MatchString(id)
 }
 
 // Stream is the audio stream of a video.
@@ -283,9 +251,6 @@ type Resolver struct {
 	// NetEase, when set, finds the audio of NetEase Cloud Music songs, by
 	// their song ID, in quality.
 	NetEase func(ctx context.Context, songID string, quality Quality) (Stream, error)
-	// QQMusic, when set, finds the audio of QQ Music songs, by their MID, in
-	// quality, as the account the app signed in.
-	QQMusic func(ctx context.Context, mid string, quality Quality) (Stream, error)
 	// Navidrome, when set, finds the audio of the user's Navidrome songs,
 	// by their song ID.
 	Navidrome func(ctx context.Context, songID string) (Stream, error)
@@ -482,26 +447,6 @@ func (r *Resolver) Forget(videoID string) {
 // log tells when it took a while, and why and how yt-dlp found it, never
 // the stream's URL, which carries the user's IP address.
 func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality) (Stream, error) {
-	if mid, ok := strings.CutPrefix(videoID, "qq."); ok {
-		if r.QQMusic != nil {
-			s, err := r.QQMusic(ctx, mid, quality)
-			if err != nil {
-				return Stream{}, err
-			}
-			if s.MimeType == "" {
-				s.MimeType = qqAudioMime(s.URL)
-			}
-			if s.Expires.IsZero() {
-				s.Expires = time.Now().Add(expiryMargin + 5*time.Minute)
-			}
-			return s, nil
-		}
-		link, err := qqmusic.Resolve(ctx, mid)
-		if err != nil {
-			return Stream{}, err
-		}
-		return Stream{URL: link, MimeType: qqAudioMime(link), Expires: time.Now().Add(expiryMargin + 5*time.Minute)}, nil
-	}
 	if song, ok := NetEaseSong(videoID); ok {
 		if r.NetEase == nil {
 			return Stream{}, errors.New("NetEase stream resolver unavailable")

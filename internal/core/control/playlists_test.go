@@ -129,7 +129,7 @@ func TestPlaylistRequestValidation(t *testing.T) {
 		{Command: "playlist"},               // no ID
 		{Command: "playlist", ID: "yt:abc"}, // another source's playlist
 		{Command: "playlist", ID: "x:y"},    // malformed
-		{Command: "playlist", ID: "mx:aaa", Source: media.SourceQQMusic},
+		{Command: "playlist", ID: "mx:aaa", Source: media.SourceNetEase},
 		{Command: "playlist", ID: "mx:aaa", Query: "song"},
 		{Command: "playlists", Offset: -1},
 		{Command: "playlists", Limit: 101},

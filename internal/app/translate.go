@@ -179,34 +179,19 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	}
 	// A saved translation source for the track chooses which source asks
 	// for its translation: its own lyrics' source, the language model, or
-	// Unison. An explicit QQ Music or NetEase Cloud Music choice may use
-	// that source's translation of the recording even when the lyrics came
-	// from elsewhere; if it has none, the other sources still try.
+	// Unison. An explicit NetEase Cloud Music choice may use that source's
+	// translation of the recording even when the lyrics came from
+	// elsewhere; if it has none, the other sources still try.
 	pref := c.LyricsPreference(track)
 	translationSource := pref.TranslationSource
 	switch translationSource {
-	case TranslationQQ:
-		if tr, ok := c.qqMusicTranslationAny(ctx, track, l, to); ok {
-			return tr, nil
-		}
-		if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
-			return tr, nil
-		}
 	case TranslationNetEase:
 		if tr, ok := c.neteaseTranslationAny(ctx, track, l, to); ok {
-			return tr, nil
-		}
-		if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
 			return tr, nil
 		}
 	case TranslationUnison, TranslationLLM:
 		// Skip the sources' own translations and use the chosen one below.
 	default:
-		// QQ Music's own translation of its lyrics comes first too, as its
-		// lyrics do: it is of that recording's words, line by line.
-		if tr, ok := c.qqMusicTranslation(ctx, track, l, to); ok {
-			return tr, nil
-		}
 		// NetEase Cloud Music's own translation of its lyrics comes first.
 		if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
 			return tr, nil
