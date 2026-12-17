@@ -45,7 +45,7 @@ func TestSearchListsSpotifyPlaylistsItOpens(t *testing.T) {
 	a.netease = netease.New()
 	a.netease.BaseURL = yt.URL
 	set := settings.Default()
-	set.SourcesOff = []string{settings.SourceBilibili, settings.SourceQQMusic, settings.SourceKugou}
+	set.SourcesOff = []string{settings.SourceBilibili, settings.SourceQQMusic}
 	st, err := store.Open(filepath.Join(t.TempDir(), "settings.json"), set)
 	if err != nil {
 		t.Fatal(err)

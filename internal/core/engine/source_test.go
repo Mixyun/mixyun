@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -102,17 +101,5 @@ func TestNativeResolverIsolation(t *testing.T) {
 				t.Fatalf("%s: %q %v", key, got.URL, err)
 			}
 		}
-	}
-}
-
-func TestKugouStreamKey(t *testing.T) {
-	hash := "0123456789abcdef0123456789abcdef"
-	track := media.Track{ID: "kg:" + hash, Source: media.SourceKugou}
-	key, err := StreamKey(track)
-	if err != nil || key != "kg."+strings.ToUpper(hash) {
-		t.Fatalf("Kugou StreamKey = %q, %v", key, err)
-	}
-	if _, err := StreamKey(media.Track{ID: "kg:short", Source: media.SourceKugou}); !errors.Is(err, media.ErrBadID) {
-		t.Errorf("bad Kugou hash error = %v", err)
 	}
 }

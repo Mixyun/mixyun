@@ -46,12 +46,12 @@ func TestSearchYouTubeScope(t *testing.T) {
 // TestSearchScopesNameYouTube checks the scope the search page offers.
 func TestSearchScopesNameYouTube(t *testing.T) {
 	scopes := searchScopeLabels()
-	for i, want := range map[int]string{spotifyScope: "Spotify", neteaseScope: "网易云音乐", youtubeMusicScope: "YouTube Music", youtubeScope: "YouTube", bilibiliScope: "Bilibili", qqmusicScope: "QQ 音乐", jellyfinScope: "Jellyfin", kugouScope: "酷狗音乐"} {
+	for i, want := range map[int]string{spotifyScope: "Spotify", neteaseScope: "网易云音乐", youtubeMusicScope: "YouTube Music", youtubeScope: "YouTube", bilibiliScope: "Bilibili", qqmusicScope: "QQ 音乐", jellyfinScope: "Jellyfin"} {
 		if scopes[i] != want {
 			t.Errorf("scope %d is %q, want %q", i, scopes[i], want)
 		}
 	}
-	if len(scopes) != 9 {
+	if len(scopes) != 8 {
 		t.Errorf("scopes = %v", scopes)
 	}
 }

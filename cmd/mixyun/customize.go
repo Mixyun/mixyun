@@ -24,8 +24,6 @@ func sourceLabel(key string) string {
 		return "Bilibili"
 	case settings.SourceQQMusic:
 		return "QQ 音乐"
-	case settings.SourceKugou:
-		return "酷狗音乐"
 	case settings.SourceNetEase:
 		return "网易云音乐"
 	case settings.SourceSpotify:
@@ -101,17 +99,15 @@ func (s *shell) sourceSettings(c *ui.Context) {
 		}
 		// shortcut: the sources keep a fixed order, in All and for the matcher; a drag order once users ask which comes first.
 		s.resetRow(c, "sources-reset", locales.SourcesResetAbout(), s.sourcesChanged(), func() {
-			// A new install keeps the experimental Kugou source off.
-			s.set.SourcesOff = []string{settings.SourceKugou}
+			s.set.SourcesOff = []string{}
 		})
 	})
 }
 
-// sourcesChanged tells whether the source switches differ from a new
-// install's: every source on except the experimental Kugou.
+// sourcesChanged tells whether any music source is turned off.
 func (s *shell) sourcesChanged() bool {
 	for _, key := range settings.MusicSources {
-		if s.set.SourceOn(key) != (key != settings.SourceKugou) {
+		if !s.set.SourceOn(key) {
 			return true
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
-	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
@@ -31,8 +30,6 @@ func (c Clients) Lookup(ctx context.Context, source media.Source, id string) (me
 		return c.NetEase().Song(ctx, id)
 	case media.SourceQQMusic:
 		return qqmusic.Lookup(ctx, id)
-	case media.SourceKugou:
-		return kugou.Lookup(ctx, id)
 	case media.SourceYouTube:
 		return c.YouTube().Song(ctx, id)
 	case media.SourceSpotify:
