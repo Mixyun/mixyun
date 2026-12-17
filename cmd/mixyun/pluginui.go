@@ -1,14 +1,21 @@
 package main
 
 import (
+	"context"
+	"io/fs"
 	"sync"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/plugins"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // hosts are the plugin hosts of the apps, one each: plugins run as long as
@@ -27,7 +34,7 @@ func pluginHost(a *app.App, p *player.Player) *plugins.Host {
 	}
 	h := hosts.m[a]
 	if h == nil {
-		h = plugins.New(a, p)
+		h = newAppPluginHost(a, p)
 		hosts.m[a] = h
 		// The plugins stop as MixMusic quits, so that their stop functions
 		// run, before the player keeps the queue and the volume. Close
@@ -35,6 +42,70 @@ func pluginHost(a *app.App, p *player.Player) *plugins.Host {
 		a.OnFlush(h.Close)
 	}
 	return h
+}
+
+func newAppPluginHost(a *app.App, p *player.Player) *plugins.Host {
+	return plugins.NewHost(appPluginEnv{a}, p)
+}
+
+type appPluginEnv struct{ a *app.App }
+
+func (e appPluginEnv) PluginSources() *pluginsources.Registry { return e.a.PluginSources() }
+func (e appPluginEnv) AddonFiles(kind addons.Kind, id string) (fs.FS, error) {
+	return e.a.AddonFiles(kind, id)
+}
+func (e appPluginEnv) Version() string                { return e.a.Services().System.Info().Version }
+func (e appPluginEnv) Preferences() settings.Settings { return e.a.Services().Preferences.Get() }
+func (e appPluginEnv) Storage(pluginID string) (map[string]string, error) {
+	return e.a.Services().Addons.Storage(pluginID)
+}
+func (e appPluginEnv) StorageSet(pluginID, key, value string) error {
+	return e.a.Services().Addons.StorageSet(pluginID, key, value)
+}
+func (e appPluginEnv) StorageDelete(pluginID, key string) error {
+	return e.a.Services().Addons.StorageDelete(pluginID, key)
+}
+func (e appPluginEnv) RegisterLyricsProvider(id, name string, query func(context.Context, media.Track, lyrics.Query) (lyrics.Lyrics, error)) func() {
+	return e.a.RegisterLyricsProvider(app.LyricsProvider{ID: id, Name: name, Query: query})
+}
+func (e appPluginEnv) SearchBuiltin(ctx context.Context, query string) (any, error) {
+	return e.a.Services().Catalog.SearchBuiltin(ctx, query)
+}
+func (e appPluginEnv) Album(ctx context.Context, id string) (any, error) {
+	return e.a.Services().Catalog.Album(ctx, id)
+}
+func (e appPluginEnv) Artist(ctx context.Context, id string) (any, error) {
+	return e.a.Services().Catalog.Artist(ctx, id)
+}
+func (e appPluginEnv) Playlist(ctx context.Context, id string) (any, error) {
+	return e.a.Services().Catalog.Playlist(ctx, id)
+}
+func (e appPluginEnv) Radio(ctx context.Context, track media.Track) (any, error) {
+	return e.a.Services().Catalog.Radio(ctx, track)
+}
+func (e appPluginEnv) Lyrics(ctx context.Context, track media.Track, nativeOnly bool) (any, error) {
+	if nativeOnly {
+		ctx = app.WithNativeOnlyLyrics(ctx)
+	}
+	return e.a.Services().Catalog.LyricsMoved(ctx, track)
+}
+func (e appPluginEnv) IsLiked(id string) bool { return e.a.IsLiked(id) }
+func (e appPluginEnv) SetLiked(ctx context.Context, track media.Track, liked bool) error {
+	return e.a.Services().Collection.SetLiked(ctx, track, liked)
+}
+func (e appPluginEnv) IsDisliked(id string) bool { return e.a.IsDisliked(id) }
+func (e appPluginEnv) SetDisliked(ctx context.Context, track media.Track, disliked bool) error {
+	return e.a.Services().Collection.SetDisliked(ctx, track, disliked)
+}
+func (e appPluginEnv) Mixes() []media.Playlist { return e.a.Services().Collection.Playlists() }
+func (e appPluginEnv) CreateMix(title string, tracks []media.Track) (media.Playlist, error) {
+	return e.a.Services().Collection.CreatePlaylist(title, "", tracks)
+}
+func (e appPluginEnv) Notify(title, body string) error { return e.a.Services().System.Notify(title, body) }
+func (e appPluginEnv) OpenExternal(url string) error   { return e.a.Services().System.OpenExternal(url) }
+func (e appPluginEnv) NativeAnalyser(decibels, waveform bool) plugins.AnalyserData {
+	d := e.a.Services().Player.NativeAnalyser(decibels, waveform)
+	return plugins.AnalyserData{Bytes: d.Bytes, Decibels: d.Decibels, Waveform: d.Waveform}
 }
 
 // pluginUI is the main window, as the plugins show through it.

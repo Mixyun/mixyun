@@ -8,7 +8,6 @@ import (
 
 	"github.com/grafana/sobek"
 
-	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
@@ -35,7 +34,7 @@ func (pl *plugin) api() (sobek.Value, error) {
 // run on the loop.
 func (pl *plugin) natives() *sobek.Object {
 	vm, h := pl.vm, pl.h
-	svc := h.a.Services()
+	env := h.env
 	n := vm.NewObject()
 	set := func(name string, fn any) {
 		if err := n.Set(name, fn); err != nil {
@@ -74,7 +73,7 @@ func (pl *plugin) natives() *sobek.Object {
 		})
 	}
 
-	set("version", svc.System.Info().Version)
+	set("version", env.Version())
 	set("plugin", pl.id)
 
 	// The player.
@@ -105,24 +104,24 @@ func (pl *plugin) natives() *sobek.Object {
 	// The catalog.
 	set("search", func(q string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.SearchBuiltin(ctx, q) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Album(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Album(ctx, id) })
 	})
 	set("artist", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Artist(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Artist(ctx, id) })
 	})
 	set("playlist", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Playlist(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Playlist(ctx, id) })
 	})
 	set("radio", func(v sobek.Value) sobek.Value {
 		pl.requirePermission("network")
 		t := track(v)
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.Radio(ctx, t) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Radio(ctx, t) })
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		pl.requirePermission("network")
@@ -132,12 +131,12 @@ func (pl *plugin) natives() *sobek.Object {
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
 			return pl.async(func(ctx context.Context) (any, error) {
-				return svc.Catalog.LyricsMoved(app.WithNativeOnlyLyrics(ctx), t)
+				return env.Lyrics(ctx, t, true)
 			})
 		}
 		// A plugin that only shows lyrics reads them as the app does,
 		// including the memo the windows share.
-		return pl.async(func(ctx context.Context) (any, error) { return svc.Catalog.LyricsMoved(ctx, t) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Lyrics(ctx, t, false) })
 	})
 
 	// The lyrics providers the plugin contributes to the lyrics source
@@ -155,22 +154,22 @@ func (pl *plugin) natives() *sobek.Object {
 	// dislike back. Either call changes the queue when skipping disliked
 	// songs is on, so both need the playback permission before anything
 	// happens.
-	set("isLiked", func(id string) bool { return h.a.IsLiked(id) })
+	set("isLiked", func(id string) bool { return env.IsLiked(id) })
 	set("setLiked", func(v sobek.Value, liked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
-		if liked && h.a.IsDisliked(t.ID) {
+		if liked && env.IsDisliked(t.ID) {
 			h.p.Disliked(t.ID, false)
 		}
-		return pl.async(func(ctx context.Context) (any, error) { return none{}, svc.Collection.SetLiked(ctx, t, liked) })
+		return pl.async(func(ctx context.Context) (any, error) { return none{}, env.SetLiked(ctx, t, liked) })
 	})
-	set("isDisliked", func(id string) bool { return h.a.IsDisliked(id) })
+	set("isDisliked", func(id string) bool { return env.IsDisliked(id) })
 	set("setDisliked", func(v sobek.Value, disliked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
 		h.p.Disliked(t.ID, disliked)
 		return pl.async(func(ctx context.Context) (any, error) {
-			err := svc.Collection.SetDisliked(ctx, t, disliked)
+			err := env.SetDisliked(ctx, t, disliked)
 			if err != nil {
 				// The library keeps what it had: the player too.
 				h.p.Disliked(t.ID, !disliked)
@@ -178,10 +177,10 @@ func (pl *plugin) natives() *sobek.Object {
 			return none{}, err
 		})
 	})
-	set("mixes", func() sobek.Value { return pl.fromGo(svc.Collection.Playlists()) })
+	set("mixes", func() sobek.Value { return pl.fromGo(env.Mixes()) })
 	set("createMix", func(title string, v sobek.Value) sobek.Value {
 		ts := tracks(v)
-		return pl.async(func(context.Context) (any, error) { return svc.Collection.CreatePlaylist(title, "", ts) })
+		return pl.async(func(context.Context) (any, error) { return env.CreateMix(title, ts) })
 	})
 
 	// The interface.
@@ -242,7 +241,7 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("sourcesSearch", func(id, query string) sobek.Value {
 		return pl.async(func(ctx context.Context) (any, error) {
-			return h.a.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
+			return env.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
 		})
 	})
 
@@ -250,7 +249,7 @@ func (pl *plugin) natives() *sobek.Object {
 	set("settings", func() sobek.Value {
 		// The volume the player's state gives, not the number
 		// settings.json keeps.
-		st := svc.Preferences.Get()
+		st := env.Preferences()
 		st.Volume = volume.Of(st.Volume)
 		v, err := pl.freeze(sobek.Undefined(), pl.fromGo(st))
 		if err != nil {
@@ -261,7 +260,7 @@ func (pl *plugin) natives() *sobek.Object {
 	set("storageGet", func(key string) sobek.Value {
 		pl.requirePermission("storage")
 		return pl.async(func(context.Context) (any, error) {
-			values, err := svc.Addons.Storage(pl.id)
+			values, err := env.Storage(pl.id)
 			if v, ok := values[key]; ok && err == nil {
 				return v, nil
 			}
@@ -270,18 +269,18 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("storageSet", func(key, value string) sobek.Value {
 		pl.requirePermission("storage")
-		return pl.async(func(context.Context) (any, error) { return none{}, svc.Addons.StorageSet(pl.id, key, value) })
+		return pl.async(func(context.Context) (any, error) { return none{}, env.StorageSet(pl.id, key, value) })
 	})
 	set("storageDelete", func(key string) sobek.Value {
 		pl.requirePermission("storage")
-		return pl.async(func(context.Context) (any, error) { return none{}, svc.Addons.StorageDelete(pl.id, key) })
+		return pl.async(func(context.Context) (any, error) { return none{}, env.StorageDelete(pl.id, key) })
 	})
 	set("notify", func(title, body string) sobek.Value {
 		pl.requirePermission("notifications")
-		return pl.async(func(context.Context) (any, error) { return none{}, svc.System.Notify(title, body) })
+		return pl.async(func(context.Context) (any, error) { return none{}, env.Notify(title, body) })
 	})
 	set("openExternal", func(url string) sobek.Value {
-		return pl.async(func(context.Context) (any, error) { return none{}, svc.System.OpenExternal(url) })
+		return pl.async(func(context.Context) (any, error) { return none{}, env.OpenExternal(url) })
 	})
 	return n
 }
@@ -302,7 +301,7 @@ func (pl *plugin) analyserObject() sobek.Value {
 		return pl.analyser
 	}
 	vm := pl.vm
-	svc := pl.h.a.Services()
+	env := pl.h.env
 	o := vm.NewObject()
 	o.Set("fftSize", 256)
 	o.Set("frequencyBinCount", 128)
@@ -311,7 +310,7 @@ func (pl *plugin) analyserObject() sobek.Value {
 	o.Set("smoothingTimeConstant", 0.8)
 	o.Set("getByteFrequencyData", func(v sobek.Value) {
 		if b, ok := v.Export().([]byte); ok {
-			for i, x := range svc.Player.NativeAnalyser(false, false).Bytes {
+			for i, x := range env.NativeAnalyser(false, false).Bytes {
 				if i >= len(b) {
 					break
 				}
@@ -321,7 +320,7 @@ func (pl *plugin) analyserObject() sobek.Value {
 	})
 	o.Set("getFloatFrequencyData", func(v sobek.Value) {
 		if f, ok := v.Export().([]float32); ok {
-			for i, x := range svc.Player.NativeAnalyser(true, false).Decibels {
+			for i, x := range env.NativeAnalyser(true, false).Decibels {
 				if i >= len(f) {
 					break
 				}
@@ -331,7 +330,7 @@ func (pl *plugin) analyserObject() sobek.Value {
 	})
 	o.Set("getByteTimeDomainData", func(v sobek.Value) {
 		if b, ok := v.Export().([]byte); ok {
-			for i, x := range svc.Player.NativeAnalyser(false, true).Waveform {
+			for i, x := range env.NativeAnalyser(false, true).Waveform {
 				if i >= len(b) {
 					break
 				}
@@ -341,7 +340,7 @@ func (pl *plugin) analyserObject() sobek.Value {
 	})
 	o.Set("getFloatTimeDomainData", func(v sobek.Value) {
 		if f, ok := v.Export().([]float32); ok {
-			for i, x := range svc.Player.NativeAnalyser(false, true).Waveform {
+			for i, x := range env.NativeAnalyser(false, true).Waveform {
 				if i >= len(f) {
 					break
 				}

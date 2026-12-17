@@ -68,6 +68,10 @@ func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
 		b.refuse(errJellyfinOff)
 		return
 	}
+	if b.pluginSourceOff(ts[i]) {
+		b.refuse(errPluginSourceOff)
+		return
+	}
 	mid, ok := qqPlayMID(ts[i])
 	if !ok {
 		play()
@@ -119,6 +123,10 @@ func (b *StandaloneBackend) PlayEntry(uid string) {
 	}
 	if i >= 0 && b.jellyfinOff(st.Queue[i].Track) {
 		b.refuse(errJellyfinOff)
+		return
+	}
+	if i >= 0 && b.pluginSourceOff(st.Queue[i].Track) {
+		b.refuse(errPluginSourceOff)
 		return
 	}
 	mid, ok := qqPlayMID(st.Queue[i].Track)

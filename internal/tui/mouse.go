@@ -23,6 +23,8 @@ const (
 	clickHelp
 	clickBack
 	clickSearch
+	clickSourceFilter
+	clickSource
 	clickRetry
 	clickRow
 	clickToggle
@@ -99,6 +101,14 @@ func (a *App) handleMouse(ctx context.Context, ev *tcell.EventMouse) {
 	case clickSearch:
 		if !a.searchTyping {
 			a.handleKey(ctx, tcell.NewEventKey(tcell.KeyRune, '/', 0))
+		}
+	case clickSourceFilter:
+		if !a.searchTyping && a.canSearch() {
+			a.cycleSearchSource(ctx, 1)
+		}
+	case clickSource:
+		if !a.searchTyping && hit.index >= 0 && hit.index < len(a.searchSources) {
+			a.selectSearchSource(ctx, a.searchSources[hit.index].source)
 		}
 	case clickHelp:
 		a.showHelp = !a.showHelp

@@ -2,11 +2,15 @@ package tui
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
 )
+
+var errSourceDisabled = errors.New("source disabled")
 
 type sourceStatus struct {
 	source  media.Source
@@ -43,7 +47,55 @@ func (a *App) startSearch(ctx context.Context, query string) {
 	a.searchDrill = nil
 	if query != "" {
 		a.searchContext, a.searchCancel = context.WithCancel(ctx)
-		a.runSearch("")
+		a.runSearch(a.searchSource, true)
+	}
+}
+
+func (a *App) ensureAvailSources() {
+	if a.availSourcesLoaded || a.availSourcesLoading {
+		return
+	}
+	a.availSourcesLoading = true
+	go func() {
+		sources := a.backend.SearchFuncs("").Sources()
+		a.postAsync(func(a *App) {
+			a.availSources = sources
+			a.availSourcesLoaded = true
+			a.availSourcesLoading = false
+		})
+	}()
+}
+
+func (a *App) cycleSearchSource(ctx context.Context, step int) {
+	sources := a.backend.SearchFuncs("").Sources()
+	a.availSources = sources
+	a.availSourcesLoaded = true
+	a.availSourcesLoading = false
+	options := make([]media.Source, 0, len(sources)+1)
+	options = append(options, "")
+	options = append(options, sources...)
+	idx := slices.Index(options, a.searchSource)
+	if idx < 0 {
+		idx = 0
+	}
+	next := (idx + step + len(options)) % len(options)
+	a.searchSource = options[next]
+	if a.searchQuery != "" {
+		a.startSearch(ctx, a.searchQuery)
+	}
+}
+
+func (a *App) selectSearchSource(ctx context.Context, source media.Source) {
+	if source == "" {
+		return
+	}
+	if a.searchSource == source {
+		a.searchSource = ""
+	} else {
+		a.searchSource = source
+	}
+	if a.searchQuery != "" {
+		a.startSearch(ctx, a.searchQuery)
 	}
 }
 
@@ -66,13 +118,13 @@ func (a *App) retrySearch(ctx context.Context, source media.Source) {
 			if a.searchContext == nil {
 				a.searchContext, a.searchCancel = context.WithCancel(ctx)
 			}
-			a.runSearch(source)
+			a.runSearch(source, false)
 			return
 		}
 	}
 }
 
-func (a *App) runSearch(only media.Source) {
+func (a *App) runSearch(only media.Source, fresh bool) {
 	request, id, query := a.searchContext, a.searchID, a.searchQuery
 	a.searchPending++
 	// Backpressure matters here: losing a completion would leave a source loading forever.
@@ -91,9 +143,19 @@ func (a *App) runSearch(only media.Source) {
 		if request.Err() != nil {
 			return
 		}
-		if only == "" {
+		if fresh {
+			sources := fn.Sources()
 			post(func(a *App) {
-				for _, source := range fn.Sources() {
+				if only == "" {
+					a.availSources = sources
+					a.availSourcesLoaded = true
+					a.availSourcesLoading = false
+				}
+				if len(sources) == 0 && only != "" {
+					a.searchSources = []sourceStatus{{source: only, err: errSourceDisabled}}
+					return
+				}
+				for _, source := range sources {
 					a.searchSources = append(a.searchSources, sourceStatus{source: source, loading: true})
 				}
 			})

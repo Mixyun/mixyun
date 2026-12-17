@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 )
@@ -40,8 +39,8 @@ type Theme struct {
 // interface. Its methods may be called from any goroutine, and on a nil
 // Host, which runs nothing.
 type Host struct {
-	a *app.App
-	p *player.Player
+	env Environment
+	p   *player.Player
 
 	mu       sync.Mutex
 	running  map[string]*plugin
@@ -61,9 +60,9 @@ type Host struct {
 // failure is why a version of a plugin couldn't start.
 type failure struct{ message, version string }
 
-// New returns a host of the plugins of a, which play through p.
-func New(a *app.App, p *player.Player) *Host {
-	return &Host{a: a, p: p, running: map[string]*plugin{}, failures: map[string]failure{}}
+// NewHost returns a host of plugins backed by env, which play through p.
+func NewHost(env Environment, p *player.Player) *Host {
+	return &Host{env: env, p: p, running: map[string]*plugin{}, failures: map[string]failure{}}
 }
 
 // SetUI has the plugins show through ui, nil for nowhere.
@@ -127,12 +126,24 @@ func (h *Host) changed() {
 // that don't run, stops those no longer enabled or installed, and starts
 // again those of another version. Once the host closed, it starts none.
 func (h *Host) Sync(enabled []string, installed []addons.Plugin) {
+	h.sync(enabled, installed, false)
+}
+
+// SyncAndWait runs Sync and waits for any newly started plugins to finish
+// their initial activate() call, so sources they register are immediately
+// visible to callers.
+func (h *Host) SyncAndWait(enabled []string, installed []addons.Plugin) {
+	h.sync(enabled, installed, true)
+}
+
+func (h *Host) sync(enabled []string, installed []addons.Plugin, wait bool) {
 	if h == nil {
 		return
 	}
+	var started []*plugin
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.closed {
+		h.mu.Unlock()
 		return
 	}
 	byID := map[string]addons.Plugin{}
@@ -156,7 +167,15 @@ func (h *Host) Sync(enabled []string, installed []addons.Plugin) {
 		if _, failed := h.failures[id]; !ok || failed || h.running[id] != nil {
 			continue
 		}
-		h.startLocked(p)
+		if pl := h.startLocked(p); pl != nil {
+			started = append(started, pl)
+		}
+	}
+	h.mu.Unlock()
+	if wait {
+		for _, pl := range started {
+			<-pl.ready
+		}
 	}
 }
 
@@ -219,14 +238,16 @@ func (h *Host) Running(id string) bool {
 	return h.running[id] != nil
 }
 
-func (h *Host) startLocked(p addons.Plugin) {
+func (h *Host) startLocked(p addons.Plugin) *plugin {
 	pl := newPlugin(h, p)
 	h.running[p.ID] = pl
 	pl.loop.post(func() {
+		defer pl.markReady()
 		if err := pl.activate(p); err != nil {
 			h.fail(pl, err)
 		}
 	})
+	return pl
 }
 
 // fail stops a plugin that failed, and tells why.
@@ -251,6 +272,7 @@ func (h *Host) stopLocked(pl *plugin) {
 	// Unregister sources at once, without waiting for a cleanup that may
 	// hang, so a disabled plugin can no longer bridge searches or audio.
 	pl.closeSources()
+	pl.markReady()
 	pl.cancel()
 	pl.loop.post(pl.shutdown)
 	pl.loop.stop()

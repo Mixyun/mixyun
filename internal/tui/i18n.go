@@ -82,7 +82,9 @@ func (m *Messages) T(key string) string {
 var tuiStringsEN = map[string]string{
 	"search.failed":       "Search failed · R Retry",
 	"search.retry":        "R Retry",
+	"search.allSources":   "All",
 	"key.retry":           "Retry failed source",
+	"key.filterSource":    "Filter search source",
 	"app.title":           "Mixyun",
 	"app.remote":          "Remote",
 	"tab.lyrics":          "Lyrics",
@@ -188,7 +190,9 @@ var tuiStringsEN = map[string]string{
 var tuiStringsZH = map[string]string{
 	"search.failed":       "搜索失败 · R 重试",
 	"search.retry":        "R 重试",
+	"search.allSources":   "全部",
 	"key.retry":           "重试失败的音源",
+	"key.filterSource":    "筛选搜索音源",
 	"app.title":           "Mixyun",
 	"app.remote":          "远程控制",
 	"tab.lyrics":          "歌词",

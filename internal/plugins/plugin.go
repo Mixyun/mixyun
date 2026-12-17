@@ -45,6 +45,8 @@ type plugin struct {
 	runtime atomic.Pointer[sobek.Runtime]
 	ctx     context.Context
 	cancel  context.CancelFunc
+	ready     chan struct{}
+	readyOnce sync.Once
 	// work counts the calls of the API at work beside the loop, which only
 	// the loop starts.
 	work sync.WaitGroup
@@ -87,7 +89,11 @@ func newPlugin(h *Host, p addons.Plugin) *plugin {
 		perms[perm] = true
 	}
 	return &plugin{h: h, id: p.ID, name: p.Name, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
-		timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+		ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+}
+
+func (pl *plugin) markReady() {
+	pl.readyOnce.Do(func() { close(pl.ready) })
 }
 
 // activate loads the plugin's module and calls its default export with
@@ -99,7 +105,7 @@ func (pl *plugin) activate(p addons.Plugin) error {
 	if err := p.APICompatible(addons.PluginAPI); err != nil {
 		return err
 	}
-	files, err := pl.h.a.AddonFiles(addons.KindPlugin, p.ID)
+	files, err := pl.h.env.AddonFiles(addons.KindPlugin, p.ID)
 	if err != nil {
 		return err
 	}

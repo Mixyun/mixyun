@@ -261,7 +261,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 			return pl.lyricsFromJSON(out)
 		}
 	}
-	remove, err := pl.h.a.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve, opts)
+	remove, err := pl.h.env.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve, opts)
 	if err != nil {
 		return nil, err
 	}
