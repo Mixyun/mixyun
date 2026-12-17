@@ -89,7 +89,7 @@ values, call `api.storage.set` for each without awaiting it.
 A plugin runs in a JavaScript engine of MixMusic's own, not in a browser:
 the language is all there, with `async` functions, classes and the rest, as
 are `console`, `setTimeout`, `setInterval`, `queueMicrotask`,
-`performance.now()` and `fetch`, but not the DOM, `localStorage` or
+`performance.now()`, `atob`, `btoa` and `fetch`, but not the DOM, `localStorage` or
 `window`. The module may import the plugin's own files, as
 `import { helper } from "./helper.js"`, and nothing else. `console.log`
 writes to MixMusic's log, `mixmusic.log` in its logs folder.
@@ -158,6 +158,7 @@ const off = api.sources.register({
     return {
       url: "https://audio.example.com/song.mp3",
       mimeType: "audio/mpeg",
+      headers: { Referer: "https://www.example.com/" },
       trackId: track.id,
       title: track.title,
       durationMs: track.durationMs,

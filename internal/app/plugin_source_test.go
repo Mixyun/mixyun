@@ -160,3 +160,44 @@ func TestOpenPluginAudioRejectsBadToken(t *testing.T) {
 		t.Fatal("bad token accepted")
 	}
 }
+
+func TestOpenPluginAudioForwardsValidatedHeaders(t *testing.T) {
+	audioData := append([]byte("ID3"), bytes.Repeat([]byte{0x55}, 4096)...)
+	var gotReferer, gotUA string
+	base := &pluginRangeTransport{data: audioData, contentType: "audio/mpeg"}
+	old := pluginAudioClient
+	pluginAudioClient = func(hosts []string) *http.Client {
+		return &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			gotReferer = req.Header.Get("Referer")
+			gotUA = req.Header.Get("User-Agent")
+			return base.RoundTrip(req)
+		})}
+	}
+	t.Cleanup(func() { pluginAudioClient = old })
+	a := &App{}
+	remove := registerAppSource(t, a, func(context.Context, media.Track) (pluginsources.Audio, error) {
+		return pluginsources.Audio{
+			URL:      "https://audio.kugou.com/a.mp3",
+			MimeType: "audio/mpeg",
+			Headers:  map[string]string{"Referer": "https://www.kugou.com/", "User-Agent": "MixyunTest/1.0"},
+		}, nil
+	})
+	defer remove()
+	track := media.Track{ID: "pl:kugou/kugou:ABC", Source: media.PluginSource("kugou", "kugou"), Title: "Song"}
+	src, err := (&Player{a: a}).PrepareStream(t.Context(), track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := a.openNative(t.Context(), src.URL, func() bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	if gotReferer != "https://www.kugou.com/" || gotUA != "MixyunTest/1.0" {
+		t.Fatalf("headers = Referer:%q UA:%q", gotReferer, gotUA)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

@@ -346,12 +346,16 @@ export interface MixMusicAPI {
       resolve(track: Track, options?: { quality: "best" | "saver" }): {
         url: string;
         mimeType: string;
+        /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
+        headers?: Record<string, string>;
         trackId?: string;
         title?: string;
         durationMs?: number;
       } | Promise<{
         url: string;
         mimeType: string;
+        /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
+        headers?: Record<string, string>;
         trackId?: string;
         title?: string;
         durationMs?: number;
