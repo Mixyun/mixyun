@@ -361,6 +361,16 @@ export interface MixMusicAPI {
         durationMs?: number;
       }>;
       lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
+      /** Optional: open an album of this source. Tracks use source-local ids. */
+      album?(id: string): Album | Promise<Album>;
+      /** Optional: open an artist of this source. Tracks use source-local ids. */
+      artist?(id: string): Artist | Promise<Artist>;
+      /** Optional: open a playlist of this source. Tracks use source-local ids. */
+      playlist?(id: string): Playlist | Promise<Playlist>;
+      /** Optional: tracks like the one given, from this source. */
+      radio?(track: Track): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+      /** Optional: what this source suggests for the typed query. */
+      suggestions?(query: string): Track[] | { searches?: string[]; tracks?: Track[] } | Promise<Track[] | { searches?: string[]; tracks?: Track[] }>;
     }): () => void;
     /** Searches one of this plugin's registered sources through the bridge. */
     search(id: string, query: string): Promise<Track[]>;
@@ -449,6 +459,33 @@ export interface MixMusicAPI {
   notify(title: string, body: string): Promise<void>;
   /** Opens a web page in the default browser. */
   openExternal(url: string): Promise<void>;
+  /** Generic cryptographic primitives for request signing: no service's protocol lives here. Strings are UTF-8; binary inputs are ArrayBuffer or Uint8Array. */
+  crypto: {
+    /** MD5 of data as lowercase hex. */
+    md5(data: string | ArrayBuffer | Uint8Array): string;
+    /** SHA-256 of data as lowercase hex. */
+    sha256(data: string | ArrayBuffer | Uint8Array): string;
+    /** n cryptographically random bytes. */
+    randomBytes(n: number): Uint8Array;
+    /** AES encryption with PKCS#7 padding unless disabled; mode "cbc" (default) or "ecb". */
+    aesEncrypt(
+      data: string | ArrayBuffer | Uint8Array,
+      key: string | ArrayBuffer | Uint8Array,
+      iv?: string | ArrayBuffer | Uint8Array | null,
+      options?: { mode?: "cbc" | "ecb"; padding?: boolean },
+    ): Uint8Array;
+    /** AES decryption, the inverse of aesEncrypt. */
+    aesDecrypt(
+      data: string | ArrayBuffer | Uint8Array,
+      key: string | ArrayBuffer | Uint8Array,
+      iv?: string | ArrayBuffer | Uint8Array | null,
+      options?: { mode?: "cbc" | "ecb"; padding?: boolean },
+    ): Uint8Array;
+    /** base^exponent mod modulus, all hexadecimal strings; result as lowercase hex. */
+    modPow(base: string, exponent: string, modulus: string): string;
+    /** Raw RSA (no padding) of big-endian data; modulus and exponent are hexadecimal strings. */
+    rsaEncryptNoPadding(data: string | ArrayBuffer | Uint8Array, modulus: string, exponent: string): Uint8Array;
+  };
 }
 
 /** The track query a lyrics provider is asked with. */

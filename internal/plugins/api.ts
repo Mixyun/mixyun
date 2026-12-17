@@ -47,7 +47,7 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
-  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null): () => void;
+  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null, album: ((id: string) => unknown) | null, artist: ((id: string) => unknown) | null, playlist: ((id: string) => unknown) | null, radio: ((track: Track) => unknown) | null, suggestions: ((query: string) => unknown) | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
@@ -56,6 +56,13 @@ interface Natives {
   storageDelete(key: string): Promise<void>;
   notify(title: string, body: string): Promise<void>;
   openExternal(url: string): Promise<void>;
+  cryptoMd5(data: unknown): string;
+  cryptoSha256(data: unknown): string;
+  cryptoRandomBytes(n: number): ArrayBuffer;
+  cryptoAesEncrypt(data: unknown, key: unknown, iv: unknown, mode: string, padding: boolean): ArrayBuffer;
+  cryptoAesDecrypt(data: unknown, key: unknown, iv: unknown, mode: string, padding: boolean): ArrayBuffer;
+  cryptoModPow(base: string, exponent: string, modulus: string): string;
+  cryptoRsaEncryptNoPadding(data: unknown, modulus: string, exponent: string): ArrayBuffer;
 }
 
 (function (native: Natives): API {
@@ -112,8 +119,9 @@ interface Natives {
       analyser: () => native.analyser(),
     }),
     sources: Object.freeze({
-      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }: Parameters<API["sources"]["register"]>[0]) =>
-        native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions }: Parameters<API["sources"]["register"]>[0]) =>
+        native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null,
+          album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null),
       search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({
@@ -163,5 +171,17 @@ interface Natives {
     }),
     notify: (title: string, body: string) => native.notify(String(title), String(body)),
     openExternal: (url: string) => native.openExternal(String(url)),
+    crypto: Object.freeze({
+      md5: (data: unknown) => native.cryptoMd5(data),
+      sha256: (data: unknown) => native.cryptoSha256(data),
+      randomBytes: (n: number) => new Uint8Array(native.cryptoRandomBytes(Number(n))),
+      aesEncrypt: (data: unknown, key: unknown, iv: unknown = undefined, options: { mode?: string; padding?: boolean } = {}) =>
+        new Uint8Array(native.cryptoAesEncrypt(data, key, iv, String(options.mode ?? "cbc"), options.padding !== false)),
+      aesDecrypt: (data: unknown, key: unknown, iv: unknown = undefined, options: { mode?: string; padding?: boolean } = {}) =>
+        new Uint8Array(native.cryptoAesDecrypt(data, key, iv, String(options.mode ?? "cbc"), options.padding !== false)),
+      modPow: (base: string, exponent: string, modulus: string) => native.cryptoModPow(String(base), String(exponent), String(modulus)),
+      rsaEncryptNoPadding: (data: unknown, modulus: string, exponent: string) =>
+        new Uint8Array(native.cryptoRsaEncryptNoPadding(data, String(modulus), String(exponent))),
+    }),
   });
 });

@@ -58,6 +58,12 @@ type PluginSourceCapabilities struct {
 	SelectQuality bool
 	// Lyrics is set when the source supplies its own lyrics for its tracks.
 	Lyrics bool
+	// Playlists is set when the source opens playlists.
+	Playlists bool
+	// Radio is set when the source makes a radio of a track.
+	Radio bool
+	// Suggestions is set when the source suggests searches and tracks.
+	Suggestions bool
 }
 
 // RegisterPluginSource makes a plugin source known to catalog lookups and
@@ -90,6 +96,9 @@ func RegisterPluginSource(plugin, id, name string, caps ...PluginSourceCapabilit
 		Search:        true,
 		SelectQuality: cap.SelectQuality,
 		NativeLyrics:  cap.Lyrics,
+		Playlists:     cap.Playlists,
+		Radio:         cap.Radio,
+		Suggestions:   cap.Suggestions,
 	}
 	pluginSources.Unlock()
 	var once sync.Once

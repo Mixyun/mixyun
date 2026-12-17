@@ -154,41 +154,74 @@ func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.Search
 }
 
 // Suggestions returns what to suggest for what the user typed: the
-// searches, songs, albums, artists and playlists of NetEase Cloud Music and
-// YouTube Music in turn, NetEase's first, or the recent searches while
-// nothing is typed.
+// searches, songs, albums, artists and playlists of NetEase Cloud Music,
+// YouTube Music and the plugin sources that offer them in turn, NetEase's
+// first, or the recent searches while nothing is typed.
 func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggestions, error) {
 	if strings.TrimSpace(input) == "" {
 		return media.Suggestions{Searches: c.a.library.Searches()}, nil
 	}
-	return sourceSuggestions(ctx, input, c.a.settings.Get(), c.a.netease.Suggestions, c.a.youtube.Suggestions)
+	config := c.a.settings.Get()
+	var sources []suggestFunc
+	if media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase) {
+		sources = append(sources, c.a.netease.Suggestions)
+	}
+	if media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube) {
+		sources = append(sources, c.a.youtube.Suggestions)
+	}
+	for _, entry := range c.a.PluginSources().List() {
+		if !entry.Suggestions {
+			continue
+		}
+		source := entry.Source
+		sources = append(sources, func(ctx context.Context, q string) (media.Suggestions, error) {
+			return c.a.PluginSources().Suggestions(ctx, source, q)
+		})
+	}
+	return runSuggestions(ctx, input, sources...)
 }
 
 type suggestFunc func(context.Context, string) (media.Suggestions, error)
 
 func sourceSuggestions(ctx context.Context, input string, config settings.Settings, netease, youtubeMusic suggestFunc) (media.Suggestions, error) {
-	useNetEase := media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase)
-	useYouTube := media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube)
-	switch {
-	case !useNetEase && !useYouTube:
+	var sources []suggestFunc
+	if media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase) {
+		sources = append(sources, netease)
+	}
+	if media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube) {
+		sources = append(sources, youtubeMusic)
+	}
+	return runSuggestions(ctx, input, sources...)
+}
+
+// runSuggestions asks every source at once and merges those that answered. It
+// fails only when every source that was asked failed.
+func runSuggestions(ctx context.Context, input string, sources ...suggestFunc) (media.Suggestions, error) {
+	if len(sources) == 0 {
 		return media.Suggestions{}, nil
-	case !useNetEase:
-		return youtubeMusic(ctx, input)
-	case !useYouTube:
-		return netease(ctx, input)
 	}
-	var (
-		wg           sync.WaitGroup
-		ne, yt       media.Suggestions
-		neErr, ytErr error
-	)
-	wg.Go(func() { ne, neErr = netease(ctx, input) })
-	wg.Go(func() { yt, ytErr = youtubeMusic(ctx, input) })
+	results := make([]media.Suggestions, len(sources))
+	errs := make([]error, len(sources))
+	var wg sync.WaitGroup
+	for i, ask := range sources {
+		wg.Go(func() { results[i], errs[i] = ask(ctx, input) })
+	}
 	wg.Wait()
-	if neErr != nil && ytErr != nil {
-		return media.Suggestions{}, neErr
+	lists := make([]media.Suggestions, 0, len(sources))
+	var firstErr error
+	for i := range sources {
+		if errs[i] != nil {
+			if firstErr == nil {
+				firstErr = errs[i]
+			}
+			continue
+		}
+		lists = append(lists, results[i])
 	}
-	return mergeSuggestions(ne, yt), nil
+	if len(lists) == 0 {
+		return media.Suggestions{}, firstErr
+	}
+	return mergeSuggestions(lists...), nil
 }
 
 // mergeSuggestions takes the suggestions of each in turn, the first's
@@ -259,6 +292,9 @@ func (c *Catalog) Album(ctx context.Context, id string) (media.Album, error) {
 	if err != nil {
 		return media.Album{}, err
 	}
+	if _, _, ok := media.ParsePluginSource(source); ok {
+		return c.a.PluginSources().Album(ctx, source, native)
+	}
 	switch source {
 	case media.SourceYouTube:
 		return c.a.youtube.Album(ctx, native)
@@ -286,6 +322,9 @@ func (c *Catalog) Artist(ctx context.Context, id string) (media.Artist, error) {
 	source, native, err := media.ParseID(id)
 	if err != nil {
 		return media.Artist{}, err
+	}
+	if _, _, ok := media.ParsePluginSource(source); ok {
+		return c.a.PluginSources().Artist(ctx, source, native)
 	}
 	switch source {
 	case media.SourceYouTube:
@@ -325,6 +364,9 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 	}
 	if !source.Info().Playlists {
 		return media.Playlist{}, fmt.Errorf("no playlist %s", id)
+	}
+	if _, _, ok := media.ParsePluginSource(source); ok {
+		return a.PluginSources().Playlist(ctx, source, native)
 	}
 	switch source {
 	case media.SourceYouTube:
@@ -416,6 +458,11 @@ func withoutDisliked(tracks, disliked []media.Track) []media.Track {
 // radioOf returns YouTube Music's radio of track, or of its recording
 // there.
 func (c *Catalog) radioOf(ctx context.Context, track media.Track) ([]media.Track, error) {
+	if src, _, err := media.ParseID(track.ID); err == nil && src.Info().Radio {
+		if _, _, ok := media.ParsePluginSource(src); ok {
+			return c.radio(ctx, track, []string{track.ID})
+		}
+	}
 	seed, err := c.a.matcher.Match(ctx, track)
 	if err != nil {
 		return nil, err
@@ -452,16 +499,19 @@ func (c *Catalog) radio(ctx context.Context, seed media.Track, skip []string) ([
 	if !source.Info().Radio {
 		return nil, nil
 	}
-	var radio func(context.Context, string) ([]media.Track, error)
+	var tracks []media.Track
 	switch source {
 	case media.SourceNetEase:
-		radio = c.a.netease.Similar
+		tracks, err = c.a.netease.Similar(ctx, videoID)
 	case media.SourceYouTube:
-		radio = c.a.youtube.Radio
+		tracks, err = c.a.youtube.Radio(ctx, videoID)
 	default:
-		return nil, nil
+		if _, _, ok := media.ParsePluginSource(source); ok {
+			tracks, err = c.a.PluginSources().Radio(ctx, source, seed)
+		} else {
+			return nil, nil
+		}
 	}
-	tracks, err := radio(ctx, videoID)
 	if err != nil {
 		return nil, err
 	}
