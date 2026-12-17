@@ -30,7 +30,7 @@ func TestNASSourceOldConfigCompatibility(t *testing.T) {
 	}
 
 	var oldAll Settings
-	if err := json.Unmarshal([]byte(`{"sourcesOff":["netease","spotify","youtubeMusic","youtube","files","podcasts","bilibili","qqmusic"]}`), &oldAll); err != nil {
+	if err := json.Unmarshal([]byte(`{"sourcesOff":["netease","spotify","youtubeMusic","youtube","files","podcasts","qqmusic"]}`), &oldAll); err != nil {
 		t.Fatal(err)
 	}
 	got = oldAll.Clean()

@@ -200,7 +200,6 @@ type App struct {
 	// reads too.
 	qqLyricsMemo *memo[qqmusic.SongLyrics]
 
-	bili biliAccount
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -453,7 +452,6 @@ func New(opts Options) (*App, error) {
 	if opts.QQMusicQRBaseURL != "" {
 		a.qq.QRBaseURL = opts.QQMusicQRBaseURL
 	}
-	a.bili.init(opts.DataDir, opts.SecretKeeper)
 	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.qqSessionStore = jsonSecret[qqmusic.Session]{a.secretStore(opts.DataDir, qqMusicSecret, "qqmusic-session.json", "qqmusic-session.dpapi")}
 	a.navidrome = subsonic.New()

@@ -22,7 +22,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/proc"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/tools"
@@ -133,15 +132,9 @@ func NavidromeSong(key string) (string, bool) {
 var ErrBadVideoID = errors.New("stream: not a YouTube video id")
 
 // ValidVideoID reports whether id is a YouTube video ID, or the key of a
-// NetEase, Navidrome, Bilibili or QQ Music recording.
+// NetEase, Navidrome or QQ Music recording.
 func ValidVideoID(id string) bool {
-	return videoIDRe.MatchString(id) || IsBilibiliKey(id) || IsQQMusicKey(id)
-}
-
-func BilibiliKey(id string) string { return "bv." + id }
-func IsBilibiliKey(key string) bool {
-	id, ok := strings.CutPrefix(key, "bv.")
-	return ok && bilibili.ValidID(id)
+	return videoIDRe.MatchString(id) || IsQQMusicKey(id)
 }
 
 // QQMusicKey returns the key the proxy and the cache know a QQ Music song's
@@ -489,17 +482,6 @@ func (r *Resolver) Forget(videoID string) {
 // log tells when it took a while, and why and how yt-dlp found it, never
 // the stream's URL, which carries the user's IP address.
 func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality) (Stream, error) {
-	if id, ok := strings.CutPrefix(videoID, "bv."); ok {
-		a, err := bilibili.Resolve(ctx, id, quality == QualitySaver)
-		if err != nil {
-			return Stream{}, err
-		}
-		return Stream{
-			URL: a.URL, Header: http.Header{"Referer": {"https://www.bilibili.com/"}},
-			MimeType: "audio/mp4", Duration: a.Duration, Codec: a.Codec,
-			Bitrate: float64(a.Bandwidth) / 1000, Expires: a.Expires,
-		}, nil
-	}
 	if mid, ok := strings.CutPrefix(videoID, "qq."); ok {
 		if r.QQMusic != nil {
 			s, err := r.QQMusic(ctx, mid, quality)

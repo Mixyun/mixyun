@@ -3,7 +3,6 @@ package control
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -44,8 +43,6 @@ func (c Clients) Lookup(ctx context.Context, source media.Source, id string) (me
 		return media.Track{ID: key, Source: source}, nil
 	}
 	switch source {
-	case media.SourceBilibili:
-		return bilibili.Lookup(ctx, id)
 	case media.SourceNetEase:
 		return c.NetEase().Song(ctx, id)
 	case media.SourceQQMusic:

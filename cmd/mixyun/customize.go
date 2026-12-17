@@ -20,8 +20,6 @@ func init() {
 // sourceLabel names the music source of key, of settings.MusicSources.
 func sourceLabel(key string) string {
 	switch key {
-	case settings.SourceBilibili:
-		return "Bilibili"
 	case settings.SourceQQMusic:
 		return "QQ 音乐"
 	case settings.SourceNetEase:
@@ -53,7 +51,7 @@ func (s *shell) sourceOn(src media.Source) bool {
 func sourceAccount(key string) bool {
 	switch key {
 	case settings.SourceNetEase, settings.SourceSpotify, settings.SourceYouTubeMusic,
-		settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic,
+		settings.SourceYouTube, settings.SourceQQMusic,
 		settings.SourceJellyfin, settings.SourceNAS:
 		return true
 	}

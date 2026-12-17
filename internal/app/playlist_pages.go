@@ -29,8 +29,6 @@ func (c *Catalog) ReadOn(ctx context.Context, p media.Playlist, onPage func(medi
 func (a *App) readOn(ctx context.Context, p media.Playlist, onPage func(media.Playlist)) (media.Playlist, error) {
 	var read media.CountedPageFunc
 	switch p.Source {
-	case media.SourceBilibili:
-		read = a.biliReader(p)
 	case media.SourceYouTube:
 		youtube := a.youtube.PlaylistPage
 		read = func(ctx context.Context, token string) ([]media.Track, string, media.Unplayable, error) {

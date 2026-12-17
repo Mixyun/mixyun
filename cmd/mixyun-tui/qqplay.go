@@ -60,10 +60,6 @@ func (b *StandaloneBackend) playTracks(ts []media.Track, i int) {
 		play()
 		return
 	}
-	if ts[i].RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili) {
-		b.refuse(errBilibiliOff)
-		return
-	}
 	if b.jellyfinOff(ts[i]) {
 		b.refuse(errJellyfinOff)
 		return
@@ -115,10 +111,6 @@ func (b *StandaloneBackend) PlayEntry(uid string) {
 	if i < 0 {
 		b.chosen()
 		b.player.PlayEntry(uid)
-		return
-	}
-	if i >= 0 && st.Queue[i].Track.RecordingSource() == media.SourceBilibili && !b.Settings().MediaOn(media.SourceBilibili) {
-		b.refuse(errBilibiliOff)
 		return
 	}
 	if i >= 0 && b.jellyfinOff(st.Queue[i].Track) {

@@ -233,7 +233,7 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 			if s, ok := known(video); ok {
 				info.Stream = trackStream(s)
 				// A Navidrome song's address carries the credentials.
-				if _, nd := stream.NavidromeSong(video); nd || stream.IsBilibiliKey(video) || stream.IsQQMusicKey(video) {
+				if _, nd := stream.NavidromeSong(video); nd || stream.IsQQMusicKey(video) {
 					info.Stream.URL = ""
 				}
 			}

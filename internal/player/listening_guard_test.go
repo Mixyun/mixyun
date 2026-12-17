@@ -27,7 +27,7 @@ func learningEvents(h *harness) []recommend.Event {
 }
 
 // TestNextWhenRefusedKeepsListeningInterval accumulates listening coverage,
-// refuses Next onto a disabled Bilibili entry without committing a skip,
+// refuses Next onto a disabled plugin source entry without committing a skip,
 // keeps the active interval, then commits one skip with the full coverage
 // after the source is enabled and Next succeeds.
 func TestNextWhenRefusedKeepsListeningInterval(t *testing.T) {
@@ -35,7 +35,7 @@ func TestNextWhenRefusedKeepsListeningInterval(t *testing.T) {
 	now := time.Unix(100, 0)
 	h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
 	h.p.SetLearning(true)
-	queue := []media.Track{neTrack("1"), biliTarget("BV1Yiz3YxEJM.303")}
+	queue := []media.Track{neTrack("1"), pluginTarget("BV1Yiz3YxEJM.303")}
 	h.p.PlayTracks(queue, 0)
 	h.wait("local playback", func(p *Player) bool { return p.s.Playing && !p.s.Loading })
 	tick := learningTicks(h, &now)
@@ -44,10 +44,10 @@ func TestNextWhenRefusedKeepsListeningInterval(t *testing.T) {
 	tick(3)
 	biliOff := true
 	allow := func(it Item) bool {
-		return !(biliOff && it.Track.RecordingSource() == media.SourceBilibili)
+		return !(biliOff && it.Track.RecordingSource() == media.PluginSource("test", "test"))
 	}
 	if h.p.NextWhen(allow) {
-		t.Fatal("Next loaded the disabled Bilibili entry")
+		t.Fatal("Next loaded the disabled plugin source entry")
 	}
 	h.on(func(p *Player) {
 		if len(p.listening.events) != 0 || p.s.LearnedPlays != 0 || p.listening.play == nil {
@@ -61,9 +61,9 @@ func TestNextWhenRefusedKeepsListeningInterval(t *testing.T) {
 	if !h.p.NextWhen(allow) {
 		t.Fatal("Next refused the enabled entry")
 	}
-	h.wait("switched to enabled Bilibili", func(p *Player) bool {
+	h.wait("switched to enabled plugin source", func(p *Player) bool {
 		cur, ok := p.s.Current()
-		return ok && cur.Track.ID == "bv:BV1Yiz3YxEJM.303"
+		return ok && cur.Track.ID == media.PluginSourceID("test", "test", "BV1Yiz3YxEJM.303")
 	})
 	events := learningEvents(h)
 	if len(events) != 1 || events[0].TrackID != "ne:1" || !events[0].SkippedByUser() {
@@ -102,7 +102,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		tick(1)
 		tick(2)
 		tick(3)
-		if !h.p.NextWhen(onlyBilibiliAllowed) {
+		if !h.p.NextWhen(onlyPluginAllowed) {
 			t.Fatal("Next refused the allowed label-checked entry")
 		}
 		h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
@@ -126,7 +126,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		gate := make(chan struct{})
 		a := neTrack("a")
 		b := tracks("b")[0]
-		c := biliTarget("BV1Yiz3YxEJM.303")
+		c := pluginTarget("BV1Yiz3YxEJM.303")
 		h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, []string{"b"})
 		now := time.Unix(100, 0)
 		h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
@@ -140,7 +140,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		tick := learningTicks(h, &now)
 		tick(1)
 		tick(2)
-		if !h.p.NextWhen(onlyBilibiliAllowed) {
+		if !h.p.NextWhen(onlyPluginAllowed) {
 			t.Fatal("Next refused checking B")
 		}
 		h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
@@ -170,7 +170,7 @@ func TestNextWhenQuickMovesCommitOneSkip(t *testing.T) {
 	now := time.Unix(100, 0)
 	h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
 	h.p.SetLearning(true)
-	queue := []media.Track{neTrack("1"), neTrack("2"), biliTarget("BV1Yiz3YxEJM.303")}
+	queue := []media.Track{neTrack("1"), neTrack("2"), pluginTarget("BV1Yiz3YxEJM.303")}
 	h.p.PlayTracks(queue, 0)
 	h.wait("local playback", func(p *Player) bool { return p.s.Playing && !p.s.Loading })
 	tick := learningTicks(h, &now)
@@ -184,8 +184,8 @@ func TestNextWhenQuickMovesCommitOneSkip(t *testing.T) {
 	})
 	<-held
 	results := make(chan bool, 2)
-	go func() { results <- h.p.NextWhen(onlyBilibiliAllowed) }()
-	go func() { results <- h.p.NextWhen(onlyBilibiliAllowed) }()
+	go func() { results <- h.p.NextWhen(onlyPluginAllowed) }()
+	go func() { results <- h.p.NextWhen(onlyPluginAllowed) }()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		h.p.mu.Lock()
 		n := len(h.p.tasks)
@@ -244,11 +244,11 @@ func TestNextWhenSecondPressCarriesPendingSkip(t *testing.T) {
 	tick(1)
 	tick(2)
 	tick(3)
-	if !h.p.NextWhen(onlyBilibiliAllowed) {
+	if !h.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("first Next did not start checking the allowed B")
 	}
 	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
-	if !h.p.NextWhen(onlyBilibiliAllowed) {
+	if !h.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("second Next did not reach the allowed C")
 	}
 	h.wait("c playing", func(p *Player) bool {
@@ -273,14 +273,14 @@ func TestNextWhenSecondPressCarriesPendingSkip(t *testing.T) {
 }
 
 // TestNextWhenSecondPressRefusedKeepsPendingSkip refuses a second Next onto
-// a disabled Bilibili page while the first label check is still pending:
+// a disabled plugin source page while the first label check is still pending:
 // nothing is committed; the late first callback then plays the allowed
 // checked entry and commits the pending skip once.
 func TestNextWhenSecondPressRefusedKeepsPendingSkip(t *testing.T) {
 	gate := make(chan struct{})
 	a := neTrack("a")
 	b := tracks("b")[0]
-	c := biliTarget("BV1Yiz3YxEJM.303")
+	c := pluginTarget("BV1Yiz3YxEJM.303")
 	h, l := newLabeled(t, Saved{Tracks: []media.Track{a, b, c}, Index: 0}, nil)
 	now := time.Unix(100, 0)
 	h.on(func(p *Player) { p.listening.clock = func() time.Time { return now } })
@@ -295,12 +295,12 @@ func TestNextWhenSecondPressRefusedKeepsPendingSkip(t *testing.T) {
 	tick(1)
 	tick(2)
 	tick(3)
-	if !h.p.NextWhen(onlyBilibiliAllowed) {
+	if !h.p.NextWhen(onlyPluginAllowed) {
 		t.Fatal("first Next did not start checking the allowed B")
 	}
 	h.wait("b checked", func(*Player) bool { return slices.Contains(l.checks(), "yt:b") })
-	if h.p.NextWhen(onlyBilibiliAllowed) {
-		t.Fatal("second Next loaded the disabled Bilibili entry")
+	if h.p.NextWhen(onlyPluginAllowed) {
+		t.Fatal("second Next loaded the disabled plugin source entry")
 	}
 	h.on(func(p *Player) {
 		if len(p.listening.events) != 0 || p.s.LearnedPlays != 0 || p.listening.play == nil {

@@ -30,11 +30,6 @@
   "aboutVersion": "Version",
   "accountSettingsAPIKey": "API key",
   "accountSettingsApproveLastfm": "Approve Mixyun on Last.fm, in your browser",
-  "accountSettingsBilibiliConfirm": "Confirm sign-in in the Bilibili app.",
-  "accountSettingsBilibiliEmpty": "No favorite folders yet.",
-  "accountSettingsBilibiliFolders": "Favorite folders",
-  "accountSettingsBilibiliHint": "Scan with the Bilibili app to read your favorite folders.",
-  "accountSettingsBilibiliTitle": "Sign in to Bilibili",
   "accountSettingsCharsPlaceholder": "32 letters and digits",
   "accountSettingsConnectButton": "connect to last.fm",
   "accountSettingsConnectLastfm": "Connect to Last.fm",
@@ -6965,18 +6960,9 @@
     }
   },
   "tracksPlay": "Play {title}",
-  "tracksPlayFromPart": "Play from {part} on",
-  "tracksPartUnavailable": "This part is no longer in the video",
   "@tracksPlay": {
     "placeholders": {
       "title": {
-        "type": "String"
-      }
-    }
-  },
-  "@tracksPlayFromPart": {
-    "placeholders": {
-      "part": {
         "type": "String"
       }
     }

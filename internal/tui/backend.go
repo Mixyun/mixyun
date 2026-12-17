@@ -95,9 +95,6 @@ type Backend interface {
 	ClearUpcoming()
 
 	PlayTracks(tracks []media.Track, index int)
-	// PlayPartsFrom plays the Bilibili video t is a page of from t's part
-	// on, through the video's pages in order; Enter still plays one page.
-	PlayPartsFrom(t media.Track)
 	Enqueue(t media.Track)
 
 	IsLiked(id string) bool

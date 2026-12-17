@@ -462,8 +462,6 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		a.handleLike(ctx)
 	case ActionEnqueue:
 		a.handleEnqueue()
-	case ActionPlayPart:
-		a.handlePlayPart()
 	case ActionSearch:
 		a.view = ViewSearch
 		if a.canSearch() {
@@ -682,13 +680,7 @@ func (a *App) handleEnter(ctx context.Context) {
 		case SearchSongs:
 			tracks := a.searchRes.Tracks
 			if idx >= 0 && idx < len(tracks) {
-				// A Bilibili page plays alone: P plays the video on from
-				// this part, through the rest of its pages.
-				if tracks[idx].RecordingSource() == media.SourceBilibili {
-					a.backend.PlayTracks([]media.Track{tracks[idx]}, 0)
-				} else {
-					a.backend.PlayTracks(tracks, idx)
-				}
+				a.backend.PlayTracks(tracks, idx)
 			}
 		case SearchAlbums:
 			albums := a.searchRes.Albums
@@ -808,22 +800,6 @@ func (a *App) handleEnqueue() {
 	}
 	a.backend.Enqueue(t)
 	a.toast = a.msg.T("toast.enqueued") + ": " + t.Title
-}
-
-// handlePlayPart plays a Bilibili video from the selected part on through
-// the rest of its pages, while Enter still plays that part alone.
-func (a *App) handlePlayPart() {
-	if a.snap.RemoteMode {
-		a.toast = a.msg.T("part.remote")
-		return
-	}
-	t, ok := a.selectedTrack()
-	if !ok || t.RecordingSource() != media.SourceBilibili {
-		a.toast = a.msg.T("part.select")
-		return
-	}
-	a.backend.PlayPartsFrom(t)
-	a.toast = a.msg.T("toast.parts")
 }
 
 func (a *App) reorderQueue(delta int) {
@@ -1153,8 +1129,6 @@ func (a *App) sourceLabel(src media.Source) string {
 
 func sourceBadge(src media.Source) string {
 	switch src {
-	case media.SourceBilibili:
-		return "Bilibili"
 	case media.SourceQQMusic:
 		return "QQ Music"
 	case media.SourceNetEase:

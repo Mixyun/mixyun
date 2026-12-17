@@ -123,7 +123,7 @@ func (b *loudnessBook) learn(videoID string) <-chan struct{} {
 	done := make(chan struct{})
 	// YouTube measures its videos alone, not NetEase's or Navidrome's songs.
 	_, netEase := stream.NetEaseSong(videoID)
-	if _, navidrome := stream.NavidromeSong(videoID); b == nil || netEase || navidrome || stream.IsBilibiliKey(videoID) || stream.IsQQMusicKey(videoID) {
+	if _, navidrome := stream.NavidromeSong(videoID); b == nil || netEase || navidrome || stream.IsQQMusicKey(videoID) {
 		close(done)
 		return done
 	}
