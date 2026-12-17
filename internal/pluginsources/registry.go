@@ -102,12 +102,35 @@ type ResolveFunc func(ctx context.Context, track media.Track) (Audio, error)
 // lyrics.ErrNotFound when it has none.
 type LyricsFunc func(ctx context.Context, track media.Track) (lyrics.Lyrics, error)
 
+// AlbumFunc opens an album of the source by its source-local id.
+type AlbumFunc func(ctx context.Context, id string) (media.Album, error)
+
+// ArtistFunc opens an artist of the source by its source-local id.
+type ArtistFunc func(ctx context.Context, id string) (media.Artist, error)
+
+// PlaylistFunc opens a playlist of the source by its source-local id.
+type PlaylistFunc func(ctx context.Context, id string) (media.Playlist, error)
+
+// RadioFunc returns tracks like the one given.
+type RadioFunc func(ctx context.Context, track media.Track) ([]media.Track, error)
+
+// SuggestionsFunc returns what the source suggests for a typed query.
+type SuggestionsFunc func(ctx context.Context, query string) (media.Suggestions, error)
+
 // Options are the optional capabilities a source declares.
 type Options struct {
 	// SelectQuality is set when resolve honors Quality(ctx).
 	SelectQuality bool
 	// Lyrics supplies lyrics for the source's own tracks, or nil.
 	Lyrics LyricsFunc
+	// Album opens albums, Artist artists and Playlist playlists, or nil.
+	Album    AlbumFunc
+	Artist   ArtistFunc
+	Playlist PlaylistFunc
+	// Radio makes a radio of a track, or nil.
+	Radio RadioFunc
+	// Suggestions suggests searches and tracks, or nil.
+	Suggestions SuggestionsFunc
 }
 
 // Entry is a registered source.
@@ -119,9 +142,19 @@ type Entry struct {
 	Hosts         []string
 	SelectQuality bool
 	Lyrics        bool
+	Album         bool
+	Artist        bool
+	Playlist      bool
+	Radio         bool
+	Suggestions   bool
 	search        SearchFunc
 	resolve       ResolveFunc
 	lyrics        LyricsFunc
+	album         AlbumFunc
+	artist        ArtistFunc
+	playlist      PlaylistFunc
+	radio         RadioFunc
+	suggestions   SuggestionsFunc
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -172,14 +205,18 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 	}
 	source := media.PluginSource(plugin, id)
 	entry := &Entry{Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
-		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, search: search, resolve: resolve, lyrics: opt.Lyrics}
+		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
+		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
+		search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
+		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
 		return nil, fmt.Errorf("source %q is already registered", id)
 	}
 	unregisterMedia, err := media.RegisterPluginSource(plugin, id, name,
-		media.PluginSourceCapabilities{SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil})
+		media.PluginSourceCapabilities{SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil,
+			Playlists: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil})
 	if err != nil {
 		r.mu.Unlock()
 		return nil, err
@@ -239,7 +276,8 @@ func (r *Registry) List() []Entry {
 
 func publicEntry(entry *Entry) Entry {
 	return Entry{Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
-		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics}
+		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
+		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions}
 }
 
 // Has reports whether a source is currently registered.
@@ -495,8 +533,16 @@ func (r *Registry) Drop(token string) {
 }
 
 func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
-	source, native, err := media.ParseID(track.ID)
-	if err != nil || source != entry.Source || !media.ValidPluginNative(native) {
+	native := ""
+	if _, n, err := media.ParseID(track.ID); err == nil {
+		if src, _, _ := media.ParseID(track.ID); src == entry.Source {
+			native = n
+		}
+	}
+	if native == "" && media.ValidPluginNative(track.ID) {
+		native = track.ID
+	}
+	if !media.ValidPluginNative(native) {
 		return media.Track{}, false
 	}
 	title := strings.TrimSpace(track.Title)
@@ -512,18 +558,16 @@ func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
 		Artwork:    make([]media.Image, 0, min(len(track.Artwork), 8)),
 	}
 	for _, artist := range track.Artists {
-		name := strings.TrimSpace(artist.Name)
-		if name == "" || len(name) > 256 {
-			continue
-		}
-		out.Artists = append(out.Artists, media.Ref{Name: name})
-		if len(out.Artists) == 32 {
-			break
+		if ref, ok := sanitizeRef(entry, artist, 256); ok {
+			out.Artists = append(out.Artists, ref)
+			if len(out.Artists) == 32 {
+				break
+			}
 		}
 	}
 	if track.Album != nil {
-		if name := strings.TrimSpace(track.Album.Name); name != "" && len(name) <= 512 {
-			out.Album = &media.Ref{Name: name}
+		if ref, ok := sanitizeRef(entry, *track.Album, 512); ok {
+			out.Album = &ref
 		}
 	}
 	for _, picture := range track.Artwork {
@@ -550,6 +594,321 @@ func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
 		}
 	}
 	return out, true
+}
+
+func sanitizeRef(entry *Entry, ref media.Ref, maxLen int) (media.Ref, bool) {
+	name := strings.TrimSpace(ref.Name)
+	if name == "" || len(name) > maxLen {
+		return media.Ref{}, false
+	}
+	out := media.Ref{Name: name}
+	if ref.ID != "" {
+		if _, native, err := media.ParseID(ref.ID); err == nil && media.ValidPluginNative(native) {
+			if src, _, _ := media.ParseID(ref.ID); src == entry.Source {
+				out.ID = media.ID(entry.Source, native)
+			}
+		} else if media.ValidPluginNative(ref.ID) {
+			out.ID = media.ID(entry.Source, ref.ID)
+		}
+	}
+	return out, true
+}
+
+func sanitizeRefs(entry *Entry, refs []media.Ref, maxLen int) []media.Ref {
+	out := make([]media.Ref, 0, min(len(refs), 32))
+	for _, ref := range refs {
+		if clean, ok := sanitizeRef(entry, ref, maxLen); ok {
+			out = append(out, clean)
+			if len(out) == 32 {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func sanitizeArtwork(entry *Entry, pictures []media.Image) []media.Image {
+	out := make([]media.Image, 0, min(len(pictures), 8))
+	for _, picture := range pictures {
+		raw, err := ValidateAudioURL(picture.URL, entry.Hosts)
+		if err != nil {
+			continue
+		}
+		out = append(out, media.Image{URL: raw, Width: max(0, picture.Width), Height: max(0, picture.Height)})
+		if len(out) == 8 {
+			break
+		}
+	}
+	return out
+}
+
+func sanitizePageURL(entry *Entry, raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if clean, err := ValidateAudioURL(raw, entry.Hosts); err == nil {
+		return clean
+	}
+	return ""
+}
+
+func canonicalCollectionID(entry *Entry, id string) string {
+	if id == "" {
+		return ""
+	}
+	if _, native, err := media.ParseID(id); err == nil && media.ValidPluginNative(native) {
+		if src, _, _ := media.ParseID(id); src == entry.Source {
+			return media.ID(entry.Source, native)
+		}
+	}
+	if media.ValidPluginNative(id) {
+		return media.ID(entry.Source, id)
+	}
+	return ""
+}
+
+func sanitizeTracks(entry *Entry, tracks []media.Track, limit int) []media.Track {
+	out := make([]media.Track, 0, min(len(tracks), limit))
+	for _, track := range tracks {
+		if clean, ok := sanitizeTrack(entry, track); ok {
+			out = append(out, clean)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func sanitizeAlbum(entry *Entry, a media.Album) media.Album {
+	out := media.Album{
+		ID:         canonicalCollectionID(entry, a.ID),
+		Source:     entry.Source,
+		Title:      strings.TrimSpace(a.Title),
+		Artists:    sanitizeRefs(entry, a.Artists, 256),
+		Year:       strings.TrimSpace(a.Year),
+		Artwork:    sanitizeArtwork(entry, a.Artwork),
+		TrackCount: max(0, a.TrackCount),
+		Tracks:     sanitizeTracks(entry, a.Tracks, 500),
+		URL:        sanitizePageURL(entry, a.URL),
+		Explicit:   a.Explicit,
+	}
+	switch a.Kind {
+	case media.AlbumKindAlbum, media.AlbumKindSingle, media.AlbumKindEP:
+		out.Kind = a.Kind
+	}
+	if len(out.Title) > 512 {
+		out.Title = out.Title[:512]
+	}
+	if out.TrackCount == 0 {
+		out.TrackCount = len(out.Tracks)
+	}
+	return out
+}
+
+func sanitizeArtist(entry *Entry, a media.Artist) media.Artist {
+	out := media.Artist{
+		ID:          canonicalCollectionID(entry, a.ID),
+		Source:      entry.Source,
+		Name:        strings.TrimSpace(a.Name),
+		Artwork:     sanitizeArtwork(entry, a.Artwork),
+		Subtitle:    strings.TrimSpace(a.Subtitle),
+		Description: a.Description,
+		TopTracks:   sanitizeTracks(entry, a.TopTracks, 50),
+		Related:     sanitizeRefs(entry, a.Related, 256),
+		URL:         sanitizePageURL(entry, a.URL),
+		SongsID:     canonicalCollectionID(entry, a.SongsID),
+	}
+	if len(out.Name) > 256 {
+		out.Name = out.Name[:256]
+	}
+	if len(out.Subtitle) > 512 {
+		out.Subtitle = out.Subtitle[:512]
+	}
+	for _, album := range a.Albums {
+		if len(out.Albums) == 100 {
+			break
+		}
+		out.Albums = append(out.Albums, sanitizeAlbum(entry, album))
+	}
+	for _, album := range a.Singles {
+		if len(out.Singles) == 100 {
+			break
+		}
+		out.Singles = append(out.Singles, sanitizeAlbum(entry, album))
+	}
+	return out
+}
+
+func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
+	out := media.Playlist{
+		ID:            canonicalCollectionID(entry, p.ID),
+		Source:        entry.Source,
+		Title:         strings.TrimSpace(p.Title),
+		Description:   p.Description,
+		Owner:         strings.TrimSpace(p.Owner),
+		Artwork:       sanitizeArtwork(entry, p.Artwork),
+		TrackCount:    max(0, p.TrackCount),
+		Tracks:        sanitizeTracks(entry, p.Tracks, 500),
+		URL:           sanitizePageURL(entry, p.URL),
+		Editable:      p.Editable,
+		Saved:         p.Saved,
+		Mine:          p.Mine,
+		Collaborative: p.Collaborative,
+	}
+	if len(out.Title) > 512 {
+		out.Title = out.Title[:512]
+	}
+	if out.TrackCount == 0 {
+		out.TrackCount = len(out.Tracks)
+	}
+	return out
+}
+
+// Album opens a source's album by its native id and sanitizes its tracks.
+func (r *Registry) Album(ctx context.Context, source media.Source, id string) (media.Album, error) {
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return media.Album{}, ErrDisabled
+	}
+	if entry.album == nil {
+		return media.Album{}, errors.New("this source has no albums")
+	}
+	a, err := entry.album(ctx, id)
+	if err != nil {
+		return media.Album{}, err
+	}
+	out := sanitizeAlbum(entry, a)
+	if out.ID == "" {
+		return media.Album{}, media.ErrBadID
+	}
+	if len(out.Tracks) > 0 {
+		r.rememberTracks(source, out.Tracks)
+	}
+	return out, nil
+}
+
+// Artist opens a source's artist by its native id and sanitizes its sections.
+func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (media.Artist, error) {
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return media.Artist{}, ErrDisabled
+	}
+	if entry.artist == nil {
+		return media.Artist{}, errors.New("this source has no artists")
+	}
+	a, err := entry.artist(ctx, id)
+	if err != nil {
+		return media.Artist{}, err
+	}
+	out := sanitizeArtist(entry, a)
+	if out.ID == "" {
+		return media.Artist{}, media.ErrBadID
+	}
+	if len(out.TopTracks) > 0 {
+		r.rememberTracks(source, out.TopTracks)
+	}
+	return out, nil
+}
+
+// Playlist opens a source's playlist by its native id and sanitizes its tracks.
+func (r *Registry) Playlist(ctx context.Context, source media.Source, id string) (media.Playlist, error) {
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return media.Playlist{}, ErrDisabled
+	}
+	if entry.playlist == nil {
+		return media.Playlist{}, errors.New("this source has no playlists")
+	}
+	p, err := entry.playlist(ctx, id)
+	if err != nil {
+		return media.Playlist{}, err
+	}
+	out := sanitizePlaylist(entry, p)
+	if out.ID == "" {
+		return media.Playlist{}, media.ErrBadID
+	}
+	if len(out.Tracks) > 0 {
+		r.rememberTracks(source, out.Tracks)
+	}
+	return out, nil
+}
+
+// Radio asks a source for tracks like track and sanitizes them.
+func (r *Registry) Radio(ctx context.Context, source media.Source, track media.Track) ([]media.Track, error) {
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return nil, ErrDisabled
+	}
+	if entry.radio == nil {
+		return nil, errors.New("this source has no radio")
+	}
+	tracks, err := entry.radio(ctx, track)
+	if err != nil {
+		return nil, err
+	}
+	out := sanitizeTracks(entry, tracks, maxSearchTracks)
+	if len(out) > 0 {
+		r.rememberTracks(source, out)
+	}
+	return out, nil
+}
+
+// Suggestions asks a source what it suggests for query, sanitizing searches
+// and suggested tracks.
+func (r *Registry) Suggestions(ctx context.Context, source media.Source, query string) (media.Suggestions, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return media.Suggestions{}, nil
+	}
+	if len(query) > 200 {
+		query = query[:200]
+	}
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return media.Suggestions{}, ErrDisabled
+	}
+	if entry.suggestions == nil {
+		return media.Suggestions{}, nil
+	}
+	s, err := entry.suggestions(ctx, query)
+	if err != nil {
+		return media.Suggestions{}, err
+	}
+	out := media.Suggestions{Searches: make([]string, 0, min(len(s.Searches), 8))}
+	seen := map[string]bool{}
+	for _, raw := range s.Searches {
+		text := strings.TrimSpace(raw)
+		if text == "" || len(text) > 200 || seen[strings.ToLower(text)] {
+			continue
+		}
+		seen[strings.ToLower(text)] = true
+		out.Searches = append(out.Searches, text)
+		if len(out.Searches) == 8 {
+			break
+		}
+	}
+	for _, item := range s.Items {
+		if item.Kind != media.ItemTrack || item.Track == nil || len(out.Items) >= 10 {
+			continue
+		}
+		if clean, ok := sanitizeTrack(entry, *item.Track); ok {
+			t := clean
+			out.Items = append(out.Items, media.Item{Kind: media.ItemTrack, Track: &t})
+			r.rememberTracks(source, []media.Track{t})
+		}
+	}
+	return out, nil
 }
 
 var hostLabelRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)

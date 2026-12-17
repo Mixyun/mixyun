@@ -58,7 +58,7 @@
             analyser: () => native.analyser(),
         }),
         sources: Object.freeze({
-            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null),
+            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null, album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null),
             search: (id, query) => native.sourcesSearch(String(id), String(query)),
         }),
         catalog: Object.freeze({
@@ -105,5 +105,14 @@
         }),
         notify: (title, body) => native.notify(String(title), String(body)),
         openExternal: (url) => native.openExternal(String(url)),
+        crypto: Object.freeze({
+            md5: (data) => native.cryptoMd5(data),
+            sha256: (data) => native.cryptoSha256(data),
+            randomBytes: (n) => new Uint8Array(native.cryptoRandomBytes(Number(n))),
+            aesEncrypt: (data, key, iv = undefined, options = {}) => new Uint8Array(native.cryptoAesEncrypt(data, key, iv, String(options.mode ?? "cbc"), options.padding !== false)),
+            aesDecrypt: (data, key, iv = undefined, options = {}) => new Uint8Array(native.cryptoAesDecrypt(data, key, iv, String(options.mode ?? "cbc"), options.padding !== false)),
+            modPow: (base, exponent, modulus) => native.cryptoModPow(String(base), String(exponent), String(modulus)),
+            rsaEncryptNoPadding: (data, modulus, exponent) => new Uint8Array(native.cryptoRsaEncryptNoPadding(data, String(modulus), String(exponent))),
+        }),
     });
 });

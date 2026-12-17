@@ -233,7 +233,19 @@ func (pl *plugin) natives() *sobek.Object {
 		if v := call.Argument(6); v != nil && !sobek.IsUndefined(v) && !sobek.IsNull(v) {
 			lyrics = function(v, "the source's lyrics")
 		}
-		remove, err := pl.registerSource(id, name, hosts, selectQuality, search, resolve, lyrics)
+		optional := func(index int, what string) jsFunc {
+			v := call.Argument(index)
+			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
+				return nil
+			}
+			return function(v, what)
+		}
+		album := optional(7, "the source's album")
+		artist := optional(8, "the source's artist")
+		playlist := optional(9, "the source's playlist")
+		radio := optional(10, "the source's radio")
+		suggestions := optional(11, "the source's suggestions")
+		remove, err := pl.registerSource(id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}
@@ -282,6 +294,16 @@ func (pl *plugin) natives() *sobek.Object {
 	set("openExternal", func(url string) sobek.Value {
 		return pl.async(func(context.Context) (any, error) { return none{}, env.OpenExternal(url) })
 	})
+
+	// The cryptographic primitives for request signing. They are generic
+	// operations: no service's protocol lives here.
+	set("cryptoMd5", pl.cryptoMD5)
+	set("cryptoSha256", pl.cryptoSHA256)
+	set("cryptoRandomBytes", pl.cryptoRandomBytes)
+	set("cryptoAesEncrypt", func(call sobek.FunctionCall) sobek.Value { return pl.cryptoAES(call, false) })
+	set("cryptoAesDecrypt", func(call sobek.FunctionCall) sobek.Value { return pl.cryptoAES(call, true) })
+	set("cryptoModPow", pl.cryptoModPow)
+	set("cryptoRsaEncryptNoPadding", pl.cryptoRSANoPadding)
 	return n
 }
 

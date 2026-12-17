@@ -58,6 +58,11 @@ type Source struct {
 	Plugin        string       `json:"plugin,omitempty"`
 	SelectQuality bool         `json:"select_quality,omitempty"`
 	Lyrics        bool         `json:"lyrics,omitempty"`
+	Album         bool         `json:"album,omitempty"`
+	Artist        bool         `json:"artist,omitempty"`
+	Playlist      bool         `json:"playlist,omitempty"`
+	Radio         bool         `json:"radio,omitempty"`
+	Suggestions   bool         `json:"suggestions,omitempty"`
 }
 
 type Status struct {
@@ -453,6 +458,11 @@ func describeSource(src media.Source, reg *pluginsources.Registry) Source {
 					Plugin:        plugin,
 					SelectQuality: entry.SelectQuality,
 					Lyrics:        entry.Lyrics,
+					Album:         entry.Album,
+					Artist:        entry.Artist,
+					Playlist:      entry.Playlist,
+					Radio:         entry.Radio,
+					Suggestions:   entry.Suggestions,
 				}
 			}
 		}

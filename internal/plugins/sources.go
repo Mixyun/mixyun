@@ -191,7 +191,7 @@ func (pl *plugin) closeSources() {
 	}
 }
 
-func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality bool, searchFn, resolveFn, lyricsFn jsFunc) (func(), error) {
+func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality bool, searchFn, resolveFn, lyricsFn, albumFn, artistFn, playlistFn, radioFn, suggestionsFn jsFunc) (func(), error) {
 	if pl.stopping {
 		return nil, errors.New("the plugin is stopping")
 	}
@@ -262,12 +262,111 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 			return pl.lyricsFromJSON(out)
 		}
 	}
+	if albumFn != nil {
+		opts.Album = func(ctx context.Context, id string) (media.Album, error) {
+			out, err := pl.callJSON(ctx, albumFn, id)
+			if err != nil {
+				return media.Album{}, err
+			}
+			var album media.Album
+			if err := json.Unmarshal([]byte(out), &album); err != nil {
+				return media.Album{}, errors.New("the source's album returned no album")
+			}
+			return album, nil
+		}
+	}
+	if artistFn != nil {
+		opts.Artist = func(ctx context.Context, id string) (media.Artist, error) {
+			out, err := pl.callJSON(ctx, artistFn, id)
+			if err != nil {
+				return media.Artist{}, err
+			}
+			var artist media.Artist
+			if err := json.Unmarshal([]byte(out), &artist); err != nil {
+				return media.Artist{}, errors.New("the source's artist returned no artist")
+			}
+			return artist, nil
+		}
+	}
+	if playlistFn != nil {
+		opts.Playlist = func(ctx context.Context, id string) (media.Playlist, error) {
+			out, err := pl.callJSON(ctx, playlistFn, id)
+			if err != nil {
+				return media.Playlist{}, err
+			}
+			var playlist media.Playlist
+			if err := json.Unmarshal([]byte(out), &playlist); err != nil {
+				return media.Playlist{}, errors.New("the source's playlist returned no playlist")
+			}
+			return playlist, nil
+		}
+	}
+	if radioFn != nil {
+		opts.Radio = func(ctx context.Context, track media.Track) ([]media.Track, error) {
+			out, err := pl.callJSON(ctx, radioFn, track)
+			if err != nil {
+				return nil, err
+			}
+			return decodeTracks("radio", out)
+		}
+	}
+	if suggestionsFn != nil {
+		opts.Suggestions = func(ctx context.Context, query string) (media.Suggestions, error) {
+			out, err := pl.callJSON(ctx, suggestionsFn, query)
+			if err != nil {
+				return media.Suggestions{}, err
+			}
+			return decodeSuggestions(out)
+		}
+	}
 	remove, err := pl.h.env.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve, opts)
 	if err != nil {
 		return nil, err
 	}
 	pl.addSourceRemover(remove)
 	return remove, nil
+}
+
+func decodeTracks(what, out string) ([]media.Track, error) {
+	var tracks []media.Track
+	if err := json.Unmarshal([]byte(out), &tracks); err != nil {
+		var wrapped struct {
+			Tracks []media.Track `json:"tracks"`
+		}
+		if err2 := json.Unmarshal([]byte(out), &wrapped); err2 != nil {
+			return nil, fmt.Errorf("the source's %s returned neither tracks nor {tracks}: %v", what, err)
+		}
+		tracks = wrapped.Tracks
+	}
+	return tracks, nil
+}
+
+func decodeSuggestions(out string) (media.Suggestions, error) {
+	trimmed := strings.TrimSpace(out)
+	if strings.HasPrefix(trimmed, "[") {
+		tracks, err := decodeTracks("suggestions", out)
+		if err != nil {
+			return media.Suggestions{}, err
+		}
+		return tracksToSuggestions(tracks), nil
+	}
+	var raw struct {
+		Searches []string      `json:"searches"`
+		Tracks   []media.Track `json:"tracks"`
+	}
+	if err := json.Unmarshal([]byte(out), &raw); err != nil {
+		return media.Suggestions{}, errors.New("the source's suggestions returned neither tracks nor {searches, tracks}")
+	}
+	return tracksToSuggestions(raw.Tracks, raw.Searches...), nil
+}
+
+func tracksToSuggestions(tracks []media.Track, searches ...string) media.Suggestions {
+	out := media.Suggestions{Searches: searches}
+	for i := range tracks {
+		t := tracks[i]
+		out.Items = append(out.Items, media.Item{Kind: media.ItemTrack, Track: &t})
+	}
+	return out
 }
 
 // callJSON calls a plugin callback on its loop with args converted from Go,

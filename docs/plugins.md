@@ -128,6 +128,7 @@ its artists name the show.
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
 | `api.commands` | `register` a command of the command palette, with an optional shortcut |
 | `api.sources` | register a music source the main program bridges, and search one of the plugin's sources |
+| `api.crypto` | generic cryptographic primitives (AES, RSA, MD5, SHA-256, random bytes) for a plugin's own request signing |
 | `api.lyrics` | `registerProvider` a lyrics source the plugin provides |
 | `api.settings` | the user's settings, read only |
 | `api.storage` | strings, or JSON, the plugin keeps between runs, up to 1 MB |
@@ -172,6 +173,16 @@ const off = api.sources.register({
 });
 ```
 
+Optional source callbacks extend what the source offers: `album(id)`,
+`artist(id)`, `playlist(id)`, `radio(track)` and `suggestions(query)`. Their
+tracks use source-local ids like search results, and the bridge namespaces and
+validates them. `suggestions` returns tracks or `{ searches, tracks }`.
+Sources without a callback simply have no entry for that capability.
+
+`fetch` responses give their `Set-Cookie` headers separately through
+`response.headers.getSetCookie()`, and a request may send `Cookie` in its
+headers, so a plugin can keep a session with `api.storage`.
+
 `hosts` lists exact or `*.domain` public host names; loopback, private hosts,
 credentials in URLs, non-https addresses and ports other than the default are
 refused. With `selectQuality`, `resolve` gets the quality Settings asks for in
@@ -182,6 +193,26 @@ it. A source that supplies `lyrics` answers lyrics for its own tracks before
 the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
 callback does not re-enter plugin sources. Search results may also be read
 with `await api.sources.search("example", "query")`.
+### Cryptography
+
+`api.crypto` provides generic primitives for a plugin's own request signing;
+no service's protocol is built in. Inputs may be strings (UTF-8) or
+`ArrayBuffer`/`Uint8Array`; AES and RSA results are `Uint8Array`.
+
+```js
+const iv = api.crypto.randomBytes(16);
+const cipher = api.crypto.aesEncrypt("plain text", "0123456789abcdef", iv, { mode: "cbc" });
+const plain = api.crypto.aesDecrypt(cipher, "0123456789abcdef", iv, { mode: "cbc" });
+const digest = api.crypto.md5("plain text"); // lowercase hex
+const hash = api.crypto.sha256("plain text");
+const signed = api.crypto.rsaEncryptNoPadding("data", modulusHex, exponentHex);
+const pow = api.crypto.modPow("02", "010001", modulusHex);
+```
+
+AES supports 16, 24 or 32-byte keys, `cbc` (default) and `ecb` modes, and
+PKCS#7 padding unless `{ padding: false }` is given. `modPow` and
+`rsaEncryptNoPadding` take hexadecimal strings.
+
 ### Lyrics providers
 
 A plugin with the `network` permission may provide a source of lyrics, by registering it under the key the

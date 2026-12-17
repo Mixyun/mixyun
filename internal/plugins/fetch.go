@@ -24,6 +24,7 @@ type fetchResult struct {
 	statusText string
 	url        string
 	headers    map[string]string
+	setCookies []string
 	body       []byte
 }
 
@@ -98,7 +99,7 @@ func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
 			return nil, fmt.Errorf("the response is larger than %d MB", fetchLimit>>20)
 		}
 		r := fetchResult{status: res.StatusCode, statusText: http.StatusText(res.StatusCode), url: res.Request.URL.String(),
-			headers: map[string]string{}, body: data}
+			headers: map[string]string{}, setCookies: append([]string(nil), res.Header.Values("Set-Cookie")...), body: data}
 		for k, vs := range res.Header {
 			r.headers[strings.ToLower(k)] = strings.Join(vs, ", ")
 		}
@@ -129,6 +130,13 @@ func (pl *plugin) response(r fetchResult) sobek.Value {
 			return vm.ToValue(v)
 		}
 		return sobek.Null()
+	})
+	headers.Set("getSetCookie", func() sobek.Value {
+		items := make([]interface{}, len(r.setCookies))
+		for i, c := range r.setCookies {
+			items[i] = c
+		}
+		return vm.NewArray(items...)
 	})
 	o.Set("headers", headers)
 	o.Set("text", func() sobek.Value { return settled(vm.ToValue(string(r.body)), nil) })
