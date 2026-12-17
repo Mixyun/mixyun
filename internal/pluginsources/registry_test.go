@@ -134,7 +134,7 @@ func TestResolveAndHoldDropOnUnregister(t *testing.T) {
 	if err != nil || len(token) != 32 {
 		t.Fatalf("token = %q, %v", token, err)
 	}
-	if held, ok := r.Held(token); !ok || held.Audio != audio || held.Source != source {
+	if held, ok := r.Held(token); !ok || held.Audio.URL != audio.URL || held.Audio.MimeType != audio.MimeType || held.Source != source {
 		t.Fatalf("held = %+v, %v", held, ok)
 	}
 	remove()
@@ -264,6 +264,53 @@ func TestResolveRefusesMismatchedRecording(t *testing.T) {
 				}
 			} else if !errors.Is(err, ErrMismatch) {
 				t.Errorf("resolve err = %v, want ErrMismatch", err)
+			}
+		})
+	}
+}
+
+func TestResolveValidatesAudioHeaders(t *testing.T) {
+	track := media.Track{
+		ID:     "pl:kugou/kugou:ABC",
+		Source: media.PluginSource("kugou", "kugou"),
+		Title:  "Song",
+	}
+	cases := []struct {
+		name    string
+		headers map[string]string
+		ok      bool
+		wantRef string
+	}{
+		{"allowed referer and ua", map[string]string{"referer": "https://www.kugou.com/", "user-agent": "TestAgent/1.0"}, true, "https://www.kugou.com/"},
+		{"allowed origin", map[string]string{"Origin": "https://y.qq.com"}, true, ""},
+		{"disallowed cookie", map[string]string{"Cookie": "a=b"}, false, ""},
+		{"disallowed authorization", map[string]string{"Authorization": "Bearer x"}, false, ""},
+		{"http referer rejected", map[string]string{"Referer": "http://www.kugou.com/"}, false, ""},
+		{"local referer rejected", map[string]string{"Referer": "https://localhost/"}, false, ""},
+		{"crlf rejected", map[string]string{"User-Agent": "ok\r\nX-Bad: 1"}, false, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := New()
+			remove, err := r.Register("kugou", "Kugou", "kugou", "Kugou", []string{"*.kugou.com"},
+				func(context.Context, string) ([]media.Track, error) { return nil, nil },
+				func(context.Context, media.Track) (Audio, error) {
+					return Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg", Headers: tc.headers}, nil
+				})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer remove()
+			audio, err := r.Resolve(context.Background(), track)
+			if tc.ok {
+				if err != nil {
+					t.Fatalf("resolve err = %v", err)
+				}
+				if tc.wantRef != "" && audio.Headers["Referer"] != tc.wantRef {
+					t.Errorf("Referer = %q, want %q", audio.Headers["Referer"], tc.wantRef)
+				}
+			} else if !errors.Is(err, ErrBadAudio) {
+				t.Errorf("resolve err = %v, want ErrBadAudio", err)
 			}
 		})
 	}

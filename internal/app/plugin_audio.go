@@ -123,6 +123,9 @@ func (a *App) openPluginAudio(ctx context.Context, token string, interrupted fun
 	req.Header.Set("User-Agent", pluginUserAgent)
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("Accept-Encoding", "identity")
+	for k, v := range held.Audio.Headers {
+		req.Header.Set(k, v)
+	}
 	reader := &pluginAudio{
 		client:      pluginAudioClient(hosts),
 		request:     req,

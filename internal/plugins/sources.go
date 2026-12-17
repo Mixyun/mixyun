@@ -235,12 +235,13 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 			return pluginsources.Audio{}, err
 		}
 		var raw struct {
-			URL        string `json:"url"`
-			MimeType   string `json:"mimeType"`
-			Mime       string `json:"mime"`
-			TrackID    string `json:"trackId"`
-			Title      string `json:"title"`
-			DurationMs int64  `json:"durationMs"`
+			URL        string            `json:"url"`
+			MimeType   string            `json:"mimeType"`
+			Mime       string            `json:"mime"`
+			Headers    map[string]string `json:"headers"`
+			TrackID    string            `json:"trackId"`
+			Title      string            `json:"title"`
+			DurationMs int64             `json:"durationMs"`
 		}
 		if err := json.Unmarshal([]byte(out), &raw); err != nil {
 			return pluginsources.Audio{}, errors.New("the source's resolve returned no {url, mimeType}")
@@ -248,7 +249,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 		if raw.MimeType == "" {
 			raw.MimeType = raw.Mime
 		}
-		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType,
+		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType, Headers: raw.Headers,
 			TrackID: raw.TrackID, Title: raw.Title, DurationMs: raw.DurationMs}, nil
 	}
 	opts := pluginsources.Options{SelectQuality: selectQuality}
