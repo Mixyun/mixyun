@@ -24,6 +24,15 @@ func (a *App) StartTerminalControl() (func(), error) {
 		Navidrome: func() *subsonic.Client { return a.navidrome },
 		Jellyfin:  a.jellyfinLookupNative,
 		Local:     a.localFiles.Tracks,
+		Library: func() []media.Track {
+			liked := a.library.Liked()
+			recent := a.library.RecentTracks(100)
+			out := make([]media.Track, 0, len(liked)+len(recent))
+			out = append(out, liked...)
+			out = append(out, recent...)
+			return out
+		},
+		Plugins: a.PluginSources(),
 	}
 	search := func(only media.Source) catalog.SearchFuncs {
 		fn := (&Catalog{a}).searchFuncs()
@@ -54,7 +63,7 @@ func (a *App) StartTerminalControl() (func(), error) {
 		}
 		return bilibili.Parts(ctx, id)
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, Settings: a.settings.Get, Lyrics: lyrics,
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, PluginSources: a.PluginSources(), Settings: a.settings.Get, Lyrics: lyrics,
 		Playlists: func() []media.Playlist { return a.library.Playlists() },
 		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
 		Parts:     parts,

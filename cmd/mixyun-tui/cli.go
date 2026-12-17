@@ -25,12 +25,14 @@ const usage = `Usage of mixyun:
        mixyun playlists [--offset N] [--limit 1..100] [--json]
        mixyun playlist ID [--offset N] [--limit 1..100] [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
+       mixyun sources [--json]
        mixyun check --source qqmusic --id MID [--json]
        mixyun bilibili parts BV | bilibili queue BV | bilibili play BV [--part N] [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, bilibili, qqmusic, jellyfin, kugou, file, navidrome (when available). A query plays the first result.
+spotify, bilibili, qqmusic, jellyfin, kugou, file, navidrome, or enabled plugin
+sources listed by "mixyun sources" (plugin:<plugin>/<source>). A query plays the first result.
 QQ Music search and check also work without a player. Use qq:MID for playback
 and queue edits, or the 14-character MID alone for check.
 Kugou is experimental and off until enabled in Settings > Music sources. Use
@@ -154,6 +156,10 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
 	} else if r.Command == "lyrics" && response.Lyrics != nil {
 		writeLyric(out, response.Lyrics)
+	} else if r.Command == "sources" {
+		for _, src := range response.Sources {
+			fmt.Fprintf(out, "%s\t%s\n", src.ID, src.Name)
+		}
 	} else if r.Command == "playlists" {
 		for _, playlist := range response.Playlists {
 			fmt.Fprintf(out, "%s\t%s\t%d\n", playlist.ID, playlist.Title, playlist.TrackCount)

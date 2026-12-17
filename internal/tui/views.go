@@ -328,18 +328,34 @@ func (a *App) renderLibrary(w, top, h int) {
 }
 
 func (a *App) renderSearch(w, top, h int) {
-	if a.snap.RemoteMode {
+	if !a.canSearch() {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("search.remote"), a.theme.Dim)
 		return
 	}
-	a.target(1, top, w-2, clickSearch, 0)
+	filterLabel := "[" + a.msg.T("search.allSources") + "]"
+	filterStyle := a.theme.Dim
+	if a.searchSource != "" {
+		filterLabel = "[" + a.sourceLabel(a.searchSource) + "]"
+		filterStyle = a.theme.AccentBold
+	}
+	fw := DisplayWidth(filterLabel)
 	prompt := a.msg.T("search.prompt")
-	x := 1 + a.canvas.DrawText(1, top, w-2, prompt, a.theme.AccentBold)
+	queryRight := w - 1
+	if w >= 28 && fw+DisplayWidth(prompt)+6 < w {
+		fx := w - fw - 1
+		a.canvas.DrawText(fx, top, fw, filterLabel, filterStyle)
+		if !a.searchTyping {
+			a.target(fx, top, fw, clickSourceFilter, 0)
+		}
+		queryRight = fx - 1
+	}
+	a.target(1, top, max(1, queryRight-1), clickSearch, 0)
+	x := 1 + a.canvas.DrawText(1, top, max(1, queryRight-1), prompt, a.theme.AccentBold)
 	if a.searchTyping {
-		a.renderQuery(x, top, w-x-1)
+		a.renderQuery(x, top, max(0, queryRight-x))
 		a.hint(top+h-1, w, "search.edit")
 	} else {
-		a.canvas.DrawText(x, top, w-x-1, a.searchQuery, a.theme.Bold)
+		a.canvas.DrawText(x, top, max(0, queryRight-x), a.searchQuery, a.theme.Bold)
 		a.hint(top+h-1, w, "search.hint")
 	}
 	if a.searchDrill != nil {
@@ -406,7 +422,10 @@ func (a *App) renderSources(w, y int) {
 				continue
 			}
 			style := a.theme.Dim
-			label := sourceBadge(status.source)
+			if !failures && status.source == a.searchSource {
+				style = a.theme.AccentBold
+			}
+			label := a.sourceLabel(status.source)
 			switch {
 			case status.loading:
 				label += " …"
@@ -426,8 +445,12 @@ func (a *App) renderSources(w, y int) {
 				return
 			}
 			n := a.canvas.DrawText(x, y, w-x-1, label, style)
-			if failures && !a.searchTyping {
-				a.target(x, y, n, clickRetry, i)
+			if !a.searchTyping {
+				if failures {
+					a.target(x, y, n, clickRetry, i)
+				} else {
+					a.target(x, y, n, clickSource, i)
+				}
 			}
 			x += n + 2
 		}
@@ -545,7 +568,7 @@ func (a *App) renderTrackRow(track media.Track, prefix string, selected, playing
 		a.canvas.DrawText(right, y, w, duration, detail)
 		right -= 2
 	}
-	if src := sourceBadge(track.Source); src != "" && right >= 30 {
+	if src := a.sourceLabel(track.Source); src != "" && right >= 30 {
 		a.canvas.DrawText(right-DisplayWidth(src), y, 10, src, detail)
 		right -= 11
 	}
@@ -669,7 +692,7 @@ func (a *App) renderFooter(w, top int) {
 	}
 	var badges []string
 	if a.snap.Track != nil {
-		if sb := sourceBadge(a.snap.Track.Source); sb != "" {
+		if sb := a.sourceLabel(a.snap.Track.Source); sb != "" {
 			badges = append(badges, "["+sb+"]")
 		}
 		if !a.snap.RemoteMode && a.backend.IsLiked(a.snap.Track.ID) {

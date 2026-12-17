@@ -22,6 +22,7 @@ const (
 	ActionEnqueue      Action = "enqueue"
 	ActionPlayPart     Action = "play_part"
 	ActionSearch       Action = "search"
+	ActionFilterSource Action = "filter_source"
 	ActionViewLyrics   Action = "view_lyrics"
 	ActionViewQueue    Action = "view_queue"
 	ActionViewLibrary  Action = "view_library"
@@ -58,6 +59,7 @@ var DefaultBindings = []KeyBinding{
 	{Display: "a", LabelKey: "key.enqueue", Action: ActionEnqueue},
 	{Display: "P", LabelKey: "key.playPart", Action: ActionPlayPart},
 	{Display: "/", LabelKey: "key.search", Action: ActionSearch},
+	{Display: "f", LabelKey: "key.filterSource", Action: ActionFilterSource},
 	{Display: "R", LabelKey: "key.retry"},
 	{Display: "1", LabelKey: "key.viewLyrics", Action: ActionViewLyrics},
 	{Display: "2", LabelKey: "key.viewQueue", Action: ActionViewQueue},
@@ -125,6 +127,8 @@ func MatchKey(ev *tcell.EventKey) (Action, bool) {
 			return ActionPlayPart, true
 		case '/':
 			return ActionSearch, true
+		case 'f':
+			return ActionFilterSource, true
 		case '1':
 			return ActionViewLyrics, true
 		case '2':

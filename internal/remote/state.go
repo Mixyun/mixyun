@@ -3,6 +3,8 @@ package remote
 import (
 	"math"
 	"strings"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 // State is what the player of the computer controlled does, as it sends
@@ -154,7 +156,7 @@ func cleanState(s State) State {
 
 func cleanTrack(t Track) Track {
 	t.Title, t.Album = cleanText(t.Title, 300), cleanText(t.Album, 300)
-	t.Source = cleanToken(t.Source, 32)
+	t.Source = cleanToken(t.Source, 160)
 	if len(t.Artists) > 10 {
 		t.Artists = t.Artists[:10]
 	}
@@ -183,6 +185,15 @@ func cleanMediaID(s string) string {
 				return id
 			}
 			return ""
+		}
+	}
+	if strings.HasPrefix(s, "pl:") {
+		if id := cleanToken(s, 512); id != "" {
+			if src, _, err := media.ParseID(id); err == nil {
+				if _, _, ok := media.ParsePluginSource(src); ok {
+					return id
+				}
+			}
 		}
 	}
 	return ""

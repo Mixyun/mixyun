@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/plugins"
 )
 
 // withCommunityPlugins installs the community's plugins in the shell's app
@@ -51,7 +50,7 @@ func withCommunityPlugins(t *testing.T, s *shell, ids ...string) {
 	}
 	s.svc.Addons.Reload()
 	s.refresh()
-	s.plugins = plugins.New(s.a, s.p)
+	s.plugins = newAppPluginHost(s.a, s.p)
 	s.plugins.SetUI(pluginUI{s})
 	t.Cleanup(s.plugins.Close)
 	s.restyle()

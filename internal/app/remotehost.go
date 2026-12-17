@@ -233,7 +233,11 @@ func remoteTrackOfMatched(t media.Track, match func(media.Track) (media.Track, b
 // paths. RecordingSource recovers the service of an old queue entry that
 // kept just its ID, and refuses an ID that conflicts with a set Source.
 func remoteMediaID(t media.Track) string {
-	switch t.RecordingSource() {
+	src := t.RecordingSource()
+	if _, _, ok := media.ParsePluginSource(src); ok {
+		return t.ID
+	}
+	switch src {
 	case media.SourceNetEase, media.SourceSpotify, media.SourceQQMusic, media.SourceYouTube:
 		return t.ID
 	}
