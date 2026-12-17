@@ -31,12 +31,10 @@ const usage = `Usage of mixyun:
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
 Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
-spotify, bilibili, qqmusic, jellyfin, kugou, file, navidrome, or enabled plugin
+spotify, bilibili, qqmusic, jellyfin, file, navidrome, or enabled plugin
 sources listed by "mixyun sources" (plugin:<plugin>/<source>). A query plays the first result.
 QQ Music search and check also work without a player. Use qq:MID for playback
 and queue edits, or the 14-character MID alone for check.
-Kugou is experimental and off until enabled in Settings > Music sources. Use
-kg:HASH for playback; paid recordings are refused without a playable address.
 `
 
 func parseCommand(args []string) (control.Request, error) {

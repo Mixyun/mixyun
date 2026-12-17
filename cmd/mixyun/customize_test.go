@@ -45,7 +45,7 @@ func TestSuggestionSourceChange(t *testing.T) {
 func TestSourcesOff(t *testing.T) {
 	s := newTestShell(t)
 	customize(t, s, func(c *settings.Customize) {
-		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceKugou}
+		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic}
 	})
 	tt := testerOf(t, s, 1280, 1400)
 	delete(s.loads, "home:spotify")

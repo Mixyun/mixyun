@@ -10,7 +10,6 @@ import (
 const (
 	SourceBilibili     = media.BilibiliSetting
 	SourceQQMusic      = media.QQMusicSetting
-	SourceKugou        = media.KugouSetting
 	SourceNetEase      = media.NetEaseSetting
 	SourceSpotify      = media.SpotifySetting
 	SourceYouTubeMusic = media.YouTubeMusicSetting
@@ -39,7 +38,7 @@ const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order
 // The marketplace's Sources area and Settings › Plugins list them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin, SourceKugou}
+var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceBilibili, SourceQQMusic, SourceJellyfin}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.
@@ -87,23 +86,15 @@ func (c Customize) SourcesOffCount() int {
 }
 
 // defaultCustomize is the window of a new install: every source on, and
-// every page in the sidebar, except Kugou, which stays experimental until
-// the user turns it on.
+// every page in the sidebar.
 func defaultCustomize() Customize {
-	return Customize{Schema: settingsSchema, SourcesOff: []string{SourceKugou}, SidebarHidden: []string{}}
+	return Customize{Schema: settingsSchema, SourcesOff: []string{}, SidebarHidden: []string{}}
 }
 
 // clean is c with the sources and the pages it names known, each once,
 // and the first source on when it turned every one off.
 func (c Customize) clean() Customize {
 	if c.Schema < settingsSchema {
-		// Schema 1 already records Kugou's choice. Files from before any
-		// schema, and Kuwo's schema-2 files, predate Kugou: keep their
-		// choices and start Kugou off. A file of a later version keeps
-		// its schema and its choices.
-		if c.Schema != 1 && !slices.Contains(c.SourcesOff, SourceKugou) {
-			c.SourcesOff = append(c.SourcesOff, SourceKugou)
-		}
 		c.Schema = settingsSchema
 	}
 	c.SourcesOff = known(c.SourcesOff, append(slices.Clone(MusicSources), kuwoSetting))

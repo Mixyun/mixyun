@@ -15,7 +15,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -345,7 +344,6 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		}
 	}
 	var selected *media.Track
-	var searchedKugou *media.Track
 	if !multiPart && r.Query != "" {
 		tracks, failed, err := svc.search(ctx, r)
 		out.Failed = failed
@@ -362,14 +360,10 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			return out, errors.New("no matching track")
 		}
 		selected = &tracks[0]
-		// Check QQ Music and Kugou access before replacing the active
-		// queue, including when an aggregate query picks one of their
-		// results.
-		if selected.RecordingSource() == media.SourceQQMusic || selected.RecordingSource() == media.SourceKugou {
+		// Check QQ Music access before replacing the active queue, including
+		// when an aggregate query picks one of its results.
+		if selected.RecordingSource() == media.SourceQQMusic {
 			r.ID = selected.ID
-		}
-		if selected.RecordingSource() == media.SourceKugou {
-			searchedKugou = selected
 		}
 	}
 	if !multiPart && r.ID != "" {
@@ -380,18 +374,8 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if svc.sourceDisabled(source) {
 			return out, errors.New("source disabled")
 		}
-		if source == media.SourceKugou && kugou.ValidHash(id) {
-			// Kugou hashes name the same recording in either case; keep
-			// the canonical uppercase ID for the strict identity check
-			// and for the queue, without relaxing it for other sources.
-			id = kugou.NormalizeHash(id)
-			r.ID = media.ID(source, id)
-		}
 		track, err := svc.Lookup(ctx, source, id)
 		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
-			return out, err
-		}
-		if errors.Is(err, kugou.ErrRestricted) || errors.Is(err, kugou.ErrUnavailable) || errors.Is(err, kugou.ErrUnverified) || errors.Is(err, kugou.ErrTransport) {
 			return out, err
 		}
 		if errors.Is(err, pluginsources.ErrDisabled) {
@@ -400,16 +384,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if err != nil || track.ID != r.ID || track.RecordingSource() != source {
 			return out, errors.New("track unavailable or source disabled")
 		}
-		if source == media.SourceKugou && searchedKugou != nil {
-			if err := kugou.MatchTrack(*searchedKugou, track); err != nil {
-				return out, err
-			}
-			// Keep the search metadata (including its length) for playback,
-			// so a shorter excerpt answering for the hash cannot replace it.
-			selected = searchedKugou
-		} else {
-			selected = &track
-		}
+		selected = &track
 	}
 	if err := ctx.Err(); err != nil {
 		return out, err
@@ -588,8 +563,6 @@ func builtinSourceName(src media.Source) string {
 		return "Bilibili"
 	case media.SourceQQMusic:
 		return "QQ Music"
-	case media.SourceKugou:
-		return "Kugou Music"
 	case media.SourceNavidrome:
 		return "Navidrome"
 	case media.SourceJellyfin:

@@ -37,19 +37,18 @@ const (
 	bilibiliScope
 	qqmusicScope
 	jellyfinScope
-	kugouScope
 	// Plugin scopes follow the built-in services and YouTube videos.
 	pluginScopeBase
 )
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐", "Jellyfin", "酷狗音乐"}
+	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Bilibili", "QQ 音乐", "Jellyfin"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceJellyfin, settings.SourceKugou}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceJellyfin}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -99,7 +98,7 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 			break
 		}
 	}
-	if !clone && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin) || !s.sourceOn(media.SourceKugou)) {
+	if !clone && (!s.sourceOn(media.SourceBilibili) || !s.sourceOn(media.SourceQQMusic) || !s.sourceOn(media.SourceJellyfin)) {
 		clone = true
 	}
 	if clone {
@@ -109,9 +108,6 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 		}
 		if !s.sourceOn(media.SourceQQMusic) {
 			delete(r.Additional, media.SourceQQMusic)
-		}
-		if !s.sourceOn(media.SourceKugou) {
-			delete(r.Additional, media.SourceKugou)
 		}
 		if !s.sourceOn(media.SourceJellyfin) {
 			delete(r.Additional, media.SourceJellyfin)
@@ -155,8 +151,6 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 		return r.Additional[media.SourceBilibili]
 	case qqmusicScope:
 		return r.Additional[media.SourceQQMusic]
-	case kugouScope:
-		return r.Additional[media.SourceKugou]
 	case jellyfinScope:
 		return r.Additional[media.SourceJellyfin]
 	case spotifyScope:
@@ -170,7 +164,7 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 		return r.Additional[source]
 	}
 	tracks := [][]media.Track{r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks,
-		r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks}
+		r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks}
 	videos := [][]media.Track{r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos}
 	albums := [][]media.Album{r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums}
 	artists := [][]media.Artist{r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists}

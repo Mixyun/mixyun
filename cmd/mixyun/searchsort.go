@@ -161,7 +161,7 @@ func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResul
 	out := mergeResults(r, scope, pluginSources...)
 	if scope == allScope {
 		tracks := [][]media.Track{r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks,
-			r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceKugou].Tracks}
+			r.Additional[media.SourceBilibili].Tracks, r.Additional[media.SourceQQMusic].Tracks, r.Additional[media.SourceJellyfin].Tracks}
 		videos := [][]media.Track{r.YouTube.Videos, r.NetEase.Videos, r.Spotify.Videos}
 		playlists := [][]media.Playlist{r.YouTube.Playlists, r.NetEase.Playlists, r.Spotify.Playlists}
 		for _, source := range pluginSources {

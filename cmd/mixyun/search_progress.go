@@ -90,7 +90,7 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 	accounts := s.accounts()
 	run.partial.SpotifySignedIn = accounts.Spotify.SignedIn
 	jellyfinReady := accounts.Jellyfin.SignedIn && accounts.Jellyfin.LibraryID != ""
-	for _, source := range []media.Source{media.SourceNetEase, media.SourceYouTube, media.SourceSpotify, media.SourceBilibili, media.SourceQQMusic, media.SourceJellyfin, media.SourceKugou} {
+	for _, source := range []media.Source{media.SourceNetEase, media.SourceYouTube, media.SourceSpotify, media.SourceBilibili, media.SourceQQMusic, media.SourceJellyfin} {
 		if s.sourceOn(source) && (source != media.SourceSpotify || run.partial.SpotifySignedIn) && (source != media.SourceJellyfin || jellyfinReady) {
 			run.sources = append(run.sources, source)
 		}

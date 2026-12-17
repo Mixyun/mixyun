@@ -38,9 +38,7 @@
   "skippedYtdlp": "",
   "homeShelves": [],
   "schema": 3,
-  "sourcesOff": [
-    "kugou"
-  ],
+  "sourcesOff": [],
   "homePivot": "",
   "sidebarHidden": [],
   "spotifyPlayback": "here",

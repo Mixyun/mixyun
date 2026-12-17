@@ -24,7 +24,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/secrets"
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
@@ -519,9 +518,6 @@ func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(
 	}
 	if want(media.SourceQQMusic) {
 		fn.Register(media.SourceQQMusic, qqmusic.Search)
-	}
-	if want(media.SourceKugou) {
-		fn.Register(media.SourceKugou, kugou.Search)
 	}
 	if want(media.SourceYouTube) {
 		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
@@ -1147,11 +1143,6 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return s.b.preparePluginStream(ctx, track)
 	}
-	if track.Source == media.SourceKugou {
-		if err := kugou.VerifyTrack(ctx, track); err != nil {
-			return player.Source{}, err
-		}
-	}
 	switch track.Source.Info().Playback {
 	case media.NoPlayback:
 		return player.Source{}, media.ErrBadID
@@ -1197,12 +1188,6 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 			return src, nil
 		}
 		return player.Source{}, err
-	}
-	if track.Source == media.SourceKugou {
-		if err := kugou.ConfirmAudio(ctx, st.URL, int64(track.DurationMs)); err != nil {
-			s.b.resolver.Forget(key)
-			return player.Source{}, err
-		}
 	}
 	if st.Live {
 		src.Live = true
