@@ -55,8 +55,8 @@ func (s *shell) sourceOn(src media.Source) bool {
 func sourceAccount(key string) bool {
 	switch key {
 	case settings.SourceNetEase, settings.SourceSpotify, settings.SourceYouTubeMusic,
-		settings.SourceYouTube, settings.SourceBilibili, settings.SourceJellyfin,
-		settings.SourceNAS:
+		settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic,
+		settings.SourceJellyfin, settings.SourceNAS:
 		return true
 	}
 	return false
