@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"image"
 	"image/color"
-	"image/draw"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -53,61 +51,23 @@ func TestRoamPage(t *testing.T) {
 	}
 }
 
-// TestRoamArtCoverage checks that every Roam tag and RoamLiked has a
-// bundled representative image that decodes, blurs, and caches cleanly.
 func TestRoamArtCoverage(t *testing.T) {
 	tags := []string{netease.RoamLiked}
 	for _, group := range netease.RoamTags {
 		tags = append(tags, group...)
 	}
 	for _, tag := range tags {
-		bmp := roamArtwork(tag, false)
-		if bmp == nil {
-			t.Errorf("roamArtwork(%q, false) = nil", tag)
-			continue
+		accent := roamAccent(tag, false)
+		if accent.A != 255 {
+			t.Errorf("%q: representative image has no accent", tag)
 		}
-		if w, h := bmp.Size(); w == 0 || h == 0 {
-			t.Errorf("roamArtwork(%q, false) has empty size %dx%d", tag, w, h)
-		}
-		if roamArtwork(tag, false) != bmp {
-			t.Errorf("roamArtwork(%q, false) did not reuse cached bitmap", tag)
-		}
-		phos := roamArtwork(tag, true)
-		if phos == nil || phos == bmp {
-			t.Errorf("roamArtwork(%q, true) did not return a separate phosphor bitmap", tag)
+		if phosphor := roamAccent(tag, true); phosphor.A != 255 || phosphor.G <= phosphor.R || phosphor.G <= phosphor.B {
+			t.Errorf("%q: expected opaque green phosphor accent, got %v", tag, phosphor)
 		}
 	}
 }
 
-// TestBlurRoamArt checks that blurRoamArt softens sharp edges while keeping
-// the borders fully opaque.
-func TestBlurRoamArt(t *testing.T) {
-	b := image.Rect(0, 0, 64, 36)
-	src := image.NewRGBA(b)
-	draw.Draw(src, image.Rect(0, 0, 32, 36), image.NewUniform(color.RGBA{R: 255, A: 255}), image.Point{}, draw.Src)
-	draw.Draw(src, image.Rect(32, 0, 64, 36), image.NewUniform(color.RGBA{B: 255, A: 255}), image.Point{}, draw.Src)
-
-	got := blurRoamArt(src, roamBlurSigma)
-	if got.Bounds().Size() != b.Size() {
-		t.Fatalf("blurred bounds = %v, want %v", got.Bounds(), b)
-	}
-	// Edge pixels stay opaque without dark/transparent halo bleed.
-	if c := got.RGBAAt(0, 0); c.A != 255 || c.R < 240 {
-		t.Errorf("left corner = %v, want opaque red", c)
-	}
-	if c := got.RGBAAt(63, 35); c.A != 255 || c.B < 240 {
-		t.Errorf("right corner = %v, want opaque blue", c)
-	}
-	// Seam is smoothly blended between red and blue.
-	if c := got.RGBAAt(32, 18); c.R < 60 || c.B < 60 || c.A != 255 {
-		t.Errorf("blurred seam = %v, want blended opaque purple", c)
-	}
-}
-
-// TestRoamCardRenderedArtworkAndContrast verifies that Roam tiles draw
-// varied blurred imagery (not flat fills) while keeping the title region
-// dark enough for readable white ink in both dark and light themes.
-func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
+func TestRoamCardRenderedColors(t *testing.T) {
 	for _, tc := range []struct {
 		theme  string
 		layout settings.Layout
@@ -129,7 +89,13 @@ func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
 			show(s, tt, "/roam")
 			img := tt.Image()
 
-			for _, label := range []string{"Roaming Your likes…", "Roaming 70后…", "Roaming 90后…", "Roaming 粤语…", "Roaming 摇滚…"} {
+			fills := map[color.RGBA]struct{}{}
+			for _, tag := range []string{netease.RoamLiked, "70后", "90后", "粤语", "摇滚"} {
+				name := tag
+				if tag == netease.RoamLiked {
+					name = locales.RoamLiked()
+				}
+				label := locales.RoamStarting(name)
 				r, ok := tt.Find(label)
 				if !ok {
 					t.Fatalf("no tile labelled %q", label)
@@ -137,24 +103,22 @@ func TestRoamCardRenderedArtworkAndContrast(t *testing.T) {
 				if r.W <= 24 || r.H <= 24 || r.Y < 0 || r.Y+r.H > float32(img.Bounds().Dy()) {
 					t.Fatalf("%q outside the sampled viewport: %v in %v", label, r, img.Bounds())
 				}
-				// Sample across the right half (clear of title text) to confirm
-				// the blurred photo varies rather than drawing a flat colour.
-				colors := map[color.RGBA]struct{}{}
-				for y := int(r.Y + 12); y < int(r.Y+r.H-12); y += 8 {
-					for x := int(r.X + r.W*0.45); x < int(r.X+r.W-10); x += 8 {
-						colors[img.RGBAAt(x, y)] = struct{}{}
+				bg, ink := s.lk.roamTileColors(tag, false)
+				want := color.RGBA{R: bg.R, G: bg.G, B: bg.B, A: bg.A}
+				// Check both corners on the right, clear of the rounded edges and title.
+				x := int(r.X + r.W - 12)
+				for _, y := range []int{int(r.Y + 12), int(r.Y + r.H - 12)} {
+					if got := img.RGBAAt(x, y); got != want {
+						t.Errorf("%q at (%d, %d): got %v, want flat fill %v", label, x, y, got, want)
 					}
 				}
-				if len(colors) < 6 {
-					t.Errorf("%q has only %d distinct colours on its right half; want blurred artwork", label, len(colors))
+				fills[want] = struct{}{}
+				if ratio := contrast(nrgba(ink), nrgba(bg)); ratio < 4.5 {
+					t.Errorf("%q: title contrast %.2f:1, want at least 4.5:1", label, ratio)
 				}
-				// Sample the bottom-left padding area under the title region to
-				// verify white ink reads at >= 4.5:1 against the darkened scrim.
-				sample := img.RGBAAt(int(r.X+14), int(r.Y+r.H-14))
-				bg := color.NRGBA{R: sample.R, G: sample.G, B: sample.B, A: 255}
-				if ratio := contrast(white, bg); ratio < 4.5 {
-					t.Errorf("%q scrim sample %v gives %.2f:1 contrast with white ink, want >= 4.5:1", label, bg, ratio)
-				}
+			}
+			if len(fills) < 3 {
+				t.Errorf("got %d distinct card fills, want at least 3", len(fills))
 			}
 		})
 	}
