@@ -16,7 +16,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/plugins"
 	"github.com/fzn0x/mixmusic/internal/youtube"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -373,7 +372,7 @@ export default function activate(api) {
 	}
 	s.svc.Addons.Reload()
 	s.refresh()
-	s.plugins = plugins.New(s.a, s.p)
+	s.plugins = newAppPluginHost(s.a, s.p)
 	s.plugins.SetUI(pluginUI{s})
 	t.Cleanup(s.plugins.Close)
 	s.syncPlugins()

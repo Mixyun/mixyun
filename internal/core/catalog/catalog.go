@@ -76,6 +76,12 @@ func (fn *SearchFuncs) register(source media.Source, search SearchFunc) {
 	}
 }
 
+// RegisterDirect binds a search callback without consulting the current
+// process's media registry, for proxy backends such as remote TUI.
+func (fn *SearchFuncs) RegisterDirect(source media.Source, search SearchFunc) {
+	fn.register(source, search)
+}
+
 func (fn SearchFuncs) lookup(source media.Source) SearchFunc {
 	for _, p := range fn.providers {
 		if p.source == source {

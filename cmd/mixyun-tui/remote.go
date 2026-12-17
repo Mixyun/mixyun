@@ -68,6 +68,13 @@ type RemoteBackend struct {
 	lrclib       *lyrics.Client
 	unison       *lyrics.Unison
 	betterLyrics *lyrics.BetterLyrics
+
+	canSearch   bool
+	sourcesMu   sync.RWMutex
+	sourceNames map[media.Source]string
+	noticeMu    sync.Mutex
+	noticeFns   map[int]func(player.Notice)
+	nextNotice  int
 }
 
 // readRemoteSettings reads the settings the desktop keeps in the shared data
@@ -206,12 +213,14 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 	}
 
 	set, data := readRemoteSettings(dirs)
-	return &RemoteBackend{
+	rb := &RemoteBackend{
 		dirs:    dirs,
 		set:     set,
 		setData: data,
 		session: sess,
-	}, nil
+	}
+	rb.probeSearch(ctx)
+	return rb, nil
 }
 
 func (r *RemoteBackend) Settings() settings.Settings {
@@ -397,13 +406,46 @@ func (r *RemoteBackend) ClearUpcoming() {
 	_ = r.session.Do(remote.Command{Op: remote.OpClear})
 }
 
-func (r *RemoteBackend) PlayTracks([]media.Track, int) {}
+func (r *RemoteBackend) PlayTracks(tracks []media.Track, index int) {
+	if !r.canSearch || r.dirs.Data == "" || index < 0 || index >= len(tracks) {
+		return
+	}
+	track := tracks[index]
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		res, err := control.Call(ctx, r.dirs.Data, control.Request{Command: "play", ID: track.ID})
+		if err != nil {
+			r.emitNotice(player.Notice{Message: err.Error(), Error: true})
+			return
+		}
+		if !res.OK && res.Error != "" {
+			r.emitNotice(player.Notice{Message: res.Error, Error: true})
+		}
+	}()
+}
 
 // PlayPartsFrom does nothing in remote mode: the terminal never lists a
 // desktop's search results, so it has no remote pages to start from.
 func (r *RemoteBackend) PlayPartsFrom(media.Track) {}
-func (r *RemoteBackend) Enqueue(media.Track)       {}
-func (r *RemoteBackend) IsLiked(string) bool       { return false }
+func (r *RemoteBackend) Enqueue(t media.Track) {
+	if !r.canSearch || r.dirs.Data == "" || t.ID == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		res, err := control.Call(ctx, r.dirs.Data, control.Request{Command: "queue-add", ID: t.ID})
+		if err != nil {
+			r.emitNotice(player.Notice{Message: err.Error(), Error: true})
+			return
+		}
+		if !res.OK && res.Error != "" {
+			r.emitNotice(player.Notice{Message: res.Error, Error: true})
+		}
+	}()
+}
+func (r *RemoteBackend) IsLiked(string) bool { return false }
 func (r *RemoteBackend) ToggleLike(context.Context, media.Track) (bool, error) {
 	return false, errors.New("unsupported in remote mode")
 }
@@ -422,8 +464,155 @@ func (r *RemoteBackend) AlbumTracks(context.Context, string) ([]media.Track, err
 func (r *RemoteBackend) ArtistTracks(context.Context, string) ([]media.Track, error) {
 	return nil, nil
 }
-func (r *RemoteBackend) SearchFuncs(media.Source) catalog.SearchFuncs { return catalog.SearchFuncs{} }
-func (r *RemoteBackend) RecordSearch(string)                          {}
+
+func (r *RemoteBackend) CanSearch() bool { return r.canSearch }
+
+func (r *RemoteBackend) SourceName(src media.Source) string {
+	r.sourcesMu.RLock()
+	name := r.sourceNames[src]
+	r.sourcesMu.RUnlock()
+	return name
+}
+
+func (r *RemoteBackend) Notices(fn func(player.Notice)) func() {
+	r.noticeMu.Lock()
+	if r.noticeFns == nil {
+		r.noticeFns = map[int]func(player.Notice){}
+	}
+	id := r.nextNotice
+	r.nextNotice++
+	r.noticeFns[id] = fn
+	r.noticeMu.Unlock()
+	return func() {
+		r.noticeMu.Lock()
+		delete(r.noticeFns, id)
+		r.noticeMu.Unlock()
+	}
+}
+
+func (r *RemoteBackend) emitNotice(n player.Notice) {
+	r.noticeMu.Lock()
+	fns := make([]func(player.Notice), 0, len(r.noticeFns))
+	for _, fn := range r.noticeFns {
+		fns = append(fns, fn)
+	}
+	r.noticeMu.Unlock()
+	for _, fn := range fns {
+		fn(n)
+	}
+}
+
+func (r *RemoteBackend) probeSearch(ctx context.Context) {
+	if r.dirs.Data == "" {
+		return
+	}
+	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if _, err := r.fetchSources(pctx); err == nil {
+		r.canSearch = true
+	}
+}
+
+func (r *RemoteBackend) fetchSources(ctx context.Context) ([]control.Source, error) {
+	if r.dirs.Data == "" {
+		return nil, errors.New("no local control directory")
+	}
+	res, err := control.Call(ctx, r.dirs.Data, control.Request{Command: "sources"})
+	if err != nil {
+		return nil, err
+	}
+	if !res.OK {
+		if res.Error != "" {
+			return nil, errors.New(res.Error)
+		}
+		return nil, errors.New("sources unavailable")
+	}
+	names := make(map[media.Source]string, len(res.Sources))
+	for _, s := range res.Sources {
+		if _, _, ok := media.ParsePluginSource(s.ID); ok && s.Name != "" {
+			names[s.ID] = s.Name
+		}
+	}
+	r.sourcesMu.Lock()
+	r.sourceNames = names
+	r.sourcesMu.Unlock()
+	return res.Sources, nil
+}
+
+func (r *RemoteBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
+	fn := catalog.SearchFuncs{Settings: r.Settings()}
+	if !r.canSearch || r.dirs.Data == "" {
+		return fn
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	sources, err := r.fetchSources(ctx)
+	if err != nil {
+		if only != "" {
+			fn.RegisterDirect(only, func(context.Context, string) (media.SearchResults, error) {
+				return catalog.EmptyResults(), err
+			})
+		}
+		return fn
+	}
+	foundOnly := false
+	for _, src := range sources {
+		if only != "" && src.ID != only {
+			continue
+		}
+		foundOnly = true
+		sourceID := src.ID
+		fn.RegisterDirect(sourceID, func(ctx context.Context, q string) (media.SearchResults, error) {
+			return r.searchOverIPC(ctx, sourceID, q)
+		})
+	}
+	if only != "" && !foundOnly {
+		fn.RegisterDirect(only, func(ctx context.Context, q string) (media.SearchResults, error) {
+			return r.searchOverIPC(ctx, only, q)
+		})
+	}
+	return fn
+}
+
+func (r *RemoteBackend) searchOverIPC(ctx context.Context, source media.Source, query string) (media.SearchResults, error) {
+	out := catalog.EmptyResults()
+	res, err := control.Call(ctx, r.dirs.Data, control.Request{
+		Command: "search",
+		Query:   query,
+		Source:  source,
+		Limit:   50,
+	})
+	if err != nil {
+		return out, err
+	}
+	if !res.OK {
+		if res.Error != "" {
+			return out, errors.New(res.Error)
+		}
+		return out, errors.New("search failed")
+	}
+	for _, ct := range res.Tracks {
+		var artists []media.Ref
+		if ct.Artist != "" {
+			artists = []media.Ref{{Name: ct.Artist}}
+		}
+		var album *media.Ref
+		if ct.Album != "" {
+			album = &media.Ref{Name: ct.Album}
+		}
+		out.Tracks = append(out.Tracks, media.Track{
+			ID:         ct.ID,
+			Source:     ct.Source,
+			Title:      ct.Title,
+			Artists:    artists,
+			Album:      album,
+			DurationMs: ct.Duration,
+		})
+	}
+	return out, nil
+}
+
+func (r *RemoteBackend) RecordSearch(string) {}
 
 func (r *RemoteBackend) initLyrics() {
 	r.lyricsOnce.Do(func() {

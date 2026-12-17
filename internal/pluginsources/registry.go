@@ -25,6 +25,7 @@ import (
 
 const (
 	maxSearchTracks = 50
+	maxCachedTracks = 1024
 	maxHosts        = 16
 	heldLifetime    = 30 * time.Minute
 	maxHeld         = 256
@@ -134,14 +135,20 @@ type Held struct {
 
 // Registry holds the loaded plugin sources and the prepared audio handles.
 type Registry struct {
-	mu       sync.RWMutex
-	bySource map[media.Source]*Entry
-	held     map[string]*Held
+	mu         sync.RWMutex
+	bySource   map[media.Source]*Entry
+	held       map[string]*Held
+	tracks     map[string]media.Track
+	trackOrder []string
 }
 
 // New returns an empty registry.
 func New() *Registry {
-	return &Registry{bySource: map[media.Source]*Entry{}, held: map[string]*Held{}}
+	return &Registry{
+		bySource: map[media.Source]*Entry{},
+		held:     map[string]*Held{},
+		tracks:   map[string]media.Track{},
+	}
 }
 
 // Register adds a source of a plugin. The plugin must be allowed by its
@@ -190,6 +197,11 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 			for token, held := range r.held {
 				if held.Source == source {
 					delete(r.held, token)
+				}
+			}
+			for id, track := range r.tracks {
+				if track.Source == source {
+					delete(r.tracks, id)
 				}
 			}
 			r.mu.Unlock()
@@ -267,7 +279,50 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 			}
 		}
 	}
+	if len(out) > 0 {
+		r.rememberTracks(source, out)
+	}
 	return out, nil
+}
+
+func (r *Registry) rememberTracks(source media.Source, tracks []media.Track) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.bySource[source]; !ok {
+		return
+	}
+	if r.tracks == nil {
+		r.tracks = map[string]media.Track{}
+	}
+	for _, t := range tracks {
+		if _, exists := r.tracks[t.ID]; !exists {
+			r.trackOrder = append(r.trackOrder, t.ID)
+		}
+		r.tracks[t.ID] = t
+	}
+	for len(r.tracks) > maxCachedTracks && len(r.trackOrder) > 0 {
+		oldest := r.trackOrder[0]
+		r.trackOrder = r.trackOrder[1:]
+		delete(r.tracks, oldest)
+	}
+}
+
+// LookupTrack returns a recently searched track by its canonical ID while
+// its plugin source remains loaded.
+func (r *Registry) LookupTrack(id string) (media.Track, bool) {
+	if r == nil {
+		return media.Track{}, false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	t, ok := r.tracks[id]
+	if !ok {
+		return media.Track{}, false
+	}
+	if _, loaded := r.bySource[t.Source]; !loaded {
+		return media.Track{}, false
+	}
+	return t, true
 }
 
 // Resolve asks the source of track for its audio at the best quality,

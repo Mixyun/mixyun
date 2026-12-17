@@ -10,7 +10,6 @@ import (
 
 	"github.com/grafana/sobek"
 
-	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -41,12 +40,8 @@ type pluginLyricsQuery struct {
 func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 	h := pl.h
 	reg := &lyricsRegistration{key: key, name: name, plugin: pl.id, pl: pl, fn: fn}
-	reg.release = h.a.RegisterLyricsProvider(app.LyricsProvider{
-		ID:   key,
-		Name: name,
-		Query: func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
-			return pl.callLyricsProvider(ctx, fn, track, q)
-		},
+	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+		return pl.callLyricsProvider(ctx, fn, track, q)
 	})
 	h.mu.Lock()
 	if h.running[pl.id] != pl || h.closed {

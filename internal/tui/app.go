@@ -115,21 +115,25 @@ type App struct {
 	drillID         int
 
 	// Search state.
-	searchInput    []rune
-	searchTyping   bool
-	searchTab      SearchTab
-	searchCursor   int
-	searchCaret    int
-	searchCancel   context.CancelFunc
-	searchID       int
-	searchPending  int
-	searchContext  context.Context
-	searchQuery    string
-	searchRes      media.SearchResults
-	searchSources  []sourceStatus
-	searchTop      int
-	searchRecorded bool
-	searchDrill    *drillLevel
+	searchInput         []rune
+	searchTyping        bool
+	searchTab           SearchTab
+	searchSource        media.Source
+	availSources        []media.Source
+	availSourcesLoaded  bool
+	availSourcesLoading bool
+	searchCursor        int
+	searchCaret         int
+	searchCancel        context.CancelFunc
+	searchID            int
+	searchPending       int
+	searchContext       context.Context
+	searchQuery         string
+	searchRes           media.SearchResults
+	searchSources       []sourceStatus
+	searchTop           int
+	searchRecorded      bool
+	searchDrill         *drillLevel
 
 	// Accounts / NetEase QR state.
 	accounts        []AccountStatus
@@ -462,8 +466,15 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		a.handlePlayPart()
 	case ActionSearch:
 		a.view = ViewSearch
-		a.searchTyping = !a.snap.RemoteMode
-		a.searchCaret = len(a.searchInput)
+		if a.canSearch() {
+			a.searchTyping = true
+			a.searchCaret = len(a.searchInput)
+			a.ensureAvailSources()
+		}
+	case ActionFilterSource:
+		if a.view == ViewSearch && a.canSearch() {
+			a.cycleSearchSource(ctx, 1)
+		}
 	case ActionViewLyrics:
 		a.view = ViewLyrics
 	case ActionViewQueue:
@@ -478,6 +489,9 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		}
 	case ActionViewSearch:
 		a.view = ViewSearch
+		if a.canSearch() {
+			a.ensureAvailSources()
+		}
 	case ActionViewAccounts:
 		a.view = ViewAccounts
 		if !a.accountsLoaded && !a.accountsLoading {
@@ -654,7 +668,7 @@ func (a *App) handleEnter(ctx context.Context) {
 			}
 		}
 	case ViewSearch:
-		if a.snap.RemoteMode {
+		if !a.canSearch() {
 			return
 		}
 		if a.searchDrill != nil {
@@ -785,7 +799,7 @@ func (a *App) handleLike(ctx context.Context) {
 }
 
 func (a *App) handleEnqueue() {
-	if a.snap.RemoteMode {
+	if a.snap.RemoteMode && (a.view != ViewSearch || !a.canSearch()) {
 		return
 	}
 	t, ok := a.selectedTrack()
@@ -1118,6 +1132,25 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%02d:%02d", m, s)
 }
 
+func (a *App) canSearch() bool {
+	if !a.snap.RemoteMode {
+		return true
+	}
+	if rs, ok := a.backend.(interface{ CanSearch() bool }); ok {
+		return rs.CanSearch()
+	}
+	return false
+}
+
+func (a *App) sourceLabel(src media.Source) string {
+	if namer, ok := a.backend.(interface{ SourceName(media.Source) string }); ok {
+		if name := namer.SourceName(src); name != "" {
+			return name
+		}
+	}
+	return sourceBadge(src)
+}
+
 func sourceBadge(src media.Source) string {
 	switch src {
 	case media.SourceBilibili:
@@ -1141,6 +1174,15 @@ func sourceBadge(src media.Source) string {
 	default:
 		if src == "" {
 			return ""
+		}
+		if plugin, id, ok := media.ParsePluginSource(src); ok {
+			if name := src.Info().Name; name != "" {
+				return name
+			}
+			if plugin == id {
+				return id
+			}
+			return plugin + "/" + id
 		}
 		return string(src)
 	}

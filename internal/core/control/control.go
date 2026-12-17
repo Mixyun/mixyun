@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -45,11 +46,25 @@ type Track struct {
 	Source   media.Source `json:"source"`
 	Title    string       `json:"title"`
 	Artist   string       `json:"artist"`
+	Album    string       `json:"album,omitempty"`
 	Duration int          `json:"duration_ms"`
 }
 
 func describe(t media.Track) Track {
-	return Track{ID: t.ID, Source: t.RecordingSource(), Title: t.Title, Artist: t.ArtistNames(), Duration: t.DurationMs}
+	album := ""
+	if t.Album != nil {
+		album = t.Album.Name
+	}
+	return Track{ID: t.ID, Source: t.RecordingSource(), Title: t.Title, Artist: t.ArtistNames(), Album: album, Duration: t.DurationMs}
+}
+
+// Source describes an enabled, searchable music source.
+type Source struct {
+	ID            media.Source `json:"id"`
+	Name          string       `json:"name"`
+	Plugin        string       `json:"plugin,omitempty"`
+	SelectQuality bool         `json:"select_quality,omitempty"`
+	Lyrics        bool         `json:"lyrics,omitempty"`
 }
 
 type Status struct {
@@ -121,14 +136,16 @@ type Response struct {
 	Playlist  *Playlist      `json:"playlist,omitempty"`
 	Page      *Page          `json:"page,omitempty"`
 	Tracks    []Track        `json:"tracks"`
+	Sources   []Source       `json:"sources,omitempty"`
 	Failed    []media.Source `json:"failed_sources,omitempty"`
 }
 
 type Service struct {
-	Player   *player.Player
-	Settings func() settings.Settings
-	Search   func(media.Source) catalog.SearchFuncs
-	Lookup   func(context.Context, media.Source, string) (media.Track, error)
+	Player        *player.Player
+	Settings      func() settings.Settings
+	Search        func(media.Source) catalog.SearchFuncs
+	PluginSources *pluginsources.Registry
+	Lookup        func(context.Context, media.Source, string) (media.Track, error)
 	// Parts lists a Bilibili video's pages in page order. Nil leaves the
 	// multi-part commands unavailable, as in a player without Bilibili.
 	Parts  func(context.Context, media.Source, string) ([]media.Track, error)
@@ -156,6 +173,12 @@ func (r Request) Validate() error {
 		}
 		if r.Command != "bilibili-play" && r.Part != 0 {
 			return errors.New("part is only for bilibili play")
+		}
+		return nil
+	}
+	if r.Command == "sources" {
+		if r.ID != "" || r.Query != "" || r.Source != "" || r.Limit != 0 || r.Offset != 0 || r.Index != 0 || r.To != 0 || r.UID != "" || r.ToUID != "" || r.Value != 0 || r.Part != 0 {
+			return errors.New("sources takes no arguments")
 		}
 		return nil
 	}
@@ -190,8 +213,11 @@ func (r Request) Validate() error {
 	if r.Query != "" && r.Command != "play" && r.Command != "search" {
 		return errors.New("unexpected query")
 	}
-	if r.Source != "" && (r.Query == "" || !r.Source.Info().Search) {
-		return errors.New("provide a supported source and query")
+	if r.Source != "" {
+		_, _, isPlugin := media.ParsePluginSource(r.Source)
+		if r.Query == "" || (!isPlugin && !r.Source.Info().Search) {
+			return errors.New("provide a supported source and query")
+		}
 	}
 	if r.Limit < 0 || r.Limit > 100 {
 		return errors.New("limit must be 1 to 100")
@@ -204,7 +230,7 @@ func (r Request) Validate() error {
 		if r.Index < 0 || r.To < 0 {
 			return errors.New("queue indices must be non-negative")
 		}
-	case "status", "queue", "next", "previous", "pause", "play", "lyrics", "playlists", "playlist":
+	case "status", "queue", "next", "previous", "pause", "play", "lyrics", "playlists", "playlist", "sources":
 	case "search":
 		if strings.TrimSpace(r.Query) == "" {
 			return errors.New("provide a search query")
@@ -227,6 +253,9 @@ func (svc Service) search(ctx context.Context, r Request) ([]media.Track, []medi
 	fn := svc.Search(r.Source)
 	sources := fn.Sources()
 	if len(sources) == 0 {
+		if _, _, isPlugin := media.ParsePluginSource(r.Source); isPlugin {
+			return nil, nil, errors.New("source disabled")
+		}
 		return nil, nil, errors.New("no enabled, connected search source")
 	}
 	found := make(map[media.Source][]media.Track)
@@ -256,6 +285,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	out := Response{Tracks: []Track{}}
 	if err := r.Validate(); err != nil {
 		return out, err
+	}
+	if r.Command == "sources" {
+		return svc.listSources()
 	}
 	// Browsing local playlists reads the library only: it neither needs a
 	// player nor touches one, so the queue and its progress stay as they
@@ -339,12 +371,15 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if err != nil {
 			return out, err
 		}
-		if !svc.Settings().MediaOn(source) {
+		if svc.sourceDisabled(source) {
 			return out, errors.New("source disabled")
 		}
 		track, err := svc.Lookup(ctx, source, id)
 		if errors.Is(err, qqmusic.ErrRestricted) || errors.Is(err, qqmusic.ErrPreview) || errors.Is(err, qqmusic.ErrUnavailable) {
 			return out, err
+		}
+		if errors.Is(err, pluginsources.ErrDisabled) {
+			return out, errors.New("source disabled")
 		}
 		if err != nil || track.ID != r.ID || track.RecordingSource() != source {
 			return out, errors.New("track unavailable or source disabled")
@@ -419,13 +454,13 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		}
 	case "next":
 		if !p.NextWhen(func(it player.Item) bool {
-			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+			return !svc.trackSourceDisabled(it.Track)
 		}) {
 			return out, errors.New("source disabled")
 		}
 	case "previous":
 		if !p.PreviousWhen(func(it player.Item) bool {
-			return svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) || it.Track.RecordingSource() != media.SourceBilibili
+			return !svc.trackSourceDisabled(it.Track)
 		}) {
 			return out, errors.New("source disabled")
 		}
@@ -476,26 +511,106 @@ func statusOf(state player.State) *Status {
 	return status
 }
 
+func (svc Service) listSources() (Response, error) {
+	out := Response{Tracks: []Track{}, Sources: []Source{}}
+	if svc.Search == nil {
+		return out, errors.New("search unavailable")
+	}
+	for _, src := range svc.Search("").Sources() {
+		out.Sources = append(out.Sources, describeSource(src, svc.PluginSources))
+	}
+	return out, nil
+}
+
+func describeSource(src media.Source, reg *pluginsources.Registry) Source {
+	if plugin, _, ok := media.ParsePluginSource(src); ok {
+		if reg != nil {
+			if entry, exists := reg.Get(src); exists {
+				return Source{
+					ID:            src,
+					Name:          entry.Name,
+					Plugin:        plugin,
+					SelectQuality: entry.SelectQuality,
+					Lyrics:        entry.Lyrics,
+				}
+			}
+		}
+		info := src.Info()
+		name := info.Name
+		if name == "" {
+			name = string(src)
+		}
+		return Source{
+			ID:            src,
+			Name:          name,
+			Plugin:        plugin,
+			SelectQuality: info.SelectQuality,
+			Lyrics:        info.NativeLyrics,
+		}
+	}
+	return Source{ID: src, Name: builtinSourceName(src)}
+}
+
+func builtinSourceName(src media.Source) string {
+	switch src {
+	case media.SourceYouTube:
+		return "YouTube Music"
+	case media.SourceNetEase:
+		return "NetEase Cloud Music"
+	case media.SourceSpotify:
+		return "Spotify"
+	case media.SourceBilibili:
+		return "Bilibili"
+	case media.SourceQQMusic:
+		return "QQ Music"
+	case media.SourceNavidrome:
+		return "Navidrome"
+	case media.SourceJellyfin:
+		return "Jellyfin"
+	case media.SourceFile:
+		return "Local"
+	default:
+		return string(src)
+	}
+}
+
+func (svc Service) sourceDisabled(source media.Source) bool {
+	if svc.Settings != nil && !svc.Settings().MediaOn(source) {
+		return true
+	}
+	if _, _, ok := media.ParsePluginSource(source); ok && svc.PluginSources != nil {
+		return !svc.PluginSources.Has(source)
+	}
+	return false
+}
+
+func (svc Service) trackSourceDisabled(t media.Track) bool {
+	src := t.RecordingSource()
+	if src == media.SourceBilibili {
+		return svc.Settings != nil && !svc.Settings().MediaOn(media.SourceBilibili)
+	}
+	if _, _, ok := media.ParsePluginSource(src); ok && svc.PluginSources != nil {
+		return !svc.PluginSources.Has(src)
+	}
+	return false
+}
+
 // refuseDisabledPlay keeps play and seek from loading audio of a source
 // the user turned off, as a restored queue's current page may be after a
 // restart: resuming it or seeking a track that isn't loaded yet asks the
 // source to play it. Next and Previous check their actual target on the
 // player goroutine in the move's own task.
 func refuseDisabledPlay(svc Service, r Request, state player.State, selected *media.Track) error {
-	if svc.Settings == nil || svc.Settings().MediaOn(media.SourceBilibili) {
-		return nil
-	}
-	bilibiliOff := func(t media.Track) bool { return t.RecordingSource() == media.SourceBilibili }
 	switch r.Command {
 	case "play":
 		if selected == nil {
-			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+			if cur, ok := state.Current(); ok && svc.trackSourceDisabled(cur.Track) {
 				return errors.New("source disabled")
 			}
 		}
 	case "seek":
 		if state.Source == nil {
-			if cur, ok := state.Current(); ok && bilibiliOff(cur.Track) {
+			if cur, ok := state.Current(); ok && svc.trackSourceDisabled(cur.Track) {
 				return errors.New("source disabled")
 			}
 		}

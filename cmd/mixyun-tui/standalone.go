@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/audio/output"
 	"github.com/fzn0x/mixmusic/internal/bilibili"
@@ -30,6 +31,8 @@ import (
 	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/plugins"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -110,6 +113,16 @@ type StandaloneBackend struct {
 	lrclib       *lyrics.Client
 	unison       *lyrics.Unison
 	betterLyrics *lyrics.BetterLyrics
+
+	pluginOnce        sync.Once
+	pluginSources     *pluginsources.Registry
+	pluginHostOnce    sync.Once
+	addonsMgr         *addons.Manager
+	addonStorage      *addons.Storage
+	pluginHost        *plugins.Host
+	pluginSyncMu      sync.Mutex
+	pluginInitialized bool
+	pluginClosed      bool
 
 	// Subscribers notified on player state changes.
 	stopControl func()
@@ -211,7 +224,7 @@ func (b *StandaloneBackend) Subscribe(fn func()) (cancel func()) {
 func (b *StandaloneBackend) Toggle() {
 	st := b.player.State()
 	if !(st.Playing || st.Waiting && st.WillPlay) {
-		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+		if cur, ok := st.Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
 			b.refuse(errBilibiliOff)
 			return
 		}
@@ -219,7 +232,7 @@ func (b *StandaloneBackend) Toggle() {
 	b.player.ToggleOnce()
 }
 func (b *StandaloneBackend) Play() {
-	if cur, ok := b.player.State().Current(); ok && b.bilibiliOff(cur.Track) {
+	if cur, ok := b.player.State().Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
 		b.refuse(errBilibiliOff)
 		return
 	}
@@ -227,14 +240,14 @@ func (b *StandaloneBackend) Play() {
 }
 func (b *StandaloneBackend) Pause() { b.player.Pause() }
 func (b *StandaloneBackend) Next() {
-	if !b.player.NextWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
+	if !b.player.NextWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) && !b.pluginSourceOff(it.Track) }) {
 		b.refuse(errBilibiliOff)
 		return
 	}
 	b.chosen()
 }
 func (b *StandaloneBackend) Previous() {
-	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) }) {
+	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.bilibiliOff(it.Track) && !b.pluginSourceOff(it.Track) }) {
 		b.refuse(errBilibiliOff)
 		return
 	}
@@ -243,7 +256,7 @@ func (b *StandaloneBackend) Previous() {
 func (b *StandaloneBackend) Seek(pos time.Duration) {
 	st := b.player.State()
 	if st.Source == nil {
-		if cur, ok := st.Current(); ok && b.bilibiliOff(cur.Track) {
+		if cur, ok := st.Current(); ok && (b.bilibiliOff(cur.Track) || b.pluginSourceOff(cur.Track)) {
 			b.refuse(errBilibiliOff)
 			return
 		}
@@ -468,6 +481,24 @@ func (b *StandaloneBackend) terminalSearch(only media.Source) catalog.SearchFunc
 }
 
 func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context.Context, *subsonic.Client, string) (media.SearchResults, error)) catalog.SearchFuncs {
+	b.syncPlugins()
+	fn := b.builtinSearchFuncs(only, searchND)
+	for _, entry := range b.PluginSources().List() {
+		source := entry.Source
+		if only != "" && only != source {
+			continue
+		}
+		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
+			tracks, err := b.PluginSources().Search(ctx, source, q)
+			out := catalog.EmptyResults()
+			out.Tracks = tracks
+			return out, err
+		})
+	}
+	return fn
+}
+
+func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(context.Context, *subsonic.Client, string) (media.SearchResults, error)) catalog.SearchFuncs {
 	set := b.Settings()
 	fn := catalog.SearchFuncs{Settings: set}
 	want := func(source media.Source) bool { return (only == "" || only == source) && set.MediaOn(source) }
@@ -556,6 +587,12 @@ func searchNavidrome(ctx context.Context, nd *subsonic.Client, query string) (me
 // from this alone, without asking a translation service.
 func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (lyrics.Lyrics, *lyrics.Translation, error) {
 	set := b.Settings()
+	if _, _, ok := media.ParsePluginSource(track.RecordingSource()); ok {
+		b.syncPlugins()
+		if l, has, err := b.PluginSources().Lyrics(ctx, track); err == nil && has && (len(l.Lines) > 0 || l.Instrumental) {
+			return l, nil, nil
+		}
+	}
 	var localLyr lyrics.Lyrics
 	hasLocal := false
 	if track.Source == media.SourceFile {
@@ -772,6 +809,7 @@ func (b *StandaloneBackend) Flush() error {
 	if b.stopControl != nil {
 		b.stopControl()
 	}
+	b.closePlugins()
 	b.player.Flush()
 	b.player.Close()
 	b.engMu.Lock()
@@ -995,6 +1033,9 @@ func (b *StandaloneBackend) openAudioSource(ctx context.Context, rawURL string, 
 	if native, ok := strings.CutPrefix(u.Path, "/jellyfin/"); ok {
 		return b.openJellyfinStream(ctx, native, interrupted)
 	}
+	if token, ok := strings.CutPrefix(u.Path, "/plugin/"); ok {
+		return pluginsources.OpenAudio(ctx, b.PluginSources(), token, interrupted, nil)
+	}
 	b.initStream()
 	if videoID, ok := strings.CutPrefix(u.Path, stream.LivePath("")); ok {
 		return b.proxy.OpenLive(ctx, videoID, interrupted)
@@ -1099,6 +1140,9 @@ func (s tuiPlayerServices) Prepare(ctx context.Context, track media.Track) (play
 
 func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track) (player.Source, error) {
 	track.Source = track.RecordingSource()
+	if _, _, ok := media.ParsePluginSource(track.Source); ok {
+		return s.b.preparePluginStream(ctx, track)
+	}
 	switch track.Source.Info().Playback {
 	case media.NoPlayback:
 		return player.Source{}, media.ErrBadID

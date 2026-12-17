@@ -86,8 +86,21 @@ func run(daemon bool) error {
 				return index.Tracks()
 			}
 			return nil
-		}}
-		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, Lookup: clients.Lookup, Lyrics: lyricSource(sb),
+		}, Library: func() []media.Track {
+			liked := sb.library.Liked()
+			recent := sb.library.RecentTracks(100)
+			out := make([]media.Track, 0, len(liked)+len(recent))
+			out = append(out, liked...)
+			out = append(out, recent...)
+			return out
+		}, Plugins: sb.PluginSources()}
+		lookup := func(ctx context.Context, source media.Source, id string) (media.Track, error) {
+			if _, _, ok := media.ParsePluginSource(source); ok {
+				sb.syncPlugins()
+			}
+			return clients.Lookup(ctx, source, id)
+		}
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, PluginSources: sb.PluginSources(), Lookup: lookup, Lyrics: lyricSource(sb),
 			Playlists: func() []media.Playlist { return sb.library.Playlists() },
 			Playlist:  func(id string) (media.Playlist, error) { return sb.library.Playlist(id) },
 			Parts: func(ctx context.Context, source media.Source, id string) ([]media.Track, error) {
@@ -119,6 +132,7 @@ func run(daemon bool) error {
 			}
 		}()
 		if daemon {
+			sb.syncPlugins()
 			<-ctx.Done()
 			return sb.Flush()
 		}

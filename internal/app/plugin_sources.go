@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -56,18 +55,4 @@ func (p *Player) preparePluginStream(ctx context.Context, track media.Track) (Pl
 		URL:   schemeURL(streamScheme) + "plugin/" + token,
 		Track: track,
 	}, nil
-}
-
-// pluginTokenValid reports whether token is the opaque handle shape the
-// stream scheme gives a prepared plugin source's audio.
-func pluginTokenValid(token string) bool {
-	if len(token) != 32 {
-		return false
-	}
-	for _, r := range token {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
-			return false
-		}
-	}
-	return !strings.ContainsAny(token, "/?#")
 }
