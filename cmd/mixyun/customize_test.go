@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -43,7 +45,7 @@ func TestSuggestionSourceChange(t *testing.T) {
 func TestSourcesOff(t *testing.T) {
 	s := newTestShell(t)
 	customize(t, s, func(c *settings.Customize) {
-		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic}
+		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceBilibili, settings.SourceQQMusic, settings.SourceKugou}
 	})
 	tt := testerOf(t, s, 1280, 1400)
 	delete(s.loads, "home:spotify")
@@ -124,5 +126,39 @@ func TestBilibiliSearchScope(t *testing.T) {
 	}
 	if len(response.Additional[media.SourceBilibili].Tracks) != 1 {
 		t.Error("cached results mutated")
+	}
+}
+
+// TestSourcesLastSwitchIgnoresKuwoKey keeps a migrated settings file's
+// hidden kuwo key from counting against the visible source switches: with
+// two visible sources still on, both switches stay operable.
+func TestSourcesLastSwitchIgnoresKuwoKey(t *testing.T) {
+	s := newTestShell(t)
+	off := []string{"kuwo"}
+	for _, key := range settings.MusicSources {
+		if key != settings.SourceYouTube && key != settings.SourceNAS {
+			off = append(off, key)
+		}
+	}
+	s.set.SourcesOff = off
+	tt := testerOf(t, s, 1280, 2000)
+	show(s, tt, "/settings/sources")
+	for _, key := range []string{settings.SourceYouTube, settings.SourceNAS} {
+		name := sourceLabel(key)
+		a, ok := tt.AccessByRole(ui.RoleSwitch, name)
+		if !ok || a.Disabled || !a.Checked {
+			t.Fatalf("switch %q = %+v, %v; want enabled and on", name, a, ok)
+		}
+	}
+	clickSwitch(t, s, tt, sourceLabel(settings.SourceNAS))
+	if s.set.SourceOn(settings.SourceNAS) {
+		t.Fatal("NAS switch did not turn off")
+	}
+	if !slices.Contains(s.set.SourcesOff, "kuwo") {
+		t.Errorf("hidden kuwo key was lost: %v", s.set.SourcesOff)
+	}
+	a, ok := tt.AccessByRole(ui.RoleSwitch, sourceLabel(settings.SourceYouTube))
+	if !ok || !a.Disabled || !a.Checked {
+		t.Errorf("last visible source switch = %+v, %v; want disabled and on", a, ok)
 	}
 }

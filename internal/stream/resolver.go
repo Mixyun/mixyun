@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/bilibili"
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/proc"
 	"github.com/fzn0x/mixmusic/internal/qqmusic"
 	"github.com/fzn0x/mixmusic/internal/tools"
@@ -133,9 +134,9 @@ func NavidromeSong(key string) (string, bool) {
 var ErrBadVideoID = errors.New("stream: not a YouTube video id")
 
 // ValidVideoID reports whether id is a YouTube video ID, or the key of a
-// NetEase, Navidrome, Bilibili or QQ Music recording.
+// NetEase, Navidrome, Bilibili, QQ Music or Kugou recording.
 func ValidVideoID(id string) bool {
-	return videoIDRe.MatchString(id) || IsBilibiliKey(id) || IsQQMusicKey(id)
+	return videoIDRe.MatchString(id) || IsBilibiliKey(id) || IsQQMusicKey(id) || IsKugouKey(id)
 }
 
 func BilibiliKey(id string) string { return "bv." + id }
@@ -152,6 +153,16 @@ func QQMusicKey(mid string) string { return "qq." + mid }
 func IsQQMusicKey(key string) bool {
 	mid, ok := strings.CutPrefix(key, "qq.")
 	return ok && qqmusic.ValidMID(mid)
+}
+
+// KugouKey returns the key the proxy and the cache know a Kugou song's audio
+// by: "kg." and the recording's upper-cased file hash.
+func KugouKey(hash string) string { return "kg." + kugou.NormalizeHash(hash) }
+
+// IsKugouKey reports whether key is the key of a Kugou recording.
+func IsKugouKey(key string) bool {
+	hash, ok := strings.CutPrefix(key, "kg.")
+	return ok && kugou.ValidHash(hash)
 }
 
 // qqAudioMime returns the MIME type of a QQ Music audio URL, from the file
@@ -296,6 +307,9 @@ type Resolver struct {
 	// Navidrome, when set, finds the audio of the user's Navidrome songs,
 	// by their song ID.
 	Navidrome func(ctx context.Context, songID string) (Stream, error)
+	// Kugou, when set, resolves a Kugou recording's temporary audio address
+	// by its file hash; nil uses the Kugou package.
+	Kugou func(ctx context.Context, hash string) (string, error)
 
 	mu      sync.Mutex
 	quality Quality
@@ -519,6 +533,19 @@ func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality)
 			return Stream{}, err
 		}
 		return Stream{URL: link, MimeType: qqAudioMime(link), Expires: time.Now().Add(expiryMargin + 5*time.Minute)}, nil
+	}
+	if hash, ok := strings.CutPrefix(videoID, "kg."); ok {
+		resolve := r.Kugou
+		if resolve == nil {
+			resolve = kugou.Resolve
+		}
+		link, err := resolve(ctx, hash)
+		if err != nil {
+			return Stream{}, err
+		}
+		// The legacy endpoint serves 128 kbps MP3 recordings. Its
+		// temporary address is resolved again for each play.
+		return Stream{URL: link, MimeType: "audio/mpeg", Bitrate: 128, Expires: time.Now().Add(expiryMargin + 5*time.Minute)}, nil
 	}
 	if song, ok := NetEaseSong(videoID); ok {
 		if r.NetEase == nil {

@@ -9,6 +9,7 @@ import (
 func TestSourceBadge(t *testing.T) {
 	for source, want := range map[media.Source]string{
 		media.SourceQQMusic:  "QQ Music",
+		media.SourceKugou:    "Kugou Music",
 		media.SourceBilibili: "Bilibili",
 	} {
 		if got := sourceBadge(source); got != want {

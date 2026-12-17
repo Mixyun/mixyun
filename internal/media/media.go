@@ -30,6 +30,8 @@ const (
 	SourceBilibili Source = "bilibili"
 	// SourceQQMusic is QQ Music (QQ 音乐).
 	SourceQQMusic Source = "qqmusic"
+	// SourceKugou is Kugou Music (酷狗音乐).
+	SourceKugou Source = "kugou"
 	// SourceLocal is MixMusic itself: playlists made in the app.
 	SourceLocal Source = "local"
 	// SourceFile is the music kept on the user's computer, which MixMusic

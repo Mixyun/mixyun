@@ -5807,7 +5807,7 @@
   "sourcesFiles": "Local files",
   "sourcesGroup": "Music sources",
   "sourcesMatchNote": "Spotify's songs play by finding them here: matching still looks here while it's off, but if it can't, some Spotify songs may not play.",
-  "sourcesResetAbout": "Turns every music source on.",
+  "sourcesResetAbout": "Restores the default music sources.",
   "sourcesYouTube": "YouTube videos",
   "speedAt": "{speed}, at their own pitch.",
   "@speedAt": {

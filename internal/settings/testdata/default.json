@@ -37,7 +37,10 @@
   "lyricsRomanize": {},
   "skippedYtdlp": "",
   "homeShelves": [],
-  "sourcesOff": [],
+  "schema": 3,
+  "sourcesOff": [
+    "kugou"
+  ],
   "homePivot": "",
   "sidebarHidden": [],
   "spotifyPlayback": "here",

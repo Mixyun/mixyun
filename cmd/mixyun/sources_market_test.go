@@ -32,7 +32,9 @@ func TestSourcesMovedToMarketplaceAndPlugins(t *testing.T) {
 
 	// The last source on cannot be turned off from the new entry.
 	for _, key := range settings.MusicSources[1:] {
-		clickSwitch(t, s, tt, sourceLabel(key))
+		if s.set.SourceOn(key) {
+			clickSwitch(t, s, tt, sourceLabel(key))
+		}
 	}
 	for _, key := range settings.MusicSources[1:] {
 		if s.set.SourceOn(key) {

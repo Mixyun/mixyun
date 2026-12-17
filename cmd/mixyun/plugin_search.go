@@ -11,10 +11,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 )
 
-// pluginScopeBase is the first scope of a plugin source, after the
-// built-in services' scopes and YouTube's own videos.
-const pluginScopeBase = 8
-
 // searchSourceInfo is one plugin source's scope data, captured with its
 // name so an unregister during a frame cannot change a label or an index.
 type searchSourceInfo struct {

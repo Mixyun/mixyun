@@ -1124,6 +1124,8 @@ func sourceBadge(src media.Source) string {
 		return "Bilibili"
 	case media.SourceQQMusic:
 		return "QQ Music"
+	case media.SourceKugou:
+		return "Kugou Music"
 	case media.SourceNetEase:
 		return "NetEase"
 	case media.SourceYouTube:

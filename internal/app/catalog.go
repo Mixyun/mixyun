@@ -13,6 +13,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/bilibili"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -90,6 +91,7 @@ func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
 	if c.a.jellyfinSearchReady() {
 		fn.Register(media.SourceJellyfin, c.a.jellyfinSearch)
 	}
+	fn.Register(media.SourceKugou, kugou.Search)
 	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
 	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
 		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))

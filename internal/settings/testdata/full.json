@@ -71,6 +71,7 @@
       "hidden": true
     }
   ],
+  "schema": 4,
   "sourcesOff": [
     "youtube",
     "podcasts"

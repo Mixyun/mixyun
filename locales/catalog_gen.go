@@ -20462,11 +20462,11 @@ func (msgs Messages) SourcesMatchNote() string {
 	return Catalog.Format(msgs.locale, "sourcesMatchNote", nil)
 }
 
-// SourcesResetAbout says "Turns every music source on."
+// SourcesResetAbout says "Restores the default music sources."
 // in the language the app shows.
 func SourcesResetAbout() string { return In(i18n.Locale()).SourcesResetAbout() }
 
-// SourcesResetAbout says "Turns every music source on."
+// SourcesResetAbout says "Restores the default music sources."
 // in the language of msgs.
 func (msgs Messages) SourcesResetAbout() string {
 	return Catalog.Format(msgs.locale, "sourcesResetAbout", nil)

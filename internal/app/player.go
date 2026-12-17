@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/fzn0x/mixmusic/internal/kugou"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -57,6 +58,13 @@ type PlaybackSource struct {
 // between windows.
 type Player struct{ a *App }
 
+// The Kugou checks are variables so tests can prove a failed audio probe
+// is not hidden by the resolver's fresh cache.
+var (
+	kugouVerifyTrack  = kugou.VerifyTrack
+	kugouConfirmAudio = kugou.ConfirmAudio
+)
+
 // Prepare finds how to play a track: the URL of its audio, found ahead so
 // that errors such as YouTube refusing it show before playback starts, a
 // Spotify Connect device, or Spotify in MixMusic.
@@ -102,6 +110,24 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	track.Source = track.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return p.preparePluginStream(ctx, track)
+	}
+	if track.Source == media.SourceKugou {
+		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceKugou) {
+			return PlaybackSource{}, errors.New("source disabled")
+		}
+		if p.a.offline() {
+			key, ok := p.a.kugouCachedKey(track)
+			if !ok {
+				return PlaybackSource{}, player.ErrOffline
+			}
+			return PlaybackSource{Mode: PlaybackStream, URL: streamURL(key), Track: track, Cached: true}, nil
+		}
+		// Kugou's legacy endpoint answers a hash without verifying the
+		// recording: confirm from its own response that this hash is the
+		// recording the queue or favorite names before anything resolves it.
+		if err := kugouVerifyTrack(ctx, track); err != nil {
+			return PlaybackSource{}, err
+		}
 	}
 	switch track.Source.Info().Playback {
 	case media.NASFile:
@@ -193,7 +219,17 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 			return liveSource(src, videoID), nil
 		}
 		// Resolve gives what it found at once.
-		if s, err := p.a.resolver.Resolve(ctx, videoID); err == nil && s.Surround != nil {
+		s, err := p.a.resolver.Resolve(ctx, videoID)
+		if err != nil {
+			return PlaybackSource{}, err
+		}
+		if track.Source == media.SourceKugou {
+			if err := kugouConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+				p.a.resolver.Forget(videoID)
+				return PlaybackSource{}, err
+			}
+		}
+		if s.Surround != nil {
 			src.SurroundURL = surroundURL
 		}
 		// Its measure was kept as it was found, else it is asked for now.
@@ -224,6 +260,12 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 		// yt-dlp tells no loudness: YouTube's player API does, while
 		// YouTube holds yt-dlp's stream back.
 		p.a.loudness.learn(videoID)
+	}
+	if track.Source == media.SourceKugou {
+		if err := kugouConfirmAudio(ctx, s.URL, int64(track.DurationMs)); err != nil {
+			p.a.resolver.Forget(videoID)
+			return PlaybackSource{}, err
+		}
 	}
 	return src, nil
 }
