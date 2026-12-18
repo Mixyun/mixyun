@@ -7,7 +7,7 @@
 <h1 align="center">混云 Mixyun</h1>
 
 <p align="center">
-  <strong>多源合一 · 轻量高性能 · 更懂你的漫游 · CLI &amp; MCP 让 Agent 帮你管音乐 · 多端同步</strong>
+  <strong>多源合一 · 轻量高性能 · 更懂你的漫游 · 原生 Agent 控制支持 · 多端同步</strong>
 </p>
 
 <p align="center">
@@ -48,8 +48,8 @@
       内置多音源漫游，提供<strong>熟悉 / 均衡 / 探索</strong>三档模式，跨本地、自建库与插件音源自动发现下一首。每首歌展示推荐理由，「不感兴趣」一键撤销；品味画像纯本地保存且默认关闭学习，随时查看、遗忘、导出或清除。
     </td>
     <td width="50%" valign="top">
-      <strong>CLI &amp; MCP，让你的 Agent 帮你管音乐</strong><br />
-      提供纯 Go 终端客户端 <code>mixyun</code>（支持 <code>--json</code> CLI、交互式 TUI 与无头 <code>daemon</code>，桌面端运行时自动无缝遥控）以及本地 MCP 服务——让 AI Agent 直接帮你跨源搜歌、编排播放队列、切歌、读歌词与管理歌单。
+      <strong>原生 Agent 控制支持（CLI &amp; MCP）</strong><br />
+      内置本地 MCP 服务与纯 Go 终端客户端 <code>mixyun</code>（支持 <code>--json</code> CLI、交互式 TUI 与无头 <code>daemon</code>，桌面端运行时自动无缝遥控），让你的 AI Agent 原生接管跨源搜歌、编排队列、切歌、读歌词与歌单管理。
     </td>
   </tr>
   <tr>

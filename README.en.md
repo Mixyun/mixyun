@@ -7,7 +7,7 @@
 <h1 align="center">Mixyun</h1>
 
 <p align="center">
-  <strong>All-in-One Sources · Lightweight &amp; Fast · Smarter Roam · Agent-Ready CLI &amp; MCP · Multi-Device Sync</strong>
+  <strong>All-in-One Sources · Lightweight &amp; Fast · Smarter Roam · Native Agent Control · Multi-Device Sync</strong>
 </p>
 
 <p align="center">
@@ -48,8 +48,8 @@
       Built-in Roam aggregates candidates across local files, self-hosted libraries, and enabled plugins with <strong>Familiar</strong>, <strong>Balanced</strong>, and <strong>Explore</strong> modes. Shows recommendation reasons and undoable "Not interested", backed by a purely local taste profile (learning off by default; inspect, forget, export, or clear anytime).
     </td>
     <td width="50%" valign="top">
-      <strong>CLI &amp; MCP — Let Your Agent Manage Your Music</strong><br />
-      Ships a pure-Go terminal client <code>mixyun</code> (scriptable <code>--json</code> CLI, interactive TUI, and headless <code>daemon</code> that auto-attaches to desktop Mixyun) plus a local MCP server — so AI agents can search across sources, edit the queue, control playback, read synced lyrics, and browse playlists for you.
+      <strong>Native Agent Control (CLI &amp; MCP)</strong><br />
+      Built-in local MCP server and pure-Go terminal client <code>mixyun</code> (scriptable <code>--json</code> CLI, interactive TUI, and headless <code>daemon</code> that auto-attaches to desktop Mixyun) — giving AI agents native control over cross-source search, queue editing, playback, synced lyrics, and playlists.
     </td>
   </tr>
   <tr>
