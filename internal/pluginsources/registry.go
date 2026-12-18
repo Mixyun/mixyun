@@ -115,6 +115,11 @@ type PlaylistFunc func(ctx context.Context, id string) (media.Playlist, error)
 // RadioFunc returns tracks like the one given.
 type RadioFunc func(ctx context.Context, track media.Track) ([]media.Track, error)
 
+// RoamFunc returns candidate tracks for the built-in roam system's tag.
+// It is the host-side seam for the plugin roam capability, which the
+// built-in roam aggregator falls back to search for when absent.
+type RoamFunc func(ctx context.Context, tag string) ([]media.Track, error)
+
 // SuggestionsFunc returns what the source suggests for a typed query.
 type SuggestionsFunc func(ctx context.Context, query string) (media.Suggestions, error)
 
@@ -132,6 +137,8 @@ type Options struct {
 	Radio RadioFunc
 	// Suggestions suggests searches and tracks, or nil.
 	Suggestions SuggestionsFunc
+	// Roam supplies candidates for the built-in roam system, or nil.
+	Roam RoamFunc
 }
 
 // Entry is a registered source.
@@ -148,6 +155,7 @@ type Entry struct {
 	Playlist      bool
 	Radio         bool
 	Suggestions   bool
+	Roam          bool
 	search        SearchFunc
 	resolve       ResolveFunc
 	lyrics        LyricsFunc
@@ -156,6 +164,7 @@ type Entry struct {
 	playlist      PlaylistFunc
 	radio         RadioFunc
 	suggestions   SuggestionsFunc
+	roam          RoamFunc
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -208,8 +217,8 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 	entry := &Entry{Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
 		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
-		search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
-		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions}
+		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
+		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
@@ -278,7 +287,7 @@ func (r *Registry) List() []Entry {
 func publicEntry(entry *Entry) Entry {
 	return Entry{Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
-		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions}
+		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam}
 }
 
 // Has reports whether a source is currently registered.
@@ -868,6 +877,37 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 		return nil, err
 	}
 	out := sanitizeTracks(entry, tracks, maxSearchTracks)
+	if len(out) > 0 {
+		r.rememberTracks(source, out)
+	}
+	return out, nil
+}
+
+// Roam asks a source for candidate tracks for a built-in roam tag and
+// sanitizes them.
+func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([]media.Track, error) {
+	tag = strings.TrimSpace(tag)
+	out := []media.Track{}
+	if tag == "" {
+		return out, nil
+	}
+	if len(tag) > 200 {
+		tag = truncateUTF8(tag, 200)
+	}
+	r.mu.RLock()
+	entry, ok := r.bySource[source]
+	r.mu.RUnlock()
+	if !ok {
+		return out, ErrDisabled
+	}
+	if entry.roam == nil {
+		return out, errors.New("this source has no roam")
+	}
+	tracks, err := entry.roam(ctx, tag)
+	if err != nil {
+		return out, err
+	}
+	out = sanitizeTracks(entry, tracks, maxSearchTracks)
 	if len(out) > 0 {
 		r.rememberTracks(source, out)
 	}

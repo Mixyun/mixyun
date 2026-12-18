@@ -93,6 +93,7 @@ type phoneTab struct {
 // phoneTabs are the tabs of the phone's bar, in their order.
 var phoneTabs = []phoneTab{
 	{locales.RailHome, "home", "/"},
+	{locales.RoamTitle, "shuffle", "/roam"},
 	{locales.RailLibrary, "library", "/library"},
 	{locales.RailSettings, "settings", "/settings"},
 }
@@ -103,10 +104,12 @@ func tabOf(path string) int {
 	switch section(path) {
 	case "home", "search": // the search box is Home's
 		return 0
-	case "library":
+	case "roam":
 		return 1
-	case "more", "settings", "stats", "explore", "marketplace", "plugin":
+	case "library":
 		return 2
+	case "more", "settings", "stats", "explore", "marketplace", "plugin":
+		return 3
 	}
 	return -1
 }
@@ -475,7 +478,7 @@ func (s *shell) morePages() []navItem {
 	var pages []navItem
 	for _, n := range s.railPages() {
 		switch n.id {
-		case "home", "search", "library", "settings":
+		case "home", "search", "roam", "library", "settings":
 			continue
 		case "stats":
 			if !s.set.SourceOn(settings.SourcePodcasts) {

@@ -1,0 +1,27 @@
+Artwork bundled in cmd/mixyun/roamart/ for the Roam page cards:
+
+Original generated artwork:
+- liked.jpg
+- genre-pop.jpg
+- genre-postrock.jpg
+
+Photographs from Wikimedia Commons (cropped and scaled to 400x225):
+- era-70s.jpg: File:Playing a new vinyl (Unsplash).jpg — Lee Campbell (CC0)
+- era-80s.jpg: File:DAT & Compact Cassette hor.jpg — Inpriva (CC0)
+- era-90s.jpg: File:Dvd-burning-cutaway2.JPG — Felipe La Rotta (CC BY 3.0)
+- era-00s.jpg: File:Iriver iFP799 & SHURE E2c.JPG — Kansai e (CC BY 2.5)
+- lang-mandarin.jpg: File:Shanghai Bund at night 20260417 (1).jpg — DvTor8303 (CC0)
+- lang-western.jpg: File:Enjoying a live rock concert at an outdoor venue with vibrant lights and enthusiastic fans.jpg — Shixart1985 (CC BY 2.0)
+- lang-japanese.jpg: File:Cherry blossoms tokyo 2.JPG — nattou (Public domain)
+- lang-korean.jpg: File:Yeouido Night View 2010.jpg — Bryan Dorrough (CC BY 2.0)
+- lang-cantonese.jpg: File:Hong Kong in night (noise version).jpg — Wilfredo Rodríguez (CC0)
+- genre-rock.jpg: File:Live rock concert performance featuring musicians playing guitar on stage at night with vibrant lighting effects.jpg — Shixart1985 (CC BY 2.0)
+- genre-folk.jpg: File:Gypsy Jazz Acoustic Guitar with oval-hole (2022-02-14 13.09.38 Dejan Krsmanovic).jpg — Dejan Krsmanovic (CC BY 2.0)
+- genre-electronic.jpg: File:Pioneer DJM900 Nexus DJ Mixer tweaked (2015-04-25 by Aurélien) pixabay.jpg — Aurélien (CC0)
+- genre-rap.jpg: File:Graffiti At Aerosol Arena Magdeburg O (258324951).jpeg — Simon Samtleben (CC BY 3.0)
+- genre-rnb.jpg: File:Microphone poised above drums in a cozy studio setting undefined.jpg — Shixart1985 (CC BY 2.0)
+- genre-jazz.jpg: File:Jam session at JAM Club in Moscow, 24 July 2017.jpg — FingerWiki (CC BY 4.0)
+- genre-classical.jpg: File:Jaewon Wee violin, performs at finals at Dallas International Violin Competition with Dallas Chamber Symphony at Moody Performance Hall, Sibelius Concerto, June 20, 2023.jpg — Mitch Lazorko (CC BY 4.0)
+- genre-light.jpg: File:Calm Lake Matheson with mist at sunrise.jpg — Pseudopanax (Public domain)
+- genre-gufeng.jpg: File:2015 Taiwan Lantern Festival 02.jpg — 曾成訓 (CC BY 2.0)
+- genre-metal.jpg: File:Guitarist bathed in red light (Unsplash).jpg — Sergio Alejandro Ortiz (CC0)

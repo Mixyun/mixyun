@@ -35,6 +35,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -247,6 +248,19 @@ type App struct {
 	episodeDetails *memo[media.EpisodeDetails]
 	// releases keeps what the artists the user follows put out lately.
 	releases releaseBook
+	// roamPushed keeps what each roam tag pushed last, so that its next
+	// roam leads with other songs. roamChoices caches each recommendation's
+	// reason for display, capped so it cannot grow without bound.
+	roamMu      sync.Mutex
+	roamPushed  map[string][]string
+	roamChoices map[string]recommend.Choice
+	roamPrefs   *store.File[roamPrefs]
+	taste       *recommend.Profile
+	clock       func() time.Time
+	// roamVersion counts changes to the local taste profile and its labels,
+	// so the windows can cache what they show until it changes.
+	roamVersion atomic.Uint64
+
 	presence presence
 	// overlay serves what plays to the overlays of streams (overlay.go).
 	overlay overlayHost
@@ -378,6 +392,12 @@ func New(opts Options) (*App, error) {
 	}
 	if a.positions, err = library.OpenPositions(filepath.Join(opts.DataDir, "positions.json")); err != nil {
 		return nil, fmt.Errorf("opening where episodes were left: %w", err)
+	}
+	if a.roamPrefs, err = store.Open(filepath.Join(opts.DataDir, "roam.json"), roamPrefs{Mode: recommend.RoamBalanced.String()}); err != nil {
+		return nil, fmt.Errorf("opening roam preferences: %w", err)
+	}
+	if a.taste, err = recommend.OpenProfile(filepath.Join(opts.DataDir, "recommend.json")); err != nil {
+		return nil, fmt.Errorf("opening the taste profile: %w", err)
 	}
 	a.lyricsOffset = newLyricsOffsets(filepath.Join(opts.DataDir, "lyrics-offsets"))
 	a.OnFlush(a.lyricsOffset.flush)
