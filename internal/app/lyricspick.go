@@ -70,8 +70,8 @@ type LyricsPreference struct {
 	// RecordingVersion is the recording version the user confirmed, when
 	// they named one: "studio", "live", "remix", "instrumental" and so on.
 	RecordingVersion string `json:"recordingVersion,omitempty"`
-	// RecordingID names the recording on the picked source (as "ne:123" or
-	// "qq:MID"), when the source matched one; "" when not known.
+	// RecordingID names the recording on the picked source, when the source
+	// matched one; "" when not known.
 	RecordingID string `json:"recordingId,omitempty"`
 	// UpdatedAt is when the preference was last written, in Unix seconds.
 	UpdatedAt int64 `json:"updatedAt,omitempty"`

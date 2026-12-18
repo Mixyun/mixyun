@@ -188,14 +188,12 @@ go build -o mixyun ./cmd/mixyun-tui
 
 ```sh
 ./mixyun status --json
-./mixyun search "晴天" --source netease --limit 5 --json
-./mixyun search "晴天" --source qqmusic --limit 5 --json
-./mixyun check --source qqmusic --id MID --json  # 只诊断一首歌，不播放
-./mixyun play --id ne:123456  # 替换为搜索结果中的 ID
-./mixyun play --query "晴天" --source netease  # 用首条结果替换播放队列
+./mixyun search "晴天" --source spotify --limit 5 --json
+./mixyun play --id sp:123456  # 替换为搜索结果中的 ID
+./mixyun play --query "晴天" --source spotify  # 用首条结果替换播放队列
 ./mixyun queue --json
-./mixyun queue add ne:123456   # 追加到手动队列末尾
-./mixyun queue next ne:123456  # 插到当前歌曲之后，空闲时开始播放
+./mixyun queue add sp:123456   # 追加到手动队列末尾
+./mixyun queue next sp:123456  # 插到当前歌曲之后，空闲时开始播放
 ./mixyun queue move 5 2        # 将索引 5 移至索引 2
 ./mixyun queue remove 3        # 移除索引 3
 ./mixyun volume 35
@@ -208,49 +206,7 @@ go build -o mixyun ./cmd/mixyun-tui
 
 `queue` 与 `queue list` 等价。移动和移除只作用于待播条目，索引从 0 开始。脚本优先使用 `queue --json` 返回的条目 `uid`，例如 `mixyun queue remove @UID` 或 `mixyun queue move @FROM_UID @TO_UID`。重复歌曲各有独立 UID，队列重建后需重新读取。
 
-`--source qqmusic` 可独立查询 QQ 音乐公开歌曲资料，单次最多返回首屏 50 首。JSON 的 `songs` 包含歌曲 MID、标题、歌手和官方链接。`mode` 为 `search` 时可附带专辑、封面和时长。搜索返回业务码 2001 时，混云会尝试歌曲联想并标记 `mode` 为 `suggestions`。`tracks` 提供可用于播放和入队的 `qq:` ID。`playable` 表示客户端支持该音源，单曲权限由平台决定。
-
-`mixyun check --source qqmusic --id MID --json` 用搜索返回的 14 位歌曲 MID 检查匿名访问权限。`ok` 表示诊断成功。`full` 表示首段解码成功且音频标称时长与曲库相差不超过 2 秒。`preview` 表示疑似试听，`restricted` 表示匿名播放受限，`unavailable` 表示缺少播放地址，其余情况标为 `unknown`。`duration_ms` 和 `audio_ms` 分别记录曲库和音频的时长。
-
-`--source` 可选 `netease`、`youtube`、`spotify`、`bilibili`、`qqmusic`、`kugou`、`navidrome` 或 `file`，可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
-
-### QQ 音乐
-
-在设置的音乐来源中启用「QQ 音乐」，即可在桌面搜索页选择该来源，或在终端搜索结果中选择歌曲。当前使用 QQ 音乐公开提供的音频。需要账号权益、仅提供试听或缺少播放地址时会提示原因。
-
-终端独立搜索和 `check` 支持直接运行。播放、入队和定位需先启动桌面端、TUI 或 daemon。下面的 `play` 会替换当前队列，`queue add` 用于追加歌曲。
-
-```sh
-mixyun search "春日影" --source qqmusic --json
-mixyun play --id qq:004Fy3wu3A1gHG
-mixyun seek 30
-mixyun queue add qq:004Fy3wu3A1gHG
-```
-
-### 酷狗音乐
-
-酷狗接入仍为实验性，默认关闭；新安装和旧版本的设置文件都不会自动启用它，在设置 → 插件 → 音乐来源中手动启用「酷狗音乐」后，桌面搜索页和终端才使用它，启用状态在重启后保留；「重置音乐来源」仍保持关闭。酷狗使用匿名公开搜索与旧版公开歌曲信息接口，音频为 128 kbps MP3，临时播放地址每次播放时重新获取，只保存在内存中。
-
-搜索返回的 32 位文件哈希（`FileHash`）是录音标识，终端使用 `kg:HASH` 点播或入队；队列和收藏中的酷狗条目在播放前会通过公开歌曲信息接口重新核对哈希回显、标题、歌手与时长，并读取音频首段核对 MP3 与完整长度。酷狗明确拒绝的付费/受限录音（例如「需要付费」）会显示原因且不会替换当前队列；接口未签名或需要登录的播放网关不会实现，也不做签名绕过。所有接口与临时音频地址的重定向只允许停留在酷狗自有 HTTPS 主机。
-
-酷狗没有公开的音频指纹校验之外的替换检测能力：同一哈希的录音若被服务端换成另一段长度相同的音频，仅靠公开元数据无法区分；另外旧版播放接口属于遗留路径，可能随时变化。酷狗暂不提供歌词、歌单或账号同步。
-
-```sh
-mixyun search "春日影" --source kugou --json
-mixyun play --id kg:8E83BF91E143C3574FCF3F5716F249E5
-```
-
-### Bilibili 音频
-
-在「设置 → 账号 → Bilibili」打开二维码，用哔哩哔哩客户端扫码并确认。登录后在「音乐库 → Bilibili」查看自己创建的收藏夹，点击收藏夹可分页读取并播放其中的公开视频。收藏夹为只读，登录凭据由系统凭据存储保管。会话失效后重新扫码，退出时清除本机保存的 B 站会话。
-
-在搜索页选择 Bilibili，输入关键词搜索公开视频，或输入完整 BV 号列出分 P。歌曲列表显示视频标题和 UP 主。关键词结果默认播放第一 P，指定分 P 的条目按 CID 保存。设置中的音乐来源开关控制聚合搜索。高音质和节省流量分别选择可用 AAC-LC 音轨中的最高和最低码率。可用内容取决于 B 站公开接口的响应。
-
-```sh
-mixyun search '春日影' --source bilibili --json
-mixyun search BV1Yiz3YxEJM --source bilibili --limit 50 --json
-mixyun queue next bv:BV1Yiz3YxEJM.27041205413
-```
+`--source` 可选 `youtube`、`spotify`、`jellyfin`、`file`、`navidrome`，或已启用的插件音源（`plugin:<plugin>/<source>`，用 `mixyun sources` 列出），可用范围取决于音源开关、登录状态与本地索引。省略时搜索全部可用播放来源。`play --id` 和 `play --query` 会替换当前队列。`seek` 使用秒，JSON 里的位置和时长使用毫秒，队列序号从 0 开始。命令受理返回 0，执行或连接失败返回 1，参数错误返回 2。播放加载期间用 `status --json` 复查 `track.id`、`playing`、`loading` 和 `error`。控制连接使用本机回环地址和数据目录内的临时令牌。
 
 ### Android
 

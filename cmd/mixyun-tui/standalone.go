@@ -265,7 +265,7 @@ func (b *StandaloneBackend) ClearUpcoming()                     { b.player.Clear
 func (b *StandaloneBackend) PlayTracks(ts []media.Track, i int) { b.playTracks(ts, i) }
 func (b *StandaloneBackend) Enqueue(t media.Track)              { b.player.Enqueue([]media.Track{t}) }
 
-// Notices has fn told of the player's notices, as a refused QQ Music play.
+// Notices has fn told of the player's notices.
 func (b *StandaloneBackend) Notices(fn func(player.Notice)) (cancel func()) {
 	return b.player.Notices(fn)
 }

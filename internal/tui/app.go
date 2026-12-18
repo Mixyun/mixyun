@@ -208,8 +208,8 @@ func (a *App) Run(ctx context.Context) error {
 	})
 	defer unsub()
 
-	// A backend that can show the player's notices, as a refused QQ Music
-	// play, tells them as toasts.
+	// A backend that can show the player's notices, as a refused play,
+	// tells them as toasts.
 	if nb, ok := a.backend.(interface {
 		Notices(func(player.Notice)) (cancel func())
 	}); ok {
