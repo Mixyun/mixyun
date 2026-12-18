@@ -46,7 +46,10 @@ type SearchFunc func(context.Context, string) (media.SearchResults, error)
 type SearchFuncs struct {
 	Settings        settings.Settings
 	SpotifySignedIn bool
-	providers       []provider
+	// Error is why sources couldn't be listed or prepared as a whole, when
+	// no per-source provider can carry the failure.
+	Error     error
+	providers []provider
 }
 
 type provider struct {

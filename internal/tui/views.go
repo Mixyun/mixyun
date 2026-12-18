@@ -394,7 +394,7 @@ func (a *App) renderSearch(w, top, h int) {
 			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.empty"), a.theme.Dim)
 		}
 	case a.searchTotalCount() == 0:
-		if a.failedSource() != "" && resultCount(a.searchRes) == 0 && !a.searchTyping {
+		if (a.searchError != nil || a.failedSource() != "") && resultCount(a.searchRes) == 0 && !a.searchTyping {
 			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.failed"), a.theme.Error)
 		} else {
 			a.canvas.DrawCentered(0, middle, w, a.msg.T("search.none"), a.theme.Dim)
@@ -549,8 +549,11 @@ func (a *App) renderTrackRow(track media.Track, prefix string, selected, playing
 		right -= 2
 	}
 	if src := a.sourceLabel(track.Source); src != "" && right >= 30 {
-		a.canvas.DrawText(right-DisplayWidth(src), y, 10, src, detail)
-		right -= 11
+		src = TruncateWidth(src, 10)
+		if sw := DisplayWidth(src); sw > 0 && right-sw >= 2 {
+			a.canvas.DrawText(right-sw, y, sw, src, detail)
+			right -= sw + 1
+		}
 	}
 	if !a.snap.RemoteMode && a.backend.IsLiked(track.ID) {
 		a.canvas.DrawText(right-1, y, 1, "♥", title)
@@ -581,7 +584,7 @@ func (a *App) renderPlaylistList(pls []media.Playlist, cursor, w, top, h int) {
 		a.rowTarget(top+row, w, i)
 		pl := pls[i]
 		y := top + row
-		right := sourceBadge(pl.Source)
+		right := a.sourceLabel(pl.Source)
 		if pl.TrackCount > 0 {
 			right = fmt.Sprintf("%d  %s", pl.TrackCount, right)
 		}
@@ -615,7 +618,7 @@ func (a *App) renderAlbumList(albums []media.Album, cursor, w, top, h int) {
 		a.rowTarget(top+row, w, i)
 		al := albums[i]
 		y := top + row
-		right := sourceBadge(al.Source)
+		right := a.sourceLabel(al.Source)
 		rw := DisplayWidth(right)
 		label := al.Title
 		if ar := formatArtists(al.Artists); ar != "" {
@@ -645,7 +648,7 @@ func (a *App) renderArtistList(artists []media.Artist, cursor, w, top, h int) {
 		a.rowTarget(top+row, w, i)
 		ar := artists[i]
 		y := top + row
-		right := sourceBadge(ar.Source)
+		right := a.sourceLabel(ar.Source)
 		rw := DisplayWidth(right)
 		st := a.theme.Base
 		if i == cursor {

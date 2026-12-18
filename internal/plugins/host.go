@@ -5,6 +5,7 @@
 package plugins
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"slices"
@@ -126,17 +127,27 @@ func (h *Host) changed() {
 // that don't run, stops those no longer enabled or installed, and starts
 // again those of another version. Once the host closed, it starts none.
 func (h *Host) Sync(enabled []string, installed []addons.Plugin) {
-	h.sync(enabled, installed, false)
+	h.sync(context.Background(), enabled, installed, false)
 }
 
 // SyncAndWait runs Sync and waits for any newly started plugins to finish
 // their initial activate() call, so sources they register are immediately
 // visible to callers.
 func (h *Host) SyncAndWait(enabled []string, installed []addons.Plugin) {
-	h.sync(enabled, installed, true)
+	h.SyncAndWaitContext(context.Background(), enabled, installed)
 }
 
-func (h *Host) sync(enabled []string, installed []addons.Plugin, wait bool) {
+// SyncAndWaitContext is SyncAndWait with a context: if it ends before a
+// newly started plugin finishes activating, it returns without waiting
+// longer for that plugin.
+func (h *Host) SyncAndWaitContext(ctx context.Context, enabled []string, installed []addons.Plugin) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	h.sync(ctx, enabled, installed, true)
+}
+
+func (h *Host) sync(ctx context.Context, enabled []string, installed []addons.Plugin, wait bool) {
 	if h == nil {
 		return
 	}
@@ -174,7 +185,11 @@ func (h *Host) sync(enabled []string, installed []addons.Plugin, wait bool) {
 	h.mu.Unlock()
 	if wait {
 		for _, pl := range started {
-			<-pl.ready
+			select {
+			case <-pl.ready:
+			case <-ctx.Done():
+				return
+			}
 		}
 	}
 }

@@ -130,6 +130,8 @@ type App struct {
 	searchQuery         string
 	searchRes           media.SearchResults
 	searchSources       []sourceStatus
+	searchError         error
+	pendingSourceCycle  int
 	searchTop           int
 	searchRecorded      bool
 	searchDrill         *drillLevel
@@ -453,7 +455,7 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		if a.canSearch() {
 			a.searchTyping = true
 			a.searchCaret = len(a.searchInput)
-			a.ensureAvailSources()
+			a.ensureAvailSources(ctx)
 		}
 	case ActionFilterSource:
 		if a.view == ViewSearch && a.canSearch() {
@@ -474,7 +476,7 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 	case ActionViewSearch:
 		a.view = ViewSearch
 		if a.canSearch() {
-			a.ensureAvailSources()
+			a.ensureAvailSources(ctx)
 		}
 	case ActionViewAccounts:
 		a.view = ViewAccounts
