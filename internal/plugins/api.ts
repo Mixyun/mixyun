@@ -6,6 +6,10 @@
 // side runs: a script, not a module, whose value is this function.
 
 type API = import("../../sdk").MixMusicAPI;
+type Source = Parameters<API["sources"]["register"]>[0];
+type SourceAuth = NonNullable<Source["auth"]>;
+type SourceQR = NonNullable<SourceAuth["qr"]>;
+type SourceLibrary = NonNullable<Source["library"]>;
 type Track = import("../../sdk").Track;
 type LyricsProviderQuery = import("../../sdk").LyricsProviderQuery;
 type LyricsProvider = import("../../sdk").LyricsProvider;
@@ -47,7 +51,11 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
-  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null, album: ((id: string) => unknown) | null, artist: ((id: string) => unknown) | null, playlist: ((id: string) => unknown) | null, radio: ((track: Track) => unknown) | null, suggestions: ((query: string) => unknown) | null): () => void;
+  registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null, album: ((id: string) => unknown) | null, artist: ((id: string) => unknown) | null, playlist: ((id: string) => unknown) | null, radio: ((track: Track) => unknown) | null, suggestions: ((query: string) => unknown) | null,
+    status: SourceAuth["status"] | null, signOut: SourceAuth["signOut"] | null,
+    start: SourceQR["start"] | null, poll: SourceQR["poll"] | null,
+    playlists: SourceLibrary["playlists"] | null, liked: SourceLibrary["liked"] | null,
+    roamTags: Source["roamTags"] | null, roam: Source["roam"] | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
@@ -119,9 +127,12 @@ interface Natives {
       analyser: () => native.analyser(),
     }),
     sources: Object.freeze({
-      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions }: Parameters<API["sources"]["register"]>[0]) =>
+      nativeSlots: true as const,
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam }: Source) =>
         native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null,
-          album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null),
+          album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null,
+          auth?.status ?? null, auth?.signOut ?? null, auth?.qr?.start ?? null, auth?.qr?.poll ?? null,
+          library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null),
       search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({

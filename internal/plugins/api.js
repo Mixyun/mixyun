@@ -58,7 +58,8 @@
             analyser: () => native.analyser(),
         }),
         sources: Object.freeze({
-            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null, album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null),
+            nativeSlots: true,
+            register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam }) => native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null, album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null, auth?.status ?? null, auth?.signOut ?? null, auth?.qr?.start ?? null, auth?.qr?.poll ?? null, library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null),
             search: (id, query) => native.sourcesSearch(String(id), String(query)),
         }),
         catalog: Object.freeze({

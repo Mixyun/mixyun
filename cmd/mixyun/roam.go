@@ -137,6 +137,7 @@ func (s *shell) roamPage(c *ui.Context) {
 
 		s.roamNowCard(c)
 		s.roamTags(c)
+		s.pluginRoamTags(c)
 	})
 }
 
@@ -486,4 +487,42 @@ func (s *shell) finishRoam(ctx context.Context, tag, name string, tracks []media
 	default:
 		s.playEndless(tracks, func(ctx context.Context) ([]media.Track, error) { return s.svc.Catalog.Roam(ctx, tag) })
 	}
+}
+
+func (s *shell) pluginRoamTags(c *ui.Context) {
+	seen := map[string]bool{}
+	for _, group := range app.RoamTags {
+		for _, tag := range group {
+			seen[strings.ToLower(tag)] = true
+		}
+	}
+	var tags []string
+	for _, entry := range s.a.PluginSources().List() {
+		if !entry.RoamTags || !s.sourceOn(entry.Source) {
+			continue
+		}
+		key := "plugin-roam-tags:" + string(entry.Source)
+		s.keepFresh(key, 24*time.Hour)
+		res := fetch(s, key, func(ctx context.Context) ([]string, error) {
+			return s.a.PluginSources().Tags(ctx, entry.Source)
+		})
+		for _, tag := range res.value {
+			key := strings.ToLower(tag)
+			if !seen[key] {
+				seen[key] = true
+				tags = append(tags, tag)
+			}
+		}
+	}
+	if len(tags) == 0 {
+		return
+	}
+	s.sectionTitle(c, locales.RoamPluginTags())
+	ui.Grid(c.Key("roam-plugin-tags")).Columns(s.moodColumns(c)).GapX(10).GapY(10).Children(func() {
+		for _, tag := range tags {
+			if s.roamTile(c, "roam-plugin-tag-"+tag, tag, tag, locales.RoamStarting(tag)) {
+				s.roam(tag, tag)
+			}
+		}
+	})
 }

@@ -284,6 +284,23 @@ export interface Theme {
   dark: boolean;
 }
 
+export interface SourceAccount {
+  signedIn: boolean;
+  name?: string;
+  avatar?: string;
+  benefit?: string;
+}
+
+export interface SourceQRChallenge {
+  url: string;
+  key: string;
+}
+
+export interface SourceQRResult {
+  status: "waiting" | "confirm" | "signedIn" | "expired";
+  message?: string;
+}
+
 export interface MixMusicAPI {
   /** MixMusic's version. */
   readonly version: string;
@@ -320,6 +337,8 @@ export interface MixMusicAPI {
    * "network" and "playback" permissions.
    */
   sources: {
+    /** Present on API v2 hosts with native account, library and roam slots. */
+    readonly nativeSlots?: true;
     /**
      * Registers a source. Returned tracks have source-local ids (the bridge
      * prefixes them as "pl:<plugin>/<source>:<id>"), and resolve receives
@@ -368,6 +387,25 @@ export interface MixMusicAPI {
       radio?(track: Track): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
       /** Optional: what this source suggests for the typed query. */
       suggestions?(query: string): Track[] | { searches?: string[]; tracks?: Track[] } | Promise<Track[] | { searches?: string[]; tracks?: Track[] }>;
+      /** Optional: the host renders this account in Settings › Accounts. */
+      auth?: {
+        status(): SourceAccount | Promise<SourceAccount>;
+        signOut(): void | Promise<void>;
+        qr?: {
+          start(): SourceQRChallenge | Promise<SourceQRChallenge>;
+          poll(key: string): SourceQRResult | Promise<SourceQRResult>;
+        };
+      };
+      /** Optional: personal collections in the host's Library. */
+      library?: {
+        /** Requires playlist(id). Summaries use the same source-local IDs. */
+        playlists?(): Playlist[] | Promise<Playlist[]>;
+        liked?(): Track[] | Promise<Track[]>;
+      };
+      /** Optional: additional labels for the host's Roam page. Requires roam. */
+      roamTags?(): string[] | Promise<string[]>;
+      /** Optional: candidates for a tag. Unknown tags may return an empty list. */
+      roam?(tag: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
     }): () => void;
     /** Searches one of this plugin's registered sources through the bridge. */
     search(id: string, query: string): Promise<Track[]>;

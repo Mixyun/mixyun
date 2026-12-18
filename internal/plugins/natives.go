@@ -9,6 +9,7 @@ import (
 	"github.com/grafana/sobek"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
 
@@ -258,7 +259,53 @@ func (pl *plugin) natives() *sobek.Object {
 		playlist := optional(9, "the source's playlist")
 		radio := optional(10, "the source's radio")
 		suggestions := optional(11, "the source's suggestions")
-		remove, err := pl.registerSource(id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
+		opts := pluginsources.Options{SelectQuality: selectQuality}
+		if status := optional(12, "auth.status"); status != nil {
+			opts.Auth.Status = func(ctx context.Context) (pluginsources.AccountStatus, error) {
+				return sourceJSON[pluginsources.AccountStatus](pl, ctx, status)
+			}
+		}
+		if signOut := optional(13, "auth.signOut"); signOut != nil {
+			opts.Auth.SignOut = func(ctx context.Context) error {
+				_, err := pl.callJSON(ctx, signOut)
+				return err
+			}
+		}
+		if start := optional(14, "auth.qr.start"); start != nil {
+			opts.Auth.Start = func(ctx context.Context) (pluginsources.QRChallenge, error) {
+				return sourceJSON[pluginsources.QRChallenge](pl, ctx, start)
+			}
+		}
+		if poll := optional(15, "auth.qr.poll"); poll != nil {
+			opts.Auth.Poll = func(ctx context.Context, key string) (pluginsources.QRResult, error) {
+				return sourceJSON[pluginsources.QRResult](pl, ctx, poll, key)
+			}
+		}
+		if lists := optional(16, "library.playlists"); lists != nil {
+			opts.Playlists = func(ctx context.Context) ([]media.Playlist, error) {
+				return sourceJSON[[]media.Playlist](pl, ctx, lists)
+			}
+		}
+		if liked := optional(17, "library.liked"); liked != nil {
+			opts.Liked = func(ctx context.Context) ([]media.Track, error) {
+				return sourceJSON[[]media.Track](pl, ctx, liked)
+			}
+		}
+		if tags := optional(18, "roamTags"); tags != nil {
+			opts.RoamTags = func(ctx context.Context) ([]string, error) {
+				return sourceJSON[[]string](pl, ctx, tags)
+			}
+		}
+		if roam := optional(19, "roam"); roam != nil {
+			opts.Roam = func(ctx context.Context, tag string) ([]media.Track, error) {
+				out, err := pl.callJSON(ctx, roam, tag)
+				if err != nil {
+					return nil, err
+				}
+				return decodeTracks("roam", out)
+			}
+		}
+		remove, err := pl.registerSource(id, name, hosts, opts, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}

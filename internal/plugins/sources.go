@@ -188,7 +188,7 @@ func (pl *plugin) closeSources() {
 	}
 }
 
-func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality bool, searchFn, resolveFn, lyricsFn, albumFn, artistFn, playlistFn, radioFn, suggestionsFn jsFunc) (func(), error) {
+func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsources.Options, searchFn, resolveFn, lyricsFn, albumFn, artistFn, playlistFn, radioFn, suggestionsFn jsFunc) (func(), error) {
 	if pl.stopping {
 		return nil, errors.New("the plugin is stopping")
 	}
@@ -249,7 +249,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType, Headers: raw.Headers,
 			TrackID: raw.TrackID, Title: raw.Title, DurationMs: raw.DurationMs}, nil
 	}
-	opts := pluginsources.Options{SelectQuality: selectQuality}
 	if lyricsFn != nil {
 		opts.Lyrics = func(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
 			out, err := pl.callJSON(ctx, lyricsFn, track)
@@ -321,7 +320,20 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 		return nil, err
 	}
 	pl.addSourceRemover(remove)
-	return remove, nil
+	pl.h.changed()
+	return func() {
+		remove()
+		pl.h.changed()
+	}, nil
+}
+
+func sourceJSON[T any](pl *plugin, ctx context.Context, fn jsFunc, args ...any) (T, error) {
+	var value T
+	out, err := pl.callJSON(ctx, fn, args...)
+	if err == nil {
+		err = json.Unmarshal([]byte(out), &value)
+	}
+	return value, err
 }
 
 func decodeTracks(what, out string) ([]media.Track, error) {

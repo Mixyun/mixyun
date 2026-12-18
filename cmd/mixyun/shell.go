@@ -20,6 +20,7 @@ func (s *shell) view(c *ui.Context) {
 	// One registry snapshot per frame: the search's scope indices, their
 	// labels and the results read by an index must agree throughout it.
 	s.captureSearchSources()
+	s.syncPluginSourceLoads()
 	s.art.startFrame()
 	s.followDarkModeSchedule(c)
 	s.moving.frameAt = s.moving.clock()
@@ -113,6 +114,7 @@ func (s *shell) dialogs(c *ui.Context) {
 	s.failureDialog(c)
 	s.remoteCodeDialog(c)
 	s.roamPrefsDialog(c)
+	s.pluginSignInDialog(c)
 	s.sweepDialogs()
 	s.sweepViews()
 	s.followVideo()

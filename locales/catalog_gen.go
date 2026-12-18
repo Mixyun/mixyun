@@ -992,6 +992,96 @@ func (msgs Messages) AccountSettingsNavidromeWaiting() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNavidromeWaiting", nil)
 }
 
+// AccountSettingsPluginQRConfirm says "Confirm sign-in on your phone."
+// in the language the app shows.
+func AccountSettingsPluginQRConfirm() string {
+	return In(i18n.Locale()).AccountSettingsPluginQRConfirm()
+}
+
+// AccountSettingsPluginQRConfirm says "Confirm sign-in on your phone."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRConfirm() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRConfirm", nil)
+}
+
+// AccountSettingsPluginQRExpired says "This QR code has expired."
+// in the language the app shows.
+func AccountSettingsPluginQRExpired() string {
+	return In(i18n.Locale()).AccountSettingsPluginQRExpired()
+}
+
+// AccountSettingsPluginQRExpired says "This QR code has expired."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRExpired() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRExpired", nil)
+}
+
+// AccountSettingsPluginQRLoading says "Getting a QR code…"
+// in the language the app shows.
+func AccountSettingsPluginQRLoading() string {
+	return In(i18n.Locale()).AccountSettingsPluginQRLoading()
+}
+
+// AccountSettingsPluginQRLoading says "Getting a QR code…"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRLoading() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRLoading", nil)
+}
+
+// AccountSettingsPluginQRRetry says "Get a new QR code"
+// in the language the app shows.
+func AccountSettingsPluginQRRetry() string { return In(i18n.Locale()).AccountSettingsPluginQRRetry() }
+
+// AccountSettingsPluginQRRetry says "Get a new QR code"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRRetry() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRRetry", nil)
+}
+
+// AccountSettingsPluginQRSignIn says "Sign in with a QR code"
+// in the language the app shows.
+func AccountSettingsPluginQRSignIn() string { return In(i18n.Locale()).AccountSettingsPluginQRSignIn() }
+
+// AccountSettingsPluginQRSignIn says "Sign in with a QR code"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRSignIn() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRSignIn", nil)
+}
+
+// AccountSettingsPluginQRWaiting says "Scan this code in the service’s app."
+// in the language the app shows.
+func AccountSettingsPluginQRWaiting() string {
+	return In(i18n.Locale()).AccountSettingsPluginQRWaiting()
+}
+
+// AccountSettingsPluginQRWaiting says "Scan this code in the service’s app."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRWaiting() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRWaiting", nil)
+}
+
+// AccountSettingsPluginSignedOut says "Signed out"
+// in the language the app shows.
+func AccountSettingsPluginSignedOut() string {
+	return In(i18n.Locale()).AccountSettingsPluginSignedOut()
+}
+
+// AccountSettingsPluginSignedOut says "Signed out"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginSignedOut() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginSignedOut", nil)
+}
+
+// AccountSettingsPluginSignOut says "Sign out of this account on Mixyun?"
+// in the language the app shows.
+func AccountSettingsPluginSignOut() string { return In(i18n.Locale()).AccountSettingsPluginSignOut() }
+
+// AccountSettingsPluginSignOut says "Sign out of this account on Mixyun?"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginSignOut() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginSignOut", nil)
+}
+
 // AccountSettingsScrobbleDesc says "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes."
 // in the language the app shows.
 func AccountSettingsScrobbleDesc() string { return In(i18n.Locale()).AccountSettingsScrobbleDesc() }
@@ -10384,6 +10474,16 @@ func (msgs Messages) LibraryPlaysNext(title string) string {
 	return Catalog.Format(msgs.locale, "libraryPlaysNext", map[string]any{"title": title})
 }
 
+// LibraryPluginNoPlaylists says "No playlists in this account."
+// in the language the app shows.
+func LibraryPluginNoPlaylists() string { return In(i18n.Locale()).LibraryPluginNoPlaylists() }
+
+// LibraryPluginNoPlaylists says "No playlists in this account."
+// in the language of msgs.
+func (msgs Messages) LibraryPluginNoPlaylists() string {
+	return Catalog.Format(msgs.locale, "libraryPluginNoPlaylists", nil)
+}
+
 // LibraryPodcasts says "Podcasts"
 // in the language the app shows.
 //
@@ -10550,6 +10650,16 @@ func LibrarySongsTitle() string { return In(i18n.Locale()).LibrarySongsTitle() }
 // Heading of the songs saved to the library on YouTube Music.
 func (msgs Messages) LibrarySongsTitle() string {
 	return Catalog.Format(msgs.locale, "librarySongsTitle", nil)
+}
+
+// LibrarySourceFilter says "Filter by source"
+// in the language the app shows.
+func LibrarySourceFilter() string { return In(i18n.Locale()).LibrarySourceFilter() }
+
+// LibrarySourceFilter says "Filter by source"
+// in the language of msgs.
+func (msgs Messages) LibrarySourceFilter() string {
+	return Catalog.Format(msgs.locale, "librarySourceFilter", nil)
 }
 
 // LibraryStartRadio says "Start radio"
@@ -19030,6 +19140,16 @@ func RoamNowTitle() string { return In(i18n.Locale()).RoamNowTitle() }
 // in the language of msgs.
 func (msgs Messages) RoamNowTitle() string {
 	return Catalog.Format(msgs.locale, "roamNowTitle", nil)
+}
+
+// RoamPluginTags says "More tags"
+// in the language the app shows.
+func RoamPluginTags() string { return In(i18n.Locale()).RoamPluginTags() }
+
+// RoamPluginTags says "More tags"
+// in the language of msgs.
+func (msgs Messages) RoamPluginTags() string {
+	return Catalog.Format(msgs.locale, "roamPluginTags", nil)
 }
 
 // RoamPrefDisliked says "disliked"
