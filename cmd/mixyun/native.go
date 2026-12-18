@@ -266,12 +266,11 @@ type shell struct {
 	frameSearchSources []searchSourceInfo
 	frameSourcesSet    bool
 	// searchSort is the order chosen for the search results (searchsort.go).
-	searchSort        searchSorting
-	searchGroups      searchGroupState
-	searchGroupsCache searchGroupsCache
-	libraryTab        int
-	settingsTab       int
-	statsRange        int
+	searchSort   searchSorting
+	searchGroups searchGroupState
+	libraryTab   int
+	settingsTab  int
+	statsRange   int
 	// statsDay is the day the stats' chart tells of, and statsTable
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay   dayTip

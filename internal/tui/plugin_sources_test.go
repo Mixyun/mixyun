@@ -99,12 +99,9 @@ func TestTUISearchFilterPluginSourceAndDisabledGraceful(t *testing.T) {
 		t.Fatalf("expected [All] source filter on Search view:\n%s", txt)
 	}
 
-	// Cycle 'f' until Mock Demo is selected (source list loads asynchronously).
+	// Cycle 'f' until Mock Demo is selected.
 	for i := 0; i < 6 && app.searchSource != pluginSrc; i++ {
 		app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, 'f', 0))
-		for len(app.asyncCh) > 0 {
-			(<-app.asyncCh).fn(app)
-		}
 	}
 	if app.searchSource != pluginSrc {
 		t.Fatalf("could not cycle filter to %s (avail=%v)", pluginSrc, app.availSources)

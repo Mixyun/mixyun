@@ -101,45 +101,32 @@ func (pl *plugin) natives() *sobek.Object {
 	})
 	set("analyser", func() sobek.Value { pl.requirePermission("playback"); return pl.analyserObject() })
 
-	// The catalog. A source callback that asks for a plugin source's album,
-	// artist, playlist or radio would re-enter the source bridge on this
-	// plugin's or another plugin's loop; refuse it before anything starts.
-	catalog := func(op string, id string, work func(context.Context) (any, error)) sobek.Value {
-		if pl.inSourceCallback() {
-			if source, _, err := media.ParseID(id); err == nil {
-				if _, _, ok := media.ParsePluginSource(source); ok {
-					err := fmt.Errorf("api.catalog.%s: a plugin source callback cannot re-enter plugin source %q", op, id)
-					return pl.async(func(context.Context) (any, error) { return nil, err })
-				}
-			}
-		}
-		return pl.async(work)
-	}
+	// The catalog.
 	set("search", func(q string) sobek.Value {
 		pl.requirePermission("network")
 		return pl.async(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return catalog("album", id, func(ctx context.Context) (any, error) { return env.Album(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Album(ctx, id) })
 	})
 	set("artist", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return catalog("artist", id, func(ctx context.Context) (any, error) { return env.Artist(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Artist(ctx, id) })
 	})
 	set("playlist", func(id string) sobek.Value {
 		pl.requirePermission("network")
-		return catalog("playlist", id, func(ctx context.Context) (any, error) { return env.Playlist(ctx, id) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Playlist(ctx, id) })
 	})
 	set("radio", func(v sobek.Value) sobek.Value {
 		pl.requirePermission("network")
 		t := track(v)
-		return catalog("radio", t.ID, func(ctx context.Context) (any, error) { return env.Radio(ctx, t) })
+		return pl.async(func(ctx context.Context) (any, error) { return env.Radio(ctx, t) })
 	})
 	set("lyrics", func(v sobek.Value) sobek.Value {
 		pl.requirePermission("network")
 		t := track(v)
-		if h.ownsLyricsProvider(pl.id) || pl.inSourceCallback() {
+		if h.ownsLyricsProvider(pl.id) || pl.inSourceLyricsCallback() {
 			// A provider asking catalog.lyrics for its fallback gets only
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
@@ -265,10 +252,6 @@ func (pl *plugin) natives() *sobek.Object {
 		return remover(remove)
 	})
 	set("sourcesSearch", func(id, query string) sobek.Value {
-		if pl.inSourceCallback() {
-			err := fmt.Errorf("api.sources.search: a plugin source callback cannot search plugin sources")
-			return pl.async(func(context.Context) (any, error) { return nil, err })
-		}
 		return pl.async(func(ctx context.Context) (any, error) {
 			return env.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
 		})

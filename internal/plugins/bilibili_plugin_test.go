@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -31,13 +30,13 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const bvid = "BV1xx411c7mD"
-	var searched, resolved atomic.Bool
-	var searchURL, playURL atomic.Value
+	var searched, resolved bool
+	var searchURL, playURL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/x/web-interface/search/all/v2":
-			searched.Store(true)
-			searchURL.Store(r.URL.String())
+			searched = true
+			searchURL = r.URL.String()
 			if r.URL.Query().Get("keyword") != "晴天" {
 				http.Error(w, "bad query", http.StatusBadRequest)
 				return
@@ -50,8 +49,8 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 			}
 			fmt.Fprintf(w, `{"code":0,"data":{"bvid":%q,"cid":12345,"pages":[{"cid":12345,"part":"P1","duration":269}]}}`, bvid)
 		case "/x/player/playurl":
-			resolved.Store(true)
-			playURL.Store(r.URL.String())
+			resolved = true
+			playURL = r.URL.String()
 			if r.URL.Query().Get("bvid") != bvid || r.URL.Query().Get("cid") != "12345" || r.URL.Query().Get("fnval") != "16" {
 				http.Error(w, "bad play query", http.StatusBadRequest)
 				return
@@ -75,8 +74,8 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("sidebar = %+v", h.SidebarItems())
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
-	if err != nil || len(tracks) != 1 || !searched.Load() {
-		t.Fatalf("search = %+v, %v, searched=%v", tracks, err, searched.Load())
+	if err != nil || len(tracks) != 1 || !searched {
+		t.Fatalf("search = %+v, %v, searched=%v", tracks, err, searched)
 	}
 	track := tracks[0]
 	if track.ID != "pl:bilibili/bilibili:"+bvid || track.Source != source || track.Title != "晴天 Live" ||
@@ -84,24 +83,22 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		len(track.Artwork) != 1 || track.Artwork[0].URL != "https://i0.hdslb.com/bfs/archive/cover.jpg" {
 		t.Fatalf("track = %+v", track)
 	}
-	searchRequest, _ := searchURL.Load().(string)
-	if !strings.Contains(searchRequest, "/x/web-interface/search/all/v2") || !strings.Contains(searchRequest, "keyword=") {
-		t.Fatalf("search request = %q", searchRequest)
+	if !strings.Contains(searchURL, "/x/web-interface/search/all/v2") || !strings.Contains(searchURL, "keyword=") {
+		t.Fatalf("search request = %q", searchURL)
 	}
 	prepared, err := h.a.Services().Player.PrepareStream(t.Context(), track)
-	if err != nil || !resolved.Load() {
-		t.Fatalf("prepare = %+v, %v, resolved=%v", prepared, err, resolved.Load())
+	if err != nil || !resolved {
+		t.Fatalf("prepare = %+v, %v, resolved=%v", prepared, err, resolved)
 	}
 	if !strings.Contains(prepared.URL, "/plugin/") {
 		t.Fatalf("prepared URL = %q", prepared.URL)
 	}
 	token := prepared.URL[strings.LastIndex(prepared.URL, "/")+1:]
 	held, ok := h.a.PluginSources().Held(token)
-	playRequest, _ := playURL.Load().(string)
-	if !ok || !strings.Contains(playRequest, "fnval=16") ||
+	if !ok || !strings.Contains(playURL, "fnval=16") ||
 		held.Audio.URL != "https://upos-sz.bilivideo.com/high.m4s" ||
 		held.Audio.Headers["Referer"] != "https://www.bilibili.com/" {
-		t.Fatalf("held = %+v ok=%v playURL=%q", held, ok, playRequest)
+		t.Fatalf("held = %+v ok=%v playURL=%q", held, ok, playURL)
 	}
 	h.enable()
 	h.wait("the bilibili source to stop", func() bool { return !h.a.PluginSources().Has(source) })

@@ -106,7 +106,6 @@ func startStandaloneIPC(t *testing.T, dirs paths.Dirs, b *StandaloneBackend) {
 		PluginSources: b.PluginSources(),
 		Lookup:        lookup,
 		Lyrics:        lyricSource(b),
-		SyncPlugins:   b.syncPlugins,
 	})
 	if err != nil {
 		t.Fatal(err)

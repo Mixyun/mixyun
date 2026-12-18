@@ -20,14 +20,17 @@ const (
 )
 
 // settingsSchema is the version of the settings file this version writes,
-// in Customize.Schema. An older file is brought up to it by clean while
-// keeping its source choices, and a later schema keeps its own schema and
-// choices.
+// in Customize.Schema. Schema 1 was the earlier Kugou-only experiment,
+// which already records Kugou's choice. Schema 2 is the Kuwo experiment's
+// schema, which records Kuwo's choice but knows nothing of Kugou. A file
+// without a schema, or a schema-2 file, keeps its source choices and starts
+// Kugou off; schema 1 keeps its Kugou choice, and a later schema keeps its
+// own schema and choices.
 const settingsSchema = 3
 
-// kuwoSetting is a legacy source key kept in SourcesOff from an earlier
-// experiment. It is not in MusicSources, so it counts for none of the
-// visible source switches, but its saved choice is kept.
+// kuwoSetting is the Kuwo experiment's source key. This branch does not
+// register Kuwo yet, but keeps its saved choice in a schema-2 file so the
+// two experiments can meet without losing it.
 const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order

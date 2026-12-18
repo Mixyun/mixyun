@@ -54,6 +54,9 @@ type sourceCall struct {
 	settled     bool
 	outstanding int
 	cancels     map[*cancelEntry]struct{}
+	// sourceLyrics marks a source's lyrics callback, so an
+	// api.catalog.lyrics call inside it does not re-enter plugin sources.
+	sourceLyrics bool
 }
 
 // cancelEntry ties one fetch to the source callback that started it.
@@ -122,10 +125,10 @@ func (c *sourceCall) done() bool {
 	return c.settled && c.outstanding == 0
 }
 
-// inSourceCallback reports whether the JavaScript running on the loop now
-// belongs to a plugin source callback, including after an await.
-func (pl *plugin) inSourceCallback() bool {
-	return pl.currentSourceCall != nil
+// inSourceLyricsCallback reports whether the plugin's JavaScript is running
+// a source's lyrics callback now, including after an await.
+func (pl *plugin) inSourceLyricsCallback() bool {
+	return pl.currentSourceCall != nil && pl.currentSourceCall.sourceLyrics
 }
 
 // withSourceCall marks the JavaScript run on the loop as belonging to call,
@@ -252,7 +255,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, selectQuality 
 	opts := pluginsources.Options{SelectQuality: selectQuality}
 	if lyricsFn != nil {
 		opts.Lyrics = func(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
-			out, err := pl.callJSON(ctx, lyricsFn, track)
+			out, err := pl.callJSONKind(ctx, lyricsFn, true, track)
 			if err != nil {
 				return lyrics.Lyrics{}, err
 			}
@@ -371,6 +374,10 @@ func tracksToSuggestions(tracks []media.Track, searches ...string) media.Suggest
 // must not hold the loop while waiting: a callback's fetch posts its result
 // back to the same loop.
 func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string, error) {
+	return pl.callJSONKind(ctx, fn, false, args...)
+}
+
+func (pl *plugin) callJSONKind(ctx context.Context, fn jsFunc, sourceLyrics bool, args ...any) (string, error) {
 	type outcome struct {
 		text string
 		err  error
@@ -382,7 +389,7 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 		default:
 		}
 	}
-	call := &sourceCall{}
+	call := &sourceCall{sourceLyrics: sourceLyrics}
 	posted := pl.loop.post(func() {
 		if pl.stopping {
 			send(outcome{err: errors.New("the plugin is stopping")})

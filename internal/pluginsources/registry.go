@@ -18,7 +18,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -298,7 +297,7 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 		return out, nil
 	}
 	if len(query) > 200 {
-		query = truncateUTF8(query, 200)
+		query = query[:200]
 	}
 	r.mu.RLock()
 	entry, ok := r.bySource[source]
@@ -681,18 +680,6 @@ func sanitizeTracks(entry *Entry, tracks []media.Track, limit int) []media.Track
 	return out
 }
 
-// truncateUTF8 cuts s to at most max bytes without splitting a UTF-8 rune.
-func truncateUTF8(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	cut := max
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut]
-}
-
 func sanitizeAlbum(entry *Entry, a media.Album) media.Album {
 	out := media.Album{
 		ID:         canonicalCollectionID(entry, a.ID),
@@ -710,7 +697,9 @@ func sanitizeAlbum(entry *Entry, a media.Album) media.Album {
 	case media.AlbumKindAlbum, media.AlbumKindSingle, media.AlbumKindEP:
 		out.Kind = a.Kind
 	}
-	out.Title = truncateUTF8(out.Title, 512)
+	if len(out.Title) > 512 {
+		out.Title = out.Title[:512]
+	}
 	if out.TrackCount == 0 {
 		out.TrackCount = len(out.Tracks)
 	}
@@ -721,36 +710,32 @@ func sanitizeArtist(entry *Entry, a media.Artist) media.Artist {
 	out := media.Artist{
 		ID:          canonicalCollectionID(entry, a.ID),
 		Source:      entry.Source,
-		Name:        truncateUTF8(strings.TrimSpace(a.Name), 256),
+		Name:        strings.TrimSpace(a.Name),
 		Artwork:     sanitizeArtwork(entry, a.Artwork),
-		Subtitle:    truncateUTF8(strings.TrimSpace(a.Subtitle), 512),
-		Description: truncateUTF8(a.Description, 4096),
+		Subtitle:    strings.TrimSpace(a.Subtitle),
+		Description: a.Description,
 		TopTracks:   sanitizeTracks(entry, a.TopTracks, 50),
-		Albums:      make([]media.Album, 0, min(len(a.Albums), 100)),
-		Singles:     make([]media.Album, 0, min(len(a.Singles), 100)),
 		Related:     sanitizeRefs(entry, a.Related, 256),
 		URL:         sanitizePageURL(entry, a.URL),
 		SongsID:     canonicalCollectionID(entry, a.SongsID),
+	}
+	if len(out.Name) > 256 {
+		out.Name = out.Name[:256]
+	}
+	if len(out.Subtitle) > 512 {
+		out.Subtitle = out.Subtitle[:512]
 	}
 	for _, album := range a.Albums {
 		if len(out.Albums) == 100 {
 			break
 		}
-		clean := sanitizeAlbum(entry, album)
-		if clean.ID == "" {
-			continue
-		}
-		out.Albums = append(out.Albums, clean)
+		out.Albums = append(out.Albums, sanitizeAlbum(entry, album))
 	}
 	for _, album := range a.Singles {
 		if len(out.Singles) == 100 {
 			break
 		}
-		clean := sanitizeAlbum(entry, album)
-		if clean.ID == "" {
-			continue
-		}
-		out.Singles = append(out.Singles, clean)
+		out.Singles = append(out.Singles, sanitizeAlbum(entry, album))
 	}
 	return out
 }
@@ -759,9 +744,9 @@ func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
 	out := media.Playlist{
 		ID:            canonicalCollectionID(entry, p.ID),
 		Source:        entry.Source,
-		Title:         truncateUTF8(strings.TrimSpace(p.Title), 512),
-		Description:   truncateUTF8(p.Description, 4096),
-		Owner:         truncateUTF8(strings.TrimSpace(p.Owner), 256),
+		Title:         strings.TrimSpace(p.Title),
+		Description:   p.Description,
+		Owner:         strings.TrimSpace(p.Owner),
 		Artwork:       sanitizeArtwork(entry, p.Artwork),
 		TrackCount:    max(0, p.TrackCount),
 		Tracks:        sanitizeTracks(entry, p.Tracks, 500),
@@ -770,6 +755,9 @@ func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
 		Saved:         p.Saved,
 		Mine:          p.Mine,
 		Collaborative: p.Collaborative,
+	}
+	if len(out.Title) > 512 {
+		out.Title = out.Title[:512]
 	}
 	if out.TrackCount == 0 {
 		out.TrackCount = len(out.Tracks)
@@ -1068,16 +1056,11 @@ func validateAudioHeaders(raw map[string]string) (map[string]string, error) {
 		return nil, nil
 	}
 	out := make(map[string]string, len(raw))
-	seen := make(map[string]string, len(raw))
 	for k, v := range raw {
 		canon, ok := allowedAudioHeaders[strings.ToLower(strings.TrimSpace(k))]
 		if !ok {
 			return nil, fmt.Errorf("audio header %q is not allowed", k)
 		}
-		if prev, duplicate := seen[canon]; duplicate {
-			return nil, fmt.Errorf("audio header %q is repeated as %q and %q", canon, prev, k)
-		}
-		seen[canon] = k
 		val := strings.TrimSpace(v)
 		if val == "" || len(val) > 512 {
 			return nil, fmt.Errorf("audio header %q is empty or too long", canon)
@@ -1089,13 +1072,8 @@ func validateAudioHeaders(raw map[string]string) (map[string]string, error) {
 		}
 		if canon == "Referer" || canon == "Origin" {
 			u, err := url.Parse(val)
-			if err != nil || u.Opaque != "" || !strings.EqualFold(u.Scheme, "https") || u.User != nil ||
-				u.Fragment != "" || u.Port() != "" || strings.Contains(u.Host, ":") ||
-				!validPublicHostname(strings.ToLower(u.Hostname())) {
+			if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil || u.Fragment != "" || !validPublicHostname(strings.ToLower(u.Hostname())) {
 				return nil, fmt.Errorf("audio header %q must be a public https URL", canon)
-			}
-			if canon == "Origin" && (u.Path != "" || u.RawQuery != "" || u.ForceQuery) {
-				return nil, fmt.Errorf("audio header %q must be a scheme and host without a path or query", canon)
 			}
 		}
 		out[canon] = val

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -33,7 +32,7 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	}
 	const mid = "0039MnYb0qxYhV"
 	lrcB64 := base64.StdEncoding.EncodeToString([]byte("[00:01.50]故事的小黄花\n[00:05.00]从出生那年就飘着"))
-	var searched, resolved, gotLyrics atomic.Bool
+	var searched, resolved, gotLyrics bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -41,17 +40,17 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 			return
 		}
 		if req, ok := body["req"].(map[string]any); ok && req["method"] == "DoSearchForQQMusicMobile" {
-			searched.Store(true)
+			searched = true
 			fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"body":{"item_song":[{"mid":%q,"name":"晴天","singer":[{"name":"周杰伦"}],"album":{"name":"叶惠美","pmid":"000MkMni19ClKG"},"interval":269}]}}}}`, mid)
 			return
 		}
 		if req1, ok := body["req_1"].(map[string]any); ok && req1["method"] == "CgiGetVkey" {
-			resolved.Store(true)
+			resolved = true
 			fmt.Fprintf(w, `{"code":0,"req_0":{"data":{"track_info":{"name":"晴天","interval":269}}},"req_1":{"data":{"sip":["https://ws.stream.qqmusic.qq.com/"],"midurlinfo":[{"purl":"M800%s.mp3?vkey=test"}]}}}`, mid)
 			return
 		}
 		if req0, ok := body["req_0"].(map[string]any); ok && req0["method"] == "GetPlayLyricInfo" {
-			gotLyrics.Store(true)
+			gotLyrics = true
 			fmt.Fprintf(w, `{"code":0,"req_0":{"code":0,"data":{"lyric":%q,"trans":""}}}`, lrcB64)
 			return
 		}
@@ -68,8 +67,8 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		return h.a.PluginSources().Has(source) && h.Page("/plugin/qqmusic/search") != nil
 	})
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
-	if err != nil || len(tracks) != 1 || !searched.Load() {
-		t.Fatalf("search = %+v, %v, searched=%v", tracks, err, searched.Load())
+	if err != nil || len(tracks) != 1 || !searched {
+		t.Fatalf("search = %+v, %v, searched=%v", tracks, err, searched)
 	}
 	track := tracks[0]
 	if track.ID != "pl:qqmusic/qqmusic:"+mid || track.Title != "晴天" || track.DurationMs != 269000 ||
@@ -77,8 +76,8 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("track = %+v", track)
 	}
 	prepared, err := h.a.Services().Player.PrepareStream(t.Context(), track)
-	if err != nil || !resolved.Load() {
-		t.Fatalf("prepare = %+v, %v, resolved=%v", prepared, err, resolved.Load())
+	if err != nil || !resolved {
+		t.Fatalf("prepare = %+v, %v, resolved=%v", prepared, err, resolved)
 	}
 	token := prepared.URL[strings.LastIndex(prepared.URL, "/")+1:]
 	held, ok := h.a.PluginSources().Held(token)
@@ -86,8 +85,8 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("held = %+v, ok=%v", held, ok)
 	}
 	lyr, ok, err := h.a.PluginSources().Lyrics(t.Context(), track)
-	if err != nil || !ok || !gotLyrics.Load() || !lyr.Synced || len(lyr.Lines) != 2 || lyr.Lines[0].Text != "故事的小黄花" {
-		t.Fatalf("lyrics = %+v, ok=%v, %v, gotLyrics=%v", lyr, ok, err, gotLyrics.Load())
+	if err != nil || !ok || !gotLyrics || !lyr.Synced || len(lyr.Lines) != 2 || lyr.Lines[0].Text != "故事的小黄花" {
+		t.Fatalf("lyrics = %+v, ok=%v, %v, gotLyrics=%v", lyr, ok, err, gotLyrics)
 	}
 	h.enable()
 	h.wait("the qqmusic source to stop", func() bool { return !h.a.PluginSources().Has(source) })

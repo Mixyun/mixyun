@@ -12,7 +12,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 func registerTestPluginSource(
@@ -182,109 +181,5 @@ func TestControlPluginSourcesSearchPlayAndDisable(t *testing.T) {
 	}
 	if _, err := svc.execute(ctx, Request{Command: "next"}); err == nil || !strings.Contains(err.Error(), "source disabled") {
 		t.Fatalf("disabled next = %v, want source disabled", err)
-	}
-}
-
-func TestControlColdStartSyncsPluginSources(t *testing.T) {
-	reg := pluginsources.New()
-	src := media.PluginSource("mock", "late")
-	var remove func()
-	t.Cleanup(func() {
-		if remove != nil {
-			remove()
-		}
-	})
-	p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{}, player.Saved{})
-	t.Cleanup(p.Close)
-	prefs := settings.Default()
-	clients := Clients{Plugins: reg}
-	svc := Service{
-		Player:        p,
-		Settings:      func() settings.Settings { return prefs },
-		PluginSources: reg,
-		Lookup:        clients.Lookup,
-		SyncPlugins: func() {
-			if remove != nil {
-				return
-			}
-			remove = registerTestPluginSource(t, reg, "mock", "late", "Mock Late",
-				func(_ context.Context, q string) ([]media.Track, error) {
-					return []media.Track{{
-						ID:     media.PluginSourceID("mock", "late", "s1"),
-						Source: src,
-						Title:  "Cold Plugin Song " + q,
-					}}, nil
-				})
-		},
-		Search: func(only media.Source) catalog.SearchFuncs {
-			fn := catalog.SearchFuncs{Settings: prefs}
-			for _, entry := range reg.List() {
-				s := entry.Source
-				if only != "" && only != s {
-					continue
-				}
-				fn.Register(s, func(ctx context.Context, q string) (media.SearchResults, error) {
-					tracks, err := reg.Search(ctx, s, q)
-					res := catalog.EmptyResults()
-					res.Tracks = tracks
-					return res, err
-				})
-			}
-			return fn
-		},
-	}
-
-	ctx := context.Background()
-	// A cold control request with a pl: ID must sync plugins before the
-	// sourceDisabled check.
-	if _, err := svc.execute(ctx, Request{Command: "play", ID: "pl:mock/late:s1"}); err != nil {
-		t.Fatalf("play --id after cold start: %v", err)
-	}
-	if st := p.State(); len(st.Queue) != 1 || st.Queue[0].Track.ID != "pl:mock/late:s1" {
-		t.Fatalf("queue = %+v", st.Queue)
-	}
-	if _, err := svc.execute(ctx, Request{Command: "queue-add", ID: "pl:mock/late:s2"}); err != nil {
-		t.Fatalf("queue-add after cold start: %v", err)
-	}
-	if _, err := svc.execute(ctx, Request{Command: "next"}); err != nil {
-		t.Fatalf("next after cold start: %v", err)
-	}
-}
-
-func TestControlTrackLyrics(t *testing.T) {
-	pluginSrc := media.PluginSource("mock", "demo")
-	var asked media.Track
-	svc := Service{
-		Lyrics: func(_ context.Context, tr media.Track) (LyricSource, error) {
-			asked = tr
-			return LyricSource{Lyrics: lyrics.Lyrics{
-				Synced: true,
-				Source: "Mock Demo",
-				Lines:  []lyrics.Line{{TimeMs: 1000, Text: "plugin native line"}},
-			}}, nil
-		},
-	}
-	res, err := svc.execute(context.Background(), Request{
-		Command: "track-lyrics",
-		Track: &Track{
-			ID:       media.PluginSourceID("mock", "demo", "t1"),
-			Source:   pluginSrc,
-			Title:    "Plugin Song",
-			Artist:   "Plugin Artist",
-			Album:    "Plugin Album",
-			Duration: 180000,
-		},
-	})
-	if err != nil || res.TrackLyrics == nil || len(res.TrackLyrics.Lines) != 1 || res.TrackLyrics.Lines[0].Text != "plugin native line" {
-		t.Fatalf("track lyrics = %+v, %v", res.TrackLyrics, err)
-	}
-	if asked.Title != "Plugin Song" || asked.Album == nil || asked.Album.Name != "Plugin Album" || asked.DurationMs != 180000 || asked.ArtistNames() != "Plugin Artist" {
-		t.Fatalf("lyrics callback got %+v", asked)
-	}
-	if err := (Request{Command: "track-lyrics"}).Validate(); err == nil {
-		t.Fatal("track-lyrics without track was accepted")
-	}
-	if err := (Request{Command: "lyrics", Track: &Track{ID: "sp:1"}}).Validate(); err == nil {
-		t.Fatal("unexpected track on lyrics was accepted")
 	}
 }

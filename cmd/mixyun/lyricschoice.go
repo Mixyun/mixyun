@@ -88,12 +88,9 @@ func (s *shell) lyricsChoiceDialog(c *ui.Context) {
 		return s.svc.Catalog.LyricsCandidates(ctx, t)
 	})
 	pref := s.svc.Catalog.LyricsPreference(t)
-	lyLoad := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) {
-		return s.svc.Catalog.Lyrics(ctx, t)
-	})
 	var activeLY *lyrics.Lyrics
-	if lyLoad.done && lyLoad.err == nil {
-		ly := lyLoad.value
+	if l, ok := s.loads["lyrics:"+t.ID].(*loaded[lyrics.Lyrics]); ok && l.done && l.err == nil {
+		ly := l.value
 		activeLY = &ly
 	}
 	activeOffset := s.trackOffset(t, activeLY)
@@ -319,7 +316,7 @@ func candMatchesPref(c lyricssources.Candidate, pref app.LyricsPreference) bool 
 	if pref.SourceKey != "" && c.Key != pref.SourceKey {
 		return false
 	}
-	if pref.SourceName != "" && candDisplaySource(c) != pref.SourceName {
+	if pref.SourceName != "" && c.Source != pref.SourceName {
 		return false
 	}
 	if pref.RecordingID != "" && c.RecordingID != "" && c.RecordingID != pref.RecordingID {

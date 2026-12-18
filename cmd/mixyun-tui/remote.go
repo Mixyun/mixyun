@@ -492,7 +492,6 @@ func (r *RemoteBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	defer cancel()
 	sources, err := r.fetchSources(ctx)
 	if err != nil {
-		fn.Error = err
 		if only != "" {
 			fn.RegisterDirect(only, func(context.Context, string) (media.SearchResults, error) {
 				return catalog.EmptyResults(), err
@@ -568,48 +567,9 @@ func (r *RemoteBackend) initLyrics() {
 	})
 }
 
-// pluginLyrics asks the desktop's control endpoint for the lyrics of a
-// plugin track, checked first as StandaloneBackend.lyricsOf does.
-func (r *RemoteBackend) pluginLyrics(ctx context.Context, t media.Track) (lyrics.Lyrics, bool) {
-	if r.dirs.Data == "" {
-		return lyrics.Lyrics{}, false
-	}
-	src := t.RecordingSource()
-	if _, _, ok := media.ParsePluginSource(src); !ok {
-		return lyrics.Lyrics{}, false
-	}
-	album := ""
-	if t.Album != nil {
-		album = t.Album.Name
-	}
-	res, err := control.Call(ctx, r.dirs.Data, control.Request{
-		Command: "track-lyrics",
-		Track: &control.Track{
-			ID:       t.ID,
-			Source:   src,
-			Title:    t.Title,
-			Artist:   t.ArtistNames(),
-			Album:    album,
-			Duration: t.DurationMs,
-		},
-	})
-	if err != nil || !res.OK || res.TrackLyrics == nil {
-		return lyrics.Lyrics{}, false
-	}
-	l := *res.TrackLyrics
-	if len(l.Lines) == 0 && !l.Instrumental {
-		return lyrics.Lyrics{}, false
-	}
-	return l, true
-}
-
 func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
 	r.initLyrics()
 	set := r.Settings()
-
-	if l, ok := r.pluginLyrics(ctx, t); ok {
-		return buildLyricsBundle(ctx, l, set, r.unison), nil
-	}
 
 	q := lyricssources.Query(t)
 	lookups := map[string]lyricssources.Lookup{

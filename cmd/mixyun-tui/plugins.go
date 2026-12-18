@@ -38,57 +38,31 @@ func (b *StandaloneBackend) ensurePluginHost() (*addons.Manager, *addons.Storage
 }
 
 // syncPlugins ensures the plugin host matches Settings().EnabledPlugins and
-// waits for any newly started plugins to register their sources. Syncs are
-// serialized, but the wait happens without pluginSyncMu so closePlugins can
-// cancel it and close the host instead of deadlocking with it.
+// waits for any newly started plugins to register their sources.
 func (b *StandaloneBackend) syncPlugins() {
-	b.pluginSyncRunMu.Lock()
-	defer b.pluginSyncRunMu.Unlock()
-
+	enabled := b.Settings().EnabledPlugins
 	b.pluginSyncMu.Lock()
+	defer b.pluginSyncMu.Unlock()
 	if b.pluginClosed {
-		b.pluginSyncMu.Unlock()
 		return
 	}
-	enabled := b.Settings().EnabledPlugins
 	if len(enabled) == 0 && !b.pluginInitialized {
-		b.pluginSyncMu.Unlock()
 		return
 	}
 	mgr, _, host := b.ensurePluginHost()
 	b.pluginInitialized = true
 	inv := mgr.List()
-	ctx := b.pluginCtx
-	b.pluginSyncMu.Unlock()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	host.SyncAndWaitContext(ctx, enabled, inv.Plugins)
+	host.SyncAndWait(enabled, inv.Plugins)
 }
 
 func (b *StandaloneBackend) closePlugins() {
 	b.pluginSyncMu.Lock()
 	b.pluginClosed = true
-	cancel := b.pluginCancel
 	host := b.pluginHost
 	b.pluginSyncMu.Unlock()
-	if cancel != nil {
-		cancel()
-	}
 	if host != nil {
 		host.Close()
 	}
-}
-
-// pluginSourceDisabled reports whether t belongs to a plugin source that
-// is currently not registered. It does not sync plugins and is safe to
-// call from the player's actor goroutine.
-func (b *StandaloneBackend) pluginSourceDisabled(t media.Track) bool {
-	src := t.RecordingSource()
-	if _, _, ok := media.ParsePluginSource(src); !ok {
-		return false
-	}
-	return !b.PluginSources().Has(src)
 }
 
 func (b *StandaloneBackend) pluginSourceOff(t media.Track) bool {

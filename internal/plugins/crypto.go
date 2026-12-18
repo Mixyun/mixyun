@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"math/big"
 	"strings"
 
@@ -34,21 +33,9 @@ func (pl *plugin) jsBytes(v sobek.Value) ([]byte, error) {
 		return bytes.Clone(x.Bytes()), nil
 	}
 	if obj, ok := v.(*sobek.Object); ok {
-		// A view of an ArrayBuffer (a DataView or a typed array other than
-		// Uint8Array) covers only [byteOffset, byteOffset+byteLength] of
-		// its buffer, not the whole buffer.
 		if b := obj.Get("buffer"); b != nil && !sobek.IsUndefined(b) && !sobek.IsNull(b) {
 			if ab, ok := b.Export().(sobek.ArrayBuffer); ok {
-				offsetValue, lengthValue := obj.Get("byteOffset"), obj.Get("byteLength")
-				if offsetValue != nil && !sobek.IsUndefined(offsetValue) &&
-					lengthValue != nil && !sobek.IsUndefined(lengthValue) {
-					data := ab.Bytes()
-					offset, length := offsetValue.ToInteger(), lengthValue.ToInteger()
-					if offset < 0 || length < 0 || offset > int64(len(data)) || length > int64(len(data))-offset {
-						return nil, errors.New("binary view is out of bounds")
-					}
-					return bytes.Clone(data[offset : offset+length]), nil
-				}
+				return bytes.Clone(ab.Bytes()), nil
 			}
 		}
 	}
@@ -121,7 +108,7 @@ func (pl *plugin) cryptoAES(call sobek.FunctionCall, decrypt bool) sobek.Value {
 	} else if mode != "ecb" {
 		panic(pl.vm.NewTypeError("crypto.aes: mode must be cbc or ecb"))
 	}
-	var out []byte
+	out := make([]byte, 0, len(data)+aes.BlockSize)
 	if decrypt {
 		if len(data)%aes.BlockSize != 0 {
 			panic(pl.vm.NewTypeError("crypto.aes: ciphertext length must be a multiple of 16"))
@@ -163,24 +150,16 @@ func (pl *plugin) cryptoAES(call sobek.FunctionCall, decrypt bool) sobek.Value {
 	return pl.vm.ToValue(pl.vm.NewArrayBuffer(out))
 }
 
-// maxBigHexDigits bounds the bit size of numbers the synchronous big.Int
-// operations accept: 1024 hex digits is 4096 bits, which keeps a modular
-// exponentiation on the plugin's loop short enough not to stall it.
-const maxBigHexDigits = 1024
-
 func parseBigHex(v sobek.Value) (*big.Int, error) {
 	s := v.String()
 	s = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(s), "0x"), "0X")
 	s = strings.ReplaceAll(s, " ", "")
-	if s == "" || strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
-		return nil, errors.New("expected a non-negative hexadecimal number")
-	}
-	if len(s) > maxBigHexDigits {
-		return nil, fmt.Errorf("expected at most %d hexadecimal digits", maxBigHexDigits)
+	if s == "" || len(s) > 8192 {
+		return nil, errors.New("expected a hexadecimal number")
 	}
 	n, ok := new(big.Int).SetString(s, 16)
 	if !ok {
-		return nil, errors.New("expected a non-negative hexadecimal number")
+		return nil, errors.New("expected a hexadecimal number")
 	}
 	return n, nil
 }
@@ -201,9 +180,6 @@ func (pl *plugin) cryptoModPow(call sobek.FunctionCall) sobek.Value {
 	if mod.Sign() <= 0 {
 		panic(pl.vm.NewTypeError("crypto.modPow: modulus must be positive"))
 	}
-	if exp.Sign() <= 0 {
-		panic(pl.vm.NewTypeError("crypto.modPow: exponent must be positive"))
-	}
 	return pl.vm.ToValue(new(big.Int).Exp(base, exp, mod).Text(16))
 }
 
@@ -222,9 +198,6 @@ func (pl *plugin) cryptoRSANoPadding(call sobek.FunctionCall) sobek.Value {
 	}
 	if mod.Sign() <= 0 {
 		panic(pl.vm.NewTypeError("crypto.rsaEncryptNoPadding: modulus must be positive"))
-	}
-	if exp.Sign() <= 0 {
-		panic(pl.vm.NewTypeError("crypto.rsaEncryptNoPadding: exponent must be positive"))
 	}
 	n := new(big.Int).SetBytes(data)
 	if n.Cmp(mod) >= 0 {
