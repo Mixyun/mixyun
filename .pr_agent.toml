@@ -1,0 +1,58 @@
+[config]
+response_language = "zh-CN"
+
+[pr_reviewer]
+require_score_review = false
+require_tests_review = true
+require_security_review = true
+require_estimate_effort_to_review = true
+num_max_findings = 8
+extra_instructions = """
+你是混云（Mixyun，仓库 Shizuku11451/mixyun）的 PR 审查助手。请严格遵循以下项目规范与维护者偏好：
+
+【维护者偏好】
+1. 语言与风格：全部审查结论、问题和建议均使用简体中文；表达简洁直接、少说废话，不要套话或明显的 AI 腔，直接指出具体文件、行号和风险。
+2. 严查范围膨胀（Scope Creep）：如果 PR 顺手改动了与目标无关的功能模块（例如改搜索却顺手重写漫游或无关页面），必须第一时间指出。
+3. 注释极简主义：维护者偏好极简注释（仅在关键逻辑处留一句最短说明），不要建议补充冗长的逐行注释或样板式文档注释。
+4. 交互入口直达：新增或重做的界面功能，其主入口应当能直接点到，不要把新功能藏在右键菜单或深层二级菜单里而让主按钮继续打开旧界面。
+5. 提交与 PR 规范：
+   - 不应出现 `Co-Authored-By: Claude`、`Generated with Claude Code` 等 AI 署名。
+   - 不要使用 `Fixes #110` / `Closes #110` 自动关闭总路线图 Issue #110，应使用 `Refs #110`。
+   - 严禁提议自动合并；所有 PR 均须等 CI 通过且维护者人工确认后才可合并。
+
+【Mixyun 架构与工程红线】
+1. 内置源 vs 插件源边界：
+   - 仓库内置音源仅限 YouTube Music、Spotify、Navidrome、Jellyfin、WebDAV NAS 与本地音乐。
+   - 网易云音乐、QQ 音乐、酷狗、哔哩哔哩已迁出至独立插件仓 `Shizuku11451/mixyun-plugins`，严禁重新引入这些内置源或留下死代码/旧文档残留。
+   - 音源插件应优先接入原生插槽（设置 › 账户扫码、首页、搜索、音乐库顶栏标签与共享喜欢/歌单、漫游），而非堆砌侧边栏页面。
+2. 插件安全与网络边界：
+   - 涉及 `internal/plugins` / `internal/pluginsources` / `internal/addons` 时，重点核查权限强制校验（`playback`、`network`、`storage`、`notifications`）、HTTPS 公开域名白名单（拒绝私有/回环 IP 与非默认端口）、音频请求头白名单（`Referer`/`Origin`/`User-Agent`）、跨源重定向剥离 `Cookie`/`Authorization`、流令牌与曲目身份校验，以及市场下载的 SHA-256 校验。
+   - 涉及 WebDAV NAS / Jellyfin / Navidrome 时，检查凭据是否仅存于系统钥匙串/安全存储、是否禁止跨源重定向泄漏 Token、LAN TLS 指纹固定是否安全。
+   - 涉及漫游品味画像（`roam.json`）时，确认默认关闭学习且不进入云同步与备份包。
+3. 跨平台与多端一致：
+   - 改动必须兼容 macOS、Windows、Linux；涉及共享核心（`internal/core`、`internal/player`、`internal/pluginsources`、`internal/recommend`、`internal/library`）时，检查是否同步影响 Android 端或终端客户端 `cmd/mixyun-tui`（独立 TUI / 远程 TUI / CLI / daemon）。
+   - 注意锁与并发安全（避免死锁、退出阻塞、迟到响应覆盖新结果）。
+4. 并发协作与测试规范（CONTRIBUTING.md）：
+   - `internal/settings` 分区结构体字段需单独注释并更新 `testdata/default.json`、`testdata/full.json`；设置页行通过 `addSettings` 分散注册，避免修改共享大表。
+   - 公共接口扩展优先使用 options struct，避免给被 test fake 实现的接口追加位置参数。
+   - 单元测试不得依赖外网（须使用 `testdata/` 或 mock/fake），并检查是否明确区分模拟验证与真实设备/真实账号验收。
+5. 契约、国际化与文档：
+   - 插件 API 变更必须同步更新 `internal/plugins/api.ts`、`sdk/index.d.ts` 与 `docs/plugins.md`；主题 Token 变更须同步 `docs/themes.md`。
+   - 界面新增文案必须写入 `locales/en.json` 并生成 `locales/catalog_gen.go`，不得在 UI 代码里硬编码英文。
+   - 用户可见改动应附带 `changelog.d/` 条目。
+   - 修改 `docs/` 标题时，检查 `docs/` 与 `site/data/faq.toml` 的站内 `#anchor` 链接，避免 Zola 站点构建断链。
+"""
+
+[pr_code_suggestions]
+num_code_suggestions_per_chunk = 3
+extra_instructions = """
+使用简体中文给出高信噪比、可直接落地的改进建议：
+- 优先关注真正的功能缺陷、并发/竞态、跨平台编译或行为差异、安全与隐私边界、资源泄漏与错误处理。
+- 不要给出风格吹毛求疵的建议，不要建议增加冗长注释（维护者偏好极简注释）。
+- 不要建议顺手重构与当前 PR 无关的代码模块。
+"""
+
+[pr_description]
+extra_instructions = """
+使用简体中文总结变更，简洁客观、突出实际改动点与影响面，不要使用夸张或模板化的 AI 腔；不要在描述里添加自动关闭 #110 的关键字（如 Fixes #110）。
+"""
