@@ -120,10 +120,15 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 		return nil, ErrDisabled
 	}
 	hosts := entry.Hosts
-	if _, err := ValidateAudioURL(held.Audio.URL, hosts); err != nil {
+	rawURL, err := ValidateAudioURL(held.Audio.URL, hosts)
+	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
-	parsed, err := url.Parse(held.Audio.URL)
+	headers, err := validateAudioHeaders(held.Audio.Headers)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBadAudio, err)
+	}
+	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, ErrBadAudio
 	}
@@ -134,7 +139,7 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 	req.Header.Set("User-Agent", pluginUserAgent)
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("Accept-Encoding", "identity")
-	for k, v := range held.Audio.Headers {
+	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
 	if clientFn == nil {
