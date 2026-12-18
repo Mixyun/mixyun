@@ -614,6 +614,9 @@ func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
 		Artists:    make([]media.Ref, 0, min(len(track.Artists), 32)),
 		DurationMs: max(0, track.DurationMs),
 		Artwork:    make([]media.Image, 0, min(len(track.Artwork), 8)),
+		Explicit:   track.Explicit,
+		Genre:      truncateUTF8(strings.TrimSpace(track.Genre), 200),
+		Language:   truncateUTF8(strings.TrimSpace(track.Language), 200),
 	}
 	for _, artist := range track.Artists {
 		if ref, ok := sanitizeRef(entry, artist, 256); ok {

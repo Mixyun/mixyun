@@ -55,7 +55,7 @@ export default function activate(api) {
       liked() { return [mkTrack(two, "Liked")]; },
     },
     roamTags() { return [" Dream pop ", "dream pop", "liked"]; },
-    roam(tag) { return { tracks: [mkTrack(one, tag)] }; },
+    roam(tag) { return { tracks: [{ ...mkTrack(one, tag), genre: " Dream pop ", explicit: true }] }; },
   });
 }
 `
@@ -97,7 +97,8 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	if tags, err := reg.Tags(ctx, source); err != nil || len(tags) != 1 || tags[0] != "Dream pop" {
 		t.Fatalf("tags = %+v, %v", tags, err)
 	}
-	if tracks, err := reg.Roam(ctx, source, "Dream pop"); err != nil || len(tracks) != 1 || tracks[0].Title != "Dream pop" || tracks[0].Source != source {
+	if tracks, err := reg.Roam(ctx, source, "Dream pop"); err != nil || len(tracks) != 1 || tracks[0].Title != "Dream pop" || tracks[0].Source != source ||
+		tracks[0].Genre != "Dream pop" || !tracks[0].Explicit {
 		t.Fatalf("roam = %+v, %v", tracks, err)
 	}
 	info := source.Info()

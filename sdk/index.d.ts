@@ -54,6 +54,8 @@ export interface Track {
   explicit?: boolean;
   video?: boolean;
   url?: string;
+  genre?: string;
+  language?: string;
   /** Set for a podcast's episode; its artists then name its show. */
   episode?: Episode;
 }
