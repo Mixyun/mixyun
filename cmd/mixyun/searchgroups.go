@@ -124,15 +124,43 @@ func representativePlatformTrack(g match.AggregatedTrack, platforms []match.Plat
 	return platforms[0].Track
 }
 
-// searchGroupsCache keeps the groups searchSongGroups built for the last
-// search results and settings, so redraws reuse them until the results
-// change.
-type searchGroupsCache struct {
+// searchGroupsCacheSlots bounds the distinct result orders kept at once: the
+// search page may ask for the default order and a sorted/progressive order in
+// the same frame, so a single slot would evict itself on every redraw.
+const searchGroupsCacheSlots = 4
+
+type searchGroupsCacheEntry struct {
 	valid     bool
 	signature uint64
 	groups    []searchSongGroup
-	builds    int
-	reuses    int
+}
+
+// searchGroupsCache keeps the groups searchSongGroups built for recent search
+// results and settings, so redraws reuse them until the results change.
+type searchGroupsCache struct {
+	slots  [searchGroupsCacheSlots]searchGroupsCacheEntry
+	next   int
+	builds int
+	reuses int
+}
+
+func (c *searchGroupsCache) get(signature uint64) ([]searchSongGroup, bool) {
+	for i := range c.slots {
+		entry := &c.slots[i]
+		if entry.valid && entry.signature == signature {
+			return entry.groups, true
+		}
+	}
+	return nil, false
+}
+
+func (c *searchGroupsCache) put(signature uint64, groups []searchSongGroup) {
+	c.slots[c.next%len(c.slots)] = searchGroupsCacheEntry{
+		valid:     true,
+		signature: signature,
+		groups:    groups,
+	}
+	c.next = (c.next + 1) % len(c.slots)
 }
 
 type searchGroupHash uint64
@@ -250,15 +278,14 @@ func (s *shell) searchGroupsSignature(found app.SearchResponse, r media.SearchRe
 func (s *shell) searchSongGroups(found app.SearchResponse, r media.SearchResults) []searchSongGroup {
 	sig := s.searchGroupsSignature(found, r)
 	cache := &s.searchGroupsCache
-	if !cache.valid || cache.signature != sig {
-		cache.groups = s.buildSearchSongGroups(found, r)
-		cache.signature = sig
-		cache.valid = true
-		cache.builds++
-	} else {
+	if groups, ok := cache.get(sig); ok {
 		cache.reuses++
+		return slices.Clone(groups)
 	}
-	return slices.Clone(cache.groups)
+	groups := s.buildSearchSongGroups(found, r)
+	cache.put(sig, groups)
+	cache.builds++
+	return slices.Clone(groups)
 }
 
 func (s *shell) buildSearchSongGroups(found app.SearchResponse, r media.SearchResults) []searchSongGroup {

@@ -882,7 +882,7 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 		return media.Suggestions{}, nil
 	}
 	if len(query) > 200 {
-		query = query[:200]
+		query = truncateUTF8(query, 200)
 	}
 	r.mu.RLock()
 	entry, ok := r.bySource[source]

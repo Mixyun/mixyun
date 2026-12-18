@@ -600,6 +600,78 @@ func TestSearchPageBuildsGroupsOncePerResults(t *testing.T) {
 	}
 }
 
+func TestSearchSongGroupsCacheKeepsMultipleOrderings(t *testing.T) {
+	s := newTestShell(t)
+	sp := media.Track{
+		ID: "sp:1", Source: media.SourceSpotify, Title: "Order Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000,
+	}
+	quiet := media.Track{
+		ID: "yt:quiet", Source: media.SourceYouTube, Title: "Order Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Plays: 1200,
+	}
+	loud := media.Track{
+		ID: "yt:loud", Source: media.SourceYouTube, Title: "Order Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Plays: 5_000_000,
+	}
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{sp}},
+		YouTube:         media.SearchResults{Tracks: []media.Track{quiet, loud}},
+	}
+	res.Aggregated = aggregateSearchResponse(res)
+	rBest := media.SearchResults{Tracks: []media.Track{sp, quiet, loud}}
+	rPlayed := media.SearchResults{Tracks: []media.Track{loud, quiet, sp}}
+
+	s.searchGroupsCache = searchGroupsCache{}
+	s.searchSongGroups(res, rBest)
+	s.searchSongGroups(res, rPlayed)
+	if s.searchGroupsCache.builds != 2 {
+		t.Fatalf("cache after two orders = %+v, want 2 builds", s.searchGroupsCache)
+	}
+	s.searchSongGroups(res, rBest)
+	s.searchSongGroups(res, rPlayed)
+	if s.searchGroupsCache.builds != 2 || s.searchGroupsCache.reuses != 2 {
+		t.Fatalf("cache after reusing two orders = %+v, want 2 builds and 2 reuses", s.searchGroupsCache)
+	}
+}
+
+func TestSearchPageSortMostPlayedCachesBothOrders(t *testing.T) {
+	s := newTestShell(t)
+	sp := media.Track{
+		ID: "sp:1", Source: media.SourceSpotify, Title: "Sort Cache Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000,
+	}
+	quiet := media.Track{
+		ID: "yt:quiet", Source: media.SourceYouTube, Title: "Sort Cache Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Plays: 1200,
+	}
+	loud := media.Track{
+		ID: "yt:loud", Source: media.SourceYouTube, Title: "Sort Cache Song",
+		Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Plays: 5_000_000,
+	}
+	res := app.SearchResponse{
+		SpotifySignedIn: true,
+		Spotify:         media.SearchResults{Tracks: []media.Track{sp}},
+		YouTube:         media.SearchResults{Tracks: []media.Track{quiet, loud}},
+	}
+	res.Aggregated = aggregateSearchResponse(res)
+	s.loads["search:sort cache"] = &loaded[app.SearchResponse]{done: true, value: res}
+	s.searchSort = searchSorting{query: "sort cache", general: sortMostPlayed}
+	s.searchGroupsCache = searchGroupsCache{}
+
+	tt := testerOf(t, s, 1280, 1800)
+	show(s, tt, searchPath("sort cache"))
+	builds := s.searchGroupsCache.builds
+	if builds == 0 || builds > 2 {
+		t.Fatalf("first frame built groups %d times, want 1 or 2", builds)
+	}
+	tt.Frame()
+	if s.searchGroupsCache.builds != builds {
+		t.Fatalf("redraw with Most played rebuilt groups from %d to %d", builds, s.searchGroupsCache.builds)
+	}
+}
+
 func TestSearchVariantKeyEmptyIDsDoNotCollide(t *testing.T) {
 	a := media.Track{Source: media.SourceYouTube, Title: "No ID", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
 	b := media.Track{Source: media.SourceYouTube, Title: "No ID", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}

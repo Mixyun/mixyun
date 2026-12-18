@@ -58,12 +58,14 @@ func (a *App) ensureAvailSources(ctx context.Context) {
 	}
 	a.availSourcesLoading = true
 	go func() {
-		sources := a.backend.SearchFuncs("").Sources()
+		fn := a.backend.SearchFuncs("")
+		sources := fn.Sources()
+		failed := fn.Error != nil
 		a.postAsync(func(a *App) {
 			a.availSources = sources
-			a.availSourcesLoaded = true
+			a.availSourcesLoaded = !failed
 			a.availSourcesLoading = false
-			if a.pendingSourceCycle != 0 {
+			if !failed && a.pendingSourceCycle != 0 {
 				step := a.pendingSourceCycle
 				a.pendingSourceCycle = 0
 				a.cycleSearchSource(ctx, step)
@@ -177,7 +179,7 @@ func (a *App) runSearch(only media.Source, fresh bool) {
 			post(func(a *App) {
 				if only == "" {
 					a.availSources = sources
-					a.availSourcesLoaded = true
+					a.availSourcesLoaded = fn.Error == nil
 					a.availSourcesLoading = false
 				}
 				if len(sources) == 0 && only != "" {

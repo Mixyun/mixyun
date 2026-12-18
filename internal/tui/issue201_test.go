@@ -57,6 +57,44 @@ func TestCycleSearchSourceUsesCachedSources(t *testing.T) {
 	}
 }
 
+func TestEnsureAvailSourcesRetriesAfterError(t *testing.T) {
+	ctx := t.Context()
+	fb := &errorSearchBackend{fakeBackend: newFakeBackend(time.Now())}
+	fb.fail.Store(true)
+	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb, Locale: "en"})
+	waitAsync := func() {
+		t.Helper()
+		select {
+		case msg := <-app.asyncCh:
+			msg.fn(app)
+		case <-time.After(5 * time.Second):
+			t.Fatal("source list did not finish loading")
+		}
+	}
+
+	app.ensureAvailSources(ctx)
+	waitAsync()
+	if app.availSourcesLoaded {
+		t.Fatal("failed source fetch marked the source list as loaded")
+	}
+	if app.availSourcesLoading {
+		t.Fatal("source list stayed loading after failure")
+	}
+
+	// Pressing f must retry fetching sources rather than treating the failed
+	// empty list as loaded.
+	app.view = ViewSearch
+	fb.fail.Store(false)
+	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, 'f', 0))
+	waitAsync()
+	if !app.availSourcesLoaded {
+		t.Fatal("retry did not mark sources loaded")
+	}
+	if len(app.availSources) == 0 {
+		t.Fatal("retry did not load source list")
+	}
+}
+
 func TestSearchWholeFailureShowsFailedAndRetries(t *testing.T) {
 	ctx := t.Context()
 	sim := newSimScreen(t, 80, 24)
