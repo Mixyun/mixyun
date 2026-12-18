@@ -424,6 +424,36 @@ func TestSanitizeTruncatesUTF8AndLimitsFields(t *testing.T) {
 	}
 }
 
+func TestSuggestionsTruncatesQueryUTF8(t *testing.T) {
+	r := New()
+	var gotQuery string
+	remove, err := r.Register("kugou", "Kugou", "kugou", "Kugou", []string{"*.kugou.com"},
+		func(_ context.Context, q string) ([]media.Track, error) {
+			gotQuery = q
+			return nil, nil
+		},
+		func(context.Context, media.Track) (Audio, error) {
+			return Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg"}, nil
+		},
+		Options{
+			Suggestions: func(_ context.Context, q string) (media.Suggestions, error) {
+				gotQuery = q
+				return media.Suggestions{}, nil
+			},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	source := media.PluginSource("kugou", "kugou")
+	if _, err := r.Suggestions(context.Background(), source, strings.Repeat("晴", 100)); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Repeat("晴", 66); gotQuery != want || !utf8.ValidString(gotQuery) {
+		t.Fatalf("suggestions query = %q (%d bytes), want %q", gotQuery, len(gotQuery), want)
+	}
+}
+
 func TestOpenAudioRevalidatesHeldHeaders(t *testing.T) {
 	r := New()
 	remove := registerTest(t, r, nil, nil)

@@ -33,6 +33,7 @@ func fetchHTTPClient(redirect string, cookies *[]string) *http.Client {
 			return errors.New("fetch: redirect refused")
 		}
 	default:
+		leftOrigin := false
 		c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return errors.New("fetch: stopped after 10 redirects")
@@ -40,9 +41,18 @@ func fetchHTTPClient(redirect string, cookies *[]string) *http.Client {
 			if req.Response != nil {
 				*cookies = append(*cookies, req.Response.Header.Values("Set-Cookie")...)
 			}
-			if len(via) > 0 && !sameOriginURL(via[len(via)-1].URL, req.URL) {
-				req.Header.Del("Cookie")
-				req.Header.Del("Authorization")
+			if len(via) > 0 {
+				// Compare with the initial request, not just the previous hop:
+				// net/http copies headers such as Cookie and Authorization from
+				// the initial request on every redirect, so credentials must stay
+				// stripped once any hop has left the initial origin.
+				if !sameOriginURL(via[0].URL, req.URL) {
+					leftOrigin = true
+				}
+				if leftOrigin {
+					req.Header.Del("Cookie")
+					req.Header.Del("Authorization")
+				}
 			}
 			return nil
 		}
