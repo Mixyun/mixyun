@@ -3,13 +3,10 @@ package app
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -63,91 +60,12 @@ func TestLyricsCandidatesListsSources(t *testing.T) {
 	}
 }
 
-// TestLyricsCandidatesNetEaseMetadata lists NetEase Cloud Music's lyrics
-// with whether it has a translation and romanization, and marks the
-// recording as the track's own.
-func TestLyricsCandidatesNetEaseMetadata(t *testing.T) {
-	ls := newLyricsSources(t)
-	ls.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"code":200,
-			"lrc":{"lyric":"[00:01.000]こんにちは\n[00:03.000]さようなら"},
-			"tlyric":{"lyric":"[00:01.000]你好\n[00:03.000]再见"},
-			"romalrc":{"lyric":"[00:01.000]konnichiwa\n[00:03.000]sayounara"}}`))
-	}))
-	defer srv.Close()
-	ls.c.a.netease = netease.New()
-	ls.c.a.netease.BaseURL = srv.URL
-	track := media.Track{ID: "ne:123", Source: media.SourceNetEase, Title: "Song",
-		Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200400}
-	cands, err := ls.c.LyricsCandidates(context.Background(), track)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var found bool
-	for _, c := range cands {
-		if c.Key != settings.SourceNetEase {
-			continue
-		}
-		found = true
-		if !c.HasTranslation || !c.HasRomanization || c.Language != "ja" || c.RecordingID != "ne:123" ||
-			c.Match != "same" || c.Quality < 0.9 {
-			t.Errorf("NetEase candidate = %+v", c)
-		}
-	}
-	if !found {
-		t.Fatalf("no NetEase candidate in %+v", cands)
-	}
-}
-
-func sourceOff(t *testing.T, c *Catalog, source string, off bool) {
-	t.Helper()
-	if err := c.a.settings.Update(func(s *settings.Settings) error {
-		s.SourcesOff = slicesDelete(s.SourcesOff, source)
-		if off {
-			s.SourcesOff = append(s.SourcesOff, source)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestPickedLyricsRespectsSourceSwitches checks that a picked source turned
 // off falls back to the automatic lookup instead of serving the kept
 // lyrics, and answers again once it is back on; a plugin source falls back
 // the same way.
 func TestPickedLyricsRespectsSourceSwitches(t *testing.T) {
 	ctx := context.Background()
-
-	// NetEase Cloud Music picked, switched off, then on again.
-	ne := newNetEaseOwnLyrics(t, nil)
-	ls := neteaseLyricsCatalog(t, ne)
-	ls.c.a.lyricsPicks = newLyricsPicks(t.TempDir())
-	track := neteaseTrack("ne:1")
-	if err := ls.c.SetLyricsPreference(track, LyricsPreference{
-		SourceKey: settings.SourceNetEase, SourceName: lyricssources.NetEaseSource, RecordingID: "ne:1",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if l, err := ls.c.Lyrics(ctx, track); err != nil || l.Source != lyricssources.NetEaseSource {
-		t.Fatalf("picked NetEase lyrics = %+v, %v", l, err)
-	}
-	asked := ne.asks.Load()
-	neteaseOff(t, ls, true)
-	if l, err := ls.c.Lyrics(ctx, track); err == nil {
-		t.Fatalf("picked NetEase lyrics served with the source off: %+v", l)
-	}
-	if n := ne.asks.Load(); n != asked {
-		t.Errorf("NetEase asked %d times with the source off", n-asked)
-	}
-	neteaseOff(t, ls, false)
-	if l, err := ls.c.Lyrics(ctx, track); err != nil || l.Source != lyricssources.NetEaseSource {
-		t.Fatalf("picked NetEase lyrics once on again = %+v, %v", l, err)
-	}
-	if n := ne.asks.Load(); n != asked {
-		t.Errorf("NetEase asked again once on, though the lyrics were kept: %d asks", n-asked)
-	}
 
 	// A plugin source picked and removed: the automatic order answers.
 	pl := newLyricsSources(t)

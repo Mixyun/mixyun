@@ -245,10 +245,6 @@ func (p *Player) ToggleMute() {
 // the speed of its kind.
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
-		if (p.s.Learning || p.s.LearnedPlays > 0) && !s.SourceOn(settings.SourceNetEase) {
-			p.s.Learning = false
-			p.clearLearning()
-		}
 		if s.Surround != p.surround {
 			p.switchAudio(s.Surround)
 		}

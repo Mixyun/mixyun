@@ -99,15 +99,7 @@ func (a *App) castContentType(videoID string, surround bool) string {
 			return baseType(rec.Header().Get("Content-Type"))
 		}
 	}
-	quality := stream.QualityBest
-	if a.resolver != nil {
-		quality = a.resolver.Quality()
-	}
-	keys := stream.CacheKeys(videoID, quality)
-	if a.offline() {
-		keys = stream.OfflineCacheKeys(videoID, quality)
-	}
-	if _, mt, ok := a.cache.FindAny(keys...); ok {
+	if _, mt, ok := a.cache.Find(videoID); ok {
 		return baseType(mt)
 	}
 	if a.resolver.Fresh(videoID) {

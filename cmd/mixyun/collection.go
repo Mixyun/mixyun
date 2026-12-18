@@ -36,8 +36,8 @@ type headProps struct {
 	keptLabel string
 	onKeep    func(on bool)
 	keeping   bool
-	// action is an extra button beside Play and Shuffle, such as syncing a
-	// NetEase playlist into Mixyun's Liked songs.
+	// action is an extra button beside Play and Shuffle, when a source has
+	// one.
 	actionLabel string
 	action      func()
 	// download downloads the collection, if set.
@@ -185,8 +185,6 @@ func (s *shell) signedIn(source media.Source) bool {
 		return st.Spotify.SignedIn
 	case media.SourceYouTube:
 		return st.YouTube.SignedIn
-	case media.SourceNetEase:
-		return st.NetEase.SignedIn
 	}
 	return false
 }
@@ -364,23 +362,7 @@ func (s *shell) playlistPage(c *ui.Context, id string) {
 				s.deleteYouTubeItem(m, p)
 			}
 		}
-		var syncLiked func()
-		if !local && p.Source == media.SourceNetEase && len(tracks) > 0 {
-			syncLiked = func() {
-				s.whenRead(r, "sync-liked", func(t []media.Track) { s.syncTracksToLiked(t, p.Title) })
-			}
-			base := menu
-			menu = func(m *ui.Menu) {
-				base(m)
-				if m.Item(locales.NeteaseSyncToLiked()).Chosen() {
-					syncLiked()
-				}
-			}
-		}
 		h := headProps{title: p.Title, art: p.Artwork, source: p.Source, facts: facts, description: p.Description, download: d, menu: menu}
-		if syncLiked != nil {
-			h.actionLabel, h.action = locales.NeteaseSyncToLiked(), syncLiked
-		}
 		h.moving = local
 		if len(tracks) > 0 {
 			h.play = func() { s.whenRead(r, "plays", func(t []media.Track) { s.playAll(t, false) }) }

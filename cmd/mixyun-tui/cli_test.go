@@ -38,7 +38,7 @@ func TestCLICommands(t *testing.T) {
 		return res
 	}
 	call(1, "status")
-	for _, bad := range [][]string{{"seek", "NaN"}, {"volume", "101"}, {"search", ""}, {"search", "song", "--limit", "0"}, {"play", "--query", "a", "--id", "ne:2"}, {"unknown"}} {
+	for _, bad := range [][]string{{"seek", "NaN"}, {"volume", "101"}, {"search", ""}, {"search", "song", "--limit", "0"}, {"play", "--query", "a", "--id", "sp:2"}, {"unknown"}} {
 		call(2, bad...)
 	}
 	b, err := NewStandalone(dirs)
@@ -56,11 +56,11 @@ func TestCLICommands(t *testing.T) {
 	if st := call(0, "volume", "38").Status; st.Volume != 38 || st.Playing {
 		t.Fatal(st)
 	}
-	b.Enqueue(media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "First"})
+	b.Enqueue(media.Track{ID: "sp:42", Source: media.SourceSpotify, Title: "First"})
 	if err := b.player.WaitPending(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := call(0, "queue"); len(got.Tracks) != 1 || got.Tracks[0].ID != "ne:42" {
+	if got := call(0, "queue"); len(got.Tracks) != 1 || got.Tracks[0].ID != "sp:42" {
 		t.Fatal(got)
 	}
 	stop()
@@ -174,7 +174,7 @@ func TestCLILyrics(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			track := media.Track{ID: "ne:7", Source: media.SourceNetEase, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
+			track := media.Track{ID: "sp:7", Source: media.SourceSpotify, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
 			p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{},
 				player.Saved{Tracks: []media.Track{track}, Index: 0, Position: 5200})
 			t.Cleanup(p.Close)
@@ -196,7 +196,7 @@ func TestCLILyrics(t *testing.T) {
 			}
 			l := res.Lyrics
 			if l == nil || l.State != control.LyricSynced || l.Line != "second" || l.LineIndex != 1 ||
-				l.LineTimeMs != 5000 || l.PositionMs != 5200 || l.TrackID != "ne:7" {
+				l.LineTimeMs != 5000 || l.PositionMs != 5200 || l.TrackID != "sp:7" {
 				t.Fatalf("lyrics = %+v", l)
 			}
 			buf.Reset()
@@ -242,7 +242,7 @@ func TestParseQueueCommand(t *testing.T) {
 	}{
 		{"queue", control.Request{Command: "queue"}},
 		{"queue list", control.Request{Command: "queue"}},
-		{"queue add ne:42", control.Request{Command: "queue-add", ID: "ne:42"}},
+		{"queue add sp:42", control.Request{Command: "queue-add", ID: "sp:42"}},
 		{"queue next yt:abc-DEF_123", control.Request{Command: "queue-next", ID: "yt:abc-DEF_123"}},
 		{"queue remove 0", control.Request{Command: "queue-remove"}},
 		{"queue move 5 2", control.Request{Command: "queue-move", Index: 5, To: 2}},
@@ -253,7 +253,7 @@ func TestParseQueueCommand(t *testing.T) {
 			t.Errorf("%s: %+v %v", tc.args, got, err)
 		}
 	}
-	for _, args := range []string{"queue list extra", "queue add", "queue add ne:42 ne:43", "queue next 42", "queue next ne:", "queue remove -1", "queue remove 1.5", "queue remove @", "queue move 2", "queue move 3 x", "queue move 2 -1", "queue move 1 2 3", "queue unknown", "queue-remove"} {
+	for _, args := range []string{"queue list extra", "queue add", "queue add sp:42 sp:43", "queue next 42", "queue next sp:", "queue remove -1", "queue remove 1.5", "queue remove @", "queue move 2", "queue move 3 x", "queue move 2 -1", "queue move 1 2 3", "queue unknown", "queue-remove"} {
 		if _, err := parseCommand(strings.Fields(args)); err == nil {
 			t.Errorf("accepted %s", args)
 		}

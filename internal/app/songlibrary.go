@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/recommend"
 )
 
 // errSongsOnYouTube is returned for a track of another service: only
@@ -38,13 +37,6 @@ func (c *Collection) SetSongSaved(ctx context.Context, track media.Track, saved 
 	}
 	if err := c.a.youtube.SetSongSaved(ctx, videoID, saved); err != nil {
 		return err
-	}
-	if c.a.RoamLearning() {
-		if saved {
-			c.a.recordTaste(track, recommend.SignalFavorite)
-		} else {
-			c.a.undoTaste(track, recommend.SignalFavorite)
-		}
 	}
 	return nil
 }

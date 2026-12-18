@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -39,13 +38,12 @@ const (
 // existing order (a source's own translation, then the language model or
 // Unison).
 const (
-	TranslationAuto    = "auto"
-	TranslationNetEase = "netease"
-	TranslationUnison  = "unison"
-	TranslationLLM     = "llm"
+	TranslationAuto   = "auto"
+	TranslationUnison = "unison"
+	TranslationLLM    = "llm"
 )
 
-var translationSources = []string{TranslationAuto, TranslationNetEase, TranslationUnison, TranslationLLM}
+var translationSources = []string{TranslationAuto, TranslationUnison, TranslationLLM}
 
 // LyricsPreference is what the user chose for one track's lyrics.
 type LyricsPreference struct {
@@ -54,15 +52,15 @@ type LyricsPreference struct {
 	// Track is the ID of the track the preference belongs to.
 	Track string `json:"track"`
 	// SourceKey is the key of the picked lyrics source, as settings names
-	// sources: a built-in key, a plugin's key, "netease", "qqmusic",
-	// "lrc", "local" or "nas". "" keeps the automatic choice.
+	// sources: a built-in key, a plugin's key, "lrc", "local" or "nas".
+	// "" keeps the automatic choice.
 	SourceKey string `json:"sourceKey,omitempty"`
 	// SourceName is the display name of the picked source (or the file
 	// name of local lyrics), used when SourceKey is empty or when copies
 	// of a local file share one key.
 	SourceName string `json:"sourceName,omitempty"`
 	// TranslationSource is the source translation comes from: "" or "auto"
-	// for the existing order, else "qq", "netease", "unison" or "llm".
+	// for the existing order, else "unison" or "llm".
 	TranslationSource string `json:"translationSource,omitempty"`
 	// OffsetMs moves the lyrics earlier above 0, in milliseconds.
 	OffsetMs int `json:"offsetMs,omitempty"`
@@ -177,8 +175,6 @@ func sourceKeyByName(name string) string {
 		return settings.LyricsYouTubeMusic
 	case strings.ToLower("YouTube captions"):
 		return settings.LyricsCaptions
-	case strings.ToLower(lyricssources.NetEaseSource):
-		return settings.SourceNetEase
 	}
 	return ""
 }
@@ -367,8 +363,6 @@ func lyricsSourceKey(ly lyrics.Lyrics) string {
 		return settings.LyricsYouTubeMusic
 	case "YouTube captions":
 		return settings.LyricsCaptions
-	case lyricssources.NetEaseSource:
-		return settings.SourceNetEase
 	}
 	return ""
 }

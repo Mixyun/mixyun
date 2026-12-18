@@ -63,7 +63,6 @@ func trackIdentityKey(source media.Source, t media.Track) string {
 func aggregateSearchResponse(r app.SearchResponse) []match.AggregatedTrack {
 	bySource := map[media.Source]media.SearchResults{
 		media.SourceYouTube: r.YouTube,
-		media.SourceNetEase: r.NetEase,
 		media.SourceSpotify: r.Spotify,
 	}
 	for source, results := range r.Additional {

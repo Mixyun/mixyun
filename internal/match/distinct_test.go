@@ -74,13 +74,13 @@ func TestSequelNumbersKeepSongsApart(t *testing.T) {
 		t.Fatalf("aggregate merged a song with its sequel: %+v", got)
 	}
 
-	third := sameArtistTrack("ne:1", "The Unforgiven III", "Metallica", 180000)
+	third := sameArtistTrack(media.PluginSourceID("test", "ne", "1"), "The Unforgiven III", "Metallica", 180000)
 	if a := Evaluate(second, third); a.Version != VerdictDifferent {
 		t.Errorf("second and third parts got %s, want different", a.Version)
 	}
 
 	// The same number written out another way is the same song.
-	written := sameArtistTrack("ne:2", "The Unforgiven, Pt. 2", "Metallica", 180000)
+	written := sameArtistTrack(media.PluginSourceID("test", "ne", "2"), "The Unforgiven, Pt. 2", "Metallica", 180000)
 	if a := Evaluate(second, written); a.Version != VerdictSame || !a.Accepted() {
 		t.Errorf("part written another way rejected: %+v", a)
 	}
@@ -112,16 +112,16 @@ func TestAggregateKeysTellRecordingsApart(t *testing.T) {
 	first := sameArtistTrack("sp:1", "Song", "Artist", 180000)
 	first.Source = media.SourceSpotify
 	first.ISRC = "USABC2400001"
-	second := sameArtistTrack("ne:1", "Song", "Artist", 180000)
-	second.Source = media.SourceNetEase
+	second := sameArtistTrack(media.PluginSourceID("test", "ne", "1"), "Song", "Artist", 180000)
+	second.Source = media.PluginSource("test", "ne")
 	second.ISRC = "USABC2400002"
 
 	a := Aggregate([]SourceResults{
 		{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{first}}},
-		{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{second}}},
+		{Source: media.PluginSource("test", "ne"), Results: media.SearchResults{Tracks: []media.Track{second}}},
 	})
 	b := Aggregate([]SourceResults{
-		{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{second}}},
+		{Source: media.PluginSource("test", "ne"), Results: media.SearchResults{Tracks: []media.Track{second}}},
 		{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{first}}},
 	})
 	if len(a) != 2 || len(b) != 2 {
@@ -143,10 +143,10 @@ func TestAggregateKeysTellRecordingsApart(t *testing.T) {
 
 	// Two takes far apart in length and without an ISRC stay apart too.
 	short := sameArtistTrack("sp:2", "Song", "Artist", 180000)
-	long := sameArtistTrack("ne:2", "Song", "Artist", 300000)
+	long := sameArtistTrack(media.PluginSourceID("test", "ne", "2"), "Song", "Artist", 300000)
 	c := Aggregate([]SourceResults{
 		{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{short}}},
-		{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{long}}},
+		{Source: media.PluginSource("test", "ne"), Results: media.SearchResults{Tracks: []media.Track{long}}},
 	})
 	if len(c) != 2 {
 		t.Fatalf("takes of different length merged: %+v", c)
@@ -155,7 +155,7 @@ func TestAggregateKeysTellRecordingsApart(t *testing.T) {
 		t.Errorf("takes of different length share key %q", c[0].Key)
 	}
 	d := Aggregate([]SourceResults{
-		{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{long}}},
+		{Source: media.PluginSource("test", "ne"), Results: media.SearchResults{Tracks: []media.Track{long}}},
 		{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{short}}},
 	})
 	if !reflect.DeepEqual(c, d) {

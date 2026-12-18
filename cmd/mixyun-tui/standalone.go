@@ -27,7 +27,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/plugins"
@@ -68,12 +67,6 @@ type StandaloneBackend struct {
 	engClosed bool
 
 	// Lazy service clients & stores.
-	neteaseOnce  sync.Once
-	netease      *netease.Client
-	neteaseStore secrets.JSON[string]
-	neteaseMu    sync.Mutex
-	neteaseMe    *netease.Profile
-
 	youtubeOnce sync.Once
 	youtube     *youtube.Client
 
@@ -295,15 +288,6 @@ func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.Service
 	var groups []tui.ServicePlaylistGroup
 	var errs []string
 
-	if ne := b.getNetEase(); ne.SignedIn() {
-		if me, err := b.neteaseProfile(ctx); err == nil && me.ID != "" {
-			if pls, err := ne.UserPlaylists(ctx, me.ID); err == nil && len(pls) > 0 {
-				groups = append(groups, tui.ServicePlaylistGroup{Service: "NetEase", Playlists: pls})
-			} else if err != nil {
-				errs = append(errs, "NetEase: "+err.Error())
-			}
-		}
-	}
 	if yt := b.getYouTube(); yt.SignedIn() {
 		if pls, err := yt.LibraryPlaylists(ctx); err == nil && len(pls) > 0 {
 			groups = append(groups, tui.ServicePlaylistGroup{Service: "YouTube Music", Playlists: pls})
@@ -376,13 +360,6 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 		return nil, err
 	}
 	switch src {
-	case media.SourceNetEase:
-		uid := ""
-		if me, err := b.neteaseProfile(ctx); err == nil {
-			uid = me.ID
-		}
-		pl, err := b.getNetEase().Playlist(ctx, native, uid)
-		return pl.Tracks, err
 	case media.SourceYouTube:
 		pl, err := b.getYouTube().Playlist(ctx, native)
 		return pl.Tracks, err
@@ -410,9 +387,6 @@ func (b *StandaloneBackend) AlbumTracks(ctx context.Context, id string) ([]media
 		return nil, err
 	}
 	switch src {
-	case media.SourceNetEase:
-		al, err := b.getNetEase().Album(ctx, native)
-		return al.Tracks, err
 	case media.SourceYouTube:
 		al, err := b.getYouTube().Album(ctx, native)
 		return al.Tracks, err
@@ -438,9 +412,6 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 		return nil, err
 	}
 	switch src {
-	case media.SourceNetEase:
-		ar, err := b.getNetEase().Artist(ctx, native)
-		return ar.TopTracks, err
 	case media.SourceYouTube:
 		ar, err := b.getYouTube().Artist(ctx, native)
 		return ar.TopTracks, err
@@ -507,9 +478,6 @@ func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(
 			return catalog.EmptyResults(), nil
 		})
 	}
-	if want(media.SourceNetEase) {
-		fn.Register(media.SourceNetEase, b.getNetEase().Search)
-	}
 	if want(media.SourceYouTube) {
 		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
 	}
@@ -572,16 +540,16 @@ func searchNavidrome(ctx context.Context, nd *subsonic.Client, query string) (me
 	return out, nil
 }
 
-// lyricsOf returns a track's lyrics and the translation that came with
-// them, before the translation the settings ask for, the romanization and
-// the timing the display applies: the terminal's CLI reads the current line
-// from this alone, without asking a translation service.
-func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (lyrics.Lyrics, *lyrics.Translation, error) {
+// lyricsOf returns a track's lyrics, before the translation the settings
+// ask for, the romanization and the timing the display applies: the
+// terminal's CLI reads the current line from this alone, without asking a
+// translation service.
+func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
 	set := b.Settings()
 	if _, _, ok := media.ParsePluginSource(track.RecordingSource()); ok {
 		b.syncPlugins()
 		if l, has, err := b.PluginSources().Lyrics(ctx, track); err == nil && has && (len(l.Lines) > 0 || l.Instrumental) {
-			return l, nil, nil
+			return l, nil
 		}
 	}
 	var localLyr lyrics.Lyrics
@@ -601,31 +569,7 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 			}
 			localLyr, hasLocal = lyricssources.LocalLyrics(filePaths)
 			if hasLocal && localLyr.Synced {
-				return localLyr, nil, nil
-			}
-		}
-	}
-
-	// NetEase lyrics first for NetEase tracks or tracks matched to NetEase,
-	// when the user left its source on: switched off, they read what the
-	// other sources have, and ask it nothing.
-	b.initStream()
-	if b.Settings().SourceOn(settings.SourceNetEase) {
-		if neTrack, ok := b.matcher.Matched(track); ok && neTrack.Source == media.SourceNetEase {
-			if _, native, err := media.ParseID(neTrack.ID); err == nil {
-				if found, err := b.getNetEase().Lyrics(ctx, native); err == nil {
-					if l, ok := lyricssources.ParseNetEase(found); ok {
-						var tr *lyrics.Translation
-						to := set.Translation.LyricsTranslateTo
-						if to == "" {
-							to = "zh"
-						}
-						if t, ok := lyricssources.AlignNetEaseTranslation(found, l, to); ok {
-							tr = &t
-						}
-						return l, tr, nil
-					}
-				}
+				return localLyr, nil
 			}
 		}
 	}
@@ -672,35 +616,28 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 	l, err := lyricssources.Ask(ctx, track, q, set.Lyrics, lookups)
 	if err != nil {
 		if hasLocal {
-			return localLyr, nil, nil
+			return localLyr, nil
 		}
-		return lyrics.Lyrics{}, nil, err
+		return lyrics.Lyrics{}, err
 	}
 	if hasLocal && !l.Synced {
-		return localLyr, nil, nil
+		return localLyr, nil
 	}
-	return l, nil, nil
+	return l, nil
 }
 
 // Lyrics returns a track's lyrics with the translation and romanization the
 // settings ask for, ready for the terminal's display.
 func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.LyricsBundle, error) {
 	set := b.Settings()
-	l, tr, err := b.lyricsOf(ctx, track)
+	l, err := b.lyricsOf(ctx, track)
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}
-	return buildLyricsBundle(ctx, l, set, b.getUnison(), tr), nil
+	return buildLyricsBundle(ctx, l, set, b.getUnison()), nil
 }
 
 func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountStatus {
-	ne := b.getNetEase()
-	neDetail := ""
-	if ne.SignedIn() {
-		if me, err := b.neteaseProfile(ctx); err == nil {
-			neDetail = me.Name
-		}
-	}
 	yt := b.getYouTube()
 	sp := b.getSpotify()
 	nd := b.getNavidrome()
@@ -724,7 +661,6 @@ func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountSt
 		}
 	}
 	return []tui.AccountStatus{
-		{ID: "netease", Name: "NetEase Cloud Music", SignedIn: ne.SignedIn(), Detail: neDetail, SupportsQR: true},
 		{ID: "youtube", Name: "YouTube Music", SignedIn: yt.SignedIn(), DesktopOnly: true},
 		{ID: "spotify", Name: "Spotify", SignedIn: sp.SignedIn(), DesktopOnly: true},
 		{ID: "navidrome", Name: "Navidrome", SignedIn: ndServer != "", Detail: ndDetail, DesktopOnly: true},
@@ -738,41 +674,6 @@ func navidromeSignedIn(nd *subsonic.Client) bool {
 	}
 	srv, _ := nd.Login()
 	return srv != ""
-}
-
-func (b *StandaloneBackend) StartNetEaseQR(ctx context.Context) (tui.QRLogin, error) {
-	ne := b.getNetEase()
-	key, err := ne.QRKey(ctx)
-	if err != nil {
-		return tui.QRLogin{}, err
-	}
-	u := netease.QRURL(key)
-	matrix, err := netease.QRMatrix(u)
-	if err != nil {
-		return tui.QRLogin{}, err
-	}
-	return tui.QRLogin{Key: key, URL: u, Matrix: matrix}, nil
-}
-
-func (b *StandaloneBackend) CheckNetEaseQR(ctx context.Context, key string) (netease.QRStatus, string, error) {
-	ne := b.getNetEase()
-	st, musicU, err := ne.QRCheck(ctx, key)
-	if err != nil {
-		return 0, "", err
-	}
-	if st == netease.QRSigned && musicU != "" {
-		ne.SetSession(musicU)
-		if err := b.neteaseStore.Save(musicU); err != nil {
-			return st, "", err
-		}
-		b.neteaseMu.Lock()
-		b.neteaseMe = nil
-		b.neteaseMu.Unlock()
-		if me, err := b.neteaseProfile(ctx); err == nil {
-			return st, me.Name, nil
-		}
-	}
-	return st, "", nil
 }
 
 // Flush persists player queue/volume, positions, settings, and closes the audio
@@ -798,40 +699,6 @@ func (b *StandaloneBackend) Flush() error {
 }
 
 // --- Lazy initializers ---
-
-func (b *StandaloneBackend) getNetEase() *netease.Client {
-	b.neteaseOnce.Do(func() {
-		b.netease = netease.New()
-		b.neteaseStore = secrets.JSON[string]{
-			Store: secrets.NewStoreWith(b.dirs.Data, secrets.KeyNetEase, "netease-session.json", "netease-session.dpapi", b.keeper, nil),
-		}
-		// Use default OS store (includes Windows DPAPI fallback).
-		b.neteaseStore = secrets.JSON[string]{
-			Store: secrets.NewStore(b.dirs.Data, secrets.KeyNetEase, "netease-session.json", "netease-session.dpapi"),
-		}
-		if u, err := b.neteaseStore.Load(); err == nil && u != "" {
-			b.netease.SetSession(u)
-		}
-	})
-	return b.netease
-}
-
-func (b *StandaloneBackend) neteaseProfile(ctx context.Context) (netease.Profile, error) {
-	b.neteaseMu.Lock()
-	me := b.neteaseMe
-	b.neteaseMu.Unlock()
-	if me != nil {
-		return *me, nil
-	}
-	p, err := b.getNetEase().Me(ctx)
-	if err != nil {
-		return netease.Profile{}, err
-	}
-	b.neteaseMu.Lock()
-	b.neteaseMe = &p
-	b.neteaseMu.Unlock()
-	return p, nil
-}
 
 func (b *StandaloneBackend) getYouTube() *youtube.Client {
 	b.youtubeOnce.Do(func() {
@@ -942,9 +809,6 @@ func (b *StandaloneBackend) initStream() {
 		if os.Getenv("MIXMUSIC_YTDLP_ONLY") == "" {
 			b.resolver.Direct = b.direct
 		}
-		b.resolver.NetEase = func(ctx context.Context, songID string, q stream.Quality) (stream.Stream, error) {
-			return engine.ResolveNetEaseStream(ctx, b.getNetEase(), songID, engine.NetEaseLevel(q))
-		}
 		b.resolver.Navidrome = func(ctx context.Context, songID string) (stream.Stream, error) {
 			return engine.ResolveNavidromeStream(ctx, b.getNavidrome(), songID)
 		}
@@ -960,10 +824,9 @@ func (b *StandaloneBackend) initStream() {
 		b.onlineMon = online.New(online.Probe)
 		b.proxy.Seen = b.onlineMon.Seen
 
-		matches, _ := store.Open(filepath.Join(b.dirs.Cache, "matches-netease.json"), map[string]media.Track{})
-		primary := lazySearcher(func() match.Searcher { return engine.NetEaseSearcher{Client: b.getNetEase()} })
+		matches, _ := store.Open(filepath.Join(b.dirs.Cache, "matches.json"), map[string]media.Track{})
+		primary := lazySearcher(func() match.Searcher { return b.getYouTube() })
 		b.matcher = match.New(primary, matches)
-		b.matcher.Fallback = lazySearcher(func() match.Searcher { return b.getYouTube() })
 
 		dlDir := s.DownloadsFolder
 		if dlDir == "" {
@@ -1146,17 +1009,12 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 		URL:   "stream://mixyun" + stream.Path(key),
 		Track: matched,
 	}
-	quality := s.b.resolver.Quality()
-	keys := stream.CacheKeys(key, quality)
-	if s.b.onlineMon != nil && s.b.onlineMon.Offline() {
-		keys = stream.OfflineCacheKeys(key, quality)
-	}
-	if s.b.cache.HasAny(keys...) {
+	if s.b.cache.Has(key) {
 		return src, nil
 	}
 	st, err := s.b.resolver.Resolve(ctx, key)
 	if err != nil {
-		if s.b.cache.HasAny(stream.OfflineCacheKeys(key, quality)...) {
+		if s.b.cache.Has(key) {
 			return src, nil
 		}
 		return player.Source{}, err

@@ -29,8 +29,8 @@ func (s *shell) followsArtist(a media.Artist) bool {
 
 // sourceSyncsLibrary reports whether Mixyun follows artists (and saves albums
 // or playlists) on source itself when the user is signed in there. Other
-// services (such as NetEase Cloud Music and Navidrome) follow artists in
-// Mixyun's own library.
+// services (such as Navidrome and plugins) follow artists in Mixyun's own
+// library.
 func sourceSyncsLibrary(source media.Source) bool {
 	return source == media.SourceYouTube || source == media.SourceSpotify
 }

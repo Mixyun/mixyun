@@ -174,7 +174,7 @@ func (e standalonePluginEnv) Radio(ctx context.Context, track media.Track) (any,
 }
 
 func (e standalonePluginEnv) Lyrics(ctx context.Context, track media.Track, _ bool) (any, error) {
-	l, _, err := e.b.lyricsOf(ctx, track)
+	l, err := e.b.lyricsOf(ctx, track)
 	if err != nil {
 		return nil, err
 	}

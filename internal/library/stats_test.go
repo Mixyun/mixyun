@@ -84,19 +84,19 @@ func TestStatsDaily(t *testing.T) {
 	}
 }
 
-func TestStatsNetEaseLanguagesGenres(t *testing.T) {
+func TestStatsLanguagesGenres(t *testing.T) {
 	l := open(t)
-	jp := tr("ne:1", media.SourceNetEase, "A")
+	jp := tr("yt:1", media.SourceYouTube, "A")
 	jp.Title = "夜に駆ける"
-	rock := tr("ne:2", media.SourceNetEase, "周杰伦")
+	rock := tr("yt:2", media.SourceYouTube, "周杰伦")
 	rock.Genre, rock.Language = "摇滚", "粤语"
 	en := tr("sp:3", media.SourceSpotify, "Queen")
 	for _, x := range []media.Track{jp, jp, rock, en} {
 		l.RecordPlay(x)
 	}
 	s := l.Stats(0)
-	if s.NetEase != 3 || s.Spotify != 1 {
-		t.Errorf("netease %d spotify %d", s.NetEase, s.Spotify)
+	if s.YouTube != 3 || s.Spotify != 1 {
+		t.Errorf("youtube %d spotify %d", s.YouTube, s.Spotify)
 	}
 	want := []LabelPlays{{"日语", 2}, {"粤语", 1}, {"英语", 1}}
 	if !slices.Equal(s.Languages, want) {

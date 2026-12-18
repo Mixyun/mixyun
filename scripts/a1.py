@@ -227,7 +227,7 @@ def launch(mode, profile):
         settings.parent.mkdir(parents=True, exist_ok=True)
         disabled = ["spotify", "youtube", "podcasts"]
         if not online:
-            disabled.extend(["youtubeMusic", "netease"])
+            disabled.append("youtubeMusic")
         settings.write_text(
             json.dumps(
                 {"musicFolders": [str(music)], "volume": 0.75, "sourcesOff": disabled}

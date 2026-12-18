@@ -14,12 +14,11 @@ import (
 
 // The addresses Probe asks, and how; tests change them. YouTube's answer
 // 204 with no body, where yt-dlp and YouTube Music ask; a captive portal's
-// page doesn't. Spotify's API and NetEase Cloud Music's answer anything at
-// all: a portal can't answer them over TLS. NetEase's is asked where the
-// other two are blocked.
+// page doesn't. Spotify's API answers anything at all: a portal can't
+// answer it over TLS.
 var (
 	youtubeProbes = []string{"https://www.youtube.com/generate_204", "https://music.youtube.com/generate_204"}
-	anyProbes     = []string{"https://api.spotify.com/v1/", "https://interface.music.163.com/"}
+	anyProbes     = []string{"https://api.spotify.com/v1/"}
 	probeClient   = newProbeClient()
 )
 
@@ -38,7 +37,7 @@ func newProbeClient() *http.Client {
 	return c
 }
 
-// Probe asks YouTube, Spotify and NetEase Cloud Music whether they answer, at once, and returns
+// Probe asks YouTube and Spotify whether they answer, at once, and returns
 // nil as soon as one does, or why none did.
 func Probe(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)

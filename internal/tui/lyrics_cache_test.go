@@ -45,12 +45,12 @@ func TestLyricsAskedOnceForCurrentAndNext(t *testing.T) {
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb, Clock: newFakeClock(base)})
 
 	app.syncLyricsForSnapshot()
-	settleLyrics(t, app, "ne:100")
+	settleLyrics(t, app, "sp:100")
 	settleLyrics(t, app, "yt:200")
 
 	// The same snapshot again, as a second of the same track does: no ask.
 	app.syncLyricsForSnapshot()
-	if n := fb.askedLyrics("ne:100"); n != 1 {
+	if n := fb.askedLyrics("sp:100"); n != 1 {
 		t.Errorf("the playing track's lyrics asked %d times", n)
 	}
 	if n := fb.askedLyrics("yt:200"); n != 1 {
@@ -64,7 +64,7 @@ func TestLyricsAskedOnceForCurrentAndNext(t *testing.T) {
 	app.snap.Index = 0
 	app.snap.Queue = app.snap.Queue[1:]
 	app.syncLyricsForSnapshot()
-	if _, kept := app.lyricsCache["ne:100"]; kept {
+	if _, kept := app.lyricsCache["sp:100"]; kept {
 		t.Error("the lyrics of the track played before are still kept")
 	}
 	if n := fb.askedLyrics("yt:200"); n != 1 {
@@ -89,7 +89,7 @@ func TestLateLyricsOfTheTrackBeforeAreDropped(t *testing.T) {
 	app.syncLyricsForSnapshot()
 	settleLyrics(t, app, "yt:200")
 
-	if _, kept := app.lyricsCache["ne:100"]; kept {
+	if _, kept := app.lyricsCache["sp:100"]; kept {
 		t.Error("the late answer of the track before is kept")
 	}
 	if e := app.lyricsCache["yt:200"]; e == nil || e.loading {
@@ -103,24 +103,24 @@ func TestLateLyricsOfTheTrackBeforeAreDropped(t *testing.T) {
 func TestLyricsCacheInvalidatedBySettingsChange(t *testing.T) {
 	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	fb := newFakeBackend(base)
-	fb.lyricsByID["ne:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+	fb.lyricsByID["sp:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Spotify",
 		Lines: []lyrics.Line{{TimeMs: 1000, Text: "old line"}}}}
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb, Clock: newFakeClock(base)})
 	app.syncLyricsForSnapshot()
-	settleLyrics(t, app, "ne:100")
+	settleLyrics(t, app, "sp:100")
 	settleLyrics(t, app, "yt:200")
 
 	fb.mu.Lock()
-	fb.set.SourcesOff = []string{settings.SourceNetEase}
-	fb.lyricsByID["ne:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "LRCLIB",
+	fb.set.SourcesOff = []string{settings.SourceSpotify}
+	fb.lyricsByID["sp:100"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "LRCLIB",
 		Lines: []lyrics.Line{{TimeMs: 1000, Text: "new line"}}}}
 	fb.mu.Unlock()
 	app.syncLyricsForSnapshot()
-	settleLyrics(t, app, "ne:100")
-	if n := fb.askedLyrics("ne:100"); n != 2 {
+	settleLyrics(t, app, "sp:100")
+	if n := fb.askedLyrics("sp:100"); n != 2 {
 		t.Errorf("lyrics asked %d times after the source switch, want 2", n)
 	}
-	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Lines[0].Text; got != "new line" {
+	if got := app.lyricsCache["sp:100"].bundle.Lyrics.Lines[0].Text; got != "new line" {
 		t.Errorf("kept lyric line = %q, want new line", got)
 	}
 
@@ -128,7 +128,7 @@ func TestLyricsCacheInvalidatedBySettingsChange(t *testing.T) {
 	fb.set.Volume = 0.3
 	fb.mu.Unlock()
 	app.syncLyricsForSnapshot()
-	if n := fb.askedLyrics("ne:100"); n != 2 {
+	if n := fb.askedLyrics("sp:100"); n != 2 {
 		t.Errorf("lyrics asked %d times after an unrelated setting change, want 2", n)
 	}
 }
@@ -152,7 +152,7 @@ type delayedLyricsBackend struct {
 }
 
 func (b *delayedLyricsBackend) Lyrics(ctx context.Context, t media.Track) (LyricsBundle, error) {
-	if t.ID != "ne:100" {
+	if t.ID != "sp:100" {
 		return b.fakeBackend.Lyrics(ctx, t)
 	}
 	b.mu.Lock()
@@ -193,9 +193,9 @@ func TestLateLyricsDroppedAfterSettingsChange(t *testing.T) {
 	fb.set.LyricsSources = onlyLyricsSource(settings.LyricsUnison)
 	fb.mu.Unlock()
 	app.syncLyricsForSnapshot()
-	settleLyrics(t, app, "ne:100")
+	settleLyrics(t, app, "sp:100")
 	settleLyrics(t, app, "yt:200")
-	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Source; got != "Unison" {
+	if got := app.lyricsCache["sp:100"].bundle.Lyrics.Source; got != "Unison" {
 		t.Fatalf("lyrics source after the settings change = %q, want Unison", got)
 	}
 
@@ -206,7 +206,7 @@ func TestLateLyricsDroppedAfterSettingsChange(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the old lyrics answer did not arrive")
 	}
-	if got := app.lyricsCache["ne:100"].bundle.Lyrics.Source; got != "Unison" {
+	if got := app.lyricsCache["sp:100"].bundle.Lyrics.Source; got != "Unison" {
 		t.Errorf("the late old answer replaced the new lyrics: source %q", got)
 	}
 }
@@ -233,11 +233,11 @@ func (b *identityLyricsBackend) setIdentity(identity string) {
 }
 
 // TestLyricsCacheInvalidatedByIdentityChange refetches a Spotify track when
-// the desktop matches it to another NetEase recording.
+// the desktop matches it to another recording.
 func TestLyricsCacheInvalidatedByIdentityChange(t *testing.T) {
 	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	fb := newFakeBackend(base)
-	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Spotify",
 		Lines: []lyrics.Line{{TimeMs: 1000, Text: "first recording"}}}}
 	b := &identityLyricsBackend{fakeBackend: fb, identity: "sp:x|ne:1"}
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: b, Clock: newFakeClock(base)})
@@ -252,7 +252,7 @@ func TestLyricsCacheInvalidatedByIdentityChange(t *testing.T) {
 	}
 
 	fb.mu.Lock()
-	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music",
+	fb.lyricsByID["sp:x"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Spotify",
 		Lines: []lyrics.Line{{TimeMs: 1000, Text: "second recording"}}}}
 	fb.mu.Unlock()
 	b.setIdentity("sp:x|ne:2")
@@ -295,7 +295,7 @@ func TestLateLyricsOfTrackBeforeDroppedOnSwitch(t *testing.T) {
 	fb := newFakeBackend(base)
 	fb.lyricsByID["yt:200"] = LyricsBundle{Lyrics: lyrics.Lyrics{Synced: true, Source: "Unison",
 		Lines: []lyrics.Line{{TimeMs: 1000, Text: "next track lyric"}}}}
-	b := &delayedTrackBackend{fakeBackend: fb, trackID: "ne:100",
+	b := &delayedTrackBackend{fakeBackend: fb, trackID: "sp:100",
 		started: make(chan struct{}), release: make(chan struct{}),
 		oldLines: []lyrics.Line{{TimeMs: 1000, Text: "old track lyric"}}}
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: b, Clock: newFakeClock(base)})
@@ -321,7 +321,7 @@ func TestLateLyricsOfTrackBeforeDroppedOnSwitch(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("late old track answer did not arrive")
 	}
-	if _, kept := app.lyricsCache["ne:100"]; kept {
+	if _, kept := app.lyricsCache["sp:100"]; kept {
 		t.Error("late old track answer was kept")
 	}
 	if got := app.lyricsCache["yt:200"].bundle.Lyrics.Lines[0].Text; got != "next track lyric" {

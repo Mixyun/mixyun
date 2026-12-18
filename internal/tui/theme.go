@@ -124,8 +124,6 @@ func defaultThemeAccent(themeID string) string {
 		return "#0066cc"
 	case "spotify":
 		return "#1db954"
-	case "netease":
-		return "#ec4141"
 	case "youtube":
 		return "#ff0033"
 	case "nord":

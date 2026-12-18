@@ -29,7 +29,6 @@ func searchPivotLabels() []string {
 const (
 	allScope = iota
 	spotifyScope
-	neteaseScope
 	youtubeMusicScope
 	// youtubeScope is YouTube's own search: the website's videos, which
 	// YouTube Music doesn't list.
@@ -41,12 +40,12 @@ const (
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "网易云音乐", "YouTube Music", "YouTube", "Jellyfin"}
+	return []string{locales.SearchScopeAll(), "Spotify", "YouTube Music", "YouTube", "Jellyfin"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceNetEase, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceJellyfin}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceJellyfin}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -79,9 +78,6 @@ func (s *shell) searchScopes() []int {
 func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceSpotify) {
 		r.Spotify = media.SearchResults{}
-	}
-	if !s.sourceOn(media.SourceNetEase) {
-		r.NetEase = media.SearchResults{}
 	}
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
@@ -134,29 +130,26 @@ func interleave[T any](lists ...[]T) []T {
 	return out
 }
 
-// mergeResults are the results of the services of scope: 0 both, 1
-// Spotify, 2 NetEase Cloud Music, 3 YouTube Music. YouTube's own search
-// is asked apart, by youtubeResults.
+// mergeResults are the results of the services of scope: 0 all, 1 Spotify,
+// 2 YouTube Music. YouTube's own search is asked apart, by youtubeResults.
 func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source) media.SearchResults {
 	switch scope {
 	case jellyfinScope:
 		return r.Additional[media.SourceJellyfin]
 	case spotifyScope:
 		return r.Spotify
-	case neteaseScope:
-		return r.NetEase
 	case youtubeMusicScope:
 		return r.YouTube
 	}
 	if source, ok := pluginScopeSource(scope, pluginSources); ok {
 		return r.Additional[source]
 	}
-	tracks := [][]media.Track{r.NetEase.Tracks, r.Spotify.Tracks, r.YouTube.Tracks,
+	tracks := [][]media.Track{r.Spotify.Tracks, r.YouTube.Tracks,
 		r.Additional[media.SourceJellyfin].Tracks}
-	videos := [][]media.Track{r.NetEase.Videos, r.Spotify.Videos, r.YouTube.Videos}
-	albums := [][]media.Album{r.NetEase.Albums, r.Spotify.Albums, r.YouTube.Albums}
-	artists := [][]media.Artist{r.NetEase.Artists, r.Spotify.Artists, r.YouTube.Artists}
-	playlists := [][]media.Playlist{r.NetEase.Playlists, r.Spotify.Playlists, r.YouTube.Playlists}
+	videos := [][]media.Track{r.Spotify.Videos, r.YouTube.Videos}
+	albums := [][]media.Album{r.Spotify.Albums, r.YouTube.Albums}
+	artists := [][]media.Artist{r.Spotify.Artists, r.YouTube.Artists}
+	playlists := [][]media.Playlist{r.Spotify.Playlists, r.YouTube.Playlists}
 	for _, source := range pluginSources {
 		found := r.Additional[source]
 		tracks = append(tracks, found.Tracks)
@@ -257,7 +250,6 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		}
 		if !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope) {
 			ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 16).Children(func() {
-				ui.Text(c, locales.SearchNetEaseOnly())
 				s.linkOf(c, locales.SearchSignInSpotify(), "/settings/accounts")
 				ui.Text(c, locales.SearchSignInTail())
 			})
@@ -271,8 +263,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		}
 		if order == sortMostPlayed {
 			r = playedResults(found, s.searchScope, s.shownResults, s.pluginSearchSources()...)
-			// NetEase Cloud Music's songs have no counts either, signed in to
-			// Spotify or not.
+			// Spotify's songs have no counts either, signed in or not.
 			if s.searchScope == allScope {
 				s.sortNote(c)
 			}

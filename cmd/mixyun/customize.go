@@ -20,8 +20,6 @@ func init() {
 // sourceLabel names the music source of key, of settings.MusicSources.
 func sourceLabel(key string) string {
 	switch key {
-	case settings.SourceNetEase:
-		return "网易云音乐"
 	case settings.SourceSpotify:
 		return "Spotify"
 	case settings.SourceYouTubeMusic:
@@ -48,7 +46,7 @@ func (s *shell) sourceOn(src media.Source) bool {
 // Settings › Accounts.
 func sourceAccount(key string) bool {
 	switch key {
-	case settings.SourceNetEase, settings.SourceSpotify, settings.SourceYouTubeMusic,
+	case settings.SourceSpotify, settings.SourceYouTubeMusic,
 		settings.SourceYouTube,
 		settings.SourceJellyfin, settings.SourceNAS:
 		return true
@@ -66,10 +64,10 @@ func (s *shell) sourceSettings(c *ui.Context) {
 		for _, key := range settings.MusicSources {
 			on := s.set.SourceOn(key)
 			last := on && s.set.SourcesOffCount() == len(settings.MusicSources)-1
-			// Spotify's songs play matched on NetEase Cloud Music and
-			// YouTube Music, which matching still searches while they're off.
+			// Spotify's songs play matched on YouTube Music, which matching
+			// still searches while it's off.
 			about := ""
-			if !on && s.set.SourceOn(settings.SourceSpotify) && (key == settings.SourceNetEase || key == settings.SourceYouTubeMusic) {
+			if !on && s.set.SourceOn(settings.SourceSpotify) && key == settings.SourceYouTubeMusic {
 				about = locales.SourcesMatchNote()
 			}
 			name := sourceLabel(key)

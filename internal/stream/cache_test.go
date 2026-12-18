@@ -55,7 +55,7 @@ func TestCacheOffAndUnknownTypes(t *testing.T) {
 		t.Error("a cache of size 0 took a stream")
 	}
 	if cp := NewCache(t.TempDir(), 100).Begin("ne186016", "audio/flac", 5); cp == nil {
-		t.Error("NetEase's FLAC wasn't taken")
+		t.Error("the FLAC wasn't taken")
 	} else {
 		cp.Abort() // Windows can't remove the temp dir while the .part is open
 	}

@@ -30,14 +30,9 @@ func (s *shell) exportCoverItem(m *ui.Menu, t media.Track) {
 	}
 }
 
-// coverURL is the address of the largest image of a cover: NetEase's
-// own, without the size its addresses ask for.
+// coverURL is the address of the largest image of a cover.
 func coverURL(t media.Track) string {
-	u := artworkURL(t.Artwork, math.MaxInt32)
-	if t.Source == media.SourceNetEase {
-		u, _, _ = strings.Cut(u, "?param=")
-	}
-	return u
+	return artworkURL(t.Artwork, math.MaxInt32)
 }
 
 func (s *shell) exportCover(t media.Track) {
@@ -97,8 +92,7 @@ func (s *shell) exportCoverPhone(name, u, fallback string) {
 }
 
 // writeCover writes the image at u to path, with .png at its end, and
-// returns where it wrote. When u fails and fallback differs (e.g. a sized
-// NetEase cover that is cached or smaller than the original), it falls back
+// returns where it wrote. When u fails and fallback differs, it falls back
 // to fallback.
 func (s *shell) writeCover(path, u, fallback string) (string, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".png") {

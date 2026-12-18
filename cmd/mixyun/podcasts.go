@@ -490,9 +490,6 @@ func (s *shell) mergedPodcasts(res *loaded[app.PodcastSearch]) media.PodcastResu
 		switch r := res.value; s.searchScope {
 		case spotifyScope:
 			m.merged = r.Spotify
-		case neteaseScope:
-			// NetEase Cloud Music's podcasts aren't searched.
-			m.merged = media.PodcastResults{}
 		case youtubeMusicScope:
 			m.merged = r.YouTube
 		default:

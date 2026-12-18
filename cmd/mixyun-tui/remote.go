@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +17,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/core/secrets"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/romanize"
@@ -53,15 +51,6 @@ type RemoteBackend struct {
 	// now is the clock for retry backoff; tests control it.
 	now     func() time.Time
 	session *remote.Session
-
-	// identities maps a media track ID to the NetEase recording the desktop
-	// says it is or is matched to. Entry stays the queue identity.
-	identityMu sync.RWMutex
-	identities map[string]string
-
-	neteaseOnce  sync.Once
-	netease      *netease.Client
-	neteaseStore secrets.JSON[string]
 
 	lyricsOnce   sync.Once
 	lrclib       *lyrics.Client
@@ -230,7 +219,6 @@ func (r *RemoteBackend) Settings() settings.Settings {
 
 func (r *RemoteBackend) Snapshot() tui.Snapshot {
 	st, at, ok := r.session.State()
-	r.rememberIdentities(st, ok)
 	snap := tui.Snapshot{
 		RemoteMode: true,
 		RemoteName: r.session.Name(),
@@ -269,50 +257,10 @@ func (r *RemoteBackend) Snapshot() tui.Snapshot {
 	return snap
 }
 
-func (r *RemoteBackend) rememberIdentities(st remote.State, ok bool) {
-	ids := map[string]string{}
-	if ok {
-		add := func(rt remote.Track) {
-			t := trackFromRemote(rt)
-			if t.ID != "" && rt.NeteaseID != "" {
-				ids[t.ID] = rt.NeteaseID
-			}
-		}
-		if st.Track != nil {
-			add(*st.Track)
-		}
-		for _, nt := range st.Next {
-			add(nt)
-		}
-	}
-	r.identityMu.Lock()
-	r.identities = ids
-	r.identityMu.Unlock()
-}
-
 // LyricsIdentity names the recording whose lyrics Lyrics returns for t, so
-// the TUI fetches again when a Spotify track is rematched to another NetEase
-// recording.
+// the TUI fetches again when a track is rematched.
 func (r *RemoteBackend) LyricsIdentity(t media.Track) string {
-	r.identityMu.RLock()
-	ne := r.identities[t.ID]
-	r.identityMu.RUnlock()
-	return string(t.Source) + "\x00" + t.ID + "\x00" + ne
-}
-
-func (r *RemoteBackend) neteaseIDFor(t media.Track) string {
-	r.identityMu.RLock()
-	ne := r.identities[t.ID]
-	r.identityMu.RUnlock()
-	if ne != "" {
-		return ne
-	}
-	if t.Source == media.SourceNetEase {
-		if source, _, err := media.ParseID(t.ID); err == nil && source == media.SourceNetEase {
-			return t.ID
-		}
-	}
-	return ""
+	return string(t.Source) + "\x00" + t.ID
 }
 
 func trackFromRemote(rt remote.Track) media.Track {
@@ -619,47 +567,9 @@ func (r *RemoteBackend) initLyrics() {
 	})
 }
 
-func (r *RemoteBackend) getNetEase() *netease.Client {
-	r.neteaseOnce.Do(func() {
-		r.netease = netease.New()
-		r.neteaseStore = secrets.JSON[string]{
-			Store: secrets.NewStore(r.dirs.Data, secrets.KeyNetEase, "netease-session.json", "netease-session.dpapi"),
-		}
-		if u, err := r.neteaseStore.Load(); err == nil && u != "" {
-			r.netease.SetSession(u)
-		}
-	})
-	return r.netease
-}
-
 func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBundle, error) {
 	r.initLyrics()
 	set := r.Settings()
-
-	// NetEase Cloud Music's own lyrics come next, of its songs and of the
-	// tracks matched to one, when the user left its source on. The desktop
-	// sends the recording identity separately from the queue entry.
-	if set.Customize.SourceOn(settings.SourceNetEase) {
-		if neID := r.neteaseIDFor(t); neID != "" {
-			if source, native, err := media.ParseID(neID); err == nil && source == media.SourceNetEase {
-				if found, err := r.getNetEase().Lyrics(ctx, native); err == nil {
-					if l, ok := lyricssources.ParseNetEase(found); ok {
-						var tr *lyrics.Translation
-						to := set.Translation.LyricsTranslateTo
-						if to == "" {
-							to = "zh"
-						}
-						if aligned, ok := lyricssources.AlignNetEaseTranslation(found, l, to); ok {
-							tr = &aligned
-						}
-						return buildLyricsBundle(ctx, l, set, r.unison, tr), nil
-					}
-				} else {
-					log.Printf("mixyun: the lyrics of %s, on NetEase Cloud Music: %v", t.ID, err)
-				}
-			}
-		}
-	}
 
 	q := lyricssources.Query(t)
 	lookups := map[string]lyricssources.Lookup{
@@ -680,23 +590,17 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 	if err != nil {
 		return tui.LyricsBundle{}, err
 	}
-	return buildLyricsBundle(ctx, l, set, r.unison, nil), nil
+	return buildLyricsBundle(ctx, l, set, r.unison), nil
 }
 
 func (r *RemoteBackend) AccountStatuses(context.Context) []tui.AccountStatus { return nil }
-func (r *RemoteBackend) StartNetEaseQR(context.Context) (tui.QRLogin, error) {
-	return tui.QRLogin{}, errors.New("unsupported in remote mode")
-}
-func (r *RemoteBackend) CheckNetEaseQR(context.Context, string) (netease.QRStatus, string, error) {
-	return 0, "", errors.New("unsupported in remote mode")
-}
 
 func (r *RemoteBackend) Flush() error {
 	r.session.Close()
 	return nil
 }
 
-func buildLyricsBundle(ctx context.Context, l lyrics.Lyrics, set settings.Settings, unison *lyrics.Unison, neteaseTr *lyrics.Translation) tui.LyricsBundle {
+func buildLyricsBundle(ctx context.Context, l lyrics.Lyrics, set settings.Settings, unison *lyrics.Unison) tui.LyricsBundle {
 	b := tui.LyricsBundle{
 		Lyrics:   l,
 		OffsetMs: set.Lyrics.LyricsOffset,
@@ -710,9 +614,7 @@ func buildLyricsBundle(ctx context.Context, l lyrics.Lyrics, set settings.Settin
 		b.RomanizeOnly = how == settings.RomanizeOnly
 		rom := make([]string, len(l.Lines))
 		for i, ln := range l.Lines {
-			if neteaseTr != nil && i < len(neteaseTr.Lines) && neteaseTr.Lines[i].Romanized != "" {
-				rom[i] = neteaseTr.Lines[i].Romanized
-			} else if r := romanize.Line(ln.Text, lang); r != "" {
+			if r := romanize.Line(ln.Text, lang); r != "" {
 				rom[i] = r
 			}
 		}
@@ -720,13 +622,7 @@ func buildLyricsBundle(ctx context.Context, l lyrics.Lyrics, set settings.Settin
 	}
 	// Translation according to settings.Lyrics.LyricsTranslate.
 	if slices.Contains(set.Lyrics.LyricsTranslate, lang) {
-		if neteaseTr != nil && len(neteaseTr.Lines) == len(l.Lines) {
-			tr := make([]string, len(l.Lines))
-			for i, tl := range neteaseTr.Lines {
-				tr[i] = tl.Text
-			}
-			b.Translations = tr
-		} else if unison != nil {
+		if unison != nil {
 			to := set.Translation.LyricsTranslateTo
 			if to == "" {
 				to = "en"

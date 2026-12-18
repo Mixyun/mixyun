@@ -26,12 +26,12 @@ type progressBackend struct {
 func (b *progressBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: b.set}
 	if only == "" {
-		fn.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
+		fn.Register(media.SourceJellyfin, func(context.Context, string) (media.SearchResults, error) {
 			b.fast.Add(1)
 			var results media.SearchResults
 			for i := 1; i <= 6; i++ {
 				name := fmt.Sprintf("Fast %d", i)
-				results.Tracks = append(results.Tracks, media.Track{ID: name, Title: name, Source: media.SourceNetEase})
+				results.Tracks = append(results.Tracks, media.Track{ID: name, Title: name, Source: media.SourceJellyfin})
 			}
 			return results, nil
 		})

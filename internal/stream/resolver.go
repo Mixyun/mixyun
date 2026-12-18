@@ -92,24 +92,7 @@ const resolveTimeout = 90 * time.Second
 // again, so that a track started near the expiry plays to its end.
 const expiryMargin = 30 * time.Minute
 
-var videoIDRe = regexp.MustCompile(`^(?:[A-Za-z0-9_-]{11}|ne[0-9]{1,19}|nd\.[A-Za-z0-9_-]{1,64})$`)
-
-// netEaseRe matches the key of a NetEase Cloud Music song: "ne" and the
-// song's ID. One of 11 characters could be a YouTube video's ID too, and is
-// taken for NetEase's: a video's ID is "ne" and 9 digits about once in 10^11.
-var netEaseRe = regexp.MustCompile(`^ne[0-9]{1,19}$`)
-
-// NetEaseKey returns the key the proxy, the cache and the downloads know a
-// NetEase Cloud Music song's audio by, in place of a video's ID.
-func NetEaseKey(songID string) string { return "ne" + songID }
-
-// NetEaseSong returns the song ID of a NetEase key, if it is one.
-func NetEaseSong(key string) (string, bool) {
-	if !netEaseRe.MatchString(key) {
-		return "", false
-	}
-	return key[2:], true
-}
+var videoIDRe = regexp.MustCompile(`^(?:[A-Za-z0-9_-]{11}|nd\.[A-Za-z0-9_-]{1,64})$`)
 
 // navidromeRe matches the key of a Navidrome song: "nd." and the song's
 // ID. The dot keeps it apart from a video's ID, which has none.
@@ -131,7 +114,7 @@ func NavidromeSong(key string) (string, bool) {
 var ErrBadVideoID = errors.New("stream: not a YouTube video id")
 
 // ValidVideoID reports whether id is a YouTube video ID or the key of a
-// NetEase or Navidrome recording.
+// Navidrome recording.
 func ValidVideoID(id string) bool {
 	return videoIDRe.MatchString(id)
 }
@@ -147,8 +130,8 @@ type Stream struct {
 	Size     int64
 	Duration time.Duration
 	Codec    string
-	// Level is the audio quality level a service names for the stream, as
-	// NetEase Cloud Music's "hires", "lossless" or "exhigh"; "" otherwise.
+	// Level is the audio quality level a service names for the stream;
+	// "" when it names none.
 	Level string
 	// Bitrate is in kbit/s.
 	Bitrate float64
@@ -248,9 +231,6 @@ type Resolver struct {
 	// session that yt-dlp asks for streams as, while SetAsAccount asks for
 	// that: nil asks signed out.
 	Session func() []*http.Cookie
-	// NetEase, when set, finds the audio of NetEase Cloud Music songs, by
-	// their song ID, in quality.
-	NetEase func(ctx context.Context, songID string, quality Quality) (Stream, error)
 	// Navidrome, when set, finds the audio of the user's Navidrome songs,
 	// by their song ID.
 	Navidrome func(ctx context.Context, songID string) (Stream, error)
@@ -447,12 +427,6 @@ func (r *Resolver) Forget(videoID string) {
 // log tells when it took a while, and why and how yt-dlp found it, never
 // the stream's URL, which carries the user's IP address.
 func (r *Resolver) resolve(ctx context.Context, videoID string, quality Quality) (Stream, error) {
-	if song, ok := NetEaseSong(videoID); ok {
-		if r.NetEase == nil {
-			return Stream{}, errors.New("NetEase stream resolver unavailable")
-		}
-		return r.NetEase(ctx, song, quality)
-	}
 	if song, ok := NavidromeSong(videoID); ok {
 		if r.Navidrome == nil {
 			return Stream{}, errors.New("not connected to Navidrome")

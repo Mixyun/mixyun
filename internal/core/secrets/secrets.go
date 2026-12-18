@@ -21,7 +21,6 @@ const DefaultService = paths.AppIdentifier
 
 // Secret keys and fallback filenames matching internal/app.
 const (
-	KeyNetEase      = "netease-session"
 	KeyNavidrome    = "navidrome"
 	KeyJellyfin     = "jellyfin"
 	KeySpotify      = "spotify-token"

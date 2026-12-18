@@ -275,7 +275,7 @@ func TestStreamVersion(t *testing.T) {
 	if plain.Version() != "audio/mp4/10" || plain.Container() != "mp4" {
 		t.Errorf("version %q, container %q", plain.Version(), plain.Container())
 	}
-	// NetEase Cloud Music's songs download too, as MP3 or FLAC.
+	// Songs that come as MP3 or FLAC download too.
 	for mime, want := range map[string]string{"audio/mpeg": "mp3", "audio/flac": "flac", "video/mp4": ""} {
 		if got := (Stream{MimeType: mime}).Container(); got != want {
 			t.Errorf("the container of %s is %q, want %q", mime, got, want)

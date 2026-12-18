@@ -201,8 +201,6 @@ type shell struct {
 	suggested         media.Suggestions
 	suggestedFor      string
 	searchRun         *interactiveSearch
-	roamContext       context.Context
-	cancelRoam        context.CancelFunc
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
 	// showSuggestions, set by capture mode, opens the box's suggestions
@@ -275,9 +273,7 @@ type shell struct {
 	statsRange   int
 	// statsDay is the day the stats' chart tells of, and statsTable
 	// whether its days show as a table too, whose rows keep their place.
-	statsDay dayTip
-	// neteaseQR is the current NetEase sign-in attempt.
-	neteaseQR  neteaseQRState
+	statsDay   dayTip
 	statsTable bool
 	statsRows  ui.ListState
 	// recapPick is the year of the recap on the stats, by its place in
@@ -489,11 +485,10 @@ type shell struct {
 	// file is settings.json as refresh read it last, toldFile the last of
 	// its notices the window told or let go, and fileNotice the one the
 	// next frame tells.
-	main          bool
-	file          app.SettingsFile
-	toldFile      int
-	fileNotice    *app.FileNotice
-	roamPrefsOpen bool
+	main       bool
+	file       app.SettingsFile
+	toldFile   int
+	fileNotice *app.FileNotice
 }
 
 func newShell(a *app.App, p *player.Player) *shell {
@@ -512,9 +507,6 @@ func newShell(a *app.App, p *player.Player) *shell {
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
-	if a.RoamLearning() && s.set.SourceOn(settings.SourceNetEase) {
-		p.SetLearning(true)
-	}
 	// The side panel the user left.
 	s.panel = shownPanel(s.set.Panel)
 	// What became of settings.json before the window opened, as the tray
@@ -553,8 +545,6 @@ func (s *shell) start() {
 		// Music files dropped on the window play.
 		s.win.OnFileDrop(s.dropFiles),
 		s.closeVideo,
-		s.cancelNetEaseLogin,
-		s.stopRoamRequest,
 	)
 }
 

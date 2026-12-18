@@ -19,7 +19,6 @@ func TestRecordingRoutes(t *testing.T) {
 		key    string
 	}{
 		{"yt:w3XzgjlKFjc", media.SourceYouTube, "w3XzgjlKFjc"},
-		{"ne:123", media.SourceNetEase, "ne123"},
 		{"nd:abc", media.SourceNavidrome, "nd.abc"},
 	} {
 		track := media.Track{ID: tc.id, Title: "Live", DurationMs: 123456}
@@ -64,7 +63,7 @@ func TestNativeResolverIsolation(t *testing.T) {
 		external.Add(1)
 		return nil, errors.New("unexpected fallback")
 	}
-	for _, key := range []string{"ne123", "nd.abc"} {
+	for _, key := range []string{"nd.abc"} {
 		if _, err := resolver.Resolve(t.Context(), key); err == nil {
 			t.Errorf("missing resolver accepted %s", key)
 		}
@@ -72,17 +71,12 @@ func TestNativeResolverIsolation(t *testing.T) {
 	if external.Load() != 0 {
 		t.Fatal("native request escaped to YouTube")
 	}
-	resolver.NetEase = func(_ context.Context, id string, q stream.Quality) (stream.Stream, error) {
-		return stream.Stream{URL: id + "/" + string(q)}, nil
-	}
 	resolver.Navidrome = func(_ context.Context, id string) (stream.Stream, error) { return stream.Stream{URL: id}, nil }
 	for _, q := range []stream.Quality{stream.QualityBest, stream.QualitySaver} {
 		resolver.SetQuality(q)
-		for key, want := range map[string]string{"ne123": "123/" + string(q), "nd.abc": "abc"} {
-			got, err := resolver.Resolve(t.Context(), key)
-			if err != nil || got.URL != want {
-				t.Fatalf("%s: %q %v", key, got.URL, err)
-			}
+		got, err := resolver.Resolve(t.Context(), "nd.abc")
+		if err != nil || got.URL != "abc" {
+			t.Fatalf("nd.abc: %q %v", got.URL, err)
 		}
 	}
 }

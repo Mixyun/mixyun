@@ -97,10 +97,10 @@ func TestScoreCandidateExplainsMatch(t *testing.T) {
 }
 
 func TestCandidateMetadataAndScored(t *testing.T) {
-	l := lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music", Language: "ja",
+	l := lyrics.Lyrics{Synced: true, Source: "LRCLIB", Language: "ja",
 		Lines: []lyrics.Line{{TimeMs: 0, Text: "a"}, {TimeMs: 1000, Text: "b"}}}
-	c := NewCandidate(settings.SourceNetEase, l, CandidateInfo{HasTranslation: true, HasRomanization: true})
-	if c.Source != "NetEase Cloud Music" || c.Language != "ja" || c.Timeline != TimelineLine ||
+	c := NewCandidate(settings.LyricsLRCLIB, l, CandidateInfo{HasTranslation: true, HasRomanization: true})
+	if c.Source != "LRCLIB" || c.Language != "ja" || c.Timeline != TimelineLine ||
 		c.Lines != 2 || !c.HasTranslation || !c.HasRomanization {
 		t.Fatalf("candidate = %+v", c)
 	}

@@ -10,7 +10,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
 // indexVersion is the version of index.json this MixMusic writes.
@@ -72,8 +71,7 @@ const pinTrack = "track"
 
 // file is the audio of a video, downloaded.
 type file struct {
-	// Path is relative to the folder, as "audio/<video id>.webm", or
-	// "audio/ne<song id>.flac" for a song of NetEase Cloud Music.
+	// Path is relative to the folder, as "audio/<video id>.webm".
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
 	// Format is the container, "webm" or "mp4", and Codec the audio's,
@@ -209,17 +207,12 @@ func (e *entry) video() string {
 	return videoOf(e.Track)
 }
 
-// videoOf returns the key of the audio of a track of YouTube Music or of
-// NetEase Cloud Music, its video's ID or its song's key (stream.NetEaseKey),
-// or "".
+// videoOf returns the key of the audio of a track of YouTube Music, its
+// video's ID, or "".
 func videoOf(t media.Track) string {
 	_, id, err := media.ParseID(t.ID)
-	switch {
-	case err != nil:
-	case t.Source == media.SourceYouTube:
+	if err == nil && t.Source == media.SourceYouTube {
 		return id
-	case t.Source == media.SourceNetEase:
-		return stream.NetEaseKey(id)
 	}
 	return ""
 }

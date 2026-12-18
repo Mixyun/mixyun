@@ -93,7 +93,6 @@ type phoneTab struct {
 // phoneTabs are the tabs of the phone's bar, in their order.
 var phoneTabs = []phoneTab{
 	{locales.RailHome, "home", "/"},
-	{locales.RoamTitle, "shuffle", "/roam"},
 	{locales.RailLibrary, "library", "/library"},
 	{locales.RailSettings, "settings", "/settings"},
 }
@@ -104,12 +103,10 @@ func tabOf(path string) int {
 	switch section(path) {
 	case "home", "search": // the search box is Home's
 		return 0
-	case "roam":
-		return 1
 	case "library":
-		return 2
+		return 1
 	case "more", "settings", "stats", "explore", "marketplace", "plugin":
-		return 3
+		return 2
 	}
 	return -1
 }
@@ -230,7 +227,7 @@ func (s *shell) phoneTopBar(c *ui.Context) {
 }
 
 // phoneTabBar is the bar of the tabs along the window's foot, a pill that
-// floats over it: Home, Roam, Library and Settings, icons that their labels
+// floats over it: Home, Library and Settings, icons that their labels
 // name to a screen reader. A tab shows its page afresh, as the first of the
 // history, as a phone's tabs do: there is no way back to another tab. The tab
 // shown, tapped again, goes back to its first page. Dragging horizontally
@@ -478,7 +475,7 @@ func (s *shell) morePages() []navItem {
 	var pages []navItem
 	for _, n := range s.railPages() {
 		switch n.id {
-		case "home", "search", "roam", "library", "settings":
+		case "home", "search", "library", "settings":
 			continue
 		case "stats":
 			if !s.set.SourceOn(settings.SourcePodcasts) {

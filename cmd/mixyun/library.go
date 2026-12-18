@@ -13,18 +13,18 @@ import (
 )
 
 // librarySections are the library's pivots, by their paths' last part.
-var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "netease", "navidrome", "nas", "jellyfin"}
+var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "navidrome", "nas", "jellyfin"}
 
 var phoneLibraryGroups = [][]string{
 	{"liked", "mixes", "artists", "podcasts"},
 	{"downloads", "computer", "history", "disliked"},
-	{"spotify", "youtube", "netease", "navidrome", "nas", "jellyfin"},
+	{"spotify", "youtube", "navidrome", "nas", "jellyfin"},
 }
 
 var libraryIcons = map[string]string{
 	"liked": "heart", "mixes": "queue", "artists": "user", "podcasts": "mic",
 	"downloads": "download", "computer": "folder", "history": "clock", "disliked": "dislike",
-	"spotify": "disc", "youtube": "video", "netease": "disc", "navidrome": "speaker", "nas": "folder", "jellyfin": "disc",
+	"spotify": "disc", "youtube": "video", "navidrome": "speaker", "nas": "folder", "jellyfin": "disc",
 }
 
 // librarySectionLabel is the label of the pivot id of the library.
@@ -50,8 +50,6 @@ func librarySectionLabel(id string) string {
 		return "Spotify"
 	case "youtube":
 		return "YouTube Music"
-	case "netease":
-		return "网易云音乐"
 	case "navidrome":
 		return "Navidrome"
 	case "nas":
@@ -84,7 +82,7 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		if sec == "nas" && nas == nil {
 			continue
 		}
-		if (sec == "spotify" && !accounts.Spotify.SignedIn) || (sec == "youtube" && !accounts.YouTube.SignedIn) || (sec == "netease" && !accounts.NetEase.SignedIn) || (sec == "navidrome" && !accounts.Navidrome.SignedIn) || (sec == "jellyfin" && !accounts.Jellyfin.SignedIn) ||
+		if (sec == "spotify" && !accounts.Spotify.SignedIn) || (sec == "youtube" && !accounts.YouTube.SignedIn) || (sec == "navidrome" && !accounts.Navidrome.SignedIn) || (sec == "jellyfin" && !accounts.Jellyfin.SignedIn) ||
 			(sec == "disliked" && len(disliked) == 0) || !s.librarySectionOn(sec) {
 			continue
 		}
@@ -151,8 +149,6 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 			s.spotifyLibrary(c)
 		case "youtube":
 			s.youtubeLibrary(c)
-		case "netease":
-			s.neteaseLibrary(c)
 		case "navidrome":
 			s.navidromeLibrary(c)
 		case "nas":
@@ -212,8 +208,6 @@ func (s *shell) librarySectionOn(sec string) bool {
 	switch sec {
 	case "spotify":
 		return s.sourceOn(media.SourceSpotify)
-	case "netease":
-		return s.sourceOn(media.SourceNetEase)
 	case "youtube":
 		return s.sourceOn(media.SourceYouTube)
 	case "computer":

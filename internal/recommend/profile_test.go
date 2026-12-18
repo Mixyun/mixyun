@@ -21,7 +21,7 @@ func testTrack(id, title, artist, genre string) media.Track {
 
 func TestProfileSignalsAreFlags(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	p := NewProfile()
 
 	if err := p.Record(track, SignalLike, at); err != nil {
@@ -66,7 +66,7 @@ func TestProfileSignalsAreFlags(t *testing.T) {
 
 func TestProfileUnknownSignalFails(t *testing.T) {
 	p := NewProfile()
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	if err := p.Record(track, Signal("nope"), time.Now()); err == nil {
 		t.Fatal("unknown signal accepted")
 	}
@@ -77,7 +77,7 @@ func TestProfileUnknownSignalFails(t *testing.T) {
 
 func TestProfileDecaysShortTermFasterThanLong(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	p := NewProfile()
 	if err := p.Record(track, SignalLike, at); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestProfileDecaysShortTermFasterThanLong(t *testing.T) {
 
 func TestProfileUndoTakesSignalsBack(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	p := NewProfile()
 	for range 2 {
 		if err := p.Record(track, SignalComplete, at); err != nil {
@@ -153,8 +153,8 @@ func TestProfileUndoTakesSignalsBack(t *testing.T) {
 
 func TestProfileDislikeToggleAndForget(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	a := testTrack("ne:1", "One", "Artist A", "pop")
-	b := testTrack("ne:2", "Two", "Artist B", "rock")
+	a := testTrack("sp:1", "One", "Artist A", "pop")
+	b := testTrack("sp:2", "Two", "Artist B", "rock")
 	p := NewProfile()
 	if err := p.Record(a, SignalComplete, at); err != nil {
 		t.Fatal(err)
@@ -210,8 +210,8 @@ func TestProfileDislikeToggleAndForget(t *testing.T) {
 
 func TestProfileSummaryOrdersStrongestFirst(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	strong := testTrack("ne:1", "Strong", "Loved", "pop")
-	weak := testTrack("ne:2", "Weak", "Meh", "rock")
+	strong := testTrack("sp:1", "Strong", "Loved", "pop")
+	weak := testTrack("sp:2", "Weak", "Meh", "rock")
 	p := NewProfile()
 	if err := p.Record(strong, SignalFavorite, at); err != nil {
 		t.Fatal(err)
@@ -230,10 +230,10 @@ func TestProfileSummaryOrdersStrongestFirst(t *testing.T) {
 	}
 	found := false
 	for _, entry := range summary {
-		if entry.Kind == "track" && entry.Key == "ne:1" && entry.Favorite {
+		if entry.Kind == "track" && entry.Key == "sp:1" && entry.Favorite {
 			found = true
 		}
-		if entry.Kind == "track" && entry.Key == "ne:2" && entry.Favorite {
+		if entry.Kind == "track" && entry.Key == "sp:2" && entry.Favorite {
 			t.Fatalf("weak track marked favorite: %+v", entry)
 		}
 	}
@@ -248,7 +248,7 @@ func TestProfileSummaryOrdersStrongestFirst(t *testing.T) {
 func TestProfilePersistsAcrossOpens(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "recommend.json")
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	p, err := OpenProfile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -291,7 +291,7 @@ func TestOpenProfileMovesCorruptFileAside(t *testing.T) {
 func TestNilProfileIsSafe(t *testing.T) {
 	var p *Profile
 	at := time.Now()
-	track := testTrack("ne:1", "Song", "Artist", "pop")
+	track := testTrack("sp:1", "Song", "Artist", "pop")
 	if err := p.Record(track, SignalLike, at); err != nil {
 		t.Fatal(err)
 	}

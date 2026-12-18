@@ -199,7 +199,7 @@ func TestLocalFollowSignedIn(t *testing.T) {
 // as search finds it, and stops.
 func TestFollowArtistFromTile(t *testing.T) {
 	s, tt, _ := newFollowShell(t, false)
-	s.loads["search:harbour"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{NetEase: media.SearchResults{
+	s.loads["search:harbour"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{YouTube: media.SearchResults{
 		Artists: []media.Artist{{ID: testArtist.ID, Source: media.SourceYouTube, Name: testArtist.Name}}}}}
 	show(s, tt, searchPath("harbour"))
 	for _, want := range []struct{ item, other string }{{"Follow", "Unfollow"}, {"Unfollow", "Follow"}} {
@@ -220,42 +220,6 @@ func TestFollowArtistFromTile(t *testing.T) {
 	}
 }
 
-// TestFollowNetEaseArtistWhenSignedIn follows a NetEase Cloud Music artist in
-// Mixyun's own library even while signed in to NetEase, rather than failing
-// with "artists of netease cannot be followed".
-func TestFollowNetEaseArtistWhenSignedIn(t *testing.T) {
-	s := newTestShell(t)
-	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{
-		NetEase: app.NetEaseAccount{SignedIn: true},
-	}}
-	artist := media.Artist{
-		ID:        "ne:6452",
-		Source:    media.SourceNetEase,
-		Name:      "ChiliChill",
-		TopTracks: []media.Track{{ID: "ne:1", Source: media.SourceNetEase, Title: "Song", Artists: []media.Ref{{ID: "ne:6452", Name: "ChiliChill"}}}},
-		Albums:    []media.Album{},
-		Singles:   []media.Album{},
-		Related:   []media.Ref{},
-	}
-	s.loads["artist:"+artist.ID] = &loaded[media.Artist]{done: true, value: artist}
-	tt := tester(t, s)
-	show(s, tt, "/artist/"+artist.ID)
-	click(t, s, tt, "follow")
-	s.drain()
-	tt.Frame()
-	if !s.svc.Collection.FollowsArtist(artist.ID) || !headSays(tt, "following") {
-		t.Fatalf("following NetEase artist while signed in failed: follows=%v notes=%v texts=%q",
-			s.svc.Collection.FollowsArtist(artist.ID), s.notes, tt.Texts())
-	}
-	click(t, s, tt, "following")
-	s.drain()
-	tt.Frame()
-	if s.svc.Collection.FollowsArtist(artist.ID) || !headSays(tt, "follow") {
-		t.Fatalf("unfollowing NetEase artist failed: follows=%v texts=%q",
-			s.svc.Collection.FollowsArtist(artist.ID), tt.Texts())
-	}
-}
-
 // TestNewReleasesShelf shows the new releases of the artists followed on
 // Home, those of the service the pivot chooses, and in Library › Artists,
 // each with the day it came out or its year; before this run's look, as
@@ -270,7 +234,7 @@ func TestNewReleasesShelf(t *testing.T) {
 	releases := []media.Release{
 		{Album: media.Album{ID: "sp:week", Source: media.SourceSpotify, Title: "Low Tide", Kind: media.AlbumKindSingle, Artists: []media.Ref{dunes}},
 			Released: "2026-11-01", Of: dunes},
-		{Album: media.Album{ID: "ne:1", Source: media.SourceNetEase, Title: "Pier at Night", Kind: media.AlbumKindAlbum, Artists: []media.Ref{harbour}},
+		{Album: media.Album{ID: "yt:1", Source: media.SourceYouTube, Title: "Pier at Night", Kind: media.AlbumKindAlbum, Artists: []media.Ref{harbour}},
 			Released: "2026", Of: harbour},
 	}
 	s.loads["releases"] = &loaded[[]media.Release]{}
@@ -285,10 +249,10 @@ func TestNewReleasesShelf(t *testing.T) {
 	if !showsText(tt.Texts(), "2026 · Harbour Lights") {
 		t.Errorf("the year Pier at Night came out: %q", tt.Texts())
 	}
-	s.set.HomePivot = string(media.SourceNetEase)
+	s.set.HomePivot = string(media.SourceYouTube)
 	tt.Frame()
 	if tt.HasText("Low Tide") || !tt.HasText("Pier at Night") {
-		t.Errorf("Home › 网易云音乐 shows %q", tt.Texts())
+		t.Errorf("Home › YouTube Music shows %q", tt.Texts())
 	}
 	s.set.HomePivot = ""
 	// This run's look found one.

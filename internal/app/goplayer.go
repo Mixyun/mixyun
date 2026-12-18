@@ -14,7 +14,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 	"github.com/fzn0x/mixmusic/internal/tools"
@@ -47,7 +46,6 @@ func (a *App) startGoPlayer() (*player.Player, error) {
 	a.listen.Store(l)
 	p.Subscribe(func(player.Event) { l.follow(p.State()) })
 	a.goPlayer.Store(p)
-	a.syncRoamPlayer(p)
 	a.applyEngine(a.settings.Get().Clean())
 	return p, nil
 }
@@ -160,10 +158,6 @@ func (s playerServices) RecordPlay(t media.Track) {
 	if err := (&Collection{s.a}).RecordPlay(t); err != nil {
 		log.Printf("mixmusic: counting a play of %s: %v", t.ID, err)
 	}
-}
-
-func (s playerServices) RecordListening(event recommend.Event) {
-	s.a.RecordListening(event)
 }
 
 func (s playerServices) Radio(ctx context.Context, t media.Track) ([]media.Track, error) {
@@ -319,7 +313,6 @@ type Services struct {
 	Downloads   *Downloads
 	LocalFiles  *LocalFiles
 	Sync        *Sync
-	Roam        *Roam
 }
 
 // Services returns the app's services.
@@ -335,7 +328,6 @@ func (a *App) Services() Services {
 		Downloads:   &Downloads{a},
 		LocalFiles:  &LocalFiles{a},
 		Sync:        &Sync{a},
-		Roam:        &Roam{a},
 	}
 }
 

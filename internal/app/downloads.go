@@ -11,7 +11,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
 // Downloads keeps the tracks the user chose to play without the network,
@@ -175,14 +174,9 @@ func (a *App) playsOffline(t media.Track) bool {
 	if !ok {
 		return false
 	}
-	// By the key its audio is kept under, a NetEase song's being its own.
 	video, err := streamKey(yt)
 	if err != nil {
 		return false
 	}
-	quality := stream.QualityBest
-	if a.resolver != nil {
-		quality = a.resolver.Quality()
-	}
-	return a.downloads.Snapshot().HasVideo(video) || a.cache.HasAny(stream.OfflineCacheKeys(video, quality)...)
+	return a.downloads.Snapshot().HasVideo(video) || a.cache.Has(video)
 }

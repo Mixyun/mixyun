@@ -31,7 +31,7 @@ func TestSuggestionSourceChange(t *testing.T) {
 	shell.suggested = media.Suggestions{Searches: []string{"old snow"}}
 	shell.loads["suggest:snow"] = &loaded[media.Suggestions]{done: true, value: shell.suggested}
 	shell.loads["suggest:pending"] = &loaded[media.Suggestions]{}
-	customize(t, shell, func(config *settings.Customize) { config.SourcesOff = []string{settings.SourceNetEase} })
+	customize(t, shell, func(config *settings.Customize) { config.SourcesOff = []string{settings.SourceYouTubeMusic} })
 	if active.Err() != context.Canceled {
 		t.Fatal("source change kept pending requests active")
 	}
@@ -45,19 +45,17 @@ func TestSuggestionSourceChange(t *testing.T) {
 func TestSourcesOff(t *testing.T) {
 	s := newTestShell(t)
 	customize(t, s, func(c *settings.Customize) {
-		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube}
+		c.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTube}
 	})
 	tt := testerOf(t, s, 1280, 1400)
 	delete(s.loads, "home:spotify")
 	delete(s.loads, "home:youtube")
 	show(s, tt, "/")
-	for _, key := range []string{"home:spotify", "home:youtube"} {
-		if _, ok := s.loads[key]; ok {
-			t.Errorf("Home fetches %s, turned off", key)
-		}
+	if _, ok := s.loads["home:spotify"]; ok {
+		t.Error("Home fetches home:spotify, turned off")
 	}
-	if _, ok := s.loads["home:netease"]; !ok {
-		t.Error("Home doesn't fetch NetEase Cloud Music's shelves")
+	if _, ok := s.loads["home:youtube"]; !ok {
+		t.Error("Home doesn't fetch YouTube Music's shelves")
 	}
 	if tt.HasText("Everything") {
 		t.Errorf("Home shows its pivots with one service on: %q", tt.Texts())
@@ -65,10 +63,10 @@ func TestSourcesOff(t *testing.T) {
 
 	s.loads["search:tide"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{SpotifySignedIn: true,
 		Spotify: media.SearchResults{Tracks: []media.Track{{ID: "sp:1", Source: media.SourceSpotify, Title: "Spotify Tide"}}},
-		NetEase: media.SearchResults{Tracks: []media.Track{{ID: "ne:1", Source: media.SourceNetEase, Title: "NetEase Tide"}}},
+		YouTube: media.SearchResults{Tracks: []media.Track{{ID: "yt:1", Source: media.SourceYouTube, Title: "YouTube Tide"}}},
 	}}
 	show(s, tt, searchPath("tide"))
-	if !tt.HasText("NetEase Tide") || tt.HasText("Spotify Tide") {
+	if !tt.HasText("YouTube Tide") || tt.HasText("Spotify Tide") {
 		t.Errorf("Search with Spotify off shows %q", tt.Texts())
 	}
 	if _, ok := tt.Find("Services"); ok {
@@ -82,9 +80,9 @@ func TestHomePivotKept(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1400)
 	show(s, tt, "/")
-	click(t, s, tt, "网易云音乐")
-	if got := s.svc.Preferences.Get().HomePivot; got != string(media.SourceNetEase) {
-		t.Errorf("HomePivot = %q, want netease", got)
+	click(t, s, tt, "youtube music")
+	if got := s.svc.Preferences.Get().HomePivot; got != string(media.SourceYouTube) {
+		t.Errorf("HomePivot = %q, want youtube", got)
 	}
 }
 
@@ -101,7 +99,7 @@ func TestRailPages(t *testing.T) {
 	for _, n := range s.railPages() {
 		ids = append(ids, n.id)
 	}
-	if want := []string{"home", "search", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
+	if want := []string{"home", "search", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
 		t.Errorf("the sidebar shows %v, want %v", ids, want)
 	}
 }

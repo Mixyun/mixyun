@@ -333,7 +333,7 @@ func TestTerminalJellyfinSourceOffAndRestart(t *testing.T) {
 		t.Fatalf("search = %+v, %v", res, err)
 	}
 	track := res.Tracks[0]
-	keep := media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "Keep"}
+	keep := media.Track{ID: "sp:42", Source: media.SourceSpotify, Title: "Keep"}
 	b.Enqueue(keep)
 	if err := b.player.WaitPending(t.Context()); err != nil {
 		t.Fatal(err)

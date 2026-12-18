@@ -11,7 +11,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -276,9 +275,6 @@ func (s *shell) lyricsTranslationSelect(c *ui.Context, t media.Track, pref app.L
 		label string
 	}
 	opts := []trOpt{{app.TranslationAuto, locales.LyricsChoiceTranslationAuto()}}
-	if s.set.SourceOn(settings.SourceNetEase) || pref.TranslationSource == app.TranslationNetEase {
-		opts = append(opts, trOpt{app.TranslationNetEase, "NetEase Cloud Music"})
-	}
 	opts = append(opts, trOpt{app.TranslationUnison, "Unison"})
 	if s.set.LLM() || pref.TranslationSource == app.TranslationLLM {
 		opts = append(opts, trOpt{app.TranslationLLM, locales.LyricsChoiceTranslationLLM()})

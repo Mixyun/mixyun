@@ -8,7 +8,6 @@ import (
 
 // The music sources the user may turn off, by their keys in SourcesOff.
 const (
-	SourceNetEase      = media.NetEaseSetting
 	SourceSpotify      = media.SpotifySetting
 	SourceYouTubeMusic = media.YouTubeMusicSetting
 	// SourceYouTube is YouTube's own videos, which YouTube Music doesn't
@@ -36,11 +35,11 @@ const kuwoSetting = "kuwo"
 
 // MusicSources are the sources the user may turn off, in the order
 // The marketplace's Sources area and Settings › Plugins list them.
-var MusicSources = []string{SourceNetEase, SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceJellyfin}
+var MusicSources = []string{SourceSpotify, SourceYouTubeMusic, SourceYouTube, SourceFiles, SourceNAS, SourcePodcasts, SourceJellyfin}
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.
-var SidebarPages = []string{"explore", "roam", "stats", "marketplace"}
+var SidebarPages = []string{"explore", "stats", "marketplace"}
 
 // Customize is what the user chose the window shows: the music sources,
 // Home's pivot and the sidebar's pages.
@@ -55,7 +54,7 @@ type Customize struct {
 	// One source at least stays on.
 	SourcesOff []string `json:"sourcesOff"`
 	// HomePivot is the pivot Home shows, as the user chose it last: ""
-	// for Everything, or the source it keeps, as "local" or "netease".
+	// for Everything, or the source it keeps, as "local" or "spotify".
 	HomePivot string `json:"homePivot"`
 	// SidebarHidden are the pages of SidebarPages the user took off the
 	// sidebar.
@@ -101,7 +100,7 @@ func (c Customize) clean() Customize {
 	}
 	c.SidebarHidden = known(c.SidebarHidden, SidebarPages)
 	switch c.HomePivot {
-	case "", "local", "spotify", "netease", "youtube":
+	case "", "local", "spotify", "youtube":
 	default:
 		c.HomePivot = ""
 	}

@@ -28,7 +28,7 @@ const usage = `Usage of mixyun:
        mixyun sources [--json]
        mixyun play --id ID | play --query QUERY [--source SOURCE] [--json]
 
-Start a desktop, TUI or foreground daemon first. Sources: netease, youtube,
+Start a desktop, TUI or foreground daemon first. Sources: youtube,
 spotify, jellyfin, file, navidrome, or enabled plugin
 sources listed by "mixyun sources" (plugin:<plugin>/<source>). A query plays the first result.
 `

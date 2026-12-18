@@ -6,7 +6,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -58,19 +57,11 @@ type ServicePlaylistGroup struct {
 
 // AccountStatus describes a service's sign-in status for the Accounts view.
 type AccountStatus struct {
-	ID          string // "netease", "youtube", "spotify", "navidrome"
+	ID          string // "youtube", "spotify", "navidrome"
 	Name        string
 	SignedIn    bool
 	Detail      string
-	SupportsQR  bool
 	DesktopOnly bool
-}
-
-// QRLogin holds an active NetEase QR login challenge.
-type QRLogin struct {
-	Key    string
-	URL    string
-	Matrix [][]bool
 }
 
 // Backend abstracts standalone playback and remote-control mode, and is faked
@@ -113,8 +104,6 @@ type Backend interface {
 	Lyrics(ctx context.Context, t media.Track) (LyricsBundle, error)
 
 	AccountStatuses(ctx context.Context) []AccountStatus
-	StartNetEaseQR(ctx context.Context) (QRLogin, error)
-	CheckNetEaseQR(ctx context.Context, key string) (netease.QRStatus, string, error)
 
 	Flush() error
 }

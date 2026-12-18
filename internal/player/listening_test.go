@@ -21,7 +21,7 @@ func TestLearningIntervals(t *testing.T) {
 				player.SetLearning(true)
 			}
 			queue := tracks("one", "two")
-			queue[0].ID, queue[0].Source = "ne:1", media.SourceNetEase
+			queue[0].ID, queue[0].Source = media.PluginSourceID("test", "song", "1"), media.PluginSource("test", "song")
 			player.PlayTracks(queue, 0)
 			harness.wait("local playback", func(current *Player) bool { return current.s.Playing && !current.s.Loading })
 			tick := func(position int) {
@@ -65,7 +65,7 @@ func TestLearningIntervals(t *testing.T) {
 			var events []recommend.Event
 			harness.on(func(current *Player) { events = slices.Clone(current.listening.events) })
 			if end == "next" || end == "natural" {
-				if len(events) != 1 || events[0].TrackID != "ne:1" || events[0].SkippedByUser() != (end == "next") || events[0].Covered != 5*time.Second-time.Millisecond {
+				if len(events) != 1 || events[0].TrackID != media.PluginSourceID("test", "song", "1") || events[0].SkippedByUser() != (end == "next") || events[0].Covered != 5*time.Second-time.Millisecond {
 					t.Fatalf("unexpected listening events: %+v", events)
 				}
 				deadline := time.Now().Add(2 * time.Second)
@@ -73,7 +73,7 @@ func TestLearningIntervals(t *testing.T) {
 					var recorded []recommend.Event
 					harness.svc.with(func(f *fakeServices) { recorded = slices.Clone(f.listening) })
 					if len(recorded) == 1 {
-						if recorded[0].TrackID != "ne:1" || recorded[0].SkippedByUser() != (end == "next") {
+						if recorded[0].TrackID != media.PluginSourceID("test", "song", "1") || recorded[0].SkippedByUser() != (end == "next") {
 							t.Fatalf("unexpected recorded event: %+v", recorded)
 						}
 						break

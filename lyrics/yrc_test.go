@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestParseYRC reads NetEase's lyrics synchronized word by word: the
+// TestParseYRC reads YRC lyrics synchronized word by word: the
 // words with their times, each found in its line's text after the one
 // before, and no line of the credits.
 func TestParseYRC(t *testing.T) {

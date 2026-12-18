@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -94,18 +93,5 @@ func TestAskExtraPluginSourcesAfterKnownSources(t *testing.T) {
 	})
 	if err != nil || got.Source != "LRCLIB" || tasks != 0 {
 		t.Fatalf("native first: lyrics = %+v, %v; tasks %d", got, err, tasks)
-	}
-}
-
-func TestParseNetEase(t *testing.T) {
-	l, ok := ParseNetEase(netease.SongLyrics{
-		LRC: "[00:01.00]Line 1\n[00:05.00]Line 2\n",
-	})
-	if !ok || !l.Synced || len(l.Lines) != 2 || l.Source != NetEaseSource {
-		t.Fatalf("unexpected ParseNetEase LRC: ok=%v l=%+v", ok, l)
-	}
-	inst, ok := ParseNetEase(netease.SongLyrics{PureMusic: true})
-	if !ok || !inst.Instrumental {
-		t.Fatalf("expected instrumental, got ok=%v inst=%+v", ok, inst)
 	}
 }

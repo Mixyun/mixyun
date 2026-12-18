@@ -5,12 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -42,104 +39,9 @@ func (c *Catalog) localLyricsCandidates(track media.Track) []lyricssources.Local
 	return lyricssources.LocalCandidates(c.lyricsFiles(track.ID))
 }
 
-// neteaseLyricsAnswer asks NetEase Cloud Music for the lyrics of the
-// recording ne of track, with the raw answer that also says whether it has
-// a translation or romanization.
-func (c *Catalog) neteaseLyricsAnswer(ctx context.Context, track, ne media.Track) (lyrics.Lyrics, netease.SongLyrics, bool) {
-	if c.a.netease == nil {
-		return lyrics.Lyrics{}, netease.SongLyrics{}, false
-	}
-	_, native, err := media.ParseID(ne.ID)
-	if err != nil {
-		return lyrics.Lyrics{}, netease.SongLyrics{}, false
-	}
-	found, err := c.a.netease.Lyrics(ctx, native)
-	if err != nil {
-		log.Printf("mixmusic: the lyrics of %s, on NetEase Cloud Music: %v", track.ID, err)
-		return lyrics.Lyrics{}, netease.SongLyrics{}, false
-	}
-	l, ok := lyricssources.ParseNetEase(found)
-	if !ok {
-		return lyrics.Lyrics{}, netease.SongLyrics{}, false
-	}
-	return l, found, true
-}
-
-// bestMatchedTrack returns the recording of candidates closest to track by
-// match.Score, preferring the same version of the song over another one
-// (live, remix, instrumental). A candidate must score at least 0.6 on its
-// own identity; another version is still returned, so it appears in the
-// candidate list for a confirmed manual pick.
-func bestMatchedTrack(track media.Track, candidates []media.Track) (media.Track, bool) {
-	bestScore := 0.0
-	var best media.Track
-	found := false
-	tv := lyricssources.RecordingVersion(track.Title)
-	for _, cand := range candidates {
-		base := match.Score(track, cand)
-		if base < 0.6 {
-			continue
-		}
-		score := base
-		cv := lyricssources.RecordingVersion(cand.Title)
-		if tv != "" && cv != "" && tv != cv {
-			score *= 0.25
-		}
-		if score > bestScore {
-			best, bestScore, found = cand, score, true
-		}
-	}
-	return best, found
-}
-
-// neteaseRecording returns the NetEase Cloud Music recording a track is
-// matched to, or the best search result for a track of another source
-// (as a local file) when NetEase Cloud Music is on.
-func (c *Catalog) neteaseRecording(ctx context.Context, track media.Track, s settings.Settings) (media.Track, bool) {
-	if !s.SourceOn(settings.SourceNetEase) || c.a.netease == nil {
-		return media.Track{}, false
-	}
-	if ne, ok := c.neteaseMatch(track); ok {
-		return ne, true
-	}
-	query := strings.TrimSpace(track.Title)
-	if query == "" {
-		return media.Track{}, false
-	}
-	if len(track.Artists) > 0 && track.Artists[0].Name != "" {
-		query += " " + track.Artists[0].Name
-	}
-	tracks, err := c.a.netease.SearchSongs(ctx, query)
-	if err != nil {
-		log.Printf("mixmusic: matching %s on NetEase Cloud Music for lyrics: %v", track.ID, err)
-		return media.Track{}, false
-	}
-	return bestMatchedTrack(track, tracks)
-}
-
-// neteaseCandidate builds the candidate of a NetEase Cloud Music recording.
-func (c *Catalog) neteaseCandidate(ctx context.Context, track, ne media.Track) (lyricssources.Candidate, bool) {
-	l, found, ok := c.neteaseLyricsAnswer(ctx, track, ne)
-	if !ok {
-		return lyricssources.Candidate{}, false
-	}
-	info := lyricssources.CandidateInfo{
-		HasTranslation:  strings.TrimSpace(found.Translation) != "" || strings.TrimSpace(found.YRCTranslation) != "",
-		HasRomanization: strings.TrimSpace(found.Roman) != "" || strings.TrimSpace(found.YRCRoman) != "",
-		MatchedTitle:    ne.Title,
-		MatchedDuration: ne.DurationMs,
-		RecordingID:     ne.ID,
-	}
-	if len(ne.Artists) > 0 {
-		info.MatchedArtist = ne.Artists[0].Name
-	}
-	return lyricssources.NewCandidate(settings.SourceNetEase, l, info), true
-}
-
 // LyricsCandidates lists every lyrics candidate of track, best first:
-// local .lrc and tag lyrics, a NAS .lrc, QQ Music's and NetEase Cloud
-// Music's own or matched recordings, and every enabled native, plugin and
-// legacy source. It doesn't change the lyrics that Lyrics would show.
+// local .lrc and tag lyrics, a NAS .lrc, and every enabled native, plugin
+// and legacy source. It doesn't change the lyrics that Lyrics would show.
 func (c *Catalog) LyricsCandidates(ctx context.Context, track media.Track) ([]lyricssources.Candidate, error) {
 	s := c.lyricsSettings()
 	set := s.Lyrics
@@ -150,11 +52,6 @@ func (c *Catalog) LyricsCandidates(ctx context.Context, track media.Track) ([]ly
 	}
 	if l, ok := c.nasLyrics(ctx, track); ok {
 		cands = append(cands, lyricssources.NewCandidate("nas", l, lyricssources.CandidateInfo{}))
-	}
-	if ne, ok := c.neteaseRecording(ctx, track, s); ok {
-		if cand, ok := c.neteaseCandidate(ctx, track, ne); ok {
-			cands = append(cands, cand)
-		}
 	}
 	q := lyricsQuery(track)
 	q.VideoID = c.videoID(track)
@@ -234,21 +131,6 @@ func (c *Catalog) lyricsCandidate(ctx context.Context, track media.Track, pref L
 			return l, true, nil
 		}
 	}
-	switch pref.SourceKey {
-	case settings.SourceNetEase:
-		if !s.SourceOn(settings.SourceNetEase) {
-			return lyrics.Lyrics{}, false, nil
-		}
-		if ne, ok := c.recordingFromPreference(track, pref, media.SourceNetEase); ok {
-			l, _, found := c.neteaseLyricsAnswer(ctx, track, ne)
-			return l, found, nil
-		}
-		if ne, ok := c.neteaseRecording(ctx, track, s); ok {
-			l, _, found := c.neteaseLyricsAnswer(ctx, track, ne)
-			return l, found, nil
-		}
-		return lyrics.Lyrics{}, false, nil
-	}
 	if pref.SourceKey == "" {
 		return lyrics.Lyrics{}, false, nil
 	}
@@ -273,19 +155,6 @@ func (c *Catalog) lyricsCandidate(ctx context.Context, track media.Track, pref L
 		l.Language = lyrics.GuessLanguage(l.Lines)
 	}
 	return l, true, nil
-}
-
-// recordingFromPreference returns the recording a preference saved on
-// source, when it named one.
-func (c *Catalog) recordingFromPreference(track media.Track, pref LyricsPreference, source media.Source) (media.Track, bool) {
-	if pref.RecordingID == "" {
-		return media.Track{}, false
-	}
-	gotSource, _, err := media.ParseID(pref.RecordingID)
-	if err != nil || gotSource != source {
-		return media.Track{}, false
-	}
-	return media.Track{ID: pref.RecordingID, Source: source}, true
 }
 
 // pickedLyrics returns the lyrics of the candidate the listener picked for
@@ -326,9 +195,8 @@ func (c *Catalog) pickedLyrics(ctx context.Context, track media.Track) (lyrics.L
 }
 
 // pickedSourceAvailable reports whether the source a preference picked can
-// answer now: local lyrics always, NetEase Cloud Music while its source is
-// on, and any other source while its lyrics switch is on and a provider
-// answers for it.
+// answer now: local lyrics always, and any other source while its lyrics
+// switch is on and a provider answers for it.
 func (c *Catalog) pickedSourceAvailable(ctx context.Context, s settings.Settings, pref LyricsPreference) bool {
 	switch pref.SourceKey {
 	case "lrc", "local", "nas":
@@ -336,8 +204,6 @@ func (c *Catalog) pickedSourceAvailable(ctx context.Context, s settings.Settings
 	case "":
 		// A preference saved by file name only, of a local .lrc.
 		return pref.SourceName != ""
-	case settings.SourceNetEase:
-		return s.SourceOn(settings.SourceNetEase)
 	}
 	if !lyricsSourceEnabled(s.Lyrics, pref.SourceKey) {
 		return false

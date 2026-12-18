@@ -46,7 +46,6 @@ type Stats struct {
 	// YouTube and Spotify count the plays of each service's tracks.
 	YouTube    int           `json:"youtube"`
 	Spotify    int           `json:"spotify"`
-	NetEase    int           `json:"netease"`
 	Files      int           `json:"files"`
 	Navidrome  int           `json:"navidrome"`
 	TopTracks  []TrackPlays  `json:"topTracks"`
@@ -116,8 +115,6 @@ func countStats(v playsView, now time.Time, days int) Stats {
 			s.YouTube++
 		case media.SourceSpotify:
 			s.Spotify++
-		case media.SourceNetEase:
-			s.NetEase++
 		case media.SourceFile:
 			s.Files++
 		case media.SourceNavidrome:
@@ -257,9 +254,8 @@ func ranked(counts map[string]int) []LabelPlays {
 }
 
 // languageOf tells a track's language by the letters of its title and
-// artists, as NetEase's tags name it: kana are Japanese, hangul Korean,
-// other Chinese characters Chinese, and Latin letters English; "" for
-// none.
+// artists: kana are Japanese, hangul Korean, other Chinese characters
+// Chinese, and Latin letters English; "" for none.
 func languageOf(t media.Track) string {
 	var han, latin bool
 	for _, r := range t.Title + t.ArtistNames() {

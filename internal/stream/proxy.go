@@ -139,18 +139,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !surround && p.Kept != nil && fromHere(w, func() bool { return p.Kept.Serve(w, r, videoID) }) {
 		return
 	}
-	quality := p.Resolver.Quality()
-	cacheKeys := []string{SurroundKey(videoID)}
+	cacheKey := SurroundKey(videoID)
 	if !surround {
-		cacheKeys = CacheKeys(videoID, quality)
+		cacheKey = videoID
 	}
-	if p.Cache != nil && fromHere(w, func() bool {
-		for _, key := range cacheKeys {
-			if key != "" && p.Cache.Serve(w, r, key) {
-				return true
-			}
-		}
-		return false
+	if p.Cache != nil && cacheKey != "" && fromHere(w, func() bool {
+		return p.Cache.Serve(w, r, cacheKey)
 	}) {
 		return
 	}
@@ -162,18 +156,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := resolve()
 	if err != nil {
-		if !surround && r.Context().Err() == nil {
-			if _, ok := NetEaseSong(videoID); ok && p.Cache != nil && fromHere(w, func() bool {
-				for _, key := range OfflineCacheKeys(videoID, quality) {
-					if key != "" && p.Cache.Serve(w, r, key) {
-						return true
-					}
-				}
-				return false
-			}) {
-				return
-			}
-		}
 		p.fail(w, videoID, err)
 		return
 	}
@@ -223,9 +205,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := SurroundKey(videoID)
 	if !surround {
 		key = videoID
-		if song, ok := NetEaseSong(videoID); ok {
-			key = netEaseCacheKey(song, s.quality, s.Level)
-		}
 	}
 	var out io.Writer = w
 	var capture *capture

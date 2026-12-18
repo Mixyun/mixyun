@@ -64,13 +64,13 @@ func (xorSealer) unprotect(sealed, purpose []byte) ([]byte, error) {
 func TestStoreFallbackAndMigration(t *testing.T) {
 	dir := t.TempDir()
 	k := &memKeeper{unavailable: true}
-	st := NewStoreWith(dir, KeyNetEase, "netease-session.json", "netease-session.dpapi", k, nil)
+	st := NewStoreWith(dir, KeySpotify, "spotify-token.json", "spotify-token.dpapi", k, nil)
 
 	// Save while keyring is unavailable -> writes plain file.
 	if err := st.Save([]byte(`"cookie-123"`)); err != nil {
 		t.Fatalf("Save fallback failed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "netease-session.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "spotify-token.json")); err != nil {
 		t.Fatalf("expected plain fallback file: %v", err)
 	}
 	got, err := st.Load()
@@ -84,11 +84,11 @@ func TestStoreFallbackAndMigration(t *testing.T) {
 	if err != nil || string(got) != `"cookie-123"` {
 		t.Fatalf("Load after keyring recovery = %q, %v", got, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "netease-session.json")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dir, "spotify-token.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected plain file removed after migration, err=%v", err)
 	}
-	if string(k.data[KeyNetEase]) != `"cookie-123"` {
-		t.Fatalf("expected value in keeper, got %q", k.data[KeyNetEase])
+	if string(k.data[KeySpotify]) != `"cookie-123"` {
+		t.Fatalf("expected value in keeper, got %q", k.data[KeySpotify])
 	}
 
 	// Clear removes from keeper.

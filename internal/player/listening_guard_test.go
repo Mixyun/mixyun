@@ -10,7 +10,7 @@ import (
 )
 
 func neTrack(id string) media.Track {
-	return media.Track{ID: "ne:" + id, Source: media.SourceNetEase, Title: "Song " + id, DurationMs: 200000}
+	return media.Track{ID: media.PluginSourceID("test", "song", id), Source: media.PluginSource("test", "song"), Title: "Song " + id, DurationMs: 200000}
 }
 
 func learningTicks(h *harness, now *time.Time) func(int) {
@@ -66,7 +66,7 @@ func TestNextWhenRefusedKeepsListeningInterval(t *testing.T) {
 		return ok && cur.Track.ID == media.PluginSourceID("test", "test", "BV1Yiz3YxEJM.303")
 	})
 	events := learningEvents(h)
-	if len(events) != 1 || events[0].TrackID != "ne:1" || !events[0].SkippedByUser() {
+	if len(events) != 1 || events[0].TrackID != media.PluginSourceID("test", "song", "1") || !events[0].SkippedByUser() {
 		t.Fatalf("want one user skip for ne:1, got %+v", events)
 	}
 	if events[0].Covered < 4*time.Second {
@@ -96,7 +96,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		h.p.Play()
 		h.wait("a playing", func(p *Player) bool {
 			cur, ok := p.s.Current()
-			return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+			return ok && cur.Track.ID == media.PluginSourceID("test", "song", "a") && p.s.Playing && !p.s.Loading && !p.s.Buffering
 		})
 		tick := learningTicks(h, &now)
 		tick(1)
@@ -117,7 +117,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 			if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
 				t.Errorf("after label skip: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
 			}
-			if len(p.listening.events) == 1 && (!p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != "ne:a" || p.listening.events[0].Covered < 2*time.Second) {
+			if len(p.listening.events) == 1 && (!p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != media.PluginSourceID("test", "song", "a") || p.listening.events[0].Covered < 2*time.Second) {
 				t.Errorf("unexpected event %+v", p.listening.events[0])
 			}
 		})
@@ -135,7 +135,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		h.p.Play()
 		h.wait("a playing", func(p *Player) bool {
 			cur, ok := p.s.Current()
-			return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+			return ok && cur.Track.ID == media.PluginSourceID("test", "song", "a") && p.s.Playing && !p.s.Loading && !p.s.Buffering
 		})
 		tick := learningTicks(h, &now)
 		tick(1)
@@ -147,7 +147,7 @@ func TestNextWhenAsyncLabelDefersSkip(t *testing.T) {
 		close(gate)
 		h.wait("a restored", func(p *Player) bool {
 			cur, ok := p.s.Current()
-			return p.passing.gate == nil && !p.s.Loading && ok && cur.Track.ID == "ne:a" && p.s.Index == 0
+			return p.passing.gate == nil && !p.s.Loading && ok && cur.Track.ID == media.PluginSourceID("test", "song", "a") && p.s.Index == 0
 		})
 		tick(3)
 		tick(4)
@@ -209,13 +209,13 @@ func TestNextWhenQuickMovesCommitOneSkip(t *testing.T) {
 	}
 	h.wait("switched to second song", func(p *Player) bool {
 		cur, ok := p.s.Current()
-		return ok && cur.Track.ID == "ne:2" && p.s.Index == 1
+		return ok && cur.Track.ID == media.PluginSourceID("test", "song", "2") && p.s.Index == 1
 	})
 	h.on(func(p *Player) {
 		if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
 			t.Errorf("quick moves committed %d events, learned %d; want 1", len(p.listening.events), p.s.LearnedPlays)
 		}
-		if len(p.listening.events) == 1 && (p.listening.events[0].TrackID != "ne:1" || !p.listening.events[0].SkippedByUser()) {
+		if len(p.listening.events) == 1 && (p.listening.events[0].TrackID != media.PluginSourceID("test", "song", "1") || !p.listening.events[0].SkippedByUser()) {
 			t.Errorf("unexpected event %+v", p.listening.events[0])
 		}
 	})
@@ -238,7 +238,7 @@ func TestNextWhenSecondPressCarriesPendingSkip(t *testing.T) {
 	h.p.Play()
 	h.wait("a playing", func(p *Player) bool {
 		cur, ok := p.s.Current()
-		return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+		return ok && cur.Track.ID == media.PluginSourceID("test", "song", "a") && p.s.Playing && !p.s.Loading && !p.s.Buffering
 	})
 	tick := learningTicks(h, &now)
 	tick(1)
@@ -253,14 +253,14 @@ func TestNextWhenSecondPressCarriesPendingSkip(t *testing.T) {
 	}
 	h.wait("c playing", func(p *Player) bool {
 		cur, ok := p.s.Current()
-		return ok && cur.Track.ID == "ne:c" && p.s.Index == 2
+		return ok && cur.Track.ID == media.PluginSourceID("test", "song", "c") && p.s.Index == 2
 	})
 	h.on(func(p *Player) {
 		if len(p.listening.events) != 1 || p.s.LearnedPlays != 1 {
 			t.Errorf("pending skip carried wrong: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
 			return
 		}
-		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != "ne:a" || p.listening.events[0].Covered < 2*time.Second {
+		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != media.PluginSourceID("test", "song", "a") || p.listening.events[0].Covered < 2*time.Second {
 			t.Errorf("unexpected event %+v", p.listening.events[0])
 		}
 	})
@@ -289,7 +289,7 @@ func TestNextWhenSecondPressRefusedKeepsPendingSkip(t *testing.T) {
 	h.p.Play()
 	h.wait("a playing", func(p *Player) bool {
 		cur, ok := p.s.Current()
-		return ok && cur.Track.ID == "ne:a" && p.s.Playing && !p.s.Loading && !p.s.Buffering
+		return ok && cur.Track.ID == media.PluginSourceID("test", "song", "a") && p.s.Playing && !p.s.Loading && !p.s.Buffering
 	})
 	tick := learningTicks(h, &now)
 	tick(1)
@@ -315,7 +315,7 @@ func TestNextWhenSecondPressRefusedKeepsPendingSkip(t *testing.T) {
 			t.Errorf("late callback committed wrong: events %d learned %d", len(p.listening.events), p.s.LearnedPlays)
 			return
 		}
-		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != "ne:a" {
+		if !p.listening.events[0].SkippedByUser() || p.listening.events[0].TrackID != media.PluginSourceID("test", "song", "a") {
 			t.Errorf("unexpected event %+v", p.listening.events[0])
 		}
 	})

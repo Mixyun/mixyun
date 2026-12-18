@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -14,25 +13,21 @@ import (
 
 func TestSuggestionSources(t *testing.T) {
 	for _, test := range []struct {
-		off              []string
-		netease, youtube int
+		off     []string
+		youtube int
 	}{
-		{nil, 1, 1}, {[]string{settings.SourceNetEase}, 0, 1}, {[]string{settings.SourceYouTubeMusic}, 1, 0}, {[]string{settings.SourceYouTubeMusic, settings.SourceNetEase}, 0, 0},
+		{nil, 1}, {[]string{settings.SourceYouTubeMusic}, 0},
 	} {
 		config := settings.Default()
 		config.SourcesOff = test.off
-		var neteaseCalls, youtubeCalls int
-		netease := func(context.Context, string) (media.Suggestions, error) {
-			neteaseCalls++
-			return media.Suggestions{}, errors.New("unavailable")
-		}
+		var youtubeCalls int
 		youtubeMusic := func(context.Context, string) (media.Suggestions, error) {
 			youtubeCalls++
 			return media.Suggestions{Searches: []string{"snow"}}, nil
 		}
-		got, err := sourceSuggestions(t.Context(), "snow", config, netease, youtubeMusic)
-		if neteaseCalls != test.netease || youtubeCalls != test.youtube || len(got.Searches) != test.youtube || (err != nil) != (test.netease == 1 && test.youtube == 0) {
-			t.Errorf("off %v: calls %d/%d results %v err %v", test.off, neteaseCalls, youtubeCalls, got, err)
+		got, err := sourceSuggestions(t.Context(), "snow", config, youtubeMusic)
+		if youtubeCalls != test.youtube || len(got.Searches) != test.youtube || err != nil {
+			t.Errorf("off %v: calls %d results %v err %v", test.off, youtubeCalls, got, err)
 		}
 	}
 	history, err := library.Open(filepath.Join(t.TempDir(), "library.json"))
@@ -47,8 +42,8 @@ func TestSuggestionSources(t *testing.T) {
 	}
 }
 
-// TestMergeSuggestions takes NetEase's and YouTube Music's in turn,
-// NetEase's first, and one of the searches that differ only in case.
+// TestMergeSuggestions takes the sources' suggestions in turn and one of
+// the searches that differ only in case.
 func TestMergeSuggestions(t *testing.T) {
 	a, b, c := media.Item{Kind: "a"}, media.Item{Kind: "b"}, media.Item{Kind: "c"}
 	got := mergeSuggestions(

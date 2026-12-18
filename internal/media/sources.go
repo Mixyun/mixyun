@@ -37,7 +37,6 @@ type SourceInfo struct {
 
 // These persisted keys differ from media IDs for files and YouTube Music.
 const (
-	NetEaseSetting      = "netease"
 	SpotifySetting      = "spotify"
 	YouTubeMusicSetting = "youtubeMusic"
 	FilesSetting        = "files"
@@ -50,11 +49,6 @@ var sources = map[Source]SourceInfo{
 		Prefix: "yt", Setting: YouTubeMusicSetting, Playback: NativeStream,
 		Search: true, Suggestions: true, NativeLyrics: true, SelectQuality: true,
 		Playlists: true, SyncLikes: true, Radio: true,
-	},
-	SourceNetEase: {
-		Prefix: "ne", Setting: NetEaseSetting, Playback: NativeStream,
-		Search: true, Suggestions: true, NativeLyrics: true, SelectQuality: true,
-		Playlists: true, Radio: true,
 	},
 	SourceSpotify: {
 		Prefix: "sp", Setting: SpotifySetting, Playback: SpotifyPlayback,

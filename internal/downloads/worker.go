@@ -25,9 +25,8 @@ var (
 	errBusy = errors.New("downloads: another download fetches this audio")
 	// errBadAudio is returned for audio that came whole, and doesn't play.
 	errBadAudio = errors.New("the audio that came can't play")
-	// errNotYouTube is returned for a track of no video, nor song of
-	// NetEase Cloud Music.
-	errNotYouTube = errors.New("only songs of NetEase Cloud Music, and Spotify tracks through their recording there, download")
+	// errNotYouTube is returned for a track of no YouTube video.
+	errNotYouTube = errors.New("only YouTube Music tracks, and Spotify tracks through their recording there, download")
 	// errNoMatcher is returned for a Spotify track where nothing finds its
 	// recording.
 	errNoMatcher = errors.New("nothing here finds the recordings of Spotify tracks")
@@ -159,7 +158,7 @@ func (m *Manager) fetch(j *job) error {
 		if m.opts.Matcher == nil {
 			return errNoMatcher
 		}
-		m.setPhase(j, "finding its recording on NetEase Cloud Music")
+		m.setPhase(j, "finding its recording on YouTube Music")
 		found, err := m.opts.Matcher.Match(j.ctx, j.track)
 		if err != nil {
 			return err
@@ -202,14 +201,8 @@ func (m *Manager) fromCache(j *job, dir, video string) bool {
 	if m.opts.Cache == nil {
 		return false
 	}
-	var cacheKey, path string
-	for _, key := range stream.CacheKeys(video, stream.Quality(j.quality)) {
-		if p, _, ok := m.opts.Cache.Find(key); ok {
-			cacheKey, path = key, p
-			break
-		}
-	}
-	if cacheKey == "" {
+	path, _, ok := m.opts.Cache.Find(video)
+	if !ok {
 		return false
 	}
 	a, err := inspect(path, -1)
@@ -218,7 +211,7 @@ func (m *Manager) fromCache(j *job, dir, video string) bool {
 	}
 	name := "audio/" + video + extension(a.format)
 	final := filepath.Join(dir, filepath.FromSlash(name))
-	if ok, err := m.opts.Cache.Take(cacheKey, final); !ok || err != nil {
+	if ok, err := m.opts.Cache.Take(video, final); !ok || err != nil {
 		return false
 	}
 	if a, err = inspect(final, a.bytes); err != nil {
@@ -494,7 +487,7 @@ var ebml = []byte{0x1a, 0x45, 0xdf, 0xa3}
 
 // inspect checks that the file at path is audio the engine plays, of size
 // bytes unless size is below 0: Opus in WebM, AAC-LC in MP4, or an MP3 or
-// a FLAC file, as NetEase Cloud Music's songs are.
+// a FLAC file.
 func inspect(path string, size int64) (audio, error) {
 	f, err := os.Open(path)
 	if err != nil {

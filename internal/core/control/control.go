@@ -486,8 +486,6 @@ func builtinSourceName(src media.Source) string {
 	switch src {
 	case media.SourceYouTube:
 		return "YouTube Music"
-	case media.SourceNetEase:
-		return "NetEase Cloud Music"
 	case media.SourceSpotify:
 		return "Spotify"
 	case media.SourceNavidrome:
