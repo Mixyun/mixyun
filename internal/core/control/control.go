@@ -31,6 +31,8 @@ type Request struct {
 	Limit   int          `json:"limit,omitempty"`
 	Offset  int          `json:"offset,omitempty"`
 	Value   float64      `json:"value,omitempty"`
+	// Track names the track a track-lyrics request asks about.
+	Track *Track `json:"track,omitempty"`
 }
 
 type Track struct {
@@ -136,6 +138,8 @@ type Response struct {
 	Tracks    []Track        `json:"tracks"`
 	Sources   []Source       `json:"sources,omitempty"`
 	Failed    []media.Source `json:"failed_sources,omitempty"`
+	// TrackLyrics are the full lyrics of a track-lyrics request.
+	TrackLyrics *lyrics.Lyrics `json:"track_lyrics,omitempty"`
 }
 
 type Service struct {
@@ -145,6 +149,10 @@ type Service struct {
 	PluginSources *pluginsources.Registry
 	Lookup        func(context.Context, media.Source, string) (media.Track, error)
 	Lyrics        func(context.Context, media.Track) (LyricSource, error)
+	// SyncPlugins runs before a command relies on plugin sources being
+	// registered, so a cold-start process can load enabled plugins before
+	// checking whether a plugin source is disabled.
+	SyncPlugins func()
 	// Playlists lists the local library's playlists, without tracks, and
 	// Playlist returns one of them with its tracks. They are the only
 	// playlist source a terminal command may read: never a service's
@@ -154,11 +162,30 @@ type Service struct {
 }
 
 func (r Request) Validate() error {
-	if r.Command == "sources" {
+	if r.Command == "track-lyrics" {
+		if r.Track == nil {
+			return errors.New("expected one track")
+		}
 		if r.ID != "" || r.Query != "" || r.Source != "" || r.Limit != 0 || r.Offset != 0 || r.Index != 0 || r.To != 0 || r.UID != "" || r.ToUID != "" || r.Value != 0 {
+			return errors.New("unexpected arguments")
+		}
+		source, _, err := media.ParseID(r.Track.ID)
+		if err != nil {
+			return err
+		}
+		if r.Track.Source != "" && r.Track.Source != source {
+			return errors.New("track source does not match its ID")
+		}
+		return nil
+	}
+	if r.Command == "sources" {
+		if r.ID != "" || r.Query != "" || r.Source != "" || r.Limit != 0 || r.Offset != 0 || r.Index != 0 || r.To != 0 || r.UID != "" || r.ToUID != "" || r.Value != 0 || r.Track != nil {
 			return errors.New("sources takes no arguments")
 		}
 		return nil
+	}
+	if r.Track != nil {
+		return errors.New("unexpected track")
 	}
 	if r.ID != "" && r.Command != "playlist" {
 		if _, _, err := media.ParseID(r.ID); err != nil {
@@ -259,10 +286,23 @@ func (svc Service) search(ctx context.Context, r Request) ([]media.Track, []medi
 	return catalog.Interleave(limit, groups...), failed, nil
 }
 
+func (svc Service) syncPlugins() {
+	if svc.SyncPlugins != nil {
+		svc.SyncPlugins()
+	}
+}
+
 func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	out := Response{Tracks: []Track{}}
 	if err := r.Validate(); err != nil {
 		return out, err
+	}
+	if r.Command == "track-lyrics" {
+		return svc.trackLyrics(ctx, r.Track)
+	}
+	switch r.Command {
+	case "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek":
+		svc.syncPlugins()
 	}
 	if r.Command == "sources" {
 		return svc.listSources()
@@ -497,6 +537,34 @@ func builtinSourceName(src media.Source) string {
 	default:
 		return string(src)
 	}
+}
+
+func (svc Service) trackLyrics(ctx context.Context, t *Track) (Response, error) {
+	out := Response{Tracks: []Track{}}
+	if t == nil {
+		return out, errors.New("missing track")
+	}
+	if svc.Lyrics == nil {
+		return out, errors.New("lyrics unavailable")
+	}
+	source, _, err := media.ParseID(t.ID)
+	if err != nil {
+		return out, err
+	}
+	track := media.Track{ID: t.ID, Source: source, Title: t.Title, DurationMs: t.Duration}
+	if t.Artist != "" {
+		track.Artists = []media.Ref{{Name: t.Artist}}
+	}
+	if t.Album != "" {
+		track.Album = &media.Ref{Name: t.Album}
+	}
+	src, err := svc.Lyrics(ctx, track)
+	if err != nil {
+		return out, err
+	}
+	l := src.Lyrics
+	out.TrackLyrics = &l
+	return out, nil
 }
 
 func (svc Service) sourceDisabled(source media.Source) bool {

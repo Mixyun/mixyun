@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -30,21 +31,21 @@ func TestKugouPluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const hash = "ABCDEF0123456789ABCDEF0123456789"
-	var searched, resolved bool
-	var searchURL, playURL string
+	var searched, resolved atomic.Bool
+	var searchURL, playURL atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/song_search_v2":
-			searched = true
-			searchURL = r.URL.String()
+			searched.Store(true)
+			searchURL.Store(r.URL.String())
 			if r.URL.Query().Get("keyword") != "晴天" || r.URL.Query().Get("pagesize") != "10" {
 				http.Error(w, "bad query", http.StatusBadRequest)
 				return
 			}
 			fmt.Fprintf(w, `{"status":1,"error_code":0,"data":{"total":1,"lists":[{"SongName":"晴天","SingerName":"周杰伦","Singers":[{"name":"周杰伦"}],"AlbumName":"叶惠美","AlbumID":"123","FileHash":"%s","Duration":269,"Image":"http://img.kugou.com/{size}/cover.jpg"}]}}`, strings.ToLower(hash))
 		case "/app/i/getSongInfo.php":
-			resolved = true
-			playURL = r.URL.String()
+			resolved.Store(true)
+			playURL.Store(r.URL.String())
 			if r.URL.Query().Get("cmd") != "playInfo" || r.URL.Query().Get("hash") != hash {
 				http.Error(w, "bad play query", http.StatusBadRequest)
 				return
@@ -78,8 +79,9 @@ func TestKugouPluginInIsolatedMock(t *testing.T) {
 		len(track.Artwork) != 1 || track.Artwork[0].URL != "https://img.kugou.com/480/cover.jpg" {
 		t.Fatalf("track = %+v", track)
 	}
-	if !searched || !strings.Contains(searchURL, "platform=WebFilter") || !strings.Contains(searchURL, "privilege_filter=0") {
-		t.Fatalf("search request = %q, searched=%v", searchURL, searched)
+	searchRequest, _ := searchURL.Load().(string)
+	if !searched.Load() || !strings.Contains(searchRequest, "platform=WebFilter") || !strings.Contains(searchRequest, "privilege_filter=0") {
+		t.Fatalf("search request = %q, searched=%v", searchRequest, searched.Load())
 	}
 	prepared, err := h.a.Services().Player.PrepareStream(t.Context(), track)
 	if err != nil {
@@ -90,8 +92,9 @@ func TestKugouPluginInIsolatedMock(t *testing.T) {
 	}
 	token := prepared.URL[strings.LastIndex(prepared.URL, "/")+1:]
 	held, ok := h.a.PluginSources().Held(token)
-	if !ok || !resolved || !strings.Contains(playURL, "cmd=playInfo") || held.Audio.URL != "https://audio.kugou.com/song.mp3?sign=temp" {
-		t.Fatalf("held = %+v ok=%v resolved=%v playURL=%q", held, ok, resolved, playURL)
+	playRequest, _ := playURL.Load().(string)
+	if !ok || !resolved.Load() || !strings.Contains(playRequest, "cmd=playInfo") || held.Audio.URL != "https://audio.kugou.com/song.mp3?sign=temp" {
+		t.Fatalf("held = %+v ok=%v resolved=%v playURL=%q", held, ok, resolved.Load(), playRequest)
 	}
 	h.enable()
 	h.wait("the kugou source to stop", func() bool { return !h.a.PluginSources().Has(source) })

@@ -42,6 +42,7 @@ func (a *App) startSearch(ctx context.Context, query string) {
 	a.searchQuery = query
 	a.searchRes = media.SearchResults{}
 	a.searchSources = nil
+	a.searchError = nil
 	a.searchRecorded = false
 	a.searchCursor, a.searchTop = 0, 0
 	a.searchDrill = nil
@@ -51,7 +52,7 @@ func (a *App) startSearch(ctx context.Context, query string) {
 	}
 }
 
-func (a *App) ensureAvailSources() {
+func (a *App) ensureAvailSources(ctx context.Context) {
 	if a.availSourcesLoaded || a.availSourcesLoading {
 		return
 	}
@@ -62,15 +63,25 @@ func (a *App) ensureAvailSources() {
 			a.availSources = sources
 			a.availSourcesLoaded = true
 			a.availSourcesLoading = false
+			if a.pendingSourceCycle != 0 {
+				step := a.pendingSourceCycle
+				a.pendingSourceCycle = 0
+				a.cycleSearchSource(ctx, step)
+			}
 		})
 	}()
 }
 
 func (a *App) cycleSearchSource(ctx context.Context, step int) {
-	sources := a.backend.SearchFuncs("").Sources()
-	a.availSources = sources
-	a.availSourcesLoaded = true
-	a.availSourcesLoading = false
+	// Never ask the backend on the UI goroutine: remote SearchFuncs may
+	// block on IPC for seconds, and standalone syncs plugins. Use the cached
+	// source list; entering Search or a fresh search keeps it up to date.
+	if !a.availSourcesLoaded {
+		a.ensureAvailSources(ctx)
+		a.pendingSourceCycle += step
+		return
+	}
+	sources := a.availSources
 	options := make([]media.Source, 0, len(sources)+1)
 	options = append(options, "")
 	options = append(options, sources...)
@@ -109,7 +120,15 @@ func (a *App) failedSource() media.Source {
 }
 
 func (a *App) retrySearch(ctx context.Context, source media.Source) {
-	if source == "" || a.searchDrill != nil || a.drillCancel != nil {
+	if source == "" {
+		// A whole-search failure (for example, remote sources could not be
+		// listed) has no per-source status; retry the search itself.
+		if a.searchError != nil && a.searchQuery != "" && a.searchDrill == nil && a.drillCancel == nil {
+			a.startSearch(ctx, a.searchQuery)
+		}
+		return
+	}
+	if a.searchDrill != nil || a.drillCancel != nil {
 		return
 	}
 	for i, status := range a.searchSources {
@@ -122,6 +141,16 @@ func (a *App) retrySearch(ctx context.Context, source media.Source) {
 			return
 		}
 	}
+}
+
+func (a *App) setSourceStatus(status sourceStatus) {
+	for i := range a.searchSources {
+		if a.searchSources[i].source == status.source {
+			a.searchSources[i] = status
+			return
+		}
+	}
+	a.searchSources = append(a.searchSources, status)
 }
 
 func (a *App) runSearch(only media.Source, fresh bool) {
@@ -143,8 +172,8 @@ func (a *App) runSearch(only media.Source, fresh bool) {
 		if request.Err() != nil {
 			return
 		}
+		sources := fn.Sources()
 		if fresh {
-			sources := fn.Sources()
 			post(func(a *App) {
 				if only == "" {
 					a.availSources = sources
@@ -152,13 +181,36 @@ func (a *App) runSearch(only media.Source, fresh bool) {
 					a.availSourcesLoading = false
 				}
 				if len(sources) == 0 && only != "" {
-					a.searchSources = []sourceStatus{{source: only, err: errSourceDisabled}}
+					err := fn.Error
+					if err == nil {
+						err = errSourceDisabled
+					}
+					a.setSourceStatus(sourceStatus{source: only, err: err})
 					return
 				}
 				for _, source := range sources {
 					a.searchSources = append(a.searchSources, sourceStatus{source: source, loading: true})
 				}
 			})
+		}
+		if len(sources) == 0 && only == "" && fn.Error != nil {
+			post(func(a *App) {
+				a.searchPending--
+				a.searchError = fn.Error
+				a.searchSources = nil
+			})
+			return
+		}
+		if only != "" && !slices.Contains(sources, only) {
+			err := fn.Error
+			if err == nil {
+				err = errSourceDisabled
+			}
+			post(func(a *App) {
+				a.searchPending--
+				a.setSourceStatus(sourceStatus{source: only, err: err})
+			})
+			return
 		}
 		sctx, stop := context.WithTimeout(request, 20*time.Second)
 		defer stop()

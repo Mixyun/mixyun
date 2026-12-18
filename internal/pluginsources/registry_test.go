@@ -2,9 +2,11 @@ package pluginsources
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -287,6 +289,11 @@ func TestResolveValidatesAudioHeaders(t *testing.T) {
 		{"disallowed authorization", map[string]string{"Authorization": "Bearer x"}, false, ""},
 		{"http referer rejected", map[string]string{"Referer": "http://www.kugou.com/"}, false, ""},
 		{"local referer rejected", map[string]string{"Referer": "https://localhost/"}, false, ""},
+		{"referer with port rejected", map[string]string{"Referer": "https://www.kugou.com:8443/"}, false, ""},
+		{"origin with port rejected", map[string]string{"Origin": "https://y.qq.com:8443"}, false, ""},
+		{"origin with path rejected", map[string]string{"Origin": "https://y.qq.com/path"}, false, ""},
+		{"origin with query rejected", map[string]string{"Origin": "https://y.qq.com?x=1"}, false, ""},
+		{"duplicate header rejected", map[string]string{"Referer": "https://www.kugou.com/", "referer": "https://www.kugou.com/"}, false, ""},
 		{"crlf rejected", map[string]string{"User-Agent": "ok\r\nX-Bad: 1"}, false, ""},
 	}
 	for _, tc := range cases {
@@ -313,5 +320,125 @@ func TestResolveValidatesAudioHeaders(t *testing.T) {
 				t.Errorf("resolve err = %v, want ErrBadAudio", err)
 			}
 		})
+	}
+}
+
+func TestSanitizeTruncatesUTF8AndLimitsFields(t *testing.T) {
+	r := New()
+	var gotQuery string
+	remove, err := r.Register("kugou", "Kugou", "kugou", "Kugou", []string{"*.kugou.com"},
+		func(_ context.Context, q string) ([]media.Track, error) {
+			gotQuery = q
+			return []media.Track{{ID: "ABC", Title: "Song"}}, nil
+		},
+		func(context.Context, media.Track) (Audio, error) {
+			return Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg"}, nil
+		},
+		Options{
+			Album: func(context.Context, string) (media.Album, error) {
+				return media.Album{ID: "ABC", Title: strings.Repeat("中", 300)}, nil
+			},
+			Artist: func(context.Context, string) (media.Artist, error) {
+				return media.Artist{
+					ID:          "ABC",
+					Name:        strings.Repeat("中", 200),
+					Subtitle:    strings.Repeat("中", 300),
+					Description: strings.Repeat("中", 2000),
+					Albums: []media.Album{
+						{ID: "ABC", Title: "ok"},
+						{ID: "", Title: "bad"},
+					},
+					Singles: []media.Album{{ID: "", Title: "bad"}},
+				}, nil
+			},
+			Playlist: func(context.Context, string) (media.Playlist, error) {
+				return media.Playlist{
+					ID:          "ABC",
+					Title:       strings.Repeat("中", 300),
+					Description: strings.Repeat("中", 2000),
+					Owner:       strings.Repeat("中", 200),
+				}, nil
+			},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	source := media.PluginSource("kugou", "kugou")
+	ctx := context.Background()
+
+	if _, err := r.Search(ctx, source, strings.Repeat("晴", 100)); err != nil {
+		t.Fatal(err)
+	}
+	if len(gotQuery) > 200 || !utf8.ValidString(gotQuery) || gotQuery != strings.Repeat("晴", 66) {
+		t.Fatalf("query = %q (%d bytes)", gotQuery, len(gotQuery))
+	}
+
+	album, err := r.Album(ctx, source, "ABC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(album.Title) > 512 || !utf8.ValidString(album.Title) || album.Title != strings.Repeat("中", 170) {
+		t.Fatalf("album title %d bytes valid=%v", len(album.Title), utf8.ValidString(album.Title))
+	}
+
+	artist, err := r.Artist(ctx, source, "ABC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(artist.Name) > 256 || !utf8.ValidString(artist.Name) || artist.Name != strings.Repeat("中", 85) {
+		t.Fatalf("artist name %d bytes valid=%v", len(artist.Name), utf8.ValidString(artist.Name))
+	}
+	if len(artist.Subtitle) > 512 || !utf8.ValidString(artist.Subtitle) || artist.Subtitle != strings.Repeat("中", 170) {
+		t.Fatalf("artist subtitle %d bytes valid=%v", len(artist.Subtitle), utf8.ValidString(artist.Subtitle))
+	}
+	if len(artist.Description) > 4096 || !utf8.ValidString(artist.Description) || artist.Description != strings.Repeat("中", 1365) {
+		t.Fatalf("artist description %d bytes valid=%v", len(artist.Description), utf8.ValidString(artist.Description))
+	}
+	if len(artist.Albums) != 1 || artist.Albums[0].ID != "pl:kugou/kugou:ABC" {
+		t.Fatalf("artist albums = %+v", artist.Albums)
+	}
+	if artist.Singles == nil || len(artist.Singles) != 0 {
+		t.Fatalf("artist singles = %#v, want non-nil empty", artist.Singles)
+	}
+	encoded, err := json.Marshal(artist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"singles":[]`) || strings.Contains(string(encoded), `"singles":null`) {
+		t.Fatalf("artist singles JSON = %s", encoded)
+	}
+
+	playlist, err := r.Playlist(ctx, source, "ABC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(playlist.Title) > 512 || !utf8.ValidString(playlist.Title) || playlist.Title != strings.Repeat("中", 170) {
+		t.Fatalf("playlist title %d bytes valid=%v", len(playlist.Title), utf8.ValidString(playlist.Title))
+	}
+	if len(playlist.Description) > 4096 || !utf8.ValidString(playlist.Description) || playlist.Description != strings.Repeat("中", 1365) {
+		t.Fatalf("playlist description %d bytes valid=%v", len(playlist.Description), utf8.ValidString(playlist.Description))
+	}
+	if len(playlist.Owner) > 256 || !utf8.ValidString(playlist.Owner) || playlist.Owner != strings.Repeat("中", 85) {
+		t.Fatalf("playlist owner %d bytes valid=%v", len(playlist.Owner), utf8.ValidString(playlist.Owner))
+	}
+}
+
+func TestOpenAudioRevalidatesHeldHeaders(t *testing.T) {
+	r := New()
+	remove := registerTest(t, r, nil, nil)
+	defer remove()
+	source := media.PluginSource("kugou", "kugou")
+	track := media.Track{ID: "pl:kugou/kugou:ABC", Source: source, Title: "Song"}
+	token, err := r.Hold(track, Audio{
+		URL:      "https://audio.kugou.com/a.mp3",
+		MimeType: "audio/mpeg",
+		Headers:  map[string]string{"Referer": "http://www.kugou.com/"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenAudio(context.Background(), r, token, nil, nil); !errors.Is(err, ErrBadAudio) {
+		t.Fatalf("open audio err = %v, want ErrBadAudio", err)
 	}
 }

@@ -125,13 +125,6 @@ stays signed in, and what you liked, added or downloaded of it comes back
 once it's on again. They're kept in `sourcesOff`. [Marketplace](marketplace.md)
 tells more.
 
-Kugou (酷狗音乐) is experimental. It starts off on new installs and when
-upgrading from a settings file without a schema or from the Kuwo experiment
-(schema 2). **Reset to default** also leaves it off. Schema 3 preserves the
-user's Kugou choice across restarts and keeps any saved Kuwo choice. The
-public playback endpoint refuses paid or restricted recordings, and
-its temporary audio addresses are kept in memory only.
-
 ### Desktop
 
 Phones and tablets have no Desktop section, as its rows belong to

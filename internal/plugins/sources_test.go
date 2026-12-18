@@ -600,3 +600,114 @@ export default (api) => {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+func TestPluginSourceCatalogReentryRefused(t *testing.T) {
+	h := newTestHost(t)
+	h.install("reenter", sourceManifest("reenter", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "loop",
+    name: "Loop",
+    hosts: ["*.kugou.com"],
+    search: () => [{ id: "ABC", title: "Song", artists: [], durationMs: 1000, artwork: [] }],
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+    async album(id) {
+      await null;
+      try { await api.catalog.album("pl:reenter/loop:" + id); api.ui.toast("album allowed"); }
+      catch (e) { api.ui.toast("album refused: " + e.message); }
+      return { id, title: "Album" };
+    },
+    async artist(id) {
+      await null;
+      try { await api.catalog.artist("pl:reenter/loop:" + id); api.ui.toast("artist allowed"); }
+      catch (e) { api.ui.toast("artist refused: " + e.message); }
+      return { id, name: "Artist" };
+    },
+    async playlist(id) {
+      await null;
+      try { await api.catalog.playlist("pl:reenter/loop:" + id); api.ui.toast("playlist allowed"); }
+      catch (e) { api.ui.toast("playlist refused: " + e.message); }
+      return { id, title: "Playlist" };
+    },
+    async radio(track) {
+      await null;
+      try { await api.catalog.radio(track); api.ui.toast("radio allowed"); }
+      catch (e) { api.ui.toast("radio refused: " + e.message); }
+      return [];
+    },
+  });
+}`})
+	h.enable("reenter")
+	source := media.PluginSource("reenter", "loop")
+	h.wait("the source", func() bool { return h.a.PluginSources().Has(source) })
+	ctx := t.Context()
+	if album, err := h.a.PluginSources().Album(ctx, source, "ABC"); err != nil || album.Title != "Album" {
+		t.Fatalf("album = %+v, %v", album, err)
+	}
+	h.wait("album refusal", func() bool { return h.ui.said("album refused") && h.ui.said("cannot re-enter") })
+	if artist, err := h.a.PluginSources().Artist(ctx, source, "ABC"); err != nil || artist.Name != "Artist" {
+		t.Fatalf("artist = %+v, %v", artist, err)
+	}
+	h.wait("artist refusal", func() bool { return h.ui.said("artist refused") })
+	if playlist, err := h.a.PluginSources().Playlist(ctx, source, "ABC"); err != nil || playlist.Title != "Playlist" {
+		t.Fatalf("playlist = %+v, %v", playlist, err)
+	}
+	h.wait("playlist refusal", func() bool { return h.ui.said("playlist refused") })
+	track := media.Track{ID: "pl:reenter/loop:ABC", Source: source, Title: "Song"}
+	if tracks, err := h.a.PluginSources().Radio(ctx, source, track); err != nil || len(tracks) != 0 {
+		t.Fatalf("radio = %+v, %v", tracks, err)
+	}
+	h.wait("radio refusal", func() bool { return h.ui.said("radio refused") })
+	for _, allowed := range []string{"album allowed", "artist allowed", "playlist allowed", "radio allowed"} {
+		if h.ui.said(allowed) {
+			t.Fatalf("%s", allowed)
+		}
+	}
+}
+
+func TestPluginSourceCatalogCrossPluginReentryRefused(t *testing.T) {
+	h := newTestHost(t)
+	h.install("a", sourceManifest("a", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "a",
+    name: "A",
+    hosts: ["*.kugou.com"],
+    search: () => [{ id: "ABC", title: "Song", artists: [], durationMs: 1000, artwork: [] }],
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+    async album(id) {
+      try { await api.catalog.album("pl:b/b:XYZ"); api.ui.toast("a allowed"); }
+      catch (e) { api.ui.toast("a refused: " + e.message); }
+      try { await api.sources.search("a", "q"); api.ui.toast("search allowed"); }
+      catch (e) { api.ui.toast("search refused"); }
+      return { id, title: "A album" };
+    },
+  });
+}`})
+	h.install("b", sourceManifest("b", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({
+    id: "b",
+    name: "B",
+    hosts: ["*.kugou.com"],
+    search: () => [{ id: "XYZ", title: "Song", artists: [], durationMs: 1000, artwork: [] }],
+    resolve: () => ({ url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }),
+    async album(id) {
+      api.ui.toast("b album ran");
+      return { id, title: "B album" };
+    },
+  });
+}`})
+	h.enable("a", "b")
+	source := media.PluginSource("a", "a")
+	h.wait("both sources", func() bool {
+		return h.a.PluginSources().Has(source) && h.a.PluginSources().Has(media.PluginSource("b", "b"))
+	})
+	if album, err := h.a.PluginSources().Album(t.Context(), source, "ABC"); err != nil || album.Title != "A album" {
+		t.Fatalf("album = %+v, %v", album, err)
+	}
+	h.wait("the refusals", func() bool { return h.ui.said("a refused") && h.ui.said("search refused") })
+	if h.ui.said("a allowed") || h.ui.said("search allowed") || h.ui.said("b album ran") {
+		t.Fatalf("a re-entered another plugin source: %+v", h.ui.toasts)
+	}
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"math"
 	"slices"
 	"strconv"
@@ -123,10 +124,144 @@ func representativePlatformTrack(g match.AggregatedTrack, platforms []match.Plat
 	return platforms[0].Track
 }
 
+// searchGroupsCache keeps the groups searchSongGroups built for the last
+// search results and settings, so redraws reuse them until the results
+// change.
+type searchGroupsCache struct {
+	valid     bool
+	signature uint64
+	groups    []searchSongGroup
+	builds    int
+	reuses    int
+}
+
+type searchGroupHash uint64
+
+const (
+	fnvOffset64 = uint64(14695981039346656037)
+	fnvPrime64  = uint64(1099511628211)
+)
+
+func (h *searchGroupHash) byteValue(b byte) {
+	*h = searchGroupHash((uint64(*h) ^ uint64(b)) * fnvPrime64)
+}
+
+func (h *searchGroupHash) boolValue(b bool) {
+	if b {
+		h.byteValue(1)
+	} else {
+		h.byteValue(0)
+	}
+}
+
+func (h *searchGroupHash) intValue(n int) {
+	h.uintValue(uint64(n))
+}
+
+func (h *searchGroupHash) uintValue(n uint64) {
+	var b [8]byte
+	binary.LittleEndian.PutUint64(b[:], n)
+	for _, x := range b {
+		h.byteValue(x)
+	}
+}
+
+func (h *searchGroupHash) stringValue(s string) {
+	h.intValue(len(s))
+	for i := 0; i < len(s); i++ {
+		h.byteValue(s[i])
+	}
+}
+
+func (h *searchGroupHash) refValue(r *media.Ref) {
+	if r == nil {
+		h.boolValue(false)
+		return
+	}
+	h.boolValue(true)
+	h.stringValue(r.ID)
+	h.stringValue(r.Name)
+}
+
+func (h *searchGroupHash) trackValue(t media.Track) {
+	h.stringValue(string(t.Source))
+	h.stringValue(t.ID)
+	h.stringValue(t.Title)
+	h.intValue(len(t.Artists))
+	for _, a := range t.Artists {
+		h.stringValue(a.ID)
+		h.stringValue(a.Name)
+	}
+	h.refValue(t.Album)
+	h.intValue(t.DurationMs)
+	h.intValue(len(t.Artwork))
+	for _, img := range t.Artwork {
+		h.stringValue(img.URL)
+		h.intValue(img.Width)
+		h.intValue(img.Height)
+	}
+	h.boolValue(t.Explicit)
+	h.boolValue(t.Video)
+	h.stringValue(t.VideoType)
+	h.intValue(int(t.Plays))
+	h.stringValue(t.URL)
+	h.stringValue(t.ISRC)
+	h.stringValue(t.EntryID)
+	h.boolValue(t.Removable)
+	h.stringValue(t.Genre)
+	h.stringValue(t.Language)
+}
+
+func (s *shell) searchGroupsSignature(found app.SearchResponse, r media.SearchResults) uint64 {
+	h := searchGroupHash(fnvOffset64)
+	h.boolValue(s.set.HideExplicit)
+	h.intValue(len(found.Aggregated))
+	for _, agg := range found.Aggregated {
+		h.stringValue(agg.Key)
+		h.stringValue(agg.Title)
+		h.intValue(len(agg.Artists))
+		for _, a := range agg.Artists {
+			h.stringValue(a.ID)
+			h.stringValue(a.Name)
+		}
+		h.refValue(agg.Album)
+		h.intValue(agg.DurationMs)
+		h.stringValue(agg.ISRC)
+		h.stringValue(string(agg.Version))
+		h.intValue(len(agg.Platforms))
+		for _, p := range agg.Platforms {
+			h.stringValue(string(p.Source))
+			h.boolValue(s.searchSourceEnabled(p.Source))
+			h.uintValue(math.Float64bits(p.Score))
+			h.trackValue(p.Track)
+		}
+	}
+	h.intValue(len(r.Tracks))
+	for _, t := range r.Tracks {
+		h.trackValue(t)
+	}
+	return uint64(h)
+}
+
 // searchSongGroups builds the ordered song rows/groups from Aggregated while
 // preserving r.Tracks's relevance/progressive/sort order and keeping
-// low-confidence matches or distinct recordings separate.
+// low-confidence matches or distinct recordings separate. The built groups
+// are cached until the results or source settings change.
 func (s *shell) searchSongGroups(found app.SearchResponse, r media.SearchResults) []searchSongGroup {
+	sig := s.searchGroupsSignature(found, r)
+	cache := &s.searchGroupsCache
+	if !cache.valid || cache.signature != sig {
+		cache.groups = s.buildSearchSongGroups(found, r)
+		cache.signature = sig
+		cache.valid = true
+		cache.builds++
+	} else {
+		cache.reuses++
+	}
+	return slices.Clone(cache.groups)
+}
+
+func (s *shell) buildSearchSongGroups(found app.SearchResponse, r media.SearchResults) []searchSongGroup {
 	rankByKey := make(map[string]int, len(r.Tracks))
 	for i, t := range r.Tracks {
 		k := trackIdentityKey(t.RecordingSource(), t)
@@ -174,25 +309,31 @@ func (s *shell) searchSongGroups(found app.SearchResponse, r media.SearchResults
 			}
 		}
 
+		grouped := false
 		if len(high) >= 2 {
 			minRank := len(r.Tracks)
 			for _, p := range high {
-				k := trackIdentityKey(p.Source, p.Track)
-				used[k] = true
-				if rank, ok := rankByKey[k]; ok && rank < minRank {
+				if rank, ok := rankByKey[trackIdentityKey(p.Source, p.Track)]; ok && rank < minRank {
 					minRank = rank
 				}
 			}
-			out = append(out, rankedGroup{
-				rank: minRank,
-				group: searchSongGroup{
-					key:       agg.Key,
-					rep:       repTrack,
-					version:   agg.Version,
-					platforms: high,
-				},
-			})
-		} else {
+			if minRank < len(r.Tracks) {
+				for _, p := range high {
+					used[trackIdentityKey(p.Source, p.Track)] = true
+				}
+				out = append(out, rankedGroup{
+					rank: minRank,
+					group: searchSongGroup{
+						key:       agg.Key,
+						rep:       repTrack,
+						version:   agg.Version,
+						platforms: high,
+					},
+				})
+				grouped = true
+			}
+		}
+		if !grouped {
 			low = append(high, low...)
 		}
 
@@ -648,6 +789,16 @@ func (s *shell) groupSourcesButton(c *ui.Context, key string, i int, uiKey strin
 	})
 }
 
+// searchVariantKey names a variant row and its controls: a track with an ID
+// keeps using it, while an empty ID uses its variant index so two variants
+// never share a control key.
+func searchVariantKey(index int, source media.Source, t media.Track) string {
+	if t.ID != "" {
+		return t.ID
+	}
+	return "v" + count(index)
+}
+
 func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey string, g searchSongGroup, active media.Track, tracks []media.Track, o trackListOptions) {
 	k := &s.lk
 	cur, hasCur := s.st.Current()
@@ -660,8 +811,9 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 		Margin(2, 8, 8, leftPad).Padding(6, 6).Gap(4).
 		Background(k.surface).Border(1, k.border).Radius(k.radiusSm).
 		Children(func() {
-			for _, p := range g.platforms {
+			for vi, p := range g.platforms {
 				t := p.Track
+				variantKey := searchVariantKey(vi, p.Source, t)
 				srcLabel := s.searchScopeSourceLabel(p.Source)
 				isPlaying := hasCur && cur.Track.ID == t.ID
 				isSelected := t.ID == active.ID
@@ -669,7 +821,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 				if s.a.IsDisliked(t.ID) || s.missingFile(t) || s.hides(t) {
 					ink = k.muted
 				}
-				row := ui.Row(c.Key(key+"-variant-"+t.ID)).Padding(2, 4).Gap(6).Radius(k.radiusSm).AlignItems(ui.Center)
+				row := ui.Row(c.Key(key+"-variant-"+variantKey)).Padding(2, 4).Gap(6).Radius(k.radiusSm).AlignItems(ui.Center)
 				switch {
 				case isPlaying:
 					row.Background(k.selected)
@@ -686,7 +838,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 				row.ContextMenu(menu)
 				hovered := hovers(c, row)
 				row.Children(func() {
-					pickBtn := s.buttonBase(c.Key(key+"-variant-pick-"+t.ID)).
+					pickBtn := s.buttonBase(c.Key(key+"-variant-pick-"+variantKey)).
 						Grow(1).MinWidth(0).Padding(6, 8).Gap(10).Radius(k.radiusSm).
 						Justify(ui.Start).AlignItems(ui.Center).
 						Label(locales.SearchGroupPickLabel(srcLabel, t.Title)).Cursor(ui.CursorPointer)
@@ -759,14 +911,14 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum").Shrink(0)
 						}
 					})
-					s.downloadMark(c, key+"-variant-dl-"+t.ID, t, isPlaying)
+					s.downloadMark(c, key+"-variant-dl-"+variantKey, t, isPlaying)
 					switch {
 					case s.a.IsDisliked(t.ID):
-						s.dislikeButton(c, key+"-variant-dislike-"+t.ID, t, 14)
+						s.dislikeButton(c, key+"-variant-dislike-"+variantKey, t, 14)
 					case hovered || s.a.IsLiked(t.ID):
-						s.likeButton(c, key+"-variant-like-"+t.ID, t, 14)
+						s.likeButton(c, key+"-variant-like-"+variantKey, t, 14)
 					}
-					more := s.iconButton(c, key+"-variant-more-"+t.ID, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
+					more := s.iconButton(c, key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
 					if !hovered && !more.FocusVisible() && !onPhone {
 						more.Opacity(0)
 					}

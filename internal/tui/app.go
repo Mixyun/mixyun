@@ -130,6 +130,8 @@ type App struct {
 	searchQuery         string
 	searchRes           media.SearchResults
 	searchSources       []sourceStatus
+	searchError         error
+	pendingSourceCycle  int
 	searchTop           int
 	searchRecorded      bool
 	searchDrill         *drillLevel
@@ -208,8 +210,8 @@ func (a *App) Run(ctx context.Context) error {
 	})
 	defer unsub()
 
-	// A backend that can show the player's notices, as a refused QQ Music
-	// play, tells them as toasts.
+	// A backend that can show the player's notices, as a refused play,
+	// tells them as toasts.
 	if nb, ok := a.backend.(interface {
 		Notices(func(player.Notice)) (cancel func())
 	}); ok {
@@ -453,7 +455,7 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		if a.canSearch() {
 			a.searchTyping = true
 			a.searchCaret = len(a.searchInput)
-			a.ensureAvailSources()
+			a.ensureAvailSources(ctx)
 		}
 	case ActionFilterSource:
 		if a.view == ViewSearch && a.canSearch() {
@@ -474,7 +476,7 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 	case ActionViewSearch:
 		a.view = ViewSearch
 		if a.canSearch() {
-			a.ensureAvailSources()
+			a.ensureAvailSources(ctx)
 		}
 	case ActionViewAccounts:
 		a.view = ViewAccounts

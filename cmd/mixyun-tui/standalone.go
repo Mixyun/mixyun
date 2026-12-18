@@ -112,6 +112,9 @@ type StandaloneBackend struct {
 	addonStorage      *addons.Storage
 	pluginHost        *plugins.Host
 	pluginSyncMu      sync.Mutex
+	pluginSyncRunMu   sync.Mutex
+	pluginCtx         context.Context
+	pluginCancel      context.CancelFunc
 	pluginInitialized bool
 	pluginClosed      bool
 
@@ -149,6 +152,7 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 		return nil, fmt.Errorf("opening queue.json: %w", err)
 	}
 
+	pluginCtx, pluginCancel := context.WithCancel(context.Background())
 	b := &StandaloneBackend{
 		dirs:         dirs,
 		keeper:       secrets.SystemKeeper(secrets.DefaultService),
@@ -156,6 +160,8 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 		library:      lib,
 		positions:    pos,
 		queueFile:    qf,
+		pluginCtx:    pluginCtx,
+		pluginCancel: pluginCancel,
 	}
 	b.player = player.New(tuiPlayerServices{b}, lazyAudioStream{b}, tuiConnectDevice{b}, qf.Get())
 	return b, nil
@@ -230,14 +236,18 @@ func (b *StandaloneBackend) Play() {
 }
 func (b *StandaloneBackend) Pause() { b.player.Pause() }
 func (b *StandaloneBackend) Next() {
-	if !b.player.NextWhen(func(it player.Item) bool { return !b.pluginSourceOff(it.Track) }) {
+	// Sync before entering the player's actor: the allow callback runs on
+	// its single goroutine and must only read the registry.
+	b.syncPlugins()
+	if !b.player.NextWhen(func(it player.Item) bool { return !b.pluginSourceDisabled(it.Track) }) {
 		b.refuse(errPluginSourceOff)
 		return
 	}
 	b.chosen()
 }
 func (b *StandaloneBackend) Previous() {
-	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.pluginSourceOff(it.Track) }) {
+	b.syncPlugins()
+	if !b.player.PreviousWhen(func(it player.Item) bool { return !b.pluginSourceDisabled(it.Track) }) {
 		b.refuse(errPluginSourceOff)
 		return
 	}
@@ -265,7 +275,7 @@ func (b *StandaloneBackend) ClearUpcoming()                     { b.player.Clear
 func (b *StandaloneBackend) PlayTracks(ts []media.Track, i int) { b.playTracks(ts, i) }
 func (b *StandaloneBackend) Enqueue(t media.Track)              { b.player.Enqueue([]media.Track{t}) }
 
-// Notices has fn told of the player's notices, as a refused QQ Music play.
+// Notices has fn told of the player's notices.
 func (b *StandaloneBackend) Notices(fn func(player.Notice)) (cancel func()) {
 	return b.player.Notices(fn)
 }

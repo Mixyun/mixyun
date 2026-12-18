@@ -131,9 +131,9 @@ type Candidate struct {
 	Quality         float64      `json:"quality"`
 	Match           MatchVerdict `json:"match"`
 	Version         string       `json:"version,omitempty"`
-	// RecordingID names the recording on the source (as "ne:123" or
-	// "qq:MID"), when the source or a match named one; "" for sources that
-	// don't. A saved preference uses it to fetch the same recording again.
+	// RecordingID names the recording on the source, when the source or a
+	// match named one; "" for sources that don't. A saved preference uses
+	// it to fetch the same recording again.
 	RecordingID string        `json:"recordingId,omitempty"`
 	Lyrics      lyrics.Lyrics `json:"-"`
 }
