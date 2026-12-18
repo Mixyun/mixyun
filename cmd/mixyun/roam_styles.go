@@ -51,13 +51,14 @@ func (s *shell) roamStylesPage(c *ui.Context, native string) {
 		if found && s.button(c, "play-style", locales.TilesPlay(title), true).Margin(0, 0, 16).Clicked() {
 			s.roam(selected.Tag(), title)
 		}
-		ui.Grid(c.Key(key)).Columns(s.moodColumns(c)).GapX(10).GapY(10).Children(func() {
+		ui.Grid(c.Key(key + ":" + native)).Columns(s.moodColumns(c)).GapX(10).GapY(10).Children(func() {
 			for i, style := range styles {
+				tileKey := "roam-style-" + strconv.FormatInt(style.ID, 10)
 				if len(style.Children) > 0 {
-					if s.moodTile(c, style.Tag(), i%4, style.Name+" ›", style.Name) {
+					if s.moodTile(c, tileKey, i%4, style.Name+" ›", style.Name) {
 						s.navigate("/roam/styles/" + strconv.FormatInt(style.ID, 10))
 					}
-				} else if s.moodTile(c, style.Tag(), i%4, style.Name, locales.TilesPlay(style.Name)) {
+				} else if s.moodTile(c, tileKey, i%4, style.Name, locales.TilesPlay(style.Name)) {
 					s.roam(style.Tag(), style.Name)
 				}
 			}

@@ -25,9 +25,14 @@ import (
 func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	dir := t.TempDir()
 	a := openTestRoamApp(t, dir)
-	// Turn every network source off: only the local library remains.
+	// Turn every network source off: only local files remain.
 	if err := a.settings.Update(func(st *settings.Settings) error {
-		st.SourcesOff = append([]string(nil), settings.MusicSources...)
+		st.SourcesOff = nil
+		for _, src := range settings.MusicSources {
+			if src != settings.SourceFiles {
+				st.SourcesOff = append(st.SourcesOff, src)
+			}
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -612,7 +617,12 @@ func TestRoamCatalogLocalEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	a := openTestRoamApp(t, dir)
 	if err := a.settings.Update(func(st *settings.Settings) error {
-		st.SourcesOff = append([]string(nil), settings.MusicSources...)
+		st.SourcesOff = nil
+		for _, src := range settings.MusicSources {
+			if src != settings.SourceFiles {
+				st.SourcesOff = append(st.SourcesOff, src)
+			}
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)

@@ -251,12 +251,13 @@ type App struct {
 	// roamPushed keeps what each roam tag pushed last, so that its next
 	// roam leads with other songs. roamChoices caches each recommendation's
 	// reason for display, capped so it cannot grow without bound.
-	roamMu      sync.Mutex
-	roamPushed  map[string][]string
-	roamChoices map[string]recommend.Choice
-	roamPrefs   *store.File[roamPrefs]
-	taste       *recommend.Profile
-	clock       func() time.Time
+	roamMu          sync.Mutex
+	roamPushed      map[string][]string
+	roamChoices     map[string]recommend.Choice
+	roamChoiceOrder []string
+	roamPrefs       *store.File[roamPrefs]
+	taste           *recommend.Profile
+	clock           func() time.Time
 	// roamVersion counts changes to the local taste profile and its labels,
 	// so the windows can cache what they show until it changes.
 	roamVersion atomic.Uint64

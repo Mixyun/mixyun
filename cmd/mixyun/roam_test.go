@@ -385,9 +385,9 @@ func TestRoamPreferencesDialogSummaryExportAndClear(t *testing.T) {
 	}
 }
 
-type failingNePlayer struct{ testPlayer }
+type failingRoamPlayer struct{ testPlayer }
 
-func (p failingNePlayer) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
+func (p failingRoamPlayer) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
 	if t.ID == "file:301" {
 		return player.Source{}, errors.New("network timeout")
 	}
@@ -395,7 +395,7 @@ func (p failingNePlayer) Prepare(ctx context.Context, t media.Track) (player.Sou
 }
 
 func TestRoamUIPlaybackFailureDoesNotRecordSkip(t *testing.T) {
-	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return failingNePlayer{testPlayer{a: a}} }, player.Saved{})
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return failingRoamPlayer{testPlayer{a: a}} }, player.Saved{})
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/roam")
 
@@ -407,7 +407,7 @@ func TestRoamUIPlaybackFailureDoesNotRecordSkip(t *testing.T) {
 	third := media.Track{ID: "file:303", Source: media.SourceFile, Title: "Third Stream", Artists: []media.Ref{{Name: "ThirdNet"}}, Genre: "pop", DurationMs: 200000}
 	s.p.PlayTracks([]media.Track{bad, good, third}, 0)
 
-	// Wait for network timeout failure on ne:301 to advance to ne:302.
+	// Wait for network timeout failure on file:301 to advance to file:302.
 	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing && !st.Loading })
 
 	// Also ensure advancing while stalled/buffering does NOT record a user skip.
@@ -433,6 +433,7 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 	show(s, tt, "/roam")
 	click(t, s, tt, locales.RoamLearn())
 	s.settle(t, func(st player.State) bool { return st.Learning })
+	tt.Frame()
 
 	tracks := []media.Track{
 		{ID: "file:roam-ui-1", Source: media.SourceFile, Title: "Local Night", Artists: []media.Ref{{Name: "Local Artist"}}, Genre: "pop", DurationMs: 200000},
@@ -446,6 +447,8 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 	if got := len(s.a.PluginSources().List()); got != 0 {
 		t.Fatalf("plugin sources = %d, want none", got)
 	}
+	s.drain()
+	tt.Frame()
 	click(t, s, tt, locales.RoamStarting(locales.RoamLiked()))
 	s.settle(t, func(st player.State) bool { return st.Roaming && st.Playing && len(st.Queue) == len(tracks) })
 	tt.Frame()

@@ -8,7 +8,6 @@ package app
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -97,6 +96,7 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 // RoamChoices collects candidates from every enabled playable source and
 // returns them ranked with their mode score, tier, and readable reason.
 func (c *Catalog) RoamChoices(ctx context.Context, tag string) ([]recommend.Choice, error) {
+	tag = strings.TrimSpace(tag)
 	tracks, err := c.roamCandidates(ctx, tag)
 	if err != nil {
 		return nil, err
@@ -114,10 +114,13 @@ func (c *Catalog) RoamChoices(ctx context.Context, tag string) ([]recommend.Choi
 
 const roamSourceTimeout = 8 * time.Second
 
-// roamCandidateFetcher is one source of roam candidates.
+// roamCandidateFetcher is one source of roam candidates. A fallback fetcher is
+// only merged when no primary fetcher produced matching tracks, so unmatched
+// local or NAS libraries do not flood an online genre roam.
 type roamCandidateFetcher struct {
-	name  string
-	fetch func(ctx context.Context, tag string) ([]media.Track, error)
+	name     string
+	fallback bool
+	fetch    func(ctx context.Context, tag string) ([]media.Track, error)
 }
 
 // roamCandidates asks every enabled source at once and merges what they
@@ -146,22 +149,31 @@ func collectRoamCandidates(ctx context.Context, tag string, fetchers ...roamCand
 	}
 	wg.Wait()
 	var tracks []media.Track
-	answered := 0
+	var fallbackTracks []media.Track
 	var firstErr error
-	for i := range fetchers {
+	for i, source := range fetchers {
 		if errs[i] != nil {
 			if firstErr == nil {
 				firstErr = errs[i]
 			}
 			continue
 		}
-		answered++
-		tracks = append(tracks, results[i]...)
+		if source.fallback {
+			fallbackTracks = append(fallbackTracks, results[i]...)
+		} else {
+			tracks = append(tracks, results[i]...)
+		}
 	}
-	if answered == 0 {
+	if len(tracks) > 0 {
+		return tracks, nil
+	}
+	if len(fallbackTracks) > 0 {
+		return fallbackTracks, nil
+	}
+	if firstErr != nil {
 		return nil, firstErr
 	}
-	return tracks, nil
+	return nil, nil
 }
 
 func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
@@ -173,12 +185,24 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	add := func(name string, fetch func(context.Context, string) ([]media.Track, error)) {
 		out = append(out, roamCandidateFetcher{name: name, fetch: fetch})
 	}
+	addFallback := func(name string, fetch func(context.Context, string) ([]media.Track, error)) {
+		out = append(out, roamCandidateFetcher{name: name, fallback: true, fetch: fetch})
+	}
 
-	// Local library and files are always available, even with no network
-	// or plugin installed.
+	// Local library and files: tag-matched tracks always join primary results,
+	// while unmatched local tracks serve only as a fallback when no source
+	// matched tag (so offline/local-only libraries stay roamable without
+	// flooding online genre roams).
 	add("local", func(context.Context, string) ([]media.Track, error) {
-		return a.localRoamCandidates(tag), nil
+		matched, _ := a.localRoamCandidates(tag)
+		return matched, nil
 	})
+	if tag != RoamLiked {
+		addFallback("local-fallback", func(context.Context, string) ([]media.Track, error) {
+			_, fallback := a.localRoamCandidates(tag)
+			return fallback, nil
+		})
+	}
 
 	// WebDAV / NAS, from the cached index, when connected and enabled.
 	if tag != RoamLiked && a.roamSourceOn(settings.SourceNAS) && a.nasStore.secret != nil {
@@ -187,7 +211,16 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 			if err != nil || lib == nil {
 				return nil, err
 			}
-			return selectRoamTagCandidates(lib.Tracks, tag, 200), nil
+			matched, _ := selectRoamTagCandidates(lib.Tracks, tag, 200)
+			return matched, nil
+		})
+		addFallback("nas-fallback", func(ctx context.Context, _ string) ([]media.Track, error) {
+			lib, err := (&Accounts{a}).NASLibrary(ctx)
+			if err != nil || lib == nil {
+				return nil, err
+			}
+			_, fallback := selectRoamTagCandidates(lib.Tracks, tag, 200)
+			return fallback, nil
 		})
 	}
 
@@ -265,19 +298,48 @@ func (a *App) roamMediaOn(source media.Source) bool {
 	return a.settings == nil || a.settings.Get().MediaOn(source)
 }
 
+func (a *App) roamTrackAllowed(track media.Track) bool {
+	src := track.RecordingSource()
+	if src == "" {
+		return false
+	}
+	if !a.roamMediaOn(src) {
+		return false
+	}
+	if _, _, isPlugin := media.ParsePluginSource(src); isPlugin {
+		return a.PluginSources().Has(src)
+	}
+	return true
+}
+
 // localRoamCandidates offers the local library, its liked and played
-// tracks, playlists, and the indexed files on this computer.
-func (a *App) localRoamCandidates(tag string) []media.Track {
+// tracks, playlists, and the indexed files on this computer. It returns the
+// tag-matched tracks first, and an unmatched fallback slice when none matched.
+func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) {
 	if tag == RoamLiked {
 		if a.library == nil {
-			return nil
+			return nil, nil
 		}
-		return slices.Clone(a.library.Liked())
+		liked := a.library.Liked()
+		out := make([]media.Track, 0, len(liked))
+		for _, track := range liked {
+			if a.roamTrackAllowed(track) {
+				out = append(out, track)
+			}
+		}
+		return out, nil
 	}
 	var pool []media.Track
+	appendAllowed := func(tracks []media.Track) {
+		for _, track := range tracks {
+			if a.roamTrackAllowed(track) {
+				pool = append(pool, track)
+			}
+		}
+	}
 	if a.library != nil {
-		pool = append(pool, a.library.Liked()...)
-		pool = append(pool, a.library.RecentTracks(200)...)
+		appendAllowed(a.library.Liked())
+		appendAllowed(a.library.RecentTracks(200))
 		for _, playlist := range a.library.Playlists() {
 			source, native, err := media.ParseID(playlist.ID)
 			if err != nil || source != media.SourceLocal {
@@ -285,20 +347,19 @@ func (a *App) localRoamCandidates(tag string) []media.Track {
 			}
 			full, err := a.library.Playlist(native)
 			if err == nil {
-				pool = append(pool, full.Tracks...)
+				appendAllowed(full.Tracks)
 			}
 		}
 	}
-	if a.localFiles != nil {
-		pool = append(pool, a.localFiles.Tracks()...)
+	if a.localFiles != nil && a.roamSourceOn(settings.SourceFiles) {
+		appendAllowed(a.localFiles.Tracks())
 	}
 	return selectRoamTagCandidates(pool, tag, 200)
 }
 
-// selectRoamTagCandidates keeps the tracks matching tag, falling back to
-// the whole pool when no tag metadata matches so a local library stays
-// roamable.
-func selectRoamTagCandidates(pool []media.Track, tag string, limit int) []media.Track {
+// selectRoamTagCandidates splits pool into tracks matching tag and (when none
+// matched) an unmatched fallback pool capped to limit.
+func selectRoamTagCandidates(pool []media.Track, tag string, limit int) (matched, fallback []media.Track) {
 	seen := make(map[string]bool, len(pool))
 	unique := make([]media.Track, 0, len(pool))
 	for _, track := range pool {
@@ -308,20 +369,22 @@ func selectRoamTagCandidates(pool []media.Track, tag string, limit int) []media.
 		seen[track.ID] = true
 		unique = append(unique, track)
 	}
-	matched := make([]media.Track, 0, len(unique))
+	matched = make([]media.Track, 0, len(unique))
 	for _, track := range unique {
 		if roamTrackMatchesTag(track, tag) {
 			matched = append(matched, track)
 		}
 	}
-	chosen := matched
-	if len(chosen) == 0 {
-		chosen = unique
+	if len(matched) > 0 {
+		if limit > 0 && len(matched) > limit {
+			matched = matched[:limit]
+		}
+		return matched, nil
 	}
-	if limit > 0 && len(chosen) > limit {
-		chosen = chosen[:limit]
+	if limit > 0 && len(unique) > limit {
+		unique = unique[:limit]
 	}
-	return chosen
+	return nil, unique
 }
 
 func roamTrackMatchesTag(track media.Track, tag string) bool {
@@ -343,6 +406,10 @@ func roamTrackMatchesTag(track media.Track, tag string) bool {
 }
 
 var roamTagSynonyms = map[string][]string{
+	"70后":      {"70后", "70s", "1970", "怀旧", "老歌"},
+	"80后":      {"80后", "80s", "1980", "怀旧", "经典"},
+	"90后":      {"90后", "90s", "1990"},
+	"00后":      {"00后", "00s", "2000"},
 	"华语":       {"华语", "国语", "中文", "mandarin", "chinese"},
 	"欧美":       {"欧美", "western", "english", "英语"},
 	"日语":       {"日语", "japanese", "jpop", "j-pop"},

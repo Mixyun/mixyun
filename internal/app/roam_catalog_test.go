@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -196,5 +197,155 @@ func TestRoamForgetTrackSnapshotKeepsSharedMapIntact(t *testing.T) {
 	after := prefs.Get().Labels
 	if after["file:a"] != "" || after["file:b"] != "B" {
 		t.Fatalf("labels after ForgetTrack = %v", after)
+	}
+}
+
+func TestRoamUnmatchedLocalFallbackDoesNotFloodOnlineGenre(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	a.youtube = nil
+	rock := media.Track{
+		ID: "file:rock-1", Source: media.SourceFile, Title: "Loud Guitars",
+		Artists: []media.Ref{{Name: "Rock Band"}}, Genre: "rock", DurationMs: 200000,
+	}
+	if err := a.Services().Collection.SetLiked(t.Context(), rock, true); err != nil {
+		t.Fatal(err)
+	}
+
+	classicalSource := media.PluginSource("demo", "classical")
+	remove, err := a.PluginSources().Register("demo", "Demo", "classical", "Classical", []string{"audio.example.com"},
+		func(_ context.Context, tag string) ([]media.Track, error) {
+			if tag == "古典" {
+				return []media.Track{{ID: "C1", Title: "Nocturne", Artists: []media.Ref{{Name: "Chopin"}}}}, nil
+			}
+			return nil, nil
+		},
+		func(context.Context, media.Track) (pluginsources.Audio, error) {
+			return pluginsources.Audio{URL: "https://audio.example.com/c.mp3", MimeType: "audio/mpeg"}, nil
+		},
+		pluginsources.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+
+	choices, err := (&Catalog{a: a}).RoamChoices(t.Context(), "古典")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(choices) != 1 || choices[0].Track.Source != classicalSource {
+		t.Fatalf("classical roam leaked unrelated local tracks: %+v", choices)
+	}
+
+	// When no source matches a tag, local fallback still keeps roaming working.
+	fallbackChoices, err := (&Catalog{a: a}).RoamChoices(t.Context(), "金属")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fallbackChoices) != 1 || fallbackChoices[0].Track.ID != rock.ID {
+		t.Fatalf("fallback roam = %+v, want local fallback track %s", fallbackChoices, rock.ID)
+	}
+}
+
+func TestRoamRemoteErrorsNotSwallowedWhenLocalEmpty(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	a.youtube = nil
+	wantErr := errors.New("upstream offline")
+	remove, err := a.PluginSources().Register("demo", "Demo", "broken", "Broken", []string{"audio.example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, wantErr },
+		func(context.Context, media.Track) (pluginsources.Audio, error) {
+			return pluginsources.Audio{URL: "https://audio.example.com/a.mp3", MimeType: "audio/mpeg"}, nil
+		},
+		pluginsources.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+
+	tracks, err := (&Catalog{a: a}).RoamChoices(t.Context(), "流行")
+	if !errors.Is(err, wantErr) || len(tracks) != 0 {
+		t.Fatalf("RoamChoices() = (%v, %v), want error %v", tracks, err, wantErr)
+	}
+}
+
+func TestRoamLocalCandidatesRespectSourceToggles(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	localTrack := media.Track{
+		ID: "file:local-1", Source: media.SourceFile, Title: "Local Song",
+		Artists: []media.Ref{{Name: "Local"}}, Genre: "pop", DurationMs: 200000,
+	}
+	uninstalledPluginTrack := media.Track{
+		ID: "pl:gone/src:1", Source: media.PluginSource("gone", "src"), Title: "Gone Song",
+		Artists: []media.Ref{{Name: "Gone"}}, Genre: "pop", DurationMs: 200000,
+	}
+	if err := a.Services().Collection.SetLiked(t.Context(), localTrack, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Services().Collection.SetLiked(t.Context(), uninstalledPluginTrack, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Uninstalled plugin track is filtered out while local file track remains.
+	liked, err := (&Catalog{a: a}).RoamChoices(t.Context(), RoamLiked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(liked) != 1 || liked[0].Track.ID != localTrack.ID {
+		t.Fatalf("RoamLiked = %+v, want only %s", liked, localTrack.ID)
+	}
+
+	// Turning off Local Files excludes local file tracks from roam.
+	s := a.settings.Get()
+	s.Customize.SourcesOff = []string{settings.SourceFiles}
+	if _, err := a.Services().Preferences.Set(s); err != nil {
+		t.Fatal(err)
+	}
+	liked, err = (&Catalog{a: a}).RoamChoices(t.Context(), RoamLiked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(liked) != 0 {
+		t.Fatalf("RoamLiked with local files off = %+v, want empty", liked)
+	}
+}
+
+func TestRoamChoicesCacheStrictLimitAndFIFO(t *testing.T) {
+	a := &App{}
+	fill := make([]recommend.Choice, roamChoiceLimit)
+	for i := range fill {
+		fill[i] = recommend.Choice{
+			Track:  media.Track{ID: fmt.Sprintf("file:%d", i), Title: fmt.Sprintf("S%d", i)},
+			Reason: "old",
+		}
+	}
+	a.roamMu.Lock()
+	a.rememberRoamChoicesLocked(fill)
+	// Mix an existing ID (file:0) with 5 new IDs: map must stay at roamChoiceLimit,
+	// file:0 and the 5 new IDs must be kept, and the oldest untouched IDs (file:1..5) evicted.
+	mixed := []recommend.Choice{
+		{Track: media.Track{ID: "file:0", Title: "S0"}, Reason: "refreshed"},
+		{Track: media.Track{ID: "file:new-1", Title: "N1"}, Reason: "new"},
+		{Track: media.Track{ID: "file:new-2", Title: "N2"}, Reason: "new"},
+		{Track: media.Track{ID: "file:new-3", Title: "N3"}, Reason: "new"},
+		{Track: media.Track{ID: "file:new-4", Title: "N4"}, Reason: "new"},
+		{Track: media.Track{ID: "file:new-5", Title: "N5"}, Reason: "new"},
+	}
+	a.rememberRoamChoicesLocked(mixed)
+	gotLen := len(a.roamChoices)
+	got0, has0 := a.roamChoices["file:0"]
+	_, has1 := a.roamChoices["file:1"]
+	_, hasNew5 := a.roamChoices["file:new-5"]
+	a.roamMu.Unlock()
+
+	if gotLen != roamChoiceLimit {
+		t.Fatalf("roamChoices len = %d, want %d", gotLen, roamChoiceLimit)
+	}
+	if !has0 || got0.Reason != "refreshed" {
+		t.Fatalf("refreshed entry file:0 = (%+v, %v), want refreshed", got0, has0)
+	}
+	if has1 {
+		t.Fatal("oldest untouched entry file:1 was not evicted")
+	}
+	if !hasNew5 {
+		t.Fatal("new entry file:new-5 missing from cache")
 	}
 }

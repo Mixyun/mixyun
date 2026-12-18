@@ -90,7 +90,7 @@ func (a *App) bumpRoamVersion() {
 
 // SetMode changes and persists the roam mode locally.
 func (r *Roam) SetMode(mode recommend.RoamMode) error {
-	if r.a.roamPrefs == nil {
+	if r.a == nil || r.a.roamPrefs == nil {
 		return nil
 	}
 	err := r.a.roamPrefs.Update(func(p *roamPrefs) error {
@@ -110,6 +110,9 @@ func (r *Roam) Learning() bool { return r.a.RoamLearning() }
 // the active player. Turning learning off stops recording new signals without
 // deleting the existing profile.
 func (r *Roam) SetLearning(enabled bool) error {
+	if r.a == nil {
+		return nil
+	}
 	if r.a.roamPrefs != nil {
 		if err := r.a.roamPrefs.Update(func(p *roamPrefs) error {
 			p.Learning = enabled
@@ -200,6 +203,9 @@ func (r *Roam) ForgetTrack(id string) error {
 			return nil
 		})
 	}
+	r.a.roamMu.Lock()
+	delete(r.a.roamChoices, id)
+	r.a.roamMu.Unlock()
 	r.a.bumpRoamVersion()
 	notify()
 	return nil
@@ -261,18 +267,20 @@ func (r *Roam) Export(path string) error {
 // Clear forgets every learned preference in the local taste profile and clears
 // session listening plays on the active player.
 func (r *Roam) Clear() error {
+	if r.a == nil {
+		return nil
+	}
 	if r.a.taste != nil {
 		if err := r.a.taste.Clear(); err != nil {
 			return err
 		}
 	}
+	var prefsErr error
 	if r.a.roamPrefs != nil {
-		if err := r.a.roamPrefs.Update(func(p *roamPrefs) error {
+		prefsErr = r.a.roamPrefs.Update(func(p *roamPrefs) error {
 			p.Labels = nil
 			return nil
-		}); err != nil {
-			return err
-		}
+		})
 	}
 	if p := r.a.goPlayer.Load(); p != nil {
 		p.ClearLearning()
@@ -280,7 +288,7 @@ func (r *Roam) Clear() error {
 	r.a.clearRoamMemory()
 	r.a.bumpRoamVersion()
 	notify()
-	return nil
+	return prefsErr
 }
 
 // clearRoamMemory forgets the session's pushed tracks and cached
@@ -289,6 +297,7 @@ func (a *App) clearRoamMemory() {
 	a.roamMu.Lock()
 	a.roamPushed = nil
 	a.roamChoices = nil
+	a.roamChoiceOrder = nil
 	a.roamMu.Unlock()
 }
 
@@ -491,8 +500,9 @@ func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []med
 	return choices, nil
 }
 
-// rememberRoamChoicesLocked caches the reasons of choices, evicting older
-// entries so the cache stays bounded.
+// rememberRoamChoicesLocked caches the reasons of choices, evicting the oldest
+// entries in FIFO order so the cache stays strictly within roamChoiceLimit and
+// never drops reasons from the current batch.
 func (a *App) rememberRoamChoicesLocked(choices []recommend.Choice) {
 	if len(choices) > roamChoiceLimit {
 		choices = choices[:roamChoiceLimit]
@@ -503,34 +513,36 @@ func (a *App) rememberRoamChoicesLocked(choices []recommend.Choice) {
 	if a.roamChoices == nil {
 		a.roamChoices = make(map[string]recommend.Choice)
 	}
-	fresh := make(map[string]bool, len(choices))
+	incoming := make(map[string]bool, len(choices))
+	orderedIncoming := make([]string, 0, len(choices))
 	for _, ch := range choices {
 		id := ch.Track.ID
-		if id == "" || fresh[id] {
+		if id == "" {
 			continue
 		}
-		if _, exists := a.roamChoices[id]; !exists {
-			fresh[id] = true
+		a.roamChoices[id] = ch
+		if !incoming[id] {
+			incoming[id] = true
+			orderedIncoming = append(orderedIncoming, id)
 		}
 	}
-	for len(a.roamChoices)+len(fresh) > roamChoiceLimit {
-		evicted := false
-		for id := range a.roamChoices {
-			if !fresh[id] {
-				delete(a.roamChoices, id)
-				evicted = true
-				break
-			}
+	kept := a.roamChoiceOrder[:0]
+	for _, id := range a.roamChoiceOrder {
+		if incoming[id] {
+			continue
 		}
-		if !evicted {
-			break
+		if _, ok := a.roamChoices[id]; ok {
+			kept = append(kept, id)
 		}
 	}
-	for _, ch := range choices {
-		if ch.Track.ID != "" {
-			a.roamChoices[ch.Track.ID] = ch
+	kept = append(kept, orderedIncoming...)
+	if excess := len(kept) - roamChoiceLimit; excess > 0 {
+		for _, id := range kept[:excess] {
+			delete(a.roamChoices, id)
 		}
+		kept = append(make([]string, 0, len(kept)-excess), kept[excess:]...)
 	}
+	a.roamChoiceOrder = kept
 }
 
 // roamRemembered is how many songs of a roam MixMusic keeps from pushing
