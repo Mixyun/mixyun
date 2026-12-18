@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -59,6 +60,14 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt := testerOf(t, s, 1280, 2000)
+	source := media.PluginSource("native-test", "src")
+	sourcePath := libraryPath(string(source))
+	show(s, tt, "/library/mixes")
+	click(t, s, tt, s.lk.words("Audio Test"))
+	if got := s.router.Location(); got != sourcePath {
+		t.Fatalf("source tab opened %q, want %q", got, sourcePath)
+	}
+	waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
 	show(s, tt, "/settings/accounts")
 	waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
 	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
@@ -75,7 +84,7 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 	waitText(t, s, tt, locales.HomeSourcePlaylists("Audio Test"))
 	waitText(t, s, tt, locales.TilesScrollOn("Daily recommendations"))
 	click(t, s, tt, s.lk.words("Audio Test"))
-	if s.set.HomePivot != string(media.PluginSource("native-test", "src")) || !tt.HasText(locales.TilesScrollOn("Daily recommendations")) {
+	if s.set.HomePivot != string(source) || !tt.HasText(locales.TilesScrollOn("Daily recommendations")) {
 		t.Fatal("plugin Home tab did not show its feed")
 	}
 	show(s, tt, "/library/liked")
@@ -88,6 +97,13 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 	if !tt.HasText(localList.Title) {
 		t.Fatal("local playlist missing beside the plugin playlist")
 	}
+	click(t, s, tt, s.lk.words("Audio Test"))
+	tt.Advance(time.Second)
+	waitText(t, s, tt, list.Title)
+	waitText(t, s, tt, track.Title)
+	if tt.HasText(localTrack.Title) || !tt.HasText(locales.TilesScrollOn(locales.LibraryPlaylists())) {
+		t.Fatalf("the plugin's own tab showed the wrong layout: %q", tt.Texts())
+	}
 	click(t, s, tt, list.Title)
 	want := playlistPath(media.PluginSourceID("native-test", "src", list.ID))
 	if got := s.router.Location(); got != want {
@@ -98,11 +114,26 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 	s.settle(t, func(st player.State) bool {
 		return len(st.Queue) == 1 && st.Queue[0].Track.ID == media.PluginSourceID("native-test", "src", track.ID)
 	})
-	if err := reg.SignOut(t.Context(), media.PluginSource("native-test", "src")); err != nil {
+	if err := reg.SignOut(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 	show(s, tt, "/library/mixes")
 	if tt.HasText(list.Title) {
 		t.Fatal("the signed-out account's playlist stayed in the library")
+	}
+	t.Run("phone", func(t *testing.T) {
+		asDevice(t, "android", 390, 844)
+		tt := testerOf(t, s, 390, 844)
+		show(s, tt, "/library")
+		tapOn(t, s, tt, s.lk.words("Audio Test"))
+		if got := s.router.Location(); got != sourcePath {
+			t.Fatalf("source tile opened %q, want %q", got, sourcePath)
+		}
+		waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
+	})
+	remove()
+	show(s, tt, sourcePath)
+	if tt.HasText(s.lk.words("Audio Test")) || tt.HasText(list.Title) {
+		t.Fatal("the removed source stayed in the library")
 	}
 }
