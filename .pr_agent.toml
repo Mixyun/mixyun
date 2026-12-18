@@ -6,6 +6,7 @@ require_score_review = false
 require_tests_review = true
 require_security_review = true
 require_estimate_effort_to_review = true
+require_ticket_analysis_review = false
 num_max_findings = 8
 extra_instructions = """
 你是混云（Mixyun，仓库 Shizuku11451/mixyun）的 PR 审查助手。请严格遵循以下项目规范与维护者偏好：

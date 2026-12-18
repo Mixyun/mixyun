@@ -59,7 +59,7 @@ while IFS= read -r f; do
 	changelog.d/*) changelog=true ;;
 	cmd/mixyun/*.go | cmd/mixyun-tui/*.go | internal/* | locales/*.json | locales/catalog_gen.go) app=true ;;
 	# Nothing builds, tests or publishes these.
-	CONTRIBUTORS.md | LICENSE* | AGENTS.md | CLAUDE.md | */AGENTS.md | .pr_agent.toml | community/README.md | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/workflows/pr-agent.yml) ;;
+	CONTRIBUTORS.md | LICENSE* | AGENTS.md | CLAUDE.md | */AGENTS.md | .pr_agent.toml | community/README.md | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
 	*) all "$f changed" ;;
 	esac
 done <<<"$files"
