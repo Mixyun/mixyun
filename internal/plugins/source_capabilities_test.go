@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
@@ -41,6 +42,20 @@ export default function activate(api) {
     },
     async radio(seed) { return { tracks: [mkTrack(two, "Like")] }; },
     async suggestions(query) { return { searches: ["a", "a", "b"], tracks: [mkTrack(one, "S")] }; },
+    auth: {
+      status() { return { signedIn: true, name: " User ", avatar: "http://localhost/" }; },
+      signOut() {},
+      qr: {
+        start() { return { url: "https://music.kugou.com/login?key=demo", key: "demo" }; },
+        poll(key) { return { status: key === "demo" ? "confirm" : "unexpected" }; },
+      },
+    },
+    library: {
+      playlists() { return [{ id: "list-1", title: "Personal" }, { id: "../bad" }, { id: "list-1" }]; },
+      liked() { return [mkTrack(two, "Liked")]; },
+    },
+    roamTags() { return [" Dream pop ", "dream pop", "liked"]; },
+    roam(tag) { return { tracks: [{ ...mkTrack(one, tag), genre: " Dream pop ", explicit: true }] }; },
   });
 }
 `
@@ -54,6 +69,37 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	entry, ok := h.a.PluginSources().Get(source)
 	if !ok || !entry.Album || !entry.Artist || !entry.Playlist || !entry.Radio || !entry.Suggestions {
 		t.Fatalf("entry = %+v", entry)
+	}
+	reg, ctx := h.a.PluginSources(), t.Context()
+	if !entry.Auth || !entry.QR || !entry.LibraryLists || !entry.LibraryLiked || !entry.Roam || !entry.RoamTags {
+		t.Fatalf("missing native capabilities: %+v", entry)
+	}
+	st, err := reg.Account(ctx, source)
+	if err != nil || !st.SignedIn || st.Name != "User" || st.Avatar != "" {
+		t.Fatalf("account = %+v, %v", st, err)
+	}
+	qr, err := reg.QRStart(ctx, source, entry.Generation)
+	if err != nil || qr.Key != "demo" {
+		t.Fatalf("QR = %+v, %v", qr, err)
+	}
+	if status, err := reg.QRPoll(ctx, source, entry.Generation, qr.Key); err != nil || status.Status != pluginsources.QRConfirm {
+		t.Fatalf("QR poll = %+v, %v", status, err)
+	}
+	if _, err := reg.QRPoll(ctx, source, entry.Generation, "incorrect"); err == nil {
+		t.Fatal("an invalid QR status was accepted")
+	}
+	if lists, err := reg.PersonalPlaylists(ctx, source); err != nil || len(lists) != 1 || lists[0].ID != media.ID(source, "list-1") {
+		t.Fatalf("personal playlists = %+v, %v", lists, err)
+	}
+	if liked, err := reg.Liked(ctx, source); err != nil || len(liked) != 1 || liked[0].Source != source {
+		t.Fatalf("liked = %+v, %v", liked, err)
+	}
+	if tags, err := reg.Tags(ctx, source); err != nil || len(tags) != 1 || tags[0] != "Dream pop" {
+		t.Fatalf("tags = %+v, %v", tags, err)
+	}
+	if tracks, err := reg.Roam(ctx, source, "Dream pop"); err != nil || len(tracks) != 1 || tracks[0].Title != "Dream pop" || tracks[0].Source != source ||
+		tracks[0].Genre != "Dream pop" || !tracks[0].Explicit {
+		t.Fatalf("roam = %+v, %v", tracks, err)
 	}
 	info := source.Info()
 	if !info.Playlists || !info.Radio || !info.Suggestions || !info.Search {

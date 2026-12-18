@@ -369,6 +369,9 @@ type shell struct {
 	nasScanCancel                 context.CancelFunc
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
+	librarySourceFilters          map[string]media.Source
+	pluginSourceRevision          uint64
+	pluginQR                      *pluginQRDialog
 	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
 	// yet to be typed.
@@ -578,6 +581,7 @@ func (s *shell) follow(stop ...func()) {
 	)
 	s.stop = append(s.stop, stop...)
 	s.win.OnClosed(func() {
+		s.cancelPluginQR()
 		for _, fn := range s.stop {
 			fn()
 		}

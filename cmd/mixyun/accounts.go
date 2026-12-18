@@ -36,6 +36,7 @@ func (s *shell) accountSettings(c *ui.Context) {
 	if s.sourceOn(media.SourceNAS) {
 		s.nasSettings(c)
 	}
+	s.pluginAccounts(c)
 	s.lastfmAccount(c, st.Lastfm)
 }
 

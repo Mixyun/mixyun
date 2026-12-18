@@ -179,6 +179,29 @@ tracks use source-local ids like search results, and the bridge namespaces and
 validates them. `suggestions` returns tracks or `{ searches, tracks }`.
 Sources without a callback simply have no entry for that capability.
 
+Audio-source plugins can integrate with the native Accounts, Library and Roam
+surfaces on hosts that expose `api.sources.nativeSlots`:
+
+- `auth.status()` returns `{ signedIn, name?, avatar?, benefit? }`, and
+  `auth.signOut()` clears the plugin's session. The avatar uses a declared HTTPS
+  host. When present, `auth.qr.start()` returns `{ url, key }`; the host renders
+  the QR code from an HTTPS URL on a declared host (up to 134 UTF-8 bytes).
+  The host polls `auth.qr.poll(key)` every two seconds until canceled, expired,
+  or signed in. Poll returns `{ status, message? }` with `waiting`, `confirm`,
+  `signedIn`, or `expired`. Persist the session in the plugin before reporting
+  `signedIn`. The host passes the key only to that source's poll callback.
+- `library.playlists()` returns personal playlist summaries and requires
+  `playlist(id)` for the native detail and playback flow. `library.liked()`
+  returns personal liked tracks. Use local IDs for both; if the source declares
+  `auth`, signed-in accounts are shown in Library. These are read-only lists.
+- `roamTags()` can offer extra labels, and `roam(tag)` provides candidates for
+  both the host's built-in and contributed tags. `liked` is the special tag for
+  personal favorites. Return an empty list for tags the source cannot serve.
+  Mixyun ranks the shared pool and applies its recommendation preferences.
+
+Sources using these surfaces can use the native navigation without registering
+plugin pages or sidebar items.
+
 `fetch` responses give their `Set-Cookie` headers separately through
 `response.headers.getSetCookie()`, and a request may send `Cookie` in its
 headers, so a plugin can keep a session with `api.storage`.

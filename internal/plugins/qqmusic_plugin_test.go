@@ -64,9 +64,10 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	h.install("qqmusic", string(manifest), map[string]string{"index.js": pluginJS})
 	h.enable("qqmusic")
 	source := media.PluginSource("qqmusic", "qqmusic")
-	h.wait("the qqmusic source and page", func() bool {
-		return h.a.PluginSources().Has(source) && h.Page("/plugin/qqmusic/search") != nil
-	})
+	h.wait("the qqmusic source", func() bool { return h.a.PluginSources().Has(source) })
+	if len(h.SidebarItems()) != 0 || h.Page("/plugin/qqmusic/search") != nil {
+		t.Fatal("the audio source added a standalone page")
+	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 || !searched.Load() {
 		t.Fatalf("search = %+v, %v, searched=%v", tracks, err, searched.Load())

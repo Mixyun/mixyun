@@ -131,6 +131,14 @@
   "accountSettingsNavidromeServer": "Server address",
   "accountSettingsNavidromeUser": "User name",
   "accountSettingsNavidromeWaiting": "connecting…",
+  "accountSettingsPluginQRConfirm": "Confirm sign-in on your phone.",
+  "accountSettingsPluginQRExpired": "This QR code has expired.",
+  "accountSettingsPluginQRLoading": "Getting a QR code…",
+  "accountSettingsPluginQRRetry": "Get a new QR code",
+  "accountSettingsPluginQRSignIn": "Sign in with a QR code",
+  "accountSettingsPluginQRWaiting": "Scan this code in the service’s app.",
+  "accountSettingsPluginSignedOut": "Signed out",
+  "accountSettingsPluginSignOut": "Sign out of this account on Mixyun?",
   "accountSettingsScrobbleDesc": "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes.",
   "accountSettingsScrobbleSwitch": "Scrobble to Last.fm",
   "accountSettingsScrobblingAs": "Scrobbling as {name}",
@@ -3045,6 +3053,7 @@
       }
     }
   },
+  "libraryPluginNoPlaylists": "No playlists in this account.",
   "libraryPodcasts": "Podcasts",
   "@libraryPodcasts": {
     "description": "Library pivot."
@@ -3104,6 +3113,7 @@
   "@librarySongsTitle": {
     "description": "Heading of the songs saved to the library on YouTube Music."
   },
+  "librarySourceFilter": "Filter by source",
   "libraryStartRadio": "Start radio",
   "@libraryStartRadio": {
     "description": "Menu item that starts a radio from the tracks."
@@ -5470,6 +5480,7 @@
     }
   },
   "roamNowTitle": "Now roaming",
+  "roamPluginTags": "More tags",
   "roamPrefDisliked": "disliked",
   "roamPrefFavorite": "saved",
   "roamPrefLiked": "liked",

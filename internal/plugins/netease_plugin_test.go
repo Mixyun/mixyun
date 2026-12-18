@@ -7,11 +7,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 )
 
 // TestNeteasePluginInIsolatedMock loads an externally provided NetEase
@@ -51,6 +53,25 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		form := body.String()
 		values, formErr := url.ParseQuery(form)
 		switch r.URL.Path {
+		case "/weapi/login/qrcode/unikey":
+			fmt.Fprint(w, `{"code":200,"unikey":"mock-key"}`)
+		case "/weapi/login/qrcode/client/login":
+			http.SetCookie(w, &http.Cookie{Name: "MUSIC_U", Value: "mock-session"})
+			fmt.Fprint(w, `{"code":803}`)
+		case "/weapi/w/nuser/account/get":
+			if c, err := r.Cookie("MUSIC_U"); err != nil || c.Value != "mock-session" {
+				fmt.Fprint(w, `{"code":301}`)
+				return
+			}
+			fmt.Fprint(w, `{"code":200,"profile":{"userId":7,"nickname":"Listener","vipType":1,"avatarUrl":"https://p1.music.126.net/avatar.jpg"}}`)
+		case "/weapi/user/playlist":
+			fmt.Fprint(w, `{"code":200,"playlist":[{"id":100,"name":"Favorites","trackCount":1,"creator":{"userId":7,"nickname":"Listener"}}]}`)
+		case "/weapi/playlist/list":
+			fmt.Fprint(w, `{"code":200,"playlists":[{"id":100}]}`)
+		case "/weapi/v6/playlist/detail":
+			fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":1,"trackIds":[{"id":%s}]}}`, songID)
+		case "/weapi/v3/song/detail":
+			fmt.Fprintf(w, `{"code":200,"songs":[{"id":%s,"name":"晴天","ar":[{"name":"周杰伦"}],"dt":269000}],"privileges":[{"id":%s,"pl":320000}]}`, songID, songID)
 		case "/weapi/cloudsearch/get/web":
 			searched.Store(true)
 			weapiOK.Store(formErr == nil && values.Get("params") != "" && len(values.Get("encSecKey")) == 256)
@@ -79,17 +100,50 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	defer srv.Close()
 
 	pluginJS := string(indexJS)
-	pluginJS = strings.ReplaceAll(pluginJS, "https://music.163.com", srv.URL)
+	// Redirect the transport while keeping the provider-issued HTTPS QR URL.
+	pluginJS = strings.ReplaceAll(pluginJS, "(options.baseUrl || ORIGIN)", fmt.Sprintf("%q", srv.URL))
 	pluginJS = strings.ReplaceAll(pluginJS, "https://interface.music.163.com", srv.URL)
 	h := newTestHost(t)
 	h.install("netease", string(manifest), map[string]string{"index.js": pluginJS})
 	h.enable("netease")
 	source := media.PluginSource("netease", "netease")
-	h.wait("the netease source and pages", func() bool {
-		return h.a.PluginSources().Has(source) && h.Page("/plugin/netease/search") != nil && h.Page("/plugin/netease/roam") != nil
-	})
-	if len(h.SidebarItems()) != 2 {
-		t.Fatalf("sidebar = %+v", h.SidebarItems())
+	reg := h.a.PluginSources()
+	h.wait("the netease source", func() bool { return reg.Has(source) })
+	if len(h.SidebarItems()) != 0 || h.Page("/plugin/netease/search") != nil || h.Page("/plugin/netease/roam") != nil {
+		t.Fatal("the audio source added a standalone page")
+	}
+	ctx := t.Context()
+	if account, err := reg.Account(ctx, source); err != nil || account.SignedIn {
+		t.Fatalf("initial account = %+v, %v", account, err)
+	}
+	entry, _ := reg.Get(source)
+	qr, err := reg.QRStart(ctx, source, entry.Generation)
+	if err != nil || qr.URL != "https://music.163.com/login?codekey=mock-key" || qr.Key != "mock-key" {
+		t.Fatalf("QR start = %+v, %v", qr, err)
+	}
+	if result, err := reg.QRPoll(ctx, source, entry.Generation, qr.Key); err != nil || result.Status != pluginsources.QRSignedIn {
+		t.Fatalf("QR poll = %+v, %v", result, err)
+	}
+	if account, err := reg.Account(ctx, source); err != nil || !account.SignedIn || account.Name != "Listener" || account.Benefit != "VIP" || account.Avatar == "" {
+		t.Fatalf("signed-in account = %+v, %v", account, err)
+	}
+	lists, err := reg.PersonalPlaylists(ctx, source)
+	if err != nil || len(lists) != 1 || lists[0].ID != media.ID(source, "100") || !lists[0].Mine {
+		t.Fatalf("personal playlists = %+v, %v", lists, err)
+	}
+	id := media.ID(source, songID)
+	p, err := h.a.Services().Catalog.Playlist(ctx, lists[0].ID)
+	if err != nil || len(p.Tracks) != 1 || p.Tracks[0].ID != id {
+		t.Fatalf("native playlist detail = %+v, %v", p, err)
+	}
+	if tracks, err := reg.Liked(ctx, source); err != nil || len(tracks) != 1 || tracks[0].ID != id {
+		t.Fatalf("liked = %+v, %v", tracks, err)
+	}
+	if tags, err := reg.Tags(ctx, source); err != nil || !slices.Contains(tags, "摇滚") {
+		t.Fatalf("tags = %+v, %v", tags, err)
+	}
+	if tracks, err := reg.Roam(ctx, source, "摇滚"); err != nil || len(tracks) != 1 || tracks[0].ID != id {
+		t.Fatalf("roam = %+v, %v", tracks, err)
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 || !searched.Load() || !weapiOK.Load() {
@@ -124,6 +178,22 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	suggestions, err := h.a.PluginSources().Suggestions(t.Context(), source, "晴天")
 	if err != nil || !gotSuggestion.Load() || len(suggestions.Searches) != 2 || len(suggestions.Items) != 1 {
 		t.Fatalf("suggestions = %+v, %v, asked=%v", suggestions, err, gotSuggestion.Load())
+	}
+	resolvedBeforeSignOut, err := reg.Resolve(ctx, track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.SignOut(ctx, source); err != nil {
+		t.Fatal(err)
+	}
+	if account, err := reg.Account(ctx, source); err != nil || account.SignedIn {
+		t.Fatalf("signed-out account = %+v, %v", account, err)
+	}
+	if _, ok := reg.Held(token); ok {
+		t.Fatal("held audio survived sign-out")
+	}
+	if _, err := reg.Hold(track, resolvedBeforeSignOut); err == nil {
+		t.Fatal("audio resolved under the signed-out account could still be held")
 	}
 	h.enable()
 	h.wait("the netease source to stop", func() bool { return !h.a.PluginSources().Has(source) })

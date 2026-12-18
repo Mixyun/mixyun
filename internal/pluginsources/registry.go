@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +90,8 @@ type Audio struct {
 	TrackID    string            `json:"trackId,omitempty"`
 	Title      string            `json:"title,omitempty"`
 	DurationMs int64             `json:"durationMs,omitempty"`
+	// revision binds resolved audio to the account and source that supplied it.
+	revision uint64
 }
 
 // SearchFunc searches a source. Track IDs it returns are source-local ids;
@@ -138,33 +141,48 @@ type Options struct {
 	// Suggestions suggests searches and tracks, or nil.
 	Suggestions SuggestionsFunc
 	// Roam supplies candidates for the built-in roam system, or nil.
-	Roam RoamFunc
+	Roam      RoamFunc
+	RoamTags  func(context.Context) ([]string, error)
+	Auth      AuthHooks
+	Playlists func(context.Context) ([]media.Playlist, error)
+	Liked     func(context.Context) ([]media.Track, error)
 }
 
 // Entry is a registered source.
 type Entry struct {
-	Source        media.Source
-	Plugin        string
-	ID            string
-	Name          string
-	Hosts         []string
-	SelectQuality bool
-	Lyrics        bool
-	Album         bool
-	Artist        bool
-	Playlist      bool
-	Radio         bool
-	Suggestions   bool
-	Roam          bool
-	search        SearchFunc
-	resolve       ResolveFunc
-	lyrics        LyricsFunc
-	album         AlbumFunc
-	artist        ArtistFunc
-	playlist      PlaylistFunc
-	radio         RadioFunc
-	suggestions   SuggestionsFunc
-	roam          RoamFunc
+	Generation      uint64
+	accountRevision uint64
+	Source          media.Source
+	Plugin          string
+	ID              string
+	Name            string
+	Hosts           []string
+	SelectQuality   bool
+	Lyrics          bool
+	Album           bool
+	Artist          bool
+	Playlist        bool
+	Radio           bool
+	Suggestions     bool
+	Roam            bool
+	RoamTags        bool
+	Auth            bool
+	QR              bool
+	LibraryLists    bool
+	LibraryLiked    bool
+	search          SearchFunc
+	resolve         ResolveFunc
+	lyrics          LyricsFunc
+	album           AlbumFunc
+	artist          ArtistFunc
+	playlist        PlaylistFunc
+	radio           RadioFunc
+	suggestions     SuggestionsFunc
+	roam            RoamFunc
+	roamTags        func(context.Context) ([]string, error)
+	auth            AuthHooks
+	playlists       func(context.Context) ([]media.Playlist, error)
+	liked           func(context.Context) ([]media.Track, error)
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -183,6 +201,7 @@ type Registry struct {
 	held       map[string]*Held
 	tracks     map[string]media.Track
 	trackOrder []string
+	revision   uint64
 }
 
 // New returns an empty registry.
@@ -205,6 +224,16 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 	if len(options) > 0 {
 		opt = options[0]
 	}
+	if (opt.Auth.Status == nil) != (opt.Auth.SignOut == nil) || (opt.Auth.Start == nil) != (opt.Auth.Poll == nil) ||
+		(opt.Auth.Start != nil && opt.Auth.Status == nil) {
+		return nil, errors.New("auth needs status and signOut, and QR login needs both start and poll")
+	}
+	if opt.Playlists != nil && opt.Playlist == nil {
+		return nil, errors.New("library.playlists needs a playlist detail callback")
+	}
+	if opt.RoamTags != nil && opt.Roam == nil {
+		return nil, errors.New("roamTags needs a roam callback")
+	}
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 120 {
 		return nil, errors.New("a source needs a name of 1 to 120 characters")
@@ -218,7 +247,10 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
 		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
-		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam}
+		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
+		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
+		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil,
+		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
@@ -231,6 +263,9 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		r.mu.Unlock()
 		return nil, err
 	}
+	r.revision++
+	entry.Generation = r.revision
+	entry.accountRevision = r.revision
 	r.bySource[source] = entry
 	r.mu.Unlock()
 
@@ -240,19 +275,16 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 			r.mu.Lock()
 			if r.bySource[source] == entry {
 				delete(r.bySource, source)
+				r.revision++
 			}
 			for token, held := range r.held {
 				if held.Source == source {
 					delete(r.held, token)
 				}
 			}
-			for id, track := range r.tracks {
-				if track.Source == source {
-					delete(r.tracks, id)
-				}
-			}
-			r.mu.Unlock()
+			r.dropTracks(source)
 			unregisterMedia()
+			r.mu.Unlock()
 		})
 	}, nil
 }
@@ -285,9 +317,10 @@ func (r *Registry) List() []Entry {
 }
 
 func publicEntry(entry *Entry) Entry {
-	return Entry{Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
+	return Entry{Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
-		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam}
+		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
+		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked}
 }
 
 // Has reports whether a source is currently registered.
@@ -328,15 +361,15 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 		}
 	}
 	if len(out) > 0 {
-		r.rememberTracks(source, out)
+		r.rememberTracks(entry, out)
 	}
 	return out, nil
 }
 
-func (r *Registry) rememberTracks(source media.Source, tracks []media.Track) {
+func (r *Registry) rememberTracks(entry *Entry, tracks []media.Track) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.bySource[source]; !ok {
+	if r.bySource[entry.Source] != entry {
 		return
 	}
 	if r.tracks == nil {
@@ -353,6 +386,17 @@ func (r *Registry) rememberTracks(source media.Source, tracks []media.Track) {
 		r.trackOrder = r.trackOrder[1:]
 		delete(r.tracks, oldest)
 	}
+}
+
+// dropTracks is called with the registry locked.
+func (r *Registry) dropTracks(source media.Source) {
+	r.trackOrder = slices.DeleteFunc(r.trackOrder, func(id string) bool {
+		if r.tracks[id].Source != source {
+			return false
+		}
+		delete(r.tracks, id)
+		return true
+	})
 }
 
 // LookupTrack returns a recently searched track by its canonical ID while
@@ -393,6 +437,10 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	}
 	r.mu.RLock()
 	entry, ok := r.bySource[source]
+	var revision uint64
+	if ok {
+		revision = entry.accountRevision
+	}
 	r.mu.RUnlock()
 	if !ok {
 		return Audio{}, ErrDisabled
@@ -416,7 +464,7 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
-	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers}, nil
+	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision}, nil
 }
 
 // validateIdentity refuses audio whose declared track id, title or length
@@ -485,7 +533,7 @@ func (r *Registry) Hold(track media.Track, audio Audio) (string, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.bySource[source]; !ok {
+	if entry := r.bySource[source]; entry == nil || audio.revision != 0 && audio.revision != entry.accountRevision {
 		return "", ErrDisabled
 	}
 	now := time.Now()
@@ -566,6 +614,9 @@ func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
 		Artists:    make([]media.Ref, 0, min(len(track.Artists), 32)),
 		DurationMs: max(0, track.DurationMs),
 		Artwork:    make([]media.Image, 0, min(len(track.Artwork), 8)),
+		Explicit:   track.Explicit,
+		Genre:      truncateUTF8(strings.TrimSpace(track.Genre), 200),
+		Language:   truncateUTF8(strings.TrimSpace(track.Language), 200),
 	}
 	for _, artist := range track.Artists {
 		if ref, ok := sanitizeRef(entry, artist, 256); ok {
@@ -765,6 +816,7 @@ func sanitizeArtist(entry *Entry, a media.Artist) media.Artist {
 }
 
 func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
+	const limit = 5000
 	out := media.Playlist{
 		ID:            canonicalCollectionID(entry, p.ID),
 		Source:        entry.Source,
@@ -773,7 +825,8 @@ func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
 		Owner:         truncateUTF8(strings.TrimSpace(p.Owner), 256),
 		Artwork:       sanitizeArtwork(entry, p.Artwork),
 		TrackCount:    max(0, p.TrackCount),
-		Tracks:        sanitizeTracks(entry, p.Tracks, 500),
+		Tracks:        sanitizeTracks(entry, p.Tracks, limit),
+		Cut:           len(p.Tracks) > limit || p.TrackCount > limit,
 		URL:           sanitizePageURL(entry, p.URL),
 		Editable:      p.Editable,
 		Saved:         p.Saved,
@@ -806,7 +859,7 @@ func (r *Registry) Album(ctx context.Context, source media.Source, id string) (m
 		return media.Album{}, media.ErrBadID
 	}
 	if len(out.Tracks) > 0 {
-		r.rememberTracks(source, out.Tracks)
+		r.rememberTracks(entry, out.Tracks)
 	}
 	return out, nil
 }
@@ -831,7 +884,7 @@ func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (
 		return media.Artist{}, media.ErrBadID
 	}
 	if len(out.TopTracks) > 0 {
-		r.rememberTracks(source, out.TopTracks)
+		r.rememberTracks(entry, out.TopTracks)
 	}
 	return out, nil
 }
@@ -856,7 +909,7 @@ func (r *Registry) Playlist(ctx context.Context, source media.Source, id string)
 		return media.Playlist{}, media.ErrBadID
 	}
 	if len(out.Tracks) > 0 {
-		r.rememberTracks(source, out.Tracks)
+		r.rememberTracks(entry, out.Tracks)
 	}
 	return out, nil
 }
@@ -878,7 +931,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 	}
 	out := sanitizeTracks(entry, tracks, maxSearchTracks)
 	if len(out) > 0 {
-		r.rememberTracks(source, out)
+		r.rememberTracks(entry, out)
 	}
 	return out, nil
 }
@@ -909,7 +962,7 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 	}
 	out = sanitizeTracks(entry, tracks, maxSearchTracks)
 	if len(out) > 0 {
-		r.rememberTracks(source, out)
+		r.rememberTracks(entry, out)
 	}
 	return out, nil
 }
@@ -957,7 +1010,7 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 		if clean, ok := sanitizeTrack(entry, *item.Track); ok {
 			t := clean
 			out.Items = append(out.Items, media.Item{Kind: media.ItemTrack, Track: &t})
-			r.rememberTracks(source, []media.Track{t})
+			r.rememberTracks(entry, []media.Track{t})
 		}
 	}
 	return out, nil

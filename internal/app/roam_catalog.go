@@ -274,6 +274,9 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	// one (stage 2), otherwise their existing search.
 	for _, entry := range a.PluginSources().List() {
 		source := entry.Source
+		if !a.roamMediaOn(source) {
+			continue
+		}
 		if entry.Roam {
 			add("plugin:"+string(source), func(ctx context.Context, tag string) ([]media.Track, error) {
 				return a.PluginSources().Roam(ctx, source, tag)
@@ -281,6 +284,11 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 			continue
 		}
 		if tag == RoamLiked {
+			if entry.LibraryLiked {
+				add("plugin:"+string(source), func(ctx context.Context, _ string) ([]media.Track, error) {
+					return a.PluginSources().Liked(ctx, source)
+				})
+			}
 			continue
 		}
 		add("plugin:"+string(source), func(ctx context.Context, tag string) ([]media.Track, error) {

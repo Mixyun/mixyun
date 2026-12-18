@@ -105,8 +105,14 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 				switch id {
 				case "liked":
 					counts[i] = len(s.svc.Collection.Liked())
+					if len(s.pluginLibrarySources(true)) > 0 {
+						counts[i] = -1
+					}
 				case "mixes":
 					counts[i] = len(s.svc.Collection.Playlists())
+					if len(s.pluginLibrarySources(false)) > 0 {
+						counts[i] = -1
+					}
 				case "podcasts":
 					counts[i] = len(s.svc.Collection.Podcasts())
 				case "artists":
@@ -130,9 +136,27 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		}
 		switch ids[selected] {
 		case "liked":
-			s.likedSongs(c)
+			entries := s.pluginLibrarySources(true)
+			selected := s.librarySourceFilter(c, "liked", entries)
+			if selected == media.SourceLocal || selected == "" && (len(entries) == 0 || len(s.svc.Collection.Liked()) > 0) {
+				s.likedSongs(c)
+			}
+			for _, entry := range entries {
+				if selected == "" || selected == entry.Source {
+					s.pluginLikedSongs(c, entry)
+				}
+			}
 		case "mixes":
-			s.mixTiles(c)
+			entries := s.pluginLibrarySources(false)
+			selected := s.librarySourceFilter(c, "mixes", entries)
+			if selected == "" || selected == media.SourceLocal {
+				s.mixTiles(c)
+			}
+			for _, entry := range entries {
+				if selected == "" || selected == entry.Source {
+					s.pluginPlaylistTiles(c, entry)
+				}
+			}
 		case "podcasts":
 			s.podcastLibrary(c)
 		case "artists":

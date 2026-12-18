@@ -1,0 +1,237 @@
+package pluginsources
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+)
+
+// AuthHooks manages a source's single active account. The plugin keeps its
+// credentials and returns profile information and QR challenges to the host.
+type AuthHooks struct {
+	Status  func(context.Context) (AccountStatus, error)
+	SignOut func(context.Context) error
+	Start   func(context.Context) (QRChallenge, error)
+	Poll    func(context.Context, string) (QRResult, error)
+}
+
+type AccountStatus struct {
+	SignedIn bool   `json:"signedIn"`
+	Name     string `json:"name"`
+	Avatar   string `json:"avatar"`
+	Benefit  string `json:"benefit"`
+}
+
+type QRChallenge struct {
+	URL string `json:"url"`
+	Key string `json:"key"`
+}
+
+type QRStatus string
+
+const (
+	QRWaiting  QRStatus = "waiting"
+	QRConfirm  QRStatus = "confirm"
+	QRSignedIn QRStatus = "signedIn"
+	QRExpired  QRStatus = "expired"
+)
+
+type QRResult struct {
+	Status  QRStatus `json:"status"`
+	Message string   `json:"message"`
+}
+
+// Revision changes when a source registers or unregisters, or its account changes.
+func (r *Registry) Revision() uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.revision
+}
+
+func (r *Registry) entry(source media.Source) (*Entry, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entry := r.bySource[source]
+	if entry == nil {
+		return nil, ErrDisabled
+	}
+	return entry, nil
+}
+
+func (r *Registry) Account(ctx context.Context, source media.Source) (AccountStatus, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return AccountStatus{}, err
+	}
+	if entry.auth.Status == nil {
+		return AccountStatus{}, errors.New("this source has no account")
+	}
+	status, err := entry.auth.Status(ctx)
+	if err != nil || !status.SignedIn {
+		return AccountStatus{}, err
+	}
+	status.Name = truncateUTF8(strings.TrimSpace(status.Name), 256)
+	status.Benefit = truncateUTF8(strings.TrimSpace(status.Benefit), 256)
+	status.Avatar = sanitizePageURL(entry, status.Avatar)
+	return status, nil
+}
+
+func (r *Registry) SignOut(ctx context.Context, source media.Source) error {
+	entry, err := r.entry(source)
+	if err != nil {
+		return err
+	}
+	if entry.auth.SignOut == nil {
+		return errors.New("this source has no account")
+	}
+	if err := entry.auth.SignOut(ctx); err != nil {
+		return err
+	}
+	r.accountChanged(entry)
+	return nil
+}
+
+func (r *Registry) QRStart(ctx context.Context, source media.Source, generation uint64) (QRChallenge, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return QRChallenge{}, err
+	}
+	if entry.Generation != generation {
+		return QRChallenge{}, ErrDisabled
+	}
+	if entry.auth.Start == nil {
+		return QRChallenge{}, errors.New("this source has no QR sign-in")
+	}
+	qr, err := entry.auth.Start(ctx)
+	if err != nil {
+		return QRChallenge{}, err
+	}
+	qr.URL = sanitizePageURL(entry, qr.URL)
+	if qr.URL == "" || !validQRKey(qr.Key) {
+		return QRChallenge{}, errors.New("the source returned an invalid QR sign-in challenge")
+	}
+	return qr, nil
+}
+
+func (r *Registry) QRPoll(ctx context.Context, source media.Source, generation uint64, key string) (QRResult, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return QRResult{}, err
+	}
+	if entry.Generation != generation {
+		return QRResult{}, ErrDisabled
+	}
+	if entry.auth.Poll == nil || !validQRKey(key) {
+		return QRResult{}, errors.New("invalid QR sign-in request")
+	}
+	result, err := entry.auth.Poll(ctx, key)
+	if err != nil {
+		return QRResult{}, err
+	}
+	switch result.Status {
+	case QRSignedIn:
+		r.accountChanged(entry)
+	case QRWaiting, QRConfirm, QRExpired:
+	default:
+		return QRResult{}, errors.New("the source returned an invalid QR sign-in status")
+	}
+	result.Message = truncateUTF8(strings.TrimSpace(result.Message), 512)
+	return result, nil
+}
+
+func validQRKey(key string) bool { return len(key) <= 512 && strings.TrimSpace(key) != "" }
+
+func (r *Registry) accountChanged(entry *Entry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bySource[entry.Source] == entry {
+		r.revision++
+		entry.accountRevision = r.revision
+		for token, held := range r.held {
+			if held.Source == entry.Source {
+				delete(r.held, token)
+			}
+		}
+	}
+}
+
+// PersonalPlaylists returns the source's playlist summaries for Library.
+func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) ([]media.Playlist, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return nil, err
+	}
+	if entry.playlists == nil {
+		return nil, errors.New("this source has no personal playlists")
+	}
+	lists, err := entry.playlists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]media.Playlist, 0, min(len(lists), 1000))
+	seen := make(map[string]bool)
+	for _, p := range lists {
+		p.TrackCount = max(p.TrackCount, len(p.Tracks))
+		p.Tracks = nil
+		p = sanitizePlaylist(entry, p)
+		if p.ID == "" || seen[p.ID] {
+			continue
+		}
+		seen[p.ID] = true
+		out = append(out, p)
+		if len(out) == 1000 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// Liked returns a source's personal liked tracks with canonical IDs.
+func (r *Registry) Liked(ctx context.Context, source media.Source) ([]media.Track, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return nil, err
+	}
+	if entry.liked == nil {
+		return nil, errors.New("this source has no liked tracks")
+	}
+	tracks, err := entry.liked(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := sanitizeTracks(entry, tracks, 5000)
+	r.rememberTracks(entry, out)
+	return out, nil
+}
+
+// Tags returns a source's additional labels for the host's roam page.
+func (r *Registry) Tags(ctx context.Context, source media.Source) ([]string, error) {
+	entry, err := r.entry(source)
+	if err != nil {
+		return nil, err
+	}
+	if entry.roamTags == nil {
+		return nil, nil
+	}
+	tags, err := entry.roamTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		key := strings.ToLower(tag)
+		if tag == "" || len(tag) > 200 || key == "liked" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, tag)
+		if len(out) == 40 {
+			break
+		}
+	}
+	return out, nil
+}

@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/locales"
+)
+
+func TestNativePluginAccountAndLibrary(t *testing.T) {
+	s := newTestShell(t)
+	var signedIn atomic.Bool
+	track := media.Track{ID: "track", Title: "Plugin favorite"}
+	list := media.Playlist{ID: "personal", Title: "Plugin personal playlist", TrackCount: 1}
+	reg := s.a.PluginSources()
+	remove, err := reg.Register("native-test", "Audio Test", "src", "Audio Test", []string{"*.example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil },
+		pluginsources.Options{
+			Auth: pluginsources.AuthHooks{
+				Status: func(context.Context) (pluginsources.AccountStatus, error) {
+					return pluginsources.AccountStatus{SignedIn: signedIn.Load(), Name: "Test listener"}, nil
+				},
+				SignOut: func(context.Context) error { signedIn.Store(false); return nil },
+				Start: func(context.Context) (pluginsources.QRChallenge, error) {
+					return pluginsources.QRChallenge{URL: "https://music.example.com/login?key=one", Key: "one"}, nil
+				},
+				Poll: func(context.Context, string) (pluginsources.QRResult, error) {
+					signedIn.Store(true)
+					return pluginsources.QRResult{Status: pluginsources.QRSignedIn}, nil
+				},
+			},
+			Playlists: func(context.Context) ([]media.Playlist, error) { return []media.Playlist{list}, nil },
+			Playlist: func(context.Context, string) (media.Playlist, error) {
+				p := list
+				p.Tracks = []media.Track{track}
+				return p, nil
+			},
+			Liked: func(context.Context) ([]media.Track, error) { return []media.Track{track}, nil },
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	defer s.cancelPluginQR()
+	tt := testerOf(t, s, 1280, 2000)
+	show(s, tt, "/settings/accounts")
+	waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	waitText(t, s, tt, locales.AccountSettingsPluginQRWaiting())
+	click(t, s, tt, locales.ShortcutsCancel())
+	if signedIn.Load() || s.pluginQR != nil {
+		t.Fatal("canceling left a login active")
+	}
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	waitText(t, s, tt, locales.AccountSettingsSignedInAs("Test listener"))
+	show(s, tt, "/library/liked")
+	waitText(t, s, tt, track.Title)
+	show(s, tt, "/library/mixes")
+	waitText(t, s, tt, list.Title)
+	click(t, s, tt, list.Title)
+	want := playlistPath(media.PluginSourceID("native-test", "src", list.ID))
+	if got := s.router.Location(); got != want {
+		t.Fatalf("opened %q, want %q", got, want)
+	}
+	waitText(t, s, tt, track.Title)
+	click(t, s, tt, locales.TracksPlay(track.Title))
+	s.settle(t, func(st player.State) bool {
+		return len(st.Queue) == 1 && st.Queue[0].Track.ID == media.PluginSourceID("native-test", "src", track.ID)
+	})
+	if err := reg.SignOut(t.Context(), media.PluginSource("native-test", "src")); err != nil {
+		t.Fatal(err)
+	}
+	show(s, tt, "/library/mixes")
+	if tt.HasText(list.Title) {
+		t.Fatal("the signed-out account's playlist stayed in the library")
+	}
+}

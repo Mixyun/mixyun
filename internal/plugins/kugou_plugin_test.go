@@ -63,11 +63,9 @@ func TestKugouPluginInIsolatedMock(t *testing.T) {
 	h.install("kugou", string(manifest), map[string]string{"index.js": pluginJS})
 	h.enable("kugou")
 	source := media.PluginSource("kugou", "kugou")
-	h.wait("the kugou source and page", func() bool {
-		return h.a.PluginSources().Has(source) && h.Page("/plugin/kugou/search") != nil
-	})
-	if len(h.SidebarItems()) != 1 || h.SidebarItems()[0].Label != "酷狗音乐" {
-		t.Fatalf("sidebar = %+v", h.SidebarItems())
+	h.wait("the kugou source", func() bool { return h.a.PluginSources().Has(source) })
+	if len(h.SidebarItems()) != 0 || h.Page("/plugin/kugou/search") != nil {
+		t.Fatal("the audio source added a standalone page")
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 {

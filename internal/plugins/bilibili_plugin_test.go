@@ -68,11 +68,9 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 	h.install("bilibili", string(manifest), map[string]string{"index.js": pluginJS})
 	h.enable("bilibili")
 	source := media.PluginSource("bilibili", "bilibili")
-	h.wait("the bilibili source and page", func() bool {
-		return h.a.PluginSources().Has(source) && h.Page("/plugin/bilibili/search") != nil
-	})
-	if len(h.SidebarItems()) != 1 || h.SidebarItems()[0].Label != "哔哩哔哩" {
-		t.Fatalf("sidebar = %+v", h.SidebarItems())
+	h.wait("the bilibili source", func() bool { return h.a.PluginSources().Has(source) })
+	if len(h.SidebarItems()) != 0 || h.Page("/plugin/bilibili/search") != nil {
+		t.Fatal("the audio source added a standalone page")
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 || !searched.Load() {
