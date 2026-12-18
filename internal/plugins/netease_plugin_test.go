@@ -53,9 +53,9 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		form := body.String()
 		values, formErr := url.ParseQuery(form)
 		switch r.URL.Path {
-		case "/weapi/login/qrcode/unikey":
+		case "/weapi/login/qrcode/unikey", "/eapi/login/qrcode/unikey":
 			fmt.Fprint(w, `{"code":200,"unikey":"mock-key"}`)
-		case "/weapi/login/qrcode/client/login":
+		case "/weapi/login/qrcode/client/login", "/eapi/login/qrcode/client/login":
 			http.SetCookie(w, &http.Cookie{Name: "MUSIC_U", Value: "mock-session"})
 			fmt.Fprint(w, `{"code":803}`)
 		case "/weapi/w/nuser/account/get":
@@ -103,6 +103,7 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	// Redirect the transport while keeping the provider-issued HTTPS QR URL.
 	pluginJS = strings.ReplaceAll(pluginJS, "(options.baseUrl || ORIGIN)", fmt.Sprintf("%q", srv.URL))
 	pluginJS = strings.ReplaceAll(pluginJS, "https://interface.music.163.com", srv.URL)
+	pluginJS = strings.ReplaceAll(pluginJS, "https://interfacepc.music.163.com", srv.URL)
 	h := newTestHost(t)
 	h.install("netease", string(manifest), map[string]string{"index.js": pluginJS})
 	h.enable("netease")
