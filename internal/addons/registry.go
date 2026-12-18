@@ -34,6 +34,9 @@ type Entry struct {
 	// Path is the add-on's folder, relative to the registry's base URL.
 	Path  string   `json:"path"`
 	Files []string `json:"files"`
+	// Source is the music source a plugin provides, as its manifest says;
+	// empty for plugins that are not music sources and for old entries.
+	Source string `json:"source,omitempty"`
 	// Preview is an image of the add-on, relative to its folder.
 	Preview string `json:"preview,omitempty"`
 	// Colors are a theme's colors, which the app shows as swatches.

@@ -148,7 +148,11 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 		preview.Children(func() {
 			switch {
 			case kind == addons.KindPlugin:
-				ui.Icon(c, icon("puzzle")).FontSize(40).TextColor(k.muted)
+				if brand := marketSourceIcon(e.Source); brand != nil {
+					ui.Image(c, brand).Size(52, 52)
+				} else {
+					ui.Icon(c, icon("puzzle")).FontSize(40).TextColor(k.muted)
+				}
 			case e.Preview != "":
 				// Only a preview in view downloads, and tries again.
 				if shows {

@@ -1,6 +1,7 @@
 package addons
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -76,6 +77,24 @@ func TestParsePlugin(t *testing.T) {
 	}
 }
 
+func TestParsePluginSource(t *testing.T) {
+	raw := `{"id": "netease", "name": "NetEase", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2, "source": "netease"}`
+	p, err := ParsePlugin([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Source != "netease" {
+		t.Errorf("source = %q, want netease", p.Source)
+	}
+	legacy, err := ParsePlugin([]byte(`{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js", "api": 2}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Source != "" {
+		t.Errorf("legacy source = %q, want empty", legacy.Source)
+	}
+}
+
 func TestPluginAPIRange(t *testing.T) {
 	parse := func(api int, extra string) Plugin {
 		t.Helper()
@@ -127,6 +146,23 @@ func TestPluginAPIRange(t *testing.T) {
 		if _, err := ParsePlugin([]byte(raw)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestRegistryEntrySource(t *testing.T) {
+	var e Entry
+	if err := json.Unmarshal([]byte(`{"id":"netease","name":"NetEase","version":"1.0.0","author":"A","source":"netease","path":"plugins/netease","files":["plugin.json","index.js"]}`), &e); err != nil {
+		t.Fatal(err)
+	}
+	if e.Source != "netease" {
+		t.Errorf("source = %q, want netease", e.Source)
+	}
+	var legacy Entry
+	if err := json.Unmarshal([]byte(`{"id":"old","name":"Old","version":"1.0.0","author":"A","path":"plugins/old","files":["plugin.json","index.js"]}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Source != "" {
+		t.Errorf("legacy source = %q, want empty", legacy.Source)
 	}
 }
 
