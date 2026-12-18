@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/url"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -68,9 +69,10 @@ func (s *shell) libraryLabel(id string) string {
 	return librarySectionLabel(id)
 }
 
+func libraryPath(id string) string { return "/library/" + url.PathEscape(id) }
+
 // libraryPage shows liked songs, the user's mixes, the history, the songs
-// they dislike once there are any, and the libraries of the services the
-// user signed in to.
+// they dislike once there are any, and the libraries of their music sources.
 func (s *shell) libraryPage(c *ui.Context, tab string) {
 	accounts := s.accounts()
 	var nas *app.NASLibrary
@@ -78,7 +80,8 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		nas = s.nasIndex()
 	}
 	disliked := s.svc.Collection.Disliked()
-	likedSources, playlistSources := s.pluginLibrarySources()
+	plugins := s.pluginLibraryEntries()
+	likedSources, playlistSources := s.pluginLibraryCollections(plugins)
 	var ids, labels []string
 	for _, sec := range librarySections {
 		if sec == "nas" && nas == nil {
@@ -91,12 +94,17 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		ids = append(ids, sec)
 		labels = append(labels, s.libraryLabel(sec))
 	}
+	firstPlugin := len(ids)
+	for _, entry := range plugins {
+		ids = append(ids, string(entry.Source))
+		labels = append(labels, entry.Name)
+	}
 	at := slices.Index(ids, tab)
 	selected := max(at, 0)
 	s.pageScroll(c, func() {
 		if s.phone.on {
 			if at < 0 {
-				s.phoneLibraryIndex(c, ids)
+				s.phoneLibraryIndex(c, ids, labels, firstPlugin)
 				return
 			}
 			s.phoneLibraryHeading(c, labels[selected])
@@ -133,8 +141,12 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 			}
 			s.pageHeaderCounts(c, locales.RailLibrary(), labels, counts, &selected)
 			if selected != before {
-				s.router.Replace("/library/" + ids[selected])
+				s.router.Replace(libraryPath(ids[selected]))
 			}
+		}
+		if selected >= firstPlugin {
+			s.pluginLibrary(c, plugins[selected-firstPlugin])
+			return
 		}
 		switch ids[selected] {
 		case "liked":
@@ -169,32 +181,41 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 
 // phoneLibraryIndex shows the library's sections as tiles two across, in
 // groups: each its icon, bare as the rail's, over its name.
-func (s *shell) phoneLibraryIndex(c *ui.Context, ids []string) {
+func (s *shell) phoneLibraryIndex(c *ui.Context, ids, labels []string, firstPlugin int) {
 	s.pageHeader(c, locales.RailLibrary(), nil, nil)
 	k := &s.lk
-	for _, group := range phoneLibraryGroups {
-		var visible []string
+	for i, group := range phoneLibraryGroups {
+		var visible []int
 		for _, section := range group {
-			if slices.Contains(ids, section) {
-				visible = append(visible, section)
+			if at := slices.Index(ids, section); at >= 0 {
+				visible = append(visible, at)
+			}
+		}
+		if i == len(phoneLibraryGroups)-1 {
+			for at := firstPlugin; at < len(ids); at++ {
+				visible = append(visible, at)
 			}
 		}
 		if len(visible) == 0 {
 			continue
 		}
 		ui.Grid(c).Columns(2).GapX(k.gap/2).GapY(k.gap/2).Margin(0, 0, 2*k.gap).Children(func() {
-			for _, section := range visible {
-				label := s.libraryLabel(section)
+			for _, at := range visible {
+				section, label := ids[at], labels[at]
+				glyph := libraryIcons[section]
+				if at >= firstPlugin {
+					glyph = "disc"
+				}
 				tile := s.buttonBase(c.Key("library-" + section)).Height(88).Padding(14).Column().AlignItems(ui.Start).Justify(ui.SpaceBetween).
 					Radius(k.radiusSm + max(8, 0.75*k.gap)).Background(k.surface).Label(k.words(label)).Cursor(ui.CursorPointer)
 				if tile.Pressed() {
 					tile.Background(k.press)
 				}
 				if tile.Clicked() {
-					s.navigate("/library/" + section)
+					s.navigate(libraryPath(section))
 				}
 				tile.Children(func() {
-					ui.Icon(c, icon(libraryIcons[section])).FontSize(24).TextColor(k.text)
+					ui.Icon(c, icon(glyph)).FontSize(24).TextColor(k.text)
 					k.labelWeight(ui.Text(c, k.words(label)).FontSize(k.bodySize()).SingleLine())
 				})
 			}
@@ -242,11 +263,7 @@ func (s *shell) likedSongs(c *ui.Context, entries []pluginsources.Entry) {
 	lists := [][]media.Track{s.svc.Collection.Liked()}
 	pending := false
 	for _, entry := range entries {
-		key := "plugin-liked:" + string(entry.Source)
-		s.keepFresh(key, homeFresh)
-		l := fetch(s, key, func(ctx context.Context) ([]media.Track, error) {
-			return s.a.PluginSources().Liked(ctx, entry.Source)
-		})
+		key, l := s.pluginLiked(entry.Source)
 		pending = showLibraryLoad(s, c, key, entry.Name, l) || pending
 		if l.err == nil && len(l.value) > 0 {
 			lists = append(lists, l.value)
@@ -427,24 +444,7 @@ func (s *shell) serviceLibrary(c *ui.Context, key string,
 	if key == "youtube" {
 		more = s.youtubeLibraryItems
 	}
-	// The playlists of others the user collaborates on have a shelf of
-	// their own. Each shelf builds the tiles near the view alone, for a
-	// library of hundreds.
-	var own []int
-	for i, p := range playlists.value {
-		if !collaboration(p) {
-			own = append(own, i)
-		}
-	}
-	if len(own) > 0 || links != nil {
-		s.shelfWith(c, key+"-playlists", locales.LibraryPlaylists(), links, func() {
-			s.nearShelfTiles(c, key+"-playlists", len(own), func(j int) {
-				i := own[j]
-				s.playlistTileWith(c, key+"-playlist-"+count(i), playlists.value[i], more)
-			})
-		})
-	}
-	s.collaborationsShelf(c, key, playlists.value, more)
+	s.servicePlaylistShelf(c, key, playlists.value, links, more)
 	if len(albums.value) > 0 {
 		s.shelf(c, key+"-albums", locales.LibraryAlbums(), func() {
 			groups := s.albumGroups(key+"-album", albums.value)
@@ -461,6 +461,27 @@ func (s *shell) serviceLibrary(c *ui.Context, key string,
 		})
 	}
 	liked(c)
+}
+
+func (s *shell) servicePlaylistShelf(c *ui.Context, key string, playlists []media.Playlist, links func(), more func(*ui.Menu, media.Playlist)) {
+	// The playlists of others the user collaborates on have a shelf of
+	// their own. Each shelf builds the tiles near the view alone, for a
+	// library of hundreds.
+	var own []int
+	for i, p := range playlists {
+		if !collaboration(p) {
+			own = append(own, i)
+		}
+	}
+	if len(own) > 0 || links != nil {
+		s.shelfWith(c, key+"-playlists", locales.LibraryPlaylists(), links, func() {
+			s.nearShelfTiles(c, key+"-playlists", len(own), func(j int) {
+				i := own[j]
+				s.playlistTileWith(c, key+"-playlist-"+count(i), playlists[i], more)
+			})
+		})
+	}
+	s.collaborationsShelf(c, key, playlists, more)
 }
 
 func (s *shell) spotifyLibrary(c *ui.Context) {
