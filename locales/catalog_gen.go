@@ -19592,11 +19592,11 @@ func (msgs Messages) SearchGroupVideo() string {
 	return Catalog.Format(msgs.locale, "searchGroupVideo", nil)
 }
 
-// SearchIntro says "One search looks through YouTube Music and, once you sign in, Spotify."
+// SearchIntro says "Search across your enabled music sources."
 // in the language the app shows.
 func SearchIntro() string { return In(i18n.Locale()).SearchIntro() }
 
-// SearchIntro says "One search looks through YouTube Music and, once you sign in, Spotify."
+// SearchIntro says "Search across your enabled music sources."
 // in the language of msgs.
 func (msgs Messages) SearchIntro() string {
 	return Catalog.Format(msgs.locale, "searchIntro", nil)
@@ -23062,11 +23062,11 @@ func (msgs Messages) TopbarSearch() string {
 	return Catalog.Format(msgs.locale, "topbarSearch", nil)
 }
 
-// TopbarSearchPlaceholder says "Search Spotify and YouTube Music"
+// TopbarSearchPlaceholder says "Search music"
 // in the language the app shows.
 func TopbarSearchPlaceholder() string { return In(i18n.Locale()).TopbarSearchPlaceholder() }
 
-// TopbarSearchPlaceholder says "Search Spotify and YouTube Music"
+// TopbarSearchPlaceholder says "Search music"
 // in the language of msgs.
 func (msgs Messages) TopbarSearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "topbarSearchPlaceholder", nil)

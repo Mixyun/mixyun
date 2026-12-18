@@ -5635,7 +5635,7 @@
     }
   },
   "searchGroupVideo": "Video",
-  "searchIntro": "One search looks through YouTube Music and, once you sign in, Spotify.",
+  "searchIntro": "Search across your enabled music sources.",
   "searchNoSongs": "No songs match.",
   "searchNoVideos": "No videos match.",
   "searchOnlyYouTubeVideos": "Only YouTube Music has videos.",
@@ -6484,7 +6484,7 @@
   "topbarKindVideo": "Video",
   "topbarPalette": "Open the command palette",
   "topbarSearch": "Search",
-  "topbarSearchPlaceholder": "Search Spotify and YouTube Music",
+  "topbarSearchPlaceholder": "Search music",
   "topbarSuggestedLabel": "{title}, {line}",
   "@topbarSuggestedLabel": {
     "placeholders": {
