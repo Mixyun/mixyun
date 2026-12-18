@@ -8,7 +8,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/datalock"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/subsonic"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -17,7 +16,6 @@ import (
 // StartTerminalControl shares the desktop player's queue with the terminal.
 func (a *App) StartTerminalControl() (func(), error) {
 	clients := control.Clients{
-		NetEase:   func() *netease.Client { return a.netease },
 		Spotify:   func() *spotify.Client { return a.spotify },
 		YouTube:   func() *youtube.Client { return a.youtube },
 		Navidrome: func() *subsonic.Client { return a.navidrome },

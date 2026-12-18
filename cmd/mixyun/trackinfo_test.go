@@ -216,7 +216,7 @@ func TestTrackFacts(t *testing.T) {
 		}
 	}
 	// Not found yet.
-	if got := values(trackFacts(spotify, app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: Mixyun finds its recording on NetEase Cloud Music or YouTube Music as it plays." {
+	if got := values(trackFacts(spotify, app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays." {
 		t.Errorf("a Spotify track not found: %q", got)
 	}
 	if got := values(trackFacts(testTracks[0], app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays." {

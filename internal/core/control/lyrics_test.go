@@ -16,7 +16,7 @@ import (
 )
 
 func lyricTrack(id string) media.Track {
-	return media.Track{ID: id, Source: media.SourceNetEase, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
+	return media.Track{ID: id, Source: media.SourceSpotify, Title: "Song", Artists: []media.Ref{{Name: "Artist"}}}
 }
 
 func lyricService(t *testing.T, track media.Track, posMs int64, fn func(context.Context, media.Track) (LyricSource, error)) (Service, *player.Player) {
@@ -39,7 +39,7 @@ func tripleLines() lyrics.Lyrics {
 // TestLyricsLineAtPosition reads the line sung at the player's position, with
 // a lyrics offset, before the first line and past the last.
 func TestLyricsLineAtPosition(t *testing.T) {
-	track := lyricTrack("ne:1")
+	track := lyricTrack("sp:1")
 	for _, tc := range []struct {
 		name     string
 		posMs    int64
@@ -74,7 +74,7 @@ func TestLyricsLineAtPosition(t *testing.T) {
 // TestLyricsNoLineStates tells no track, instrumental, no lyrics, unsynced
 // lyrics and errors apart.
 func TestLyricsNoLineStates(t *testing.T) {
-	track := lyricTrack("ne:1")
+	track := lyricTrack("sp:1")
 	plain := lyrics.Plain("one\ntwo", "Test")
 	plain.Instrumental = false
 	for _, tc := range []struct {
@@ -131,7 +131,7 @@ func TestLyricsNoLineStates(t *testing.T) {
 
 // TestLyricsWithoutService is an error, not no lyrics.
 func TestLyricsWithoutService(t *testing.T) {
-	svc, _ := lyricService(t, lyricTrack("ne:1"), 0, nil)
+	svc, _ := lyricService(t, lyricTrack("sp:1"), 0, nil)
 	_, err := svc.execute(context.Background(), Request{Command: "lyrics"})
 	if err == nil || err.Error() != "lyrics unavailable" {
 		t.Fatalf("error = %v", err)
@@ -142,7 +142,7 @@ func TestLyricsWithoutService(t *testing.T) {
 func TestLyricsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	svc, _ := lyricService(t, lyricTrack("ne:1"), 0, func(ctx context.Context, _ media.Track) (LyricSource, error) {
+	svc, _ := lyricService(t, lyricTrack("sp:1"), 0, func(ctx context.Context, _ media.Track) (LyricSource, error) {
 		return LyricSource{}, ctx.Err()
 	})
 	if _, err := svc.execute(ctx, Request{Command: "lyrics"}); !errors.Is(err, context.Canceled) {
@@ -155,7 +155,7 @@ func TestLyricsCanceled(t *testing.T) {
 func TestLyricsTrackChangedLateAnswer(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	a, b := lyricTrack("ne:1"), lyricTrack("ne:2")
+	a, b := lyricTrack("sp:1"), lyricTrack("sp:2")
 	svc, p := lyricService(t, a, 100, func(_ context.Context, got media.Track) (LyricSource, error) {
 		if got.ID != a.ID {
 			t.Errorf("asked for %q", got.ID)
@@ -214,9 +214,9 @@ func TestLyricsJSONKeepsTracksArray(t *testing.T) {
 // TestLyricsRequestValidation rejects arguments of other commands.
 func TestLyricsRequestValidation(t *testing.T) {
 	for _, r := range []Request{
-		{Command: "lyrics", ID: "ne:1"},
+		{Command: "lyrics", ID: "sp:1"},
 		{Command: "lyrics", Query: "song"},
-		{Command: "lyrics", Source: media.SourceNetEase},
+		{Command: "lyrics", Source: media.SourceSpotify},
 		{Command: "lyrics", Limit: 1},
 	} {
 		if err := r.Validate(); err == nil {
@@ -241,7 +241,7 @@ func (s speedLyricServices) Settings() settings.Settings { return s.settings }
 // the track's own timing stays put, and the status is of the same snapshot
 // the line was chosen in.
 func TestLyricsOffsetMovesWithSpeedAndSharesSnapshot(t *testing.T) {
-	track := lyricTrack("ne:1")
+	track := lyricTrack("sp:1")
 	for _, tc := range []struct {
 		name     string
 		speed    float64

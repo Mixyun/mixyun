@@ -396,9 +396,6 @@ func (s *shell) playlistTileWith(c *ui.Context, key string, p media.Playlist, mo
 		if !hidden && m.Item(locales.TilesDownload()).Chosen() {
 			s.downloadPlaylist(p.ID)
 		}
-		if !hidden && p.Source == media.SourceNetEase && m.Item(locales.NeteaseSyncToLiked()).Chosen() {
-			s.syncNetEasePlaylistToLiked(p.ID, p.Title)
-		}
 		s.copyLinkItem(m, p.URL)
 		s.shareItem(m, playlistShare(p))
 		s.changeCoverItem(m, p)

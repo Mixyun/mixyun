@@ -301,9 +301,9 @@ func TestAggregateAcrossPlatforms(t *testing.T) {
 		{ID: "sp:2", Source: media.SourceSpotify, Title: "晴天 (Live)", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 300000},
 		{ID: "sp:3", Source: media.SourceSpotify, Title: "晴天 (伴奏)", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000},
 	}}
-	netease := media.SearchResults{Tracks: []media.Track{
-		{ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered)", Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}}, DurationMs: 269000},
-		{ID: "ne:2", Source: media.SourceNetEase, Title: "晴天", Artists: []media.Ref{{Name: "翻唱歌手"}}, DurationMs: 270000},
+	third := media.SearchResults{Tracks: []media.Track{
+		{ID: media.PluginSourceID("test", "ne", "1"), Source: media.PluginSource("test", "ne"), Title: "晴天 (Remastered)", Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}}, DurationMs: 269000},
+		{ID: media.PluginSourceID("test", "ne", "2"), Source: media.PluginSource("test", "ne"), Title: "晴天", Artists: []media.Ref{{Name: "翻唱歌手"}}, DurationMs: 270000},
 	}}
 	youtube := media.SearchResults{
 		Tracks: []media.Track{
@@ -315,10 +315,10 @@ func TestAggregateAcrossPlatforms(t *testing.T) {
 	}
 	got := Aggregate([]SourceResults{
 		{Source: media.SourceSpotify, Results: spotify},
-		{Source: media.SourceNetEase, Results: netease},
+		{Source: media.PluginSource("test", "ne"), Results: third},
 		{Source: media.SourceYouTube, Results: youtube},
 	})
-	// The studio recording has Spotify, NetEase, YouTube track and video.
+	// The studio recording has Spotify, the third source, YouTube track and video.
 	var studio *AggregatedTrack
 	for i := range got {
 		if got[i].Version == VersionOriginal && len(got[i].Platforms) > 1 {
@@ -340,12 +340,12 @@ func TestAggregateAcrossPlatforms(t *testing.T) {
 			t.Errorf("platform lost original entry: %+v", p)
 		}
 	}
-	for _, s := range []media.Source{media.SourceSpotify, media.SourceNetEase, media.SourceYouTube} {
+	for _, s := range []media.Source{media.SourceSpotify, media.PluginSource("test", "ne"), media.SourceYouTube} {
 		if !sources[s] {
 			t.Errorf("merged entry lost source %s", s)
 		}
 	}
-	for _, id := range []string{"sp:1", "ne:1", "yt:1", "yt:2"} {
+	for _, id := range []string{"sp:1", media.PluginSourceID("test", "ne", "1"), "yt:1", "yt:2"} {
 		if !ids[id] {
 			t.Errorf("merged entry lost original track %s", id)
 		}
@@ -368,7 +368,7 @@ func TestAggregateAcrossPlatforms(t *testing.T) {
 	coverFound := false
 	for _, g := range got {
 		for _, p := range g.Platforms {
-			if p.Track.ID == "ne:2" {
+			if p.Track.ID == media.PluginSourceID("test", "ne", "2") {
 				coverFound = true
 				if len(g.Platforms) != 1 {
 					t.Errorf("cover merged into another entry: %+v", g)
@@ -387,14 +387,14 @@ func TestAggregateDeterministic(t *testing.T) {
 		{ID: "sp:2", Source: media.SourceSpotify, Title: "Harder Better Faster Stronger", Artists: []media.Ref{{Name: "Daft Punk"}}, DurationMs: 224000},
 	}}
 	b := media.SearchResults{Tracks: []media.Track{
-		{ID: "ne:1", Source: media.SourceNetEase, Title: "One More Time - Remastered", Artists: []media.Ref{{Name: "Daft Punk"}}, DurationMs: 321000},
+		{ID: media.PluginSourceID("test", "ne", "1"), Source: media.PluginSource("test", "ne"), Title: "One More Time - Remastered", Artists: []media.Ref{{Name: "Daft Punk"}}, DurationMs: 321000},
 	}}
-	first := Aggregate([]SourceResults{{Source: media.SourceSpotify, Results: a}, {Source: media.SourceNetEase, Results: b}})
-	second := Aggregate([]SourceResults{{Source: media.SourceNetEase, Results: b}, {Source: media.SourceSpotify, Results: a}})
+	first := Aggregate([]SourceResults{{Source: media.SourceSpotify, Results: a}, {Source: media.PluginSource("test", "ne"), Results: b}})
+	second := Aggregate([]SourceResults{{Source: media.PluginSource("test", "ne"), Results: b}, {Source: media.SourceSpotify, Results: a}})
 	if !reflect.DeepEqual(first, second) {
 		t.Errorf("aggregation depends on input order:\n%+v\n%+v", first, second)
 	}
-	m := AggregateMap(map[media.Source]media.SearchResults{media.SourceSpotify: a, media.SourceNetEase: b})
+	m := AggregateMap(map[media.Source]media.SearchResults{media.SourceSpotify: a, media.PluginSource("test", "ne"): b})
 	if !reflect.DeepEqual(first, m) {
 		t.Errorf("AggregateMap differs from Aggregate:\n%+v\n%+v", first, m)
 	}

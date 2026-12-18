@@ -22,7 +22,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/remote"
@@ -170,20 +169,6 @@ func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string, prepa
 	rb.lrclib.BaseURL = lrclib
 	rb.unison.BaseURL = unison
 	rb.betterLyrics.BaseURL = lrclib
-	// Keep unrelated tests off the real NetEase service and credential store:
-	// a native request gets no lyrics and falls through to the stubs below.
-	neSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/weapi/song/lyric/v1" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Write([]byte(`{"code":200,"lrc":{"lyric":""}}`))
-	}))
-	t.Cleanup(neSrv.Close)
-	neClient := netease.New()
-	neClient.BaseURL = neSrv.URL
-	rb.neteaseOnce.Do(func() {})
-	rb.netease = neClient
 	if prepare != nil {
 		prepare(rb)
 	}
@@ -217,8 +202,8 @@ func startRemoteTUI(t *testing.T, d *remoteDesktop, lrclib, unison string, prepa
 // desktop queue or playback.
 func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 	tracks := []media.Track{
-		{ID: "ne:1", Source: media.SourceNetEase, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
-		{ID: "ne:2", Source: media.SourceNetEase, Title: "Song Two", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
+		{ID: "sp:1", Source: media.SourceSpotify, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
+		{ID: "sp:2", Source: media.SourceSpotify, Title: "Song Two", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
 	}
 	d := startRemoteDesktop(t, tracks)
 	if _, err := d.prefs.Update(func(s *settings.Settings) {
@@ -299,19 +284,19 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 	// the settings once and fetches the current and next tracks again.
 	readsBeforeSource := reads.Load()
 	if _, err := d.prefs.Update(func(s *settings.Settings) {
-		s.SourcesOff = append(s.SourcesOff, settings.SourceNetEase)
+		s.SourcesOff = append(s.SourcesOff, settings.SourceYouTubeMusic)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, "lyrics refetched after NetEase was turned off", 5*time.Second, func() bool {
+	waitUntil(t, "lyrics refetched after a source was turned off", 5*time.Second, func() bool {
 		return lrcAsks.Load() == 4 && reads.Load() == readsBeforeSource+1
 	})
 	time.Sleep(250 * time.Millisecond)
 	if got := reads.Load(); got != readsBeforeSource+1 {
 		t.Errorf("settings.json read %d times after the source switch, want %d", got, readsBeforeSource+1)
 	}
-	if rb.Settings().SourceOn(settings.SourceNetEase) {
-		t.Error("remote TUI still sees NetEase on after the desktop turned it off")
+	if rb.Settings().SourceOn(settings.SourceYouTubeMusic) {
+		t.Error("remote TUI still sees the source on after the desktop turned it off")
 	}
 
 	// Changing the lyrics source order shows the new source's lyrics.
@@ -362,8 +347,8 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 		snap := rb2.Snapshot()
 		return snap.Track != nil && snap.Track.Title == "Song Two"
 	})
-	if rb2.Settings().SourceOn(settings.SourceNetEase) {
-		t.Error("reconnected TUI sees NetEase on")
+	if rb2.Settings().SourceOn(settings.SourceYouTubeMusic) {
+		t.Error("reconnected TUI sees the source on")
 	}
 	if got := rb2.Settings().Lyrics.SourceOrder(); len(got) != len(settings.LyricsSourceKeys) {
 		t.Errorf("reconnected lyrics sources = %+v, want every source named", got)
@@ -522,7 +507,7 @@ func TestRemoteBackendRetriesFailedSettingsReload(t *testing.T) {
 // answer open until the desktop changes the lyrics source, then lets it
 // arrive: the TUI keeps the new answer, and asks each source once.
 func TestRemoteTuiDropsLateLyricsAfterSettingsChange(t *testing.T) {
-	track := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000}
+	track := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Song One", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000}
 	d := startRemoteDesktop(t, []media.Track{track})
 	if _, err := d.prefs.Update(func(s *settings.Settings) {
 		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)

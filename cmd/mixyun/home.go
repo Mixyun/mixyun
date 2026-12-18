@@ -19,7 +19,7 @@ type homeFilter struct {
 
 // homeFilters are the home page's pivots.
 var homeFilters = []homeFilter{{locales.HomeFilterEverything, ""}, {locales.HomeFilterYours, media.SourceLocal}, {func() string { return "Spotify" }, media.SourceSpotify},
-	{func() string { return "网易云音乐" }, media.SourceNetEase}, {func() string { return "YouTube Music" }, media.SourceYouTube}}
+	{func() string { return "YouTube Music" }, media.SourceYouTube}}
 
 // homePivots are the pivots of homeFilters of the sources on: Everything
 // alone while one service at most is, as there's nothing to choose between.

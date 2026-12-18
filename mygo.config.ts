@@ -64,7 +64,7 @@ export default defineConfig({
     certificate: process.env.WINDOWS_CERTIFICATE_FILE || undefined,
   },
   linux: {
-    comment: "NetEase Cloud Music and Spotify in one customizable player",
+    comment: "YouTube Music and Spotify in one customizable player",
     categories: ["AudioVideo", "Audio", "Player"],
     command: "mixmusic",
     // MixMusic plays through PulseAudio, which PipeWire serves too, or

@@ -7,7 +7,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 )
 
@@ -49,13 +48,6 @@ func (c *Collection) SetLiked(ctx context.Context, track media.Track, liked bool
 		c.a.syncSpotifyLike(ctx, track, liked)
 	}
 	c.a.sendLoves(ctx, track, liked)
-	if c.a.RoamLearning() {
-		if liked {
-			c.a.recordTaste(track, recommend.SignalLike)
-		} else {
-			c.a.undoTaste(track, recommend.SignalLike)
-		}
-	}
 	return nil
 }
 
@@ -106,9 +98,6 @@ func (c *Collection) SetDisliked(ctx context.Context, track media.Track, dislike
 		c.a.syncSpotifyLike(ctx, track, false)
 		c.a.sendLoves(ctx, track, false)
 	}
-	if c.a.RoamLearning() {
-		c.a.recordDislikeTaste(track, disliked)
-	}
 	return nil
 }
 
@@ -127,13 +116,7 @@ func localID(id string) (string, error) {
 // CreatePlaylist makes a playlist, holding tracks.
 func (c *Collection) CreatePlaylist(title, description string, tracks []media.Track) (media.Playlist, error) {
 	songs := c.a.asSongs(tracks)
-	pl, err := c.a.library.CreatePlaylist(title, description, songs)
-	if err == nil && c.a.RoamLearning() {
-		for _, t := range songs {
-			c.a.recordTaste(t, recommend.SignalFavorite)
-		}
-	}
-	return pl, err
+	return c.a.library.CreatePlaylist(title, description, songs)
 }
 
 // UpdatePlaylist changes the title and the description of a playlist.
@@ -181,13 +164,6 @@ func (c *Collection) AddToPlaylist(ctx context.Context, id string, tracks []medi
 		if err := c.a.spotify.AddToPlaylist(ctx, native, uris...); err != nil {
 			return err
 		}
-		if c.a.RoamLearning() {
-			for _, t := range tracks {
-				if t.Source == media.SourceSpotify {
-					c.a.recordTaste(t, recommend.SignalFavorite)
-				}
-			}
-		}
 		return nil
 	}
 	native, err = localID(id)
@@ -197,11 +173,6 @@ func (c *Collection) AddToPlaylist(ctx context.Context, id string, tracks []medi
 	songs := c.a.asSongs(tracks)
 	if err := c.a.library.AddToPlaylist(native, songs); err != nil {
 		return err
-	}
-	if c.a.RoamLearning() {
-		for _, t := range songs {
-			c.a.recordTaste(t, recommend.SignalFavorite)
-		}
 	}
 	return nil
 }
@@ -238,15 +209,6 @@ func (c *Collection) ImportPlaylist(ctx context.Context, id string) (media.Playl
 // count.
 func (c *Collection) RecordPlay(track media.Track) error {
 	c.a.reportYouTubePlay(track)
-	if c.a.wantsWiki(track) {
-		// The play counts once its 音乐百科 came, beside the player.
-		go func() {
-			if err := c.a.library.RecordPlay(c.a.asSong(c.a.withWiki(track))); err != nil {
-				log.Printf("mixmusic: counting a play of %s: %v", track.ID, err)
-			}
-		}()
-		return nil
-	}
 	return c.a.library.RecordPlay(c.a.asSong(track))
 }
 

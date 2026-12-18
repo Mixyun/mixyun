@@ -18,7 +18,7 @@ import (
 )
 
 // nasShell is a shell whose NAS index holds one song, and whose search
-// found a song of NetEase Cloud Music too.
+// found a song of YouTube Music too.
 func nasShell(t *testing.T) (*shell, app.NASAccount, media.Track) {
 	t.Helper()
 	s := newTestShell(t)
@@ -26,7 +26,7 @@ func nasShell(t *testing.T) (*shell, app.NASAccount, media.Track) {
 	track := account.Track("Albums", "Snowfall.flac")
 	s.loads["nas-index"] = &loaded[*app.NASLibrary]{done: true, value: app.NewNASLibrary(account, []media.Track{track})}
 	s.loads["search:snow"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
-		NetEase: media.SearchResults{Tracks: []media.Track{{ID: "ne:1", Source: media.SourceNetEase, Title: "Snow NetEase"}}},
+		YouTube: media.SearchResults{Tracks: []media.Track{{ID: "yt:1", Source: media.SourceYouTube, Title: "Snow YouTube"}}},
 	}}
 	return s, account, track
 }
@@ -38,7 +38,7 @@ func TestNASSourceSwitch(t *testing.T) {
 	s, account, track := nasShell(t)
 	tt := testerOf(t, s, 1280, 1400)
 	show(s, tt, searchPath("snow"))
-	if !tt.HasText(track.Title) || !tt.HasText("Snow NetEase") {
+	if !tt.HasText(track.Title) || !tt.HasText("Snow YouTube") {
 		t.Fatalf("with NAS on, Search shows %q", tt.Texts())
 	}
 
@@ -48,7 +48,7 @@ func TestNASSourceSwitch(t *testing.T) {
 	if tt.HasText(track.Title) {
 		t.Errorf("with NAS off, Search still shows %q", tt.Texts())
 	}
-	if !tt.HasText("Snow NetEase") {
+	if !tt.HasText("Snow YouTube") {
 		t.Errorf("with NAS off, the other services are gone: %q", tt.Texts())
 	}
 	if _, ok := s.loads["nas-index"]; ok {

@@ -5,7 +5,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 type listening struct {
@@ -52,8 +51,7 @@ func (p *Player) observeListening() {
 	history := &p.listening
 	entry, ok := state.Current()
 	if !ok || !state.Playing || state.Buffering || state.Loading || state.Waiting || state.Remote || state.Live ||
-		p.paused || !p.loaded || state.Source == nil || state.Source.Mode != ModeStream || entry.Track.Source != media.SourceNetEase ||
-		!p.svc.Settings().SourceOn(settings.SourceNetEase) {
+		p.paused || !p.loaded || state.Source == nil || state.Source.Mode != ModeStream {
 		history.resetInterval()
 		return
 	}

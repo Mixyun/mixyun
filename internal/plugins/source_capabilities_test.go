@@ -91,7 +91,7 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 		t.Fatalf("radio = %+v, %v", radio, err)
 	}
 	if _, err := h.a.Services().Preferences.Update(func(s *settings.Settings) {
-		s.SourcesOff = []string{settings.SourceNetEase, settings.SourceYouTubeMusic}
+		s.SourcesOff = []string{settings.SourceSpotify, settings.SourceYouTubeMusic}
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -30,9 +30,9 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "lyrics-picks")
 	c := preferenceCatalog(t, dir)
 	pref := LyricsPreference{
-		SourceKey:         settings.SourceNetEase,
-		SourceName:        "NetEase Cloud Music",
-		TranslationSource: TranslationNetEase,
+		SourceKey:         settings.LyricsLRCLIB,
+		SourceName:        "LRCLIB",
+		TranslationSource: TranslationUnison,
 		OffsetMs:          350,
 		VersionConfirmed:  true,
 		RecordingVersion:  "live",
@@ -41,8 +41,8 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := c.LyricsPreference(aSong)
-	if got.Version != lyricsPickVersion || got.Track != aSong.ID || got.SourceKey != settings.SourceNetEase ||
-		got.TranslationSource != TranslationNetEase || got.OffsetMs != 350 || !got.VersionConfirmed ||
+	if got.Version != lyricsPickVersion || got.Track != aSong.ID || got.SourceKey != settings.LyricsLRCLIB ||
+		got.TranslationSource != TranslationUnison || got.OffsetMs != 350 || !got.VersionConfirmed ||
 		got.RecordingVersion != "live" || got.UpdatedAt == 0 {
 		t.Fatalf("preference = %+v", got)
 	}
@@ -51,7 +51,7 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), `"version":1`) || !strings.Contains(string(data), `"sourceKey":"netease"`) {
+	if !strings.Contains(string(data), `"version":1`) || !strings.Contains(string(data), `"sourceKey":"lrclib"`) {
 		t.Errorf("file = %s", data)
 	}
 	// The next run reads the same preference.
@@ -60,7 +60,7 @@ func TestLyricsPreferenceKeptRoundTrip(t *testing.T) {
 		t.Errorf("next run reads %+v, want %+v", again, got)
 	}
 	// A timing kept with the preference applies to the picked source's lyrics alone.
-	ne := lyrics.Lyrics{Synced: true, Source: "NetEase Cloud Music"}
+	ne := lyrics.Lyrics{Synced: true, Source: "LRCLIB"}
 	other := lyrics.Lyrics{Synced: true, Source: "Unison"}
 	if d := next.LyricsOffset(aSong, ne); d != 350*time.Millisecond {
 		t.Errorf("picked source's timing = %v", d)

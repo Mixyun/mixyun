@@ -220,8 +220,6 @@ func discordServiceName(t media.Track) string {
 		return "YouTube Music"
 	case media.SourceSpotify:
 		return "Spotify"
-	case media.SourceNetEase:
-		return "NetEase Cloud Music"
 	case media.SourceJellyfin:
 		return "Jellyfin"
 	case media.SourceFile:
@@ -258,7 +256,7 @@ func discordServiceBadge(t media.Track) string {
 func discordListen(t media.Track) (label, link string) {
 	source := discordSource(t)
 	switch source {
-	case media.SourceYouTube, media.SourceSpotify, media.SourceNetEase:
+	case media.SourceYouTube, media.SourceSpotify:
 		label = "Listen on " + discordServiceName(t)
 	default:
 		return "", ""
@@ -273,8 +271,6 @@ func discordListen(t media.Track) (label, link string) {
 	switch source {
 	case media.SourceYouTube:
 		return label, "https://music.youtube.com/watch?v=" + url.QueryEscape(native)
-	case media.SourceNetEase:
-		return label, "https://music.163.com/#/song?id=" + url.QueryEscape(native)
 	}
 	kind := "track"
 	if t.IsEpisode() {

@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"image/png"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -132,55 +131,5 @@ func TestPhoneExportCoverUsesSaveCopy(t *testing.T) {
 	}
 	if _, err := os.Stat(got.path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("temp cover %q still exists after cancel (err=%v)", got.path, err)
-	}
-}
-
-// TestExportCoverNetEaseFallback falls back to the sized cover URL when the
-// unparameterized original image cannot be fetched.
-func TestExportCoverNetEaseFallback(t *testing.T) {
-	defer func(was bool) { onPhone = was }(onPhone)
-	onPhone = false
-
-	dst := filepath.Join(t.TempDir(), "cover")
-	asked := savesTo(t, dst)
-
-	s := newTestShell(t)
-	tr := media.Track{
-		ID:      "netease:1",
-		Source:  media.SourceNetEase,
-		Title:   "Night Ferry",
-		Artists: []media.Ref{{Name: "Harbour"}},
-		Artwork: []media.Image{{URL: "https://p1.music.126.net/abc/1.jpg?param=544y544", Width: 544, Height: 544}},
-	}
-	// Only the ?param=544y544 URL is available (e.g. offline cache or original too large).
-	s.art.src = coverMap{
-		"https://p1.music.126.net/abc/1.jpg?param=544y544": solidCover(48, 48, color.NRGBA{R: 200, G: 80, B: 60, A: 255}),
-	}
-
-	s.exportCover(tr)
-	select {
-	case <-asked:
-	case <-time.After(5 * time.Second):
-		t.Fatal("save dialog was not opened")
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for len(s.notes) == 0 && time.Now().Before(deadline) {
-		s.drain()
-		time.Sleep(10 * time.Millisecond)
-	}
-	if len(s.notes) != 1 || s.notes[0].Error {
-		t.Fatalf("notes = %+v, want success", s.notes)
-	}
-	f, err := os.Open(dst + ".png")
-	if err != nil {
-		t.Fatalf("exported cover missing: %v", err)
-	}
-	img, err := png.Decode(f)
-	f.Close()
-	if err != nil {
-		t.Fatalf("invalid exported PNG: %v", err)
-	}
-	if img.Bounds().Dx() != 48 || img.Bounds().Dy() != 48 {
-		t.Errorf("exported fallback bounds = %v, want 48x48", img.Bounds())
 	}
 }

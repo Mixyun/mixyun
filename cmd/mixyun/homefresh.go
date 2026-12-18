@@ -2,10 +2,9 @@ package main
 
 import "time"
 
-// homeFresh is how old NetEase's Home may grow while it shows, before it's
-// asked for again: its daily recommendations change once a day, at a time
-// of NetEase's, which the answers tell. freshRetry is how long an ask
-// waits after the one before, as one that failed.
+// homeFresh is how old a service's Home may grow while it shows, before
+// it's asked for again. freshRetry is how long an ask waits after the one
+// before, as one that failed.
 const (
 	homeFresh  = time.Hour
 	freshRetry = 5 * time.Minute

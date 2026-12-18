@@ -26,7 +26,7 @@ func TestPhoneGlassShowsContentUnderBars(t *testing.T) {
 	}
 	s.refresh()
 	tt := testerOf(t, s, w, h)
-	tapTab(s, tt, w, h, 0, 2)
+	tapTab(s, tt, w, h, 0, 1)
 	barTop := float32(h - phoneFoot)
 	row := func(label string) ui.Rect {
 		t.Helper()
@@ -95,7 +95,7 @@ func TestPhonePlainBarsFloatOverThePage(t *testing.T) {
 	s.refresh()
 	s.set.FrostedGlass = false
 	tt := testerOf(t, s, w, h)
-	tapTab(s, tt, w, h, 0, 2)
+	tapTab(s, tt, w, h, 0, 1)
 	// The room between the player bar and the tabs, over the page.
 	gapTop, gapBottom := float32(h)-phoneTabH-2*phoneFloat, float32(h)-phoneTabH-phoneFloat
 	before := tt.Image()
@@ -142,7 +142,7 @@ func TestPhoneSearchFloatsOverThePage(t *testing.T) {
 	tt := testerOf(t, s, w, h)
 	// The service's shelves, which testerOf leaves empty: some, long enough
 	// for the page to scroll.
-	s.loads["home:netease"] = &loaded[[]media.Shelf]{done: true, value: shelves(3, 4)}
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(3, 4)}
 	show(s, tt, "/")
 	find := func(label string) ui.Rect {
 		t.Helper()
@@ -243,7 +243,7 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 		}
 		// A tab, an icon alone, is labeled.
 		texts := slices.Compact(tt.Texts())
-		tabs := []string{"home", "roam", "library", "settings"}
+		tabs := []string{"home", "library", "settings"}
 		if has := len(texts) >= len(tabs) && slices.Equal(texts[len(texts)-len(tabs):], tabs); has != c.phone {
 			t.Errorf("%dx%d: the tabs show %v, want %v: %q", c.w, c.h, has, c.phone, texts)
 		}
@@ -268,14 +268,14 @@ func TestPhoneTabs(t *testing.T) {
 			t.Errorf("%dx%d: no search box on Home: %q", w, h, tt.Texts())
 		}
 		tapTab(s, tt, w, h, 0, 1)
-		if s.router.Path() != "/roam" || s.phone.tab != 1 || s.router.CanGoBack() {
-			t.Fatalf("%dx%d: Roam's tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
+		if s.router.Path() != "/library" || s.phone.tab != 1 || s.router.CanGoBack() {
+			t.Fatalf("%dx%d: Library's tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
 		}
 		if _, ok := tt.Find(locales.TopbarBack()); ok {
 			t.Errorf("%dx%d: a way back on a tab's first page", w, h)
 		}
-		tapTab(s, tt, w, h, 0, 3)
-		if s.router.Path() != "/settings" || s.phone.tab != 3 || s.router.CanGoBack() {
+		tapTab(s, tt, w, h, 0, 2)
+		if s.router.Path() != "/settings" || s.phone.tab != 2 || s.router.CanGoBack() {
 			t.Fatalf("%dx%d: Settings' tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
 		}
 		for _, section := range shownSettingsTabs() {
@@ -290,7 +290,7 @@ func TestPhoneTabs(t *testing.T) {
 			}
 		}
 		tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
-		if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
+		if s.router.Path() != "/settings/playback" || s.phone.tab != 2 {
 			t.Fatalf("%dx%d: Settings' Playback went to %q, tab %d", w, h, s.router.Path(), s.phone.tab)
 		}
 		tapOn(t, s, tt, locales.TopbarBack())
@@ -300,15 +300,15 @@ func TestPhoneTabs(t *testing.T) {
 		tt.Scroll(float32(w)/2, 160, 0, 10_000)
 		tt.Advance(time.Second)
 		tapOn(t, s, tt, "stats")
-		if s.router.Path() != "/stats" || s.phone.tab != 3 {
+		if s.router.Path() != "/stats" || s.phone.tab != 2 {
 			t.Fatalf("%dx%d: Settings' stats went to %q, tab %d", w, h, s.router.Path(), s.phone.tab)
 		}
 		tapOn(t, s, tt, locales.TopbarBack())
 		if s.router.Path() != "/settings" {
 			t.Fatalf("%dx%d: back from stats went to %q", w, h, s.router.Path())
 		}
-		tapTab(s, tt, w, h, 0, 2)
-		if s.router.Path() != "/library" || s.phone.tab != 2 || s.router.CanGoBack() {
+		tapTab(s, tt, w, h, 0, 1)
+		if s.router.Path() != "/library" || s.phone.tab != 1 || s.router.CanGoBack() {
 			t.Errorf("%dx%d: Library's tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
 		}
 	}
@@ -363,7 +363,7 @@ func TestPhoneSettingsStacksMorePages(t *testing.T) {
 				}
 				return r
 			}
-			tapTab(s, tt, tc.w, tc.h, bottom, 3)
+			tapTab(s, tt, tc.w, tc.h, bottom, 2)
 			if s.router.Path() != "/settings" {
 				t.Fatalf("Settings tab opened %q", s.router.Path())
 			}
@@ -390,7 +390,7 @@ func TestPhoneSettingsStacksMorePages(t *testing.T) {
 				{locales.RailStats(), "/stats"},
 				{locales.RailMarketplace(), "/marketplace"},
 			} {
-				tapTab(s, tt, tc.w, tc.h, bottom, 3)
+				tapTab(s, tt, tc.w, tc.h, bottom, 2)
 				tt.Scroll(float32(tc.w)/2, 160, 0, 10_000)
 				tt.Advance(time.Second)
 				label := s.lk.words(dest.label)
@@ -402,7 +402,7 @@ func TestPhoneSettingsStacksMorePages(t *testing.T) {
 			// Legacy /more route redirects cleanly to /settings.
 			show(s, tt, morePath)
 			tt.Frame()
-			if s.router.Path() != "/settings" || s.phone.tab != 3 {
+			if s.router.Path() != "/settings" || s.phone.tab != 2 {
 				t.Fatalf("legacy %q landed on %q, tab %d", morePath, s.router.Path(), s.phone.tab)
 			}
 		})
@@ -432,7 +432,6 @@ func TestPhoneHeadsUnderTheTabs(t *testing.T) {
 	defer func(was func(*shell, *ui.Context) bool) { tabBarNames = was }(tabBarNames)
 	for _, page := range []struct{ path, title string }{
 		{"/settings", locales.SettingsTitle()},
-		{"/roam", locales.RoamTitle()},
 	} {
 		bar(false)
 		show(s, tt, page.path)
@@ -644,16 +643,16 @@ func TestPhoneTabBarDrag(t *testing.T) {
 		tt.Advance(500 * time.Millisecond)
 	}
 
-	// Drag from Home (0) across Roam (1) onto Library (2).
-	dragTabs(0, 2)
-	if s.router.Path() != "/library" || s.phone.tab != 2 || s.router.CanGoBack() {
-		t.Fatalf("drag 0->2 landed on %q, tab %d, back %v", s.router.Path(), s.phone.tab, s.router.CanGoBack())
+	// Drag from Home (0) onto Library (1).
+	dragTabs(0, 1)
+	if s.router.Path() != "/library" || s.phone.tab != 1 || s.router.CanGoBack() {
+		t.Fatalf("drag 0->1 landed on %q, tab %d, back %v", s.router.Path(), s.phone.tab, s.router.CanGoBack())
 	}
 
-	// Drag from Library (2) onto Settings (3).
-	dragTabs(2, 3)
-	if s.router.Path() != "/settings" || s.phone.tab != 3 {
-		t.Fatalf("drag 2->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
+	// Drag from Library (1) onto Settings (2).
+	dragTabs(1, 2)
+	if s.router.Path() != "/settings" || s.phone.tab != 2 {
+		t.Fatalf("drag 1->2 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
 	// On a nested Settings subpage, dragging out and back to Settings does not
@@ -662,39 +661,39 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	if s.router.Path() != "/settings/playback" {
 		t.Fatalf("opened %q, want /settings/playback", s.router.Path())
 	}
-	x3, y := tabCenter(3)
+	x2, y := tabCenter(2)
 	x1, _ := tabCenter(1)
-	tt.FingerDown(x3, y)
+	tt.FingerDown(x2, y)
 	tt.Frame()
 	for step := float32(1); step <= 4; step++ {
-		tt.FingerMove(x3+(x1-x3)*step/4, y)
+		tt.FingerMove(x2+(x1-x2)*step/4, y)
 		tt.Frame()
 	}
 	for step := float32(1); step <= 4; step++ {
-		tt.FingerMove(x1+(x3-x1)*step/4, y)
+		tt.FingerMove(x1+(x2-x1)*step/4, y)
 		tt.Frame()
 	}
-	tt.FingerUp(x3, y)
+	tt.FingerUp(x2, y)
 	s.drain()
 	tt.Frame()
 	tt.Frame()
-	if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
+	if s.router.Path() != "/settings/playback" || s.phone.tab != 2 {
 		t.Fatalf("drag out and back changed page to %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
-	// Starting a drag on a non-active tab (Roam) and dragging left to Home lands on Home.
+	// Starting a drag on a non-active tab (Library) and dragging left to Home lands on Home.
 	dragTabs(1, 0)
 	if s.router.Path() != "/" || s.phone.tab != 0 {
-		t.Fatalf("drag 1->0 while on tab 3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
+		t.Fatalf("drag 1->0 while on tab 2 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
 	// A canceled drag mid-way leaves the current tab untouched.
 	x0, _ := tabCenter(0)
-	x2, _ := tabCenter(2)
+	xt, _ := tabCenter(2)
 	tt.FingerDown(x0, y)
 	tt.Frame()
 	for step := float32(1); step <= 6; step++ {
-		tt.FingerMove(x0+(x2-x0)*step/6, y)
+		tt.FingerMove(x0+(xt-x0)*step/6, y)
 		tt.Frame()
 	}
 	tt.FingerCancel()
@@ -705,7 +704,7 @@ func TestPhoneTabBarDrag(t *testing.T) {
 		t.Fatalf("canceled drag switched to %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
-	// A quick short flick right on Home advances to Roam.
+	// A quick short flick right on Home advances to Library.
 	tt.FingerDown(x0, y)
 	tt.Frame()
 	tt.Advance(10 * time.Millisecond)
@@ -719,23 +718,23 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
-	if s.router.Path() != "/roam" || s.phone.tab != 1 {
-		t.Fatalf("quick flick right landed on %q, tab %d, want /roam (1)", s.router.Path(), s.phone.tab)
+	if s.router.Path() != "/library" || s.phone.tab != 1 {
+		t.Fatalf("quick flick right landed on %q, tab %d, want /library (1)", s.router.Path(), s.phone.tab)
 	}
 
 	// Mouse dragging across the bar in a narrow window also switches tabs.
 	tt.Press(x1, y)
 	tt.Frame()
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(x1+(x3-x1)*step/8, y)
+		tt.Move(x1+(x2-x1)*step/8, y)
 		tt.Frame()
 	}
-	tt.Release(x3, y)
+	tt.Release(x2, y)
 	s.drain()
 	tt.Frame()
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
-	if s.router.Path() != "/settings" || s.phone.tab != 3 {
-		t.Fatalf("mouse drag 1->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
+	if s.router.Path() != "/settings" || s.phone.tab != 2 {
+		t.Fatalf("mouse drag 1->2 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 }

@@ -18,15 +18,10 @@ import (
 
 func init() { addSettings("accounts", 10, (*shell).accountSettings) }
 
-// accountSettings sign in and out of Spotify, NetEase Cloud Music, YouTube
-// Music and Last.fm: in Settings › Accounts, and in the guide of the first
-// launch.
+// accountSettings sign in and out of Spotify, YouTube Music and Last.fm:
+// in Settings › Accounts, and in the guide of the first launch.
 func (s *shell) accountSettings(c *ui.Context) {
 	st := s.accounts()
-	// A source turned off keeps its account signed in, out of sight.
-	if s.sourceOn(media.SourceNetEase) {
-		s.neteaseAccount(c, st.NetEase)
-	}
 	if s.sourceOn(media.SourceSpotify) {
 		s.spotifyAccount(c, st.Spotify)
 	}

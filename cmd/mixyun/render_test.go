@@ -20,7 +20,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
-	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tools"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -84,12 +83,6 @@ func (p testPlayer) Skip(t media.Track) string {
 		return player.SkipDisliked
 	}
 	return ""
-}
-
-func (p testPlayer) RecordListening(event recommend.Event) {
-	if p.a != nil {
-		p.a.RecordListening(event)
-	}
 }
 
 // testStream is an engine that plays at once, silently: its time moves
@@ -247,7 +240,7 @@ func TestRender(t *testing.T) {
 	for i := range testTracks {
 		trackItems = append(trackItems, media.Item{Kind: media.ItemTrack, Track: &testTracks[i]})
 	}
-	s.loads["home:netease"] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{
 		{Title: "Listen again", Source: media.SourceYouTube, Items: trackItems},
 		{Title: "Albums for you", Source: media.SourceYouTube, Items: items},
 	}}
@@ -306,7 +299,7 @@ func TestRender(t *testing.T) {
 	s.panel = ""
 
 	s.loads["search:midnight"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
-		NetEase: media.SearchResults{Tracks: testTracks[:3], Albums: []media.Album{album}, Artists: []media.Artist{{ID: "ar-m83", Name: "M83", Source: media.SourceYouTube}}},
+		YouTube: media.SearchResults{Tracks: testTracks[:3], Albums: []media.Album{album}, Artists: []media.Artist{{ID: "ar-m83", Name: "M83", Source: media.SourceYouTube}}},
 		Spotify: media.SearchResults{Tracks: testTracks[3:]}, SpotifySignedIn: true}}
 	s.navigate(searchPath("midnight"))
 	renderTo(t, s, tt, dir, "search")
@@ -359,7 +352,7 @@ func TestRenderThemes(t *testing.T) {
 	for i := range testTracks {
 		items = append(items, media.Item{Kind: media.ItemTrack, Track: &testTracks[i]})
 	}
-	s.loads["home:netease"] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{{Title: "Listen again", Source: media.SourceYouTube, Items: items}}}
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{{Title: "Listen again", Source: media.SourceYouTube, Items: items}}}
 	s.p.PlayTracks(testTracks, 1)
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	for _, theme := range []struct {

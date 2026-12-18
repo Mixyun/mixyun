@@ -21,7 +21,7 @@ func TestSourcesMovedToMarketplaceAndPlugins(t *testing.T) {
 	if s.router.Path() != "/marketplace/sources" {
 		t.Fatalf("old sources path = %q, want /marketplace/sources", s.router.Path())
 	}
-	for _, want := range []string{s.lk.words(locales.SourcesGroup()), sourceLabel(settings.SourceNetEase), sourceLabel(settings.SourceNAS), locales.MarketplaceBuiltIn(), locales.SettingsTabAccounts()} {
+	for _, want := range []string{s.lk.words(locales.SourcesGroup()), sourceLabel(settings.SourceYouTubeMusic), sourceLabel(settings.SourceNAS), locales.MarketplaceBuiltIn(), locales.SettingsTabAccounts()} {
 		if !tt.HasText(want) {
 			t.Errorf("Marketplace › Sources lacks %q: %q", want, tt.Texts())
 		}
@@ -68,7 +68,7 @@ func TestSourcesMovedToMarketplaceAndPlugins(t *testing.T) {
 	s.set.RegistryOff = true
 	s.save()
 	show(s, tt, "/marketplace/sources")
-	if !tt.HasText(sourceLabel(settings.SourceNetEase)) || tt.HasText(locales.MarketplaceOff()) {
+	if !tt.HasText(sourceLabel(settings.SourceYouTubeMusic)) || tt.HasText(locales.MarketplaceOff()) {
 		t.Fatalf("offline source management unavailable: %q", tt.Texts())
 	}
 	if s.loads["registry"] != nil {

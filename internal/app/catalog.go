@@ -32,7 +32,6 @@ type Catalog struct{ a *App }
 type SearchResponse struct {
 	Additional map[media.Source]media.SearchResults `json:"additional,omitempty"`
 	YouTube    media.SearchResults                  `json:"youtube"`
-	NetEase    media.SearchResults                  `json:"netease"`
 	Spotify    media.SearchResults                  `json:"spotify"`
 	// SpotifySignedIn tells whether Spotify was searched.
 	SpotifySignedIn bool `json:"spotifySignedIn"`
@@ -47,8 +46,8 @@ func emptyResults() media.SearchResults {
 	return catalog.EmptyResults()
 }
 
-// Search searches NetEase Cloud Music, and Spotify when the user signed in, and
-// keeps the query among the recent searches.
+// Search searches YouTube Music, Spotify when the user signed in and the
+// plugin sources, and keeps the query among the recent searches.
 func (c *Catalog) Search(ctx context.Context, query string) (SearchResponse, error) {
 	return c.SearchProgress(ctx, query, nil)
 }
@@ -61,8 +60,8 @@ func (c *Catalog) SearchProgress(ctx context.Context, query string, publish func
 	return res, err
 }
 
-// search searches NetEase Cloud Music and YouTube Music, and Spotify when
-// the user signed in: an AI assistant's searches aren't the user's own. It
+// search searches YouTube Music, Spotify when the user signed in and the
+// plugin sources: an AI assistant's searches aren't the user's own. It
 // fails only when every service searched did.
 func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, error) {
 	return c.runSearch(ctx, query, nil)
@@ -82,7 +81,6 @@ func (c *Catalog) SearchBuiltin(ctx context.Context, query string) (SearchRespon
 // plugin sources that searchFuncs adds.
 func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
 	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
-	fn.Register(media.SourceNetEase, c.a.netease.Search)
 	if c.a.jellyfinSearchReady() {
 		fn.Register(media.SourceJellyfin, c.a.jellyfinSearch)
 	}
@@ -122,7 +120,6 @@ func (c *Catalog) runSearch(ctx context.Context, query string, publish func(cata
 func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 	bySource := map[media.Source]media.SearchResults{
 		media.SourceYouTube:   coreRes.YouTube,
-		media.SourceNetEase:   coreRes.NetEase,
 		media.SourceSpotify:   coreRes.Spotify,
 		media.SourceFile:      coreRes.Local,
 		media.SourceNavidrome: coreRes.Navidrome,
@@ -133,7 +130,6 @@ func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 	return SearchResponse{
 		Additional:      coreRes.Additional,
 		YouTube:         coreRes.YouTube,
-		NetEase:         coreRes.NetEase,
 		Spotify:         coreRes.Spotify,
 		SpotifySignedIn: coreRes.SpotifySignedIn,
 		Errors:          coreRes.Errors,
@@ -154,18 +150,15 @@ func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.Search
 }
 
 // Suggestions returns what to suggest for what the user typed: the
-// searches, songs, albums, artists and playlists of NetEase Cloud Music,
-// YouTube Music and the plugin sources that offer them in turn, NetEase's
-// first, or the recent searches while nothing is typed.
+// searches, songs, albums, artists and playlists of YouTube Music and the
+// plugin sources that offer them in turn, or the recent searches while
+// nothing is typed.
 func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggestions, error) {
 	if strings.TrimSpace(input) == "" {
 		return media.Suggestions{Searches: c.a.library.Searches()}, nil
 	}
 	config := c.a.settings.Get()
 	var sources []suggestFunc
-	if media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase) {
-		sources = append(sources, c.a.netease.Suggestions)
-	}
 	if media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube) {
 		sources = append(sources, c.a.youtube.Suggestions)
 	}
@@ -183,11 +176,8 @@ func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggesti
 
 type suggestFunc func(context.Context, string) (media.Suggestions, error)
 
-func sourceSuggestions(ctx context.Context, input string, config settings.Settings, netease, youtubeMusic suggestFunc) (media.Suggestions, error) {
+func sourceSuggestions(ctx context.Context, input string, config settings.Settings, youtubeMusic suggestFunc) (media.Suggestions, error) {
 	var sources []suggestFunc
-	if media.SourceNetEase.Info().Suggestions && config.MediaOn(media.SourceNetEase) {
-		sources = append(sources, netease)
-	}
 	if media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube) {
 		sources = append(sources, youtubeMusic)
 	}
@@ -247,15 +237,6 @@ func (c *Catalog) SpotifyHome(ctx context.Context) ([]media.Shelf, error) {
 	return c.a.spotify.Home(ctx, me.ID)
 }
 
-// NetEaseHome returns NetEase Cloud Music's shelves of the home page: the
-// user's daily songs, recommended playlists and own playlists once they
-// signed in, and the charts.
-func (c *Catalog) NetEaseHome(ctx context.Context) ([]media.Shelf, error) {
-	ctx, cancel := context.WithTimeout(ctx, shelfTimeout)
-	defer cancel()
-	return c.a.netease.Home(ctx, c.a.neteaseUserID(ctx))
-}
-
 // YouTubeHome returns YouTube Music's shelves of the home page: the
 // user's own there once they signed in.
 func (c *Catalog) YouTubeHome(ctx context.Context) ([]media.Shelf, error) {
@@ -298,8 +279,6 @@ func (c *Catalog) Album(ctx context.Context, id string) (media.Album, error) {
 	switch source {
 	case media.SourceYouTube:
 		return c.a.youtube.Album(ctx, native)
-	case media.SourceNetEase:
-		return c.a.netease.Album(ctx, native)
 	case media.SourceNavidrome:
 		return c.a.navidrome.Album(ctx, native)
 	case media.SourceSpotify:
@@ -329,8 +308,6 @@ func (c *Catalog) Artist(ctx context.Context, id string) (media.Artist, error) {
 	switch source {
 	case media.SourceYouTube:
 		return c.a.youtube.Artist(ctx, native)
-	case media.SourceNetEase:
-		return c.a.netease.Artist(ctx, native)
 	case media.SourceNavidrome:
 		return c.a.navidrome.Artist(ctx, native)
 	case media.SourceSpotify:
@@ -389,8 +366,6 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 			p.Saved = a.spotifyHas(ctx, spotify.URI("playlist", native))
 		}
 		return p, err
-	case media.SourceNetEase:
-		return a.netease.Playlist(ctx, native, a.neteaseUserID(ctx))
 	case media.SourceJellyfin:
 		return a.jellyfinPlaylist(ctx, native)
 	case media.SourceLocal:
@@ -501,8 +476,6 @@ func (c *Catalog) radio(ctx context.Context, seed media.Track, skip []string) ([
 	}
 	var tracks []media.Track
 	switch source {
-	case media.SourceNetEase:
-		tracks, err = c.a.netease.Similar(ctx, videoID)
 	case media.SourceYouTube:
 		tracks, err = c.a.youtube.Radio(ctx, videoID)
 	default:
@@ -634,17 +607,6 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	if rev := c.a.lyricsPluginRevision(); rev > 0 {
 		kept += fmt.Sprintf(" plugins=%d", rev)
 	}
-	// Whether NetEase Cloud Music is on, and which recording of it a track
-	// is matched to, are part of the key of its own lyrics: switched off,
-	// they read what the other sources have, and ask it nothing; matched
-	// anew to another recording, they aren't the ones kept for this one.
-	// The match and the source's switch are taken once, for the key and for
-	// the answer kept under it.
-	neTrack, neMatched := c.neteaseMatch(track)
-	neOn := neMatched && s.SourceOn(media.NetEaseSetting)
-	if neMatched {
-		kept += fmt.Sprintf(" ne=%t ne_id=%s", neOn, neTrack.ID)
-	}
 	if !restricted {
 		if l, ok := c.a.lyricsMemo.get(kept); ok {
 			return l, nil
@@ -653,16 +615,6 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 	// A file of no artist, as a voice memo, is looked for nowhere.
 	if localfiles.NoArtist(track) {
 		return lyrics.Lyrics{}, lyricsError{"No lyrics found for this track.", lyrics.ErrNotFound}
-	}
-	// NetEase Cloud Music's own come first, of its songs and of the
-	// tracks matched to one. Kept under the key they are read with.
-	if neOn {
-		if l, ok := c.neteaseLyricsOf(ctx, track, neTrack); ok {
-			if !restricted {
-				c.a.lyricsMemo.put(kept, l)
-			}
-			return l, nil
-		}
 	}
 	q := lyricsQuery(track)
 	q.VideoID = c.videoID(track)
@@ -843,86 +795,8 @@ func (c *Catalog) Related(ctx context.Context, track media.Track) ([]media.Shelf
 	return shelves, nil
 }
 
-// neteaseLyrics returns NetEase Cloud Music's synchronized lyrics of a
-// track, if it has them: of the track itself, or of its match there.
-func (c *Catalog) neteaseLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, bool) {
-	if !c.sourceOn(settings.SourceNetEase) {
-		return lyrics.Lyrics{}, false
-	}
-	ne, ok := c.neteaseMatch(track)
-	if !ok {
-		return lyrics.Lyrics{}, false
-	}
-	return c.neteaseLyricsOf(ctx, track, ne)
-}
-
-// neteaseLyricsOf asks NetEase Cloud Music for the lyrics of the recording
-// ne of track, as the match was taken once for the key the answer is kept
-// under.
-func (c *Catalog) neteaseLyricsOf(ctx context.Context, track, ne media.Track) (lyrics.Lyrics, bool) {
-	l, _, ok := c.neteaseLyricsAnswer(ctx, track, ne)
-	return l, ok
-}
-
 // sourceOn reports whether the user left a source on, as the settings say: a
 // catalog built without settings, as tests build them, has every source on.
 func (c *Catalog) sourceOn(key string) bool {
 	return c.a.settings == nil || c.a.settings.Get().SourceOn(key)
-}
-
-// neteaseMatch is the NetEase Cloud Music recording a track is, or is
-// matched to: its own lyrics are of that recording.
-func (c *Catalog) neteaseMatch(track media.Track) (media.Track, bool) {
-	ne, ok := c.a.matcher.Matched(track)
-	return ne, ok && ne.Source == media.SourceNetEase
-}
-
-// neteaseLyricsSource names NetEase Cloud Music as the source of lyrics.
-const neteaseLyricsSource = lyricssources.NetEaseSource
-
-// neteaseTranslation returns NetEase Cloud Music's own translation of
-// its lyrics l of a track into Chinese, the one language it has them in,
-// with their words in Latin letters where it has those: its listeners
-// wrote them for the song, line by line. None for lyrics of elsewhere,
-// another language, or a song it has no translation of.
-func (c *Catalog) neteaseTranslation(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
-	if l.Source != neteaseLyricsSource {
-		return lyrics.Translation{}, false
-	}
-	return c.neteaseTranslationAny(ctx, track, l, to)
-}
-
-// neteaseTranslationAny aligns NetEase Cloud Music's own translation of a
-// recording to lyrics l of another source, when NetEase has the recording.
-func (c *Catalog) neteaseTranslationAny(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
-	if to != "zh" || !c.sourceOn(settings.SourceNetEase) || c.a.netease == nil {
-		return lyrics.Translation{}, false
-	}
-	ne, ok := c.recordingFromPreference(track, c.LyricsPreference(track), media.SourceNetEase)
-	if !ok {
-		ne, ok = c.neteaseMatch(track)
-	}
-	if !ok {
-		ne, ok = c.neteaseRecording(ctx, track, c.lyricsSettings())
-	}
-	if !ok {
-		return lyrics.Translation{}, false
-	}
-	_, native, err := media.ParseID(ne.ID)
-	if err != nil {
-		return lyrics.Translation{}, false
-	}
-	found, err := c.a.netease.Lyrics(ctx, native)
-	if err != nil {
-		return lyrics.Translation{}, false
-	}
-	tr, _ := lyricssources.AlignNetEaseTranslation(found, l, to)
-	some := false
-	for _, line := range tr.Lines {
-		if line.Text != "" {
-			some = true
-			break
-		}
-	}
-	return tr, some
 }

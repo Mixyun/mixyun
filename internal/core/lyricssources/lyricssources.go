@@ -1,10 +1,8 @@
-// Package lyricssources implements Mixyun's lyrics source ordering, ranking,
-// local file lyrics reading, and NetEase YRC/LRC parsing/alignment without
-// depending on MyGo.
+// Package lyricssources implements Mixyun's lyrics source ordering, ranking
+// and local file lyrics reading without depending on MyGo.
 package lyricssources
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,7 +18,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 	"github.com/fzn0x/mixmusic/internal/stream"
@@ -28,9 +25,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/youtube"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
-
-// NetEaseSource names NetEase Cloud Music as the source of lyrics.
-const NetEaseSource = "NetEase Cloud Music"
 
 // ErrNotAsked indicates a source of lyrics was skipped for this track (e.g.
 // BetterLyrics for a track without an album).
@@ -194,45 +188,6 @@ func Query(t media.Track) lyrics.Query {
 		q.Album = t.Album.Name
 	}
 	return q
-}
-
-// ParseNetEase converts a NetEase SongLyrics response into lyrics.Lyrics.
-func ParseNetEase(found netease.SongLyrics) (lyrics.Lyrics, bool) {
-	if found.PureMusic {
-		return lyrics.Lyrics{Instrumental: true, Lines: []lyrics.Line{}, Source: NetEaseSource}, true
-	}
-	lines := lyrics.ParseYRC(found.YRC)
-	if len(lines) < 2 {
-		lines = lyrics.ParseLRC(found.LRC)
-	}
-	if len(lines) < 2 {
-		return lyrics.Lyrics{}, false
-	}
-	l := lyrics.Lyrics{Synced: true, Lines: lines, Source: NetEaseSource}
-	l.Language = lyrics.GuessLanguage(l.Lines)
-	return l, true
-}
-
-// AlignNetEaseTranslation aligns NetEase's built-in Chinese translation and
-// romanization to l's lines.
-func AlignNetEaseTranslation(found netease.SongLyrics, l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
-	meaning, roman := found.Translation, found.Roman
-	if len(l.Lines) > 0 && l.Lines[0].Words != nil {
-		meaning, roman = cmp.Or(found.YRCTranslation, meaning), cmp.Or(found.YRCRoman, roman)
-	}
-	meanings, romans := lyrics.AlignLRC(l.Lines, meaning), lyrics.AlignLRC(l.Lines, roman)
-	tr := lyrics.Translation{From: l.Language, To: to, Lines: make([]lyrics.TranslatedLine, len(l.Lines))}
-	some := false
-	for i, line := range l.Lines {
-		if meanings[i] != line.Text {
-			tr.Lines[i].Text = meanings[i]
-		}
-		if romans[i] != line.Text {
-			tr.Lines[i].Romanized = romans[i]
-		}
-		some = some || tr.Lines[i].Text != "" || tr.Lines[i].Romanized != ""
-	}
-	return tr, some
 }
 
 // MaxLRC bounds the bytes of a .lrc file that is read.

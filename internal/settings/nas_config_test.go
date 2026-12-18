@@ -12,12 +12,12 @@ import (
 // config naming NAS off is kept once NAS is known.
 func TestNASSourceOldConfigCompatibility(t *testing.T) {
 	var old Settings
-	if err := json.Unmarshal([]byte(`{"sourcesOff":["netease"]}`), &old); err != nil {
+	if err := json.Unmarshal([]byte(`{"sourcesOff":["spotify"]}`), &old); err != nil {
 		t.Fatal(err)
 	}
 	got := old.Clean()
-	if !got.SourceOn(SourceNAS) || !got.MediaOn(media.SourceNAS) || got.MediaOn(media.SourceNetEase) {
-		t.Fatalf("old config: NAS on=%v/%v netease on=%v", got.SourceOn(SourceNAS), got.MediaOn(media.SourceNAS), got.MediaOn(media.SourceNetEase))
+	if !got.SourceOn(SourceNAS) || !got.MediaOn(media.SourceNAS) || got.MediaOn(media.SourceSpotify) {
+		t.Fatalf("old config: NAS on=%v/%v spotify on=%v", got.SourceOn(SourceNAS), got.MediaOn(media.SourceNAS), got.MediaOn(media.SourceSpotify))
 	}
 
 	var withNAS Settings
@@ -30,7 +30,7 @@ func TestNASSourceOldConfigCompatibility(t *testing.T) {
 	}
 
 	var oldAll Settings
-	if err := json.Unmarshal([]byte(`{"sourcesOff":["netease","spotify","youtubeMusic","youtube","files","podcasts","qqmusic"]}`), &oldAll); err != nil {
+	if err := json.Unmarshal([]byte(`{"sourcesOff":["spotify","youtubeMusic","youtube","files","podcasts","qqmusic"]}`), &oldAll); err != nil {
 		t.Fatal(err)
 	}
 	got = oldAll.Clean()

@@ -28,7 +28,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 		DurationMs: 269000, ISRC: "TWK97123456",
 	}
 	neRemaster := media.Track{
-		ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered 2025)",
+		ID: "jf:1", Source: media.SourceJellyfin, Title: "晴天 (Remastered 2025)",
 		Artists:    []media.Ref{{Name: "周杰伦 (Jay Chou)"}},
 		DurationMs: 269000,
 	}
@@ -43,7 +43,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 		DurationMs: 270000, Video: true, VideoType: media.VideoOfficial, Plays: 1_200_000,
 	}
 	neLive := media.Track{
-		ID: "ne:live", Source: media.SourceNetEase, Title: "晴天 (Live)",
+		ID: "jf:live", Source: media.SourceJellyfin, Title: "晴天 (Live)",
 		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 300000,
 	}
 	ytCover := media.Track{
@@ -55,14 +55,14 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
 	}
 	neCover := media.Track{
-		ID: "ne:cover2", Source: media.SourceNetEase, Title: "晴天 (翻唱)",
+		ID: "jf:cover2", Source: media.SourceJellyfin, Title: "晴天 (翻唱)",
 		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
 	}
 
 	res := app.SearchResponse{
 		SpotifySignedIn: true,
 		Spotify:         media.SearchResults{Tracks: []media.Track{spStudio, spInst}},
-		NetEase:         media.SearchResults{Tracks: []media.Track{neRemaster, neLive, neCover}},
+		Additional:      map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{neRemaster, neLive, neCover}}},
 		YouTube:         media.SearchResults{Tracks: []media.Track{ytAudio, ytCover}, Videos: []media.Track{ytVideo}},
 	}
 	res.Aggregated = aggregateSearchResponse(res)
@@ -71,7 +71,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 	tt := testerOf(t, s, 1280, 1400)
 	show(s, tt, searchPath("晴天"))
 
-	// Studio group across Spotify, NetEase, YouTube audio & official video collapses into 1 group (3 sources).
+	// Studio group across Spotify, Jellyfin, YouTube audio & official video collapses into 1 group (3 sources).
 	if !tt.HasText("3 sources") {
 		t.Fatalf("expected studio group with '3 sources', got: %q", tt.Texts())
 	}
@@ -81,7 +81,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 			t.Fatalf("distinct recording %q missing from results: %q", want, tt.Texts())
 		}
 	}
-	// Official video and NetEase remaster title stay hidden inside the Songs group until expanded.
+	// Official video and Jellyfin remaster title stay hidden inside the Songs group until expanded.
 	if tt.HasText("晴天 (Remastered 2025)") {
 		t.Fatalf("collapsed group already rendered expanded variant rows: %q", tt.Texts())
 	}
@@ -89,7 +89,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 	// Expand the group to inspect available sources and version/variant details.
 	click(t, s, tt, "3 sources")
 	for _, want := range []string{
-		"Spotify", "网易云音乐", "YouTube Music",
+		"Spotify", "Jellyfin", "YouTube Music",
 		"晴天 (Remastered 2025)", "周杰伦 - 晴天 (Official Video)",
 		"Remaster · 2025", locales.SearchGroupOfficialVideo(), locales.SearchGroupSelected(),
 		"1.2M views",
@@ -109,7 +109,7 @@ func TestSearchRecordingGroupsHighConfidenceAndDistinctVersions(t *testing.T) {
 func TestSearchRecordingGroupsLowConfidenceSeparate(t *testing.T) {
 	s := newTestShell(t)
 	spA := media.Track{ID: "sp:a", Source: media.SourceSpotify, Title: "Skyline", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 200000}
-	neA := media.Track{ID: "ne:a", Source: media.SourceNetEase, Title: "Skyline (Remastered)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 200000}
+	neA := media.Track{ID: "jf:a", Source: media.SourceJellyfin, Title: "Skyline (Remastered)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 200000}
 	ytLow := media.Track{ID: "yt:low", Source: media.SourceYouTube, Title: "Skyline (Acoustic Bootleg)", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 215000}
 
 	spB := media.Track{ID: "sp:b", Source: media.SourceSpotify, Title: "Harbour", Artists: []media.Ref{{Name: "Ada Field"}}, DurationMs: 180000}
@@ -118,13 +118,13 @@ func TestSearchRecordingGroupsLowConfidenceSeparate(t *testing.T) {
 	res := app.SearchResponse{
 		SpotifySignedIn: true,
 		Spotify:         media.SearchResults{Tracks: []media.Track{spA, spB}},
-		NetEase:         media.SearchResults{Tracks: []media.Track{neA}},
+		Additional:      map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{neA}}},
 		YouTube:         media.SearchResults{Tracks: []media.Track{ytLow, ytLowB}},
 		Aggregated: []match.AggregatedTrack{
 			{
 				Key: "skyline|ada field|original", Title: spA.Title, Artists: spA.Artists, Version: match.VersionOriginal,
 				Platforms: []match.PlatformTrack{
-					{Source: media.SourceNetEase, Track: neA, Score: 0.96},
+					{Source: media.SourceJellyfin, Track: neA, Score: 0.96},
 					{Source: media.SourceSpotify, Track: spA, Score: 1.0},
 					{Source: media.SourceYouTube, Track: ytLow, Score: 0.72}, // below high-confidence threshold
 				},
@@ -166,7 +166,7 @@ func TestSearchRecordingGroupsManualPickQualityAndPlaylistIntegrity(t *testing.T
 		DurationMs: 240000, ISRC: "US1234500001",
 	}
 	neTrack := media.Track{
-		ID: "ne:song1", Source: media.SourceNetEase, Title: "Night Drive (Remastered)",
+		ID: "jf:song1", Source: media.SourceJellyfin, Title: "Night Drive (Remastered)",
 		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
 		DurationMs: 240000,
 	}
@@ -184,7 +184,7 @@ func TestSearchRecordingGroupsManualPickQualityAndPlaylistIntegrity(t *testing.T
 	res := app.SearchResponse{
 		SpotifySignedIn: true,
 		Spotify:         media.SearchResults{Tracks: []media.Track{spTrack}},
-		NetEase:         media.SearchResults{Tracks: []media.Track{neTrack}},
+		Additional:      map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{neTrack}}},
 		YouTube: media.SearchResults{
 			Tracks:    []media.Track{ytTrack},
 			Playlists: []media.Playlist{playlist},
@@ -201,15 +201,15 @@ func TestSearchRecordingGroupsManualPickQualityAndPlaylistIntegrity(t *testing.T
 		t.Fatalf("expected offline availability badge for downloaded YouTube variant, got: %q", tt.Texts())
 	}
 
-	// Manually pick and play the NetEase remastered version.
-	click(t, s, tt, locales.SearchGroupPickLabel("网易云音乐", neTrack.Title))
+	// Manually pick and play the Jellyfin remastered version.
+	click(t, s, tt, locales.SearchGroupPickLabel("Jellyfin", neTrack.Title))
 	s.settle(t, func(st player.State) bool {
 		cur, ok := st.Current()
 		return ok && st.Playing && cur.Track.ID == neTrack.ID
 	})
 	cur, ok := s.p.State().Current()
-	if !ok || cur.Track.ID != "ne:song1" || cur.Track.Source != media.SourceNetEase {
-		t.Fatalf("played %+v, want original unmutated NetEase track", cur.Track)
+	if !ok || cur.Track.ID != "jf:song1" || cur.Track.Source != media.SourceJellyfin {
+		t.Fatalf("played %+v, want original unmutated Jellyfin track", cur.Track)
 	}
 
 	// Verify original playlist ID and cached response IDs were never mutated.
@@ -217,14 +217,14 @@ func TestSearchRecordingGroupsManualPickQualityAndPlaylistIntegrity(t *testing.T
 	if cached.YouTube.Playlists[0].ID != "yt:PL-orig-123" {
 		t.Fatalf("playlist ID mutated to %q", cached.YouTube.Playlists[0].ID)
 	}
-	if cached.Spotify.Tracks[0].ID != "sp:song1" || cached.NetEase.Tracks[0].ID != "ne:song1" || cached.YouTube.Tracks[0].ID != "yt:aaaaaaaaaaa" {
+	if cached.Spotify.Tracks[0].ID != "sp:song1" || cached.Additional[media.SourceJellyfin].Tracks[0].ID != "jf:song1" || cached.YouTube.Tracks[0].ID != "yt:aaaaaaaaaaa" {
 		t.Fatalf("cached track IDs mutated: %+v", cached)
 	}
 
 	// Collapsing keeps the manually picked version on the group header.
 	click(t, s, tt, "3 sources")
 	if !tt.HasText("Night Drive (Remastered)") {
-		t.Fatalf("group header did not reflect picked NetEase version after collapse: %q", tt.Texts())
+		t.Fatalf("group header did not reflect picked Jellyfin version after collapse: %q", tt.Texts())
 	}
 }
 
@@ -236,7 +236,7 @@ func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T)
 	run := &interactiveSearch{
 		query: "qingtian", location: searchPath("qingtian"),
 		ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{},
-		sources: []media.Source{media.SourceYouTube, media.SourceNetEase, media.SourceSpotify, media.SourceJellyfin},
+		sources: []media.Source{media.SourceYouTube, media.SourceJellyfin, media.SourceSpotify, media.SourceJellyfin},
 	}
 	s.searchRun = run
 	s.loads["search:qingtian"] = run.result
@@ -263,26 +263,26 @@ func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T)
 	}
 	tabTo(t, tt, playLabel, yt1.Title)
 
-	// 2. NetEase arrives late with matching song: must NOT steal focus or shift Y.
+	// 2. Jellyfin arrives late with matching song: must NOT steal focus or shift Y.
 	ne1 := media.Track{
-		ID: "ne:1", Source: media.SourceNetEase, Title: "晴天 (Remastered)",
+		ID: "jf:1", Source: media.SourceJellyfin, Title: "晴天 (Remastered)",
 		Artists: []media.Ref{{Name: "周杰伦 (Jay Chou)"}}, Album: &media.Ref{Name: "叶惠美"}, DurationMs: 269000,
 	}
 	run.accept(catalog.SearchUpdate{
-		Source:  media.SourceNetEase,
+		Source:  media.SourceJellyfin,
 		Results: media.SearchResults{Tracks: []media.Track{ne1}},
 	})
 	tt.Frame()
 
 	afterPlay, ok := tt.Find(playLabel)
 	if !ok || math.Abs(float64(afterPlay.Y-beforePlay.Y)) > 0.001 {
-		t.Fatalf("play button moved from %v to %v on late NetEase arrival", beforePlay, afterPlay)
+		t.Fatalf("play button moved from %v to %v on late Jellyfin arrival", beforePlay, afterPlay)
 	}
 	if !tt.Focused(playLabel) || tt.Focused(yt1.Title) {
-		t.Fatalf("late NetEase arrival stole keyboard focus from %q", playLabel)
+		t.Fatalf("late Jellyfin arrival stole keyboard focus from %q", playLabel)
 	}
 	if !tt.HasText("2 sources") {
-		t.Fatalf("expected '2 sources' group pill after NetEase arrived: %q", tt.Texts())
+		t.Fatalf("expected '2 sources' group pill after Jellyfin arrived: %q", tt.Texts())
 	}
 
 	// 3. Tab to "2 sources" and expand via keyboard Enter.
@@ -319,38 +319,38 @@ func TestSearchRecordingGroupsProgressivePreservesFocusAndExpanded(t *testing.T)
 		t.Fatalf("expanded drawer collapsed when ISRC changed group key: %q", tt.Texts())
 	}
 
-	// 5. Manually pick NetEase variant, then QQ Music arrives late to finish search:
+	// 5. Manually pick Jellyfin variant, then another source arrives late to finish search:
 	// manual selection and expanded state must remain intact.
-	click(t, s, tt, locales.SearchGroupPickLabel("网易云音乐", ne1.Title))
+	click(t, s, tt, locales.SearchGroupPickLabel("Jellyfin", ne1.Title))
 	s.settle(t, func(st player.State) bool {
 		cur, ok := st.Current()
 		return ok && cur.Track.ID == ne1.ID
 	})
-	qq1 := media.Track{
-		ID: "jf:1", Source: media.SourceJellyfin, Title: "晴天",
+	fileTrack := media.Track{
+		ID: "file:1", Source: media.SourceFile, Title: "晴天",
 		Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000,
 	}
 	run.accept(catalog.SearchUpdate{
-		Source:  media.SourceJellyfin,
-		Results: media.SearchResults{Tracks: []media.Track{qq1}},
+		Source:  media.SourceFile,
+		Results: media.SearchResults{Tracks: []media.Track{fileTrack}},
 	})
 	run.result.value, run.result.done = run.partial, true
 	tt.Frame()
 
-	if !tt.HasText("4 sources") || !tt.HasText("Jellyfin") || !tt.HasText(locales.SearchGroupSelected()) {
-		t.Fatalf("late QQ Music arrival broke expanded state or selection: %q", tt.Texts())
+	if !tt.HasText("4 sources") || !tt.HasText(locales.FormatThisComputer()) || !tt.HasText(locales.SearchGroupSelected()) {
+		t.Fatalf("late source arrival broke expanded state or selection: %q", tt.Texts())
 	}
 }
 
 func TestSearchRecordingGroupsDisabledSourceAndExplicitFilter(t *testing.T) {
 	s := newTestShell(t)
 	sp := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000, Explicit: true}
-	ne := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	ne := media.Track{ID: "jf:1", Source: media.SourceJellyfin, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
 	yt := media.Track{ID: "yt:1", Source: media.SourceYouTube, Title: "Echo", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
 	res := app.SearchResponse{
 		SpotifySignedIn: true,
 		Spotify:         media.SearchResults{Tracks: []media.Track{sp}},
-		NetEase:         media.SearchResults{Tracks: []media.Track{ne}},
+		Additional:      map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{ne}}},
 		YouTube:         media.SearchResults{Tracks: []media.Track{yt}},
 	}
 	res.Aggregated = aggregateSearchResponse(res)
@@ -428,15 +428,15 @@ func TestSearchRecordingGroupsPhoneAndMostPlayedProgressive(t *testing.T) {
 	run := &interactiveSearch{
 		query: "kites", location: searchPath("kites"),
 		ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{},
-		sources: []media.Source{media.SourceNetEase, media.SourceSpotify, media.SourceYouTube},
+		sources: []media.Source{media.SourceJellyfin, media.SourceSpotify, media.SourceYouTube},
 	}
 	s.searchRun = run
 	s.loads["search:kites"] = run.result
 	s.searchSort = searchSorting{query: run.query, general: sortMostPlayed}
 
-	ne1 := media.Track{ID: "ne:1", Source: media.SourceNetEase, Title: "Early Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
+	ne1 := media.Track{ID: "jf:1", Source: media.SourceJellyfin, Title: "Early Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
 	sp1 := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Early Song", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 200000}
-	run.accept(catalog.SearchUpdate{Source: media.SourceNetEase, Results: media.SearchResults{Tracks: []media.Track{ne1}}})
+	run.accept(catalog.SearchUpdate{Source: media.SourceJellyfin, Results: media.SearchResults{Tracks: []media.Track{ne1}}})
 	run.accept(catalog.SearchUpdate{Source: media.SourceSpotify, Results: media.SearchResults{Tracks: []media.Track{sp1}}})
 	show(s, tt, run.location)
 
@@ -466,7 +466,7 @@ func TestSearchRecordingGroupsPhoneAndMostPlayedProgressive(t *testing.T) {
 	// Expanding on phone shows both sources and allows picking one.
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if !tt.HasText("Spotify") || !tt.HasText("网易云音乐") {
+	if !tt.HasText("Spotify") || !tt.HasText("Jellyfin") {
 		t.Fatalf("phone expanded drawer missing sources: %q", tt.Texts())
 	}
 }

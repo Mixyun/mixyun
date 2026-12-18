@@ -19,8 +19,6 @@ const (
 	SourceYouTube Source = "youtube"
 	// SourceSpotify is Spotify.
 	SourceSpotify Source = "spotify"
-	// SourceNetEase is NetEase Cloud Music (网易云音乐).
-	SourceNetEase Source = "netease"
 	// SourceNavidrome is the user's own Navidrome server, through its
 	// Subsonic API.
 	SourceNavidrome Source = "navidrome"
@@ -109,8 +107,8 @@ type Track struct {
 	// Episode is set for a podcast's episode: what it has besides a
 	// track's.
 	Episode *Episode `json:"episode,omitempty"`
-	// Genre and Language are a NetEase song's, as 流行 and 华语, from its
-	// 音乐百科 once it played; they are empty for other tracks.
+	// Genre and Language are a track's own, where its source supplies
+	// them; they are empty for other tracks.
 	Genre    string `json:"genre,omitempty"`
 	Language string `json:"language,omitempty"`
 }

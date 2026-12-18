@@ -22,11 +22,11 @@ func TestProgressiveSearchMostPlayedInteraction(t *testing.T) {
 				window := testerOf(t, shell, width, 1400)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				run := &interactiveSearch{query: "order", location: searchPath("order"), ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{}, sources: []media.Source{media.SourceNetEase, media.SourceYouTube}}
+				run := &interactiveSearch{query: "order", location: searchPath("order"), ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{}, sources: []media.Source{media.SourceSpotify, media.SourceYouTube}}
 				shell.searchRun = run
 				shell.loads["search:order"] = run.result
 				shell.searchSort = searchSorting{query: run.query, general: sortMostPlayed}
-				first := media.Track{ID: "ne:early", Source: media.SourceNetEase, Title: "First result"}
+				first := media.Track{ID: "sp:early", Source: media.SourceSpotify, Title: "First result"}
 				late := media.Track{ID: "yt:late", Source: media.SourceYouTube, Title: "Popular result", Plays: 1000}
 				publish := func(track media.Track) {
 					run.accept(catalog.SearchUpdate{Source: track.Source, Results: media.SearchResults{Tracks: []media.Track{track}}})
@@ -87,7 +87,7 @@ func TestProgressiveSearchPlayBeforeCompletion(t *testing.T) {
 		window := testerOf(t, shell, width, 1400)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		run := &interactiveSearch{query: "early", location: searchPath("early"), ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{}, sources: []media.Source{media.SourceNetEase, media.SourceYouTube}}
+		run := &interactiveSearch{query: "early", location: searchPath("early"), ctx: ctx, cancel: cancel, result: &loaded[app.SearchResponse]{}, sources: []media.Source{media.SourceJellyfin, media.SourceYouTube}}
 		shell.searchRun = run
 		shell.loads["search:early"] = run.result
 		first := media.Track{ID: "yt:early", Source: media.SourceYouTube, Title: "First track"}
@@ -106,7 +106,7 @@ func TestProgressiveSearchPlayBeforeCompletion(t *testing.T) {
 		if !ok {
 			t.Fatal("missing active search row")
 		}
-		late := media.Track{ID: "ne:late", Source: media.SourceNetEase, Title: "Late track"}
+		late := media.Track{ID: "jf:late", Source: media.SourceJellyfin, Title: "Late track"}
 		run.accept(catalog.SearchUpdate{Source: late.Source, Results: media.SearchResults{Tracks: []media.Track{late}}})
 		run.result.value, run.result.done = run.partial, true
 		window.Frame()

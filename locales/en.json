@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "aboutContribute": "contribute",
-  "aboutDescription": "Spotify, YouTube Music and NetEase Cloud Music in one player. Shizuku11451 makes Mixyun from MixMusic, by fzn0x and its contributors; both are open source under the MIT license or the GNU GPL, version 3. Your data lives in {dir}.",
+  "aboutDescription": "Spotify, YouTube Music and more in one player. Shizuku11451 makes Mixyun from MixMusic, by fzn0x and its contributors; both are open source under the MIT license or the GNU GPL, version 3. Your data lives in {dir}.",
   "@aboutDescription": {
     "placeholders": {
       "dir": {
@@ -131,24 +131,6 @@
   "accountSettingsNavidromeServer": "Server address",
   "accountSettingsNavidromeUser": "User name",
   "accountSettingsNavidromeWaiting": "connecting…",
-  "accountSettingsNetEaseAppHint": "Opens the NetEase Cloud Music app on this phone: confirm signing in there, then come back to Mixyun.",
-  "accountSettingsNetEaseHint": "A window opens NetEase Cloud Music's sign-in page: scan its QR code with the NetEase Cloud Music app, or choose another way there to sign in with your phone number and a code.",
-  "accountSettingsNetEaseQRConfirm": "Scanned — confirm in the NetEase Cloud Music app.",
-  "accountSettingsNetEaseQRExpired": "The QR code expired.",
-  "accountSettingsNetEaseQRLoading": "Loading QR code…",
-  "accountSettingsNetEaseQRRetry": "Connection interrupted. Reconnecting…",
-  "accountSettingsNetEaseQRScan": "Scan QR code",
-  "accountSettingsNetEaseQRProblem": "Could not complete sign-in. Check your connection and try again.",
-  "accountSettingsNetEaseWeb": "Web sign-in",
-  "accountSettingsNetEaseMobile": "Open app",
-  "accountSettingsNetEaseQRRefresh": "refresh",
-  "accountSettingsNetEaseQRWaiting": "Scan with the NetEase Cloud Music app (or save a screenshot and scan from your album).",
-  "accountSettingsNetEaseRefused": "NetEase Cloud Music refused the session",
-  "accountSettingsNetEaseSignInTitle": "Sign in to NetEase Cloud Music",
-  "accountSettingsNetEaseSignOutBody": "Mixyun forgets your NetEase Cloud Music session; your playlists stay on NetEase Cloud Music.",
-  "accountSettingsNetEaseSignOutTitle": "sign out of NetEase Cloud Music",
-  "accountSettingsNetEaseSignedIn": "Signed in to NetEase Cloud Music",
-  "accountSettingsNetEaseSignedInDesc": "Your daily picks, your playlists and liked songs, and songs as your account may play them.",
   "accountSettingsScrobbleDesc": "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes.",
   "accountSettingsScrobbleSwitch": "Scrobble to Last.fm",
   "accountSettingsScrobblingAs": "Scrobbling as {name}",
@@ -281,7 +263,6 @@
     }
   },
   "accountsClientID": "Client ID",
-  "accountsNetEaseGroup": "NetEase Cloud Music",
   "alreadyInAddAnyway": "add anyway",
   "alreadyInAdded": "Added {what} to {title}",
   "@alreadyInAdded": {
@@ -840,7 +821,7 @@
   },
   "collectionDeleteYouTube": "Delete from YouTube Music…",
   "@collectionDeleteYouTube": {
-    "description": "Menu item that deletes a playlist on NetEase Cloud Music."
+    "description": "Menu item that deletes a playlist on YouTube Music."
   },
   "collectionDeleteYouTubeQuestion": "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in Mixyun, copy it into a mix first.",
   "@collectionDeleteYouTubeQuestion": {
@@ -960,7 +941,7 @@
   },
   "collectionSaveAsYouTube": "Save as a YouTube Music playlist",
   "@collectionSaveAsYouTube": {
-    "description": "Menu item that saves the tracks as a new playlist on NetEase Cloud Music."
+    "description": "Menu item that saves the tracks as a new playlist on YouTube Music."
   },
   "collectionSinglesShelf": "Singles & EPs",
   "@collectionSinglesShelf": {
@@ -1045,7 +1026,7 @@
   },
   "computerCantPlayFile": "Mixyun can't play this file",
   "computerCantPlayFiles": "Mixyun can't play these files",
-  "computerEmptyText": "Add a folder of music, or open files: they play from your computer, beside Spotify, YouTube Music and NetEase Cloud Music, in your queue and your mixes. Nothing of them is uploaded.",
+  "computerEmptyText": "Add a folder of music, or open files: they play from your computer, beside Spotify and YouTube Music, in your queue and your mixes. Nothing of them is uploaded.",
   "@computerEmptyText": {
     "description": "Empty state of Library › On this computer, before any music is found."
   },
@@ -1464,7 +1445,7 @@
   "discordLinePlaceholder": "nothing",
   "discordLineReset": "reset",
   "discordListenButton": "Listen button",
-  "discordListenButtonDescription": "A button that opens the track on YouTube Music, NetEase Cloud Music or Spotify, which the others who see your profile can click. A file on your computer has none.",
+  "discordListenButtonDescription": "A button that opens the track on YouTube Music or Spotify, which the others who see your profile can click. A file on your computer has none.",
   "discordListenButtonLabel": "Show a Listen button on Discord",
   "discordListeningTo": "Listening to {name}",
   "@discordListeningTo": {
@@ -1485,7 +1466,7 @@
   "discordSampleTitle": "Song title",
   "discordSecondLine": "Second line",
   "discordServiceBadge": "Service badge",
-  "discordServiceBadgeDescription": "A small mark of YouTube Music, NetEase Cloud Music, Spotify or a file on your computer, at the cover's corner, or in its place.",
+  "discordServiceBadgeDescription": "A small mark of YouTube Music, Spotify or a file on your computer, at the cover's corner, or in its place.",
   "discordServiceBadgeLabel": "Show the service's badge on Discord",
   "discordTimeBarLabel": "Time played",
   "discordTimeLeft": "Time left",
@@ -1930,9 +1911,9 @@
       }
     }
   },
-  "downloadsStartingTrackSpotify": "Downloading {title}: its recording on NetEase Cloud Music or YouTube Music",
+  "downloadsStartingTrackSpotify": "Downloading {title}: its recording on YouTube Music",
   "@downloadsStartingTrackSpotify": {
-    "description": "Notice when a Spotify track starts downloading from its NetEase Cloud Music recording.",
+    "description": "Notice when a Spotify track starts downloading from its YouTube Music recording.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -2047,7 +2028,7 @@
   "equalizerBands": "Bands",
   "equalizerBandsDesc": "The ten bands of the equalizer and its preamp, in dB: pre 32 64 125 250 500 1k 2k 4k 8k 16k Hz.",
   "equalizerCustom": "Custom",
-  "equalizerDesc": "Shape the sound of YouTube Music and NetEase Cloud Music with ten bands and a preamp.",
+  "equalizerDesc": "Shape the sound of YouTube Music and the music Mixyun plays itself with ten bands and a preamp.",
   "equalizerPreamp": "pre",
   "equalizerPreset": "Preset",
   "equalizerPresetAcoustic": "Acoustic",
@@ -2059,8 +2040,8 @@
   "equalizerPresetRock": "Rock",
   "equalizerPresetTreble": "Treble boost",
   "equalizerPresetVocal": "Vocal",
-  "equalizerSpotifyLead": "The equalizer works only on YouTube Music and NetEase Cloud Music, which Mixyun plays itself, Spotify tracks played from them included. For Spotify, use a system-wide equalizer: ",
-  "equalizerSpotifyNote": "The equalizer works only on YouTube Music and NetEase Cloud Music, which Mixyun plays itself, Spotify tracks played from them included. For Spotify, use a system-wide equalizer: Spotify notes that its audio settings can't change while another device plays it.",
+  "equalizerSpotifyLead": "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: ",
+  "equalizerSpotifyNote": "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: Spotify notes that its audio settings can't change while another device plays it.",
   "equalizerSpotifyNotes": "Spotify notes",
   "equalizerSpotifyTail": " that its audio settings can't change while another device plays it.",
   "equalizerTitle": "Equalizer",
@@ -2961,7 +2942,7 @@
   "@libraryLiked": {
     "description": "Library pivot: the songs the user liked."
   },
-  "libraryLikedHint": "Tap the heart on any track, from Spotify, YouTube Music or NetEase Cloud Music: they all gather here, in one list.",
+  "libraryLikedHint": "Tap the heart on any track, from Spotify or YouTube Music: they all gather here, in one list.",
   "@libraryLikedHint": {
     "description": "Empty state of the liked songs: how to like a track."
   },
@@ -2971,7 +2952,7 @@
   },
   "libraryLikedOnYouTube": "Liked on YouTube Music",
   "@libraryLikedOnYouTube": {
-    "description": "Heading of the liked songs on NetEase Cloud Music."
+    "description": "Heading of the liked songs on YouTube Music."
   },
   "libraryLoadMore": "load more · {loaded} of {total}",
   "@libraryLoadMore": {
@@ -2999,7 +2980,7 @@
   },
   "libraryNewYouTubePlaylist": "New playlist on YouTube Music",
   "@libraryNewYouTubePlaylist": {
-    "description": "Title of the prompt that names a new playlist on NetEase Cloud Music."
+    "description": "Title of the prompt that names a new playlist on YouTube Music."
   },
   "libraryNoDislikedMatch": "No disliked song matches “{query}”.",
   "@libraryNoDislikedMatch": {
@@ -3117,11 +3098,11 @@
   },
   "librarySongsEmpty": "No songs in your library on YouTube Music. A song's Add to library keeps it here without liking it.",
   "@librarySongsEmpty": {
-    "description": "Empty state of the NetEase Cloud Music library's songs."
+    "description": "Empty state of the YouTube Music library's songs."
   },
   "librarySongsTitle": "Songs in your library",
   "@librarySongsTitle": {
-    "description": "Heading of the songs saved to the library on NetEase Cloud Music."
+    "description": "Heading of the songs saved to the library on YouTube Music."
   },
   "libraryStartRadio": "Start radio",
   "@libraryStartRadio": {
@@ -3698,7 +3679,7 @@
   "lyricsSettingsDesc": "The translate switch beside the lyrics shows them in this language. While it's on, the lyrics of the track playing and its video ID go to Unison, which has Google translate them; nothing is sent while it's off. Lyrics in other scripts show in Latin letters made on this computer, which sends nothing: Japanese in romaji, and the others by the standard of their language. Only Arabic's go to Unison, which romanizes them with the vowels Arabic doesn't write.",
   "lyricsSettingsGroup": "Lyrics",
   "lyricsSettingsLLMCustom": "Custom",
-  "lyricsSettingsLLMDesc": "Lyrics without a translation of their own (NetEase Cloud Music's) are translated by Unison, or by a language model you choose: a preset, or any server that speaks OpenAI's chat completions, by its base URL. While a model is chosen, the lines of the lyrics you translate go to its server.",
+  "lyricsSettingsLLMDesc": "Lyrics without a translation of their own are translated by Unison, or by a language model you choose: a preset, or any server that speaks OpenAI's chat completions, by its base URL. While a model is chosen, the lines of the lyrics you translate go to its server.",
   "lyricsSettingsLLMKeyForget": "Forget",
   "lyricsSettingsLLMKeyKept": "Kept — type to replace it",
   "lyricsSettingsLLMKeyNone": "None, as for Ollama",
@@ -4247,28 +4228,6 @@
   },
   "nativeCrashReport": "report it",
   "nativeCrashTitle": "mixmusic quit unexpectedly",
-  "neteaseLiked": "Liked on NetEase Cloud Music",
-  "neteaseNoLiked": "No liked songs on NetEase Cloud Music.",
-  "neteaseSyncLikedDone": "Synced {count, plural, one {# song} other {# songs}} from {title} to Liked.",
-  "@neteaseSyncLikedDone": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "neteaseSyncLikedNone": "All songs in {title} are already in Liked.",
-  "@neteaseSyncLikedNone": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "neteaseSyncToLiked": "Sync to Liked",
   "notchDescription": "While a track is loaded, the black around the camera shows its cover, and bars that move with the music. Click it for the player and the lyrics, over any app and on every Space.",
   "notchPanelClosePlayer": "Close the player",
   "notchPanelInstrumental": "This track is instrumental.",
@@ -4395,7 +4354,7 @@
   "panelCopyLink": "Copy link",
   "panelExportCover": "Export cover…",
   "panelFileNotFound": "File not found",
-  "panelFindMatch": "Find another NetEase Cloud Music or YouTube Music match",
+  "panelFindMatch": "Find another YouTube Music match",
   "panelGoToAlbum": "Go to album",
   "panelGoToArtist": "Go to {name}",
   "@panelGoToArtist": {
@@ -4459,7 +4418,7 @@
       }
     }
   },
-  "panelRadioSources": "Radios start from tracks of Spotify, YouTube Music and NetEase Cloud Music",
+  "panelRadioSources": "Radios start from tracks of Spotify and YouTube Music",
   "panelRemoveDislike": "Remove the dislike",
   "panelRemoveFromQueue": "Remove from the queue",
   "panelRemoveTrack": "Remove {title} from the queue",
@@ -4515,7 +4474,7 @@
   "@phoneMusicAllow": {
     "description": "Button, lowercase as the other buttons, on Android: shows Android's prompt to let Mixyun read the songs on the device."
   },
-  "phoneMusicAllowText": "Let Mixyun read the songs in the Music folder of this device, and they play here, beside Spotify, YouTube Music and NetEase Cloud Music. Nothing of them is uploaded.",
+  "phoneMusicAllowText": "Let Mixyun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. Nothing of them is uploaded.",
   "@phoneMusicAllowText": {
     "description": "On Android, before the user let Mixyun read the songs on the device: under the title of Library › On this device, and in Settings › Storage."
   },
@@ -4558,8 +4517,8 @@
   "playbackErrorsNone": "No track failed to play since Mixyun started. The last few that do are listed here until Mixyun closes, with what was tried.",
   "playbackFinishSignIn": "Finish signing in in your browser",
   "playbackFromSpotify": "In Mixyun, from Spotify",
-  "playbackFromYouTube": "In Mixyun, from NetEase Cloud Music or YouTube Music",
-  "playbackFromYouTubeDesc": "Mixyun plays their recording on NetEase Cloud Music, else on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium.",
+  "playbackFromYouTube": "In Mixyun, from YouTube Music",
+  "playbackFromYouTubeDesc": "Mixyun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium.",
   "playbackHowSpotifyPlays": "How Spotify tracks play",
   "playbackLookAgain": "Look for devices again",
   "playbackLosslessConnect": "Lossless: the device plays it once it's on there, in up to 24-bit quality. It needs Spotify Premium, or Premium Platinum in the countries where Spotify sells Lite, Standard and Platinum plans. In the Spotify app, choose your profile picture › Settings and privacy › Media quality › Lossless (the desktop app 1.2.67 or later). For another Spotify device, in Spotify on your phone, tap the devices button while it plays, choose the device, then Change quality settings › Lossless.",
@@ -4574,12 +4533,12 @@
   "@playbackSaverOnMobile": {
     "description": "On a phone or a tablet, the switch of Settings › Playback that streams at data saver's quality over mobile data, beside the Quality setting."
   },
-  "playbackSaverOnMobileDesc": "On mobile data, or a metered Wi-Fi, songs and music videos play at data saver's quality, whatever Quality says; NetEase Cloud Music's drop one step, from lossless to very high.",
+  "playbackSaverOnMobileDesc": "On mobile data, or a metered Wi-Fi, songs and music videos play at data saver's quality, whatever Quality says.",
   "@playbackSaverOnMobileDesc": {
     "description": "Under the switch that streams at data saver's quality over mobile data."
   },
   "playbackSignInAgain": "sign in again",
-  "playbackSignInAgainBody": "You signed in before Mixyun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spotify tracks play from NetEase Cloud Music or YouTube Music.",
+  "playbackSignInAgainBody": "You signed in before Mixyun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spotify tracks play from YouTube Music.",
   "playbackSignInAgainTitle": "Sign in to Spotify again",
   "playbackSignInSpotify": "Sign in to Spotify in accounts to play your Spotify library.",
   "playbackSignInSpotifyLead": "Sign in to Spotify in ",
@@ -5457,170 +5416,6 @@
   "replayGainDesc": "Plays the music on this computer at the level its files' ReplayGain tags tell: each track's own, or its album's, which keeps the album's quiet and loud songs as they were mastered. A gain stops before the track's peak passes full scale.",
   "replayGainOff": "off",
   "replayGainTrack": "track",
-  "roamByEra": "By era",
-  "roamByGenre": "By genre",
-  "roamByLanguage": "By language",
-  "roamClear": "Clear records",
-  "roamExport": "Export",
-  "roamExportTitle": "Export local taste profile",
-  "roamExported": "Exported preferences to {file}",
-  "@roamExported": {
-    "placeholders": {
-      "file": {
-        "type": "String"
-      }
-    }
-  },
-  "roamForYou": "For you",
-  "roamForget": "Forget",
-  "roamKindArtist": "Artist",
-  "roamKindGenre": "Genre",
-  "roamKindTrack": "Song",
-  "roamLearn": "Learn local listening preferences (never uploaded)",
-  "roamLiked": "Your likes",
-  "roamLocal": "Recent plays recorded (up to 100)",
-  "roamLocalPrivacy": "Stored strictly on this device. Never uploaded or synced.",
-  "roamLocalSummary": "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} · {genres, plural, one {1 genre} other {{genres} genres}}",
-  "@roamLocalSummary": {
-    "placeholders": {
-      "tracks": {
-        "type": "int"
-      },
-      "artists": {
-        "type": "int"
-      },
-      "genres": {
-        "type": "int"
-      }
-    }
-  },
-  "roamModeBalanced": "Balanced",
-  "roamModeBalancedDesc": "Mixes new discoveries with familiar favorites",
-  "roamModeExplore": "Explore",
-  "roamModeExploreDesc": "Prioritizes unfamiliar songs, artists, and genres",
-  "roamModeFamiliar": "Familiar",
-  "roamModeFamiliarDesc": "Prioritizes songs, artists, and genres you replay or saved",
-  "roamModeLabel": "Roam mode",
-  "roamNotInterested": "Not interested",
-  "roamNothing": "NetEase Cloud Music has no songs to roam in {tag} right now.",
-  "@roamNothing": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
-  "roamNowTitle": "Now roaming",
-  "roamPrefDisliked": "disliked",
-  "roamPrefFavorite": "saved",
-  "roamPrefLiked": "liked",
-  "roamPrefPlays": "{n, plural, one {1 play} other {{n} plays}}",
-  "@roamPrefPlays": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "roamPrefSkips": "{n, plural, one {1 skip} other {{n} skips}}",
-  "@roamPrefSkips": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "roamPreferences": "Preferences",
-  "roamPrefsEmpty": "No preferences recorded yet. Turn on learning to build a local taste profile.",
-  "roamPrefsTitle": "Local taste preferences",
-  "roamQueueLine": "{line} · {reason}",
-  "@roamQueueLine": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      },
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonArtist": "you like {artist}",
-  "@roamReasonArtist": {
-    "placeholders": {
-      "artist": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonBalanced": "a balanced pick",
-  "roamReasonDiscovery": "a new song to discover",
-  "roamReasonDiscoveryArtist": "a new song by new artist {artist}",
-  "@roamReasonDiscoveryArtist": {
-    "placeholders": {
-      "artist": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonDiscoveryArtistGenre": "a new song and new genre by new artist {artist}",
-  "@roamReasonDiscoveryArtistGenre": {
-    "placeholders": {
-      "artist": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonDiscoveryGenre": "a new song in new genre {genre}",
-  "@roamReasonDiscoveryGenre": {
-    "placeholders": {
-      "genre": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonExplore": "something new to explore",
-  "roamReasonFamiliar": "a familiar pick",
-  "roamReasonFavoriteReplay": "a favorite you replay",
-  "roamReasonGenre": "you enjoy {genre}",
-  "@roamReasonGenre": {
-    "placeholders": {
-      "genre": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonLabel": "Why: {reason}",
-  "@roamReasonLabel": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonLiked": "you liked this song",
-  "roamReasonLine": "Roam · {reason}",
-  "@roamReasonLine": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "roamReasonPlayed": "you played it before",
-  "roamReasonRecent": "pushed by the last roam",
-  "roamReasonReplay": "you replay this song",
-  "roamReasonSkipped": "you skipped it quickly before",
-  "roamStarting": "Roaming {tag}…",
-  "@roamStarting": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
-  "roamStyles": "Browse genres",
-  "roamStylesEmpty": "No genres available right now.",
-  "roamTitle": "Roam",
   "searchAlbums": "Albums",
   "searchAllResults": "All results",
   "searchAllServices": "All services",
@@ -5659,8 +5454,7 @@
     }
   },
   "searchGroupVideo": "Video",
-  "searchIntro": "One search looks through YouTube Music, NetEase Cloud Music and, once you sign in, Spotify.",
-  "searchNetEaseOnly": "Searching NetEase Cloud Music and YouTube Music only. ",
+  "searchIntro": "One search looks through YouTube Music and, once you sign in, Spotify.",
   "searchNoSongs": "No songs match.",
   "searchNoVideos": "No videos match.",
   "searchOnlyYouTubeVideos": "Only YouTube Music has videos.",
@@ -5681,7 +5475,7 @@
   "searchSortBestMatch": "Best match",
   "searchSortMostPlayed": "Most played",
   "searchSortNewest": "Newest",
-  "searchSortSpotifyNote": "Spotify gives apps no play counts, nor NetEase Cloud Music for songs, so their results come after YouTube Music's.",
+  "searchSortSpotifyNote": "Spotify gives apps no play counts, so its results come after YouTube Music's.",
   "searchSpotifyPlaylists": "Spotify shows apps the tracks of the playlists you own or collaborate on only, so only those are listed.",
   "searchStartTyping": "start typing",
   "searchTitle": "Search",
@@ -6099,7 +5893,7 @@
       }
     }
   },
-  "speedHint": "Speed changes what Mixyun plays itself: YouTube Music, NetEase Cloud Music, and Spotify tracks played from them. Tracks and episodes Spotify plays, in Mixyun or on Spotify Connect, keep their own speed. So do live streams, which play as they're broadcast. The speed button by the player changes it too, for the kind of track that plays.",
+  "speedHint": "Speed changes what Mixyun plays itself: YouTube Music, and Spotify tracks played from it. Tracks and episodes Spotify plays, in Mixyun or on Spotify Connect, keep their own speed. So do live streams, which play as they're broadcast. The speed button by the player changes it too, for the kind of track that plays.",
   "speedMenuLabel": "Speed: {what}",
   "@speedMenuLabel": {
     "placeholders": {
@@ -6151,7 +5945,7 @@
       }
     }
   },
-  "statsGenreNote": "NetEase Cloud Music songs, as their wiki tells their genre.",
+  "statsGenreNote": "Songs' genres, where their source supplies them.",
   "statsHeatmap": "Listening activity",
   "statsHeatmapNote": "Plays each day over the last year.",
   "statsListeningTime": "Listening time",
@@ -6509,7 +6303,7 @@
   "topbarKindVideo": "Video",
   "topbarPalette": "Open the command palette",
   "topbarSearch": "Search",
-  "topbarSearchPlaceholder": "Search Spotify, NetEase Cloud Music and YouTube Music",
+  "topbarSearchPlaceholder": "Search Spotify and YouTube Music",
   "topbarSuggestedLabel": "{title}, {line}",
   "@topbarSuggestedLabel": {
     "placeholders": {
@@ -6669,7 +6463,7 @@
   },
   "trackInfoFileSource": "A file on this computer",
   "trackInfoFormat": "Format",
-  "trackInfoFormatSpotify": "Play it to see its format, bitrate and the rest: Mixyun finds its recording on NetEase Cloud Music or YouTube Music as it plays.",
+  "trackInfoFormatSpotify": "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays.",
   "trackInfoFormatStream": "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays.",
   "trackInfoFound": "Found",
   "trackInfoHLSPacked": "HLS packed audio",

@@ -31,12 +31,10 @@ import (
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/nowplaying"
 	"github.com/fzn0x/mixmusic/internal/online"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
@@ -177,10 +175,8 @@ type App struct {
 	library   *library.Library
 	positions *library.Positions
 	// sync syncs the data folder through a private GitHub repository.
-	sync         *syncer
-	youtube      *youtube.Client
-	netease      *netease.Client
-	neteaseStore jsonSecret[string]
+	sync    *syncer
+	youtube *youtube.Client
 	// navidrome is the user's Navidrome server, through its Subsonic API.
 	navidrome      *subsonic.Client
 	navidromeStore jsonSecret[navidromeLogin]
@@ -251,15 +247,6 @@ type App struct {
 	episodeDetails *memo[media.EpisodeDetails]
 	// releases keeps what the artists the user follows put out lately.
 	releases releaseBook
-	// roamPushed keeps what each roam tag pushed last, so that its next
-	// roam leads with other songs (netease.go).
-	roamMu      sync.Mutex
-	roamPushed  map[string][]string
-	roamChoices map[string]recommend.Choice
-	roamPrefs   *store.File[roamPrefs]
-	taste       *recommend.Profile
-	clock       func() time.Time
-
 	presence presence
 	// overlay serves what plays to the overlays of streams (overlay.go).
 	overlay overlayHost
@@ -330,7 +317,6 @@ type App struct {
 	lastfm     *scrobbles
 	youtubeMe  *youtube.Account
 	spotifyMe  *spotify.Profile
-	neteaseMe  *netease.Profile
 	nowPlaying NowPlaying
 	// listenbrainz is the ListenBrainz connection, beside Last.fm's.
 	listenbrainz listenbrainzState
@@ -393,12 +379,6 @@ func New(opts Options) (*App, error) {
 	if a.positions, err = library.OpenPositions(filepath.Join(opts.DataDir, "positions.json")); err != nil {
 		return nil, fmt.Errorf("opening where episodes were left: %w", err)
 	}
-	if a.roamPrefs, err = store.Open(filepath.Join(opts.DataDir, "roam.json"), roamPrefs{Mode: recommend.RoamBalanced.String()}); err != nil {
-		return nil, fmt.Errorf("opening roam preferences: %w", err)
-	}
-	if a.taste, err = recommend.OpenProfile(filepath.Join(opts.DataDir, "recommend.json")); err != nil {
-		return nil, fmt.Errorf("opening the taste profile: %w", err)
-	}
 	a.lyricsOffset = newLyricsOffsets(filepath.Join(opts.DataDir, "lyrics-offsets"))
 	a.OnFlush(a.lyricsOffset.flush)
 	a.lyricsPicks = newLyricsPicks(filepath.Join(opts.DataDir, "lyrics-picks"))
@@ -406,7 +386,7 @@ func New(opts Options) (*App, error) {
 		return nil, fmt.Errorf("opening the update preferences: %w", err)
 	}
 	a.checkUpdates = make(chan struct{}, 1)
-	matches, err := store.Open(filepath.Join(opts.CacheDir, "matches-netease.json"), map[string]media.Track{})
+	matches, err := store.Open(filepath.Join(opts.CacheDir, "matches.json"), map[string]media.Track{})
 	if err != nil {
 		return nil, fmt.Errorf("opening matches: %w", err)
 	}
@@ -425,8 +405,6 @@ func New(opts Options) (*App, error) {
 	s := a.settings.Get().Clean()
 
 	a.youtube = youtube.New()
-	a.netease = netease.New()
-	a.neteaseStore = jsonSecret[string]{a.secretStore(opts.DataDir, neteaseSecret, "netease-session.json", "netease-session.dpapi")}
 	a.navidrome = subsonic.New()
 	a.navidromeStore = jsonSecret[navidromeLogin]{a.secretStore(opts.DataDir, navidromeSecret, "navidrome.json", "navidrome.dpapi")}
 	a.jellyfin = jellyfin.New()
@@ -475,7 +453,6 @@ func New(opts Options) (*App, error) {
 	a.loudness = newLoudnessBook(direct.Loudness, loudness)
 	a.cache = stream.NewCache(filepath.Join(opts.CacheDir, "audio"), 0)
 	a.proxy = stream.NewProxy(a.resolver)
-	a.openNetEase()
 	a.openNavidrome()
 	a.openJellyfin()
 	// The player asks whether the network answers, which audio coming
@@ -485,9 +462,7 @@ func New(opts Options) (*App, error) {
 	a.youtubeStore = newYouTubeStore(opts.DataDir, opts.SecretKeeper)
 	a.openYouTube()
 	a.proxy.Cache = a.cache
-	a.matcher = match.New(neteaseSearcher{a.netease}, matches)
-	// A track NetEase Cloud Music doesn't have plays from YouTube Music.
-	a.matcher.Fallback = a.youtube
+	a.matcher = match.New(a.youtube, matches)
 	a.labels = newLabelCache(a.youtube.MadeWithAI, aiLabels, time.Now)
 	userAgent := a.userAgent()
 	a.parts = a.newSponsorBlock(userAgent, marked)

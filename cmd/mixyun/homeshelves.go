@@ -88,15 +88,10 @@ func (s *shell) homeGroups(layout []settings.HomeShelf) []*homeGroup {
 		get    func(ctx context.Context) ([]media.Shelf, error)
 	}{
 		{media.SourceSpotify, "home:spotify", s.svc.Catalog.SpotifyHome},
-		{media.SourceNetEase, "home:netease", s.svc.Catalog.NetEaseHome},
 		{media.SourceYouTube, "home:youtube", s.svc.Catalog.YouTubeHome},
 	} {
 		if !s.sourceOn(sv.source) {
 			continue // turned off: not even fetched
-		}
-		// NetEase's daily recommendations come again by themselves.
-		if sv.source == media.SourceNetEase {
-			s.keepFresh(sv.key, homeFresh)
 		}
 		l := fetch(s, sv.key, sv.get)
 		g := &homeGroup{key: sv.key, source: sv.source, done: l.done, err: l.err}

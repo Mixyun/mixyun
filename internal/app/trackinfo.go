@@ -211,19 +211,7 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 	if path, ok := a.downloads.Snapshot().VideoFile(video); ok && !info.Surround {
 		info.File = readTrackFile(FileDownload, path, false)
 	} else {
-		keys := []string{key}
-		if !info.Surround {
-			quality := stream.QualityBest
-			if a.resolver != nil {
-				quality = a.resolver.Quality()
-			}
-			if a.offline() {
-				keys = stream.OfflineCacheKeys(video, quality)
-			} else {
-				keys = stream.CacheKeys(video, quality)
-			}
-		}
-		if path, _, ok := a.cache.FindAny(keys...); ok {
+		if path, _, ok := a.cache.Find(key); ok {
 			info.File = readTrackFile(FileCache, path, false)
 		} else {
 			known := a.resolver.Known
@@ -274,7 +262,7 @@ func spotifyPlayer(t media.Track, st settings.Settings, now *player.Source) (Tra
 	return "", false
 }
 
-// recordingOf returns the track of YouTube Music or NetEase that plays
+// recordingOf returns the track of YouTube Music that plays
 // for t, and the key its audio is known by (streamKey), when MixMusic
 // knows it: the one that plays, as now
 // tells, else the one its download holds, else of a Spotify track, the
@@ -297,7 +285,6 @@ func recordingOf(a *App, t media.Track, now *player.Source) (media.Track, string
 	if err != nil || source.Info().Playback != media.NativeStream {
 		return media.Track{}, ""
 	}
-	// A NetEase song's audio is known by its own key (streamKey).
 	video, err := streamKey(rec)
 	if err != nil || source == media.SourceYouTube && !stream.ValidVideoID(video) {
 		return media.Track{}, ""
@@ -363,7 +350,7 @@ func readTrackFile(kind FileKind, path string, withTags bool) *TrackFile {
 // trackStream is what Track info tells of a stream, in the words people
 // know its codec and its file by.
 func trackStream(s stream.Stream) *TrackStream {
-	// NetEase names no codec: an MP3 or a FLAC file is its own.
+	// A container names the codec where the stream itself doesn't.
 	ts := &TrackStream{Codec: cmp.Or(codecName(s.Codec), containerName(s.MimeType)), Container: containerName(s.MimeType), Bitrate: s.Bitrate,
 		Size: s.Size, Duration: s.Duration, Live: s.Live, Route: s.Route, AsAccount: s.AsAccount, URL: s.URL}
 	if len(s.Args) > 0 {

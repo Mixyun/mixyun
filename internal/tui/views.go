@@ -481,22 +481,6 @@ func (a *App) renderAccounts(w, top, h int) {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("accounts.remote"), a.theme.Dim)
 		return
 	}
-	if a.qrActive {
-		if a.qrLoading {
-			a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("np.loading"), a.theme.Dim)
-			return
-		}
-		lines := RenderQRHalfBlocks(a.qrLogin.Matrix, true)
-		startY := top + max(0, (h-len(lines)-2)/2)
-		for i, ln := range lines {
-			if startY+i >= top+h-1 {
-				break
-			}
-			a.canvas.DrawCentered(0, startY+i, w, ln, a.theme.Base)
-		}
-		a.canvas.DrawCentered(0, min(top+h-1, startY+len(lines)+1), w, a.qrStatus, a.theme.AccentBold)
-		return
-	}
 	if a.accountsLoading {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("np.loading"), a.theme.Dim)
 		return
@@ -529,11 +513,7 @@ func (a *App) renderAccounts(w, top, h int) {
 		a.rowTarget(y, w, i)
 		a.canvas.DrawText(4+n, y, max(0, w-n-5), status, stStatus)
 		if y+1 < top+h-1 {
-			note := a.msg.T("accounts.desktop")
-			if acc.SupportsQR {
-				note = a.msg.T("accounts.neteaseTip")
-			}
-			a.canvas.DrawText(4, y+1, w-5, note, a.theme.Dim)
+			a.canvas.DrawText(4, y+1, w-5, a.msg.T("accounts.desktop"), a.theme.Dim)
 		}
 	}
 }

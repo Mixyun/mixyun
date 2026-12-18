@@ -16,7 +16,6 @@ import (
 type SearchResponse struct {
 	Additional      map[media.Source]media.SearchResults `json:"additional,omitempty"`
 	YouTube         media.SearchResults                  `json:"youtube"`
-	NetEase         media.SearchResults                  `json:"netease"`
 	Spotify         media.SearchResults                  `json:"spotify"`
 	Local           media.SearchResults                  `json:"local,omitempty"`
 	Navidrome       media.SearchResults                  `json:"navidrome,omitempty"`
@@ -141,7 +140,6 @@ func SearchProgress(ctx context.Context, query string, fn SearchFuncs, publish f
 	query = strings.TrimSpace(query)
 	res := SearchResponse{
 		YouTube:         EmptyResults(),
-		NetEase:         EmptyResults(),
 		Spotify:         EmptyResults(),
 		Local:           EmptyResults(),
 		Navidrome:       EmptyResults(),
@@ -215,8 +213,6 @@ func SearchProgress(ctx context.Context, query string, fn SearchFuncs, publish f
 // Keep the existing JSON fields for clients that consume a complete response.
 func (res *SearchResponse) setResults(source media.Source, results media.SearchResults) {
 	switch source {
-	case media.SourceNetEase:
-		res.NetEase = results
 	case media.SourceYouTube:
 		res.YouTube = results
 	case media.SourceSpotify:

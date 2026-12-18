@@ -13,7 +13,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -103,8 +102,6 @@ type fakeBackend struct {
 	searchRes  catalog.SearchResponse
 	queries    []string
 	accounts   []AccountStatus
-	qrMatrix   [][]bool
-	qrStatus   netease.QRStatus
 
 	subs       []func()
 	flushed    int
@@ -116,8 +113,8 @@ type fakeBackend struct {
 
 func newFakeBackend(now time.Time) *fakeBackend {
 	t1 := media.Track{
-		ID:         "ne:100",
-		Source:     media.SourceNetEase,
+		ID:         "sp:100",
+		Source:     media.SourceSpotify,
 		Title:      "晴天",
 		Artists:    []media.Ref{{Name: "周杰伦"}},
 		Album:      &media.Ref{Name: "叶惠美"},
@@ -156,7 +153,7 @@ func newFakeBackend(now time.Time) *fakeBackend {
 			t1.ID: {
 				Lyrics: lyrics.Lyrics{
 					Synced: true,
-					Source: "NetEase Cloud Music",
+					Source: "Spotify",
 					Lines: []lyrics.Line{
 						{
 							TimeMs: 9000,
@@ -174,7 +171,7 @@ func newFakeBackend(now time.Time) *fakeBackend {
 			},
 		},
 		searchRes: catalog.SearchResponse{
-			NetEase: media.SearchResults{
+			Spotify: media.SearchResults{
 				Tracks: []media.Track{t1},
 			},
 			YouTube: media.SearchResults{
@@ -182,17 +179,8 @@ func newFakeBackend(now time.Time) *fakeBackend {
 			},
 		},
 		accounts: []AccountStatus{
-			{ID: "netease", Name: "NetEase Cloud Music", SignedIn: false, SupportsQR: true},
 			{ID: "spotify", Name: "Spotify", SignedIn: true, DesktopOnly: true},
 		},
-		qrMatrix: [][]bool{
-			{true, false, true, true, false},
-			{false, true, false, true, true},
-			{true, true, false, false, true},
-			{false, false, true, false, true},
-			{true, false, true, true, false},
-		},
-		qrStatus: netease.QRWaiting,
 	}
 }
 
@@ -369,7 +357,7 @@ func (f *fakeBackend) ToggleLike(_ context.Context, t media.Track) (bool, error)
 func (f *fakeBackend) LikedTracks() []media.Track        { return f.history }
 func (f *fakeBackend) MixyunPlaylists() []media.Playlist { return f.playlists }
 func (f *fakeBackend) ServicePlaylists(context.Context) ([]ServicePlaylistGroup, error) {
-	return []ServicePlaylistGroup{{Service: "NetEase", Playlists: f.playlists}}, nil
+	return []ServicePlaylistGroup{{Service: "Spotify", Playlists: f.playlists}}, nil
 }
 func (f *fakeBackend) History() []media.Track { return f.history }
 func (f *fakeBackend) PlaylistTracks(_ context.Context, _ string) ([]media.Track, error) {
@@ -382,8 +370,8 @@ func (f *fakeBackend) ArtistTracks(context.Context, string) ([]media.Track, erro
 	return f.history, nil
 }
 func (f *fakeBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
-	fn := catalog.SearchFuncs{Settings: f.set}
-	fn.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.NetEase, nil })
+	fn := catalog.SearchFuncs{Settings: f.set, SpotifySignedIn: true}
+	fn.Register(media.SourceSpotify, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.Spotify, nil })
 	fn.Register(media.SourceYouTube, func(context.Context, string) (media.SearchResults, error) { return f.searchRes.YouTube, nil })
 	return fn
 }
@@ -414,14 +402,6 @@ func (f *fakeBackend) Lyrics(_ context.Context, t media.Track) (LyricsBundle, er
 	return LyricsBundle{}, lyrics.ErrNotFound
 }
 func (f *fakeBackend) AccountStatuses(context.Context) []AccountStatus { return f.accounts }
-func (f *fakeBackend) StartNetEaseQR(context.Context) (QRLogin, error) {
-	return QRLogin{Key: "k1", URL: "https://music.163.com/login?codekey=k1", Matrix: f.qrMatrix}, nil
-}
-func (f *fakeBackend) CheckNetEaseQR(context.Context, string) (netease.QRStatus, string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.qrStatus, "Pixe1", nil
-}
 func (f *fakeBackend) Flush() error {
 	f.mu.Lock()
 	f.flushed++
@@ -475,7 +455,7 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 		Clock:   clk,
 		Locale:  "zh-Hans",
 	})
-	app.lyricsCache["ne:100"] = &lyricsEntry{trackID: "ne:100", bundle: fb.lyricsByID["ne:100"]}
+	app.lyricsCache["sp:100"] = &lyricsEntry{trackID: "sp:100", bundle: fb.lyricsByID["sp:100"]}
 	app.RenderNow()
 
 	// Verify synchronized output DEC mode 2026 sequences wrap Show().
@@ -485,7 +465,7 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 
 	txt := screenText(sim)
 	// Verify zh-Hans UI, CJK song title/artist, active lyric line, translation, and source badge.
-	for _, want := range []string{"歌词", "晴天", "周杰伦", "NetEase", "故事的小黄花", "Little yellow flower"} {
+	for _, want := range []string{"歌词", "晴天", "周杰伦", "Spotify", "故事的小黄花", "Little yellow flower"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("80x24 lyrics view missing %q:\n%s", want, txt)
 		}
@@ -550,27 +530,6 @@ func TestViewsKeysInCellsOut80x24(t *testing.T) {
 		t.Fatalf("help overlay missing keys:\n%s", htxt)
 	}
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
-}
-
-func TestNetEaseQRHalfBlocksRender(t *testing.T) {
-	matrix, err := netease.QRMatrix("https://music.163.com/login?codekey=test123")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := RenderQRHalfBlocks(matrix, true)
-	if len(lines) == 0 || len(lines) > 18 {
-		t.Fatalf("QR half-block height = %d lines, must fit 80x24 comfortably", len(lines))
-	}
-	hasBlocks := false
-	for _, ln := range lines {
-		if strings.ContainsAny(ln, "▀▄█") {
-			hasBlocks = true
-			break
-		}
-	}
-	if !hasBlocks {
-		t.Fatal("expected Unicode half-block characters in rendered QR")
-	}
 }
 
 func TestZeroWakeupsWhenPausedAndExactLyricTimers(t *testing.T) {
@@ -714,7 +673,7 @@ func TestNewSearchDiscardsOldActionsAndSameQueryReplies(t *testing.T) {
 	fb := newFakeBackend(time.Now())
 	app := New(Options{Screen: newSimScreen(t, 80, 24), Backend: fb})
 	app.view = ViewSearch
-	app.searchRes = fb.searchRes.NetEase
+	app.searchRes = fb.searchRes.Spotify
 	app.startSearch(t.Context(), "jay")
 	(<-app.asyncCh).fn(app) // enabled sources
 	first := <-app.asyncCh

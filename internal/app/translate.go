@@ -178,24 +178,12 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 		lines[i] = line.Text
 	}
 	// A saved translation source for the track chooses which source asks
-	// for its translation: its own lyrics' source, the language model, or
-	// Unison. An explicit NetEase Cloud Music choice may use that source's
-	// translation of the recording even when the lyrics came from
-	// elsewhere; if it has none, the other sources still try.
+	// for its translation: the language model, or Unison.
 	pref := c.LyricsPreference(track)
 	translationSource := pref.TranslationSource
 	switch translationSource {
-	case TranslationNetEase:
-		if tr, ok := c.neteaseTranslationAny(ctx, track, l, to); ok {
-			return tr, nil
-		}
 	case TranslationUnison, TranslationLLM:
 		// Skip the sources' own translations and use the chosen one below.
-	default:
-		// NetEase Cloud Music's own translation of its lyrics comes first.
-		if tr, ok := c.neteaseTranslation(ctx, track, l, to); ok {
-			return tr, nil
-		}
 	}
 	// The user's language model, when they chose one, in place of Unison:
 	// its translations are kept apart, by its server and model.

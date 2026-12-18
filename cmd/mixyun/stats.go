@@ -330,7 +330,6 @@ func disclosure(c *ui.Context, deg float32, ink ui.Color) {
 
 func sourceCounts(stats library.Stats) []library.LabelPlays {
 	rows := []library.LabelPlays{
-		{Label: sourceName(media.SourceNetEase), Plays: stats.NetEase},
 		{Label: sourceName(media.SourceSpotify), Plays: stats.Spotify},
 		{Label: sourceName(media.SourceYouTube), Plays: stats.YouTube},
 		{Label: locales.SourcesFiles(), Plays: stats.Files},

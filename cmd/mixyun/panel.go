@@ -188,11 +188,6 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 				if it.Radio {
 					line = locales.PanelRadioLine(line)
 				}
-				if s.st.Roaming && !skipped && !missing {
-					if reason := s.roamReasonLabel(t.ID); reason != "" {
-						line = locales.RoamQueueLine(line, reason)
-					}
-				}
 				switch {
 				case missing:
 					line = locales.PanelFileNotFound()

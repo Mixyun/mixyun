@@ -80,7 +80,7 @@ func run(daemon bool) error {
 		if daemon {
 			kind = "daemon"
 		}
-		clients := control.Clients{NetEase: sb.getNetEase, YouTube: sb.getYouTube, Spotify: sb.getSpotify, Navidrome: sb.getNavidrome, Jellyfin: sb.jellyfinLookupNative, Local: func() []media.Track {
+		clients := control.Clients{YouTube: sb.getYouTube, Spotify: sb.getSpotify, Navidrome: sb.getNavidrome, Jellyfin: sb.jellyfinLookupNative, Local: func() []media.Track {
 			if index := sb.getLocalFiles(); index != nil {
 				return index.Tracks()
 			}
@@ -175,7 +175,7 @@ func run(daemon bool) error {
 // line alone, so a translation service is neither asked nor waited for.
 func lyricSource(sb *StandaloneBackend) func(context.Context, media.Track) (control.LyricSource, error) {
 	return func(ctx context.Context, t media.Track) (control.LyricSource, error) {
-		l, _, err := sb.lyricsOf(ctx, t)
+		l, err := sb.lyricsOf(ctx, t)
 		if err != nil {
 			return control.LyricSource{}, err
 		}

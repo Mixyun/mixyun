@@ -50,8 +50,8 @@ func TestStandaloneFirstFrameUnder100msAndFlush(t *testing.T) {
 	}
 
 	// Mutate queue and library, then Flush and verify files persisted.
-	sb.Enqueue(media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "Test Song"})
-	if _, err := sb.ToggleLike(context.Background(), media.Track{ID: "ne:42", Source: media.SourceNetEase, Title: "Test Song"}); err != nil {
+	sb.Enqueue(media.Track{ID: "sp:42", Source: media.SourceSpotify, Title: "Test Song"})
+	if _, err := sb.ToggleLike(context.Background(), media.Track{ID: "sp:42", Source: media.SourceSpotify, Title: "Test Song"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sb.Flush(); err != nil {
@@ -129,7 +129,7 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 	host := &fakeRemoteHost{
 		self: id.Fingerprint(),
 		state: remote.State{
-			Track:   &remote.Track{Title: "Remote Song", Artists: []string{"Artist"}, Source: "netease", Entry: "e1"},
+			Track:   &remote.Track{Title: "Remote Song", Artists: []string{"Artist"}, Source: "spotify", Entry: "e1"},
 			Playing: false,
 			Volume:  0.75,
 		},

@@ -19,7 +19,7 @@ func searchVideosShell(t *testing.T) *shell {
 		{ID: "yt:set", Source: media.SourceYouTube, Title: "DJ Set | Boiler Room London", Artists: []media.Ref{{Name: "Boiler Room"}}, Plays: 2_400_000, DurationMs: 3_600_000, Video: true},
 	}
 	s.loads["search:boiler room"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
-		NetEase: media.SearchResults{Tracks: songs, Videos: videos}}}
+		YouTube: media.SearchResults{Tracks: songs, Videos: videos}}}
 	return s
 }
 

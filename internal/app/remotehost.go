@@ -159,17 +159,12 @@ func (h remoteHost) player() *player.Player {
 
 // State is what the player does now, and the version of the settings the
 // controller reloads from the shared settings.json when it changes. The
-// track's media ID and the NetEase recording it is or is matched to travel
-// separately from the queue entry, without searching or asking the network.
+// track's media ID travels separately from the queue entry, without
+// searching or asking the network.
 func (h remoteHost) State() remote.State {
-	var match func(media.Track) (media.Track, bool)
-	if h.a != nil && h.a.matcher != nil {
-		c := &Catalog{a: h.a}
-		match = c.neteaseMatch
-	}
 	var out remote.State
 	if p := h.player(); p != nil {
-		out = remoteStateOfMatched(p.State(), match)
+		out = remoteStateOf(p.State())
 	}
 	if h.a != nil && h.a.settings != nil {
 		out.SettingsVersion = h.a.settings.Version()
@@ -181,10 +176,6 @@ func (h remoteHost) State() remote.State {
 // controls it: the track, where it is, the volume, and the tracks it moves
 // on to, each with its entry's UID, which the commands on the queue name.
 func remoteStateOf(st player.State) remote.State {
-	return remoteStateOfMatched(st, nil)
-}
-
-func remoteStateOfMatched(st player.State, match func(media.Track) (media.Track, bool)) remote.State {
 	out := remote.State{Playing: st.Playing || st.Waiting && st.WillPlay, Loading: st.Loading, Live: st.Live,
 		PositionMs: st.Position.Milliseconds(), DurationMs: st.Duration.Milliseconds(), Volume: st.Volume, Muted: st.Muted,
 		Shuffle: st.Shuffle, Repeat: string(st.Repeat)}
@@ -192,7 +183,7 @@ func remoteStateOfMatched(st player.State, match func(media.Track) (media.Track,
 	if !ok {
 		return out
 	}
-	t := remoteTrackOfMatched(cur.Track, match)
+	t := remoteTrackOf(cur.Track)
 	t.Entry = cur.UID
 	out.Track = &t
 	if out.DurationMs <= 0 && !st.Live {
@@ -200,7 +191,7 @@ func remoteStateOfMatched(st player.State, match func(media.Track) (media.Track,
 	}
 	for i := st.Index + 1; i < len(st.Queue) && len(out.Next) < remote.MaxNext; i++ {
 		if st.Queue[i].Skip == "" {
-			next := remoteTrackOfMatched(st.Queue[i].Track, match)
+			next := remoteTrackOf(st.Queue[i].Track)
 			next.Entry = st.Queue[i].UID
 			out.Next = append(out.Next, next)
 		}
@@ -210,16 +201,9 @@ func remoteStateOfMatched(st player.State, match func(media.Track) (media.Track,
 
 // remoteTrackOf is t as a state tells it: its cover only where it has one
 // online, which the other computer can fetch, and only public media IDs.
-func remoteTrackOf(t media.Track) remote.Track { return remoteTrackOfMatched(t, nil) }
-
-func remoteTrackOfMatched(t media.Track, match func(media.Track) (media.Track, bool)) remote.Track {
+func remoteTrackOf(t media.Track) remote.Track {
 	out := remote.Track{Title: t.Title, Source: string(t.Source), Artwork: largeArtwork(t.Artwork)}
 	out.ID = remoteMediaID(t)
-	if match != nil {
-		if ne, ok := match(t); ok && ne.Source == media.SourceNetEase {
-			out.NeteaseID = remoteNeteaseID(ne.ID)
-		}
-	}
 	for _, ar := range t.Artists {
 		out.Artists = append(out.Artists, ar.Name)
 	}
@@ -238,15 +222,8 @@ func remoteMediaID(t media.Track) string {
 		return t.ID
 	}
 	switch src {
-	case media.SourceNetEase, media.SourceSpotify, media.SourceYouTube:
+	case media.SourceSpotify, media.SourceYouTube:
 		return t.ID
-	}
-	return ""
-}
-
-func remoteNeteaseID(id string) string {
-	if source, _, err := media.ParseID(id); err == nil && source == media.SourceNetEase {
-		return id
 	}
 	return ""
 }

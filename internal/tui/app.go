@@ -12,7 +12,6 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
@@ -135,16 +134,11 @@ type App struct {
 	searchRecorded      bool
 	searchDrill         *drillLevel
 
-	// Accounts / NetEase QR state.
+	// Accounts state.
 	accounts        []AccountStatus
 	accountsLoaded  bool
 	accountsLoading bool
 	accountCursor   int
-	qrActive        bool
-	qrLogin         QRLogin
-	qrStatus        string
-	qrLoading       bool
-	qrPollCancel    context.CancelFunc
 
 	toast string
 
@@ -270,7 +264,6 @@ func (a *App) Run(ctx context.Context) error {
 		if timer != nil {
 			timer.Stop()
 		}
-		a.stopQRPoll()
 	}()
 
 	for !a.quit {
@@ -308,7 +301,6 @@ func (a *App) flushOnce() {
 		return
 	}
 	a.flushed = true
-	a.stopQRPoll()
 	a.cancelDrill()
 	a.stopSearch()
 	_ = a.backend.Flush()
@@ -363,16 +355,10 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		return
 	}
 
-	// Esc / Backspace closes drill-downs or active QR modal.
+	// Esc / Backspace closes drill-downs.
 	if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyBackspace || ev.Key() == tcell.KeyBackspace2 {
 		if a.drillCancel != nil {
 			a.cancelDrill()
-			return
-		}
-		if a.view == ViewAccounts && a.qrActive {
-			a.stopQRPoll()
-			a.qrActive = false
-			a.qrStatus = ""
 			return
 		}
 		if a.view == ViewLibrary && a.libDrill != nil {
@@ -616,9 +602,7 @@ func (a *App) navigate(ev *tcell.EventKey) {
 	case ViewSearch:
 		a.searchCursor = listPosition(ev, a.searchCursor, max(1, body-4), a.searchTotalCount()-1)
 	case ViewAccounts:
-		if !a.qrActive {
-			a.accountCursor = listPosition(ev, a.accountCursor, max(1, (body-2)/2), len(a.accounts)-1)
-		}
+		a.accountCursor = listPosition(ev, a.accountCursor, max(1, (body-2)/2), len(a.accounts)-1)
 	}
 }
 
@@ -706,12 +690,7 @@ func (a *App) handleEnter(ctx context.Context) {
 			return
 		}
 		if a.accountCursor >= 0 && a.accountCursor < len(a.accounts) {
-			acc := a.accounts[a.accountCursor]
-			if acc.SupportsQR {
-				a.startNetEaseQR(ctx)
-			} else {
-				a.toast = a.msg.T("accounts.desktop")
-			}
+			a.toast = a.msg.T("accounts.desktop")
 		}
 	}
 }
@@ -969,70 +948,6 @@ func (a *App) loadAccounts(ctx context.Context) {
 	}()
 }
 
-func (a *App) startNetEaseQR(ctx context.Context) {
-	a.stopQRPoll()
-	a.qrActive = true
-	a.qrLoading = true
-	a.qrStatus = a.msg.T("np.loading")
-	pollCtx, cancel := context.WithCancel(ctx)
-	a.qrPollCancel = cancel
-	go func() {
-		qr, err := a.backend.StartNetEaseQR(pollCtx)
-		if err != nil {
-			a.postAsync(func(a *App) {
-				a.qrLoading = false
-				a.qrStatus = err.Error()
-			})
-			return
-		}
-		a.postAsync(func(a *App) {
-			a.qrLoading = false
-			a.qrLogin = qr
-			a.qrStatus = a.msg.T("accounts.qrScan")
-		})
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-pollCtx.Done():
-				return
-			case <-ticker.C:
-				st, profile, err := a.backend.CheckNetEaseQR(pollCtx, qr.Key)
-				if err != nil {
-					continue
-				}
-				switch st {
-				case netease.QRConfirm:
-					a.postAsync(func(a *App) { a.qrStatus = a.msg.T("accounts.qrConfirm") })
-				case netease.QRExpired:
-					a.postAsync(func(a *App) { a.qrStatus = a.msg.T("accounts.qrExpired") })
-					return
-				case netease.QRSigned:
-					a.postAsync(func(a *App) {
-						a.qrActive = false
-						a.qrStatus = ""
-						msg := a.msg.T("accounts.qrSuccess")
-						if profile != "" {
-							msg += ": " + profile
-						}
-						a.toast = msg
-						a.accountsLoaded = false
-						a.loadAccounts(ctx)
-					})
-					return
-				}
-			}
-		}
-	}()
-}
-
-func (a *App) stopQRPoll() {
-	if a.qrPollCancel != nil {
-		a.qrPollCancel()
-		a.qrPollCancel = nil
-	}
-}
-
 func (a *App) flatServicePlaylists() []media.Playlist {
 	var out []media.Playlist
 	for _, g := range a.serviceGroups {
@@ -1129,8 +1044,6 @@ func (a *App) sourceLabel(src media.Source) string {
 
 func sourceBadge(src media.Source) string {
 	switch src {
-	case media.SourceNetEase:
-		return "NetEase"
 	case media.SourceYouTube:
 		return "YouTube"
 	case media.SourceSpotify:

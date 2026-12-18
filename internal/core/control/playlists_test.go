@@ -129,7 +129,7 @@ func TestPlaylistRequestValidation(t *testing.T) {
 		{Command: "playlist"},               // no ID
 		{Command: "playlist", ID: "yt:abc"}, // another source's playlist
 		{Command: "playlist", ID: "x:y"},    // malformed
-		{Command: "playlist", ID: "mx:aaa", Source: media.SourceNetEase},
+		{Command: "playlist", ID: "mx:aaa", Source: media.SourceSpotify},
 		{Command: "playlist", ID: "mx:aaa", Query: "song"},
 		{Command: "playlists", Offset: -1},
 		{Command: "playlists", Limit: 101},
@@ -153,7 +153,7 @@ func TestPlaylistRequestValidation(t *testing.T) {
 func TestPlaylistsLeaveQueueAndProgress(t *testing.T) {
 	keep := []media.Track{
 		{ID: "yt:one", Source: media.SourceYouTube, Title: "One"},
-		{ID: "ne:two", Source: media.SourceNetEase, Title: "Two"},
+		{ID: "sp:two", Source: media.SourceSpotify, Title: "Two"},
 	}
 	p := player.New(playertest.Services{}, playertest.Stream{}, playertest.Device{},
 		player.Saved{Tracks: keep, Index: 1, Position: 5200})

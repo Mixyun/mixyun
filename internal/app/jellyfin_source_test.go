@@ -20,7 +20,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/jellyfin"
 	"github.com/fzn0x/mixmusic/internal/library"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/netease"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -220,7 +219,6 @@ func newJellyfinSourceApp(t *testing.T, keeper *fakeKeeper, dir string) *App {
 		jellyfin:      jellyfin.New(),
 		jellyfinStore: jsonSecret[jellyfinCredential]{&secretStore{key: jellyfinSecret, keep: keeper}},
 		spotify:       spotify.NewClient(spotify.NewAuth("")),
-		netease:       netease.New(),
 		youtube:       youtube.New(),
 	}
 }

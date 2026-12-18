@@ -99,9 +99,8 @@ func (s Stream) query() url.Values {
 	return url.Values{}
 }
 
-// Container is the stream's container, as its type tells: "webm" or
-// "mp4", or "mp3" or "flac" as NetEase Cloud Music's songs come, the
-// audio the engine plays, or "".
+// Container is the stream's container, as its type tells: "webm",
+// "mp4", "mp3" or "flac", the audio the engine plays, or "".
 func (s Stream) Container() string {
 	base, _, _ := mime.ParseMediaType(s.MimeType)
 	switch base {

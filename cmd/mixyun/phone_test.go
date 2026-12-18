@@ -61,42 +61,6 @@ func TestFloatOnPhone(t *testing.T) {
 	}
 }
 
-func TestPhoneNetEaseQRFrostedGlass(t *testing.T) {
-	defer func(was bool) { onPhone = was }(onPhone)
-	onPhone = true
-
-	s := newTestShell(t)
-	if !s.set.FrostedGlass {
-		t.Fatal("frosted glass is off by default")
-	}
-	tt := testerOf(t, s, 390, 844)
-	show(s, tt, "/")
-
-	s.openNowSheet()
-	tt.Frame()
-	if !s.phone.sheet {
-		t.Error("now playing sheet did not stay open with FrostedGlass enabled")
-	}
-	s.phone.sheet = false
-	tt.Frame()
-
-	s.neteaseQR = neteaseQRState{
-		open:   true,
-		matrix: [][]bool{{true, false}, {false, true}},
-		status: 801,
-	}
-	tt.Frame()
-	if !tt.HasText(locales.AccountSettingsNetEaseSignInTitle()) {
-		t.Errorf("NetEase QR dialog title missing: %q", tt.Texts())
-	}
-	s.neteaseQR.open = false
-	tt.Frame()
-}
-
-// TestYTDLPOnPhone offers no yt-dlp on a phone, which can't run it (#887):
-// in Settings no tools (Storage), no 5.1
-// surround (Audio) and no audio as the account (Playback), which take it.
-// A computer shows them all.
 func TestYTDLPOnPhone(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
 	for _, phone := range []bool{false, true} {
@@ -115,28 +79,6 @@ func TestYTDLPOnPhone(t *testing.T) {
 			if got := tt.HasText(c.text); got == phone {
 				t.Errorf("on a phone %v, Settings › %s shows %q %v", phone, c.page, c.text, got)
 			}
-		}
-	}
-}
-
-// TestNetEaseAppOnPhone checks that phones offer app sign-in alongside QR
-// sign-in and computers offer the desktop sign-in window.
-func TestNetEaseAppOnPhone(t *testing.T) {
-	defer func(was bool) { onPhone = was }(onPhone)
-	for _, phone := range []bool{false, true} {
-		onPhone = phone
-		s := newTestShell(t)
-		s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true}
-		tt := testerOf(t, s, 1280, 3200)
-		show(s, tt, "/settings/accounts")
-		if _, ok := tt.Find(locales.AccountSettingsNetEaseMobile()); ok != phone {
-			t.Errorf("on a phone %v, the app's sign-in shows %v", phone, ok)
-		}
-		if _, ok := tt.Find(locales.AccountSettingsNetEaseWeb()); ok == phone {
-			t.Errorf("on a phone %v, web sign-in shows %v", phone, ok)
-		}
-		if _, ok := tt.Find(locales.AccountSettingsNetEaseQRScan()); !ok {
-			t.Errorf("on a phone %v, no regular sign-in button: %q", phone, tt.Texts())
 		}
 	}
 }

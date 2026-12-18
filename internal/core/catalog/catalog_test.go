@@ -21,8 +21,9 @@ func TestSearchProgressBeforeSlowSource(t *testing.T) {
 	updates := make(chan SearchUpdate, 3)
 	finished := make(chan error, 1)
 	functions := SearchFuncs{Settings: settings.Default(), SpotifySignedIn: true}
-	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
-		return media.SearchResults{Tracks: []media.Track{{ID: "ne:1"}}}, nil
+	fast := media.PluginSource("test", "fast")
+	functions.register(fast, func(context.Context, string) (media.SearchResults, error) {
+		return media.SearchResults{Tracks: []media.Track{{ID: media.ID(fast, "1")}}}, nil
 	})
 	functions.Register(media.SourceSpotify, func(context.Context, string) (media.SearchResults, error) {
 		return EmptyResults(), errors.New("offline")
@@ -43,7 +44,7 @@ func TestSearchProgressBeforeSlowSource(t *testing.T) {
 		select {
 		case update := <-updates:
 			switch update.Source {
-			case media.SourceNetEase:
+			case media.PluginSource("test", "fast"):
 				if len(update.Results.Tracks) != 1 {
 					t.Fatal("fast result missing")
 				}
@@ -71,7 +72,7 @@ func TestSearchProgressCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	functions := SearchFuncs{Settings: settings.Default()}
-	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) { cancel(); return EmptyResults(), nil })
+	functions.register(media.SourceSpotify, func(context.Context, string) (media.SearchResults, error) { cancel(); return EmptyResults(), nil })
 	_, err := SearchProgress(ctx, "song", functions, func(SearchUpdate) { t.Fatal("published canceled result") })
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
@@ -80,8 +81,9 @@ func TestSearchProgressCancel(t *testing.T) {
 
 func TestSearchPartialFailureAndLocal(t *testing.T) {
 	functions := SearchFuncs{Settings: settings.Default()}
-	functions.Register(media.SourceNetEase, func(context.Context, string) (media.SearchResults, error) {
-		return media.SearchResults{Tracks: []media.Track{{ID: "ne:1", Source: media.SourceNetEase, Title: "NE Song"}}}, nil
+	fast := media.PluginSource("test", "fast")
+	functions.register(fast, func(context.Context, string) (media.SearchResults, error) {
+		return media.SearchResults{Tracks: []media.Track{{ID: media.ID(fast, "1"), Source: fast, Title: "Fast Song"}}}, nil
 	})
 	functions.Register(media.SourceYouTube, func(context.Context, string) (media.SearchResults, error) {
 		return EmptyResults(), errors.New("yt timeout")
@@ -93,7 +95,7 @@ func TestSearchPartialFailureAndLocal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected partial success without top-level error, got %v", err)
 	}
-	if len(res.NetEase.Tracks) != 1 || len(res.Local.Tracks) != 1 || len(res.Errors) != 1 {
+	if len(res.Additional[media.PluginSource("test", "fast")].Tracks) != 1 || len(res.Local.Tracks) != 1 || len(res.Errors) != 1 {
 		t.Fatalf("unexpected search results: %+v", res)
 	}
 }

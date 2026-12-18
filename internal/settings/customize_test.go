@@ -24,7 +24,7 @@ func TestCustomizeKeepsOneSourceOn(t *testing.T) {
 }
 
 func TestMediaSourceSettingsCompatibility(t *testing.T) {
-	for source, key := range map[media.Source]string{media.SourceYouTube: "youtubeMusic", media.SourceSpotify: "spotify", media.SourceNetEase: "netease", media.SourceFile: "files"} {
+	for source, key := range map[media.Source]string{media.SourceYouTube: "youtubeMusic", media.SourceSpotify: "spotify", media.SourceFile: "files"} {
 		config := Default()
 		config.SourcesOff = []string{key}
 		config = config.Clean()

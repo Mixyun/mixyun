@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -150,14 +151,9 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	src := PlaybackSource{Mode: PlaybackStream, URL: streamURL(videoID), Track: yt}
 	surroundURL := schemeURL(streamScheme) + strings.TrimPrefix(stream.SurroundPath(videoID), "/")
 	offline := p.a.offline()
-	cacheQuality := p.a.resolver.Quality()
-	cacheKeys := stream.CacheKeys(videoID, cacheQuality)
-	if offline {
-		cacheKeys = stream.OfflineCacheKeys(videoID, cacheQuality)
-	}
 	// The stereo audio of its recording may be downloaded for another
 	// track.
-	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.HasAny(cacheKeys...)
+	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.Has(videoID)
 	if cachedSurround := p.a.cache.Has(stream.SurroundKey(videoID)); cachedSurround || stereo {
 		surround := p.a.settings.Get().Surround
 		if cachedSurround {
@@ -209,7 +205,7 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	}
 	s, err := p.a.resolveStream(ctx, videoID)
 	if err != nil {
-		if p.a.cache.HasAny(stream.OfflineCacheKeys(videoID, cacheQuality)...) {
+		if p.a.cache.Has(videoID) {
 			src.Cached = true
 			return src, nil
 		}
@@ -278,6 +274,11 @@ func (p *Player) ForgetMatch(trackID string) error {
 		gp.ForgetLabel(trackID)
 	}
 	return nil
+}
+
+// streamKey returns the key the proxy knows a track's audio by.
+func streamKey(t media.Track) (string, error) {
+	return engine.StreamKey(t)
 }
 
 // streamURL is the address of a video's audio, which the engine opens.

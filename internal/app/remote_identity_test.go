@@ -13,37 +13,28 @@ import (
 	"github.com/fzn0x/mixmusic/internal/youtube"
 )
 
-func TestRemoteStateCarriesMediaAndMatchIdentities(t *testing.T) {
+func TestRemoteStateCarriesMediaIdentities(t *testing.T) {
 	queue := []player.Item{
 		{UID: "entry-1", Track: media.Track{ID: "sp:x", Source: media.SourceSpotify, Title: "Song"}},
-		{UID: "entry-2", Track: media.Track{ID: "ne:9", Source: media.SourceNetEase, Title: "Other"}},
+		{UID: "entry-2", Track: media.Track{ID: "yt:dQw4w9WgXcQ", Source: media.SourceYouTube, Title: "Other"}},
 		{UID: "entry-3", Track: media.Track{ID: "file:cGF0aA==", Source: media.SourceFile, Title: "Local"}},
-		{UID: "entry-ne", Track: media.Track{ID: "ne:11", Title: "Old NE"}},
-		{UID: "entry-mismatch", Track: media.Track{ID: "ne:9", Source: media.SourceSpotify, Title: "Mismatch"}},
+		{UID: "entry-yt", Track: media.Track{ID: "yt:dQw4w9WgXcQ", Title: "Old YT"}},
+		{UID: "entry-mismatch", Track: media.Track{ID: "yt:dQw4w9WgXcQ", Source: media.SourceSpotify, Title: "Mismatch"}},
 	}
-	match := func(t media.Track) (media.Track, bool) {
-		switch t.ID {
-		case "sp:x":
-			return media.Track{ID: "ne:7", Source: media.SourceNetEase}, true
-		case "ne:9":
-			return t, true
-		}
-		return media.Track{}, false
-	}
-	got := remoteStateOfMatched(player.State{Queue: queue, Index: 0, Volume: 1}, match)
-	if got.Track == nil || got.Track.ID != "sp:x" || got.Track.NeteaseID != "ne:7" || got.Track.Entry != "entry-1" {
+	got := remoteStateOf(player.State{Queue: queue, Index: 0, Volume: 1})
+	if got.Track == nil || got.Track.ID != "sp:x" || got.Track.Entry != "entry-1" {
 		t.Fatalf("current track = %+v", got.Track)
 	}
 	if len(got.Next) != 4 {
 		t.Fatalf("next tracks = %+v", got.Next)
 	}
-	if got.Next[0].ID != "ne:9" || got.Next[0].NeteaseID != "ne:9" || got.Next[0].Entry != "entry-2" {
-		t.Errorf("NetEase next track = %+v", got.Next[0])
+	if got.Next[0].ID != "yt:dQw4w9WgXcQ" || got.Next[0].Entry != "entry-2" {
+		t.Errorf("YouTube next track = %+v", got.Next[0])
 	}
-	if got.Next[1].ID != "" || got.Next[1].NeteaseID != "" || got.Next[1].Entry != "entry-3" {
+	if got.Next[1].ID != "" || got.Next[1].Entry != "entry-3" {
 		t.Errorf("local track leaked an identity: %+v", got.Next[1])
 	}
-	if got.Next[2].ID != "ne:11" || got.Next[2].Entry != "entry-ne" {
+	if got.Next[2].ID != "yt:dQw4w9WgXcQ" || got.Next[2].Entry != "entry-yt" {
 		t.Errorf("ID-only entry lost its media ID: %+v", got.Next[2])
 	}
 	if got.Next[3].ID != "" || got.Next[3].Entry != "entry-mismatch" {
@@ -64,7 +55,7 @@ func TestRemoteStateMatchDoesNotSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known.Set(map[string]media.Track{"sp:matched": {ID: "ne:5", Source: media.SourceNetEase, Title: "Song"}})
+	known.Set(map[string]media.Track{"sp:matched": {ID: "yt:dQw4w9WgXcQ", Source: media.SourceYouTube, Title: "Song"}})
 	spy := &countingSearcher{}
 	a.matcher = &match.Matcher{YouTube: spy, Known: known}
 	p := a.GoPlayer()
@@ -80,13 +71,6 @@ func TestRemoteStateMatchDoesNotSearch(t *testing.T) {
 		got := remoteHost{a}.State()
 		if got.Track == nil || got.Track.ID != track.ID {
 			t.Fatalf("state track = %+v, want %s", got.Track, track.ID)
-		}
-		want := ""
-		if track.ID == "sp:matched" {
-			want = "ne:5"
-		}
-		if got.Track.NeteaseID != want {
-			t.Errorf("%s NeteaseID = %q, want %q", track.ID, got.Track.NeteaseID, want)
 		}
 	}
 	if spy.calls != 0 {

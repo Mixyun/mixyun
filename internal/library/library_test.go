@@ -40,9 +40,9 @@ func TestLikes(t *testing.T) {
 
 func TestLikeAll(t *testing.T) {
 	l := open(t)
-	a := tr("ne:1", media.SourceNetEase, "A")
-	b := tr("ne:2", media.SourceNetEase, "B")
-	c := tr("ne:3", media.SourceNetEase, "C")
+	a := tr("sp:1", media.SourceSpotify, "A")
+	b := tr("sp:2", media.SourceSpotify, "B")
+	c := tr("sp:3", media.SourceSpotify, "C")
 	if err := l.SetLiked(a, true); err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,10 @@ func TestLikeAll(t *testing.T) {
 		t.Fatalf("added = %d, want 2", added)
 	}
 	liked := l.Liked()
-	if len(liked) != 3 || liked[0].ID != "ne:2" || liked[1].ID != "ne:3" || liked[2].ID != "ne:1" {
-		t.Fatalf("liked order = %+v, want [ne:2 ne:3 ne:1]", liked)
+	if len(liked) != 3 || liked[0].ID != "sp:2" || liked[1].ID != "sp:3" || liked[2].ID != "sp:1" {
+		t.Fatalf("liked order = %+v, want [sp:2 sp:3 sp:1]", liked)
 	}
-	if l.IsDisliked("ne:3") {
+	if l.IsDisliked("sp:3") {
 		t.Error("LikeAll did not clear dislike on ne:3")
 	}
 	if again, err := l.LikeAll([]media.Track{a, b, c}); err != nil || again != 0 {

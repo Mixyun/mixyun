@@ -79,30 +79,3 @@ func TestVideoSaverOnMetered(t *testing.T) {
 		}
 	}
 }
-
-// TestNetEaseSaverOnMetered drops NetEase one step, to 320 kbit/s, when
-// data saver comes of the metered connection alone, and to 128 kbit/s when
-// the user chose data saver.
-func TestNetEaseSaverOnMetered(t *testing.T) {
-	a := newQuietApp(t, nil)
-	for _, c := range []struct {
-		quality settings.Quality
-		want    string
-	}{{settings.QualityBest, "exhigh"}, {settings.QualitySaver, "standard"}} {
-		if err := a.settings.Update(func(s *settings.Settings) error {
-			s.Quality, s.SaverOnMetered = c.quality, true
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-		a.apply(a.settings.Get())
-		a.setMetered(true)
-		if got := a.neteaseLevelNow(a.resolver.Quality()); got != c.want {
-			t.Errorf("quality %s on mobile data: NetEase gives %q, want %q", c.quality, got, c.want)
-		}
-		a.setMetered(false)
-		if got := a.neteaseLevelNow(a.resolver.Quality()); got != "hires" && c.quality == settings.QualityBest {
-			t.Errorf("off mobile data: NetEase gives %q", got)
-		}
-	}
-}

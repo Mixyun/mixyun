@@ -15,8 +15,7 @@ import (
 
 // The orders of a search's results (#630), by id: sortLabel names them.
 // Best match is the services' own; Most played counts what YouTube Music
-// says of a song, a video or a playlist, and NetEase Cloud Music of a
-// playlist; Newest orders albums by their year.
+// says of a song, a video or a playlist; Newest orders albums by their year.
 const (
 	sortBestMatch  = "Best match"
 	sortMostPlayed = "Most played"
@@ -33,9 +32,8 @@ type searchSorting struct {
 
 // searchSortOptions are the orders the pivot offers, or none where only
 // the services' own is there: Spotify gives apps no play counts, so with
-// only Spotify chosen, Most played isn't offered, and NetEase Cloud Music
-// counts only its playlists' plays. Artists and podcasts have no order to
-// choose.
+// only Spotify chosen, Most played isn't offered. Artists and podcasts
+// have no order to choose.
 func searchSortOptions(pivot string, scope int) []string {
 	switch pivot {
 	case "albums":
@@ -45,7 +43,7 @@ func searchSortOptions(pivot string, scope int) []string {
 			return []string{sortBestMatch, sortMostPlayed}
 		}
 	case "all", "songs", "videos":
-		if scope != spotifyScope && scope != neteaseScope && scope != jellyfinScope {
+		if scope != spotifyScope && scope != jellyfinScope {
 			return []string{sortBestMatch, sortMostPlayed}
 		}
 	}
@@ -64,7 +62,7 @@ func (s *shell) sortSelect(c *ui.Context, q, pivot string, scope int) string {
 	}
 	options := searchSortOptions(pivot, scope)
 	if len(options) == 0 {
-		if scope == spotifyScope || scope == neteaseScope {
+		if scope == spotifyScope {
 			st.general = sortBestMatch
 		}
 		return sortBestMatch
@@ -154,16 +152,15 @@ func newestFirst(albums []media.Album) []media.Album {
 }
 
 // playedResults are the results of the services of scope, for the order
-// of Most played: with all of them, YouTube Music's first, then NetEase
-// Cloud Music's, whose songs have no counts, then Spotify's, which has none,
-// then each sorted by its count.
+// of Most played: with all of them, YouTube Music's first, then Spotify's,
+// which has none, then each sorted by its count.
 func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResults) media.SearchResults, pluginSources ...media.Source) media.SearchResults {
 	out := mergeResults(r, scope, pluginSources...)
 	if scope == allScope {
-		tracks := [][]media.Track{r.YouTube.Tracks, r.NetEase.Tracks, r.Spotify.Tracks,
+		tracks := [][]media.Track{r.YouTube.Tracks, r.Spotify.Tracks,
 			r.Additional[media.SourceJellyfin].Tracks}
-		videos := [][]media.Track{r.YouTube.Videos, r.NetEase.Videos, r.Spotify.Videos}
-		playlists := [][]media.Playlist{r.YouTube.Playlists, r.NetEase.Playlists, r.Spotify.Playlists}
+		videos := [][]media.Track{r.YouTube.Videos, r.Spotify.Videos}
+		playlists := [][]media.Playlist{r.YouTube.Playlists, r.Spotify.Playlists}
 		for _, source := range pluginSources {
 			found := r.Additional[source]
 			tracks = append(tracks, found.Tracks)

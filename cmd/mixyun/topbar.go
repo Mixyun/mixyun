@@ -56,9 +56,9 @@ const suggestPause = 180 * time.Millisecond
 // with tonal controls, a filled one, outlined in the accent while focused.
 // A phone's is a pill over the page, frosted as the bars at the foot are.
 // It suggests searches below it: what was typed, which Enter searches, then
-// NetEase Cloud Music's suggestions for it, or the recent searches while it is
+// YouTube Music's suggestions for it, or the recent searches while it is
 // empty. Below the searches come the songs, albums, artists and playlists
-// NetEase Cloud Music suggests: a song plays at once, with its radio after it,
+// YouTube Music suggests: a song plays at once, with its radio after it,
 // and the others open their page.
 func (s *shell) searchField(c *ui.Context) {
 	k := &s.lk
@@ -189,7 +189,7 @@ func typedChoice(v, query string, changed bool) string {
 }
 
 // suggestions are what the box suggests: the searches, what was typed,
-// then up to seven of NetEase Cloud Music's suggestions for it, and up to five
+// then up to seven of YouTube Music's suggestions for it, and up to five
 // of its songs, albums, artists and playlists, asked once the typing
 // pauses; or the recent searches while nothing is typed.
 func (s *shell) suggestions(c *ui.Context) (searches []string, items []media.Item) {
@@ -234,7 +234,7 @@ func (s *shell) suggestions(c *ui.Context) (searches []string, items []media.Ite
 }
 
 func (s *shell) resetSuggestionSources(old, next settings.Settings) {
-	if old.SourceOn(settings.SourceNetEase) == next.SourceOn(settings.SourceNetEase) && old.SourceOn(settings.SourceYouTubeMusic) == next.SourceOn(settings.SourceYouTubeMusic) {
+	if old.SourceOn(settings.SourceYouTubeMusic) == next.SourceOn(settings.SourceYouTubeMusic) {
 		return
 	}
 	if s.cancelSuggestions != nil {

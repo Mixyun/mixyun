@@ -62,7 +62,8 @@ type trackLine struct {
 	// Episode is set for a podcast's episode, which the stats leave out
 	// and the Plays sort counts.
 	Episode bool `json:"episode,omitempty"`
-	// Genre and Language are a NetEase song's, which the stats count.
+	// Genre and Language are a track's own, where its source supplies
+	// them, which the stats count.
 	Genre    string `json:"genre,omitempty"`
 	Language string `json:"language,omitempty"`
 }
