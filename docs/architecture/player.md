@@ -3,12 +3,12 @@
 - **`internal/player`** plays the queue: one goroutine owns the queue and
   what plays, and the network calls run beside it. It plays YouTube Music,
   and Spotify tracks matched to their recording, through the engine, and
-  Spotify tracks on a Spotify device: a Spotify Connect device, or MixMusic
+  Spotify tracks on a Spotify device: a Spotify Connect device, or Mixyun
   itself, as below. It shuffles, repeats, crossfades, starts radios when the
   queue runs out, or at once after a suggested song (`PlayWithRadio`),
   passes over the songs the user dislikes but those they
   pick, counts plays and keeps up to 500 tracks of the queue,
-  around the one playing, in `queue.json`, as it changes and as MixMusic
+  around the one playing, in `queue.json`, as it changes and as Mixyun
   quits. A track that can't play for want of the network gives way at once
   to the next that plays without it, a download or a track the offline
   cache holds, as the app tells; once none is left, it waits for the
@@ -42,15 +42,15 @@
   asks what the device plays, and waits for its reports, which lag the
   commands, to settle. A track ends when the device stops on it, goes back
   to its start, plays another track, or tells it plays on well past the
-  track's end: MixMusic's own device, given a track with nothing after it,
+  track's end: Mixyun's own device, given a track with nothing after it,
   may stay on it once it ended, its position counting on (#373). The time
   shown never passes the track's end. Leaving the device, the player
   pauses the track it follows there. A Spotify Connect device that plays
-  something else is left to whoever plays it. MixMusic's own device,
-  whose sound comes out of MixMusic, is hushed instead once the player sent
+  something else is left to whoever plays it. Mixyun's own device,
+  whose sound comes out of Mixyun, is hushed instead once the player sent
   it a play (`sounds`), whatever it plays: a track lost there, one whose
   play failed after it took it, or one it went on to by itself past the
-  queue's (#745). A device MixMusic sent nothing to is told nothing.
+  queue's (#745). A device Mixyun sent nothing to is told nothing.
 - **Lists that play while they're read** (`queue_list.go`, #543):
   `PlayList` plays the first part of a list as `PlayAll` does, and
   returns a `List`, whose `Add` adds each part after it as it comes: in
@@ -75,7 +75,7 @@
   more; 5.1 audio that can't be had leaves the entry in stereo, as 5.1
   audio that fails does (`stereoFor`).
 - **Failures** (`failures.go`): the player keeps the last 10 tracks that
-  couldn't play, until MixMusic quits (`Failures`, `FailureOf`), and the
+  couldn't play, until Mixyun quits (`Failures`, `FailureOf`), and the
   notice of each names its own (`Notice.Failure`). Each holds the steps
   tried of the track since it loaded, in turn, with why each failed: the
   Spotify device it fell back from (`fellBack`), the 5.1 audio it gave

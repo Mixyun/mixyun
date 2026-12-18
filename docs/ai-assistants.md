@@ -2,7 +2,7 @@
 <!-- docs: group=using order=77 -->
 
 An AI assistant on your computer that speaks MCP, the Model Context
-Protocol, can control MixMusic when you ask it in plain words: "what's
+Protocol, can control Mixyun when you ask it in plain words: "what's
 this song?", "play my liked songs", "skip the next two", "a bit quieter".
 It is off at first, and only the assistants of this computer can reach
 it.
@@ -10,19 +10,19 @@ it.
 ## Turn it on
 
 Open Settings › Desktop, and turn on **Let AI assistants control
-MixMusic**, under **AI assistants**. Under it MixMusic shows:
+Mixyun**, under **AI assistants**. Under it Mixyun shows:
 
-- **Command**: the command an assistant starts, MixMusic's own program
+- **Command**: the command an assistant starts, Mixyun's own program
   with `--mcp`, and **copy** beside it.
 - **Configuration**: the same as the JSON most assistants take, with
   **copy**.
 - **Connected**: the assistants connected now, by the names they give.
 
-## Add MixMusic to an assistant
+## Add Mixyun to an assistant
 
 An assistant starts the command as a server of MCP that runs a command,
 which its settings may call a "stdio" or "local" server. The command
-passes the assistant's requests to the MixMusic that runs, and its
+passes the assistant's requests to the Mixyun that runs, and its
 answers back; it opens no window. Most assistants keep their servers in
 a JSON file, under `mcpServers`:
 
@@ -39,7 +39,7 @@ a JSON file, under `mcpServers`:
 
 Copy yours from the settings page, as the program's place differs from
 one computer to another: `/Applications/MixMusic.app/Contents/MacOS/MixMusic`
-on a Mac, the AppImage itself, or `flatpak run` with MixMusic's ID in a
+on a Mac, the AppImage itself, or `flatpak run` with Mixyun's ID in a
 Flatpak. A portable copy adds the `env` of its `MIXMUSIC_DATA_DIR`, for
 the command to find it.
 
@@ -78,21 +78,21 @@ change your settings, or read the paths of your music files.
 
 ## What you see
 
-Each thing an assistant does shows a toast in MixMusic's window, such as
+Each thing an assistant does shows a toast in Mixyun's window, such as
 "An AI assistant paused “Song” by Artist", or "An AI assistant played
 your liked songs". Reading what plays, the queue, a search or your
 playlists shows none. Settings › Desktop › AI assistants lists the
 assistants connected.
 
 Turning the switch off ends every assistant's session at once: the
-assistant shows MixMusic's server as stopped. After you turn it on again,
+assistant shows Mixyun's server as stopped. After you turn it on again,
 start the server again in the assistant, or the assistant itself.
 
 ## What goes where
 
-MixMusic listens for the command on `127.0.0.1`, this computer's own
+Mixyun listens for the command on `127.0.0.1`, this computer's own
 address, so that no other computer reaches it, and the system's firewall
-never asks. The command proves it is yours with a key MixMusic writes,
+never asks. The command proves it is yours with a key Mixyun writes,
 while it's on, in `mcp.json` in its data folder, which your account alone
 reads. Each time it turns on, the key is new.
 
@@ -103,14 +103,14 @@ Turn it off when you don't use it.
 
 ## When it doesn't work
 
-- **The assistant says the server failed, with "MixMusic isn't open, or
-  Let AI assistants control MixMusic is off"** in its log: open MixMusic,
+- **The assistant says the server failed, with "Mixyun isn't open, or
+  Let AI assistants control Mixyun is off"** in its log: open Mixyun,
   turn the switch on, then start the server again in the assistant.
-- **A tool says "MixMusic's player isn't ready yet"**: MixMusic is still
+- **A tool says "Mixyun's player isn't ready yet"**: Mixyun is still
   starting. Ask again in a moment.
-- **The assistant lists no tools of MixMusic**: check that its
+- **The assistant lists no tools of Mixyun**: check that its
   configuration names the program the settings page shows, which moves
-  when you install MixMusic elsewhere.
+  when you install Mixyun elsewhere.
 
 [Settings](settings.md#desktop) lists the other rows of Settings ›
 Desktop.

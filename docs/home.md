@@ -1,18 +1,19 @@
 # Home
 <!-- docs: group=using order=15 -->
 
-Home is where MixMusic opens: your own tiles first, then shelves of what you played and made, and those of YouTube Music and Spotify. You choose which shelves it shows, in which order, and add shelves of your own.
+Home is where Mixyun opens: your own tiles first, then shelves of what you played and made, followed by shelves from YouTube Music, Spotify, and enabled music-source plugins. You choose which shelves it shows, in which order, and add shelves of your own.
 
 ## What it shows
 
-- **Your tiles.** Jump back in plays the track you played last; Liked songs and Your mixes open them; Add Spotify signs you in while you aren't.
+- **Your tiles.** Jump back in plays the track you played last; Liked songs and Your mixes open them; Add Spotify signs you in while you aren't. (When plugin library sources are active, Liked songs and Your mixes omit local-only count captions since those lists include merged plugin items.)
 - **Your shelves.** Recently played, Your mixes, and [New from artists you follow](library.md#new-releases).
 - **Spotify's**, once you [signed in](accounts.md): what you played there lately, your top tracks, your playlists and your saved albums.
 - **YouTube Music's** home: its own shelves, as Quick picks, mixes and new releases, which are yours once you signed in.
+- **Plugin music sources:** enabled music-source plugins that provide home shelves (`home()`) or personal playlists (`library.playlists()`) appear natively on Home with their own shelves and top pivot tabs — no separate sidebar page required.
 
 A shelf of songs, on Home, Explore and the now playing page, has **Play** and **Shuffle** buttons in its title row, before the arrows that scroll it. Play queues the shelf's songs in the order shown and starts at the first one the queue doesn't pass over; Shuffle queues the same songs with shuffle on, from one at random. Shuffle shows from two songs on. Songs that Hide explicit content leaves out stay out. A shelf that mixes songs with albums, playlists, artists or podcasts plays only its songs, and a shelf with no songs has no buttons; its tiles keep their own play circle.
 
-The pivots at the top keep Everything, only Yours, only Spotify's or only YouTube Music's.
+The pivots at the top filter Home to Everything, Yours, Spotify, YouTube Music, or any enabled plugin source that contributes home shelves or playlists.
 
 ## Arrange Home
 
@@ -33,7 +34,7 @@ The pivots at the top keep Everything, only Yours, only Spotify's or only YouTub
 
 ## How Home keeps your order
 
-- **Shelves keep their places as the services change theirs.** YouTube Music and Spotify change their shelves from day to day, and name them in your language. MixMusic tells a shelf of YouTube Music by the page its title or its More button opens, Spotify's and your own by what they hold, and only a shelf that opens no page, as Quick picks, by its title, so that a shelf renamed is a new one.
+- **Shelves keep their places as the services change theirs.** YouTube Music and Spotify change their shelves from day to day, and name them in your language. Mixyun tells a shelf of YouTube Music by the page its title or its More button opens, Spotify's and your own by what they hold, plugin shelves by their source and shelf key, and only a shelf that opens no page, as Quick picks, by its title, so that a shelf renamed is a new one.
 - **A service's new shelves** come after the ones you placed, in the service's order.
 - **A shelf the service no longer has** shows nothing, and leaves your order the next time you edit Home. One you hid stays hidden, in case it comes back.
 - **It's kept in settings.json,** as `homeShelves`: each shelf's key, its title as you last arranged Home, and whether you hid it. It goes where your settings go, as when you [bring them to another copy](data-and-privacy.md#clear-move-or-reset).

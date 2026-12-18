@@ -1,32 +1,35 @@
 # Architecture
 <!-- docs: group=project order=60 -->
 
-MixMusic is one Go program. [MyGo](https://github.com/egoist/mygo) draws its
-windows in Go, with its `ui` package: immediate-mode views, which the GPU
-draws, without a webview. The windows show the catalogs, the accounts and
-the library of the services of `internal/app`, and the player in Go plays
-the queue through MixMusic's own audio engine, or on Spotify's devices.
+Mixyun is built from two Go binaries sharing one core: `cmd/mixyun` (desktop
+and Android, drawn on the GPU with [MyGo](https://github.com/egoist/mygo)
+without an embedded browser engine) and `cmd/mixyun-tui` (interactive TUI,
+headless daemon, and scriptable CLI). Both run on top of `internal/core`,
+`internal/player`, `internal/audio`, `internal/plugins`, and
+`internal/pluginsources`.
 
 ```
-┌────────────────── the windows (cmd/mixyun) ─────────────────────────┐
-│ pages, shell, player bar, queue, lyrics, mini player, themes,       │
-│ plugins' pages and widgets                                          │
-└──────┬──────────────────────────┬────────────────────────┬──────────┘
-       │ App.Services             │ the queue              │ plugins
-┌──────┴──────────────────┐ ┌─────┴──────────────┐ ┌───────┴──────────┐
-│ internal/app: Catalog,  │ │ internal/player    │ │ internal/plugins │
-│ Collection, Accounts,   │ │ ├ internal/audio   │ │ (sobek, a JS     │
-│ Preferences, Addons,    │ │ └ Spotify devices  │ │ engine in Go)    │
-│ System; the desktop     │ └────────────────────┘ └──────────────────┘
-├─────────┬─────────┬────────┬───────┬────────┬─────────┬─────────────┤
-│ youtube │ spotify │ stream │ match │ lyrics │ library │ addons  ... │
-└─────────┴─────────┴────────┴───────┴────────┴─────────┴─────────────┘
+┌───────────── cmd/mixyun (Desktop & Android) ──────────────┐  ┌── cmd/mixyun-tui ──┐
+│ MyGo views: Home, Search, Roam, Library, Lyrics,          │  │ internal/tui       │
+│ Float/Notch/Taskbar lyrics, Settings, Marketplace         │  │ daemon + CLI       │
+└──────────────────────────┬────────────────────────────────┘  └─────────┬──────────┘
+                           │                                             │
+┌──────────────────────────┴─────────────────────────────────────────────┴──────────┐
+│ internal/app (desktop/mobile orchestration) & internal/core (catalog, control,    │
+│ datalock, engine, lyricssources, mpris, paths, secrets)                           │
+├────────────────────┬────────────────────┬────────────────────┬────────────────────┤
+│ internal/player    │ internal/plugins   │ internal/recommend │ internal/library   │
+│ ├ internal/audio   │ ├ sobek JS runtime │ └ local taste      │ ├ internal/gitsync │
+│ └ Spotify devices  │ └ pluginsources    │   profile & modes  │ └ internal/export  │
+├─────────┬──────────┼──────────┬─────────┼──────────┬─────────┼──────────┬─────────┤
+│ youtube │ spotify  │ subsonic │ jellyfin│ local/nas│ match   │ lyrics   │ addons  │
+└─────────┴──────────┴──────────┴─────────┴──────────┴─────────┴──────────┴─────────┘
 ```
 
 Each part has a file of its own in this folder, named after it, such as
-`player.md` or `audio.md`. Nothing lists them by hand, so that two changes
-never add a line at the same place: GitHub shows the folder's files above
-this page, and the site shows each part after it, by name, with their
-headings in the page's contents.
+`player.md`, `audio.md`, `roam.md`, or `terminal.md`. Nothing lists them by
+hand, so that two changes never add a line at the same place: GitHub shows
+the folder's files above this page, and the site shows each part after it,
+by name, with their headings in the page's contents.
 
 A new part gets a file of its own here, and needs a line nowhere else.

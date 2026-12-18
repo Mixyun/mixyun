@@ -1,5 +1,5 @@
 name: An idea
-description: Suggest something MixMusic could do.
+description: Suggest something Mixyun could do.
 labels: [idea]
 body:
   - type: textarea
@@ -17,7 +17,7 @@ body:
     id: where
     attributes:
       label: Could it be a plugin or a theme?
-      description: Many ideas fit as plugins, which anyone can write and share.
+      description: Many ideas fit as plugins or themes, which anyone can write and share via mixyun-plugins.
       options:
         - It needs a change to the app
         - It could be a plugin

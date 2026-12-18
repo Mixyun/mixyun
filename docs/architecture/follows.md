@@ -1,6 +1,6 @@
 # Following artists
 
-The artists the user follows, on their services or in MixMusic, and what
+The artists the user follows, on their services or in Mixyun, and what
 they put out lately, for Home and Library › Artists.
 
 - **Follows.** Signed in to an artist's service, Follow follows them there,
@@ -17,7 +17,7 @@ they put out lately, for Home and Library › Artists.
   may answer a read as it was a moment before. Tests replace
   `followOnService`.
 - **Releases.** `Catalog.NewReleases` gathers the artists followed
-  (`followedArtists`): MixMusic's, then Spotify's (`/me/following`) and
+  (`followedArtists`): Mixyun's, then Spotify's (`/me/following`) and
   YouTube Music's (`FEmusic_library_corpus_artists`) where the user signed
   in, each once. A look (`releaseBook.look`) asks for the releases of the
   artists due: never asked, read more than `releasesFresh` (12 hours) ago,
@@ -37,7 +37,7 @@ they put out lately, for Home and Library › Artists.
   artist when it was asked and when it answered, and their releases of
   the last year. A look forgets the artists no longer followed, but those
   of a service whose list didn't read, or came in part (a
-  `media.ShortList`); one the user stops following from MixMusic goes at
+  `media.ShortList`); one the user stops following from Mixyun goes at
   once (`releaseBook.forget`).
 - **New** (`newReleases`): `media.Release.Span` reads `Released`, a day, a
   month or a year, as the first and the last day the release may have

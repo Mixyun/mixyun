@@ -17,7 +17,7 @@ whose page switches between its versions (#345).
   edition's mark, they're albums that share a title, as a self-titled
   album and a live one of that name: each stays apart, and an edition
   joins the one of its year, if only one is of its year. Albums of this
-  computer and MixMusic's own aren't grouped.
+  computer and Mixyun's own aren't grouped.
 - **Which is explicit.** `Album.Explicit` comes from YouTube Music's
   badge on the cards and rows of albums (`markExplicit`), and from the
   tracks of an album's page on both services. Spotify's lists of albums

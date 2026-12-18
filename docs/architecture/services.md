@@ -1,8 +1,11 @@
 # The services
 
 - **`internal/media`** defines what every service shares: tracks, albums,
-  artists, playlists, shelves. IDs carry their service: `yt:<video id>`,
-  `sp:<track id>`, `mx:<mix id>`. The services give a playlist with its
+  artists, playlists, shelves. IDs carry their source: `yt:<video id>`,
+  `sp:<track id>`, `nd:<song id>` (Navidrome), `jf:<item id>` (Jellyfin),
+  `nas:<account>.<b64path>` (WebDAV NAS), `file:<id>` (local files, including
+  `file:cue:<b64path>:<start>:<end>`), `mx:<mix id>` (local mixes), and
+  `pl:<plugin>/<source>:<native id>` (plugin music sources). The services give a playlist with its
   first page of tracks, and `More`, the token of the next;
   `Playlist.ReadOn` reads on a page at a time, asks again after 1, 2 and
   4 seconds for a page that fails, and stops at `MaxTracks`, 20,000, past
@@ -137,7 +140,7 @@
   any service's list. Home reads one page of the playlists and of the
   albums, so as not to wait. It changes the
   playlists the user may: adds tracks, moves one by its place in the
-  playlist, which only a playlist whose items MixMusic all shows has, and
+  playlist, which only a playlist whose items Mixyun all shows has, and
   makes one of the user's collaborative, off their profile, as Spotify
   asks. A playlist is `Mine` when its owner is the user signed in. A 403
   of such a change that isn't one of development mode's refusals is
@@ -159,7 +162,7 @@
   page does) waits up to `media.MaxPageWait`, 60 seconds, once for each
   page, tells the time left, and stops with its context. `APIError.RetryAfter`
   keeps what Spotify asked. A 403 in plain text is a refusal, never a wait.
-- **`internal/sysproxy`** picks the proxy of every request MixMusic makes,
+- **`internal/sysproxy`** picks the proxy of every request Mixyun makes,
   as the `Proxy` of `http.DefaultTransport`, which the clients use or
   clone: the environment's (`HTTPS_PROXY` and the like) when it names
   one; on Windows, failing that, the one of Windows' settings, which
@@ -169,7 +172,7 @@
   server, unless the bypass list names the address. Loopback addresses
   always connect directly. It reads the settings again when their
   registry key changes, as VPN and proxy apps turn them on and off,
-  logs what MixMusic connects through, without user names or passwords,
+  logs what Mixyun connects through, without user names or passwords,
   and gives yt-dlp a `--proxy` where yt-dlp wouldn't find that proxy
   itself. A package that clones `http.DefaultTransport` as it
   initializes imports it, as `internal/online` does. macOS and Linux
@@ -304,7 +307,7 @@
   `submit-listens`, `playing_now` with `return_msid`, `single` for one
   listen and `import` for more, up to 1,000 a request; recording feedback,
   and the metadata lookup. Each listen tells, in `additional_info`,
-  MixMusic as its client and player, the service and the track's page,
+  Mixyun as its client and player, the service and the track's page,
   its length, and Spotify's address and the ISRC where known. It makes a
   call a second at most (`Client.Gap`) and holds every call after a 429
   for its `X-RateLimit-Reset-In`; a 401 is `scrobble.ErrKeyRefused`, a 400
@@ -331,3 +334,26 @@
   the services and of a pause are `brand/discord`'s PNGs, drawn by
   `tools/discordbadges`, which Discord reads from GitHub by their
   addresses, whatever the application.
+- **`internal/subsonic`** connects to Navidrome and Subsonic-compatible
+  servers (API v1.16.1) with salted MD5 token authentication, exposing
+  `Artists`, `Artist`, `Album`, `Albums`, `Song`, `SearchTracks`, and
+  untranscoded `StreamURL` (`format=raw`).
+- **`internal/jellyfin`** is a read-only Jellyfin client (`X-Emby-Token`
+  header only, no cross-origin redirects, server-ID and library-ID pinned).
+  Supports both user access tokens (unlocking library-scoped read-only
+  playlists via `GET /Users/Me`) and Dashboard API keys (search and
+  playback), with range-based streaming (`GET /Audio/<id>/stream?static=true`)
+  over `internal/stream.Ranges`.
+- **WebDAV NAS (`internal/app/nas*.go`)** browses and indexes WebDAV music
+  shares (`PROPFIND`), pins leaf SHA-256 TLS fingerprints for self-signed
+  LAN HTTPS certificates (`nas_tls.go`), streams via HTTP range requests,
+  and reads sidecar `.lrc` lyrics (`nas_lyrics.go`).
+- **`internal/core/catalog` & `internal/core/lyricssources`** separate
+  progressive multi-source search dispatch, per-source timeout/cancellation,
+  and ranked lyrics provider querying (built-in sources plus plugin lyrics
+  providers) from UI state.
+- **`internal/pluginsources`** bridges enabled Plugin API v2 music sources
+  (`plugin:<plugin>/<source>`) into native search, catalog lookup,
+  range-based audio streaming (with opaque in-memory stream tokens and
+  identity validation), native lyrics, Accounts QR sign-in, Home shelves,
+  Library tabs/merged lists, and Roam candidates.

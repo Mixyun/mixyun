@@ -1,14 +1,14 @@
 # Overlays for streams
 <!-- docs: group=using order=65 -->
 
-MixMusic can tell a streaming program what plays, so that an overlay shows
+Mixyun can tell a streaming program what plays, so that an overlay shows
 the cover, the title and a progress bar without reading a window's title.
 It is off at first.
 
 ## Turn it on
 
 Open Settings › Desktop, and turn on **Serve what plays to overlays**, under
-**Now playing for overlays**. Under it MixMusic shows:
+**Now playing for overlays**. Under it Mixyun shows:
 
 - **Overlay port**, 8284 at first. Any port from 1024 to 65535 works, and
   a new one applies at once, while it is on. If another program already
@@ -16,18 +16,18 @@ Open Settings › Desktop, and turn on **Serve what plays to overlays**, under
 - **Browser source address**, which is `http://127.0.0.1:8284/overlay` at
   first, and **Data address**, with **copy** beside each.
 
-MixMusic listens on `127.0.0.1`, this computer's own address, so that no
+Mixyun listens on `127.0.0.1`, this computer's own address, so that no
 other computer can reach it, and nothing leaves your computer. It takes no
 commands: it only tells what plays.
 
 ## Show it in OBS
 
 1. In OBS, add a source under Sources, **Browser**.
-2. Paste the **Browser source address** from MixMusic's settings as its
+2. Paste the **Browser source address** from Mixyun's settings as its
    URL.
 3. Set the width to 480 and the height to 112, or larger, and keep the
    source's background transparent: the page has none of its own.
-4. Play something in MixMusic. The card fades in with the cover, the
+4. Play something in Mixyun. The card fades in with the cover, the
    title, the artists and a bar that moves with the track. It fades out
    when nothing plays.
 

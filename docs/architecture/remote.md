@@ -1,6 +1,6 @@
 # Remote control
 
-MixMusic on one computer controls MixMusic on another in the same network
+Mixyun on one computer controls Mixyun on another in the same network
 (#353): it finds it, pairs with it once by a short code the other shows,
 and from then on shows what plays there, with its controls and its queue,
 and can move what plays here there. There is no server and no account:
@@ -10,7 +10,7 @@ the two computers speak to each other alone.
 
 The threat is someone else on the same network, as a guest on the Wi-Fi,
 who can see, send, change and repeat any message on it: answer in place of
-another computer, connect to MixMusic, or sit between two computers and
+another computer, connect to Mixyun, or sit between two computers and
 pass on what each sends. So:
 
 - only a computer the user paired controls this one, and only until the
@@ -60,7 +60,7 @@ and how much.
 
 ## The key
 
-Each MixMusic has an Ed25519 key pair, made the first time it pairs or
+Each Mixyun has an Ed25519 key pair, made the first time it pairs or
 turns remote control on, and kept in the system's credential store as the
 sign-ins are (the Keychain, the Credential Manager or a file sealed with
 DPAPI, the Secret Service or a file only the user reads). Each start makes
@@ -94,7 +94,7 @@ hears nothing, is checked against a fresh one, which takes its place if
 it passes; a fresh one that does no better is closed, and the next check
 comes within seconds, half a minute apart at most. A responder that
 stopped on an error is put back the same way. On macOS, a socket opened
-before the user let MixMusic use the local network stayed deaf after it,
+before the user let Mixyun use the local network stayed deaf after it,
 and the computer wasn't found until it restarted.
 
 What discovery tells is only where to connect: anyone can answer. The key
@@ -191,19 +191,19 @@ session ends 30 s after the page closes.
 ## What each version can do
 
 The version, 1, which `hello`, discovery's TXT record and TLS's ALPN tell,
-changes only when two MixMusic apps can no longer understand each other:
+changes only when two Mixyun apps can no longer understand each other:
 then they refuse each other, and say to update both. What is added since
 goes by name, in the `features` of `hello` and `welcome`: `queue` for the
 commands on the queue, `handover` for taking what the other hands over,
 and `keep`, in the `hello` that asks to pair, for waiting for `paired`
-while the other keeps the pairing. An older MixMusic doesn't know the field, so it tells none, and ignores
+while the other keeps the pairing. An older Mixyun doesn't know the field, so it tells none, and ignores
 the other's; it skips a message of a type it doesn't know, as `handover`,
 and runs no command it doesn't know. So:
 
 - a newer computer that controls an older one shows what plays there and
   controls it as before; it sends neither the commands on the queue nor a
   hand-over, as the older one's `welcome` tells no features, and its page
-  says to update MixMusic there;
+  says to update Mixyun there;
 - a newer computer that pairs with an older one waits 30 s more for
   `paired`, which the older one sends once it kept the pairing, however
   long that took: the two disagree only past those 30 s, not past a
@@ -262,24 +262,24 @@ covers from `https://` only, the index in the queue.
 
 ## Listening on the network
 
-While remote control is on, MixMusic listens on a TCP port the system
+While remote control is on, Mixyun listens on a TCP port the system
 picks, on every network, and on mDNS's UDP port. So the first time, the
-system may ask: Windows Defender Firewall whether MixMusic may take
+system may ask: Windows Defender Firewall whether Mixyun may take
 connections from the network (allow it on private networks), macOS
 whether it may find and connect to devices on the local network.
 
 On Windows, `internal/firewall` reads what the firewall does to
-MixMusic's executable through its COM interface, `INetFwPolicy2`, which
+Mixyun's executable through its COM interface, `INetFwPolicy2`, which
 needs no administrator: whether it's on for the networks the computer is
 on, whether those are public, whether an organization's policy decides,
 whether it blocks every incoming connection, and the inbound rules of the
 executable. Settings › Desktop › Advanced › Windows Firewall shows it, read again
 after remote control turns on, after Allow, and at most every 5 seconds
-while the settings show. **Allow** starts MixMusic again with
+while the settings show. **Allow** starts Mixyun again with
 `--allow-firewall`, through `ShellExecuteEx`'s `runas`, so Windows asks
 for an administrator's approval; that copy, which `main` runs before the
 single-instance lock, takes private and domain networks off the inbound
-rules that block the executable, adds the rule "MixMusic" that lets it in
+rules that block the executable, adds the rule "Mixyun" that lets it in
 on them, or turns that rule back on, and ends. Its exit status tells the
 settings how it went. Public networks stay closed. Tests
 listen on 127.0.0.1 alone, and find the computers through

@@ -1,17 +1,17 @@
 # Phones and tablets
 
-Mixyun is coming to Android phones (#63), ported from MixMusic's support
+Mixyun is coming to Android phones (#63), ported from Mixyun's support
 for phones, through [MyGo's support for phones](https://github.com/egoist/mygo/blob/main/docs/mobile/README.md):
 the same Go code and the same windows, which MyGo draws with the GPU there
 too. #63 lists the batches still to port. This page says how Mixyun builds
 for them, and what its code does there.
 
 Mixyun ships Android phones alone for now: iPhone, iPad, tablets and TV
-are decided later (#63). The code MixMusic wrote for iOS stays where it
+are decided later (#63). The code Mixyun wrote for iOS stays where it
 is part of a package phones share, as the Swift half of
 `internal/phoneaudio`, which MyGo generates with the Kotlin half, and the
 `ios` section of `mygo.config.ts`; CI builds no iOS app, and the
-paragraphs below about iOS say what MixMusic does there.
+paragraphs below about iOS say what Mixyun does there.
 
 ## Building
 
@@ -40,7 +40,7 @@ screenshot (the `android-screenshot` artifact). Android's emulator then
 plays a song of the phone's own music. The runner's emulator draws
 with a software GPU, which at times crashes the emulator, or Android's
 system server: `android-check.sh` tells that apart from a failure of
-MixMusic's, and the job runs the check once more on a new emulator.
+Mixyun's, and the job runs the check once more on a new emulator.
 `android-check.sh` checks
 the phone's media session (#888): it shows the song, playing, from a
 service in the foreground, with its notification, whose screenshot the
@@ -58,7 +58,7 @@ chip's code or one chip's, as Android names them:
 their phone's chip; `-arm64-v8a.apk`, which nearly every phone since 2017
 takes; `-armeabi-v7a.apk`, for 32-bit Arm; and `-x86_64.apk`, for
 Chromebooks and the emulator. release.yml's Android job builds them, and
-signs each with MixMusic's upload key, the `ANDROID_KEYSTORE`
+signs each with Mixyun's upload key, the `ANDROID_KEYSTORE`
 secret (CONTRIBUTING.md). Every APK must be signed with that key: Android
 installs an update signed otherwise only once the user uninstalls the app,
 and its data with it. So without the key the release has no APK, rather
@@ -104,11 +104,11 @@ files for `unix`, whose calls phones have too.
 
 `runtime.GOOS` is `ios` on iPhone and iPad, and `android` on Android, so a
 check for `darwin` or `linux` never takes a phone. `app.OnPhone()`
-(`internal/app/phone.go`) tells whether MixMusic runs on a phone or a
+(`internal/app/phone.go`) tells whether Mixyun runs on a phone or a
 tablet, for the windows to leave out what belongs to computers; tests set
 `onPhone` to try what phones show.
 
-On a phone, MixMusic starts without what belongs to computers (#885):
+On a phone, Mixyun starts without what belongs to computers (#885):
 
 - `App.Start` adds no tray, nor asks to play on in it, attaches no
   taskbar buttons, and keeps no yt-dlp current. `hotkeys` gives no global
@@ -135,7 +135,7 @@ On a phone, MixMusic starts without what belongs to computers (#885):
 MyGo's single instance lock takes a Unix socket in the temporary folder,
 with a lock file beside it. Android's is the app's cache, where it works as
 on Linux. An iPhone app's folder has too long a path for a socket, so MyGo
-takes `/tmp`, which the sandbox refuses: MixMusic then runs as the only
+takes `/tmp`, which the sandbox refuses: Mixyun then runs as the only
 instance, as an iPhone app always is. The simulator's `/tmp` is the Mac's,
 which every simulator shares.
 
@@ -175,27 +175,27 @@ resolver's quality follows the settings (`apply`) and the network
 already.
 
 Spotify's sign-in through the developer API (#899) opens Spotify's page in
-a window of MixMusic on a phone (`internal/app/spotifyphone.go`), not in the
-browser, which would take the user out of MixMusic, and would land
+a window of Mixyun on a phone (`internal/app/spotifyphone.go`), not in the
+browser, which would take the user out of Mixyun, and would land
 Spotify's way back, its redirect to `http://127.0.0.1:47823/callback`, in
 the browser. The window's `OnWillNavigate` catches that redirect as it
 starts, cancels it, and hands it to the listener of `spotify.Auth.Login`
 over the loopback, with no proxy: the window never loads the page, whose
 plain HTTP a phone's web view may refuse. Closing the window first ends
 the sign-in at once. Spotify tracks play on Spotify Connect there, as on
-Linux: only Windows and macOS decrypt them in MixMusic.
+Linux: only Windows and macOS decrypt them in Mixyun.
 
 Phones don't relaunch an app. `mygo.App.Relaunch` and `Quit` stop MyGo's
-loop there, and MixMusic shows nothing until the system ends it. Relaunch
+loop there, and Mixyun shows nothing until the system ends it. Relaunch
 then starts the process's executable again, which iOS refuses, and which
-on Android is the system's `app_process`, not MixMusic. So nothing on a
+on Android is the system's `app_process`, not Mixyun. So nothing on a
 phone may offer a restart. Settings › Cloud sync uses the system file
 picker for ZIP backups and stages a restore for the next cold launch.
 
 Share sends through the system's share sheet on a phone or a tablet
 (#911, `mygo.Share`): in the menu of a song, an album or a playlist, Share
 link… opens it with the link, where a computer copies it, and Share
-image… with the card's PNG, which MixMusic draws into the temporary folder
+image… with the card's PNG, which Mixyun draws into the temporary folder
 (`sendCard`), where a computer asks where to save it (`keepCard`). The
 sheet saves the image, or sends it on. The lyrics' lines and the recap
 share their images the same way, and a phone's user taps the lines to
@@ -252,7 +252,7 @@ one: the backup of each quit, and the end of following `settings.json`.
 MyGo also asks what to keep as the app goes to the background
 (`App.OnSaveState`): the main window keeps the page it shows and how far
 it scrolled (`place.go`). The next start gets them back
-(`App.RestoredState`) if the system ended MixMusic there. Android tells
+(`App.RestoredState`) if the system ended Mixyun there. Android tells
 when the user meant to leave, which gives nothing back; iOS can't tell,
 so an app the user swiped away from the background comes back too. The
 page shows, and scrolls as far once it loaded as far, unless the user
@@ -339,7 +339,7 @@ tablets need not mind: their window is laid out by its width.
 `orientation_test.go` stands in for the screen and the system.
 
 `internal/audio/output` plays on phones through `internal/phoneaudio`, a
-native module of MixMusic's own, in Swift and Kotlin, which only phones'
+native module of Mixyun's own, in Swift and Kotlin, which only phones'
 builds import ([the audio engine](audio.md)). The windows offer no choice
 of output device on a phone (`onPhone` in `cmd/mixyun`), whose system
 routes its audio.
@@ -362,12 +362,12 @@ passes on what the controls ask, and what the audio session tells:
   music plays: another app's sound ducks it, or pauses it, for a while or
   for good, and `ACTION_AUDIO_BECOMING_NOISY` pauses it. A media
   session's notification needs no `POST_NOTIFICATIONS`, which Android 13
-  exempts it from, so MixMusic asks for none. Its small icon is
+  exempts it from, so Mixyun asks for none. Its small icon is
   `res/drawable/ic_stat_mixmusic.xml`, `brand/mark.svg`'s paths in white
   on transparent, which Android tints as it does every app's (#1073).
 
 The phone shows the track only as what it shows changes: it moves the
-position on by itself. MixMusic's own notification of each track stays
+position on by itself. Mixyun's own notification of each track stays
 off on phones, as the media notification shows it.
 
 VoiceOver and TalkBack (#915) read the accessibility tree MyGo gives
@@ -382,7 +382,7 @@ A phone's music on the device (#902, `internal/app/phonemusic.go`) is one
 folder, which the user doesn't choose, in place of the settings'
 `MusicFolders`: Android's shared Music folder (`$EXTERNAL_STORAGE/Music`:
 MyGo's `PathMusic` is the app's own there, as its HOME is the app's
-files), and on iPhone and iPad MixMusic's Documents (`mygo.PathDocuments`),
+files), and on iPhone and iPad Mixyun's Documents (`mygo.PathDocuments`),
 which the Files app shows, as `UIFileSharingEnabled` and
 `LSSupportsOpeningDocumentsInPlace` in `mygo.config.ts` let it. Android
 reads it only once the user allows it: `internal/phonemedia`, a native
@@ -401,8 +401,8 @@ The `ios` and `android` sections of `mygo.config.ts` hold what phones need
 from the start, so that each phone's task keeps out of that file:
 
 - **iOS**: audio in the background (`backgroundModes`), both orientations
-  on iPhones, which MixMusic holds upright itself (#895), local network access with its reason and Bonjour services, as
-  on a Mac, and MixMusic's folder in the Files app.
+  on iPhones, which Mixyun holds upright itself (#895), local network access with its reason and Bonjour services, as
+  on a Mac, and Mixyun's folder in the Files app.
 - **Android**: the media playback service in the background
   (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`),
   the songs on the phone (`READ_MEDIA_AUDIO`) and multicast DNS

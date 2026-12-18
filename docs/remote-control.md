@@ -1,7 +1,7 @@
 # Remote control
 <!-- docs: group=using order=75 -->
 
-With MixMusic on two computers of the same network, as a desktop and a
+With Mixyun on two computers of the same network, as a desktop and a
 laptop, one can show what the other plays and control it: play, pause,
 next, previous, seeking, the volume and the queue. It can also move what
 plays on it to the other. There is no server and no account: the two
@@ -11,7 +11,7 @@ find each other on the network and talk directly.
 
 On the computer you want to control, open Settings › Desktop › Remote
 control and turn on **Allow remote control**. It is off at first. The
-other computers with MixMusic on the same network then find this one,
+other computers with Mixyun on the same network then find this one,
 by its name, which the setting tells.
 
 Turned off, no other computer finds it or controls it, those paired
@@ -23,7 +23,7 @@ On the computer you control from:
 
 1. Click the [cast button](casting.md) in the player bar. Below the cast
    devices, its menu lists the computers with remote control on, as
-   "Desktop · MixMusic".
+   "Desktop · Mixyun".
 2. Choose one. Its page opens and asks to pair: click **Pair**.
 3. The other computer shows a code of 6 digits, with this computer's name.
    Type the code on this one, and **Pair**.
@@ -94,7 +94,7 @@ this one stops at once, and its page says so: it has to pair again.
 
 ## Safe on a shared network
 
-What the two send is encrypted, and only they can read it. Each MixMusic
+What the two send is encrypted, and only they can read it. Each Mixyun
 has a key of its own, which your system's credential store keeps, and the
 code proves, as you pair, that each talks to the other and not to someone
 else on the network: from then on, each knows the other by its key. A
@@ -105,56 +105,56 @@ tells more.
 
 ## Firewalls and the local network
 
-While remote control is on, MixMusic listens
+While remote control is on, Mixyun listens
 for the other computers on your local network. So the first time you turn
 it on, your system may ask about it:
 
-- **Windows**: Windows Defender Firewall asks whether MixMusic may take
+- **Windows**: Windows Defender Firewall asks whether Mixyun may take
   connections from your network. Allow it on private networks, such as the
-  one at home. MixMusic's **Settings › Desktop › Advanced › Windows Firewall** then
+  one at home. Mixyun's **Settings › Desktop › Advanced › Windows Firewall** then
   tells whether the other computers on your network can reach it, and why
   not when they can't:
-  - **Cancel**, or closing the question, makes Windows block MixMusic.
-    **Allow** there lets MixMusic in on private networks, with one approval
+  - **Cancel**, or closing the question, makes Windows block Mixyun.
+    **Allow** there lets Mixyun in on private networks, with one approval
     from Windows: an administrator's, which asks for their password when
     you aren't one.
-  - **A public network** keeps MixMusic out. If you trust it, as the one at
+  - **A public network** keeps Mixyun out. If you trust it, as the one at
     home, make it private: **network settings** opens the page of Windows'
     settings that does.
   - **"Block all incoming connections"**, in Windows Security, and a
-    firewall your organization runs keep MixMusic out whatever its rules
+    firewall your organization runs keep Mixyun out whatever its rules
     say: turn the first off, or ask the second's administrators.
 
   While remote control is on, its group says so too when the firewall
   keeps the other computers out.
-- **macOS**: macOS asks whether MixMusic may find and connect to devices
+- **macOS**: macOS asks whether Mixyun may find and connect to devices
   on your local network. Allow it on both computers; System Settings ›
   Privacy & Security › Local Network changes it later. Once you allow it,
   the other computers find this one within a minute, without a restart.
-  With the macOS firewall on, allow MixMusic's incoming connections too.
+  With the macOS firewall on, allow Mixyun's incoming connections too.
 - **Linux**: a firewall such as ufw or firewalld must let in the port
-  MixMusic picks, which changes each start, and mDNS's, UDP 5353: allow
+  Mixyun picks, which changes each start, and mDNS's, UDP 5353: allow
   incoming connections from your local network, as
   `sudo ufw allow from 192.168.1.0/24` does for the addresses 192.168.1.x.
 
 ## When it doesn't work
 
 - **The computer isn't in the menu.** Remote control must be on there,
-  MixMusic running, and both computers on the same network: a guest
+  Mixyun running, and both computers on the same network: a guest
   network, or a router that keeps its devices apart, hides them from each
   other, and some networks don't pass the messages computers are found by
   (mDNS) between Wi-Fi and wired ones.
 - **"Couldn't reach …"**: the computer may be asleep, or its firewall may
-  turn MixMusic away (see above).
+  turn Mixyun away (see above).
 - **"That isn't the code … showed"**: click **Pair** again, for a new code.
-- **"… couldn't keep the pairing"**: MixMusic there couldn't keep this
+- **"… couldn't keep the pairing"**: Mixyun there couldn't keep this
   computer among those paired, and tells why there, as a disk that is
   full or too slow. Pair again.
 - **"… removed this computer"**: it was removed there. Pair again.
 - **"Another computer answered in place of …"**: something else on the
-  network answers at the address of the computer paired. MixMusic doesn't
+  network answers at the address of the computer paired. Mixyun doesn't
   talk to it.
-- **"MixMusic on … is older"**: update MixMusic there. Until then its page
+- **"Mixyun on … is older"**: update Mixyun there. Until then its page
   here shows what plays there and controls it, but doesn't change its
   queue or move what plays here to it.
 

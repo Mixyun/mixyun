@@ -1,39 +1,35 @@
 # Getting started
 <!-- docs: group=start order=10 -->
 
-MixMusic is a free desktop player for Spotify and YouTube Music on macOS, Windows and Linux. This page installs it and shows you around.
+Mixyun is a free native music player for macOS, Windows, Linux, and Android, plus a pure-Go terminal client (`mixyun`). This page installs it and shows you around.
 
-MixMusic puts both services in one window: one search looks through YouTube Music and Spotify at once, one queue plays tracks of either, and your liked songs and mixes hold tracks of both. YouTube Music plays as soon as you open it, with no account. Spotify, and your own YouTube Music library, are there once you sign in. MixMusic has no account, server, analytics or telemetry of its own, and it is open source, under the MIT license or the GPL 3.0.
+Mixyun brings YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local music files, and installable music-source plugins into one window: one progressive search queries every enabled source at once and groups matching recordings across platforms, one queue plays tracks from any source, and built-in multi-source Roam finds what to play next. YouTube Music plays as soon as you open it, with no account. Mixyun has no account, server, analytics or telemetry of its own, and it is open source, under the MIT license or the GPL 3.0.
 
 ## Install
 
 Download the file for your system from the
-[latest release](https://github.com/fzn0x/mixmusic/releases/latest):
+[latest release](https://github.com/Shizuku11451/mixyun/releases/latest):
 
-- **macOS 12 and later**, on Apple silicon or Intel: `mixmusic-<version>-macos-universal.dmg`. Open it and move MixMusic into your Applications folder. Or let [Homebrew](https://brew.sh) install it, and `brew upgrade` update it:
+- **macOS 12 and later**, on Apple silicon or Intel: `mixmusic-<version>-macos-universal.dmg`. Open it and move Mixyun into your Applications folder.
+- **Windows 10 and 11**, on x64 or Arm: the installer, `mixmusic-<version>-windows-<arch>-setup.exe`, or the portable zip, `mixmusic-<version>-windows-<arch>-portable.zip`, which you unpack anywhere and start with `Mixyun.exe` (or `MixMusic.exe` on older packages).
+- **Linux**, on x64 or Arm64: the `.deb` for Debian, Ubuntu and their derivatives, the `.rpm` for Fedora and openSUSE, the AppImage for any Linux (make it executable with `chmod +x`, then open it), the Flatpak for any Linux, or the `.tar.gz` archive with its `install.sh`, which installs Mixyun in your home folder.
+- **Android 8 and later**, phones and tablets: `mixyun-<version>-android.apk`, for every chip. Or the smaller APK of your device's chip: `-arm64-v8a.apk` for nearly every phone and tablet since 2017, `-armeabi-v7a.apk` for older and low-cost ones, `-x86_64.apk` for Chromebooks. Open it on the device, and let your browser install apps when Android asks.
+- **Terminal client (`mixyun`)**, on Linux, macOS and Windows (x64 or Arm64): `mixyun-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows). Runs as an interactive TUI, a headless daemon, or a scriptable CLI — see [Terminal client](terminal.md).
 
-  ```sh
-  brew install --cask fzn0x/tap/mixmusic
-  ```
+`<arch>` is `amd64` for x64 and `arm64` for Arm. Desktop archives currently keep the `mixmusic-` filename prefix; the installed application is Mixyun. Each release lists `SHA256SUMS` to check the downloads with, and update files you don't need manually. The [README](../README.en.md#install) has the full table of downloads.
 
-- **Windows 10 and 11**, on x64 or Arm: the installer, `mixmusic-<version>-windows-<arch>-setup.exe`, or the portable zip, `mixmusic-<version>-windows-<arch>-portable.zip`, which you unpack anywhere and start with `MixMusic.exe`.
-- **Linux**, on x64 or Arm64: the `.deb` for Debian, Ubuntu and their derivatives, the `.rpm` for Fedora and openSUSE, the AppImage for any Linux (make it executable with `chmod +x`, then open it), the Flatpak for any Linux, or the `.tar.gz` archive with its `install.sh`, which installs MixMusic in your home folder.
-- **Android 8 and later**, phones and tablets: `mixmusic-<version>-android.apk`, for every chip. Or the smaller APK of your device's chip: `-arm64-v8a.apk` for nearly every phone and tablet since 2017, `-armeabi-v7a.apk` for older and low-cost ones, `-x86_64.apk` for Chromebooks. Open it on the device, and let your browser install apps when Android asks.
-
-`<arch>` is `amd64` for x64 and `arm64` for Arm. Each release lists `SHA256SUMS` to check the downloads with, and files you don't need, which installed copies update from. The [README](../README.en.md#install) has the full table of downloads.
-
-The installers, the portable zip and the Linux archive update themselves: MixMusic looks for a new version at start and every few hours, and asks before it installs one, unless you let it install updates by itself. The `.deb`, the `.rpm`, the AppImage and the Flatpak can't replace their own files, so MixMusic tells you when a new version is out and downloads its file for you. The Android APK tells you when a new version is out too, and offers its APK: the button opens its address on the release in your browser, and it installs over your copy once downloaded. [Settings › About](settings.md#about) shows your version and the newest one.
+The installers, the portable zip and the Linux archive update themselves: Mixyun looks for a new version at start and every few hours, and asks before it installs one, unless you let it install updates by itself. The `.deb`, the `.rpm`, the AppImage and the Flatpak can't replace their own files, so Mixyun tells you when a new version is out and downloads its file for you. The Android APK tells you when a new version is out too, and offers its APK: the button opens its address on the release in your browser, and it installs over your copy once downloaded. [Settings › About](settings.md#about) shows your version and the newest one.
 
 ## The first launch
 
 - **macOS.** The app isn't notarized by Apple yet, so the first time you open it, macOS says it can't check it. Open it anyway from System Settings › Privacy & Security › Open Anyway, or run this once in Terminal:
 
   ```sh
-  xattr -dr com.apple.quarantine /Applications/MixMusic.app
+  xattr -dr com.apple.quarantine /Applications/Mixyun.app
   ```
 
-- **Windows.** The installer isn't signed yet, so SmartScreen may warn about it: choose More info, then Run anyway. Signing in to YouTube Music and playing Spotify in MixMusic itself need the WebView2 Runtime, which Windows 11 includes. On Windows 10, install it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **Linux.** MixMusic needs GTK 3, and PulseAudio (which PipeWire serves too) or ALSA. Signing in to YouTube Music needs WebKitGTK 4.1, the tray icon needs `libayatana-appindicator3`, and keeping your sign-ins in the system's keyring needs `libsecret`. The `.deb` and the `.rpm` install them and the Flatpak brings them; for the AppImage and the archive:
+- **Windows.** The installer isn't signed yet, so SmartScreen may warn about it: choose More info, then Run anyway. Signing in to YouTube Music and playing Spotify in Mixyun itself need the WebView2 Runtime, which Windows 11 includes. On Windows 10, install it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **Linux.** Mixyun needs GTK 3, and PulseAudio (which PipeWire serves too) or ALSA. Signing in to YouTube Music needs WebKitGTK 4.1, the tray icon needs `libayatana-appindicator3`, and keeping your sign-ins in the system's keyring needs `libsecret`. The `.deb` and the `.rpm` install them and the Flatpak brings them; for the AppImage and the archive:
 
   ```sh
   # Debian and Ubuntu
@@ -42,27 +38,28 @@ The installers, the portable zip and the Linux archive update themselves: MixMus
   sudo dnf install gtk3 pulseaudio-libs webkit2gtk4.1 libayatana-appindicator-gtk3 libsecret
   ```
 
-- **yt-dlp, on every system.** MixMusic finds the audio of most YouTube Music tracks itself. For the rest, such as tracks made for children, it runs [yt-dlp](https://github.com/yt-dlp/yt-dlp). You can install it from Settings › Storage › Tools. Mixyun keeps that copy up to date. yt-dlp needs a JavaScript runtime: [Deno](https://deno.com), Node.js, Bun or QuickJS, which MixMusic finds once you install one. The Flatpak has Node.js. [Where the audio streams come from](streams.md#when-yt-dlp-is-needed) tells which tracks need it.
+- **yt-dlp, on every system.** Mixyun finds the audio of most YouTube Music tracks itself. For the rest, such as tracks made for children, it runs [yt-dlp](https://github.com/yt-dlp/yt-dlp). You can install it from Settings › Storage › Tools. Mixyun keeps that copy up to date. yt-dlp needs a JavaScript runtime: [Deno](https://deno.com), Node.js, Bun or QuickJS, which Mixyun finds once you install one. The Flatpak has Node.js. [Where the audio streams come from](streams.md#when-yt-dlp-is-needed) tells which tracks need it.
 
-MixMusic opens on Home in the [Blend layout](look-and-feel.md#layouts). Your settings and library stay in a [data folder](data-and-privacy.md#the-data-folder) of your own: `%AppData%\MixMusic` on Windows, `~/Library/Application Support/MixMusic` on macOS and `~/.config/MixMusic` on Linux.
+Mixyun opens on Home in the [Blend layout](look-and-feel.md#layouts). Your settings and library stay in a [data folder](data-and-privacy.md#the-data-folder) of your own: `%AppData%\Mixyun` on Windows, `~/Library/Application Support/Mixyun` on macOS and `~/.config/Mixyun` on Linux.
 
 ### The Flatpak
 
-The Flatpak runs MixMusic in a sandbox, which sees the network, the sound server, the display and the GPU, and none of your home folder. It keeps its settings and library in `~/.var/app/io.github.fzn0x.mixmusic`, apart from a `.deb`, `.rpm`, AppImage or archive copy, and both can run at once. The [README](../README.en.md#the-flatpak) tells how to bring another copy's settings and library over.
+The Flatpak runs Mixyun in a sandbox, which sees the network, the sound server, the display and the GPU, and none of your home folder. It keeps its settings and library in `~/.var/app/io.github.fzn0x.mixmusic`, apart from a `.deb`, `.rpm`, AppImage or archive copy, and both can run at once.
 
-In the Flatpak, start at login goes through your desktop, which may ask you first, and a yt-dlp of your own must be in `~/.var/app/io.github.fzn0x.mixmusic`, as the sandbox sees no other folder. A Discord app that isn't a Flatpak shows what plays only if it was running when MixMusic started.
+In the Flatpak, start at login goes through your desktop, which may ask you first, and a yt-dlp of your own must be in `~/.var/app/io.github.fzn0x.mixmusic`, as the sandbox sees no other folder. A Discord app that isn't a Flatpak shows what plays only if it was running when Mixyun started.
 
 ## The window
 
-![MixMusic's window on Home, in its default look: the sidebar on the left, with its pages and Your mixes under them, the top bar with the back and forward arrows, Refresh and the search box, Home's Jump back in, Add Spotify, Liked songs and Your mixes tiles over its Recently played shelf, and the player bar along the foot](shots/home.webp)
+![Mixyun's window on Home, in its default look: the sidebar on the left, with its pages and Your mixes under them, the top bar with the back and forward arrows, Refresh and the search box, Home's Jump back in, Add Spotify, Liked songs and Your mixes tiles over its Recently played shelf, and the player bar along the foot](shots/home.webp)
 
 ### The sidebar
 
-The sidebar on the left goes to MixMusic's pages: Home, Search, Explore, Library, Stats, [Marketplace](marketplace.md) and [Settings](settings.md), then the pages plugins add. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. At its foot, a card shows what plays, and opens the now playing page. The button beside MixMusic's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself.
+The sidebar on the left goes to Mixyun's pages: Home, Search, Roam, Explore, Library, Stats, [Marketplace](marketplace.md) and [Settings](settings.md), then any custom pages plugins add. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. At its foot, a card shows what plays, and opens the now playing page. The button beside Mixyun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself.
 
-- **Home** has your own tiles first: Jump back in plays the track you played last, then Liked songs and Your mixes, and Add Spotify while you aren't signed in to it. Then come your shelves, such as Recently played, [New from artists you follow](library.md#new-releases), and those of YouTube Music and Spotify. The pivots at the top keep Everything, only Yours, only Spotify's or only YouTube Music's, and [Edit home](home.md#arrange-home) moves, hides and adds its shelves.
+- **Home** has your own tiles first (Jump back in, Liked songs, Your mixes), then your shelves (Recently played, [New from artists you follow](library.md#new-releases)), and shelves from YouTube Music, Spotify, and enabled music-source plugins. The pivots at the top filter by source, and [Edit home](home.md#arrange-home) moves, hides and adds shelves.
+- **Roam** is Mixyun's built-in multi-source recommendation player: pick **Familiar**, **Balanced**, or **Explore** mode, browse era/language/genre tags and plugin tags, see recommendation reasons, and manage your local taste profile — see [Roam](playing-music.md#roam).
 - **Explore** has YouTube Music's new albums, singles and trending songs, its charts, and its moods and genres, each with playlists of its own.
-- **Library** has your liked songs, mixes, podcasts, downloads and history, and your library on each service you signed in to: see [Your library](library.md).
+- **Library** has your liked songs, mixes, podcasts, downloads and history, plus source tabs for Spotify, YouTube Music, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins: see [Your library](library.md).
 - **Stats** shows what you listened to, day by day: see [Stats](library.md#stats).
 
 ### The top bar
@@ -111,9 +108,9 @@ On macOS, ⌘ takes the place of Ctrl in every one of them. The [media keys](des
 
 ## What works without an account
 
-With no account at all, MixMusic:
+With no account at all, Mixyun:
 
-- searches YouTube Music and plays it, with its home shelves, Explore, artists, albums, playlists, [podcasts](podcasts.md) and [radios](playing-music.md#autoplay-and-radios);
+- searches YouTube Music (and local files) and plays them, with Home shelves, Roam, Explore, artists, albums, playlists, [podcasts](podcasts.md) and [radios](playing-music.md#autoplay-and-radios);
 - keeps your liked songs, dislikes, mixes, history and stats on your computer, in [your library](library.md);
 - shows [lyrics](lyrics.md), [downloads tracks](library.md#downloads) to play without the network, and keeps the tracks you played in its [offline cache](library.md#the-offline-cache);
 - shows what plays on your [Discord profile](desktop.md#discord), from the Discord app on your computer, with nothing to set up (Settings › Desktop turns it off).
@@ -122,15 +119,17 @@ Every account is optional, and you add them in Settings › Accounts: [Accounts]
 
 ### What each account adds
 
-- **YouTube Music.** Sign in with [Google's own page](accounts.md#the-sign-in-window) in a window MixMusic opens, or [import the session of a browser](accounts.md#import-from-a-browser) you signed in with. You get your home feed, your library (playlists, albums, artists you follow and liked songs), likes and dislikes that reach YouTube Music, saving albums and playlists, making and deleting playlists, and a [brand channel](accounts.md#several-google-accounts-and-brand-channels) of your account if you have one. What you play joins your YouTube Music history, so its home and radios learn from it, and podcast episodes [go on where you left them](podcasts.md#with-youtube-music) on your phone. Tracks play the same signed in or out, unless you turn on [Play audio as your account](playing-music.md#play-audio-as-your-account), which asks as you first.
-- **Spotify.** Spotify lets an app serve up to five accounts, and only while the app's owner has Premium, so you sign in with a Spotify app of your own: [Spotify](spotify.md) walks you through it. You can then search Spotify too, see your Spotify library, and like, save and follow there. Spotify tracks play in MixMusic itself (with Premium, on Windows and macOS), on Spotify Connect (with Premium), or from their recording on YouTube Music, which needs no Premium.
-- **Last.fm.** Paste the API key and shared secret of a Last.fm API account of yours, and approve MixMusic in your browser: what you listen to joins your Last.fm profile once half of a track, or four minutes of it, played. Scrobbles made offline are sent once you're back online.
-- **ListenBrainz.** Paste the user token of your free ListenBrainz account, or one of a server of your own, such as Maloja: what you listen to joins your listens there by the same rules, beside Last.fm or without it.
+- **YouTube Music.** Sign in with [Google's own page](accounts.md#the-sign-in-window) in a window Mixyun opens, or [import the session of a browser](accounts.md#import-from-a-browser) you signed in with. You get your home feed, your library (playlists, albums, artists you follow and liked songs), likes and dislikes that reach YouTube Music, saving albums and playlists, making and deleting playlists, and a [brand channel](accounts.md#several-google-accounts-and-brand-channels) of your account if you have one. What you play joins your YouTube Music history, so its home and radios learn from it, and podcast episodes [go on where you left them](podcasts.md#with-youtube-music) on your phone. Tracks play the same signed in or out, unless you turn on [Play audio as your account](playing-music.md#play-audio-as-your-account), which asks as you first.
+- **Spotify.** Spotify lets an app serve up to five accounts, and only while the app's owner has Premium, so you sign in with a Spotify app of your own: [Spotify](spotify.md) walks you through it. You can then search Spotify too, see your Spotify library, and like, save and follow there. Spotify tracks play in Mixyun itself (with Premium, on Windows and macOS), on Spotify Connect (with Premium), or from their recording on YouTube Music, which needs no Premium.
+- **Navidrome, Jellyfin & WebDAV NAS.** Connect your self-hosted Subsonic/Navidrome server, Jellyfin music library (with read-only user playlists when signed in with a user token), or WebDAV NAS folder (such as fnOS, with LAN TLS certificate pinning) directly in Settings › Accounts.
+- **Plugin music sources.** Music-source plugins installed from the [Marketplace](marketplace.md) that declare account support appear right in Settings › Accounts (including native QR code sign-in) and integrate into Home, Search, Library, and Roam.
+- **Last.fm & ListenBrainz.** Scrobble what you play to Last.fm or ListenBrainz (or a self-hosted server such as Maloja), with offline queueing and optional like syncing.
 
 ## Next
 
-- [Playing music](playing-music.md): search, the queue, radios, the sound and speed.
-- [Your library](library.md): liked songs, mixes, downloads, history and stats.
-- [Lyrics](lyrics.md): synced lyrics, translations and Latin letters.
-- [Podcasts](podcasts.md): shows, episodes and where you left them.
+- [Playing music](playing-music.md): progressive search, recording groups, Roam, the queue, radios, and sound.
+- [Your library](library.md): liked songs, mixes, self-hosted & plugin libraries, downloads, history and stats.
+- [Lyrics](lyrics.md): word-by-word lyrics, per-track source picking, LLM translation, and floating/notch/taskbar overlays.
+- [Terminal client](terminal.md): interactive TUI, headless `daemon`, and scriptable CLI.
+- [Marketplace](marketplace.md) and [Plugins](plugins.md): install themes, music sources, and lyrics providers.
 - [Troubleshooting](troubleshooting.md), when something doesn't work.

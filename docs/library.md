@@ -1,23 +1,23 @@
 # Your library
 <!-- docs: group=using order=20 -->
 
-MixMusic keeps your liked songs, mixes, downloads, history and stats for Spotify and YouTube Music tracks together, beside each service's own library.
+Mixyun keeps your liked songs, mixes, downloads, history and stats across every source together, beside each built-in service, self-hosted server, and enabled music-source plugin's own library.
 
-What MixMusic keeps itself, as your liked and disliked songs, your mixes, the artists you follow without an account and your history, is in `library.json` in your [data folder](data-and-privacy.md#the-data-folder), and works with no account. What you keep on a service, as its playlists and saved albums, shows once you [sign in](accounts.md) to it, and the changes you make in MixMusic reach it.
+What Mixyun keeps itself, as your liked and disliked songs, your mixes, the artists you follow without an account and your history, is in `library.json` in your [data folder](data-and-privacy.md#the-data-folder), and works with no account. What you keep on a connected service or plugin source shows once you [sign in](accounts.md), and enabled plugin sources with library support merge their liked songs and playlists directly into your shared Liked and Mixes views.
 
 ## The Library page
 
 Library, in the sidebar or with Alt+2 (⌥2 on macOS), has these pivots, each with how many it holds:
 
-- **Liked:** the songs you liked, of every service.
-- **Mixes:** the playlists you make in MixMusic.
+- **Liked:** your liked songs across local, built-in services, and signed-in plugin sources (deduplicated by track ID).
+- **Mixes:** your mixed playlists in Mixyun, alongside personal playlists from signed-in plugin sources.
 - **Podcasts:** the episodes you're listening to and the shows you follow: see [Podcasts](podcasts.md#following-shows).
 - **Artists:** the new releases of the artists you follow, and the artists themselves: see [Artists you follow](#artists-you-follow).
 - **Downloads:** what plays without the network.
 - **On this computer:** the music files of the folders you add, which play from your computer: see [Music on this computer](local-music.md).
 - **History:** what you played.
 - **Disliked:** the songs you disliked, once there are any.
-- **Spotify** and **YouTube Music:** your library on each service you signed in to.
+- **Source tabs:** **Spotify**, **YouTube Music**, **Navidrome**, **Jellyfin** (including read-only user playlists when signed in with a user token), **WebDAV NAS**, and a dedicated top tab for each enabled **music-source plugin** that provides playlists or liked songs.
 
 ## Liked songs
 
@@ -27,7 +27,7 @@ Like a track with the heart in the player bar, on the now playing page, in the [
 - **Signed in, a like reaches the service too:** a Spotify track is saved to your Spotify library, and a YouTube Music track is liked on YouTube Music.
 - **Liking a song you disliked** takes the dislike back.
 - **The list** has Play, Shuffle and Download, a box that searches it and a Sort menu: the list's own order, Title, Artist, Length or Plays. What you search shows how many tracks of the list match.
-- **Plays** puts the songs you played most in MixMusic first, as the [stats](#stats) count them, every play; songs played as often, and those not played, keep the list's order. The list follows the plays as they're counted.
+- **Plays** puts the songs you played most in Mixyun first, as the [stats](#stats) count them, every play; songs played as often, and those not played, keep the list's order. The list follows the plays as they're counted.
 
 The songs you liked on a service before, or in its own app, are in that service's pivot of the library: Liked on Spotify, in pages that Load more adds to, and Liked on YouTube Music.
 
@@ -37,7 +37,7 @@ Library › Disliked lists the songs you disliked, newest first, with the same s
 
 ## Mixes
 
-A mix is a playlist of MixMusic's own, which holds tracks of every service.
+A mix is a playlist of Mixyun's own, which holds tracks of every service.
 
 ![Library › Mixes: the New mix tile, "Tracks of every service, together", then three mixes, Anisong night, Focus, no words and Weekend, each with its cover and how many tracks it holds, and the same mixes under Your mixes in the sidebar](shots/mixes.webp)
 
@@ -55,7 +55,7 @@ Your mixes show in the sidebar under Your mixes, with how many tracks each holds
 A mix shows the cover of its first song that has one, until you choose another.
 
 - **Change cover…**, in the More menu of the mix's page, or in the menu of its tile in Library › Mixes and on Home, opens a dialog: **choose an image…** opens a PNG, JPEG, GIF or WebP file of yours, and the covers of the mix's songs below are a click away.
-- **The cover** shows cut to a centred square, on the mix's page and its tiles. MixMusic keeps a copy of it, at most 600 pixels across, in `mix-covers` in your [data folder](data-and-privacy.md#the-data-folder): the file you chose can move or go.
+- **The cover** shows cut to a centred square, on the mix's page and its tiles. Mixyun keeps a copy of it, at most 600 pixels across, in `mix-covers` in your [data folder](data-and-privacy.md#the-data-folder): the file you chose can move or go.
 - **A GIF that moves** is kept so too, every frame of it, beside a still of its first frame, which the tiles show. With [Show moving covers](playing-music.md#moving-covers) on, it moves in the head of the mix's page.
 - **Use the songs' covers**, in the same dialog, goes back to them. Deleting the mix deletes its cover too.
 
@@ -64,18 +64,18 @@ A mix shows the cover of its first song that has one, until you choose another.
 Follow an artist with Follow on their page, with Follow in the page's More menu (⋯), or with Follow in the menu of their tile, a right click on it in the search, on Home or in the library. Following, or Unfollow in those menus, stops.
 
 - **Signed in to the artist's service,** you follow them there: you subscribe on YouTube Music, or follow on Spotify, as in the service's own app.
-- **Signed out,** MixMusic keeps them itself, in `library.json`, as it keeps the podcasts you follow, and the toast says "following in MixMusic". Signing in later doesn't follow them on the service: MixMusic never writes to your account on its own. Their page still says Following, and stopping stops in MixMusic, and on the service too where you follow them there.
-- **Library › Artists** has their new releases first, then Followed in MixMusic, the artists MixMusic keeps, then Followed on Spotify and Followed on YouTube Music, the artists you follow on each service you signed in to, past those MixMusic keeps. The pivot counts the artists MixMusic keeps.
+- **Signed out,** Mixyun keeps them itself, in `library.json`, as it keeps the podcasts you follow, and the toast says "following in Mixyun". Signing in later doesn't follow them on the service: Mixyun never writes to your account on its own. Their page still says Following, and stopping stops in Mixyun, and on the service too where you follow them there.
+- **Library › Artists** has their new releases first, then Followed in Mixyun, the artists Mixyun keeps, then Followed on Spotify and Followed on YouTube Music, the artists you follow on each service you signed in to, past those Mixyun keeps. The pivot counts the artists Mixyun keeps.
 
 ### New releases
 
-Home shows "New from artists you follow" after your own shelves, and Library › Artists shows it first, once there are any: the albums, singles and EPs of the artists you follow, in MixMusic and on the services you signed in to, newest first. Home's Spotify and YouTube Music pivots keep that service's.
+Home shows "New from artists you follow" after your own shelves, and Library › Artists shows it first, once there are any: the albums, singles and EPs of the artists you follow, in Mixyun and on the services you signed in to, newest first. Home's Spotify and YouTube Music pivots keep that service's.
 
 - **New** is out in the last 8 weeks. Spotify tells the day a release came out, which its tile shows, as Nov 1. YouTube Music tells only the year, which its tile shows: a release of this year counts as new all year, and last year's in the first 8 weeks of the new one.
 - **Newest first:** a release known by its year alone counts from the first day of its year, so this year's come after those of the last weeks. Of one day, or one year, an artist's newest come first.
 - **At most** an artist's four newest show, and 30 in all.
 - **Where they come from:** the artist's page on YouTube Music, which lists their latest albums and singles, or Spotify's list of their albums and singles, the 10 newest of each. Neither service gives apps a feed of the new releases of the artists you follow: YouTube Music's New releases are everyone's, and Spotify took its own list from apps in February 2026. Spotify's artists need you signed in to Spotify.
-- **How often:** MixMusic asks for an artist's releases at most every 12 hours, and an hour after their service failed, as Home or Library › Artists shows and when you [refresh](settings.md#refresh-a-page) them: up to 30 artists in one go, 3 at a time, those never asked first, and the rest the next time. An artist whose service fails shows what was read before. What it read is kept in `releases.json` in the [cache folder](data-and-privacy.md#the-cache-folder), so that Home shows it at once at the next start, then what's new once it's read.
+- **How often:** Mixyun asks for an artist's releases at most every 12 hours, and an hour after their service failed, as Home or Library › Artists shows and when you [refresh](settings.md#refresh-a-page) them: up to 30 artists in one go, 3 at a time, those never asked first, and the rest the next time. An artist whose service fails shows what was read before. What it read is kept in `releases.json` in the [cache folder](data-and-privacy.md#the-cache-folder), so that Home shows it at once at the next start, then what's new once it's read.
 
 ## YouTube Music playlists, albums and artists
 
@@ -84,7 +84,7 @@ Signed in to YouTube Music, Library › YouTube Music has your Playlists, with a
 - **Save** an album or a playlist with Save on its page, which then says Saved; pressing it again takes it out of your library. **Follow** an artist with Follow on their page, which subscribes on YouTube Music.
 - **Make a playlist** with new playlist in Library › YouTube Music, with Add to YouTube Music playlist › New playlist… in a track's menu, or with Save as a YouTube Music playlist in an album's or a playlist's More menu. Spotify tracks are found on YouTube Music first.
 - **Add a track** with Add to YouTube Music playlist in its menu, then one of your playlists, or one you collaborate on, which names who made it: it lists those you can add to. Tracks of either service go in. A song the playlist holds already YouTube Music doesn't add again: the toast says Already in, with Add anyway, which adds it a second time, as YouTube Music's own Add anyway does. Other refusals say what they are, as a playlist that may be another account's, or a sign-in YouTube Music no longer accepts.
-- **All of them show,** however many playlists, albums, artists, songs and podcasts you keep on YouTube Music, up to 1,000 pages of each list, some 24,000 items: MixMusic reads them a page at a time, so a large library takes a while to come, and tries a page that fails again a few times. YouTube Music doesn't say how long a list is, so a list that still came in part shows what came and says how much, as "Showing the first 1,200 songs", with Try again; so does Add to YouTube Music playlist. A list longer than 1,000 pages says it shows as far as MixMusic reads a list. While Songs in your library is still coming, or came in part, a song's menu asks YouTube Music whether you keep it, so that a song saved long ago offers Remove from library.
+- **All of them show,** however many playlists, albums, artists, songs and podcasts you keep on YouTube Music, up to 1,000 pages of each list, some 24,000 items: Mixyun reads them a page at a time, so a large library takes a while to come, and tries a page that fails again a few times. YouTube Music doesn't say how long a list is, so a list that still came in part shows what came and says how much, as "Showing the first 1,200 songs", with Try again; so does Add to YouTube Music playlist. A list longer than 1,000 pages says it shows as far as Mixyun reads a list. While Songs in your library is still coming, or came in part, a song's menu asks YouTube Music whether you keep it, so that a song saved long ago offers Remove from library.
 - **Take a track out** of a playlist of yours with Remove from this playlist, in its menu on the playlist's page. Of one you collaborate on, YouTube Music lets you take out the tracks you added alone, which have it.
 - **Put a playlist of yours in order**, or one you collaborate on, as you do a mix, once its tracks are all read: it changes on YouTube Music too. When YouTube Music refuses a move, a toast says so and the playlist shows as YouTube keeps it.
 - **Delete a playlist you made** with Delete from YouTube Music…, in the More menu of its page or of its tile in Library › YouTube Music. It asks first, since the playlist goes from YouTube too and can't come back: to keep its tracks, copy it into a mix first. Mixes copied from it, and the queue, keep their tracks.
@@ -98,23 +98,30 @@ Signed in to Spotify, Library › Spotify has your Playlists, the Playlists you 
 
 - **Save** an album or a playlist, and **follow** an artist, from their pages, as for YouTube Music: it happens on Spotify.
 - **Add a track** of Spotify's with Add to Spotify playlist in its menu, then one of your playlists, or one you collaborate on, which names who made it. Spotify's playlists hold Spotify's tracks alone: to mix in YouTube Music's, copy the playlist into a mix.
-- **All of them show,** however many playlists, albums, artists and podcasts you keep on Spotify: MixMusic reads every page of each list, and tries a page that fails again a few times. A list that still came in part shows what came, and says how much, as "Showing 200 of 250 playlists", with Try again; so do Add to Spotify playlist and Add a shelf. Home's Spotify shelves show your first 50 playlists and albums, so that Home doesn't wait.
-- **Put a playlist in order** as you do a mix, your own or one you collaborate on, once its tracks are all read: it changes on Spotify too, one move at a time. A playlist that holds what MixMusic doesn't show, as podcast episodes or the local files of Spotify's app, doesn't move. When Spotify refuses a move, a toast says so and the playlist shows as Spotify keeps it.
+- **All of them show,** however many playlists, albums, artists and podcasts you keep on Spotify: Mixyun reads every page of each list, and tries a page that fails again a few times. A list that still came in part shows what came, and says how much, as "Showing 200 of 250 playlists", with Try again; so do Add to Spotify playlist and Add a shelf. Home's Spotify shelves show your first 50 playlists and albums, so that Home doesn't wait.
+- **Put a playlist in order** as you do a mix, your own or one you collaborate on, once its tracks are all read: it changes on Spotify too, one move at a time. A playlist that holds what Mixyun doesn't show, as podcast episodes or the local files of Spotify's app, doesn't move. When Spotify refuses a move, a toast says so and the playlist shows as Spotify keeps it.
 - Spotify shows an app in development mode, as your Spotify app is, the tracks of the playlists you own or collaborate on, not of playlists others made: a search leaves those out, and one you follow shows what Spotify tells of it, with a way to play it on Spotify. [Spotify](spotify.md#what-spotify-allows-apps) lists the other limits.
+
+## Self-hosted and plugin libraries
+
+- **Navidrome:** browse artists, albums, and songs from your connected Subsonic/Navidrome server and stream original files directly.
+- **Jellyfin:** browse and search your selected Jellyfin music library; when signed in with a Jellyfin user access token, your library-scoped Jellyfin playlists appear read-only in Library › Jellyfin.
+- **WebDAV NAS:** browse folders and indexed tracks from your WebDAV NAS share, with cached artwork and sidecar `.lrc` lyrics.
+- **Plugin music sources:** enabled music-source plugins with `library.playlists` or `library.liked` appear both as their own top tabs in Library (with an inline sign-in prompt if signed out) and merged into the shared **Liked** and **Mixes** tabs once signed in.
 
 ## Collaborating on playlists
 
 Others can add to a playlist of yours on YouTube Music or Spotify, from their own apps, once you let them.
 
-- **On YouTube Music,** Invite collaborators, in the More menu of a playlist of yours, turns YouTube Music's collaboration on and copies its invite link: whoever opens it can join the playlist and add to it. Collaborators can't open a private playlist, as the playlists MixMusic makes are at first: MixMusic asks first, then makes it unlisted, which anyone with its link can open, and which shows on none of your pages. Each invite makes a new link. **Stop collaboration**, in the same menu once the playlist has collaborators, or once you invited, turns it off, once you agree: YouTube Music takes the collaborators off the playlist, and its invite links stop working. What they added stays.
-- **On Spotify,** Make collaborative, in the More menu of a playlist of yours, makes it collaborative, as Spotify's own apps do, and copies its link, for those who'll add to it. Spotify keeps collaborative playlists off your profile: for a playlist on it, MixMusic asks first. **Stop collaboration**, in the same menu, makes it yours alone again.
-- **Playlists others made that you collaborate on** have a shelf of their own in Library › YouTube Music and Library › Spotify, Playlists you collaborate on, with who made each. Their pages say collaborative, Add to YouTube Music playlist or Add to Spotify playlist in a track's menu lists them, and they're put in order as yours are. On YouTube Music, you join one by opening its invite link there, which puts it in your library; MixMusic tells it from a playlist you saved as YouTube Music offers it to add to. Of its tracks, you take out those you added alone.
-- **A mix** becomes a playlist on YouTube Music to share it with Share › As a YouTube Music playlist…, in its More menu: name it, and MixMusic makes it, unlisted, with the mix's tracks, Spotify's found on YouTube Music first, copies its link and opens its page, where Invite collaborators lets others add to it. Save as a YouTube Music playlist, in the same menu, makes a private one instead.
+- **On YouTube Music,** Invite collaborators, in the More menu of a playlist of yours, turns YouTube Music's collaboration on and copies its invite link: whoever opens it can join the playlist and add to it. Collaborators can't open a private playlist, as the playlists Mixyun makes are at first: Mixyun asks first, then makes it unlisted, which anyone with its link can open, and which shows on none of your pages. Each invite makes a new link. **Stop collaboration**, in the same menu once the playlist has collaborators, or once you invited, turns it off, once you agree: YouTube Music takes the collaborators off the playlist, and its invite links stop working. What they added stays.
+- **On Spotify,** Make collaborative, in the More menu of a playlist of yours, makes it collaborative, as Spotify's own apps do, and copies its link, for those who'll add to it. Spotify keeps collaborative playlists off your profile: for a playlist on it, Mixyun asks first. **Stop collaboration**, in the same menu, makes it yours alone again.
+- **Playlists others made that you collaborate on** have a shelf of their own in Library › YouTube Music and Library › Spotify, Playlists you collaborate on, with who made each. Their pages say collaborative, Add to YouTube Music playlist or Add to Spotify playlist in a track's menu lists them, and they're put in order as yours are. On YouTube Music, you join one by opening its invite link there, which puts it in your library; Mixyun tells it from a playlist you saved as YouTube Music offers it to add to. Of its tracks, you take out those you added alone.
+- **A mix** becomes a playlist on YouTube Music to share it with Share › As a YouTube Music playlist…, in its More menu: name it, and Mixyun makes it, unlisted, with the mix's tracks, Spotify's found on YouTube Music first, copies its link and opens its page, where Invite collaborators lets others add to it. Save as a YouTube Music playlist, in the same menu, makes a private one instead.
 - **When a service refuses,** the toast says why: Spotify, for instance, lets only a playlist's owner make it collaborative, and an app in development mode, as yours is, only the accounts added to it.
 
 ## Long playlists
 
-MixMusic reads playlists of up to 20,000 tracks, and the songs you liked on YouTube Music as far.
+Mixyun reads playlists of up to 20,000 tracks, and the songs you liked on YouTube Music as far.
 
 - The first hundred tracks or so show at once on YouTube Music, and the first 50 on Spotify, and the rest load beside them, as "Loading tracks" above the list says, with how many came.
 - Play and Shuffle, pressed meanwhile, wait for all of them. The menu's queue items and the download show once they're read.
@@ -147,7 +154,7 @@ The Stats page, in the sidebar, shows what you listened to, This week, This mont
 - listening sources by play count and percentage, including local files and Navidrome;
 - your top artists ranked by plays, and your top tracks.
 
-Tracks count as in the history, every play: MixMusic keeps each in `plays.jsonl` in your [data folder](data-and-privacy.md#the-data-folder), which grows by about 1 MB a year at 10 plays a day. Of the plays before MixMusic kept them all, the stats count the last 1,000, which the history held. Podcast episodes stay out of the stats, and clearing the history starts them over.
+Tracks count as in the history, every play: Mixyun keeps each in `plays.jsonl` in your [data folder](data-and-privacy.md#the-data-folder), which grows by about 1 MB a year at 10 plays a day. Of the plays before Mixyun kept them all, the stats count the last 1,000, which the history held. Podcast episodes stay out of the stats, and clearing the history starts them over.
 
 ### Your year
 
@@ -157,7 +164,7 @@ Next to Stats' ranges, Your year looks back at one calendar year of your history
 - your top five songs, artists and albums;
 - the month you listened most, the song the year began with, the song you played most often in one day, and how many new artists you found, which are those you hadn't played before the year, when your plays reach back that far.
 
-**Save image** saves a card of the year as a PNG, a square for a chat or a feed, and **Save image for a story** a tall one, with your top artists and albums too. Both are in your theme's colours. Your year counts every play of the year, as the stats do; a year before MixMusic kept every play shows what the last 1,000 plays of the history held of it.
+**Save image** saves a card of the year as a PNG, a square for a chat or a feed, and **Save image for a story** a tall one, with your top artists and albums too. Both are in your theme's colours. Your year counts every play of the year, as the stats do; a year before Mixyun kept every play shows what the last 1,000 plays of the history held of it.
 
 ## Downloads
 
@@ -167,7 +174,7 @@ Download tracks, albums, playlists, mixes and your liked songs, and they play wi
 
 - **Download** in a track's menu downloads it. The download button of an album's, a playlist's or a mix's page, or of your liked songs, downloads it whole, as Download in its More menu does.
 - **YouTube Music tracks** download as they are. **Spotify tracks** download as their [recording on YouTube Music](playing-music.md#how-spotify-tracks-play).
-- **[Live streams](playing-music.md#live-streams)** don't download: a playlist holding one downloads the rest, and once MixMusic has found a stream live, its menu offers no Download. **Podcast episodes** don't download.
+- **[Live streams](playing-music.md#live-streams)** don't download: a playlist holding one downloads the rest, and once Mixyun has found a stream live, its menu offers no Download. **Podcast episodes** don't download.
 - **Many at once:** over a hundred tracks, or about a gigabyte, asks first, with the size.
 
 ### Following a download
@@ -208,17 +215,17 @@ Take your downloads, and the music on this computer, to a phone or another playe
 
 Settings › Storage › Downloads shows how many tracks the downloads hold and their size, with Show, which opens Library › Downloads, and:
 
-- **Folder:** where they are, with open, change and, once you moved it, use the default. Moving the downloads asks first, and they wait meanwhile. By default, the folder is `%LocalAppData%\MixMusic\downloads` on Windows, `~/Library/Application Support/MixMusic/downloads` on macOS and `~/.local/share/MixMusic/downloads` on Linux: never a folder the system treats as a cache, whose files cleaning tools delete. A phone or a tablet keeps them in MixMusic's own storage, with no folder to change.
+- **Folder:** where they are, with open, change and, once you moved it, use the default. Moving the downloads asks first, and they wait meanwhile. By default, the folder is `%LocalAppData%\Mixyun\downloads` on Windows, `~/Library/Application Support/Mixyun/downloads` on macOS and `~/.local/share/Mixyun/downloads` on Linux: never a folder the system treats as a cache, whose files cleaning tools delete. A phone or a tablet keeps them in Mixyun's own storage, with no folder to change.
 - **Download on metered connections:** off by default, so that downloads wait on a phone's hotspot and the like. On a phone or a tablet it's **Download on mobile data**: off at first, the downloads wait for Wi-Fi, and use none of your mobile data.
 - **Download songs added later:** on by default.
 
-The folder holds the tracks' audio as WebM or M4A files, their covers and an index of what it holds, which MixMusic reads. It moves whole. [Where the audio streams come from](streams.md#downloads-and-the-cache) tells what a download fetches, and [the library's part of the architecture](architecture/library.md) how the folder is kept.
+The folder holds the tracks' audio as WebM or M4A files, their covers and an index of what it holds, which Mixyun reads. It moves whole. [Where the audio streams come from](streams.md#downloads-and-the-cache) tells what a download fetches, and [the library's part of the architecture](architecture/library.md) how the folder is kept.
 
 When the network goes while you have downloads, a toast says that they still play, with a link to them, and Home offers to open them when it can't load.
 
 ## The offline cache
 
-Apart from downloads, MixMusic keeps the tracks you played, so that they play again without the network. Settings › Storage › Offline cache shows it:
+Apart from downloads, Mixyun keeps the tracks you played, so that they play again without the network. Settings › Storage › Offline cache shows it:
 
 - **Tracks kept:** how many tracks the cache holds and their size, with Clear. Clearing the cache leaves your downloads.
 - **Covers kept:** the covers you saw, up to 256 MB, which show again without the network, with Clear.
