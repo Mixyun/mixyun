@@ -147,6 +147,12 @@ func keySource(key string) media.Source {
 		return media.SourceSpotify
 	case string(media.SourceYouTube):
 		return media.SourceYouTube
+	case "plugin":
+		id, _, _ := strings.Cut(rest, ":")
+		source := media.Source(prefix + ":" + id)
+		if _, _, ok := media.ParsePluginSource(source); ok {
+			return source
+		}
 	case "playlist", "artist":
 		if source, _, err := media.ParseID(rest); err == nil {
 			return source

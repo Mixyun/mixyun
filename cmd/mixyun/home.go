@@ -21,8 +21,7 @@ type homeFilter struct {
 var homeFilters = []homeFilter{{locales.HomeFilterEverything, ""}, {locales.HomeFilterYours, media.SourceLocal}, {func() string { return "Spotify" }, media.SourceSpotify},
 	{func() string { return "YouTube Music" }, media.SourceYouTube}}
 
-// homePivots are the pivots of homeFilters of the sources on: Everything
-// alone while one service at most is, as there's nothing to choose between.
+// homePivots are the tabs of the sources with Home content.
 func (s *shell) homePivots() []homeFilter {
 	var out []homeFilter
 	services := 0
@@ -34,7 +33,13 @@ func (s *shell) homePivots() []homeFilter {
 			}
 		}
 	}
-	if services < 2 {
+	builtIn := len(out)
+	for _, entry := range s.a.PluginSources().List() {
+		if s.sourceOn(entry.Source) && (entry.Home || entry.LibraryLists) {
+			out = append(out, homeFilter{func() string { return entry.Name }, entry.Source})
+		}
+	}
+	if services < 2 && len(out) == builtIn {
 		return homeFilters[:1]
 	}
 	return out
@@ -97,6 +102,15 @@ func (s *shell) homePage(c *ui.Context) {
 			})
 		}
 		// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
+		likedSources, playlistSources := s.pluginLibrarySources()
+		likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
+		if len(likedSources) > 0 {
+			likedCaption = ""
+		}
+		mixesCaption := locales.HomeMixCount(len(s.svc.Collection.Playlists()))
+		if len(playlistSources) > 0 {
+			mixesCaption = ""
+		}
 		s.tileGrid(c, func(columns int) {
 			title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
 			glyph := icon("search")
@@ -124,10 +138,10 @@ func (s *shell) homePage(c *ui.Context) {
 					s.navigate("/settings/accounts")
 				}
 			}
-			if s.flatTile(c, "tile-liked", 1, span, columns, locales.RailLikedSongs(), locales.HomeTrackCount(len(s.svc.Collection.Liked())), locales.RailLikedSongs(), solidIcons["heart"], nil) {
+			if s.flatTile(c, "tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil) {
 				s.navigate("/library/liked")
 			}
-			if s.flatTile(c, "tile-mixes", 2, span, columns, locales.RailYourMixes(), locales.HomeMixCount(len(s.svc.Collection.Playlists())), locales.RailYourMixes(), icon("queue"), nil) {
+			if s.flatTile(c, "tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil) {
 				s.navigate("/library/mixes")
 			}
 		})
@@ -136,15 +150,17 @@ func (s *shell) homePage(c *ui.Context) {
 		// which would move once it came (homePlaces).
 		source := pivots[pick].source
 		layout := s.set.HomeShelves
-		shown, failed := 0, false
-		for _, p := range homePlaces(layout, s.homeGroups(layout), source) {
+		shown, pending, failed := 0, false, false
+		for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
 			g := p.group
 			switch {
 			case p.shelf != nil:
 				shown += s.showHomeShelf(c, p.shelf, source)
 			case !g.done:
-				s.loading(c)
-				return
+				if !pending {
+					s.loading(c)
+					pending = true
+				}
 			case g.added:
 				// A shelf the user added that couldn't come says why where
 				// it shows.
@@ -168,7 +184,7 @@ func (s *shell) homePage(c *ui.Context) {
 				failed = true
 			}
 		}
-		if shown == 0 && !failed {
+		if shown == 0 && !pending && !failed {
 			switch source {
 			case media.SourceSpotify:
 				s.emptyLine(c, locales.HomeSpotifyEmpty())

@@ -99,7 +99,9 @@ func (c Customize) clean() Customize {
 	switch c.HomePivot {
 	case "", "local", "spotify", "youtube":
 	default:
-		c.HomePivot = ""
+		if _, _, ok := media.ParsePluginSource(media.Source(c.HomePivot)); !ok {
+			c.HomePivot = ""
+		}
 	}
 	return c
 }

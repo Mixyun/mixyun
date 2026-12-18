@@ -7,6 +7,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 )
@@ -22,16 +23,27 @@ type searchSourceInfo struct {
 // directly from the registry. It must not call pluginSearchSources, which
 // reads the snapshot it sets.
 func (s *shell) captureSearchSources() {
-	s.frameSearchSources = nil
+	var sources []searchSourceInfo
 	if s != nil && s.a != nil {
 		for _, entry := range s.a.PluginSources().List() {
 			name := entry.Name
 			if name == "" {
 				name = entry.Source.Info().Name
 			}
-			s.frameSearchSources = append(s.frameSearchSources, searchSourceInfo{Source: entry.Source, Name: name})
+			sources = append(sources, searchSourceInfo{Source: entry.Source, Name: name})
 		}
 	}
+	// A cached query predating a newly enabled source has no answer from it.
+	if s.frameSourcesSet && slices.ContainsFunc(sources, func(now searchSourceInfo) bool {
+		return !slices.ContainsFunc(s.frameSearchSources, func(was searchSourceInfo) bool { return was.Source == now.Source })
+	}) {
+		for key := range s.loads {
+			if strings.HasPrefix(key, "search:") {
+				delete(s.loads, key)
+			}
+		}
+	}
+	s.frameSearchSources = sources
 	s.frameSourcesSet = true
 }
 

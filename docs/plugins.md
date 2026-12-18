@@ -198,6 +198,10 @@ surfaces on hosts that expose `api.sources.nativeSlots`:
   both the host's built-in and contributed tags. `liked` is the special tag for
   personal favorites. Return an empty list for tags the source cannot serve.
   Mixyun ranks the shared pool and applies its recommendation preferences.
+- `home()` can supply native Home shelves with a stable `key`, a `title`,
+  and `tracks` or `playlists` using source-local IDs. Playlist summaries
+  require `playlist(id)`. The host displays personal playlists from `library`
+  separately on Home, so `home()` can focus on recommendations and charts.
 
 Sources using these surfaces can use the native navigation without registering
 plugin pages or sidebar items.

@@ -146,6 +146,7 @@ type Options struct {
 	Auth      AuthHooks
 	Playlists func(context.Context) ([]media.Playlist, error)
 	Liked     func(context.Context) ([]media.Track, error)
+	Home      func(context.Context) ([]HomeShelf, error)
 }
 
 // Entry is a registered source.
@@ -170,6 +171,7 @@ type Entry struct {
 	QR              bool
 	LibraryLists    bool
 	LibraryLiked    bool
+	Home            bool
 	search          SearchFunc
 	resolve         ResolveFunc
 	lyrics          LyricsFunc
@@ -183,6 +185,7 @@ type Entry struct {
 	auth            AuthHooks
 	playlists       func(context.Context) ([]media.Playlist, error)
 	liked           func(context.Context) ([]media.Track, error)
+	home            func(context.Context) ([]HomeShelf, error)
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -249,8 +252,8 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
 		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
 		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
-		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil,
-		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked}
+		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, Home: opt.Home != nil,
+		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, home: opt.Home}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
@@ -320,7 +323,7 @@ func publicEntry(entry *Entry) Entry {
 	return Entry{Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
-		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked}
+		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, Home: entry.Home}
 }
 
 // Has reports whether a source is currently registered.

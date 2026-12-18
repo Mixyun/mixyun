@@ -379,6 +379,9 @@ func (s *shell) playlistTile(c *ui.Context, key string, p media.Playlist) {
 // playlistTileWith is a playlist's tile whose menu more ends, if set.
 func (s *shell) playlistTileWith(c *ui.Context, key string, p media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
 	var parts []string
+	if _, _, plugin := media.ParsePluginSource(p.Source); plugin {
+		parts = append(parts, sourceName(p.Source))
+	}
 	if p.Owner != "" {
 		parts = append(parts, p.Owner)
 	}

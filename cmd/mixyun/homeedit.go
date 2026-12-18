@@ -84,6 +84,9 @@ func homeArrangement(layout []settings.HomeShelf, groups []*homeGroup) (full []s
 // homeSourceLabel names where the shelves of source come from, as Home's
 // pivots do: "Yours" for the user's own.
 func homeSourceLabel(source media.Source) string {
+	if _, _, plugin := media.ParsePluginSource(source); plugin {
+		return sourceName(source)
+	}
 	for _, f := range homeFilters {
 		if f.source == source {
 			return f.label()
@@ -99,7 +102,8 @@ func (s *shell) homeEditor(c *ui.Context) {
 	// The menu of Add a shelf lists what was fetched as it opened.
 	s.fetchShelfChoices()
 	layout := s.set.HomeShelves
-	groups := s.homeGroups(layout)
+	_, playlistSources := s.pluginLibrarySources()
+	groups := s.homeGroups(layout, playlistSources)
 	full, listed := homeArrangement(layout, groups)
 	var shown, hidden []settings.HomeShelf
 	for _, e := range full {
