@@ -24,4 +24,5 @@ jobs:
           CONFIG__MODEL: openai/gpt-6.2-sol
           CONFIG__FALLBACK_MODELS: '[]'
           CONFIG__CUSTOM_MODEL_MAX_TOKENS: 128000
+          CONFIG__TEMPERATURE: 1
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
