@@ -2,14 +2,14 @@
 
 - **`internal/app`** gives the windows the services (`App.Services`), tells
   them when the settings, the accounts, the add-ons or the updates change
-  (`App.Watch`), makes the player, and puts MixMusic on the desktop: the
+  (`App.Watch`), makes the player, and puts Mixyun on the desktop: the
   tray, media keys, global shortcuts, deep links, notifications, updates.
 - **Control links and flags** (`internal/app/controlcommands.go`,
   `controlcommand.go`): `mixmusic://next` and `--next`, and the others of
   `namedCommands`, run their command through `App.command`, as the media
   keys do, and show no window. A link reaches `HandleURL`: on macOS as an
   Apple Event, on Windows and Linux as the command line of a second
-  start, which MyGo's single instance lock hands to the MixMusic that
+  start, which MyGo's single instance lock hands to the Mixyun that
   runs. `SecondInstance` runs the flags of that command line, and shows
   the main window only for a start that asks for no command. `main`
   hands a flag over through the lock before anything else starts; a copy
@@ -28,14 +28,14 @@
   across (`artwork.Square`), as the bytes MyGo's notifications take; it
   waits 2 seconds at most for it.
 - **`internal/portal`** asks the desktop's Background portal, in a
-  Flatpak, to let MixMusic run without a window and to start it at login:
+  Flatpak, to let Mixyun run without a window and to start it at login:
   the sandbox's own autostart folder is one the desktop never reads.
   `internal/app` asks it for Start at login, and for close to the tray.
   [packaging/flatpak](../../packaging/flatpak) holds the Flatpak itself,
   which may read, read-only, the profiles of the browsers installed from
   Flathub: the import of a YouTube Music sign-in lists each apart from the
   same browser installed otherwise (`youtube_cookies_flatpak.go`).
-  [packaging/flathub](../../packaging/flathub) builds MixMusic from source
+  [packaging/flathub](../../packaging/flathub) builds Mixyun from source
   for Flathub, whose build leaves a mark that `flathub.go` tells it by:
   Flathub updates it, so Settings › General › Updates offers no download,
   and it runs the yt-dlp of its manifest rather than download one.

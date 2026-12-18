@@ -1,7 +1,7 @@
 # Editing tags
 
 Edit info…, Edit album… and Move to album… change the tags of the music
-on this computer (#339). MixMusic changes a file only then.
+on this computer (#339). Mixyun changes a file only then.
 
 - **`internal/tagwrite`** writes tags, as `internal/tags` reads them: the
   title, artists, album, album artists, track and disc numbers, year,

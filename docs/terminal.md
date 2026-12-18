@@ -1,0 +1,79 @@
+# Terminal client (`mixyun`)
+<!-- docs: group=using order=76 -->
+
+Mixyun ships a pure-Go terminal client (`mixyun`) built from `cmd/mixyun-tui` on the same core packages as the desktop app. It requires no GPU, GTK, or WebView, and shares the desktop app's library, settings, system credential store, lyrics sources, and enabled plugins.
+
+## Three ways to run it
+
+- **Interactive TUI (`mixyun` or `mixyun tui`):** opens a full-screen terminal interface with Lyrics, Queue, Library, Search, and Accounts views.
+  - When desktop Mixyun is **not running**, `mixyun` acquires the data-folder lock and plays audio directly through Mixyun's pure-Go audio engine (with MPRIS D-Bus controls on Linux).
+  - When desktop Mixyun **is running**, `mixyun` automatically attaches as a local remote controller over Mixyun's loopback remote protocol — no pairing required — and syncs playback, queue, search, and lyrics settings with the desktop window.
+- **Headless daemon (`mixyun daemon`):** runs the player in the foreground without a terminal UI, exposing the local control socket, MPRIS, and plugin sources. Press `Ctrl+C` to save state and exit cleanly.
+- **Scriptable CLI (`mixyun <command>`):** talks to whichever Mixyun instance (desktop, TUI, or daemon) owns the data folder over loopback with a per-session token stored in the data folder.
+
+## CLI commands
+
+Pass `--json` to any command for structured JSON output (positions and durations in JSON are in milliseconds; `seek` accepts seconds; queue indices are 0-based).
+
+```sh
+mixyun status --json
+mixyun sources --json                          # list enabled built-in and plugin sources
+mixyun search "晴天" --source spotify --limit 5 --json
+mixyun play --id sp:123456                     # replace queue and play a track ID
+mixyun play --query "晴天" --source youtube     # play the first search result
+mixyun queue --json                            # alias: queue list
+mixyun queue add sp:123456                     # append to manual queue
+mixyun queue next sp:123456                    # insert right after the current track
+mixyun queue move 5 2                          # move upcoming index 5 to index 2
+mixyun queue remove 3                          # remove upcoming index 3
+mixyun queue remove @UID                       # address entries stably by uid from queue --json
+mixyun queue move @FROM_UID @TO_UID
+mixyun lyrics                                  # print the current synced line or lyrics state
+mixyun playlists --offset 0 --limit 20 --json
+mixyun playlist <id> --offset 0 --limit 50 --json
+mixyun volume 35
+mixyun seek 60
+mixyun pause
+mixyun play
+mixyun next
+mixyun previous
+```
+
+### Source values (`--source`)
+
+`--source` accepts any enabled searchable built-in source (`youtube`, `spotify`, `jellyfin`, `file`, `navidrome`, `nas`) as well as enabled plugin music sources (`plugin:<plugin>/<source>`). Run `mixyun sources` to list every currently available source. Omitting `--source` searches all enabled playable sources.
+
+Exit codes: `0` on success, `1` on execution or connection failure, `2` on invalid arguments.
+
+## Keyboard and mouse controls (TUI)
+
+### Keyboard
+
+| Keys | Action |
+|---|---|
+| `1`–`5` | Switch views: Lyrics, Queue, Library, Search, Accounts |
+| `Space` | Play / pause |
+| `n` / `p` | Next / previous track |
+| `←` / `→` | Seek backward / forward |
+| `+` / `-`, `m` | Volume up / down, mute |
+| `s` / `r` | Toggle shuffle / repeat |
+| `l` | Like / unlike current track |
+| `/` | Focus search input (`Enter` submit, `Esc` cancel) |
+| `f` | Cycle source filter in Search |
+| `R` | Retry failed search source |
+| `j` / `k` or `↑` / `↓` | Move selection (`PgUp`/`PgDn`, `Home`/`End` jump) |
+| `Tab` / `⇧Tab` | Switch tabs or categories |
+| `Enter` | Play or open selected item |
+| `a` | Add selected track to queue |
+| `K` / `J` or `⇧↑` / `⇧↓` | Reorder selected queue entry |
+| `d` / `x`, `c` | Remove queue entry / clear queue |
+| `?` | Show all shortcuts |
+| `q` / `Ctrl+C` | Quit |
+
+### Mouse
+
+Click view tabs, category headers, source filter chips, or retry badges; scroll the wheel to move lists; click a track row to select and play it. On the bottom player bar, click the play icon to pause/resume, click the progress bar to seek, and scroll or click the volume indicator to adjust or mute volume.
+
+## Plugin sources and synced lyrics
+
+Standalone TUI and `daemon` mode load enabled plugins from the shared `addons/plugins` folder, so plugin music sources (`plugin:<plugin>/<source>`) work in `mixyun sources`, `mixyun search`, `mixyun play`, and interactive Search. Synced and word-by-word lyrics use an event-driven clock (zero wakeups while paused or stopped) and automatically refresh when lyrics source settings change on desktop.

@@ -1,7 +1,7 @@
 # Spotify
 <!-- docs: group=start order=30 -->
 
-MixMusic reads your Spotify library and searches Spotify through the Spotify
+Mixyun reads your Spotify library and searches Spotify through the Spotify
 Web API, and plays Spotify tracks itself, on Spotify Connect, or from their
 recording on YouTube Music.
 
@@ -21,14 +21,14 @@ an app of your own. It takes two minutes:
    ```
 
 3. In the app's settings, under **Users Management**, add your name and the
-   e-mail address of the Spotify account you sign in to MixMusic with, as
+   e-mail address of the Spotify account you sign in to Mixyun with, as
    your Spotify account page shows it.
 4. Copy the app's **Client ID**.
-5. In MixMusic, open [Settings › Accounts](accounts.md#spotify), paste the
+5. In Mixyun, open [Settings › Accounts](accounts.md#spotify), paste the
    Client ID and choose **sign in to spotify**. Your browser opens Spotify's
-   sign-in page; once you agree, it sends you back to MixMusic. On phones
-   and tablets the page opens in a window of MixMusic, which closes once
-   you agree, so you never leave MixMusic.
+   sign-in page; once you agree, it sends you back to Mixyun. On phones
+   and tablets the page opens in a window of Mixyun, which closes once
+   you agree, so you never leave Mixyun.
 
 To let a friend sign in with your app, add their name and Spotify e-mail
 address under **Users Management** too.
@@ -50,19 +50,19 @@ Settings › Accounts says which refusal it was:
   Web API since you do not have a Spotify Premium subscription", and the
   **Web API** box can't be ticked when you create an app. A new app of the
   same account doesn't help: Spotify blocks them all. Without Premium,
-  MixMusic still searches and plays YouTube Music, with no account at all.
+  Mixyun still searches and plays YouTube Music, with no account at all.
 - **Spotify refused (HTTP 403)**, without a word of why: check both of the
   above. Spotify can take a few minutes to let in an account just added.
 
 Then choose **sign in to spotify** again, or **sign out** to stop using
 Spotify.
 
-MixMusic never sees your password. It keeps the token Spotify gives it in
+Mixyun never sees your password. It keeps the token Spotify gives it in
 your system's [credential store](data-and-privacy.md#sign-ins): the
 Keychain on macOS, the Credential Manager on Windows, the Secret Service
 (GNOME Keyring, KWallet…) on Linux. On Windows, where the Credential
 Manager can't keep it, it is encrypted for your Windows account in
-`spotify-token.dpapi`, in MixMusic's
+`spotify-token.dpapi`, in Mixyun's
 [data folder](data-and-privacy.md#the-data-folder). On Linux without a
 Secret Service, it is in a file only your user can read,
 `spotify-token.json` in the data folder; once a Secret Service is there, the
@@ -72,9 +72,9 @@ token moves into it and the file goes.
 
 Settings › Content › Spotify tracks chooses:
 
-- **In MixMusic, from Spotify** (the default on Windows and macOS). MixMusic plays the track
+- **In Mixyun, from Spotify** (the default on Windows and macOS). Mixyun plays the track
   itself, with Spotify's Web Playback SDK, at Spotify's own quality, and no
-  Spotify app needs to be open: MixMusic shows among your Spotify devices
+  Spotify app needs to be open: Mixyun shows among your Spotify devices
   while it plays. It needs Spotify Premium, and Windows or macOS, whose
   webviews play Spotify's protected audio: WebView2 with Widevine, and
   macOS's with FairPlay. WebKitGTK on Linux can't, so Settings › Content
@@ -86,25 +86,25 @@ Settings › Content › Spotify tracks chooses:
   settings can't change while another device plays it. The
   [visualizer](audio-engine.md#the-visualizer) and the plugins' analyser
   hear it on Windows 10 build 20348 and later, and on macOS 14.2 and
-  later once you allow MixMusic to record what other apps play, as macOS
+  later once you allow Mixyun to record what other apps play, as macOS
   asks the first time.
-  Sign-ins made before MixMusic played Spotify itself do not allow it:
+  Sign-ins made before Mixyun played Spotify itself do not allow it:
   Settings › Content asks you to sign in again. When Spotify cannot play
-  here, MixMusic plays the track from YouTube Music instead, and says why.
+  here, Mixyun plays the track from YouTube Music instead, and says why.
 - **On Spotify Connect** (the default on Linux). A Spotify device plays the track: your
   Spotify app on this computer, your phone, a speaker. It needs Spotify
   Premium, and a device with Spotify open. The devices button of the player
   bar chooses which device plays; by default, the active one. When no device
-  can play, MixMusic plays the track from YouTube Music instead, and says so.
+  can play, Mixyun plays the track from YouTube Music instead, and says so.
   On Windows, the visualizer and the plugins' analyser hear the Spotify app
   on this computer, as it plays, never recording it; other devices they
   can't hear, and the visualizer shows nothing then.
-- **In MixMusic, from YouTube Music.** MixMusic finds the track's recording
+- **In Mixyun, from YouTube Music.** Mixyun finds the track's recording
   on YouTube Music and plays it in its own player, with the equalizer,
   crossfade and the visualizer. It works without Premium. When a match is
   wrong, choose **Find another YouTube Music match** in the track's menu.
 
-![Settings › Content › Spotify tracks: In MixMusic, from Spotify, On Spotify Connect and In MixMusic, from YouTube Music, the one chosen, each with a line on what it needs, and a link to sign in to Spotify in accounts](shots/playback.webp)
+![Settings › Content › Spotify tracks: In Mixyun, from Spotify, On Spotify Connect and In Mixyun, from YouTube Music, the one chosen, each with a line on what it needs, and a link to sign in to Spotify in accounts](shots/playback.webp)
 
 [How Spotify tracks play](spotify-playback.md), under How it works, tells
 what each way does inside.
@@ -112,7 +112,7 @@ what each way does inside.
 ## Play on an artist
 
 Play on a Spotify artist's page plays all of their songs, not the ten of
-Top songs: MixMusic reads every page of their albums and singles, then
+Top songs: Mixyun reads every page of their albums and singles, then
 the tracks of each release, three at a time. Sound starts with the first
 release, and the others join the end of the queue as they are read. A
 song on a single and on its album plays once. A release that can't be
@@ -131,8 +131,8 @@ Apps in Spotify's development mode, as yours is, have limits:
   opens with a way to play it on Spotify.
 - Spotify shows apps nothing of its own playlists, as Today's Top Hits or
   a Daily Mix: one you follow opens with a way to play it on Spotify too.
-- Spotify removed the artist top tracks endpoint: MixMusic finds an artist's
+- Spotify removed the artist top tracks endpoint: Mixyun finds an artist's
   popular tracks with a search instead, at most ten. Play on an artist's page
   reads their releases instead: [Play on an artist](#play-on-an-artist).
-- Requests are counted against a quota; when MixMusic hits it, Spotify asks it
-  to wait, and MixMusic says so.
+- Requests are counted against a quota; when Mixyun hits it, Spotify asks it
+  to wait, and Mixyun says so.

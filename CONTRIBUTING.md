@@ -7,8 +7,9 @@ not work.
 
 ## Themes and plugins
 
-[community/README.md](community/README.md) tells how to share a theme or a
-plugin: a pull request adding one folder.
+[community/README.md](community/README.md) explains how to develop add-ons;
+publish community themes, music-source plugins, and lyrics plugins to
+[Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins).
 
 ## The app
 
@@ -22,8 +23,8 @@ bun run dev
 ```
 
 `bun run dev` builds the app, starts it, and rebuilds it as you edit it.
-Development builds keep their data apart from an installed MixMusic, under
-the name `MixMusic Dev`.
+Development builds keep their data apart from an installed Mixyun, under
+the name `Mixyun Dev`.
 
 Before you open a pull request:
 
@@ -44,9 +45,9 @@ rules keep the project healthy:
   [docs/themes.md](docs/themes.md): colors, fonts and a radius. Rename or
   remove one only with a plan for the themes that set it, and document new
   ones there.
-- **The plugin API is public.** Change `internal/plugins/api.js`,
-  `sdk/index.d.ts` and [docs/plugins.md](docs/plugins.md) together; the
-  typecheck checks the community's plugins against the types.
+- **The plugin API is public.** Change `internal/plugins/api.ts` (and
+  `internal/plugins/`), `sdk/index.d.ts` and [docs/plugins.md](docs/plugins.md)
+  together; the typecheck checks the community's plugins against the types.
 - **Tests do not need the network.** Parsers are tested on recorded
   responses in `testdata/`; live tests run only with `MIXMUSIC_LIVE=1`.
   The Opus decoder's conformance test runs when `OPUS_TESTVECTORS` names
@@ -489,9 +490,9 @@ saves each page, a third longer, to look for cut words.
 
 ## The READMEs
 
-[README.md](README.md) is Mixyun's own, in Simplified Chinese.
-[README.en.md](README.en.md) is MixMusic's English README, under a line that
-says what Mixyun is; its build steps still hold for Mixyun.
+[README.md](README.md) (Simplified Chinese) and [README.en.md](README.en.md)
+(English) are both Mixyun's own concise overviews, linking to `docs/` for
+full guides.
 
 ## Flathub
 
@@ -508,8 +509,8 @@ kept up to date there.
 
 ## Reports
 
-Open an [issue](https://github.com/fzn0x/mixmusic/issues) with what you did,
-what happened, and what you expected, with your system and MixMusic's
+Open an [issue](https://github.com/Shizuku11451/mixyun/issues) with what you did,
+what happened, and what you expected, with your system and Mixyun's
 version (Settings › About). For security problems, see
 [SECURITY.md](SECURITY.md) instead.
 

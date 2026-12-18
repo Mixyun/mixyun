@@ -1,6 +1,6 @@
 # The audio engine
 
-- **`internal/audio`** is MixMusic's audio engine: two decks, each a
+- **`internal/audio`** is Mixyun's audio engine: two decks, each a
   goroutine that reads a track, Opus in WebM with `webm` and `opus`, AAC
   in MP4 with `mp4`, `aac` and `resample`, or the AAC of a live stream's
   packed audio, its ID3 tags passed over, which has no length and can't
@@ -12,7 +12,7 @@
   a ring the audio thread plays from, at 48 kHz, each turning a
   track louder than -14 LKFS down to it, from the loudness its `Measured`
   source tells (Even loudness), and the preamp, equalizer, levelling
-  compressor, volume and analyser of the web player MixMusic had, ported
+  compressor, volume and analyser of the web player Mixyun had, ported
   from Chromium's Web Audio, which they match sample for sample. A deck
   plays its track faster or slower at its own pitch by WSOLA
   (`stretch.go`), the waveform-similarity overlap-add of Verhelst and
@@ -68,13 +68,13 @@
   what a process and its children play, through WASAPI's
   process loopback, and on macOS 14.2 and later what a process plays,
   through a Core Audio process tap: `internal/app`'s listener hears
-  Spotify there, in MixMusic's webview, or the Spotify app on Windows,
+  Spotify there, in Mixyun's webview, or the Spotify app on Windows,
   into a `Tap`, the analyser of the engine for audio outside it, which
   the visualizer and the plugins' analyser read while Spotify plays. It
   hears only while they read it; on macOS, which asks the user once, the
   tap is of WebKit's GPU process ([Spotify here](spotify-here.md#macos)).
   On phones and tablets it plays through `internal/phoneaudio`, a native
-  module of MixMusic's own (#884): on iOS and iPadOS an `AVAudioEngine`,
+  module of Mixyun's own (#884): on iOS and iPadOS an `AVAudioEngine`,
   whose player node plays the periods, in the audio session of music, and
   on Android an `AudioTrack` of float stereo, for music. `phone.go` runs
   the stream as a desktop's runs, periods of 10 ms held 40 ms ahead, and
@@ -97,7 +97,7 @@
   down to -40 dB, and Linear, whose gain is the slider's position. The
   player keeps the position, as settings.json does whatever the curve
   (`Saved`, `Of`). The app gives the engine the curve
-  (`Engine.SetVolumeCurve`, in `applyEngine`), Spotify's page in MixMusic
+  (`Engine.SetVolumeCurve`, in `applyEngine`), Spotify's page in Mixyun
   the gain of the position on it (`hereDevice.gain`), and a Spotify
   Connect device the square root of that gain (`connectPercent`). As the
   curve changes, the player sends the device that plays the volume again.

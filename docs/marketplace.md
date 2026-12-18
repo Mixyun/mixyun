@@ -1,13 +1,9 @@
 # Marketplace
 <!-- docs: group=using order=80 -->
 
-The MixMusic marketplace has community themes and plugins: install them,
-enable plugins, see what a plugin can do and asks for, and reload add-ons.
+The Mixyun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
 
-Themes and plugins are add-ons: a theme sets MixMusic's colours, typefaces
-and corners, and a plugin adds pages, commands and more. The community
-makes them, and the ones in the marketplace were reviewed in the open, in
-MixMusic's repository on GitHub.
+Themes and plugins are add-ons: a theme sets Mixyun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. Mixyun's default marketplace reads from the independent repository [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
 
 ## Open the marketplace
 
@@ -26,9 +22,7 @@ sentence, and for a plugin, what it asks for.
 
 ![The marketplace's themes: the Themes and Plugins pivots, "Made by the community, reviewed in the open", and the cards of Neon Nights and Paper Mint, each with its tile colours, its version and author, a line on what it is, and Install](shots/marketplace.webp)
 
-The marketplace reads the community registry from GitHub when you open it,
-and keeps it for ten minutes. Refresh the page (<kbd>F5</kbd>,
-<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to read it again sooner.
+The marketplace reads the configured HTTPS registry (by default `https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json`) when you open it, and caches it for ten minutes. Refresh the page (<kbd>F5</kbd>, <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to fetch it again sooner. You can point the marketplace at any custom HTTPS registry URL, verify a registry before switching, or turn off remote catalog fetching while keeping installed add-ons and built-in sources working.
 
 ## Install a theme
 
@@ -45,7 +39,7 @@ it the theme of the mode the computer is in now.
 
 ![The marketplace's plugins: the cards of Sleep Timer and Spectrum, each with its version and author, a line on what it does, what it asks for, as "Asks for playback, storage", and Install](shots/plugin.webp)
 
-1. Choose **install** on the plugin's card. MixMusic asks first:
+1. Choose **install** on the plugin's card. Mixyun asks first:
 
    > Plugins can control the player, change your library and reach the
    > internet, whatever they ask for. Install plugins from authors you
@@ -60,32 +54,38 @@ it the theme of the mode the computer is in now.
 
 A plugin that fails to start says why, in a notice and on its row in
 Settings › Plugins ("failed:" and the reason); **reload** tries it again. A
-card that says "made for an older MixMusic" is a plugin written for the
-web interface of MixMusic 0.4 and before, which doesn't run until its
-author moves it to the plugin API of MixMusic's own interface.
+card that says "made for an older Mixyun" is a plugin written for API v1
+(the old web interface), which doesn't run until its author updates it to
+Plugin API v2.
 
 ## What a plugin can do
 
-A plugin runs in a JavaScript engine of MixMusic's own, inside MixMusic,
-not in a browser. Through the [plugin API](plugins.md#the-api), it can:
+A plugin runs in an isolated JavaScript engine (Sobek) inside Mixyun,
+not in a browser. Through the [Plugin API v2](plugins.md#the-api), it can:
 
+- register **music sources** (`api.sources.register`) that integrate natively
+  into Settings › Accounts (including QR sign-in), Home shelves, unified
+  Search, Library source tabs and merged favorites/playlists, Roam, and the
+  terminal client (`mixyun`);
+- register **lyrics providers** (`api.lyrics.registerProvider`) that join
+  Mixyun's lyrics source order and per-track lyrics picker;
 - add **pages**, with an item of their own in the sidebar;
 - add **commands** to the command palette, with keys you can change in
   Settings › Shortcuts, under "plugins";
 - add **actions** to the menu of every track;
 - add **widgets** to the now playing page, under the lyrics;
-- control the **player** and the queue, and read what plays, and the
+- control the **player** and the queue, read what plays, and read the
   spectrum of its sound;
-- search YouTube Music and Spotify, and read albums, artists, playlists,
-  radios and lyrics;
+- search enabled sources, read albums, artists, playlists, radios and lyrics;
 - read and change your **liked and disliked songs** and your mixes;
 - read your **settings**, but not change them;
 - show toasts and **desktop notifications**, open web pages in your browser,
-  reach the **internet**, and keep up to 1 MB of its own **storage**.
+  reach the **internet** (with `fetch`, cookie access, and `api.crypto`),
+  and keep up to 1 MB of its own **storage**.
 
 What it draws, it draws in your theme's colours and type. Everything it
 added goes when you turn it off.
-[How MixMusic works](how-it-works.md#themes-plugins-and-the-marketplace)
+[How Mixyun works](how-it-works.md#themes-plugins-and-the-marketplace)
 tells how plugins run, and
 [the add-ons' part of the architecture](architecture/addons.md) shows the
 code.
@@ -133,7 +133,7 @@ in your add-ons folders again, reads your
 again the plugins that failed. **reload** in Settings › Plugins does the
 same. Run it after you put an add-on in a folder yourself, or change one.
 
-The folders are in MixMusic's
+The folders are in Mixyun's
 [data folder](data-and-privacy.md#the-data-folder), `addons/themes` and
 `addons/plugins`: **open themes folder** in Settings › Appearance › Theme
 and **open plugins folder** in Settings › Plugins open them.

@@ -1,12 +1,12 @@
 # Plugins
 <!-- docs: group=make order=20 -->
 
-A plugin adds to MixMusic: a page, a command, an item in the menu of every
+A plugin adds to Mixyun: a page, a command, an item in the menu of every
 track, a widget on the
 [now playing page](getting-started.md#up-next-lyrics-and-now-playing). It
 is a folder holding a manifest
 and an ES module, written in TypeScript and compiled to the JavaScript
-MixMusic runs:
+Mixyun runs:
 
 ```
 my-plugin/
@@ -30,7 +30,7 @@ my-plugin/
 ```
 
 `api` is the version of the plugin API the plugin is written for: 2, that
-of MixMusic's own interface. A plugin may also declare `apiMin` and `apiMax`,
+of Mixyun's own interface. A plugin may also declare `apiMin` and `apiMax`,
 the range of plugin API versions it runs on; without them it runs on `api`
 only. Mixyun refuses to install or start a plugin whose range does not
 include its own plugin API, saying which version it needs or supports.
@@ -48,8 +48,8 @@ shown before the user enables or installs the plugin.
 ## The module
 
 The module's default export is called with the API when the user enables
-the plugin, and may return a function MixMusic calls when it stops it: when
-the user turns it off, updates or removes it, and as MixMusic quits:
+the plugin, and may return a function Mixyun calls when it stops it: when
+the user turns it off, updates or removes it, and as Mixyun quits:
 
 ```ts
 import type { MixMusicAPI } from "./sdk"; // sdk/index.d.ts, copied beside it
@@ -77,26 +77,26 @@ Everything a plugin adds through the API (pages, sidebar items, commands,
 track actions, widgets and listeners) is removed for it when it stops, and
 its timers stop: return a function only for what else you started.
 
-Make that function quick, and have it do its work at once. MixMusic waits
+Make that function quick, and have it do its work at once. Mixyun waits
 3 seconds for it, then interrupts it; as it quits, it waits 3 seconds for
 all the plugins together, then ends. What the function keeps with
-`api.storage` is saved, even as MixMusic quits, but nothing else it starts
+`api.storage` is saved, even as Mixyun quits, but nothing else it starts
 that takes time finishes: the plugin has stopped, so the promises the API
 gives never settle and an `await` goes no further, its requests (`fetch`,
 `api.catalog`) are cancelled, and its timers never fire. To keep several
 values, call `api.storage.set` for each without awaiting it.
 
-A plugin runs in a JavaScript engine of MixMusic's own, not in a browser:
+A plugin runs in a JavaScript engine of Mixyun's own, not in a browser:
 the language is all there, with `async` functions, classes and the rest, as
 are `console`, `setTimeout`, `setInterval`, `queueMicrotask`,
 `performance.now()`, `atob`, `btoa` and `fetch`, but not the DOM, `localStorage` or
 `window`. The module may import the plugin's own files, as
 `import { helper } from "./helper.js"`, and nothing else. `console.log`
-writes to MixMusic's log, `mixmusic.log` in its logs folder.
+writes to Mixyun's log, `mixmusic.log` in its logs folder.
 
 ### From TypeScript to JavaScript
 
-MixMusic runs JavaScript, so a plugin ships what its TypeScript compiles
+Mixyun runs JavaScript, so a plugin ships what its TypeScript compiles
 to: `"main"` and `"files"` name `index.js`, and `index.ts` stays with its
 source, as the registry leaves it out. Any compiler that keeps the module an
 ES module does; with TypeScript's own:
@@ -122,7 +122,7 @@ its artists name the show.
 
 | object | what it gives |
 |---|---|
-| `api.player` | the state of the player (`state()`, with the `speed` the track plays at), the transport, the queue (`playTracks`, `playNext`, `enqueue`), events (`on("trackchange" \| "statechange" \| "progress" \| "queuechange")`) and the `analyser()` of what plays, which has the reading methods of the web's AnalyserNode: MixMusic's own player, and on Windows Spotify too, in MixMusic or the Spotify app on this computer, and on macOS 14.2 and later Spotify in MixMusic, once macOS allowed it. While Settings › Content skips the songs YouTube labels as made with AI, the player passes over them in what plugins queue too, but the track `playTracks` starts from, and one queued by itself |
+| `api.player` | the state of the player (`state()`, with the `speed` the track plays at), the transport, the queue (`playTracks`, `playNext`, `enqueue`), events (`on("trackchange" \| "statechange" \| "progress" \| "queuechange")`) and the `analyser()` of what plays, which has the reading methods of the web's AnalyserNode: Mixyun's own player, and on Windows Spotify too, in Mixyun or the Spotify app on this computer, and on macOS 14.2 and later Spotify in Mixyun, once macOS allowed it. While Settings › Content skips the songs YouTube labels as made with AI, the player passes over them in what plugins queue too, but the track `playTracks` starts from, and one queued by itself |
 | `api.catalog` | search both services, and read albums, artists, playlists, radios and lyrics, with how far the user moved them (`offsetMs`); while Settings › Content skips the songs the user dislikes, radios leave them out |
 | `api.library` | liked and disliked songs (`isLiked`, `setLiked`, `isDisliked`, `setDisliked`), and the user's mixes; while Settings › Content skips disliked songs, `api.player.next()` passes over them as Next does, and they never fire `trackchange` |
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
@@ -275,7 +275,7 @@ returned function removes it sooner.
 
 A page and a widget show elements, which their `render` function sets on
 the view it gets, and sets again when they change; it may return a
-function MixMusic calls when the page closes, or before it renders the
+function Mixyun calls when the page closes, or before it renders the
 page again:
 
 ```js
@@ -297,12 +297,12 @@ api.ui.addPage({
 });
 ```
 
-The page lives at `/plugin/<plugin id>/<name>` and gets MixMusic's giant
+The page lives at `/plugin/<plugin id>/<name>` and gets Mixyun's giant
 title; a widget shows on the now playing page, under the lyrics, with its
 title. Refreshing the page (F5, or ⇧⌘R on macOS) renders it again, and
 the widgets shown: the function `render` returned runs, then `render`,
 as when the user leaves the page and comes back, but what the view
-showed stays until `render` sets it anew. Elements take the theme's colours and type, as MixMusic's own pages
+showed stays until `render` sets it anew. Elements take the theme's colours and type, as Mixyun's own pages
 do. `icon` is the SVG of a 24×24 icon drawn in `currentColor`.
 
 | element | what it shows |
@@ -358,9 +358,12 @@ api.ui.addWidget({
 
 ### Tracks
 
-Tracks have an `id` whose prefix tells their service: `yt:` for YouTube
-Music, `sp:` for Spotify. A track's `source` says the same: `youtube` or
-`spotify`.
+Tracks have an `id` whose prefix identifies their source: `yt:` for YouTube
+Music, `sp:` for Spotify, `nd:` for Navidrome, `jf:` for Jellyfin, `nas:` for
+WebDAV NAS, `file:` for local files, and `pl:<plugin>/<source>:` for plugin
+music sources. A track's `source` carries the corresponding source key
+(`youtube`, `spotify`, `navidrome`, `jellyfin`, `nas`, `file`, or
+`plugin:<plugin>/<source>`).
 
 ```js
 api.ui.addTrackAction({
@@ -379,6 +382,7 @@ api.ui.addTrackAction({
 
 ## Share it
 
-[community/README.md](../community/README.md) tells how to add your plugin to
-the community registry, from which everyone can
-[install it](marketplace.md#install-and-enable-a-plugin).
+Submit community plugins to
+[Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins)
+to publish them in Mixyun's default marketplace, or see
+[community/README.md](../community/README.md) for in-repo reference add-ons.

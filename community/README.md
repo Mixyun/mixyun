@@ -1,32 +1,33 @@
 # Community themes and plugins
 
-Everything here can be installed by every MixMusic user from the
-marketplace (the store icon of the sidebar). The app reads
-[registry-2.json](registry-2.json), which lists the themes in `themes/` and
-the plugins in `plugins/`, and downloads the files of what the user
-installs from the [registry branch](https://github.com/fzn0x/mixmusic/tree/registry),
-where the Registry workflow publishes them on every change here. Plugins
-here are made for MixMusic's own interface: their `plugin.json` says
-`"api": 2`, and they are written in TypeScript. main keeps their
-TypeScript; the registry branch, the JavaScript it compiles to.
+Mixyun's default marketplace reads its catalog from the independent plugin
+repository [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins)
+(`registry.json`, with SHA-256 checksums for every file). Users can also
+point Settings › Marketplace at any custom HTTPS registry or turn remote
+catalog fetching off.
 
-MixMusic 0.4 and before read [registry.json](registry.json) instead, the
-registry of their web interface: it lists the add-ons of `web/` on the
-registry branch, as they were when MixMusic moved to its own interface,
-and stays as it is.
+This folder (`community/`) holds the in-repo reference themes and plugins
+(such as `sleep-timer` and `spectrum`) used to test the SDK, the registry
+tooling (`tools/registry`), and the plugin host. Plugins target Mixyun's
+Plugin API v2 (`"api": 2` in `plugin.json`) and are written in TypeScript;
+`main` keeps their TypeScript source, and `bun run build:plugins` compiles
+them to JavaScript.
 
-## Share yours
+## Share a theme or plugin
 
-1. Make it, following [docs/themes.md](../docs/themes.md) or
-   [docs/plugins.md](../docs/plugins.md), and try it from your add-ons folder.
-2. Fork this repository and add its folder:
-   - a theme: `community/themes/<id>/`, with `theme.json` and its other files;
-   - a plugin: `community/plugins/<id>/`, with `plugin.json` and its
-     TypeScript, as `index.ts`.
-3. List every file of the folder in the manifest's `files`: for a plugin,
-   the JavaScript its TypeScript compiles to (`index.js`), not the
-   TypeScript itself. Git leaves the JavaScript out: don't commit it.
-4. Compile the plugins, update the registry, and check it:
+To publish a community theme or plugin to the default Mixyun marketplace,
+submit it to [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins).
+
+To add or update an in-repo reference add-on here:
+
+1. Follow [docs/themes.md](../docs/themes.md) or
+   [docs/plugins.md](../docs/plugins.md), and test it from your add-ons folder.
+2. Add its folder under `community/themes/<id>/` (with `theme.json`) or
+   `community/plugins/<id>/` (with `plugin.json` and TypeScript source, e.g.
+   `index.ts`).
+3. List every shipped file in the manifest's `files` array: for a plugin,
+   list the compiled JavaScript (`index.js`), not the TypeScript source.
+4. Compile plugins, regenerate the registry, and verify it:
 
    ```sh
    bun install
@@ -35,31 +36,24 @@ and stays as it is.
    go run ./tools/registry -check
    ```
 
-5. Open a pull request titled `feat(community): add the <name> theme` (or
-   plugin), with a screenshot of it in MixMusic.
-
-To update your add-on, change its files, raise its `version`, run the
-registry again, and open a pull request: users see the update in the
-marketplace.
+5. Open a pull request against `Shizuku11451/mixyun` with a screenshot.
 
 ## What reviewers check
 
-- The manifest is valid and its `id` is new, lowercase letters, digits and
-  dashes; `tools/registry -check` passes.
-- The `description` says what it is in one sentence, and `author` is you.
-- Themes: every color reads on its ground (text on `bg`, `accent-text` on
-  `accent`, `tile-text` on each tile: 4.5:1 at least), and each font list
-  ends with a family every system has.
-- Plugins: the code is readable (no minified or obfuscated code), loads
-  nothing from other servers unless its `permissions` say `network` and the
-  description says why, and cleans up after itself. Plugins can use the
-  whole plugin API whatever their permissions say, so reviewers read every
-  line.
-- No add-on uses the logos or the look of other brands, or presents itself as
-  official.
-- An add-on's folder stays under 4 MB.
+- The manifest is valid, `"api": 2` for plugins, `id` uses lowercase letters,
+  digits, and dashes, and `go run ./tools/registry -check` passes.
+- `description` explains what the add-on does in one sentence, and `author`
+  is set.
+- **Themes:** foreground/background contrast meets at least 4.5:1 (`text` on
+  `bg`, `accent-text` on `accent`, `tile-text` on tiles), and font stacks end
+  with a system fallback family.
+- **Plugins:** code is readable (no minified or obfuscated code), declares
+  only the permissions it needs (`playback`, `network`, `storage`,
+  `notifications`), declares explicit public `hosts` when registering a music
+  source, and cleans up in its deactivate callback.
+- No add-on impersonates another brand or presents itself as official.
+- Keep each add-on folder under 4 MB.
 
-By opening the pull request, you agree that your add-on is published under
-the [MIT license](../LICENSE-MIT) or the
-[GNU General Public License, version 3](../LICENSE-GPL), as the rest of the
-repository.
+By opening a pull request, you agree that your add-on is licensed under the
+[MIT license](../LICENSE-MIT) or the
+[GNU General Public License, version 3](../LICENSE-GPL).

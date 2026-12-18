@@ -1,5 +1,5 @@
 name: Something does not work
-description: Tell us what went wrong in MixMusic.
+description: Tell us what went wrong in Mixyun.
 labels: [bug]
 body:
   - type: textarea
@@ -19,8 +19,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: MixMusic version
-      description: Settings › About shows it.
+      label: Mixyun version
+      description: Settings › About shows it (or `mixyun --version` for the terminal client).
     validations:
       required: true
   - type: dropdown
@@ -33,17 +33,23 @@ body:
         - Windows 11
         - Windows 10
         - Linux (tell which distribution below)
+        - Android
+        - Terminal client (mixyun TUI / CLI / daemon)
     validations:
       required: true
   - type: dropdown
     id: service
     attributes:
-      label: Which service
+      label: Which source
       options:
         - YouTube Music
-        - Spotify (Spotify Connect)
-        - Spotify (played from YouTube Music)
-        - Both, or neither
+        - Spotify (in-app / Spotify Connect / matched)
+        - Navidrome
+        - Jellyfin
+        - WebDAV NAS
+        - Local files
+        - Plugin music source (name it below)
+        - Multiple, or none
   - type: textarea
     id: more
     attributes:

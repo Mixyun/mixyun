@@ -20,6 +20,8 @@ Every change reaches `main` through a pull request, never by pushing `main`:
 ## MixMusic
 
 Mixyun no longer follows MixMusic: its commits are not reviewed or ported,
-and there is no `upstream` remote to fetch. Mixyun keeps YouTube Music,
-Spotify and NetEase Cloud Music, and local files and Navidrome, on every
-platform it ships.
+and there is no `upstream` remote to fetch. Built-in music sources are
+YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, and local files on
+every platform it ships; additional streaming platforms (such as NetEase
+Cloud Music, QQ Music, Kugou, and Bilibili) are distributed as plugins via
+the independent marketplace (`Shizuku11451/mixyun-plugins`).

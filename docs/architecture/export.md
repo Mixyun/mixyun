@@ -32,7 +32,7 @@ stay as they are.
   their files. `store.Replace` then writes the copy beside it and renames
   it over, so that a failure leaves nothing. An M4A, MP3, FLAC or Ogg
   file gets its tags through `tagwrite.Rewrite`; a WAV file, whose tags
-  MixMusic doesn't write, goes as it is.
+  Mixyun doesn't write, goes as it is.
 - **Opus in WebM** becomes Ogg Opus (`tagwrite.RemuxWebM`): the packets
   as they were, the OpusHead the track's CodecPrivate, then OpusTags with
   the tags and the cover, then pages of about a second of audio. A page's

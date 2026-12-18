@@ -22,7 +22,7 @@ that each system's search runs on every system:
 - **Linux**: the browsers' commands on PATH, then the folders their
   packages install to. A command of /snap/bin, or a script that starts
   one, as Ubuntu's `firefox` is, is a snap, whose sandbox doesn't see the
-  temporary folder: its profile goes in `~/snap/<name>/common`. MixMusic's
+  temporary folder: its profile goes in `~/snap/<name>/common`. Mixyun's
   own Flatpak sees no program of the system, and finds none.
 
 ## The profile
@@ -32,7 +32,7 @@ readable by the user alone, and starts the browser with it, apart from the
 user's own browser if it runs. The browser closes and the folder goes once
 the user signed in, closed the browser, cancelled, or after 10 minutes; on
 Windows, a process of the browser may hold a file a moment longer, so the
-deletion tries again for a few seconds. If MixMusic quits meanwhile,
+deletion tries again for a few seconds. If Mixyun quits meanwhile,
 `browser.KillAll` ends the browser, and the next start deletes what was
 left (`RemoveLeftovers`, from `openYouTube`). On Windows, the browser's
 processes are followed by their parents and the times they started, as
@@ -46,7 +46,7 @@ The profile's `user.js` skips the first run's pages, and
   process on Windows until the browser it starts ends, and
   `MOZ_DISABLE_UPDATE_PROCESSING` keeps it from applying an update the
   user's Firefox downloaded, which would start it again apart from
-  MixMusic. Firefox keeps the cookies that outlast it in the profile's
+  Mixyun. Firefox keeps the cookies that outlast it in the profile's
   `cookies.sqlite`, whose last changes may be in its write-ahead log:
   `sqlite.go` reads it, both files, as SQLite would, in Go, and only what
   it needs: the rows of a table, in UTF-8. The cookies of containers and

@@ -2,7 +2,7 @@
 
 Track info, in every track's menu, shows in a dialog what a track is and
 how it plays (#342). Nothing in it asks a service: it tells what
-MixMusic's files, the resolver and the engine hold.
+Mixyun's files, the resolver and the engine hold.
 
 - **What a file holds.** `audio.Inspect` reads the headers of a file as
   a deck opens it (`openTrack`), and `describe` tells, of the track it
@@ -29,8 +29,8 @@ MixMusic's files, the resolver and the engine hold.
   loudness tells how loud YouTube measured it. Of the track that plays in
   the engine, while the engine's active deck plays its URL, or its 5.1
   surround audio's, what the engine tells takes the place of the rest.
-  A Spotify track that Spotify's own player plays, in MixMusic or on a
-  Connect device, tells only that: Spotify tells MixMusic nothing of its
+  A Spotify track that Spotify's own player plays, in Mixyun or on a
+  Connect device, tells only that: Spotify tells Mixyun nothing of its
   audio.
 - **The dialog** (`trackinfo.go`) fetches it as the page's answers are
   fetched, once each time it opens, and of the track that plays, again
@@ -40,7 +40,7 @@ MixMusic's files, the resolver and the engine hold.
   Explorer, Finder or its folder shows the file of a track on this
   computer, or its download, through `showInFolder`.
 - **Copies.** `trackCopies` is the place a song's copies are to show,
-  side by side, the one that plays marked, once MixMusic links them
+  side by side, the one that plays marked, once Mixyun links them
   (#340). It shows nothing yet.
 - **How a stream was found** (`trackinfostream.go`, #475). The stream the
   resolver holds tells its route (`Stream.Route`: the player API, yt-dlp's

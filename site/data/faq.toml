@@ -53,7 +53,7 @@ In a data folder on your computer, which Settings › About names:
 `%AppData%\MixMusic` on Windows, `~/Library/Application Support/MixMusic`
 on macOS and `~/.config/MixMusic` on Linux. Your sign-ins stay in your
 system's credential store.
-[Your data and privacy](@/docs/data-and-privacy/index.md#where-mixmusic-keeps-its-data)
+[Your data and privacy](@/docs/data-and-privacy/index.md#where-mixyun-keeps-its-data)
 tells what each file holds, and how to move or clear it.
 '''
 
@@ -67,7 +67,7 @@ Install updates without asking in Settings › About. Each update is
 signed, and one whose signature doesn't match is never installed. The
 `.deb`, the `.rpm`, the AppImage and the Flatpak can't replace their own
 files, so MixMusic tells you of a new version and downloads its file for
-you. [How MixMusic works](@/docs/how-it-works/index.md#mixmusic-itself)
+you. [How Mixyun works](@/docs/how-it-works/index.md#mixyun-itself)
 tells more.
 '''
 

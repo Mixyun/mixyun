@@ -1,18 +1,18 @@
 # Where the audio streams come from
 <!-- docs: group=inside order=30 -->
 
-MixMusic finds the audio streams of YouTube Music tracks itself, through YouTube's player API, and with yt-dlp for the rest. Here are the formats and rules.
+Mixyun finds the audio streams of YouTube Music tracks itself, through YouTube's player API, and with yt-dlp for the rest. Here are the formats and rules.
 
-Every track MixMusic plays in its own engine is a YouTube video: YouTube
+Every track Mixyun plays in its own engine is a YouTube video: YouTube
 Music's songs, music videos, uploads, podcast episodes and live streams,
 and Spotify tracks played from their recording on YouTube Music. This page
-tells how MixMusic gets their audio, and what it does when YouTube makes
+tells how Mixyun gets their audio, and what it does when YouTube makes
 that hard. For the code, read
 [the streams' part of the architecture](architecture/stream.md).
 
 ## YouTube's player API
 
-For each track, MixMusic asks YouTube's player API itself, the way
+For each track, Mixyun asks YouTube's player API itself, the way
 YouTube's own apps do: as YouTube's app for visionOS, signed out.
 
 - **Why that app.** YouTube answers it with Opus streams whose addresses
@@ -20,25 +20,25 @@ YouTube's own apps do: as YouTube's app for visionOS, signed out.
   to solve, and without a pre-roll ad, so YouTube serves them at once.
   The answer also tells how loud YouTube measured the video, which
   [Even loudness](audio-engine.md#even-loudness) uses.
-- **Signed out, always.** MixMusic sends no cookie and no account with
+- **Signed out, always.** Mixyun sends no cookie and no account with
   it, also while you're signed in to YouTube Music: with an account,
   YouTube answers with fewer streams, often none that plays. Only
   [Play audio as your account](#as-your-account) asks as you, through
   yt-dlp.
-- **A visitor ID.** YouTube gives each visitor an ID, which MixMusic keeps
+- **A visitor ID.** YouTube gives each visitor an ID, which Mixyun keeps
   and sends back, as a browser would.
-- **Checked before it plays.** MixMusic asks YouTube's server for the
+- **Checked before it plays.** Mixyun asks YouTube's server for the
   first byte of the stream it picked before the player gets it, so that a
   stream YouTube refuses goes to yt-dlp rather than failing in the player.
 - **Fast.** It takes a fraction of the time yt-dlp takes, which is why
   tracks start in a moment since 0.5.6.
 
-When YouTube changes what it asks of this app, MixMusic's requests change
-with it, in an update of MixMusic.
+When YouTube changes what it asks of this app, Mixyun's requests change
+with it, in an update of Mixyun.
 
 ## When yt-dlp is needed
 
-MixMusic runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for what the
+Mixyun runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for what the
 player API won't give it:
 
 - **Videos YouTube gives that app no streams of**, such as those made for
@@ -49,9 +49,9 @@ player API won't give it:
   can't read most streams.
 - **5.1 surround mixes**, as below.
 - **A rest from the player API.** When YouTube's player API refuses
-  three streams in a row, MixMusic asks for the third once more with a
+  three streams in a row, Mixyun asks for the third once more with a
   new visitor ID, as YouTube may refuse the one it gave rather than
-  MixMusic. Refused again, it leaves the player API alone for 2 minutes,
+  Mixyun. Refused again, it leaves the player API alone for 2 minutes,
   and yt-dlp finds every stream meanwhile; refused after a rest, it rests
   twice as long as before, up to 30 minutes, until a stream is found. A
   track it doesn't answer for in time, 4 seconds, counts as a refusal,
@@ -59,11 +59,11 @@ player API won't give it:
   long it rests. Before 0.5.11, it rested 30 minutes at once.
 
 yt-dlp runs signed out too, unless you ask for
-[your account's audio](#as-your-account), with its own cache in MixMusic's cache folder,
+[your account's audio](#as-your-account), with its own cache in Mixyun's cache folder,
 for at most 90 seconds a track. Install it, and choose the JavaScript
 runtime, in Settings › Storage › Tools;
 [how it updates](how-it-works.md#yt-dlp-and-the-javascript-runtime) is on
-the first page of this section. When yt-dlp finds no stream, MixMusic says
+the first page of this section. When yt-dlp finds no stream, Mixyun says
 why in plain words, such as "this track is not available in your
 country", "only the members of its channel can play this track",
 "YouTube plays this track only to signed-in adults, on its own website",
@@ -74,11 +74,11 @@ each track that couldn't play, with why.
 yt-dlp runs twice at most for a track, a quick way first:
 
 - **The quick run** asks the player API as the visionOS app alone, as
-  MixMusic's own requests do, without the JavaScript runtime and without
+  Mixyun's own requests do, without the JavaScript runtime and without
   the HLS and DASH manifests. It solves no challenge, which takes the
   full run several seconds of the computer's time, and YouTube serves its
   streams at once. It runs when the player API rests, doesn't answer in
-  time, or refuses MixMusic's own request.
+  time, or refuses Mixyun's own request.
 - **The full run** asks as yt-dlp's default apps, with the JavaScript
   runtime: when the quick run finds no audio, and at once when the player
   API said that the visionOS app gets no stream of the video, as of one
@@ -93,7 +93,7 @@ YouTube Music Premium's audio has a higher bitrate: Opus of format 774
 and AAC-LC of format 141, near 256 kbit/s, beside the 130 or so of
 formats 251 and 140. YouTube serves them only to a request made as a
 Premium account. With **Play audio as your account** on, in Settings ›
-Playback › Sound, and off at first, MixMusic asks for each track as your
+Playback › Sound, and off at first, Mixyun asks for each track as your
 account before anything else; see
 [Playing music](playing-music.md#play-audio-as-your-account) for when it
 does, and what it risks.
@@ -101,9 +101,9 @@ does, and what it risks.
 - **How.** yt-dlp gets your YouTube Music session as a file of cookies of
   the Netscape format, with `--cookies`: written for that run alone, in
   the system's temporary folder, readable by you alone, and deleted once
-  yt-dlp ran, as the copies of a browser's cookies MixMusic imports are.
-  One that a MixMusic that stopped meanwhile left goes as MixMusic starts.
-  The session MixMusic keeps never changes for it.
+  yt-dlp ran, as the copies of a browser's cookies Mixyun imports are.
+  One that a Mixyun that stopped meanwhile left goes as Mixyun starts.
+  The session Mixyun keeps never changes for it.
 - **What yt-dlp asks as.** The full run, with the JavaScript runtime and
   yt-dlp's own apps for a signed-in session, which it picks itself: for a
   Premium account, apps that need no proof-of-origin token for their
@@ -118,7 +118,7 @@ does, and what it risks.
   audio is the same either way, is followed by the signed-out ways, as
   without the switch: YouTube's player API, then yt-dlp signed out. A
   stream found as your account that YouTube refuses is found signed out,
-  for that track, until MixMusic restarts.
+  for that track, until Mixyun restarts.
 - **The log** says when a stream was found as your account, in how long,
   and its codec and bitrate, or why it wasn't. It never names the session.
 
@@ -135,10 +135,10 @@ quality.
 | Live streams | AAC-LC at 44.1 kHz in stereo, about 128 kbit/s, format 234 | HE-AAC at 22.05 kHz, format 233, whose AAC-LC core the engine plays |
 | The picture of music videos | about the size of its frame on screen, at most 480 lines | the smallest picture |
 
-Of a video's audio, MixMusic picks:
+Of a video's audio, Mixyun picks:
 
 - **The original audio track**, before a dub, and audio descriptions last.
-  On the player API route MixMusic ranks the tracks itself. Of what
+  On the player API route Mixyun ranks the tracks itself. Of what
   yt-dlp finds, it asks for the track yt-dlp marks with a language
   preference of 10, then YouTube's default of 5, then any: yt-dlp sorts
   by quality before language, so data saver's smallest Opus would be a
@@ -147,7 +147,7 @@ Of a video's audio, MixMusic picks:
   stereo stream, though it is the best of them; it comes beside it.
 - **The original dynamics.** YouTube also serves a few videos in a
   stable-volume version, whose format names end in "drc", whose sound is
-  squeezed and no smaller. MixMusic takes it only when the video has no
+  squeezed and no smaller. Mixyun takes it only when the video has no
   other of its codec.
 - **Unencrypted and whole**: never a stream cut short.
 - **Never format 139**, YouTube's HE-AAC: a video in AAC alone plays its
@@ -157,16 +157,16 @@ Of a video's audio, MixMusic picks:
 
 - **How long they last.** A stream's address works for some hours, as
   its `expire` parameter tells, or six hours when it doesn't tell.
-  MixMusic keeps each stream it found until 30 minutes before it expires,
+  Mixyun keeps each stream it found until 30 minutes before it expires,
   then finds it again, so that a track started near the expiry plays to
   its end.
 - **A refused address.** When YouTube refuses an address while a track
-  plays (HTTP 403), MixMusic finds the stream again and goes on from the
+  plays (HTTP 403), Mixyun finds the stream again and goes on from the
   byte it reached.
 - **`available_at`.** YouTube refuses a stream that yt-dlp found for a few
   seconds after it gave out the address: its own player would show an ad
   meanwhile. yt-dlp tells the moment YouTube starts to serve it,
-  `available_at`, and MixMusic waits until then, up to 30 seconds, rather
+  `available_at`, and Mixyun waits until then, up to 30 seconds, rather
   than ask at once and be refused. Before 0.5.1 it asked at once, and such
   a track failed with "YouTube refused to send its audio". Streams of the
   player API play at once, and the next track is looked up a second into
@@ -177,12 +177,12 @@ Of a video's audio, MixMusic picks:
 ## Servers that don't answer
 
 YouTube keeps each stream on several of its media servers, and the
-stream's address names all of them. When the one MixMusic asks doesn't
-connect within 3 seconds, the TLS handshake included, MixMusic asks the
+stream's address names all of them. When the one Mixyun asks doesn't
+connect within 3 seconds, the TLS handshake included, Mixyun asks the
 next, as YouTube's own player does, and for 10 minutes asks the others
 before the one that didn't answer. Any answer of a server, a refusal too,
 is the stream's: no other server is asked then. Before 0.5.9, such a track
-waited on its one server and failed with "MixMusic could not reach
+waited on its one server and failed with "Mixyun could not reach
 YouTube's audio servers", while other tracks played.
 
 A stream that stops coming, or whose connection drops, connects again from
@@ -196,12 +196,12 @@ the broadcast goes on.
 
 - **How.** YouTube gives a live video's audio as an HLS media playlist
   (RFC 8216) of AAC in packed audio, format 234, or 233 with data saver.
-  MixMusic loads the playlist again about once per segment's length, and
+  Mixyun loads the playlist again about once per segment's length, and
   fetches each new segment once, in order.
 - **How far behind.** It starts three segments from the end of the
   playlist, as RFC 8216 asks of a player, about 15 seconds behind the
   broadcast, which leaves room to ride out a slow network.
-- **After a pause.** MixMusic holds up to four segments you haven't heard
+- **After a pause.** Mixyun holds up to four segments you haven't heard
   yet, then waits. Played again, the stream goes on from where it was
   while YouTube's playlist still has the next segment, which it does for
   about an hour; after a longer pause, it goes on from near the live
@@ -209,7 +209,7 @@ the broadcast goes on.
 - **What's different.** The player bar and the mini player say "live" in
   place of a time, with no seeking, and Previous goes to the track
   before. A live stream plays at 1× and at its own level, as YouTube
-  measures no loudness of it. MixMusic finds its stream again before the
+  measures no loudness of it. Mixyun finds its stream again before the
   address expires. A live stream is never kept in the offline cache,
   never downloaded and never scrobbled, and it doesn't cast yet. It ends
   when the broadcast does.
@@ -221,7 +221,7 @@ Some tracks have a 5.1 surround mix beside their stereo one, which
 or E-AC-3, format 328.
 
 - **Asking a TV app.** YouTube lists no 5.1 audio to the visionOS app.
-  So, at the same time, MixMusic asks the player API as YouTube's app for
+  So, at the same time, Mixyun asks the player API as YouTube's app for
   Samsung's TVs, which YouTube tells of a video's AC-3 and E-AC-3. A
   track doesn't wait for that answer: it starts as soon as its stereo
   stream is found and checked, and when the answer comes after, the 5.1
@@ -229,7 +229,7 @@ or E-AC-3, format 328.
   Before 0.5.11, a track waited up to half a second for the answer,
   which on a slow connection often came late or not at all.
 - **yt-dlp and a JavaScript runtime.** The addresses of these streams
-  need a challenge solved, which only yt-dlp does. MixMusic has it find
+  need a challenge solved, which only yt-dlp does. Mixyun has it find
   the mix only when it is asked for, as you press 5.1 or a track starts
   with "Play 5.1 surround when a track has it" on, once a track, in about
   3 seconds; YouTube serves it a few seconds after. The track plays in
@@ -248,13 +248,13 @@ videos, or press the video button by the transport while one plays.
 
 - **What shows it.** It shows only for official music videos and other
   uploads, never for songs or live streams. MyGo draws no video, so a web
-  view of the main window shows a page of MixMusic's own over the cover,
+  view of the main window shows a page of Mixyun's own over the cover,
   which plays the picture, muted, through the browser's Media Source
-  Extensions. The sound stays in MixMusic's engine, with its equalizer and
-  its speed, and the picture follows the engine's clock, which MixMusic
+  Extensions. The sound stays in Mixyun's engine, with its equalizer and
+  its speed, and the picture follows the engine's clock, which Mixyun
   sends it four times a second.
 - **Where it comes from.** YouTube lists a video's pictures beside its
-  audio, as streams without sound. MixMusic picks the codec the web view
+  audio, as streams without sound. Mixyun picks the codec the web view
   plays best, and the smallest picture at least as large as the frame it
   shows in, of at most 480 lines, and of two of a size the one of at most
   30 frames a second; with data saver, the smallest. Its stream proxy serves it to the page a part
@@ -270,7 +270,7 @@ videos, or press the video button by the transport while one plays.
 
 ## Downloads and the cache
 
-MixMusic keeps audio on disk two ways:
+Mixyun keeps audio on disk two ways:
 
 | | Offline cache | Downloads |
 |---|---|---|
@@ -300,19 +300,19 @@ MixMusic keeps audio on disk two ways:
 
 ## Proxies
 
-MixMusic connects through a proxy when one is set, for every request it
+Mixyun connects through a proxy when one is set, for every request it
 makes: the catalog, the streams, the covers and yt-dlp.
 
 - **On every system**, the proxy that the environment names, as
   `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, comes first.
-- **On Windows**, failing that, MixMusic takes the proxy of Windows'
+- **On Windows**, failing that, Mixyun takes the proxy of Windows'
   settings, as browsers do: automatic setup first, by detecting the
   settings or by a setup script, which Windows answers for each site and
-  MixMusic remembers for 5 minutes, then the proxy server you set, unless
+  Mixyun remembers for 5 minutes, then the proxy server you set, unless
   its bypass list names the address. It follows the settings as VPN and
   proxy apps turn them on and off, and hands yt-dlp the proxy where
-  yt-dlp wouldn't find it itself. The log says what MixMusic connects
-  through, without user names or passwords. Before 0.5.9, MixMusic
+  yt-dlp wouldn't find it itself. The log says what Mixyun connects
+  through, without user names or passwords. Before 0.5.9, Mixyun
   connected directly, so on a network that lets traffic out only through
   a proxy, songs were found but didn't play.
 - **On macOS and Linux**, only the environment's proxy is used, not the
@@ -320,14 +320,14 @@ makes: the catalog, the streams, the covers and yt-dlp.
 - **Never** for loopback addresses, such as `127.0.0.1`, which always
   connect directly.
 
-MixMusic has no proxy setting of its own.
+Mixyun has no proxy setting of its own.
 
 ## "Sign in to confirm you're not a bot"
 
 YouTube sometimes answers a request with "Sign in to confirm you're not a
 bot", which it asks of a visitor it doesn't trust.
 
-- **Through the player API**, MixMusic drops the visitor ID YouTube
+- **Through the player API**, Mixyun drops the visitor ID YouTube
   doesn't trust, takes the new one YouTube's answer carries, or asks for a
   new one, and asks once more. Refused that way for three tracks in a
   row, it leaves the player API to yt-dlp for a few minutes, as above.
@@ -336,7 +336,7 @@ bot", which it asks of a visitor it doesn't trust.
   track says "YouTube is turning down requests from this network for
   now".
 - **What to do.** Wait a while and play the track again. Signing in to
-  YouTube Music alone doesn't change it, as MixMusic asks for streams
+  YouTube Music alone doesn't change it, as Mixyun asks for streams
   signed out. With Play audio as your account on, yt-dlp asks as your
   account first, at the best quality. An old yt-dlp fails more often as YouTube changes: Settings ›
   Storage › Tools shows whether yours is up to date.
