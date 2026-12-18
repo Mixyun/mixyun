@@ -112,6 +112,7 @@ func (s *shell) dialogs(c *ui.Context) {
 	s.promptDialog(c)
 	s.failureDialog(c)
 	s.remoteCodeDialog(c)
+	s.roamPrefsDialog(c)
 	s.sweepDialogs()
 	s.sweepViews()
 	s.followVideo()
@@ -207,6 +208,12 @@ func (s *shell) page(c *ui.Context, r *ui.Route) {
 	case r.Match("/mood/{params}"):
 		s.moodPage(c, r.Param("params"))
 		s.titleByHead(r)
+	case r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
+		s.roamStylesPage(c, r.Param("id"))
+		s.titleByHead(r)
+	case r.Match("/roam"):
+		r.Title(locales.RoamTitle())
+		s.roamPage(c)
 	case r.Match("/stats"):
 		r.Title(locales.StatsTitle())
 		s.statsPage(c)

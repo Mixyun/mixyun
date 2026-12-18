@@ -201,6 +201,8 @@ type shell struct {
 	suggested         media.Suggestions
 	suggestedFor      string
 	searchRun         *interactiveSearch
+	roamContext       context.Context
+	cancelRoam        context.CancelFunc
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
 	// showSuggestions, set by capture mode, opens the box's suggestions
@@ -251,6 +253,15 @@ type shell struct {
 	localVersion uint64
 	localBuilt   bool
 	searchPivot  int
+	// roamProfile caches the local taste summary and counts until the app's
+	// roam profile version changes.
+	roamProfileReady   bool
+	roamProfileVersion uint64
+	roamProfileItems   []app.RoamPreference
+	roamProfileTracks  int
+	roamProfileArtists int
+	roamProfileGenres  int
+	roamPrefsOpen      bool
 	// shelfScroll is where the shelves scrolled, by page and shelf.
 	shelfScroll map[string]*ui.ScrollState
 	// versions are the versions of the albums the lists showed, and the
@@ -508,6 +519,9 @@ func newShell(a *app.App, p *player.Player) *shell {
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
+	if a.RoamLearning() {
+		s.p.SetLearning(true)
+	}
 	// The side panel the user left.
 	s.panel = shownPanel(s.set.Panel)
 	// What became of settings.json before the window opened, as the tray
@@ -546,6 +560,7 @@ func (s *shell) start() {
 		// Music files dropped on the window play.
 		s.win.OnFileDrop(s.dropFiles),
 		s.closeVideo,
+		s.stopRoamRequest,
 	)
 }
 

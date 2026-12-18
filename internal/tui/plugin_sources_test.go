@@ -91,8 +91,14 @@ func TestTUISearchFilterPluginSourceAndDisabledGraceful(t *testing.T) {
 	}
 	app := New(Options{Screen: sim, Backend: fb, Locale: "en"})
 	app.HandleEvent(ctx, tcell.NewEventKey(tcell.KeyRune, '4', 0))
-	for len(app.asyncCh) > 0 {
-		(<-app.asyncCh).fn(app)
+	deadline := time.After(5 * time.Second)
+	for !app.availSourcesLoaded {
+		select {
+		case msg := <-app.asyncCh:
+			msg.fn(app)
+		case <-deadline:
+			t.Fatal("available sources did not finish loading")
+		}
 	}
 	app.RenderNow()
 	if txt := screenText(sim); !strings.Contains(txt, "[All]") {

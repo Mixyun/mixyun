@@ -5416,6 +5416,170 @@
   "replayGainDesc": "Plays the music on this computer at the level its files' ReplayGain tags tell: each track's own, or its album's, which keeps the album's quiet and loud songs as they were mastered. A gain stops before the track's peak passes full scale.",
   "replayGainOff": "off",
   "replayGainTrack": "track",
+  "roamByEra": "By era",
+  "roamByGenre": "By genre",
+  "roamByLanguage": "By language",
+  "roamClear": "Clear records",
+  "roamExport": "Export",
+  "roamExportTitle": "Export local taste profile",
+  "roamExported": "Exported preferences to {file}",
+  "@roamExported": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "roamForYou": "For you",
+  "roamForget": "Forget",
+  "roamKindArtist": "Artist",
+  "roamKindGenre": "Genre",
+  "roamKindTrack": "Song",
+  "roamLearn": "Learn local listening preferences (never uploaded)",
+  "roamLiked": "Your likes",
+  "roamLocal": "Recent plays recorded (up to 100)",
+  "roamLocalPrivacy": "Stored strictly on this device. Never uploaded or synced.",
+  "roamLocalSummary": "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} · {genres, plural, one {1 genre} other {{genres} genres}}",
+  "@roamLocalSummary": {
+    "placeholders": {
+      "tracks": {
+        "type": "int"
+      },
+      "artists": {
+        "type": "int"
+      },
+      "genres": {
+        "type": "int"
+      }
+    }
+  },
+  "roamModeBalanced": "Balanced",
+  "roamModeBalancedDesc": "Mixes new discoveries with familiar favorites",
+  "roamModeExplore": "Explore",
+  "roamModeExploreDesc": "Prioritizes unfamiliar songs, artists, and genres",
+  "roamModeFamiliar": "Familiar",
+  "roamModeFamiliarDesc": "Prioritizes songs, artists, and genres you replay or saved",
+  "roamModeLabel": "Roam mode",
+  "roamNotInterested": "Not interested",
+  "roamNothing": "No songs to roam in {tag} right now.",
+  "@roamNothing": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "roamNowTitle": "Now roaming",
+  "roamPrefDisliked": "disliked",
+  "roamPrefFavorite": "saved",
+  "roamPrefLiked": "liked",
+  "roamPrefPlays": "{n, plural, one {1 play} other {{n} plays}}",
+  "@roamPrefPlays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roamPrefSkips": "{n, plural, one {1 skip} other {{n} skips}}",
+  "@roamPrefSkips": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roamPreferences": "Preferences",
+  "roamPrefsEmpty": "No preferences recorded yet. Turn on learning to build a local taste profile.",
+  "roamPrefsTitle": "Local taste preferences",
+  "roamQueueLine": "{line} · {reason}",
+  "@roamQueueLine": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonArtist": "you like {artist}",
+  "@roamReasonArtist": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonBalanced": "a balanced pick",
+  "roamReasonDiscovery": "a new song to discover",
+  "roamReasonDiscoveryArtist": "a new song by new artist {artist}",
+  "@roamReasonDiscoveryArtist": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonDiscoveryArtistGenre": "a new song and new genre by new artist {artist}",
+  "@roamReasonDiscoveryArtistGenre": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonDiscoveryGenre": "a new song in new genre {genre}",
+  "@roamReasonDiscoveryGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonExplore": "something new to explore",
+  "roamReasonFamiliar": "a familiar pick",
+  "roamReasonFavoriteReplay": "a favorite you replay",
+  "roamReasonGenre": "you enjoy {genre}",
+  "@roamReasonGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonLabel": "Why: {reason}",
+  "@roamReasonLabel": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonLiked": "you liked this song",
+  "roamReasonLine": "Roam · {reason}",
+  "@roamReasonLine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "roamReasonPlayed": "you played it before",
+  "roamReasonRecent": "pushed by the last roam",
+  "roamReasonReplay": "you replay this song",
+  "roamReasonSkipped": "you skipped it quickly before",
+  "roamStarting": "Roaming {tag}…",
+  "@roamStarting": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "roamStyles": "Browse genres",
+  "roamStylesEmpty": "No genres available right now.",
+  "roamTitle": "Roam",
   "searchAlbums": "Albums",
   "searchAllResults": "All results",
   "searchAllServices": "All services",
