@@ -303,6 +303,15 @@ export interface SourceQRResult {
   message?: string;
 }
 
+export interface SourceHomeShelf {
+  /** Stable shelf key for Home arrangements. */
+  key: string;
+  title: string;
+  tracks?: Track[];
+  /** Requires playlist(id). */
+  playlists?: Playlist[];
+}
+
 export interface MixMusicAPI {
   /** MixMusic's version. */
   readonly version: string;
@@ -408,6 +417,8 @@ export interface MixMusicAPI {
       roamTags?(): string[] | Promise<string[]>;
       /** Optional: candidates for a tag. Unknown tags may return an empty list. */
       roam?(tag: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+      /** Optional: recommendations or charts for the host's Home, with source-local IDs. */
+      home?(): SourceHomeShelf[] | Promise<SourceHomeShelf[]>;
     }): () => void;
     /** Searches one of this plugin's registered sources through the bridge. */
     search(id: string, query: string): Promise<Track[]>;

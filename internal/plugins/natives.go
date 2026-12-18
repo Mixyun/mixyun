@@ -305,6 +305,11 @@ func (pl *plugin) natives() *sobek.Object {
 				return decodeTracks("roam", out)
 			}
 		}
+		if home := optional(20, "home"); home != nil {
+			opts.Home = func(ctx context.Context) ([]pluginsources.HomeShelf, error) {
+				return sourceJSON[[]pluginsources.HomeShelf](pl, ctx, home)
+			}
+		}
 		remove, err := pl.registerSource(id, name, hosts, opts, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))

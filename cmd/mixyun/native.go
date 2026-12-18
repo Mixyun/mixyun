@@ -369,7 +369,7 @@ type shell struct {
 	nasScanCancel                 context.CancelFunc
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
-	librarySourceFilters          map[string]media.Source
+	libraryLikes                  libraryLikes
 	pluginSourceRevision          uint64
 	pluginQR                      *pluginQRDialog
 	signingIn                     string

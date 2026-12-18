@@ -8,6 +8,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -77,6 +78,7 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		nas = s.nasIndex()
 	}
 	disliked := s.svc.Collection.Disliked()
+	likedSources, playlistSources := s.pluginLibrarySources()
 	var ids, labels []string
 	for _, sec := range librarySections {
 		if sec == "nas" && nas == nil {
@@ -105,12 +107,12 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 				switch id {
 				case "liked":
 					counts[i] = len(s.svc.Collection.Liked())
-					if len(s.pluginLibrarySources(true)) > 0 {
+					if len(likedSources) > 0 {
 						counts[i] = -1
 					}
 				case "mixes":
 					counts[i] = len(s.svc.Collection.Playlists())
-					if len(s.pluginLibrarySources(false)) > 0 {
+					if len(playlistSources) > 0 {
 						counts[i] = -1
 					}
 				case "podcasts":
@@ -136,27 +138,9 @@ func (s *shell) libraryPage(c *ui.Context, tab string) {
 		}
 		switch ids[selected] {
 		case "liked":
-			entries := s.pluginLibrarySources(true)
-			selected := s.librarySourceFilter(c, "liked", entries)
-			if selected == media.SourceLocal || selected == "" && (len(entries) == 0 || len(s.svc.Collection.Liked()) > 0) {
-				s.likedSongs(c)
-			}
-			for _, entry := range entries {
-				if selected == "" || selected == entry.Source {
-					s.pluginLikedSongs(c, entry)
-				}
-			}
+			s.likedSongs(c, likedSources)
 		case "mixes":
-			entries := s.pluginLibrarySources(false)
-			selected := s.librarySourceFilter(c, "mixes", entries)
-			if selected == "" || selected == media.SourceLocal {
-				s.mixTiles(c)
-			}
-			for _, entry := range entries {
-				if selected == "" || selected == entry.Source {
-					s.pluginPlaylistTiles(c, entry)
-				}
-			}
+			s.mixTiles(c, playlistSources)
 		case "podcasts":
 			s.podcastLibrary(c)
 		case "artists":
@@ -253,10 +237,26 @@ func (s *shell) accounts() app.AccountsStatus {
 	return fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil }).value
 }
 
-func (s *shell) likedSongs(c *ui.Context) {
+func (s *shell) likedSongs(c *ui.Context, entries []pluginsources.Entry) {
 	k := &s.lk
-	liked := s.svc.Collection.Liked()
+	lists := [][]media.Track{s.svc.Collection.Liked()}
+	pending := false
+	for _, entry := range entries {
+		key := "plugin-liked:" + string(entry.Source)
+		s.keepFresh(key, homeFresh)
+		l := fetch(s, key, func(ctx context.Context) ([]media.Track, error) {
+			return s.a.PluginSources().Liked(ctx, entry.Source)
+		})
+		pending = showLibraryLoad(s, c, key, entry.Name, l) || pending
+		if l.err == nil && len(l.value) > 0 {
+			lists = append(lists, l.value)
+		}
+	}
+	liked := s.libraryLikes.merge(lists)
 	if len(liked) == 0 {
+		if pending {
+			return
+		}
 		ui.Text(c, k.words(locales.LibraryNothingLiked())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
 		ui.Text(c, locales.LibraryLikedHint()).
 			FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640)
@@ -265,7 +265,18 @@ func (s *shell) likedSongs(c *ui.Context) {
 	s.likedHead(c, liked)
 	view := s.trackTools(c, "liked", "list", liked)
 	s.trackList(c, "liked", view.tracks, trackListOptions{art: true, album: true,
-		empty: locales.LibraryNoLikedMatch(s.searching("liked"))})
+		empty: locales.LibraryNoLikedMatch(s.searching("liked")),
+		sourceSlot: func(c *ui.Context, _ int, t media.Track, current bool) {
+			if _, _, plugin := media.ParsePluginSource(t.Source); plugin && !s.phone.on {
+				ink := k.muted
+				if current {
+					ink = k.selectedSub
+				}
+				ui.Text(c, sourceName(t.Source)).FontSize(k.smallSize()).TextColor(ink).MaxWidth(96).SingleLine()
+				return
+			}
+			s.sourceMark(c, t.Source, current)
+		}})
 }
 
 // likedHead plays, shuffles and downloads the liked songs, as a
@@ -297,13 +308,23 @@ func (s *shell) dislikedSongs(c *ui.Context, disliked []media.Track) {
 		empty: locales.LibraryNoDislikedMatch(s.searching("disliked"))})
 }
 
-func (s *shell) mixTiles(c *ui.Context) {
+func (s *shell) mixTiles(c *ui.Context, entries []pluginsources.Entry) {
+	lists := [][]media.Playlist{s.svc.Collection.Playlists()}
+	for _, entry := range entries {
+		key, l := s.pluginPlaylists(entry.Source)
+		showLibraryLoad(s, c, key, entry.Name, l)
+		if l.err == nil {
+			lists = append(lists, l.value)
+		}
+	}
 	s.tileWrap(c, func() {
 		if s.newMixTile(c) {
 			s.newMix()
 		}
-		for i, p := range s.svc.Collection.Playlists() {
-			s.playlistTile(c, "mix-"+count(i), p)
+		for _, list := range lists {
+			for _, p := range list {
+				s.playlistTile(c, "mix-"+p.ID, p)
+			}
 		}
 	})
 }

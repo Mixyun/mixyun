@@ -170,9 +170,16 @@ func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) (
 	if err != nil {
 		return nil, err
 	}
-	out := make([]media.Playlist, 0, min(len(lists), 1000))
+	return playlistSummaries(entry, lists, 1000), nil
+}
+
+func playlistSummaries(entry *Entry, lists []media.Playlist, limit int) []media.Playlist {
+	out := make([]media.Playlist, 0, min(len(lists), limit))
 	seen := make(map[string]bool)
 	for _, p := range lists {
+		if len(out) == limit {
+			break
+		}
 		p.TrackCount = max(p.TrackCount, len(p.Tracks))
 		p.Tracks = nil
 		p = sanitizePlaylist(entry, p)
@@ -181,11 +188,8 @@ func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) (
 		}
 		seen[p.ID] = true
 		out = append(out, p)
-		if len(out) == 1000 {
-			break
-		}
 	}
-	return out, nil
+	return out
 }
 
 // Liked returns a source's personal liked tracks with canonical IDs.
@@ -203,6 +207,52 @@ func (r *Registry) Liked(ctx context.Context, source media.Source) ([]media.Trac
 	}
 	out := sanitizeTracks(entry, tracks, 5000)
 	r.rememberTracks(entry, out)
+	return out, nil
+}
+
+// HomeShelf carries tracks and playlist summaries for a native Home shelf.
+type HomeShelf struct {
+	Key       string           `json:"key"`
+	Title     string           `json:"title"`
+	Tracks    []media.Track    `json:"tracks"`
+	Playlists []media.Playlist `json:"playlists"`
+}
+
+func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf, error) {
+	entry, err := r.entry(source)
+	if err != nil || entry.home == nil {
+		return nil, err
+	}
+	shelves, err := entry.home(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []media.Shelf
+	seen := make(map[string]bool)
+	for _, shelf := range shelves {
+		key, title := strings.TrimSpace(shelf.Key), truncateUTF8(strings.TrimSpace(shelf.Title), 256)
+		if !media.ValidPluginNative(key) || key == "personal-playlists" || title == "" || seen[key] {
+			continue
+		}
+		sh := media.Shelf{Key: key, Title: title, Source: source}
+		tracks := sanitizeTracks(entry, shelf.Tracks, 40)
+		for i := range tracks {
+			sh.Items = append(sh.Items, media.Item{Kind: media.ItemTrack, Track: &tracks[i]})
+		}
+		r.rememberTracks(entry, tracks)
+		if entry.Playlist {
+			for _, p := range playlistSummaries(entry, shelf.Playlists, 40-len(sh.Items)) {
+				sh.Items = append(sh.Items, media.Item{Kind: media.ItemPlaylist, Playlist: &p})
+			}
+		}
+		if len(sh.Items) > 0 {
+			seen[key] = true
+			out = append(out, sh)
+		}
+		if len(out) == 12 {
+			break
+		}
+	}
 	return out, nil
 }
 

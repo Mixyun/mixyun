@@ -9838,6 +9838,16 @@ func (msgs Messages) HomeSearchMusic() string {
 	return Catalog.Format(msgs.locale, "homeSearchMusic", nil)
 }
 
+// HomeSourcePlaylists says "Your {source} playlists"
+// in the language the app shows.
+func HomeSourcePlaylists(source string) string { return In(i18n.Locale()).HomeSourcePlaylists(source) }
+
+// HomeSourcePlaylists says "Your {source} playlists"
+// in the language of msgs.
+func (msgs Messages) HomeSourcePlaylists(source string) string {
+	return Catalog.Format(msgs.locale, "homeSourcePlaylists", map[string]any{"source": source})
+}
+
 // HomeSpotifyEmpty says "Sign in to Spotify in Settings › Accounts to see your playlists and recent tracks here."
 // in the language the app shows.
 func HomeSpotifyEmpty() string { return In(i18n.Locale()).HomeSpotifyEmpty() }
@@ -10474,16 +10484,6 @@ func (msgs Messages) LibraryPlaysNext(title string) string {
 	return Catalog.Format(msgs.locale, "libraryPlaysNext", map[string]any{"title": title})
 }
 
-// LibraryPluginNoPlaylists says "No playlists in this account."
-// in the language the app shows.
-func LibraryPluginNoPlaylists() string { return In(i18n.Locale()).LibraryPluginNoPlaylists() }
-
-// LibraryPluginNoPlaylists says "No playlists in this account."
-// in the language of msgs.
-func (msgs Messages) LibraryPluginNoPlaylists() string {
-	return Catalog.Format(msgs.locale, "libraryPluginNoPlaylists", nil)
-}
-
 // LibraryPodcasts says "Podcasts"
 // in the language the app shows.
 //
@@ -10650,16 +10650,6 @@ func LibrarySongsTitle() string { return In(i18n.Locale()).LibrarySongsTitle() }
 // Heading of the songs saved to the library on YouTube Music.
 func (msgs Messages) LibrarySongsTitle() string {
 	return Catalog.Format(msgs.locale, "librarySongsTitle", nil)
-}
-
-// LibrarySourceFilter says "Filter by source"
-// in the language the app shows.
-func LibrarySourceFilter() string { return In(i18n.Locale()).LibrarySourceFilter() }
-
-// LibrarySourceFilter says "Filter by source"
-// in the language of msgs.
-func (msgs Messages) LibrarySourceFilter() string {
-	return Catalog.Format(msgs.locale, "librarySourceFilter", nil)
 }
 
 // LibraryStartRadio says "Start radio"

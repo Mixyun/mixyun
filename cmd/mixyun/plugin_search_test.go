@@ -35,6 +35,12 @@ func TestPluginSourceDesktopSearchScopeAndPlay(t *testing.T) {
 	track := media.Track{ID: media.PluginSourceID("kugou", "kugou", "ABCDEF0123456789ABCDEF0123456789"),
 		Source: source, Title: "晴天", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000}
 	response := app.SearchResponse{Additional: map[media.Source]media.SearchResults{source: {Tracks: []media.Track{track}}}}
+	builtIn := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Built-in search result"}
+	response.YouTube.Tracks = []media.Track{builtIn}
+	if got := mergeResults(response, allScope, source); len(got.Tracks) != 2 || got.Tracks[0].ID != builtIn.ID || got.Tracks[1].ID != track.ID {
+		t.Fatalf("all sources = %+v", got.Tracks)
+	}
+	response.YouTube.Tracks = nil
 	s.loads["search:晴天"] = &loaded[app.SearchResponse]{done: true, value: response}
 	s.searchScope = pluginScopeBase
 	tt := testerOf(t, s, 1280, 1400)

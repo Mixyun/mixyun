@@ -56,6 +56,10 @@ export default function activate(api) {
     },
     roamTags() { return [" Dream pop ", "dream pop", "liked"]; },
     roam(tag) { return { tracks: [{ ...mkTrack(one, tag), genre: " Dream pop ", explicit: true }] }; },
+    home() {
+      return [{ key: "daily", title: "Daily", tracks: [mkTrack(one, "Song")],
+        playlists: [{ id: "list-1", title: "Recommended" }, { id: "../bad" }] }];
+    },
   });
 }
 `
@@ -93,6 +97,10 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	}
 	if liked, err := reg.Liked(ctx, source); err != nil || len(liked) != 1 || liked[0].Source != source {
 		t.Fatalf("liked = %+v, %v", liked, err)
+	}
+	if home, err := reg.Home(ctx, source); err != nil || !entry.Home || len(home) != 1 || home[0].Source != source ||
+		len(home[0].Items) != 2 || home[0].Items[0].Track.Source != source || home[0].Items[1].Playlist.ID != media.ID(source, "list-1") {
+		t.Fatalf("home = %+v, %v", home, err)
 	}
 	if tags, err := reg.Tags(ctx, source); err != nil || len(tags) != 1 || tags[0] != "Dream pop" {
 		t.Fatalf("tags = %+v, %v", tags, err)

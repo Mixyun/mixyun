@@ -41,12 +41,23 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 				return p, nil
 			},
 			Liked: func(context.Context) ([]media.Track, error) { return []media.Track{track}, nil },
+			Home: func(context.Context) ([]pluginsources.HomeShelf, error) {
+				return []pluginsources.HomeShelf{{Key: "daily", Title: "Daily recommendations", Tracks: []media.Track{track}}}, nil
+			},
 		})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer remove()
 	defer s.cancelPluginQR()
+	localTrack := media.Track{ID: "yt:abcdefghijk", Source: media.SourceYouTube, Title: "Local favorite"}
+	if err := s.svc.Collection.SetLiked(t.Context(), localTrack, true); err != nil {
+		t.Fatal(err)
+	}
+	localList, err := s.svc.Collection.CreatePlaylist("Local playlist", "", []media.Track{localTrack})
+	if err != nil {
+		t.Fatal(err)
+	}
 	tt := testerOf(t, s, 1280, 2000)
 	show(s, tt, "/settings/accounts")
 	waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
@@ -58,10 +69,25 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 	}
 	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
 	waitText(t, s, tt, locales.AccountSettingsSignedInAs("Test listener"))
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true}
+	s.loads["home:spotify"] = &loaded[[]media.Shelf]{done: true}
+	show(s, tt, "/")
+	waitText(t, s, tt, locales.HomeSourcePlaylists("Audio Test"))
+	waitText(t, s, tt, locales.TilesScrollOn("Daily recommendations"))
+	click(t, s, tt, s.lk.words("Audio Test"))
+	if s.set.HomePivot != string(media.PluginSource("native-test", "src")) || !tt.HasText(locales.TilesScrollOn("Daily recommendations")) {
+		t.Fatal("plugin Home tab did not show its feed")
+	}
 	show(s, tt, "/library/liked")
 	waitText(t, s, tt, track.Title)
+	if !tt.HasText(localTrack.Title) || len(s.tools["liked"].view.tracks) != 2 {
+		t.Fatal("local and plugin favorites should share the same track list")
+	}
 	show(s, tt, "/library/mixes")
 	waitText(t, s, tt, list.Title)
+	if !tt.HasText(localList.Title) {
+		t.Fatal("local playlist missing beside the plugin playlist")
+	}
 	click(t, s, tt, list.Title)
 	want := playlistPath(media.PluginSourceID("native-test", "src", list.ID))
 	if got := s.router.Location(); got != want {

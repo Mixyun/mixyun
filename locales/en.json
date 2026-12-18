@@ -2846,6 +2846,14 @@
     }
   },
   "homeSearchMusic": "Search for music",
+  "homeSourcePlaylists": "Your {source} playlists",
+  "@homeSourcePlaylists": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "homeSpotifyEmpty": "Sign in to Spotify in Settings › Accounts to see your playlists and recent tracks here.",
   "homeStartCaption": "Search for something to play",
   "homeStartHere": "Start here",
@@ -3053,7 +3061,6 @@
       }
     }
   },
-  "libraryPluginNoPlaylists": "No playlists in this account.",
   "libraryPodcasts": "Podcasts",
   "@libraryPodcasts": {
     "description": "Library pivot."
@@ -3113,7 +3120,6 @@
   "@librarySongsTitle": {
     "description": "Heading of the songs saved to the library on YouTube Music."
   },
-  "librarySourceFilter": "Filter by source",
   "libraryStartRadio": "Start radio",
   "@libraryStartRadio": {
     "description": "Menu item that starts a radio from the tracks."

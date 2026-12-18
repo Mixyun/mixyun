@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -65,7 +66,7 @@ type homeShelf struct {
 // homeGroups returns Home's groups in their own order: the user's own
 // shelves, then Spotify's and YouTube Music's, then those the user added
 // in layout, which show only where they put them.
-func (s *shell) homeGroups(layout []settings.HomeShelf) []*homeGroup {
+func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []pluginsources.Entry) []*homeGroup {
 	yours := &homeGroup{key: "home-yours", done: true}
 	local := s.localShelves()
 	for i, key := range shelfKeys(local) {
@@ -98,6 +99,37 @@ func (s *shell) homeGroups(layout []settings.HomeShelf) []*homeGroup {
 		for i, key := range shelfKeys(l.value) {
 			sh := l.value[i]
 			g.shelves = append(g.shelves, homeShelf{key: key, ui: sv.key + "-" + count(i), title: sh.Title, source: sh.Source, shelf: sh})
+		}
+		groups = append(groups, g)
+	}
+	for _, entry := range s.a.PluginSources().List() {
+		if !entry.Home || !s.sourceOn(entry.Source) {
+			continue
+		}
+		key := "plugin-home:" + string(entry.Source)
+		s.keepFresh(key, homeFresh)
+		l := fetch(s, key, func(ctx context.Context) ([]media.Shelf, error) {
+			return s.a.PluginSources().Home(ctx, entry.Source)
+		})
+		g := &homeGroup{key: key, source: entry.Source, done: l.done, err: l.err}
+		for i, shelfKey := range shelfKeys(l.value) {
+			sh := l.value[i]
+			g.shelves = append(g.shelves, homeShelf{key: shelfKey, ui: "home-" + shelfKey, title: sh.Title, source: sh.Source, shelf: sh})
+		}
+		groups = append(groups, g)
+	}
+	for _, entry := range playlistSources {
+		key, l := s.pluginPlaylists(entry.Source)
+		g := &homeGroup{key: key, source: entry.Source, done: l.done, err: l.err}
+		if len(l.value) > 0 {
+			playlists := l.value[:min(len(l.value), homeAddedItems)]
+			items := make([]media.Item, len(playlists))
+			for i := range playlists {
+				items[i] = media.Item{Kind: media.ItemPlaylist, Playlist: &playlists[i]}
+			}
+			title := locales.HomeSourcePlaylists(entry.Name)
+			g.shelves = []homeShelf{{key: string(entry.Source) + ":personal-playlists", ui: key,
+				title: title, source: entry.Source, shelf: media.Shelf{Title: title, Source: entry.Source, Items: items}}}
 		}
 		groups = append(groups, g)
 	}
@@ -140,6 +172,9 @@ func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.S
 	reach := func(g *homeGroup) bool {
 		if !g.done {
 			out = append(out, homePlace{group: g})
+			if _, _, plugin := media.ParsePluginSource(g.source); plugin {
+				return true
+			}
 			return false
 		}
 		if g.err != nil && !told[g] {
@@ -188,9 +223,14 @@ func groupOf(groups []*homeGroup, key string) *homeGroup {
 		return nil
 	}
 	source := keySource(key)
+	_, _, plugin := media.ParsePluginSource(source)
 	for _, g := range groups {
 		switch {
 		case g.added:
+		case plugin:
+			if g.source == source && strings.HasPrefix(g.key, "plugin-lists:") == strings.HasSuffix(key, ":personal-playlists") {
+				return g
+			}
 		case source == media.SourceLocal && g.source == "", g.source == source:
 			return g
 		}
