@@ -57,7 +57,7 @@ while IFS= read -r f; do
 		docs=true
 		;;
 	changelog.d/*) changelog=true ;;
-	cmd/mixyun/*.go | cmd/mixyun-tui/*.go | internal/* | locales/*.json | locales/catalog_gen.go) app=true ;;
+	cmd/mixyun/*.go | internal/app/*.go | locales/*.json | locales/catalog_gen.go) app=true ;;
 	# Nothing builds, tests or publishes these.
 	CONTRIBUTORS.md | LICENSE* | AGENTS.md | CLAUDE.md | */AGENTS.md | .pr_agent.toml | community/README.md | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
 	*) all "$f changed" ;;
