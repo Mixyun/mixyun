@@ -109,6 +109,8 @@ type Plugin struct {
 	// Source is the music source the plugin provides, such as "netease".
 	// It is empty for plugins that are not music sources.
 	Source string `json:"source,omitempty"`
+	// Icon is an optional image relative to the plugin directory.
+	Icon string `json:"icon,omitempty"`
 	// Permissions tell users what the plugin does that they should know
 	// of, such as "network" or "notifications".
 	Permissions []string `json:"permissions,omitempty"`
@@ -298,7 +300,7 @@ func (p Plugin) Validate() error {
 			errs = append(errs, fmt.Errorf("permission %q is unknown; known ones: %s", perm, strings.Join(permissions, ", ")))
 		}
 	}
-	errs = append(errs, validateFiles(p.Files, "plugin.json", p.Main))
+	errs = append(errs, validateFiles(p.Files, "plugin.json", p.Main), validatePluginIcon(p.Icon, p.Files))
 	if p.API < 0 {
 		errs = append(errs, errors.New("api must be 0 or greater"))
 	}
@@ -353,4 +355,19 @@ func validateFiles(files []string, required ...string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func validatePluginIcon(name string, files []string) error {
+	if name == "" {
+		return nil
+	}
+	if !ValidFile(name) || !slices.Contains(files, name) {
+		return errors.New("icon must be a relative path listed in files")
+	}
+	switch strings.ToLower(path.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".webp":
+		return nil
+	default:
+		return errors.New("icon must be a PNG, JPEG or WebP image")
+	}
 }

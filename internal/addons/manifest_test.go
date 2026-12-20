@@ -203,3 +203,17 @@ func TestValidColor(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginIconPaths(t *testing.T) {
+	files := []string{"icon.jpg", "images/icon.PNG", "icon.webp", "index.js"}
+	for _, name := range []string{"", "icon.jpg", "images/icon.PNG", "icon.webp"} {
+		if err := validatePluginIcon(name, files); err != nil {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	for _, name := range []string{"missing.png", "index.js", "../icon.png", "https://example.com/icon.png"} {
+		if validatePluginIcon(name, files) == nil {
+			t.Errorf("accepted %q", name)
+		}
+	}
+}
