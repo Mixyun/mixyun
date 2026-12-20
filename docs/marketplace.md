@@ -22,7 +22,7 @@ sentence, and for a plugin, what it asks for.
 
 ![The marketplace's themes: the Themes and Plugins pivots, "Made by the community, reviewed in the open", and the cards of Neon Nights and Paper Mint, each with its tile colours, its version and author, a line on what it is, and Install](shots/marketplace.webp)
 
-The marketplace reads the configured HTTPS registry (by default `https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json`) when you open it, and caches it for ten minutes. Refresh the page (<kbd>F5</kbd>, <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to fetch it again sooner. You can point the marketplace at any custom HTTPS registry URL, verify a registry before switching, or turn off remote catalog fetching while keeping installed add-ons and built-in sources working.
+The marketplace reads the configured HTTPS registry (by default `https://mixyun-market.shizuku11451.workers.dev/registry.json`) when you open it, and caches it for ten minutes. Refresh the page (<kbd>F5</kbd>, <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to fetch it again sooner. You can point the marketplace at any custom HTTPS registry URL, verify a registry before switching, or turn off remote catalog fetching while keeping installed add-ons and built-in sources working.
 
 ## Install a theme
 
