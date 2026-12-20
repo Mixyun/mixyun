@@ -233,7 +233,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 				nasTracks = nasTracks[:min(5, len(nasTracks))]
 			}
 			s.sectionTitle(c, locales.AccountSettingsNasTitle())
-			s.trackList(c, "nas-results", nasTracks, trackListOptions{album: true})
+			s.trackList(c, "nas-results", nasTracks, trackListOptions{art: true, album: true})
 		}
 		switch {
 		case run != nil:

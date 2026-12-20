@@ -92,6 +92,6 @@ func (s *shell) nasLibrary(c *ui.Context, index *app.NASLibrary) {
 		s.nasScanButton(c, index.Account, index)
 	})
 	if len(index.Tracks) > 0 {
-		s.trackList(c, "nas-library", index.Tracks, trackListOptions{album: true})
+		s.trackList(c, "nas-library", index.Tracks, trackListOptions{art: true, album: true})
 	}
 }
