@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,22 +21,28 @@ import (
 type nasRecord struct {
 	Version        string
 	ArtworkChecked bool
+	FolderCover    *NASEntry `json:",omitempty"`
 	Track          media.Track
 }
 
 type NASLibrary struct {
-	Account NASAccount
-	Tracks  []media.Track
-	text    []string
-	byID    map[string]int
+	NeedsArtworkScan bool
+	Account          NASAccount
+	Tracks           []media.Track
+	text             []string
+	byID             map[string]int
 }
 
 func nasLibrary(account NASAccount, records []nasRecord) *NASLibrary {
 	tracks := make([]media.Track, len(records))
+	needsScan := false
 	for position, record := range records {
+		needsScan = needsScan || !record.ArtworkChecked
 		tracks[position] = record.Track
 	}
-	return NewNASLibrary(account, tracks)
+	index := NewNASLibrary(account, tracks)
+	index.NeedsArtworkScan = needsScan
+	return index
 }
 
 func NewNASLibrary(account NASAccount, tracks []media.Track) *NASLibrary {
@@ -131,10 +139,13 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 		if strings.Count(directory, "/") > 128 {
 			return nil, ErrNASListing
 		}
-		entries, err := listNAS(ctx, application.nasTransport, login, directory)
+		var cover NASEntry
+		entries, err := listNASWithCover(ctx, application.nasTransport, login, directory, &cover)
 		if err != nil {
 			return nil, err
 		}
+		var coverURL string
+		var triedCover bool
 		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -144,14 +155,33 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 				continue
 			}
 			track := account.Track(directory, entry.Name)
-			if cached, ok := previous[track.ID]; ok && entry.Version != "" && cached.Version == entry.Version {
-				records = append(records, cached)
-				continue
+			record, ok := previous[track.ID]
+			if !ok || entry.Version == "" || record.Version != entry.Version {
+				if err := application.readNASMetadata(ctx, session, login, &track); err != nil {
+					return nil, err
+				}
+				record = nasRecord{Version: entry.Version, Track: track, ArtworkChecked: true}
 			}
-			if err := application.readNASMetadata(ctx, session, login, &track); err != nil {
-				return nil, err
+			// A folder image can change independently of the audio file.
+			if record.FolderCover != nil {
+				if cover.Version != "" && *record.FolderCover == cover && len(record.Track.Artwork) > 0 {
+					coverURL = record.Track.Artwork[0].URL
+					triedCover = true
+				}
+				record.Track.Artwork = nil
+				record.FolderCover = nil
 			}
-			records = append(records, nasRecord{Version: entry.Version, Track: track, ArtworkChecked: true})
+			if len(record.Track.Artwork) == 0 && cover.Name != "" && application.localFiles != nil {
+				if !triedCover {
+					coverURL = application.nasFolderCover(ctx, login, directory, cover.Name)
+					triedCover = true
+				}
+				if coverURL != "" {
+					record.Track.Artwork = []media.Image{{URL: coverURL}}
+					record.FolderCover = &cover
+				}
+			}
+			records = append(records, record)
 		}
 	}
 	application.nasMu.Lock()
@@ -203,4 +233,39 @@ func (application *App) readNASMetadata(ctx, session context.Context, login nasC
 	track.Explicit = metadata.Explicit
 	track.ISRC = metadata.ISRC
 	return ctx.Err()
+}
+
+// An unreadable optional image must not prevent indexing playable tracks.
+func (a *App) nasFolderCover(ctx context.Context, login nasCredential, directory, name string) string {
+	root, err := nasURL(login, directory)
+	if err != nil || !validNASPath(name) {
+		return ""
+	}
+	root.Path += name
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, root.String(), nil)
+	if err != nil {
+		return ""
+	}
+	req.SetBasicAuth(login.Username, login.Password)
+	client := nasClient(a.nasTransport, root, login.Fingerprint)
+	if privateNAS(root) {
+		defer client.CloseIdleConnections()
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > localfiles.MaxCoverBytes {
+		return ""
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, localfiles.MaxCoverBytes+1))
+	if err != nil || len(data) > localfiles.MaxCoverBytes {
+		return ""
+	}
+	url, ok := a.localFiles.KeepCover(data, http.DetectContentType(data))
+	if !ok {
+		return ""
+	}
+	return url
 }

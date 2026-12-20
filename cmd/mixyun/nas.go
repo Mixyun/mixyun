@@ -220,7 +220,7 @@ func (s *shell) nasDirectory(c *ui.Context) {
 		if s.button(c, "nas-library", locales.SettingsFileOpen(), false).Disabled(index == nil).Clicked() {
 			s.navigate("/library/nas")
 		}
-		s.nasScanButton(c, n.account)
+		s.nasScanButton(c, n.account, index)
 	})
 	s.row(c, "/"+n.directory, "", func() {
 		if n.directory != "" && s.button(c, "nas-up", locales.AccountSettingsNasUp(), false).Clicked() {
@@ -262,6 +262,9 @@ func (s *shell) nasDirectory(c *ui.Context) {
 			track := n.account.Track(n.directory, entry.Name)
 			if index != nil && index.Account == n.account {
 				track = index.Track(n.directory, entry.Name)
+			}
+			if len(track.Artwork) > 0 {
+				s.cover(c, "nas-cover-"+key, track.Artwork, 32, false)
 			}
 			s.likeButton(c, "nas-like-"+key, track, 18)
 			if s.button(c, "nas-play-"+key, locales.LibraryPlay(), true).Clicked() {

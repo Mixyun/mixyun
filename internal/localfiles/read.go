@@ -19,8 +19,8 @@ import (
 // when the file holds none, in the order they're looked for.
 var coverNames = []string{"cover", "folder", "front", "album"}
 
-// maxCover bounds the bytes of a cover beside the files that is kept.
-const maxCover = 16 << 20
+// MaxCoverBytes bounds the bytes of a cover beside the files that is kept.
+const MaxCoverBytes = 16 << 20
 
 // readFile reads a file's tags, whether the engine plays it, and how long
 // it plays, and keeps its cover: a broken file, or one the engine can't
@@ -121,6 +121,24 @@ var coverKinds = []map[string]string{
 	{".gif": "image/gif"},
 }
 
+// CoverPriority ranks album images for remote listings in local lookup order.
+// Zero means the file is not a recognized album cover.
+func CoverPriority(name string) int {
+	name = strings.ToLower(name)
+	ext := filepath.Ext(name)
+	for i, base := range coverNames {
+		if strings.TrimSuffix(name, ext) != base {
+			continue
+		}
+		for j, kinds := range coverKinds {
+			if kinds[ext] != "" {
+				return 1 + i*len(coverKinds) + j
+			}
+		}
+	}
+	return 0
+}
+
 // coverBeside keeps the image beside a file that is its album's cover, as
 // cover.jpg, folder.png or cover.gif: "" when there is none.
 func (x *Index) coverBeside(path string) string {
@@ -156,9 +174,9 @@ func (x *Index) coverNamed(dir string, entries []os.DirEntry, want string, kinds
 		if err != nil {
 			continue
 		}
-		data, err := io.ReadAll(io.LimitReader(f, maxCover+1))
+		data, err := io.ReadAll(io.LimitReader(f, MaxCoverBytes+1))
 		f.Close()
-		if err != nil || len(data) > maxCover {
+		if err != nil || len(data) > MaxCoverBytes {
 			continue
 		}
 		return x.keepArt(data, mime)

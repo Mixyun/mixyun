@@ -124,6 +124,10 @@ func nasClient(transport http.RoundTripper, root *url.URL, fingerprint string) *
 }
 
 func listNAS(ctx context.Context, transport http.RoundTripper, login nasCredential, directory string) ([]NASEntry, error) {
+	return listNASWithCover(ctx, transport, login, directory, nil)
+}
+
+func listNASWithCover(ctx context.Context, transport http.RoundTripper, login nasCredential, directory string, cover *NASEntry) ([]NASEntry, error) {
 	root, err := nasURL(login, directory)
 	if err != nil {
 		return nil, err
@@ -156,7 +160,7 @@ func listNAS(ctx context.Context, transport http.RoundTripper, login nasCredenti
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, ErrNASAccess
 	case http.StatusMultiStatus:
-		entries, err := parseNAS(root, resp.Body)
+		entries, err := parseNAS(root, resp.Body, cover)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -181,7 +185,7 @@ type nasResponse struct {
 
 // Read one response at a time. Only retain direct children of the requested
 // directory, and build future requests from their names, never server URLs.
-func parseNAS(root *url.URL, reader io.Reader) ([]NASEntry, error) {
+func parseNAS(root *url.URL, reader io.Reader, cover *NASEntry) ([]NASEntry, error) {
 	const limit = 32 << 20
 	bounded := &io.LimitedReader{R: reader, N: limit + 1}
 	decoder := xml.NewDecoder(bounded)
@@ -235,13 +239,21 @@ func parseNAS(root *url.URL, reader io.Reader) ([]NASEntry, error) {
 					break
 				}
 				name, child := strings.CutPrefix(strings.TrimSuffix(href.Path, "/"), root.Path)
-				if child && validNASPath(name) && !seen[name] && (folder || localfiles.Plays(name)) {
+				if child && validNASPath(name) && !seen[name] {
 					seen[name] = true
 					version := prop.ETag
 					if version == "" && prop.Modified != "" && prop.Length != "" {
 						version = prop.Modified + "/" + prop.Length
 					}
-					entries = append(entries, NASEntry{Name: name, Directory: folder, Version: version})
+					entry := NASEntry{Name: name, Directory: folder, Version: version}
+					if folder || localfiles.Plays(name) {
+						entries = append(entries, entry)
+					} else if cover != nil {
+						rank := localfiles.CoverPriority(name)
+						if rank > 0 && (cover.Name == "" || rank < localfiles.CoverPriority(cover.Name)) {
+							*cover = entry
+						}
+					}
 				}
 				break
 			}
