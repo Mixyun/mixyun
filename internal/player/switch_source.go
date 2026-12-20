@@ -27,6 +27,8 @@ func (p *Player) sourceEnabled(t media.Track) bool {
 // A new load invalidates both pending preparation and any first-frame rollback.
 func (p *Player) beginLoad() {
 	p.loadToken++
+	p.cancelFallback()
+	p.fallbackUsed = false
 	p.cancelSourceSwitch()
 	p.switchBack = nil
 }
@@ -94,7 +96,7 @@ func (p *Player) SwitchSource(uid, id string, target media.Track, failure string
 			entry, _ := p.s.Current()
 			prev := &sourceRestore{entry: entry, source: *p.s.Source, at: at, failure: failure}
 			entry.Track, entry.Chosen, entry.Skip = target, true, ""
-			p.replaceStream(entry, src, at)
+			p.replaceStream(entry, src, at, !p.paused)
 			p.switchBack = prev
 		})
 	})
@@ -106,17 +108,14 @@ func (p *Player) restoreSource() bool {
 	if prev == nil || !p.loaded || !p.sourceEnabled(prev.entry.Track) || p.hides(prev.entry.Track) {
 		return false
 	}
-	p.replaceStream(prev.entry, prev.source, prev.at)
+	p.replaceStream(prev.entry, prev.source, prev.at, !p.paused)
 	p.notify(Notice{Message: prev.failure, Error: true})
 	return true
 }
 
 // Replace just this occurrence in both queue orders. Retaining its UID also
 // keeps the existing play count and the position in an endless queue.
-func (p *Player) replaceStream(entry Item, src Source, at time.Duration) {
-	autoplay := !p.paused
-	p.listening.resetInterval()
-	p.hold()
+func (p *Player) replaceCurrent(entry Item) {
 	p.s.Queue = slices.Clone(p.s.Queue)
 	p.s.Queue[p.s.Index] = entry
 	for i, it := range p.unshuffled {
@@ -126,6 +125,14 @@ func (p *Player) replaceStream(entry Item, src Source, at time.Duration) {
 			break
 		}
 	}
+	p.emit(QueueChange)
+	p.emit(TrackChange)
+}
+
+func (p *Player) replaceStream(entry Item, src Source, at time.Duration, autoplay bool) {
+	p.listening.resetInterval()
+	p.hold()
+	p.replaceCurrent(entry)
 	p.stereoOnly = false
 	p.readyURL, p.inSurround = "", false
 	p.prefetched, p.following = "", ""
@@ -134,7 +141,5 @@ func (p *Player) replaceStream(entry Item, src Source, at time.Duration) {
 	p.s.Playing = false
 	p.s.Loading, p.s.Buffering = autoplay, autoplay
 	p.loadStream(src, at, autoplay)
-	p.emit(QueueChange)
-	p.emit(TrackChange)
 	p.report()
 }

@@ -259,6 +259,8 @@ func (s *shell) lost(c *ui.Context, why string) {
 func (s *shell) toasts(c *ui.Context) {
 	for _, n := range s.notes {
 		switch {
+		case n.FallbackSource != "":
+			c.Toast(locales.PlaybackAutoSourceNotice(s.searchScopeSourceLabel(n.FallbackSource)))
 		case n.Settings:
 			c.ToastAction(n.Message, locales.ShellToastSettings(), func() { s.navigate("/settings/content") })
 		case n.Undo != nil:

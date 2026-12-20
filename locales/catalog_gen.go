@@ -16482,6 +16482,38 @@ func (msgs Messages) PlaybackActiveDevice() string {
 	return Catalog.Format(msgs.locale, "playbackActiveDevice", nil)
 }
 
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language the app shows.
+func PlaybackAutoSource() string { return In(i18n.Locale()).PlaybackAutoSource() }
+
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSource() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSource", nil)
+}
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language the app shows.
+func PlaybackAutoSourceDesc() string { return In(i18n.Locale()).PlaybackAutoSourceDesc() }
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceDesc() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceDesc", nil)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language the app shows.
+func PlaybackAutoSourceNotice(source string) string {
+	return In(i18n.Locale()).PlaybackAutoSourceNotice(source)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceNotice(source string) string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceNotice", map[string]any{"source": source})
+}
+
 // PlaybackAutoplay says "Autoplay"
 // in the language the app shows.
 func PlaybackAutoplay() string { return In(i18n.Locale()).PlaybackAutoplay() }

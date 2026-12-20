@@ -291,8 +291,9 @@ const (
 
 // Notice is something to tell the user.
 type Notice struct {
-	Message string
-	Error   bool
+	FallbackSource media.Source
+	Message        string
+	Error          bool
 	// Failure names the track that couldn't play it tells of, for
 	// FailureOf: 0 for none.
 	Failure int
@@ -590,6 +591,8 @@ type Player struct {
 	loadToken    int
 	switchCancel context.CancelFunc
 	switchBack   *sourceRestore
+	fallback     *sourceFallback
+	fallbackUsed bool
 	retry        retryState
 	counted      string
 	prepared     string
