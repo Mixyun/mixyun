@@ -1813,6 +1813,8 @@
   "searchGroupPickLabel": "在 {source} 播放 {title}",
   "searchGroupSelected": "已选",
   "searchGroupSources": "{count, plural, other {# 个音源}}",
+  "searchGroupSwitch": "换源",
+  "searchGroupSwitchFailed": "切换播放源失败。",
   "searchGroupVersion": "{kind, select, remaster {重制版} live {现场版} cover {翻唱} instrumental {伴奏} remix {混音} acoustic {不插电} sped {变速版} mashup {混剪} edit {剪辑版} dj {DJ 版} other {原版}}",
   "searchGroupVideo": "视频",
   "searchIntro": "一次搜索所有已启用的音源。",

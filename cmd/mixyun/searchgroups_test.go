@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -727,4 +728,31 @@ func TestSearchGroupVariantsEmptyTrackIDsRenderWithoutKeyConflict(t *testing.T) 
 		cur, ok := st.Current()
 		return ok && cur.Track.Source == media.SourceJellyfin && cur.Track.Title == t2.Title
 	})
+}
+
+func TestSearchRecordingGroupsSwitchSource(t *testing.T) {
+	s := newTestShell(t)
+	original := testTrack("yt:song", "Night Drive", "The Midnight", "Endless Summer", media.SourceYouTube)
+	alt := original
+	alt.ID, alt.Source = "jf:song", media.SourceJellyfin
+	res := app.SearchResponse{YouTube: media.SearchResults{Tracks: []media.Track{original}}, Additional: map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{alt}}}}
+	res.Aggregated = aggregateSearchResponse(res)
+	s.loads["search:night drive"] = &loaded[app.SearchResponse]{done: true, value: res}
+	s.p.PlayTracks([]media.Track{original, testTrack("yt:next", "Next", "Artist", "Album", media.SourceYouTube)}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	s.p.Seek(25 * time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 25*time.Second })
+	before := s.p.State()
+	tt := testerOf(t, s, 1280, 1000)
+	show(s, tt, searchPath("night drive"))
+	click(t, s, tt, "2 sources")
+	click(t, s, tt, locales.SearchGroupSwitch())
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == alt.ID && st.Playing && !st.Loading
+	})
+	st := s.p.State()
+	if len(st.Queue) != 2 || st.Queue[0].UID != before.Queue[0].UID || st.Queue[1].UID != before.Queue[1].UID || st.Position < 25*time.Second {
+		t.Fatalf("switch changed queue or lost progress: %+v", st)
+	}
 }

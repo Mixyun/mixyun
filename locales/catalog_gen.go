@@ -19642,6 +19642,26 @@ func (msgs Messages) SearchGroupSources(count int) string {
 	return Catalog.Format(msgs.locale, "searchGroupSources", map[string]any{"count": count})
 }
 
+// SearchGroupSwitch says "Switch source"
+// in the language the app shows.
+func SearchGroupSwitch() string { return In(i18n.Locale()).SearchGroupSwitch() }
+
+// SearchGroupSwitch says "Switch source"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitch() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitch", nil)
+}
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language the app shows.
+func SearchGroupSwitchFailed() string { return In(i18n.Locale()).SearchGroupSwitchFailed() }
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitchFailed() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitchFailed", nil)
+}
+
 // SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"
 // in the language the app shows.
 func SearchGroupVersion(kind string) string { return In(i18n.Locale()).SearchGroupVersion(kind) }

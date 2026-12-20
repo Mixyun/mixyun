@@ -131,7 +131,7 @@ func (p *Player) disliked(id string, disliked bool) {
 // halt stops the current track at its start, as the end of the queue
 // does: Play plays it from there.
 func (p *Player) halt() {
-	p.loadToken++
+	p.beginLoad()
 	p.stopReadying()
 	p.endWait()
 	p.loaded = false
@@ -416,7 +416,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 			start = p.resumeAt(entry.Track)
 		}
 	}
-	p.loadToken++
+	p.beginLoad()
 	token := p.loadToken
 	p.retry = retryState{}
 	p.stereoOnly = false
@@ -638,6 +638,9 @@ func (p *Player) fail(message string) {
 // onStreamError takes in a stream the engine can't play on, and tries it
 // again where it stopped.
 func (p *Player) onStreamError(message string) {
+	if p.restoreSource() {
+		return
+	}
 	p.listening.resetInterval()
 	if _, ok := p.s.Current(); !ok || !p.loaded {
 		return // of a stream a load, or a try, took over from
@@ -888,7 +891,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		}
 		p.fadingInto(next)
 		p.finishListening(recommend.NaturalEnd)
-		p.loadToken++
+		p.beginLoad()
 		p.retry = retryState{}
 		p.stereoOnly = false
 		p.stopReadying()
@@ -1005,6 +1008,9 @@ func (p *Player) seek(t time.Duration) {
 		return
 	}
 	p.endWait()
+	if p.switchBack != nil {
+		p.switchBack.at = t
+	}
 	p.s.Position = t
 	p.atEnd = false
 	p.retry.from = t
@@ -1240,6 +1246,9 @@ func (p *Player) Ended() { p.do(p.onEnded) }
 // (#456). That try failed then, unless it resumed near the end the track
 // had before it broke: the try's own length can be the cut file's.
 func (p *Player) onEnded() {
+	if p.restoreSource() {
+		return
+	}
 	if p.retry.n > 0 && p.loaded && p.playsOffline() && !p.endsNear(p.retry.from) {
 		p.retryStream(p.retry.why)
 		return
@@ -1277,6 +1286,9 @@ func (p *Player) Buffering(buffering bool) {
 }
 
 func (p *Player) onTime(position, duration time.Duration) {
+	if prev := p.switchBack; prev != nil && position > prev.at {
+		p.switchBack = nil
+	}
 	if position > p.s.Position {
 		// The track plays on, which a Time alone doesn't tell: the engine
 		// also tells the time while a stream opens, and just before it tells

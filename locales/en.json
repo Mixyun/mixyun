@@ -5633,6 +5633,8 @@
       }
     }
   },
+  "searchGroupSwitch": "Switch source",
+  "searchGroupSwitchFailed": "Couldn’t switch audio source.",
   "searchGroupVersion": "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acoustic} sped {Sped up} mashup {Mashup} edit {Edit} dj {DJ} other {Original}}",
   "@searchGroupVersion": {
     "placeholders": {

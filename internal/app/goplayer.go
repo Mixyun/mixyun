@@ -144,6 +144,8 @@ func playerSource(src PlaybackSource) player.Source {
 	return player.Source{Mode: player.Mode(src.Mode), URL: src.URL, SurroundURL: src.SurroundURL, Track: src.Track, Live: src.Live}
 }
 
+func (s playerServices) SourceEnabled(t media.Track) bool { return s.a.trackSourceEnabled(t) }
+
 func (s playerServices) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
 	src, err := (&Player{s.a}).Prepare(ctx, t)
 	return playerSource(src), err
