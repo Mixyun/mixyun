@@ -123,8 +123,10 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 		reg := s.a.PluginSources()
 		code, err := reg.QRStart(ctx, entry.Source, entry.Generation)
 		if err == nil {
-			var matrix [][]bool
-			matrix, err = qrcode.Matrix(code.URL)
+			matrix := code.Matrix
+			if matrix == nil {
+				matrix, err = qrcode.Matrix(code.URL)
+			}
 			if err == nil {
 				s.update(func() {
 					if s.pluginQR == q {

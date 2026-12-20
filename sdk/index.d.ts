@@ -293,10 +293,12 @@ export interface SourceAccount {
   benefit?: string;
 }
 
-export interface SourceQRChallenge {
-  url: string;
-  key: string;
-}
+/** Supply a URL or a base64-encoded, opaque black-and-white square PNG
+ * (21–132 pixels per side, at most 32 KiB decoded) issued by the provider. */
+export type SourceQRChallenge = { key: string } & (
+  | { url: string; png?: never }
+  | { png: string; url?: never }
+);
 
 export interface SourceQRResult {
   status: "waiting" | "confirm" | "signedIn" | "expired";
