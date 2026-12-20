@@ -19622,6 +19622,16 @@ func (msgs Messages) SearchFindAnything() string {
 	return Catalog.Format(msgs.locale, "searchFindAnything", nil)
 }
 
+// SearchGroupClearPreference says "Clear preferred version"
+// in the language the app shows.
+func SearchGroupClearPreference() string { return In(i18n.Locale()).SearchGroupClearPreference() }
+
+// SearchGroupClearPreference says "Clear preferred version"
+// in the language of msgs.
+func (msgs Messages) SearchGroupClearPreference() string {
+	return Catalog.Format(msgs.locale, "searchGroupClearPreference", nil)
+}
+
 // SearchGroupOfficialVideo says "Official video"
 // in the language the app shows.
 func SearchGroupOfficialVideo() string { return In(i18n.Locale()).SearchGroupOfficialVideo() }
@@ -19654,6 +19664,46 @@ func (msgs Messages) SearchGroupPickLabel(source string, title string) string {
 	return Catalog.Format(msgs.locale, "searchGroupPickLabel", map[string]any{"source": source, "title": title})
 }
 
+// SearchGroupPrefer says "Prefer this version"
+// in the language the app shows.
+func SearchGroupPrefer() string { return In(i18n.Locale()).SearchGroupPrefer() }
+
+// SearchGroupPrefer says "Prefer this version"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPrefer() string {
+	return Catalog.Format(msgs.locale, "searchGroupPrefer", nil)
+}
+
+// SearchGroupPreferred says "Preferred"
+// in the language the app shows.
+func SearchGroupPreferred() string { return In(i18n.Locale()).SearchGroupPreferred() }
+
+// SearchGroupPreferred says "Preferred"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPreferred() string {
+	return Catalog.Format(msgs.locale, "searchGroupPreferred", nil)
+}
+
+// SearchGroupQualityUnknown says "Quality unknown"
+// in the language the app shows.
+func SearchGroupQualityUnknown() string { return In(i18n.Locale()).SearchGroupQualityUnknown() }
+
+// SearchGroupQualityUnknown says "Quality unknown"
+// in the language of msgs.
+func (msgs Messages) SearchGroupQualityUnknown() string {
+	return Catalog.Format(msgs.locale, "searchGroupQualityUnknown", nil)
+}
+
+// SearchGroupRestore says "Restore automatic grouping"
+// in the language the app shows.
+func SearchGroupRestore() string { return In(i18n.Locale()).SearchGroupRestore() }
+
+// SearchGroupRestore says "Restore automatic grouping"
+// in the language of msgs.
+func (msgs Messages) SearchGroupRestore() string {
+	return Catalog.Format(msgs.locale, "searchGroupRestore", nil)
+}
+
 // SearchGroupSelected says "Selected"
 // in the language the app shows.
 func SearchGroupSelected() string { return In(i18n.Locale()).SearchGroupSelected() }
@@ -19662,6 +19712,26 @@ func SearchGroupSelected() string { return In(i18n.Locale()).SearchGroupSelected
 // in the language of msgs.
 func (msgs Messages) SearchGroupSelected() string {
 	return Catalog.Format(msgs.locale, "searchGroupSelected", nil)
+}
+
+// SearchGroupSeparate says "Show separately and exclude from switching"
+// in the language the app shows.
+func SearchGroupSeparate() string { return In(i18n.Locale()).SearchGroupSeparate() }
+
+// SearchGroupSeparate says "Show separately and exclude from switching"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSeparate() string {
+	return Catalog.Format(msgs.locale, "searchGroupSeparate", nil)
+}
+
+// SearchGroupSeparated says "Version separated from this recording"
+// in the language the app shows.
+func SearchGroupSeparated() string { return In(i18n.Locale()).SearchGroupSeparated() }
+
+// SearchGroupSeparated says "Version separated from this recording"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSeparated() string {
+	return Catalog.Format(msgs.locale, "searchGroupSeparated", nil)
 }
 
 // SearchGroupSources says "{count, plural, one {# source} other {# sources}}"

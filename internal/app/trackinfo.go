@@ -199,6 +199,7 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 		info.Recording = &rec
 	}
 	if video == "" {
+		info.engine(a, now)
 		return info, nil
 	}
 	info.Surround = now != nil && st.Surround && now.SurroundURL != ""

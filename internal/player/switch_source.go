@@ -50,9 +50,20 @@ func (s State) CanSwitchSource(target media.Track) bool {
 		match.SameRecording(cur.Track, target)
 }
 
+type recordingChoices interface {
+	RecordingAllowed(id string) bool
+	RecordingPreferred(id string) bool
+}
+
+func (p *Player) recordingAllowed(id string) bool {
+	choices, ok := p.svc.(recordingChoices)
+	return !ok || choices.RecordingAllowed(id)
+}
+
 func (p *Player) canSwitchSource(uid, id string, target media.Track) bool {
 	cur, ok := p.s.Current()
-	return ok && cur.UID == uid && cur.Track.ID == id && p.loaded && !p.crossfading && !p.atEnd && p.s.CanSwitchSource(target)
+	return ok && cur.UID == uid && cur.Track.ID == id && p.loaded && !p.crossfading && !p.atEnd && p.s.CanSwitchSource(target) &&
+		p.recordingAllowed(id) && p.recordingAllowed(target.ID)
 }
 
 // SwitchSource resolves a matching recording while the current stream plays.
