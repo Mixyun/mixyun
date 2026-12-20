@@ -149,7 +149,7 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 			switch {
 			case kind == addons.KindPlugin:
 				if brand := marketSourceIcon(e.Source); brand != nil {
-					ui.Image(c, brand).Size(52, 52)
+					ui.Image(c, brand).Size(52, 52).ClipInset(0, 0, 0, 0, 11)
 				} else {
 					ui.Icon(c, icon("puzzle")).FontSize(40).TextColor(k.muted)
 				}

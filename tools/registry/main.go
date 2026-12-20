@@ -202,7 +202,7 @@ func entry(dir string, kind addons.Kind, name string) (addons.Entry, error) {
 		if err != nil {
 			return e, err
 		}
-		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Permissions: p.Permissions, API: p.API, APIMin: p.APIMin, APIMax: p.APIMax}
+		e = addons.Entry{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description, Source: p.Source, Permissions: p.Permissions, API: p.API, APIMin: p.APIMin, APIMax: p.APIMax}
 		files = p.Files
 	}
 	if e.ID != name {
