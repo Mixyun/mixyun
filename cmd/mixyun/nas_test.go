@@ -85,23 +85,37 @@ func TestNASLibrarySearch(t *testing.T) {
 		window := testerOf(t, shell, width, 1400)
 		account := app.NASAccount{Folder: "https://nas.example/music/", Username: "user"}
 		track := account.Track("Albums", "Snowfall.flac")
+		track.Artwork = localGIF(t, shell, "nas.gif", solidGIF(t, 64, 64, 10, gifColors...)).Artwork
+		checkCover := func() {
+			t.Helper()
+			window.Frame()
+			for key := range shell.art.m {
+				if key.url == track.Artwork[0].URL {
+					return
+				}
+			}
+			t.Fatalf("%d: NAS row did not request artwork", width)
+		}
 		index := app.NewNASLibrary(account, []media.Track{track})
 		shell.loads["nas-index"] = &loaded[*app.NASLibrary]{done: true, value: index}
 		show(shell, window, "/library/nas")
 		if !window.HasText(track.Title) {
 			t.Fatalf("%d: missing NAS library song: %v", width, window.Texts())
 		}
+		checkCover()
 		if width == 1280 {
 			menu := menuOf(t, window, track.Title)
 			if slices.Contains(menu, locales.PanelStartRadio()) || !slices.Contains(menu, locales.PanelAddToQueue()) {
 				t.Fatalf("NAS menu: %v", menu)
 			}
 		}
+		clear(shell.art.m)
 		shell.loads["search:snow"] = &loaded[app.SearchResponse]{done: true}
 		show(shell, window, searchPath("snow"))
 		if !window.HasText(track.Title) {
 			t.Fatalf("%d: missing search result: %v", width, window.Texts())
 		}
+		checkCover()
 	}
 }
 
