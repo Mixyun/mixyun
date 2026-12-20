@@ -6,6 +6,7 @@ package main
 // assistant*.go serves them, through internal/mcp.
 
 import (
+	_ "embed"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -24,10 +25,25 @@ const (
 	assistantHelp = "https://fzn0x.github.io/mixmusic/docs/ai-assistants/"
 )
 
+//go:embed skills/mixyun/SKILL.md
+var mixyunSkill string
+
+func (s *shell) agentSetup(c *ui.Context) {
+	s.group(c, locales.AgentSetupTitle(), func() {
+		s.row(c, locales.AgentSetupSkill(), locales.AgentSetupAbout(), func() {
+			if s.button(c, "agent-copy", locales.AgentSetupCopy(), true).Clicked() {
+				copyText(locales.AgentSetupPrompt() + "\n\n" + mixyunSkill)
+				s.notes = append(s.notes, notice(locales.AgentSetupCopied()))
+			}
+		}, "agent", "skill", "cli")
+	})
+}
+
 // assistantSettings turn AI assistants on and off, and, while they're on,
 // show the command an assistant starts and its configuration, to copy,
 // and the assistants connected.
 func (s *shell) assistantSettings(c *ui.Context) {
+	s.agentSetup(c)
 	k := &s.lk
 	s.group(c, locales.AssistantsTitle(), func() {
 		s.row(c, locales.AssistantsSwitch(), locales.AssistantsAbout(), func() {

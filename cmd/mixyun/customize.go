@@ -72,7 +72,7 @@ func (s *shell) sourceSettings(c *ui.Context) {
 			}
 			name := sourceLabel(key)
 			s.row(c, name, about, func() {
-				if sourceAccount(key) {
+				if !s.welcome.open && sourceAccount(key) {
 					if s.link(c, "source-account-"+key, locales.SettingsTabAccounts()) {
 						s.navigate("/settings/accounts")
 					}

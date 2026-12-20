@@ -1898,6 +1898,66 @@ func (msgs Messages) AccountsClientID() string {
 	return Catalog.Format(msgs.locale, "accountsClientID", nil)
 }
 
+// AgentSetupAbout says "Let your personal agent search, queue and play music. Paste the prompt into an agent that can run commands on this co…"
+// in the language the app shows.
+func AgentSetupAbout() string { return In(i18n.Locale()).AgentSetupAbout() }
+
+// AgentSetupAbout says "Let your personal agent search, queue and play music. Paste the prompt into an agent that can run commands on this co…"
+// in the language of msgs.
+func (msgs Messages) AgentSetupAbout() string {
+	return Catalog.Format(msgs.locale, "agentSetupAbout", nil)
+}
+
+// AgentSetupCopied says "Prompt copied. Paste it into your agent."
+// in the language the app shows.
+func AgentSetupCopied() string { return In(i18n.Locale()).AgentSetupCopied() }
+
+// AgentSetupCopied says "Prompt copied. Paste it into your agent."
+// in the language of msgs.
+func (msgs Messages) AgentSetupCopied() string {
+	return Catalog.Format(msgs.locale, "agentSetupCopied", nil)
+}
+
+// AgentSetupCopy says "Copy prompt"
+// in the language the app shows.
+func AgentSetupCopy() string { return In(i18n.Locale()).AgentSetupCopy() }
+
+// AgentSetupCopy says "Copy prompt"
+// in the language of msgs.
+func (msgs Messages) AgentSetupCopy() string {
+	return Catalog.Format(msgs.locale, "agentSetupCopy", nil)
+}
+
+// AgentSetupPrompt says "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
+// in the language the app shows.
+func AgentSetupPrompt() string { return In(i18n.Locale()).AgentSetupPrompt() }
+
+// AgentSetupPrompt says "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
+// in the language of msgs.
+func (msgs Messages) AgentSetupPrompt() string {
+	return Catalog.Format(msgs.locale, "agentSetupPrompt", nil)
+}
+
+// AgentSetupSkill says "Mixyun Skill (optional)"
+// in the language the app shows.
+func AgentSetupSkill() string { return In(i18n.Locale()).AgentSetupSkill() }
+
+// AgentSetupSkill says "Mixyun Skill (optional)"
+// in the language of msgs.
+func (msgs Messages) AgentSetupSkill() string {
+	return Catalog.Format(msgs.locale, "agentSetupSkill", nil)
+}
+
+// AgentSetupTitle says "Connect your personal agent"
+// in the language the app shows.
+func AgentSetupTitle() string { return In(i18n.Locale()).AgentSetupTitle() }
+
+// AgentSetupTitle says "Connect your personal agent"
+// in the language of msgs.
+func (msgs Messages) AgentSetupTitle() string {
+	return Catalog.Format(msgs.locale, "agentSetupTitle", nil)
+}
+
 // AlreadyInAddAnyway says "add anyway"
 // in the language the app shows.
 func AlreadyInAddAnyway() string { return In(i18n.Locale()).AlreadyInAddAnyway() }
@@ -3500,6 +3560,16 @@ func CmdSettingsOpenFile() string { return In(i18n.Locale()).CmdSettingsOpenFile
 // in the language of msgs.
 func (msgs Messages) CmdSettingsOpenFile() string {
 	return Catalog.Format(msgs.locale, "cmdSettingsOpenFile", nil)
+}
+
+// CmdSettingsWelcome says "Show the welcome guide"
+// in the language the app shows.
+func CmdSettingsWelcome() string { return In(i18n.Locale()).CmdSettingsWelcome() }
+
+// CmdSettingsWelcome says "Show the welcome guide"
+// in the language of msgs.
+func (msgs Messages) CmdSettingsWelcome() string {
+	return Catalog.Format(msgs.locale, "cmdSettingsWelcome", nil)
 }
 
 // CmdSpeedAt says "{kind, select, podcasts {Podcasts} other {Songs}} play at {speed}"
@@ -25250,6 +25320,106 @@ func WavyProgressTitle() string { return In(i18n.Locale()).WavyProgressTitle() }
 // in the language of msgs.
 func (msgs Messages) WavyProgressTitle() string {
 	return Catalog.Format(msgs.locale, "wavyProgressTitle", nil)
+}
+
+// WelcomeBack says "Back"
+// in the language the app shows.
+func WelcomeBack() string { return In(i18n.Locale()).WelcomeBack() }
+
+// WelcomeBack says "Back"
+// in the language of msgs.
+func (msgs Messages) WelcomeBack() string {
+	return Catalog.Format(msgs.locale, "welcomeBack", nil)
+}
+
+// WelcomeDone says "Done"
+// in the language the app shows.
+func WelcomeDone() string { return In(i18n.Locale()).WelcomeDone() }
+
+// WelcomeDone says "Done"
+// in the language of msgs.
+func (msgs Messages) WelcomeDone() string {
+	return Catalog.Format(msgs.locale, "welcomeDone", nil)
+}
+
+// WelcomeGuide says "Welcome guide"
+// in the language the app shows.
+func WelcomeGuide() string { return In(i18n.Locale()).WelcomeGuide() }
+
+// WelcomeGuide says "Welcome guide"
+// in the language of msgs.
+func (msgs Messages) WelcomeGuide() string {
+	return Catalog.Format(msgs.locale, "welcomeGuide", nil)
+}
+
+// WelcomeGuideAbout says "Set up language, sync, appearance, music sources, accounts, lyrics, startup and your personal agent."
+// in the language the app shows.
+func WelcomeGuideAbout() string { return In(i18n.Locale()).WelcomeGuideAbout() }
+
+// WelcomeGuideAbout says "Set up language, sync, appearance, music sources, accounts, lyrics, startup and your personal agent."
+// in the language of msgs.
+func (msgs Messages) WelcomeGuideAbout() string {
+	return Catalog.Format(msgs.locale, "welcomeGuideAbout", nil)
+}
+
+// WelcomeGuideOpen says "show the guide"
+// in the language the app shows.
+func WelcomeGuideOpen() string { return In(i18n.Locale()).WelcomeGuideOpen() }
+
+// WelcomeGuideOpen says "show the guide"
+// in the language of msgs.
+func (msgs Messages) WelcomeGuideOpen() string {
+	return Catalog.Format(msgs.locale, "welcomeGuideOpen", nil)
+}
+
+// WelcomeNext says "Next"
+// in the language the app shows.
+func WelcomeNext() string { return In(i18n.Locale()).WelcomeNext() }
+
+// WelcomeNext says "Next"
+// in the language of msgs.
+func (msgs Messages) WelcomeNext() string {
+	return Catalog.Format(msgs.locale, "welcomeNext", nil)
+}
+
+// WelcomeSkip says "Skip"
+// in the language the app shows.
+func WelcomeSkip() string { return In(i18n.Locale()).WelcomeSkip() }
+
+// WelcomeSkip says "Skip"
+// in the language of msgs.
+func (msgs Messages) WelcomeSkip() string {
+	return Catalog.Format(msgs.locale, "welcomeSkip", nil)
+}
+
+// WelcomeStep says "Step {step} of {steps}"
+// in the language the app shows.
+func WelcomeStep(step int, steps int) string { return In(i18n.Locale()).WelcomeStep(step, steps) }
+
+// WelcomeStep says "Step {step} of {steps}"
+// in the language of msgs.
+func (msgs Messages) WelcomeStep(step int, steps int) string {
+	return Catalog.Format(msgs.locale, "welcomeStep", map[string]any{"step": step, "steps": steps})
+}
+
+// WelcomeSync says "Connect the same GitHub repository or WebDAV folder to bring your library and settings from another computer. Choose …"
+// in the language the app shows.
+func WelcomeSync() string { return In(i18n.Locale()).WelcomeSync() }
+
+// WelcomeSync says "Connect the same GitHub repository or WebDAV folder to bring your library and settings from another computer. Choose …"
+// in the language of msgs.
+func (msgs Messages) WelcomeSync() string {
+	return Catalog.Format(msgs.locale, "welcomeSync", nil)
+}
+
+// WelcomeTitle says "Welcome to Mixyun"
+// in the language the app shows.
+func WelcomeTitle() string { return In(i18n.Locale()).WelcomeTitle() }
+
+// WelcomeTitle says "Welcome to Mixyun"
+// in the language of msgs.
+func (msgs Messages) WelcomeTitle() string {
+	return Catalog.Format(msgs.locale, "welcomeTitle", nil)
 }
 
 // WidgetsLoading says "Loading"

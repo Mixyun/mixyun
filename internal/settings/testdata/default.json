@@ -125,6 +125,7 @@
   "floatLocked": false,
   "mediaKeys": true,
   "advancedSettings": false,
+  "firstRunDone": false,
   "assistantControl": false,
   "showOnDiscord": true,
   "discordAppId": "",
