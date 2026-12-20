@@ -35,7 +35,15 @@ func (s *shell) nasMatches(query string) []media.Track {
 	return s.shownResults(media.SearchResults{Tracks: s.nasResults.tracks}).Tracks
 }
 
-func (s *shell) nasScanButton(c *ui.Context, account app.NASAccount) {
+func (s *shell) nasScanButton(c *ui.Context, account app.NASAccount, index *app.NASLibrary) {
+	// Upgrade old indexes only when browsing NAS. Consume the request once
+	// so a failed or cancelled scan waits for a manual retry.
+	if index != nil && index.Account == account && index.NeedsArtworkScan && s.sourceOn(media.SourceNAS) {
+		index.NeedsArtworkScan = false
+		if s.nasScanCancel == nil {
+			s.startNASScan(account, s.svc.Accounts.ScanNAS)
+		}
+	}
 	if s.nasScanCancel != nil {
 		if s.button(c, "nas-stop-scan", locales.LibraryCancel(), false).Clicked() {
 			s.nasScanCancel()
@@ -81,7 +89,7 @@ func (s *shell) nasLibrary(c *ui.Context, index *app.NASLibrary) {
 		if s.nasScanCancel != nil {
 			ui.Text(c, locales.ComputerScanningTitle())
 		}
-		s.nasScanButton(c, index.Account)
+		s.nasScanButton(c, index.Account, index)
 	})
 	if len(index.Tracks) > 0 {
 		s.trackList(c, "nas-library", index.Tracks, trackListOptions{album: true})

@@ -70,12 +70,12 @@ func TestNASLargeDirectory(t *testing.T) {
 		body.WriteString(davItem(fmt.Sprintf("%05d.mp3", i), false))
 	}
 	body.WriteString("</d:multistatus>")
-	got, err := parseNAS(root, strings.NewReader(body.String()))
+	got, err := parseNAS(root, strings.NewReader(body.String()), nil)
 	if err != nil || len(got) != 10000 || got[9999].Name != "09999.mp3" {
 		t.Fatalf("%d %v", len(got), err)
 	}
 	for _, broken := range []string{davStart + davItem(root.Path, true), davStart + "</d:multistatus>", "<html/>"} {
-		if _, err := parseNAS(root, strings.NewReader(broken)); err == nil {
+		if _, err := parseNAS(root, strings.NewReader(broken), nil); err == nil {
 			t.Fatal("accepted invalid response")
 		}
 	}

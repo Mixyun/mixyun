@@ -21,6 +21,7 @@ import (
 func TestNASIncrementalLibrary(t *testing.T) {
 	var version, rootReads, childReads atomic.Int32
 	var offline, removed, partial atomic.Bool
+	var imageVersion, imageReads atomic.Int32
 	cover := pngCover(32)
 	first := flacTagged(t, "TITLE=初雪", "ARTIST=Winter", "ALBUM=冬日", "COVERARTMIME=image/png", "COVERART="+base64.StdEncoding.EncodeToString(cover))
 	revised := flacTagged(t, "TITLE=新雪", "ARTIST=Winter", "ALBUM=冬日")
@@ -43,8 +44,18 @@ func TestNASIncrementalLibrary(t *testing.T) {
 				fmt.Fprint(writer, `<d:response><d:href>/music/专辑/b.flac</d:href><d:status>HTTP/1.1 403 Forbidden</d:status></d:response>`)
 			} else if !removed.Load() {
 				fmt.Fprint(writer, item("b.flac", version.Load()))
+				if v := imageVersion.Load(); v > 0 {
+					fmt.Fprint(writer, item("Cover.PNG", v))
+				}
 			}
 			fmt.Fprint(writer, "</d:multistatus>")
+		case "/music/专辑/Cover.PNG":
+			imageReads.Add(1)
+			if imageVersion.Load() == 1 {
+				fmt.Fprint(writer, "not an image")
+				return
+			}
+			writer.Write(pngCover(int(imageVersion.Load())))
 		case "/music/a.flac":
 			rootReads.Add(1)
 			http.ServeContent(writer, request, "a.flac", time.Time{}, bytes.NewReader(first))
@@ -91,7 +102,16 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	if err := cache.Set([]nasRecord{{Version: `"0"`, Track: account.Track("", "a.flac")}}); err != nil {
 		t.Fatal(err)
 	}
+	legacy, err := accounts.NASLibrary(ctx)
+	if err != nil || !legacy.NeedsArtworkScan {
+		t.Fatal("legacy artwork scan not requested", err)
+	}
+	imageVersion.Store(2)
 	index := scan()
+	if index.NeedsArtworkScan || imageReads.Load() != 0 {
+		t.Fatal("embedded covers should complete the scan without fetching folder artwork")
+	}
+	imageVersion.Store(0)
 	if len(index.Tracks) != 2 || len(index.Search("WINter 冬日 初雪")) != 2 || index.Tracks[0].DurationMs <= 0 {
 		t.Fatalf("metadata: %+v", index.Tracks)
 	}
@@ -127,6 +147,25 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	}
 	if len(index.Track("专辑", "b.flac").Artwork) != 0 {
 		t.Fatal("stale cover after tag change")
+	}
+	beforeChild = childReads.Load()
+	imageVersion.Store(1)
+	if len(scan().Track("专辑", "b.flac").Artwork) != 0 {
+		t.Fatal("accepted invalid image")
+	}
+	imageVersion.Store(2)
+	art := scan().Track("专辑", "b.flac").Artwork
+	if len(art) != 1 || len(scan().Tracks) != 2 || imageReads.Load() != 2 {
+		t.Fatal("missing or repeatedly fetched folder image")
+	}
+	imageVersion.Store(3)
+	changed := scan().Track("专辑", "b.flac").Artwork
+	if len(changed) != 1 || changed[0].URL == art[0].URL {
+		t.Fatal("stale folder image")
+	}
+	imageVersion.Store(0)
+	if len(scan().Track("专辑", "b.flac").Artwork) != 0 || childReads.Load() != beforeChild {
+		t.Fatal("folder image removal left stale art or reloaded audio")
 	}
 	offline.Store(true)
 	if _, err := accounts.ScanNAS(ctx, account); err == nil {
