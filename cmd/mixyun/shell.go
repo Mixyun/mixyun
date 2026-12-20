@@ -100,6 +100,7 @@ func (s *shell) windowContent(c *ui.Context) {
 // dialogs are the window's palette and dialogs, and what follows the
 // frame.
 func (s *shell) dialogs(c *ui.Context) {
+	s.welcomeDialog(c)
 	s.palette(c)
 	s.coverDialog(c)
 	s.updateOffer(c)

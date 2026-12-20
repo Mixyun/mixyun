@@ -271,6 +271,12 @@
     }
   },
   "accountsClientID": "Client ID",
+  "agentSetupAbout": "Let your personal agent search, queue and play music. Paste the prompt into an agent that can run commands on this computer. It will set up the Skill and check the connection.",
+  "agentSetupCopied": "Prompt copied. Paste it into your agent.",
+  "agentSetupCopy": "Copy prompt",
+  "agentSetupPrompt": "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locate the Mixyun terminal client (mixyun or mixyun-tui). If missing, install the terminal archive for this OS and architecture from https://github.com/Shizuku11451/mixyun/releases using a version compatible with my desktop app. Keep the desktop executable separate. Run status --json and confirm ok is true and instance is desktop. Leave playback and the queue untouched during setup. Report the result and any reload needed.",
+  "agentSetupSkill": "Mixyun Skill (optional)",
+  "agentSetupTitle": "Connect your personal agent",
   "alreadyInAddAnyway": "add anyway",
   "alreadyInAdded": "Added {what} to {title}",
   "@alreadyInAdded": {
@@ -587,6 +593,7 @@
     }
   },
   "cmdSettingsOpenFile": "Open the settings file",
+  "cmdSettingsWelcome": "Show the welcome guide",
   "cmdSpeedAt": "{kind, select, podcasts {Podcasts} other {Songs}} play at {speed}",
   "@cmdSpeedAt": {
     "placeholders": {
@@ -7188,6 +7195,26 @@
   "volumeUnmute": "Unmute",
   "wavyProgressDescription": "The played part of the seek bar is a gentle wave that moves while music plays and lies flat while it's paused. It holds still while your system asks for less motion.",
   "wavyProgressTitle": "Wavy progress bar",
+  "welcomeBack": "Back",
+  "welcomeDone": "Done",
+  "welcomeGuide": "Welcome guide",
+  "welcomeGuideAbout": "Set up language, sync, appearance, music sources, accounts, lyrics, startup and your personal agent.",
+  "welcomeGuideOpen": "show the guide",
+  "welcomeNext": "Next",
+  "welcomeSkip": "Skip",
+  "welcomeStep": "Step {step} of {steps}",
+  "@welcomeStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
+  "welcomeSync": "Connect the same GitHub repository or WebDAV folder to bring your library and settings from another computer. Choose Next to skip sync.",
+  "welcomeTitle": "Welcome to Mixyun",
   "widgetsLoading": "Loading",
   "widgetsTryAgain": "try again",
   "youtubeBrowserAbout": "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: Mixyun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are.",

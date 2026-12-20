@@ -162,6 +162,7 @@ type App struct {
 	// lastCrash is the crash report of the run before, until the user
 	// answers about it.
 	lastCrash string
+	firstRun  bool // settings.json was absent at startup
 	// pluginSources holds the music sources plugins registered at runtime,
 	// and the temporary audio handles prepared for them.
 	pluginSourcesOnce sync.Once
@@ -382,6 +383,8 @@ func New(opts Options) (*App, error) {
 	}
 	var err error
 	path := filepath.Join(opts.DataDir, "settings.json")
+	_, statErr := os.Stat(path)
+	a.firstRun = os.IsNotExist(statErr)
 	if a.settings, err = store.OpenWith(path, settings.Default(), settings.Decode); err != nil {
 		return nil, fmt.Errorf("opening settings: %w", err)
 	}

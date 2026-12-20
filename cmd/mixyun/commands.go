@@ -110,6 +110,7 @@ func (s *shell) commands() []command {
 			s.svc.Addons.Reload()
 			s.notes = append(s.notes, notice(locales.CmdAddonsReloaded()))
 		}},
+		{"settings.welcome", locales.CmdSettingsWelcome(), "", locales.CmdGroupSettings(), s.openWelcome},
 		{"settings.openFile", locales.CmdSettingsOpenFile(), "", locales.CmdGroupSettings(), s.openSettingsFile},
 		{"backup.export", locales.BackupExportTitle(), "", locales.CmdGroupSettings(), s.exportBackup},
 		{"backup.import", locales.BackupImportTitle(), "", locales.CmdGroupSettings(), s.chooseBackup},
@@ -130,7 +131,7 @@ func (s *shell) commands() []command {
 // window without a rail; settings.json in an editor; and the backups,
 // whose files a phone's apps keep to themselves.
 var computerCommands = map[string]bool{
-	"view.mini": true, "view.keepOnTop": true, "view.sidebar": true, "settings.openFile": true,
+	"view.mini": true, "view.keepOnTop": true, "view.sidebar": true, "settings.openFile": true, "settings.welcome": true,
 	"backup.export": true, "backup.import": true,
 }
 
