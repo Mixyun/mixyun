@@ -37,6 +37,8 @@ type Entry struct {
 	// Source is the music source a plugin provides, as its manifest says;
 	// empty for plugins that are not music sources and for old entries.
 	Source string `json:"source,omitempty"`
+	// Icon is an optional image relative to the plugin directory.
+	Icon string `json:"icon,omitempty"`
 	// Preview is an image of the add-on, relative to its folder.
 	Preview string `json:"preview,omitempty"`
 	// Colors are a theme's colors, which the app shows as swatches.
@@ -151,6 +153,7 @@ func (e Entry) validate(kind Kind) error {
 		errs = append(errs, fmt.Errorf("files must list %s", manifestName(kind)))
 	}
 	if kind == KindPlugin {
+		errs = append(errs, validatePluginIcon(e.Icon, e.Files))
 		if err := e.validateAPI(); err != nil {
 			errs = append(errs, err)
 		}

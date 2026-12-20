@@ -148,7 +148,18 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 		preview.Children(func() {
 			switch {
 			case kind == addons.KindPlugin:
-				if brand := marketSourceIcon(e.Source); brand != nil {
+				brand := marketSourceIcon(e.Source)
+				if shows && e.Icon != "" {
+					key := e.Checksums[e.Icon]
+					if key == "" {
+						key = e.Version
+					}
+					iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
+					if image := s.art.get(c, iconURL, s.artPixels(52)); image != nil {
+						brand = image
+					}
+				}
+				if brand != nil {
 					ui.Image(c, brand).Size(52, 52).ClipInset(0, 0, 0, 0, 11)
 				} else {
 					ui.Icon(c, icon("puzzle")).FontSize(40).TextColor(k.muted)
