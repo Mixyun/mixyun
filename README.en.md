@@ -7,8 +7,10 @@
 <h1 align="center">Mixyun</h1>
 
 <p align="center">
-  <strong>All-in-One Sources · Lightweight &amp; Fast · Smarter Roam · Native Agent Control · Multi-Device Sync</strong>
+  <strong>Your music is scattered across services. Play it from one queue.</strong>
 </p>
+
+<p align="center">Search your local files, streaming services, and self-hosted library together. Open a match to pick the recording you want.</p>
 
 <p align="center">
   <a href="https://github.com/Shizuku11451/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Shizuku11451/mixyun?style=flat-square" alt="Latest release" /></a>
@@ -31,38 +33,14 @@
 
 ## Highlights
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>All-in-One Music Sources</strong><br />
-      Built-in YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, and local lossless files (including <code>.cue</code> sheets). Music-source plugins from <a href="https://github.com/Shizuku11451/mixyun-plugins">mixyun-plugins</a> integrate natively into Accounts (QR sign-in), Home, Search, Library, and Roam. Progressive search streams results as each source responds and folds matching recordings across platforms for one-click source picking.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Lightweight &amp; High Performance</strong><br />
-      Pure-Go native GPU rendering — no Electron, no FFmpeg. Its built-in audio engine decodes FLAC, Opus, AAC, MP3, WAV, and Vorbis natively with fast startup, low memory, smooth scrolling, gapless playback, ReplayGain, macOS native-sample-rate passthrough, 10-band EQ (AutoEq), and pitch-preserved speed.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Smarter Multi-Source Roam</strong><br />
-      Built-in Roam aggregates candidates across local files, self-hosted libraries, and enabled plugins with <strong>Familiar</strong>, <strong>Balanced</strong>, and <strong>Explore</strong> modes. Shows recommendation reasons and undoable "Not interested", backed by a purely local taste profile (learning off by default; inspect, forget, export, or clear anytime).
-    </td>
-    <td width="50%" valign="top">
-      <strong>Native Agent Control (CLI &amp; MCP)</strong><br />
-      Built-in local MCP server and pure-Go terminal client <code>mixyun</code> (scriptable <code>--json</code> CLI, interactive TUI, and headless <code>daemon</code> that auto-attaches to desktop Mixyun) — giving AI agents native control over cross-source search, queue editing, playback, synced lyrics, and playlists.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Multi-Device Sync &amp; Handoff</strong><br />
-      Runs on macOS, Windows, Linux, Android, and the terminal. Sync settings, library, mixed playlists, play history, queue, and plugins via a private GitHub repository or WebDAV, with one-click backup/restore and LAN remote control &amp; handoff.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Word-by-Word Lyrics &amp; Desktop Overlays</strong><br />
-      Multi-source lyrics ranking, lyrics plugins, and per-track source picking, recording confirmation, and timing offset; 11 OpenAI-compatible LLM translation presets plus offline romanization for Japanese and 20+ scripts; 6 full-screen styles &amp; share cards, floating lyrics, macOS notch/menu bar, and Windows taskbar lyrics.
-    </td>
-  </tr>
-</table>
+- **Search once, play from one queue** · Search enabled sources together and play results as they arrive. Matches for the same recording are grouped so you can compare versions and pick a source.
+- **Bring your music sources** · Use YouTube Music, Spotify, local files, Navidrome, Jellyfin, and WebDAV. Sources from the <a href="https://github.com/Shizuku11451/mixyun-plugins">plugin marketplace</a> can join Search, Accounts, Home, Library, and Roam.
+- **Let Roam find the next track** · Choose Familiar, Balanced, or Explore and let Roam look across sources. Recommendations explain why they were picked, and taste learning is off by default.
+- **Follow lyrics word by word** · See translations and floating, macOS notch, or Windows taskbar lyrics. If a match is wrong, pick a different lyrics source or adjust the timing for that track.
+- **Native playback and audio** · The pure-Go audio engine supports lossless FLAC, gapless playback, ReplayGain, and a 10-band EQ. Mixyun is available on macOS, Windows, Linux, and Android.
+- **Take your queue to another computer** · Sync your library and settings through a private GitHub repo or WebDAV, and enable queue sync to resume playback when you quit on one computer and launch on another. You can also hand off playback manually to a paired device on the local network.
+
+Control playback from the terminal. The TUI and CLI can connect to a running desktop instance, and the headless `daemon` runs on its own. AI assistants can use the local MCP server.
 
 > **Also included**: 4 layouts · 14 themes &amp; cover-derived colors · OBS stream overlay · Chromecast · Last.fm / ListenBrainz / Discord.
 
@@ -104,6 +82,8 @@ Download from [Releases](https://github.com/Shizuku11451/mixyun/releases/latest)
 | **Linux** (x64 / ARM64) | `.deb` · `.rpm` · `.AppImage` · `.flatpak` · `.tar.gz` |
 | **Android 8+** | `mixyun-<version>-android.apk` (or `-arm64-v8a` / `-armeabi-v7a` / `-x86_64`) |
 | **Terminal client** (macOS / Linux / Windows) | `mixyun-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows) |
+
+> Desktop installers use the `mixmusic-` filename prefix. The installed app is Mixyun.
 
 <details>
 <summary><strong>Build from source</strong> (Desktop: Go 1.27.3+ &amp; Bun 1.2+; Terminal client: Go only)</summary>

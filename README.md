@@ -7,8 +7,10 @@
 <h1 align="center">混云 Mixyun</h1>
 
 <p align="center">
-  <strong>多源合一 · 轻量高性能 · 更懂你的漫游 · 原生 Agent 控制支持 · 多端同步</strong>
+  <strong>常听的歌散在不同平台？放进同一个播放队列。</strong>
 </p>
+
+<p align="center">把本地音乐、串流服务和自建音乐库放在一起搜。想听哪个版本，展开就能选。</p>
 
 <p align="center">
   <a href="https://github.com/Shizuku11451/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Shizuku11451/mixyun?style=flat-square" alt="最新版本" /></a>
@@ -31,38 +33,14 @@
 
 ## 核心亮点
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>多源合一</strong><br />
-      内置 YouTube Music、Spotify、Navidrome、Jellyfin、WebDAV NAS 与本地无损（支持 <code>.cue</code> 分轨），通过 <a href="https://github.com/Shizuku11451/mixyun-plugins">mixyun-plugins</a> 安装的音源插件原生融入账户扫码、首页、搜索、音乐库与漫游。统一搜索按源渐进返回，自动折叠跨平台同录音分组，随时展开切源。
-    </td>
-    <td width="50%" valign="top">
-      <strong>轻量化、高性能</strong><br />
-      纯 Go 原生 GPU 绘制，不套 Electron、不依赖 FFmpeg。自研音频引擎原生解码 FLAC / Opus / AAC / MP3 / WAV / Vorbis，低内存、启动快、滚动顺滑，支持无缝播放、ReplayGain、macOS 原采样率直出、十段 EQ（AutoEq）与变速不变调。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>更懂你的漫游与推荐</strong><br />
-      内置多音源漫游，提供<strong>熟悉 / 均衡 / 探索</strong>三档模式，跨本地、自建库与插件音源自动发现下一首。每首歌展示推荐理由，「不感兴趣」一键撤销；品味画像纯本地保存且默认关闭学习，随时查看、遗忘、导出或清除。
-    </td>
-    <td width="50%" valign="top">
-      <strong>原生 Agent 控制支持（CLI &amp; MCP）</strong><br />
-      内置本地 MCP 服务与纯 Go 终端客户端 <code>mixyun</code>（支持 <code>--json</code> CLI、交互式 TUI 与无头 <code>daemon</code>，桌面端运行时自动无缝遥控），让你的 AI Agent 原生接管跨源搜歌、编排队列、切歌、读歌词与歌单管理。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>多端同步，无缝接力</strong><br />
-      覆盖 macOS、Windows、Linux、Android 与终端。支持通过 GitHub 私有仓库或 WebDAV 同步设置、音乐库、混合歌单、播放记录、队列与插件；另支持一键打包备份恢复、局域网设备互控与播放接力。
-    </td>
-    <td width="50%" valign="top">
-      <strong>逐字歌词与桌面多形态浮层</strong><br />
-      多源歌词排序 + 歌词插件，单曲独立选源、确认录音与时间轴微调；内置 11 种兼容 OpenAI 的大模型翻译预设与本地离线罗马音/多语言转写；配齐 6 套全屏样式与分享卡片、悬浮歌词、macOS 刘海/菜单栏与 Windows 任务栏歌词。
-    </td>
-  </tr>
-</table>
+- **一个搜索框，一条播放队列** · 同时搜索已启用的音源，哪个先返回就先听哪个。同一录音会折叠成一组，展开就能比较版本和音源。
+- **把常用音源接进来** · 内置 YouTube Music、Spotify、本地音乐、Navidrome、Jellyfin 和 WebDAV。<a href="https://github.com/Shizuku11451/mixyun-plugins">插件市场</a>里的音源可接入搜索、账户、首页、音乐库和漫游。
+- **想接着听，就打开漫游** · 从多个音源找下一首，按心情选熟悉、均衡或探索。推荐会显示理由，品味学习默认关闭。
+- **边听边看逐字歌词** · 支持翻译、悬浮歌词、macOS 刘海和 Windows 任务栏歌词。遇到错版歌词，可以为单曲切换来源、微调时间。
+- **原生播放与音质** · 纯 Go 音频引擎支持无损 FLAC、无缝播放、ReplayGain 和十段 EQ。提供 macOS、Windows、Linux 和 Android 客户端。
+- **把队列带到另一台电脑** · 通过 GitHub 私有仓库或 WebDAV 同步音乐库和设置，开启队列同步后，退出一台再启动另一台就能接着听。也可在局域网内手动把播放移交给已配对的设备。
+
+还可用终端控制播放：TUI 和命令行可连接正在运行的桌面端，也可单独启动无头 `daemon`。本地 MCP 提供给 AI 助手使用。
 
 > **还有更多**：4 套布局 · 14 套内置主题与封面动态取色 · OBS 直播歌曲浮层 · Chromecast 投屏 · Last.fm / ListenBrainz / Discord 联动。
 
@@ -104,6 +82,8 @@
 | **Linux**（x64 / ARM64） | `.deb` · `.rpm` · `.AppImage` · `.flatpak` · `.tar.gz` |
 | **Android 8+** | `mixyun-版本号-android.apk`（或 `-arm64-v8a` / `-armeabi-v7a` / `-x86_64`） |
 | **终端客户端**（macOS / Linux / Windows） | `mixyun-版本号-系统-架构.tar.gz`（Windows 为 `.zip`） |
+
+> 桌面端安装包沿用 `mixmusic-` 文件名前缀，安装后的应用名为混云（Mixyun）。
 
 <details>
 <summary><strong>从源码构建</strong>（桌面端需 Go 1.27.3+ 与 Bun 1.2+，终端客户端仅需 Go）</summary>
