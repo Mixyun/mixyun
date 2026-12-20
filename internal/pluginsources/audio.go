@@ -48,7 +48,8 @@ func TokenValid(token string) bool {
 }
 
 // DefaultAudioClient builds the HTTP client for a plugin source's audio,
-// refusing private/local hosts and unapproved redirects.
+// refusing private/local hosts and unapproved redirects. Declared HTTPS
+// hosts may resolve to a TUN proxy's Fake-IP in the benchmarking range.
 func DefaultAudioClient(hosts []string) *http.Client {
 	base, _ := http.DefaultTransport.(*http.Transport)
 	var tr *http.Transport
@@ -57,19 +58,18 @@ func DefaultAudioClient(hosts []string) *http.Client {
 	} else {
 		tr = &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
 	}
-	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	dialer.Control = func(_, address string, _ syscall.RawConn) error {
-		host, _, err := net.SplitHostPort(address)
+	tr.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		ip := net.ParseIP(host)
-		if ip == nil || privateIP(ip) {
-			return errors.New("plugin audio: refusing a local or private host")
+		host = strings.ToLower(host)
+		dialer := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+		dialer.Control = func(_, resolved string, _ syscall.RawConn) error {
+			return checkAudioDialAddress(host, port, resolved, hosts)
 		}
-		return nil
+		return dialer.DialContext(ctx, network, address)
 	}
-	tr.DialContext = dialer.DialContext
 	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	return &http.Client{
 		Transport: tr,
@@ -78,11 +78,38 @@ func DefaultAudioClient(hosts []string) *http.Client {
 				return errors.New("plugin audio: too many redirects")
 			}
 			if _, err := ValidateAudioURL(req.URL.String(), hosts); err != nil {
-				return fmt.Errorf("plugin audio: refusing a redirect: %w", err)
+				return &audioAddressError{reason: "refusing a redirect: " + err.Error()}
 			}
 			return nil
 		},
 	}
+}
+
+type audioAddressError struct {
+	reason string
+}
+
+func (e *audioAddressError) Error() string { return "plugin audio: " + e.reason }
+
+func checkAudioDialAddress(host, port, resolved string, hosts []string) error {
+	resolvedHost, _, err := net.SplitHostPort(resolved)
+	if err != nil {
+		return &audioAddressError{reason: "refusing an invalid resolved address"}
+	}
+	ip := net.ParseIP(resolvedHost)
+	if ip == nil {
+		return &audioAddressError{reason: "refusing an invalid resolved IP address"}
+	}
+	if privateIP(ip) {
+		return &audioAddressError{reason: fmt.Sprintf("refusing local or private IP address %s", ip)}
+	}
+	if v4 := ip.To4(); v4 != nil && v4[0] == 198 && (v4[1] == 18 || v4[1] == 19) {
+		// The TLS transport still authenticates the original domain.
+		if port != "443" || !validPublicHostname(host) || !hostAllowed(host, hosts) {
+			return &audioAddressError{reason: fmt.Sprintf("refusing Fake-IP %s outside a declared host's HTTPS connection", ip)}
+		}
+	}
+	return nil
 }
 
 func privateIP(ip net.IP) bool {
@@ -95,8 +122,6 @@ func privateIP(ip net.IP) bool {
 		case v4[0] == 0, v4[0] == 127, v4[0] >= 224:
 			return true
 		case v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127: // carrier-grade NAT
-			return true
-		case v4[0] == 198 && (v4[1] == 18 || v4[1] == 19): // benchmarking
 			return true
 		}
 	}
@@ -237,6 +262,11 @@ func (r *pluginAudio) fetch(req *http.Request, offset, length int64) ([]byte, in
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, 0, err
+		}
+		var addressErr *audioAddressError
+		if errors.As(err, &addressErr) {
+			// The outer URL error can contain signed query parameters.
+			return nil, 0, addressErr
 		}
 		return nil, 0, errors.New("plugin audio: the network failed")
 	}
