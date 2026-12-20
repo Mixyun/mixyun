@@ -106,6 +106,9 @@ type Plugin struct {
 	Description string `json:"description,omitempty"`
 	// Main is the plugin's ES module, a file of its folder.
 	Main string `json:"main"`
+	// Source is the music source the plugin provides, such as "netease".
+	// It is empty for plugins that are not music sources.
+	Source string `json:"source,omitempty"`
 	// Permissions tell users what the plugin does that they should know
 	// of, such as "network" or "notifications".
 	Permissions []string `json:"permissions,omitempty"`
