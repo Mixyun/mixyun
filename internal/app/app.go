@@ -253,7 +253,7 @@ type App struct {
 	// roam leads with other songs. roamChoices caches each recommendation's
 	// reason for display, capped so it cannot grow without bound.
 	roamMu          sync.Mutex
-	roamPushed      map[string][]string
+	roamPushed      map[string][]media.Track
 	roamChoices     map[string]recommend.Choice
 	roamChoiceOrder []string
 	roamPrefs       *store.File[roamPrefs]

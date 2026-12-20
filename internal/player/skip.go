@@ -239,10 +239,9 @@ func (p *Player) pastEnd(m *move) {
 		// over, and none became current.
 		seed, ok = Item{Track: *p.passing.lastPlayed}, true
 	}
-	// A podcast's episode has no radio: YouTube Music's of one is of songs
-	// unlike it. Nor has a track on this computer, which goes to no
-	// service.
-	if !ok || spoken(seed.Track) || seed.Track.Source == media.SourceFile || seed.Track.Source == media.SourceNAS {
+	// Roam requests the next batch by tag, even after a file or NAS track.
+	// Ordinary radio needs a seed its service can use.
+	if !p.s.Roaming && (!ok || spoken(seed.Track) || seed.Track.Source == media.SourceFile || seed.Track.Source == media.SourceNAS) {
 		p.stopMove(m, "")
 		return
 	}

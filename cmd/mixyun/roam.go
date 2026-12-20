@@ -485,7 +485,14 @@ func (s *shell) finishRoam(ctx context.Context, tag, name string, tracks []media
 	case len(tracks) == 0:
 		s.notes = append(s.notes, notice(locales.RoamNothing(name)))
 	default:
-		s.playEndless(tracks, func(ctx context.Context) ([]media.Track, error) { return s.svc.Catalog.Roam(ctx, tag) })
+		s.playEndless(tracks, func(ctx context.Context) ([]media.Track, error) {
+			queue := s.p.State().Queue
+			queued := make([]media.Track, len(queue))
+			for i, item := range queue {
+				queued[i] = item.Track
+			}
+			return s.svc.Catalog.RoamBatch(ctx, tag, queued)
+		})
 	}
 }
 

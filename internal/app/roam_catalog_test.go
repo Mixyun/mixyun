@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -347,5 +348,60 @@ func TestRoamChoicesCacheStrictLimitAndFIFO(t *testing.T) {
 	}
 	if !hasNew5 {
 		t.Fatal("new entry file:new-5 missing from cache")
+	}
+}
+
+func TestRoamBatchDrainsPoolAndHonorsAutoplay(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	a.youtube = nil
+	catalog := &Catalog{a: a}
+	songs := roamLibrary(45, 15)
+	for _, song := range songs {
+		if err := a.Services().Collection.SetLiked(t.Context(), song, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var queued []media.Track
+	seen := map[string]bool{}
+	for _, want := range []int{20, 20, 5, 0} {
+		batch, err := catalog.RoamBatch(t.Context(), RoamLiked, queued)
+		if err != nil || len(batch) != want {
+			t.Fatalf("after %d: got %d, want %d: %v", len(queued), len(batch), want, err)
+		}
+		for _, song := range batch {
+			if seen[song.ID] {
+				t.Fatalf("repeated %s", song.ID)
+			}
+			seen[song.ID] = true
+		}
+		queued = append(queued, batch...)
+	}
+	if len(a.roamPushed[RoamLiked]) != len(songs) {
+		t.Fatalf("remembered %d songs", len(a.roamPushed[RoamLiked]))
+	}
+	if err := a.settings.Update(func(s *settings.Settings) error { s.Autoplay = false; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if tracks, err := catalog.Roam(t.Context(), RoamLiked); err != nil || len(tracks) != len(songs) {
+		t.Fatalf("autoplay off: got %d, %v", len(tracks), err)
+	}
+}
+
+func TestRoamMixesSearchWithFeedsAfterSourceFailure(t *testing.T) {
+	a := &App{}
+	pool := roamLibrary(8, 8)
+	fetch := func(tracks []media.Track) func(context.Context, string) ([]media.Track, error) {
+		return func(context.Context, string) ([]media.Track, error) { return tracks, nil }
+	}
+	got, err := a.collectRoamCandidates(t.Context(), "rock",
+		roamCandidateFetcher{search: true, fetch: fetch(pool[4:6])},
+		roamCandidateFetcher{search: true, fetch: fetch(pool[6:])},
+		roamCandidateFetcher{fetch: fetch(pool[:4])},
+		roamCandidateFetcher{fetch: func(context.Context, string) ([]media.Track, error) { return nil, errors.New("offline") }},
+		roamCandidateFetcher{fetch: fetch([]media.Track{{ID: "pl:gone/src:1", Title: "Removed"}})},
+	)
+	want := []string{"file:1", "file:2", "file:5", "file:3", "file:4", "file:7", "file:6", "file:8"}
+	if err != nil || !slices.Equal(roamTrackIDs(got), want) {
+		t.Fatalf("mixed pool: %v %v", roamTrackIDs(got), err)
 	}
 }

@@ -70,7 +70,7 @@ func TestRoamCrossSourceCandidatesDedupeAndModes(t *testing.T) {
 	familiar := media.Track{ID: "yt:familiar", Source: media.SourceYouTube, Title: "Familiar Song", Artists: []media.Ref{{Name: "Known Artist"}}, Genre: "pop"}
 	duplicate := media.Track{ID: "sp:familiar", Source: media.SourceSpotify, Title: "Familiar Song", Artists: []media.Ref{{Name: "Known Artist"}}, Genre: "pop"}
 	fresh := media.Track{ID: "file:fresh", Source: media.SourceFile, Title: "Fresh Song", Artists: []media.Ref{{Name: "New Artist"}}, Genre: "jazz"}
-	candidates, err := collectRoamCandidates(t.Context(), "pop",
+	candidates, err := (&App{}).collectRoamCandidates(t.Context(), "pop",
 		roamCandidateFetcher{name: "youtube", fetch: func(context.Context, string) ([]media.Track, error) {
 			return []media.Track{familiar}, nil
 		}},
@@ -575,7 +575,7 @@ func TestRoamEmptyResultKeepsMemory(t *testing.T) {
 	if got, err := application.orderRoam(t.Context(), "liked", nil); err != nil || len(got) != 0 {
 		t.Fatalf("empty candidates gave %d songs: %v", len(got), err)
 	}
-	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
+	if got := application.roamPushed["liked"]; !slices.Equal(roamTrackIDs(got), roamTrackIDs(pushed)) {
 		t.Fatalf("empty result changed remembered songs: %d, want %d", len(got), len(pushed))
 	}
 	again, err := application.orderRoam(t.Context(), "liked", library)
@@ -583,7 +583,7 @@ func TestRoamEmptyResultKeepsMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, track := range again[:20] {
-		if slices.Contains(pushed, player.SongKey(track)) {
+		if slices.Contains(roamTrackIDs(pushed), track.ID) {
 			t.Errorf("%s led again after its pushed memory was kept", track.ID)
 		}
 	}
@@ -606,7 +606,7 @@ func TestRoamCanceledKeepsMemory(t *testing.T) {
 	if _, err := application.orderRoam(ctx, "liked", reversed); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled roam error = %v, want context.Canceled", err)
 	}
-	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
+	if got := application.roamPushed["liked"]; !slices.Equal(roamTrackIDs(got), roamTrackIDs(pushed)) {
 		t.Errorf("a canceled answer replaced the remembered songs: %v, want %v", got, pushed)
 	}
 }
@@ -898,5 +898,28 @@ func TestRoamExportForgetAndClear(t *testing.T) {
 	}
 	if rb.Mode() != recommend.RoamFamiliar {
 		t.Fatalf("Clear reset mode to %q, want familiar", rb.Mode())
+	}
+}
+
+func TestRoamRecordingVersionsAndShortBatches(t *testing.T) {
+	a := &App{}
+	studio := media.Track{ID: "file:studio", Source: media.SourceFile, Title: "晴天", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000, ISRC: "TWA530300001"}
+	upload := studio
+	upload.ID, upload.Source, upload.Title, upload.ISRC = "pl:demo/music:42", media.PluginSource("demo", "music"), "晴天 (Official Audio)", ""
+	upload.Artists = []media.Ref{{Name: "周杰倫"}}
+	live := upload
+	live.ID, live.Title = "pl:demo/music:43", "晴天 (Live Video)"
+	other := studio
+	other.ID, other.ISRC = "file:other", "TWA530300002"
+	first, err := a.orderRoam(t.Context(), "pop", []media.Track{studio, upload, live, other})
+	if err != nil || !slices.Equal(roamTrackIDs(first), []string{studio.ID, live.ID, other.ID}) {
+		t.Fatalf("recordings %v: %v", roamTrackIDs(first), err)
+	}
+	if _, err := a.orderRoam(t.Context(), "pop", roamLibrary(2, 2)); err != nil {
+		t.Fatal(err)
+	}
+	next, err := a.orderRoamChoices(t.Context(), "pop", []media.Track{upload, roamLibrary(3, 3)[2]})
+	if err != nil || len(next) != 2 || next[0].Track.ID == upload.ID || next[1].Tier != recommend.TierRecent {
+		t.Fatalf("lost earlier recording: %+v %v", next, err)
 	}
 }

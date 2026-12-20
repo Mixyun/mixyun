@@ -91,3 +91,24 @@ func TestEndlessExhausted(t *testing.T) {
 		}
 	}
 }
+
+func TestEndlessLocalTailKeepsNewRecording(t *testing.T) {
+	for _, src := range []media.Source{media.SourceFile, media.SourceNAS} {
+		t.Run(string(src), func(t *testing.T) {
+			h := newHarness(t, Saved{}, func(f *fakeServices) { f.settings.Autoplay = true })
+			seed := track("studio", "Band")
+			seed.Source, seed.ID = src, media.ID(src, "studio")
+			copyTrack := track("upload", "Band")
+			copyTrack.Title = seed.Title + " (Official Audio)"
+			live := track("live", "Band")
+			live.Title = seed.Title + " (Live Video)"
+			h.p.PlayEndless([]media.Track{seed}, func(context.Context) ([]media.Track, error) { return []media.Track{copyTrack, live}, nil })
+			h.wait("local seed", func(p *Player) bool { return p.s.Playing && p.s.Roaming })
+			h.p.Ended()
+			h.wait("next batch or stop", func(p *Player) bool { return p.atEnd || playing("live")(p) || playing("upload")(p) })
+			if st := h.p.State(); len(st.Queue) != 2 || st.Queue[1].Track.ID != live.ID || !st.Playing {
+				t.Fatalf("unexpected continuation %v", queueIDs(st))
+			}
+		})
+	}
+}
