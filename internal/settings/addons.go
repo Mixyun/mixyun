@@ -14,8 +14,9 @@ const LegacyRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main
 const MarketplaceBaseURL = "https://mixyun-market.shizuku11451.workers.dev/"
 const DefaultRegistryURL = MarketplaceBaseURL + "registry.json"
 
-// GitHubRegistryURL identifies installations made before the move to Cloudflare.
-const GitHubRegistryURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json"
+// GitHubRegistryBaseURL also serves the frozen community registries.
+const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
+const GitHubRegistryURL = GitHubRegistryBaseURL + "registry.json"
 
 // MarketplaceRepoURL is the repository of the community marketplace.
 const MarketplaceRepoURL = "https://github.com/Shizuku11451/mixyun-plugins"
