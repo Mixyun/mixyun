@@ -121,8 +121,8 @@ func (s *shell) roamPage(c *ui.Context) {
 	k := &s.lk
 	s.pageScroll(c, func() {
 		s.headTitle = locales.RoamTitle()
-		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(14).Margin(0, 0, 28).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(24).Wrap().Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(12).Margin(0, 0, 20).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(16).Wrap().Children(func() {
 				if !tabBarNames(s, c) {
 					ui.Text(c, k.words(locales.RoamTitle())).Font(k.display).FontWeight(k.titleWeight()).FontSize(k.size(2.5)).TextColor(k.text)
 				}
@@ -166,6 +166,11 @@ func (s *shell) roamPreview(c *ui.Context) {
 	s.keepFresh(key, time.Minute)
 	res := fetch(s, key, s.svc.Catalog.RoamPreview)
 	if !res.done {
+		s.loading(c)
+		return
+	}
+	if res.err != nil && len(res.value) == 0 {
+		s.problem(c, res.err, func() { s.forget(key) })
 		return
 	}
 	if len(res.value) == 0 {
@@ -206,34 +211,32 @@ func (s *shell) roamUpcoming(c *ui.Context) {
 
 func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason string, queued bool) {
 	k := &s.lk
-	wide := !queued && s.paneWidth(c) >= 760
+	wide := s.paneWidth(c) >= 760
+	inlineReason := wide && queued
 	key := "roam-song-" + count(index)
 	ui.Row(c.Key(key)).Padding(8, 0).Gap(12).AlignItems(ui.Center).Children(func() {
-		size := float32(44)
-		if wide {
+		size := float32(56)
+		if inlineReason {
+			size = 44
+		} else if wide {
 			size = 80
 		}
 		s.cover(c, key+"-cover", t.Artwork, size, false)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, t.Title).SingleLine().TextColor(k.text).FontWeight(500)
+			ui.Text(c, t.Title).SingleLine().TextColor(k.text).FontWeight(500).Tooltip(t.Title)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				s.sourceMark(c, t.Source, false)
-				line := names(t.Artists)
-				if wide {
-					ui.Text(c, line).SingleLine().TextColor(k.muted).FontSize(k.smallSize())
-					return
+				if artist := names(t.Artists); artist != "" {
+					ui.Text(c, artist).SingleLine().MinWidth(0).Grow(1).TextColor(k.muted).FontSize(k.smallSize()).Tooltip(artist)
 				}
-				if line == "" {
-					line = reason
-				} else if reason != "" {
-					line = locales.RoamQueueLine(line, reason)
-				}
-				ui.Text(c, line).SingleLine().MinWidth(0).Grow(1).TextColor(k.muted).FontSize(k.smallSize())
 			})
-			if wide {
-				ui.Text(c, reason).TextColor(k.muted).FontSize(k.smallSize()).SingleLine()
+			if !inlineReason && reason != "" {
+				ui.Text(c, reason).TextColor(k.muted).FontSize(k.smallSize()).SingleLine().Tooltip(reason)
 			}
 		})
+		if inlineReason {
+			ui.Text(c, reason).Width(s.paneWidth(c) * 0.34).TextColor(k.muted).FontSize(k.smallSize()).SingleLine().Tooltip(reason)
+		}
 		s.likeButton(c, key+"-like", t, 16)
 		if queued {
 			play := s.buttonBase(c.Key(key+"-play")).Size(36, 36).Label(locales.PanelPlayTrack(t.Title)).Cursor(ui.CursorPointer)
@@ -258,32 +261,32 @@ func (s *shell) roamNowCard(c *ui.Context) {
 	k := &s.lk
 	t := cur.Track
 	reason := s.roamReasonLabel(t.ID)
-	card := ui.Column(c.Key("roam-now")).Padding(14).Gap(10).Margin(0, 0, 20).Radius(k.radius).Background(k.surface)
+	card := ui.Row(c.Key("roam-now")).AlignItems(ui.Center).Wrap().Padding(14).Gap(14).Margin(0, 0, 20).Radius(k.radius).Background(k.surface)
 	if !k.tonal {
 		card.Border(1, k.border)
 	}
 	card.Children(func() {
-		ui.Text(c, k.words(locales.RoamNowTitle())).FontSize(k.smallSize()).FontWeight(600).TextColor(k.accent)
-		ui.Row(c).AlignItems(ui.Center).Gap(12).Wrap().Children(func() {
-			s.cover(c, "roam-now-cover", t.Artwork, 44, false)
-			ui.Column(c).Grow(1).MinWidth(120).Gap(2).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).FontWeight(500).TextColor(k.text).SingleLine()
+		ui.Row(c).AlignItems(ui.Center).Gap(14).Grow(1).MinWidth(220).Children(func() {
+			s.cover(c, "roam-now-cover", t.Artwork, 88, false)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(c, k.words(locales.RoamNowTitle())).FontSize(k.smallSize()).FontWeight(600).TextColor(k.accent)
+				ui.Text(c, t.Title).FontSize(k.size(1.2)).FontWeight(600).TextColor(k.text).SingleLine().Tooltip(t.Title)
 				if artist := names(t.Artists); artist != "" {
-					ui.Text(c, artist).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+					ui.Text(c, artist).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().Tooltip(artist)
 				}
 				if reason != "" {
-					ui.Text(c, locales.RoamReasonLabel(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
+					ui.Text(c, locales.RoamReasonLabel(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2).Tooltip(reason)
 				}
 			})
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-				s.likeButton(c, "roam-now-like", t, 16)
-				if s.button(c, "roam-not-interested", locales.RoamNotInterested(), false).Clicked() {
-					s.setDisliked(t, true)
-				}
-				if s.button(c, "roam-next", locales.PlayerNext(), false).Clicked() {
-					s.nextTrack()
-				}
-			})
+		})
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			s.likeButton(c, "roam-now-like", t, 16)
+			if s.button(c, "roam-not-interested", locales.RoamNotInterested(), false).Clicked() {
+				s.setDisliked(t, true)
+			}
+			if s.button(c, "roam-next", locales.PlayerNext(), false).Clicked() {
+				s.nextTrack()
+			}
 		})
 	})
 }
