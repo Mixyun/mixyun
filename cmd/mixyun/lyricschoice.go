@@ -469,18 +469,38 @@ func (s *shell) saveLyricsPreference(t media.Track, pref app.LyricsPreference) {
 
 func (s *shell) invalidateTrackLyrics(t media.Track) {
 	s.forget("lyrics:" + t.ID)
-	s.forget(romajiKey(t))
-	s.forgetTrackTranslations(t)
-	for k := range s.loads {
-		if strings.HasPrefix(k, "lyrics-romanized:"+t.ID+":") {
-			delete(s.loads, k)
-		}
-	}
+	s.forgetTrackLyricsExtras(t.ID)
 	s.lyricsView.panel.scrolled = -1
 	s.lyricsView.page.scrolled = -1
 	s.lyricsView.stage.scrolled = -1
 	if s.lyricPick.picking(t.ID) {
 		s.lyricPick = lyricsPick{}
+	}
+}
+
+func (s *shell) forgetTrackLyricsExtras(trackID string) {
+	s.forget("lyrics-romaji:" + trackID)
+	translation := "lyrics-translation:" + trackID + ":"
+	romanized := "lyrics-romanized:" + trackID + ":"
+	for k := range s.loads {
+		if strings.HasPrefix(k, translation) || strings.HasPrefix(k, romanized) {
+			delete(s.loads, k)
+		}
+	}
+}
+
+// Refreshes keep the previous lyrics while waiting. Once the new lyrics
+// arrive, discard any text derived from different lines or timings.
+func (s *shell) updateTrackLyricsExtras(trackID string, before, after any) {
+	old, oldOK := before.(lyrics.Lyrics)
+	next, nextOK := after.(lyrics.Lyrics)
+	if !oldOK || !nextOK {
+		return
+	}
+	if old.Language != next.Language || !slices.EqualFunc(old.Lines, next.Lines, func(a, b lyrics.Line) bool {
+		return a.TimeMs == b.TimeMs && a.Text == b.Text && a.Translation == b.Translation && slices.Equal(a.Words, b.Words)
+	}) {
+		s.forgetTrackLyricsExtras(trackID)
 	}
 }
 

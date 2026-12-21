@@ -942,14 +942,15 @@ type loaded[T any] struct {
 // comes, and a refresh that fails keeps it after.
 func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)) *loaded[T] {
 	// A plugin registering or releasing a lyrics provider changes which
-	// source answers a track. Every window keeps its own lyrics loads under
-	// "lyrics:<track id>" and candidates under "lyrics-candidates:<track id>",
-	// so drop them all before one is served again.
+	// source answers a track. Drop each window's lyrics, candidates and
+	// derived text before serving any of them again.
 	if strings.HasPrefix(key, "lyrics:") || strings.HasPrefix(key, "lyrics-candidates:") {
 		if rev := s.a.LyricsProviderRevision(); rev != s.lyricsProviders {
 			s.lyricsProviders = rev
 			for k := range s.loads {
-				if strings.HasPrefix(k, "lyrics:") || strings.HasPrefix(k, "lyrics-candidates:") {
+				kind, _, _ := strings.Cut(k, ":")
+				switch kind {
+				case "lyrics", "lyrics-candidates", "lyrics-translation", "lyrics-romaji", "lyrics-romanized":
 					delete(s.loads, k)
 				}
 			}
@@ -977,8 +978,8 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 		defer cancel()
 		v, err := get(ctx)
 		s.update(func() {
-			// An answer to an older ask that comes last is older too.
-			if l.asks != ask {
+			// Ignore answers superseded by another ask or an invalidation.
+			if l.asks != ask || s.loads[key] != l {
 				return
 			}
 			l.refreshing, l.quiet = false, false
@@ -988,6 +989,9 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 					s.refreshFailed(err)
 				}
 				return
+			}
+			if trackID, isLyrics := strings.CutPrefix(key, "lyrics:"); isLyrics && l.done && err == nil {
+				s.updateTrackLyricsExtras(trackID, l.value, v)
 			}
 			l.value, l.err, l.done = v, err, true
 			l.at = time.Now().Round(0)
