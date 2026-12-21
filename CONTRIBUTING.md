@@ -9,14 +9,14 @@ not work.
 
 [community/README.md](community/README.md) explains how to develop add-ons;
 publish community themes, music-source plugins, and lyrics plugins to
-[Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins).
+[Mixyun/plugins](https://github.com/Mixyun/plugins).
 
 ## The app
 
 You need [Go](https://go.dev/dl/) 1.27.3 or later and [Bun](https://bun.sh) 1.2 or later.
 
 ```sh
-git clone https://github.com/Shizuku11451/mixyun
+git clone https://github.com/Mixyun/mixyun
 cd mixyun
 bun install
 bun run dev
@@ -365,8 +365,8 @@ What only the maintainer can do, once:
 
    ```sh
    keytool -genkeypair -keystore mixyun-upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mixyun"
-   base64 -w0 mixyun-upload.jks | gh secret set ANDROID_KEYSTORE --repo Shizuku11451/mixyun
-   gh secret set ANDROID_KEYSTORE_PASSWORD --repo Shizuku11451/mixyun
+   base64 -w0 mixyun-upload.jks | gh secret set ANDROID_KEYSTORE --repo Mixyun/mixyun
+   gh secret set ANDROID_KEYSTORE_PASSWORD --repo Mixyun/mixyun
    ```
 
    A PKCS12 keystore gives the key the keystore's password, so
@@ -509,7 +509,7 @@ kept up to date there.
 
 ## Reports
 
-Open an [issue](https://github.com/Shizuku11451/mixyun/issues) with what you did,
+Open an [issue](https://github.com/Mixyun/mixyun/issues) with what you did,
 what happened, and what you expected, with your system and Mixyun's
 version (Settings › About). For security problems, see
 [SECURITY.md](SECURITY.md) instead.

@@ -3,7 +3,7 @@
 
 The Mixyun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
 
-Themes and plugins are add-ons: a theme sets Mixyun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. Mixyun's default marketplace reads from the independent repository [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
+Themes and plugins are add-ons: a theme sets Mixyun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. Mixyun's default marketplace reads the Cloudflare registry published from [Mixyun/plugins](https://github.com/Mixyun/plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
 
 ## Open the marketplace
 
@@ -144,6 +144,6 @@ and **open plugins folder** in Settings › Plugins open them.
   and shows a complete one.
 - [Plugins](plugins.md) documents the plugin API, with its types, and how
   to try a plugin from the plugins folder.
-- [the marketplace repository's README](https://github.com/Shizuku11451/mixyun-plugins/blob/main/README.md)
+- [the marketplace repository's README](https://github.com/Mixyun/plugins/blob/main/README.md)
   tells how to share yours: you add its folder in a pull request, and once
   it's merged, it shows in everyone's marketplace.

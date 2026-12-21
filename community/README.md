@@ -1,7 +1,6 @@
 # Community themes and plugins
 
-Mixyun's default marketplace reads its catalog from the independent plugin
-repository [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins)
+Mixyun's default marketplace reads the Cloudflare catalog published from [Mixyun/plugins](https://github.com/Mixyun/plugins)
 (`registry.json`, with SHA-256 checksums for every file). Users can also
 point Settings › Marketplace at any custom HTTPS registry or turn remote
 catalog fetching off.
@@ -16,7 +15,7 @@ them to JavaScript.
 ## Share a theme or plugin
 
 To publish a community theme or plugin to the default Mixyun marketplace,
-submit it to [Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins).
+submit it to [Mixyun/plugins](https://github.com/Mixyun/plugins).
 
 To add or update an in-repo reference add-on here:
 
@@ -36,7 +35,7 @@ To add or update an in-repo reference add-on here:
    go run ./tools/registry -check
    ```
 
-5. Open a pull request against `Shizuku11451/mixyun` with a screenshot.
+5. Open a pull request against `Mixyun/mixyun` with a screenshot.
 
 ## What reviewers check
 

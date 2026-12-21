@@ -4,7 +4,7 @@
 <h1 align="center">混云 Mixyun</h1>
 <p align="center"><strong>把散在各处的音乐，放进同一个播放器。</strong></p>
 <p align="center">本地、NAS 和在线音乐一起搜，放进同一张歌单，让漫游接着放。<br><sub>开源音乐播放器 · macOS · Windows · Linux · Android · 终端</sub></p>
-<p align="center"><a href="https://github.com/Shizuku11451/mixyun/releases/latest"><strong>下载混云</strong></a>　 ·　 <a href="https://github.com/Shizuku11451/mixyun-plugins">插件市场</a>　 ·　 <a href="https://github.com/Shizuku11451/mixyun/blob/main/docs/getting-started.md">使用文档</a>　 ·　 <a href="https://github.com/Shizuku11451/mixyun/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/Mixyun/mixyun/releases/latest"><strong>下载混云</strong></a>　 ·　 <a href="https://github.com/Mixyun/plugins">插件市场</a>　 ·　 <a href="https://github.com/Mixyun/mixyun/blob/main/docs/getting-started.md">使用文档</a>　 ·　 <a href="https://github.com/Mixyun/mixyun/issues">反馈问题</a></p>
 
 ![《春日影 (MyGO!!!!! ver.)》全屏歌词与播放队列](docs/mixyun/haruhikage/stage.png)
 
@@ -49,7 +49,7 @@
 
 > 这首歌是谁唱的？找一首同歌手的歌，排到下一首。
 
-在桌面端打开 **设置 → 桌面 → AI 助手**，启用本地 MCP，把混云提供的配置复制到助手中。连接后，助手就能查看当前播放、搜索音乐、读取歌单和安排下一首。[查看接入步骤](https://github.com/Shizuku11451/mixyun/blob/main/docs/ai-assistants.md)
+在桌面端打开 **设置 → 桌面 → AI 助手**，启用本地 MCP，把混云提供的配置复制到助手中。连接后，助手就能查看当前播放、搜索音乐、读取歌单和安排下一首。[查看接入步骤](https://github.com/Mixyun/mixyun/blob/main/docs/ai-assistants.md)
 
 喜欢用键盘点歌，可以运行 `mixyun` 打开终端界面，搜歌、看歌词、管理队列。命令行可以连接正在运行的桌面端，也可以配合服务器上的独立守护进程使用。
 
@@ -59,7 +59,7 @@ mixyun search '春日影' --limit 5 --json
 mixyun queue --json
 ~~~
 
-[终端客户端文档](https://github.com/Shizuku11451/mixyun/blob/main/docs/terminal.md) · [插件开发](https://github.com/Shizuku11451/mixyun/blob/main/docs/plugins.md)
+[终端客户端文档](https://github.com/Mixyun/mixyun/blob/main/docs/terminal.md) · [插件开发](https://github.com/Mixyun/mixyun/blob/main/docs/plugins.md)
 
 ## 音频输出与性能
 
@@ -71,11 +71,11 @@ mixyun queue --json
 | :---: | :---: | :---: |
 | **0.43 秒** | **12.5 ms** | **163–164 MiB** |
 
-热启动取中位数，滚动取原生窗口呈现间隔 P95 的三轮中位数。[测试条件与原始数据](https://github.com/Shizuku11451/mixyun/blob/main/docs/performance.md)
+热启动取中位数，滚动取原生窗口呈现间隔 P95 的三轮中位数。[测试条件与原始数据](https://github.com/Mixyun/mixyun/blob/main/docs/performance.md)
 
 ## 下载与安装
 
-[**下载最新版本**](https://github.com/Shizuku11451/mixyun/releases/latest) · [首次启动与安装说明](https://github.com/Shizuku11451/mixyun/blob/main/docs/getting-started.md) · [更新日志](https://github.com/Shizuku11451/mixyun/blob/main/CHANGELOG.md)
+[**下载最新版本**](https://github.com/Mixyun/mixyun/releases/latest) · [首次启动与安装说明](https://github.com/Mixyun/mixyun/blob/main/docs/getting-started.md) · [更新日志](https://github.com/Mixyun/mixyun/blob/main/CHANGELOG.md)
 
 | 平台 | 选择安装包 |
 | --- | --- |
@@ -97,4 +97,4 @@ mixyun queue --json
 
 混云源自 [MixMusic](https://github.com/fzn0x/mixmusic)，现独立开发。感谢 MixMusic 的作者和贡献者，也感谢 [MyGo](https://github.com/egoist/mygo) 提供桌面与 Android 客户端使用的原生界面框架。
 
-混云按 [MIT](https://github.com/Shizuku11451/mixyun/blob/main/LICENSE-MIT) 或 [GPL-3.0](https://github.com/Shizuku11451/mixyun/blob/main/LICENSE-GPL) 双许可发布。
+混云按 [MIT](https://github.com/Mixyun/mixyun/blob/main/LICENSE-MIT) 或 [GPL-3.0](https://github.com/Mixyun/mixyun/blob/main/LICENSE-GPL) 双许可发布。

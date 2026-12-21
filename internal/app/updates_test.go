@@ -348,7 +348,7 @@ func TestDecideUpdate(t *testing.T) {
 func TestCheckTaggedNoManifest(t *testing.T) {
 	noManifestBody := `{
 		"tag_name": "v0.9.0",
-		"html_url": "https://github.com/Shizuku11451/mixyun/releases/tag/v0.9.0",
+		"html_url": "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
 		"assets": [
 			{"name": "mixmusic-0.9.0-linux-amd64.tar.gz", "browser_download_url": "https://example.com/archive.tar.gz"}
 		]
@@ -359,7 +359,7 @@ func TestCheckTaggedNoManifest(t *testing.T) {
 	defer srv.Close()
 
 	a := &App{}
-	raw404 := errors.New("mygo: checking for updates: GET https://github.com/Shizuku11451/mixyun/releases/latest/download/update-linux-amd64.json: 404 Not Found")
+	raw404 := errors.New("mygo: checking for updates: GET https://github.com/Mixyun/mixyun/releases/latest/download/update-linux-amd64.json: 404 Not Found")
 	up, err := a.checkTaggedFrom(context.Background(), srv.Client(), srv.URL, raw404)
 	if !errors.Is(err, errNoUpdateManifest) {
 		t.Fatalf("checkTaggedFrom without manifest = %v, want errNoUpdateManifest", err)

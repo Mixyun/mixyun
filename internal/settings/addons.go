@@ -15,11 +15,14 @@ const MarketplaceBaseURL = "https://mixyun-market.shizuku11451.workers.dev/"
 const DefaultRegistryURL = MarketplaceBaseURL + "registry.json"
 
 // GitHubRegistryBaseURL also serves the frozen community registries.
-const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
+const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/Mixyun/plugins/main/"
 const GitHubRegistryURL = GitHubRegistryBaseURL + "registry.json"
 
+// PersonalRegistryURL identifies installs made before the organization transfer.
+const PersonalRegistryURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json"
+
 // MarketplaceRepoURL is the repository of the community marketplace.
-const MarketplaceRepoURL = "https://github.com/Shizuku11451/mixyun-plugins"
+const MarketplaceRepoURL = "https://github.com/Mixyun/plugins"
 
 // MarketplaceShareURL tells how to share an add-on with the marketplace.
 const MarketplaceShareURL = MarketplaceRepoURL + "/blob/main/README.md"
@@ -64,7 +67,7 @@ func (a Addons) clean(d Addons) Addons {
 	switch a.RegistryURL {
 	case "":
 		a.RegistryURL = d.RegistryURL
-	case WebRegistryURL, GitHubRegistryURL:
+	case WebRegistryURL, GitHubRegistryURL, PersonalRegistryURL:
 		a.RegistryURL = d.RegistryURL
 	case LegacyRegistryURL:
 		// The old default follows a new default, while any address the

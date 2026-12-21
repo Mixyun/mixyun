@@ -20,15 +20,15 @@ func TestUpdateMissingManifest(t *testing.T) {
 		Version:  "0.9.0",
 		Newer:    true,
 		Date:     "2026-12-09T12:57:00Z",
-		Page:     "https://github.com/Shizuku11451/mixyun/releases/tag/v0.9.0",
-		Download: "https://github.com/Shizuku11451/mixyun/releases/download/v0.9.0/mixmusic-0.9.0-linux-amd64.tar.gz",
+		Page:     "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
+		Download: "https://github.com/Mixyun/mixyun/releases/download/v0.9.0/mixmusic-0.9.0-linux-amd64.tar.gz",
 		File:     "mixmusic-0.9.0-linux-amd64.tar.gz",
 	}
 	noFile := app.Release{
 		Version: "0.9.0",
 		Newer:   true,
 		Date:    "2026-12-09T12:57:00Z",
-		Page:    "https://github.com/Shizuku11451/mixyun/releases/tag/v0.9.0",
+		Page:    "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
 	}
 	installable := withFile
 	installable.Installable = true

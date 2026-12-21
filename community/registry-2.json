@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseUrl": "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/",
+  "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/",
   "themes": [
     {
       "id": "dracula",
