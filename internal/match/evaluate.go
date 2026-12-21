@@ -52,6 +52,17 @@ func Judge(t, candidate media.Track) (Verdict, float64) {
 
 // Evaluate scores candidate against t and explains the result.
 func Evaluate(t, candidate media.Track) Assessment {
+	return evaluate(t, candidate, true)
+}
+
+// JudgeLyrics scores a lyrics provider's partial recording metadata. The
+// provider may list only the lead artist and omit the release album.
+func JudgeLyrics(t, candidate media.Track) (Verdict, float64) {
+	a := evaluate(t, candidate, false)
+	return a.Version, a.Score
+}
+
+func evaluate(t, candidate media.Track, compareReleases bool) Assessment {
 	sv, cv := ParseVersion(titleWithoutArtist(t)), ParseVersion(titleWithoutArtist(candidate))
 	version := CompareVersions(sv, cv)
 
@@ -99,7 +110,7 @@ func Evaluate(t, candidate media.Track) Assessment {
 	// common ISRC, only merge audio releases with compatible credits and
 	// timing. Music videos can credit the channel and include an intro.
 	var conflict string
-	if verdict == VerdictSame && !isrcKnown && !t.Video && !candidate.Video {
+	if compareReleases && verdict == VerdictSame && !isrcKnown && !t.Video && !candidate.Video {
 		switch {
 		case t.DurationMs > 0 && candidate.DurationMs > 0 && abs(t.DurationMs-candidate.DurationMs) > 5000:
 			conflict = "duration: audio lengths differ by more than five seconds"
