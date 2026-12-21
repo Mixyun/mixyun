@@ -278,13 +278,17 @@ func (r *pluginAudio) fetch(req *http.Request, offset, length int64) ([]byte, in
 	default:
 		return nil, 0, fmt.Errorf("plugin audio: the server answered HTTP %d", res.StatusCode)
 	}
+	var mp4Container bool
 	if kind := strings.TrimSpace(res.Header.Get("Content-Type")); kind != "" {
 		base, _, err := mime.ParseMediaType(kind)
 		if err != nil {
 			return nil, 0, errors.New("plugin audio: the response has no valid content type")
 		}
 		base = strings.ToLower(base)
-		if base != "application/octet-stream" && !strings.HasPrefix(base, "audio/") {
+		// Some DASH CDNs label the separate audio representation video/mp4.
+		// Require an MP4 declaration, an MP4 header and normal audio decoding.
+		mp4Container = base == "video/mp4" && r.mimeType == "audio/mp4"
+		if !mp4Container && base != "application/octet-stream" && !strings.HasPrefix(base, "audio/") {
 			return nil, 0, fmt.Errorf("plugin audio: the server answered %q, not audio", base)
 		}
 	}
@@ -297,6 +301,9 @@ func (r *pluginAudio) fetch(req *http.Request, offset, length int64) ([]byte, in
 		return nil, 0, errors.New("plugin audio: the audio was cut short")
 	}
 	if offset == 0 {
+		if mp4Container && !hasMP4Header(data) {
+			return nil, 0, errors.New("plugin audio: the response is not an MP4 container")
+		}
 		if !looksLikeAudio(data) {
 			return nil, 0, errors.New("plugin audio: the server did not answer with playable audio")
 		}
@@ -327,6 +334,10 @@ func parsePluginRange(value string) (start, end, size int64, ok bool) {
 	return start, end, size, true
 }
 
+func hasMP4Header(data []byte) bool {
+	return len(data) >= 12 && string(data[4:8]) == "ftyp"
+}
+
 func looksLikeAudio(data []byte) bool {
 	if len(data) >= 3 && string(data[:3]) == "ID3" {
 		return true
@@ -343,7 +354,7 @@ func looksLikeAudio(data []byte) bool {
 	if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WAVE" {
 		return true
 	}
-	if len(data) >= 12 && string(data[4:8]) == "ftyp" {
+	if hasMP4Header(data) {
 		return true
 	}
 	limit := min(len(data)-1, 4096)

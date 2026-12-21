@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -58,5 +59,34 @@ func TestPluginAudioReportsBlockedAddressWithoutURL(t *testing.T) {
 	const want = "plugin audio: refusing local or private IP address 127.0.0.1"
 	if err == nil || err.Error() != want {
 		t.Fatalf("fetch error = %v, want %q", err, want)
+	}
+}
+
+func TestPluginDASHContainerType(t *testing.T) {
+	for _, tc := range []struct {
+		declared, served, header string
+		wantOK                   bool
+	}{
+		{"audio/mp4", "video/mp4", "\x00\x00\x00\x18ftypisom", true},
+		{"audio/mpeg", "video/mp4", "\x00\x00\x00\x18ftypisom", false},
+		{"audio/mp4", "video/mp4", "ID3notanmp4!", false},
+		{"audio/mp4", "video/webm", "\x00\x00\x00\x18ftypisom", false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", tc.served)
+			w.Header().Set("Content-Range", "bytes 0-11/128")
+			w.WriteHeader(http.StatusPartialContent)
+			w.Write([]byte(tc.header))
+		}))
+		reader := pluginAudio{client: server.Client(), mimeType: tc.declared}
+		req, err := http.NewRequest(http.MethodGet, server.URL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = reader.fetch(req, 0, 12)
+		server.Close()
+		if (err == nil) != tc.wantOK {
+			t.Errorf("declared %s, served %s, header %q: %v", tc.declared, tc.served, tc.header, err)
+		}
 	}
 }
