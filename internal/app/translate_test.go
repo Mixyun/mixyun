@@ -222,3 +222,29 @@ func TestTranslateLyricsLLM(t *testing.T) {
 		t.Errorf("Unison's translation = %+v, %v", tr, err)
 	}
 }
+
+func TestTranslateLyricsSource(t *testing.T) {
+	c, server := newTranslationCatalog(t, t.TempDir())
+	c.a.lyricsPicks = newLyricsPicks(t.TempDir())
+	c.a.lyricsMemo = newMemo[lyrics.Lyrics](4)
+	l := lyrics.Lyrics{Language: "ja", Lines: []lyrics.Line{
+		{Text: "紙の凧", Translation: "//"},
+		{Text: "空へ", Translation: "飞向天空"},
+	}}
+	ctx := context.Background()
+	tr, err := c.TranslateLyrics(ctx, kites, l, "zh")
+	if err != nil || len(tr.Lines) != 2 || tr.Lines[0].Text != "" || tr.Lines[1].Text != "飞向天空" || server.asks.Load() != 0 {
+		t.Fatalf("source translation = %+v, %v, requests = %d", tr, err, server.asks.Load())
+	}
+	tr, err = c.TranslateLyrics(ctx, kites, l, "en")
+	if err != nil || tr.Lines[1].Text != "en: 空へ" {
+		t.Fatalf("other target = %+v, %v", tr, err)
+	}
+	if err := c.SetLyricsPreference(kites, LyricsPreference{TranslationSource: TranslationUnison}); err != nil {
+		t.Fatal(err)
+	}
+	tr, err = c.TranslateLyrics(ctx, kites, l, "zh")
+	if err != nil || tr.Lines[1].Text != "zh: 空へ" {
+		t.Fatalf("explicit Unison = %+v, %v", tr, err)
+	}
+}
