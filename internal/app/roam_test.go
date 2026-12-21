@@ -15,6 +15,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/gitsync"
+	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -991,5 +992,20 @@ func TestRoamAccessChecksReplacementsBeforeTruncating(t *testing.T) {
 	choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 1, true)
 	if err != nil || checked != len(songs) || len(choices) != 1 || choices[0].Track.ID != songs[2].ID {
 		t.Fatalf("checked=%d choices=%v err=%v", checked, choices, err)
+	}
+}
+
+func TestRoamOfficialVideoCredits(t *testing.T) {
+	studio := media.Track{ID: "file:song", Title: "叶有灯", DurationMs: 245000, Artists: []media.Ref{{Name: "MyGO!!!!!"}}}
+	upload := media.Track{ID: "pl:demo/music:mv", Source: media.PluginSource("demo", "music"), DurationMs: 246000,
+		Title: "【Official Music Video】叶有灯（Candle） / MyGO!!!!!【原创歌曲】", Artists: []media.Ref{{Name: "Shared channel"}}}
+	live := upload
+	live.ID, live.Title = "pl:demo/music:live", "【Official Music Video】叶有灯（Live） / MyGO!!!!!"
+	other := upload
+	other.ID, other.Title = "pl:demo/music:other", "【Official Music Video】叶有灯 / CRYCHIC"
+	var recordings match.Recordings
+	key := recordings.Key(upload)
+	if recordings.Key(studio) != key || recordings.Key(live) == key || recordings.Key(other) == key {
+		t.Fatal("expected only the matching official upload to share the studio recording")
 	}
 }

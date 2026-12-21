@@ -1,7 +1,9 @@
 package match
 
 import (
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 )
@@ -23,6 +25,7 @@ func (r *Recordings) Key(t media.Track) string {
 		r.byID = make(map[string]string)
 		r.groups = make(map[string][]*media.Track)
 	}
+	t = officialVideoCredits(t)
 	v := ParseVersion(titleWithoutArtist(t))
 	title := titleKey(normalize(v.BaseTitle))
 	isrc := normalizeISRC(t.ISRC)
@@ -64,4 +67,38 @@ func (r *Recordings) Key(t media.Track) string {
 	}
 	r.byID[t.ID] = t.ID
 	return t.ID
+}
+
+var translatedTitle = regexp.MustCompile(`^[A-Za-z]+( [A-Za-z]+)*$`)
+var cjkTitle = regexp.MustCompile(`[\p{Han}\p{Hiragana}\p{Katakana}]`)
+
+// Official uploads may credit a shared channel while the title explicitly
+// names the performer. Normalize only the comparison copy, not the queue.
+func officialVideoCredits(t media.Track) media.Track {
+	if _, _, ok := media.ParsePluginSource(t.Source); !ok {
+		return t
+	}
+	title, marked := strings.CutPrefix(t.Title, "【Official Music Video】")
+	if !marked {
+		return t
+	}
+	song, performer, ok := strings.Cut(title, " / ")
+	performer = strings.TrimSpace(strings.TrimSuffix(performer, "【原创歌曲】"))
+	if !ok || performer == "" || strings.ContainsAny(performer, "【】/()（）") {
+		return t
+	}
+	song = strings.TrimSpace(song)
+	// Keep live, remix and other edition markers; drop a redundant artist
+	// label or an English translation of a CJK title only.
+	if base, suffix, bracketed, ok := cutTrailing(song); ok && bracketed && base != "" {
+		_, edition := markOf(suffix)
+		if suffix == performer+" ver." || (!edition && translatedTitle.MatchString(suffix) && cjkTitle.MatchString(base)) {
+			song = strings.TrimSpace(base)
+		}
+	}
+	if song != "" {
+		t.Title = song
+		t.Artists = []media.Ref{{Name: performer}}
+	}
+	return t
 }

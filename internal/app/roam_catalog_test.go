@@ -513,3 +513,27 @@ func TestRoamMetadataIsBoundedAndPreviewIsOffline(t *testing.T) {
 		t.Fatalf("cached preview: %v %d %v", preview, calls, err)
 	}
 }
+
+func TestRoamPersonalEmptyRadioDoesNotSearchUploader(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	src := media.PluginSource("videos", "channel")
+	seed := media.Track{ID: media.ID(src, "one"), Source: src, Title: "Song", Artists: []media.Ref{{Name: "Uploader"}}}
+	remove, err := a.PluginSources().Register("videos", "Videos", "channel", "Music", []string{"*.example.com"},
+		func(context.Context, string) ([]media.Track, error) {
+			t.Error("empty music radio fell back to a channel search")
+			return nil, nil
+		},
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil },
+		pluginsources.Options{Radio: func(context.Context, media.Track) ([]media.Track, error) { return nil, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	if err := a.library.SetLiked(seed, true); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := a.Services().Catalog.Roam(t.Context(), RoamPersonal)
+	if err != nil || len(tracks) != 1 || tracks[0].ID != seed.ID {
+		t.Fatalf("expected the liked song, got %v, %v", tracks, err)
+	}
+}

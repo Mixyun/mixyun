@@ -192,9 +192,9 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 		if seed, ok := seeds[src]; ok {
 			add(src, false, func(ctx context.Context) ([]media.Track, error) {
 				if entry.Radio {
-					if tracks, err := a.PluginSources().Radio(ctx, src, seed); len(tracks) > 0 || ctx.Err() != nil {
-						return tracks, err
-					}
+					// A plugin can intentionally exclude non-music results. Its
+					// artist field may identify an uploader or channel.
+					return a.PluginSources().Radio(ctx, src, seed)
 				}
 				return a.PluginSources().Search(ctx, src, seed.Artists[0].Name)
 			})
