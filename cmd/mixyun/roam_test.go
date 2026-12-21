@@ -18,6 +18,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/recommend"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tools"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -407,6 +408,10 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 
 func TestRoamPluginRemoval(t *testing.T) {
 	s := newTestShell(t)
+	// Keep the empty preview independent of the OS credential store.
+	customize(t, s, func(c *settings.Customize) {
+		c.SourcesOff = []string{settings.SourceNAS}
+	})
 	remove, src := registerDesktopSource(t, s, "demo", "Demo", func(context.Context, string) ([]media.Track, error) { return nil, nil })
 	defer remove()
 	song := media.Track{ID: "pl:demo/demo:42", Source: src, Title: "Plugin song", Artists: []media.Ref{{Name: "Demo artist"}}}
