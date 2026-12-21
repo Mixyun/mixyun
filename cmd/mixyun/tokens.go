@@ -152,11 +152,11 @@ func nowPlayingLayout(pane, room float32, tok designTokens, gutter float32) nowL
 	if pane < 640 {
 		// The sleeve goes above the lyrics, leaving them room.
 		lay.Stack = true
-		lay.Gap = tok.Space6
-		lay.Sleeve = min(pane, max(160, room*0.4))
+		lay.Gap = tok.Space4
+		lay.Sleeve = min(pane*0.28, room*0.26, 144)
 		return lay
 	}
-	lay.Sleeve = max(0, min(max(200, pane*0.36), room-48, 460))
+	lay.Sleeve = max(0, min(max(200, pane*0.36), room-128, 460))
 	col := pane - lay.Sleeve - lay.Gap
 	lay.LyricsMax = min(max(col, 0), lyricsMeasure)
 	return lay

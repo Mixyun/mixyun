@@ -34,10 +34,17 @@ func (s *shell) playerBar(c *ui.Context) {
 	} else if !bare {
 		bar.Background(k.surface).BorderWidth(1, 0, 0, 0).BorderColor(k.border)
 	}
+	trackWidth, transportWidth := float32(140), float32(320)
+	w, _ := c.Size()
+	compact := w < 900 && s.router.Path() == "/now-playing"
+	if compact {
+		bar.Gap(8)
+		trackWidth, transportWidth = 72, 248
+	}
 	bar.Children(func() {
 		// What plays gives up room before the volume does: its title trims.
-		ui.Row(c).Grow(1).Basis(0).MinWidth(140).Gap(12).Children(func() { s.nowPlayingInfo(c) })
-		ui.Column(c).Grow(1.6).Basis(0).MinWidth(320).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Grow(1).Basis(0).MinWidth(trackWidth).Gap(12).Children(func() { s.nowPlayingInfo(c, compact) })
+		ui.Column(c).Grow(1.6).Basis(0).MinWidth(transportWidth).Gap(6).AlignItems(ui.Center).Children(func() {
 			s.transport(c)
 			s.progress(c)
 		})
@@ -55,7 +62,7 @@ func (k *look) barRoom() float32 {
 	return k.player
 }
 
-func (s *shell) nowPlayingInfo(c *ui.Context) {
+func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 	k := &s.lk
 	cur, ok := s.st.Current()
 	if !ok {
@@ -63,6 +70,12 @@ func (s *shell) nowPlayingInfo(c *ui.Context) {
 		return
 	}
 	t := cur.Track
+	// The page already shows the artwork and credits above the controls.
+	if compact {
+		s.likeButton(c, "player-like", t, 18)
+		s.dislikeButton(c, "player-dislike", t, 18)
+		return
+	}
 	// The artwork fills a short bar, but its margins.
 	size := float32(62)
 	if k.player < 80 {
