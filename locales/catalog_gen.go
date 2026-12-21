@@ -18980,16 +18980,6 @@ func (msgs Messages) RoamExported(file string) string {
 	return Catalog.Format(msgs.locale, "roamExported", map[string]any{"file": file})
 }
 
-// RoamForYou says "For you"
-// in the language the app shows.
-func RoamForYou() string { return In(i18n.Locale()).RoamForYou() }
-
-// RoamForYou says "For you"
-// in the language of msgs.
-func (msgs Messages) RoamForYou() string {
-	return Catalog.Format(msgs.locale, "roamForYou", nil)
-}
-
 // RoamForget says "Forget"
 // in the language the app shows.
 func RoamForget() string { return In(i18n.Locale()).RoamForget() }
@@ -19420,6 +19410,16 @@ func (msgs Messages) RoamReasonPlayed() string {
 	return Catalog.Format(msgs.locale, "roamReasonPlayed", nil)
 }
 
+// RoamReasonPlaylist says "this artist shares a playlist with {artist}"
+// in the language the app shows.
+func RoamReasonPlaylist(artist string) string { return In(i18n.Locale()).RoamReasonPlaylist(artist) }
+
+// RoamReasonPlaylist says "this artist shares a playlist with {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonPlaylist(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonPlaylist", map[string]any{"artist": artist})
+}
+
 // RoamReasonRecent says "pushed by the last roam"
 // in the language the app shows.
 func RoamReasonRecent() string { return In(i18n.Locale()).RoamReasonRecent() }
@@ -19448,6 +19448,16 @@ func RoamReasonSkipped() string { return In(i18n.Locale()).RoamReasonSkipped() }
 // in the language of msgs.
 func (msgs Messages) RoamReasonSkipped() string {
 	return Catalog.Format(msgs.locale, "roamReasonSkipped", nil)
+}
+
+// RoamReasonTogether says "you often listen to this artist alongside {artist}"
+// in the language the app shows.
+func RoamReasonTogether(artist string) string { return In(i18n.Locale()).RoamReasonTogether(artist) }
+
+// RoamReasonTogether says "you often listen to this artist alongside {artist}"
+// in the language of msgs.
+func (msgs Messages) RoamReasonTogether(artist string) string {
+	return Catalog.Format(msgs.locale, "roamReasonTogether", map[string]any{"artist": artist})
 }
 
 // RoamRestart says "Start a new mix"

@@ -470,6 +470,21 @@ func (a *App) roamTrackAllowed(track media.Track) bool {
 	return true
 }
 
+func (a *App) roamPlaylists() [][]media.Track {
+	var lists [][]media.Track
+	for _, playlist := range a.library.Playlists() {
+		source, native, err := media.ParseID(playlist.ID)
+		if err != nil || source != media.SourceLocal {
+			continue
+		}
+		full, err := a.library.Playlist(native)
+		if err == nil {
+			lists = append(lists, full.Tracks)
+		}
+	}
+	return lists
+}
+
 // localRoamCandidates offers the local library, its liked and played
 // tracks, playlists, and the indexed files on this computer. It returns the
 // tag-matched tracks first, and an unmatched fallback slice when none matched.
@@ -498,15 +513,8 @@ func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) 
 	if a.library != nil {
 		appendAllowed(a.library.Liked())
 		appendAllowed(a.library.RecentTracks(200))
-		for _, playlist := range a.library.Playlists() {
-			source, native, err := media.ParseID(playlist.ID)
-			if err != nil || source != media.SourceLocal {
-				continue
-			}
-			full, err := a.library.Playlist(native)
-			if err == nil {
-				appendAllowed(full.Tracks)
-			}
+		for _, tracks := range a.roamPlaylists() {
+			appendAllowed(tracks)
 		}
 	}
 	if a.localFiles != nil && a.roamSourceOn(settings.SourceFiles) {

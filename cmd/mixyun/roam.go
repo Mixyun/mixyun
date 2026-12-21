@@ -485,6 +485,12 @@ func localizeRoamReason(reason string) string {
 	case "a balanced pick":
 		return locales.RoamReasonBalanced()
 	}
+	if artist, ok := strings.CutPrefix(reason, "shares a playlist with "); ok {
+		return locales.RoamReasonPlaylist(artist)
+	}
+	if artist, ok := strings.CutPrefix(reason, "you often listen to this artist alongside "); ok {
+		return locales.RoamReasonTogether(artist)
+	}
 	if artist, ok := strings.CutPrefix(reason, "you like "); ok {
 		return locales.RoamReasonArtist(artist)
 	}

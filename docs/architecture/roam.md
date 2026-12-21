@@ -22,6 +22,10 @@ multi-source candidate aggregation, and UI state:
 - Library likes and play counts inform ranking without writing to the profile.
   Explore favors unheard tracks near liked genres and artists, with a bonus
   for new artists. Balanced aims for two discoveries per familiar track.
+  Without genre tags, new songs can gain up to 1.5 points from artists
+  sharing local playlists with liked artists. With learning enabled, repeated
+  adjacent plays in separate sessions also count. Links are recomputed from
+  the library in memory. Familiar halves this bonus.
   Recent recommendations and quick skips move back. Recording keys group
   feedback across uploads. The queue excludes earlier recordings before
   taking each batch of 20.

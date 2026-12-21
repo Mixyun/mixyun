@@ -444,3 +444,38 @@ func TestRoamPersonalUsesOnlySourceOwnSeedAndLikes(t *testing.T) {
 		t.Fatal("ranking wrote a profile with learning off")
 	}
 }
+
+func TestRoamPersonalGenrelessPlaylistPreviewAndStart(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	songs := roamLibrary(4, 3)
+	seed, other, unrelated, fresh := songs[0], songs[1], songs[2], songs[3]
+	fresh.Artists = other.Artists
+	if err := a.library.SetLiked(seed, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.library.CreatePlaylist("shared", "", []media.Track{seed, other}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.library.CreatePlaylist("other", "", []media.Track{unrelated, fresh}); err != nil {
+		t.Fatal(err)
+	}
+	svc := a.Services()
+	if err := svc.Roam.SetMode(recommend.RoamFamiliar); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := svc.Catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 4 || preview[0].Track.ID != seed.ID {
+		t.Fatalf("familiar preview: %+v %v", preview, err)
+	}
+	if err := svc.Roam.SetMode(recommend.RoamExplore); err != nil {
+		t.Fatal(err)
+	}
+	preview, err = svc.Catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 4 || preview[0].Track.ID != fresh.ID {
+		t.Fatalf("explore preview: %+v %v", preview, err)
+	}
+	batch, err := svc.Catalog.Roam(t.Context(), RoamPersonal)
+	if err != nil || len(batch) != 4 || batch[0].ID != fresh.ID {
+		t.Fatalf("first batch: %v %v", roamTrackIDs(batch), err)
+	}
+}

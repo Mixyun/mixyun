@@ -93,6 +93,9 @@ type RankOptions struct {
 	// Personal uses library likes as read-only evidence even without learning.
 	Personal     bool
 	LibraryLikes []media.Track
+	Playlists    [][]media.Track
+	Listening    []Listening
+	Disliked     []media.Track
 	PlayCounts   map[string]int
 	Limit        int
 	// Profile is the long- and short-term taste; nil means none.
@@ -153,6 +156,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 			snap.known["genre:"+genre] = true
 		}
 	}
+	links := relatedArtists(opts, snap)
 	pushedAt := make(map[string]int, len(opts.Recent))
 	for index, key := range opts.Recent {
 		pushedAt[key] = index + 1
@@ -198,10 +202,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		replay := tp.ReplayFavorite()
 		discovery := tp.Discovery(played)
 		quickSkipped := tp.Skips > tp.Plays
-		artistName := ""
-		if len(track.Artists) > 0 {
-			artistName = track.Artists[0].Name
-		}
+		artistName := primaryArtist(track)
 		artistAff := snap.Artist(artistName)
 		genreAff := snap.Genre(track.Genre)
 		knownArtist := snap.HasArtist(artistName)
@@ -227,6 +228,17 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 			tier = TierFamiliar
 		}
 		reason := roamReason(opts.Mode, track, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		if link := links[normalizeName(artistName)]; discovery && !quickSkipped && recentAt == 0 && artistAff >= 0 && link.score > 0 {
+			// Associations are weaker than direct feedback and cannot grow without bound.
+			bonus := min(link.score, 1.5)
+			if opts.Mode == RoamFamiliar {
+				bonus *= 0.5
+			}
+			score += bonus
+			if artistAff == 0 && genreAff <= 0 {
+				reason = link.reason
+			}
+		}
 		items = append(items, rankedItem{
 			choice: Choice{
 				Track: track, Score: score, Tier: tier, Reason: reason,

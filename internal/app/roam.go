@@ -469,17 +469,26 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 	var recordings match.Recordings
 	var history map[string]bool
 	var repeats map[string]int
+	var listening []recommend.Listening
+	var playlists [][]media.Track
+	var disliked []media.Track
 	if a.library != nil {
 		if tag == RoamPersonal {
 			liked = append(liked, a.library.Liked()...)
 			repeats = make(map[string]int)
+			playlists = a.roamPlaylists()
+			disliked = a.library.Disliked()
 		}
+		learn := a.RoamLearning()
 		history = make(map[string]bool)
 		for _, play := range a.library.History(1000) {
 			key := recordings.Key(play.Track)
 			history[key] = true
 			if repeats != nil {
 				repeats[key]++
+				if learn {
+					listening = append(listening, recommend.Listening{Track: play.Track, At: play.PlayedAt})
+				}
 			}
 		}
 	}
@@ -503,9 +512,10 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 		Personal:     tag == RoamPersonal,
 		LibraryLikes: liked,
 		PlayCounts:   repeats,
-		Limit:        limit,
-		Profile:      a.taste,
-		Key:          recordings.Key,
+		Playlists:    playlists, Listening: listening, Disliked: disliked,
+		Limit:   limit,
+		Profile: a.taste,
+		Key:     recordings.Key,
 	})
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.

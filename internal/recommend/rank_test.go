@@ -312,3 +312,30 @@ func TestRankPersonalFeedbackFollowsRecording(t *testing.T) {
 		}
 	}
 }
+
+func TestRankPersonalWithoutGenre(t *testing.T) {
+	seed := testTrack("file:seed", "Seed", "Anchor", "")
+	other := testTrack("file:other", "Other", "Nearby", "")
+	fresh := testTrack("file:fresh", "Fresh", "Nearby", "")
+	random := testTrack("file:random", "Random", "Unknown", "")
+	pool := []media.Track{random, fresh, seed}
+	opts := RankOptions{Personal: true, Mode: RoamExplore, LibraryLikes: []media.Track{seed}, Playlists: [][]media.Track{{seed, other, other}}}
+	got := Rank(pool, opts)
+	if got[0].Track.ID != fresh.ID || got[0].Reason != "shares a playlist with Anchor" || got[0].Score-got[1].Score != 1 {
+		t.Fatalf("playlist: %+v", got)
+	}
+	opts.Playlists = nil
+	now := time.Now()
+	opts.Listening = []Listening{{seed, now}, {other, now.Add(-time.Minute)}, {seed, now.Add(-2 * time.Minute)}}
+	if got := Rank(pool, opts); got[0].Track.ID != random.ID {
+		t.Fatalf("single session: %v", ids(got))
+	}
+	opts.Listening = append(opts.Listening, Listening{other, now.Add(-time.Hour)}, Listening{seed, now.Add(-time.Hour - time.Minute)})
+	if got := Rank(pool, opts); got[0].Track.ID != fresh.ID || got[0].Reason != "you often listen to this artist alongside Anchor" {
+		t.Fatalf("repeated pair: %+v", got)
+	}
+	opts.Disliked = []media.Track{other}
+	if got := Rank(pool, opts); got[0].Track.ID != random.ID {
+		t.Fatalf("disliked link: %v", ids(got))
+	}
+}

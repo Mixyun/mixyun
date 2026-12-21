@@ -5451,7 +5451,6 @@
       }
     }
   },
-  "roamForYou": "For you",
   "roamForget": "Forget",
   "roamKindArtist": "Artist",
   "roamKindGenre": "Genre",
@@ -5580,9 +5579,25 @@
     }
   },
   "roamReasonPlayed": "you played it before",
+  "roamReasonPlaylist": "this artist shares a playlist with {artist}",
+  "@roamReasonPlaylist": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
   "roamReasonRecent": "pushed by the last roam",
   "roamReasonReplay": "you replay this song",
   "roamReasonSkipped": "you skipped it quickly before",
+  "roamReasonTogether": "you often listen to this artist alongside {artist}",
+  "@roamReasonTogether": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
   "roamRestart": "Start a new mix",
   "roamStart": "Start roaming",
   "roamStarting": "Finding songs…",
