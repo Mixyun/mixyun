@@ -163,27 +163,46 @@ func (t *translations) resume() {
 	t.until = time.Time{}
 }
 
-// TranslateLyrics returns the translation of a track's lyrics into the
-// language to, a code of ISO 639-1, with their romanization: the one kept
-// on disk when there is one, else Unison's, which it then keeps. Unison
-// gets the lines of the lyrics, their language when known, and the
-// track's video ID when MixMusic knows it.
+// Source translations from plugins can lack a language tag. Detect the
+// language across all translated lines while retaining gaps in the original.
+func sourceTranslation(l lyrics.Lyrics, to string) (lyrics.Translation, bool) {
+	var text []lyrics.Line
+	for i, line := range l.Lines {
+		value := strings.TrimSpace(line.Translation)
+		if value == "" || value == "//" || value == strings.TrimSpace(line.Text) {
+			continue
+		}
+		if text == nil {
+			text = make([]lyrics.Line, len(l.Lines))
+		}
+		text[i].Text = value
+	}
+	if text == nil || to == "" || lyrics.GuessLanguage(text) != to {
+		return lyrics.Translation{}, false
+	}
+	tr := lyrics.Translation{From: l.Language, To: to, Lines: make([]lyrics.TranslatedLine, len(text))}
+	for i, line := range text {
+		tr.Lines[i].Text = line.Text
+	}
+	return tr, true
+}
+
+// TranslateLyrics prefers a matching source translation in automatic mode,
+// then uses the cached or remote translation from the selected service.
 //
 // After Unison said its translation was rate limited, it isn't asked
 // again for a while, from 30 seconds to 10 minutes, unless TranslateAgain
 // asks it to.
 func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyrics.Lyrics, to string) (lyrics.Translation, error) {
+	translationSource := c.LyricsPreference(track).TranslationSource
+	if translationSource == "" || translationSource == TranslationAuto {
+		if tr, ok := sourceTranslation(l, to); ok {
+			return tr, nil
+		}
+	}
 	lines := make([]string, len(l.Lines))
 	for i, line := range l.Lines {
 		lines[i] = line.Text
-	}
-	// A saved translation source for the track chooses which source asks
-	// for its translation: the language model, or Unison.
-	pref := c.LyricsPreference(track)
-	translationSource := pref.TranslationSource
-	switch translationSource {
-	case TranslationUnison, TranslationLLM:
-		// Skip the sources' own translations and use the chosen one below.
 	}
 	// The user's language model, when they chose one, in place of Unison:
 	// its translations are kept apart, by its server and model.

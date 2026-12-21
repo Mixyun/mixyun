@@ -165,7 +165,7 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("held = %+v, ok=%v", held, ok)
 	}
 	l, has, err := h.a.PluginSources().Lyrics(t.Context(), track)
-	if err != nil || !has || !gotLyrics.Load() || !l.Synced || len(l.Lines) != 2 || l.Lines[0].Text != "故事的小黄花" {
+	if err != nil || !has || !gotLyrics.Load() || !l.Synced || len(l.Lines) != 2 || l.Lines[0].Text != "故事的小黄花" || l.Lines[0].Translation != "Little yellow flower" {
 		t.Fatalf("lyrics = %+v, has=%v, %v", l, has, err)
 	}
 	radio, err := h.a.Services().Catalog.Radio(t.Context(), track)

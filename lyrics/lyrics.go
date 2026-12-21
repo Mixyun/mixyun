@@ -38,6 +38,8 @@ var (
 type Line struct {
 	TimeMs int    `json:"timeMs"`
 	Text   string `json:"text"`
+	// Translation is the source-supplied translation aligned to this line.
+	Translation string `json:"translation,omitempty"`
 	// Words are the words of a line synchronized word by word, with their
 	// times; nil for lines synchronized line by line, and lyrics that
 	// aren't synchronized.
