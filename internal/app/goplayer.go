@@ -144,6 +144,14 @@ func playerSource(src PlaybackSource) player.Source {
 	return player.Source{Mode: player.Mode(src.Mode), URL: src.URL, SurroundURL: src.SurroundURL, Track: src.Track, Live: src.Live}
 }
 
+func (s playerServices) RoamRevision() uint64 {
+	revision := s.a.PluginSources().Revision() + s.a.settings.Version() + s.a.RecordingRevision()
+	if s.a.roamPrefs != nil {
+		revision += s.a.roamPrefs.Version()
+	}
+	return revision
+}
+
 func (s playerServices) SourceEnabled(t media.Track) bool { return s.a.trackSourceEnabled(t) }
 
 func (s playerServices) Prepare(ctx context.Context, t media.Track) (player.Source, error) {

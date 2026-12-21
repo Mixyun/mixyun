@@ -52,3 +52,17 @@ budget. Only explicit `moods` contribute to mood matching. At least two
 recordings must support a mood. Each contributes its decayed feedback clamped
 to ±1, with a +1 fallback for library likes. Averaging distinct candidate
 moods limits the effect on a discovery to ±0.5. Missing moods are neutral.
+
+### Playback access
+
+Personal Roam checks up to 60 uploads in rank order, including alternative
+recordings from the candidate pool. Source callbacks receive only their own
+native IDs. The shared timeout is two seconds. Definitive answers expire in
+30 minutes and are invalidated at account change and unload. Preview uses
+cached access only. Free, VIP, purchased and otherwise confirmed full streams
+rank equally. Trial, restricted and unavailable uploads are excluded. Unknown
+uploads receive a small penalty and still require normal playback resolution.
+
+With autoplay enabled the player starts the next batch with five items left.
+It discards pending results on queue replacement or a source revision change.
+Playback errors retain the user's automatic source fallback setting.

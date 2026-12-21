@@ -25,6 +25,9 @@ export default function activate(api) {
     name: "Demo",
     hosts: ["*.kugou.com"],
     async search() { return []; },
+    async availabilityBatch(ids) {
+      return [{id: ids[1], state: "vip"}, {id: "other", state: "free"}, {id: ids[0], state: "preview"}];
+    },
     async metadataBatch(ids) {
       if (ids.length !== 2 || ids[0] !== one || ids[1] !== two) throw Error("wrong batch");
       return [{ id: two, genre: " Pop " }, {id: "other", genre: "bad"},
@@ -94,6 +97,14 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	reg.Enrich(ctx, source, cached, false)
 	if cached[0].Language != "ja" || len(cached[0].Moods) != 1 || cached[0].Moods[0] != "calm" {
 		t.Fatal("missing cached metadata")
+	}
+	ids := []string{"first", "second"}
+	access := reg.Availability(ctx, source, ids, true)
+	if len(access) != 2 || access["first"] != "preview" || access["second"] != "vip" {
+		t.Fatalf("unexpected access: %v", access)
+	}
+	if reg.Availability(ctx, source, ids, false)["second"] != "vip" {
+		t.Fatal("missing cached access")
 	}
 	st, err := reg.Account(ctx, source)
 	if err != nil || !st.SignedIn || st.Name != "User" || st.Avatar != "" {
@@ -170,6 +181,12 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	if err != nil || len(suggestions.Searches) != 2 || suggestions.Searches[0] != "a" || suggestions.Searches[1] != "b" ||
 		len(suggestions.Items) != 1 || suggestions.Items[0].Track == nil || suggestions.Items[0].Track.Title != "S" {
 		t.Fatalf("suggestions = %+v, %v", suggestions, err)
+	}
+	if err := reg.SignOut(ctx, source); err != nil {
+		t.Fatal(err)
+	}
+	if len(reg.Availability(ctx, source, ids, false)) != 0 {
+		t.Fatal("stale access after sign-out")
 	}
 	h.enable()
 	h.wait("the source to stop", func() bool { return !h.a.PluginSources().Has(source) })

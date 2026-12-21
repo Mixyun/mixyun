@@ -56,7 +56,8 @@ interface Natives {
     start: SourceQR["start"] | null, poll: SourceQR["poll"] | null,
     playlists: SourceLibrary["playlists"] | null, liked: SourceLibrary["liked"] | null,
     roamTags: Source["roamTags"] | null, roam: Source["roam"] | null, home: Source["home"] | null,
-    metadata: Source["metadata"] | null, metadataBatch: Source["metadataBatch"] | null): () => void;
+    metadata: Source["metadata"] | null, metadataBatch: Source["metadataBatch"] | null,
+    availabilityBatch: Source["availabilityBatch"] | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
@@ -129,11 +130,11 @@ interface Natives {
     }),
     sources: Object.freeze({
       nativeSlots: true as const,
-      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch }: Source) =>
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch, availabilityBatch }: Source) =>
         native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null,
           album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null,
           auth?.status ?? null, auth?.signOut ?? null, auth?.qr?.start ?? null, auth?.qr?.poll ?? null,
-          library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null, home ?? null, metadata ?? null, metadataBatch ?? null),
+          library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null, home ?? null, metadata ?? null, metadataBatch ?? null, availabilityBatch ?? null),
       search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({

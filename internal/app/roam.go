@@ -477,6 +477,12 @@ func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []med
 
 func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
 	var recordings match.Recordings
+	recordingKey := func(t media.Track) string {
+		if a.RecordingChoice(t.ID).Separate {
+			return "separate:" + t.ID
+		}
+		return recordings.Key(t)
+	}
 	var history map[string]bool
 	var repeats map[string]int
 	var listening []recommend.Listening
@@ -492,7 +498,7 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 		learn := a.RoamLearning()
 		history = make(map[string]bool)
 		for _, play := range a.library.History(1000) {
-			key := recordings.Key(play.Track)
+			key := recordingKey(play.Track)
 			history[key] = true
 			if repeats != nil {
 				repeats[key]++
@@ -505,21 +511,21 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 	if tag == RoamPersonal {
 		candidates = slices.Clone(candidates)
 		a.enrichPersonal(ctx, candidates, liked, remember)
-		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.roamTrackAllowed(t) })
+		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.trackSourceEnabled(t) })
 	}
 	a.roamMu.Lock()
-	defer a.roamMu.Unlock()
+	previous := slices.Clone(a.roamPushed[tag])
+	a.roamMu.Unlock()
 	// A canceled request is a stale answer the user no longer waits for:
 	// it must not replace what the tag remembered for the request that won.
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	recent := a.roamPushed[tag]
-	keys := make([]string, len(recent))
-	for i, t := range recent {
-		keys[i] = recordings.Key(t)
+	keys := make([]string, len(previous))
+	for i, t := range previous {
+		keys[i] = recordingKey(t)
 	}
-	choices := recommend.Rank(roamSongCandidates(candidates), recommend.RankOptions{
+	opts := recommend.RankOptions{
 		Mode:         a.RoamMode(),
 		Now:          a.nowTime(),
 		Recent:       keys,
@@ -530,8 +536,28 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 		Playlists:    playlists, Listening: listening, Disliked: disliked,
 		Limit:   limit,
 		Profile: a.taste,
-		Key:     recordings.Key,
-	})
+		Key:     recordingKey,
+	}
+	candidates = roamSongCandidates(candidates)
+	if opts.Personal {
+		var preliminary []recommend.Choice
+		if remember {
+			preliminary = recommend.Rank(candidates, opts)
+		}
+		opts.Access = a.roamAccess(ctx, candidates, preliminary, opts.Key, remember)
+		candidates = slices.DeleteFunc(candidates, func(track media.Track) bool { return !a.trackSourceEnabled(track) })
+	}
+	a.roamMu.Lock()
+	defer a.roamMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	recent := a.roamPushed[tag]
+	opts.Recent = make([]string, len(recent))
+	for i, t := range recent {
+		opts.Recent[i] = opts.Key(t)
+	}
+	choices := recommend.Rank(candidates, opts)
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.
 	if len(choices) == 0 {
@@ -551,13 +577,13 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 	head := choices[:min(roamRemembered, len(choices))]
 	seen := make(map[string]bool, len(head))
 	for _, ch := range head {
-		seen[recordings.Key(ch.Track)] = true
+		seen[recordingKey(ch.Track)] = true
 	}
 	pushed := make([]media.Track, 0, roamRemembered)
 	for i := len(recent) - 1; i >= 0 && len(pushed)+len(head) < roamRemembered; i-- {
-		if !seen[keys[i]] {
+		if !seen[opts.Recent[i]] {
 			pushed = append(pushed, recent[i])
-			seen[keys[i]] = true
+			seen[opts.Recent[i]] = true
 		}
 	}
 	slices.Reverse(pushed)

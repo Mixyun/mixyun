@@ -615,8 +615,9 @@ type Player struct {
 	played     map[string]bool
 	// more finds what follows an endless queue, in the radio's place, while
 	// the queue holds the entry moreOf, the last it gave (PlayEndless).
-	more   func(context.Context) ([]media.Track, error)
-	moreOf string
+	more      func(context.Context) ([]media.Track, error)
+	moreOf    string
+	nextBatch *endlessBatch
 	// loaded is set while the stream engine has the current track, and
 	// atEnd when the queue ran out at its end, which the engine ended.
 	loaded bool

@@ -112,3 +112,27 @@ func TestEndlessLocalTailKeepsNewRecording(t *testing.T) {
 		})
 	}
 }
+
+func TestEndlessPrefetchAtFive(t *testing.T) {
+	h := newHarness(t, Saved{}, func(f *fakeServices) { f.settings.Autoplay = true })
+	called := make(chan struct{}, 2)
+	h.p.PlayEndless(tracks("a", "b", "c", "d", "e", "f"), func(context.Context) ([]media.Track, error) {
+		called <- struct{}{}
+		return tracks("g"), nil
+	})
+	h.wait("first", playing("a"))
+	h.p.Next()
+	h.wait("second", playing("b"))
+	select {
+	case <-called:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no prefetch")
+	}
+	h.p.PlayAt(5)
+	h.wait("last", playing("f"))
+	h.p.Ended()
+	h.wait("continuation", playing("g"))
+	if len(called) != 0 {
+		t.Fatal("batch was requested twice")
+	}
+}

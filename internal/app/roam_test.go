@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/gitsync"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -45,7 +46,7 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy := media.Track{ID: "qq:old", Source: "qqmusic", Title: "Legacy song"}
-	if a.roamTrackAllowed(legacy) {
+	if a.trackSourceEnabled(legacy) {
 		t.Fatal("legacy source without a playback route entered roam")
 	}
 	catalog := &Catalog{a: a}
@@ -926,5 +927,36 @@ func TestRoamRecordingVersionsAndShortBatches(t *testing.T) {
 	next, err := a.orderRoamChoices(t.Context(), "pop", []media.Track{upload, roamLibrary(3, 3)[2]})
 	if err != nil || len(next) != 2 || next[0].Track.ID == upload.ID || next[1].Tier != recommend.TierRecent {
 		t.Fatalf("lost earlier recording: %+v %v", next, err)
+	}
+}
+
+func TestRoamAccessBeforeRecordingDedup(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	var songs []media.Track
+	for _, name := range []string{"trial", "member"} {
+		remove, err := a.PluginSources().Register(name, name, name, name, []string{"*.kugou.com"}, func(context.Context, string) ([]media.Track, error) { return nil, nil }, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{
+			AvailabilityBatch: func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
+				if !slices.Equal(ids, []string{name}) {
+					t.Errorf("wrong source IDs %v", ids)
+				}
+				state := "preview"
+				if name == "member" {
+					state = "vip"
+				}
+				return []pluginsources.Availability{{ID: name, State: state}}, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(remove)
+		src := media.PluginSource(name, name)
+		songs = append(songs, media.Track{ID: media.ID(src, name), Source: src, Title: "Same recording", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
+	}
+	for _, online := range []bool{true, false} {
+		choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 20, online)
+		if err != nil || len(choices) != 1 || choices[0].Track.ID != songs[1].ID {
+			t.Fatalf("online=%v access=%v err=%v", online, choices, err)
+		}
 	}
 }

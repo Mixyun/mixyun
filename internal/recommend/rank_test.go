@@ -356,3 +356,21 @@ func TestRankPersonalMetadataAcrossSources(t *testing.T) {
 		t.Fatalf("metadata order: %+v", got)
 	}
 }
+
+func TestRankRecordingAccess(t *testing.T) {
+	songs := []media.Track{{ID: "preview"}, {ID: "restricted"}, {ID: "vip"}, {ID: "unavailable"}, {ID: "unknown"}, {ID: "free"}}
+	opts := RankOptions{Personal: true, Access: map[string]string{}}
+	for _, song := range songs {
+		opts.Access[song.ID] = song.ID
+	}
+	opts.Key = func(t media.Track) string {
+		if t.ID == "free" {
+			return "other"
+		}
+		return "same"
+	}
+	choices := Rank(songs, opts)
+	if len(choices) != 2 || choices[0].Track.ID != "vip" || choices[1].Track.ID != "free" || choices[0].Score != choices[1].Score {
+		t.Fatalf("access: %+v", choices)
+	}
+}

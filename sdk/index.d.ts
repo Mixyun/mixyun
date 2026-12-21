@@ -297,6 +297,13 @@ export interface Theme {
   dark: boolean;
 }
 
+/** The current account's access to one recording. `playable` means full
+ * access is confirmed but its billing category is not disclosed. */
+export interface SourceAvailability {
+  id: string;
+  state: "free" | "vip" | "purchased" | "playable" | "preview" | "restricted" | "unavailable" | "unknown";
+}
+
 export interface SourceAccount {
   signedIn: boolean;
   name?: string;
@@ -428,6 +435,8 @@ export interface MixMusicAPI {
       };
       /** Optional recording details. Only IDs native to this source are sent. */
       metadata?(id: string): TrackMetadata | Promise<TrackMetadata>;
+      /** Up to 60 source-local IDs. Omit uncertain results. Never return stream URLs. */
+      availabilityBatch?(ids: string[]): SourceAvailability[] | Promise<SourceAvailability[]>;
       /** Preferred over metadata. Up to five IDs. Omit missing rows, order is arbitrary. */
       metadataBatch?(ids: string[]): (TrackMetadata & { id: string })[] | Promise<(TrackMetadata & { id: string })[]>;
       /** Optional: additional labels for the host's Roam page. Requires roam. */

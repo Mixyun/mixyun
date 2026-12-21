@@ -34,6 +34,7 @@ func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([
 		if p.playTracks(tracks, 0) {
 			p.more, p.moreOf = more, p.s.Queue[len(p.s.Queue)-1].UID
 			p.syncRoaming()
+			p.prefetchEndless()
 			p.emit(StateChange)
 		}
 	})
@@ -43,6 +44,10 @@ func (p *Player) syncRoaming() {
 	if p.more != nil && p.indexOf(p.moreOf) >= 0 {
 		p.s.Roaming = true
 		return
+	}
+	if p.nextBatch != nil {
+		p.nextBatch.cancel()
+		p.nextBatch = nil
 	}
 	p.more, p.moreOf = nil, ""
 	p.s.Roaming = false
@@ -643,6 +648,43 @@ func (p *Player) radioSeed() (Item, bool) {
 	return Item{}, false
 }
 
+type endlessRevision interface {
+	RoamRevision() uint64
+}
+
+func (p *Player) roamRevision() uint64 {
+	if svc, ok := p.svc.(endlessRevision); ok {
+		return svc.RoamRevision()
+	}
+	return 0
+}
+
+type endlessBatch struct {
+	revision uint64
+	tail     string
+	cancel   context.CancelFunc
+	ready    chan struct{}
+	tracks   []media.Track
+	err      error
+}
+
+// Start once with five entries left. The normal end-of-queue path consumes
+// the result and still applies current queue exclusions and playback policy.
+func (p *Player) prefetchEndless() {
+	if p.more == nil || p.nextBatch != nil || len(p.s.Queue)-p.s.Index != 5 || !p.svc.Settings().Autoplay || p.s.Repeat != RepeatOff {
+		return
+	}
+	ctx, cancel := context.WithCancel(p.ctx)
+	batch := &endlessBatch{revision: p.roamRevision(), tail: p.moreOf, cancel: cancel, ready: make(chan struct{})}
+	p.nextBatch = batch
+	find := p.more
+	go func() {
+		defer close(batch.ready)
+		defer cancel()
+		batch.tracks, batch.err = find(ctx)
+	}()
+}
+
 // extendWithRadio adds tracks like seed's to the queue, or more of an
 // endless queue's (PlayEndless), and then tells whether it added any, or
 // why it couldn't find them.
@@ -651,12 +693,34 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 	endless := p.more != nil && indexIn(p.s.Queue, p.moreOf) >= 0
 	if endless {
 		find = p.more
+		if batch := p.nextBatch; batch != nil && (batch.tail != p.moreOf || batch.revision != p.roamRevision()) {
+			batch.cancel()
+			p.nextBatch = nil
+		}
+		if batch := p.nextBatch; batch != nil {
+			more := p.more
+			find = func(ctx context.Context) ([]media.Track, error) {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-batch.ready:
+					if batch.err != nil {
+						return more(ctx)
+					}
+					return batch.tracks, nil
+				}
+			}
+		}
 	}
 	token := p.loadToken
 	await(p, find, func(found []media.Track, err error) {
 		if token != p.loadToken {
 			then(false, context.Canceled)
 			return
+		}
+		if endless && p.nextBatch != nil {
+			p.nextBatch.cancel()
+			p.nextBatch = nil
 		}
 		if err != nil {
 			then(false, err)

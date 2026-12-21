@@ -83,8 +83,9 @@ type Choice struct {
 
 // RankOptions is what a roam knows when it ranks its candidates.
 type RankOptions struct {
-	Mode RoamMode
-	Now  time.Time
+	Access map[string]string
+	Mode   RoamMode
+	Now    time.Time
 	// Recent holds the keys of the songs the last roam pushed, oldest
 	// first; they come last so a roam does not repeat itself.
 	Recent []string
@@ -110,6 +111,7 @@ type rankedItem struct {
 	recentAt     int
 	order        int
 	quickSkipped bool
+	uncertain    bool
 }
 
 func defaultKey(track media.Track) string {
@@ -194,6 +196,11 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	items := make([]rankedItem, 0, len(candidates))
 	for order, track := range candidates {
 		key := keys[order]
+		access := opts.Access[track.ID]
+		switch access {
+		case "preview", "restricted", "unavailable":
+			continue
+		}
 		tp := feedback[key]
 		tp.Score = snap.Track(track).Score
 		tp.Liked = tp.Liked || liked[key]
@@ -218,6 +225,9 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		knownGenre := snap.HasGenre(track.Genre) || genreAff != 0
 
 		score := rankScore(opts.Mode, tp.Score, artistAff, genreAff, played, replay, discovery, knownArtist, artistName != "")
+		if access == "unknown" {
+			score -= 0.75
+		}
 		if opts.Mode == RoamFamiliar {
 			score += 0.25 * float64(min(tp.Plays, 8))
 		}
@@ -261,7 +271,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 				Track: track, Score: score, Tier: tier, Reason: reason,
 				Replay: replay, Discovery: discovery,
 			},
-			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped,
+			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped, uncertain: access == "unknown",
 		})
 	}
 	if len(items) == 0 {
@@ -377,7 +387,7 @@ func dedupeRanked(items []rankedItem) []rankedItem {
 	out := make([]rankedItem, 0, len(items))
 	for _, item := range items {
 		if at, ok := seen[item.key]; ok {
-			if item.choice.Score > out[at].choice.Score {
+			if out[at].uncertain && !item.uncertain || out[at].uncertain == item.uncertain && item.choice.Score > out[at].choice.Score {
 				out[at] = item
 			}
 			continue

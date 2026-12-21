@@ -118,7 +118,7 @@ func (c *Catalog) personalSeeds() map[media.Source]media.Track {
 	counts := make(map[media.Source]int)
 	for _, track := range pool {
 		src := track.RecordingSource()
-		if src == media.SourceFile || src == media.SourceNAS || !a.roamTrackAllowed(track) || len(track.Artists) == 0 || strings.TrimSpace(track.Artists[0].Name) == "" {
+		if src == media.SourceFile || src == media.SourceNAS || !a.trackSourceEnabled(track) || len(track.Artists) == 0 || strings.TrimSpace(track.Artists[0].Name) == "" {
 			continue
 		}
 		pref := taste.Track(track)
@@ -325,7 +325,7 @@ func (a *App) collectRoamPool(ctx context.Context, tag string, likes *[]media.Tr
 		// while another was still loading.
 		var tracks []media.Track
 		for _, track := range results[i] {
-			if a.roamTrackAllowed(track) {
+			if a.trackSourceEnabled(track) {
 				tracks = append(tracks, track)
 			}
 		}
