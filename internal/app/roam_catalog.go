@@ -7,7 +7,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -22,65 +21,6 @@ import (
 
 // RoamLiked is the tag that roams after what the user liked.
 const RoamLiked = "liked"
-
-// RoamTags are the built-in tags of the roam page, by era, language and
-// genre.
-var RoamTags = [3][]string{
-	{"70后", "80后", "90后", "00后"},
-	{"华语", "欧美", "日语", "韩语", "粤语"},
-	{"流行", "摇滚", "民谣", "电子", "说唱", "R&B/Soul", "爵士", "古典", "轻音乐", "古风", "金属", "后摇"},
-}
-
-// RoamStyle is a node in the built-in genre directory. Its name doubles as
-// the rom tag passed to the candidate sources.
-type RoamStyle struct {
-	ID       int64       `json:"tagId"`
-	Name     string      `json:"tagName"`
-	Children []RoamStyle `json:"childrenTags"`
-}
-
-// Tag returns the tag sent to candidate sources for this style.
-func (s RoamStyle) Tag() string { return s.Name }
-
-// ErrRoamStylesEmpty is returned when the built-in directory has no styles.
-var ErrRoamStylesEmpty = errors.New("roam: empty genre directory")
-
-var builtinRoamStyles = []RoamStyle{
-	{ID: 1000, Name: "流行", Children: []RoamStyle{{ID: 1020, Name: "华语流行"}, {ID: 1021, Name: "欧美流行"}, {ID: 1022, Name: "日韩流行"}}},
-	{ID: 2000, Name: "摇滚", Children: []RoamStyle{{ID: 2020, Name: "经典摇滚"}, {ID: 2021, Name: "独立摇滚"}, {ID: 2022, Name: "后摇"}}},
-	{ID: 3000, Name: "民谣", Children: []RoamStyle{{ID: 3020, Name: "民谣"}, {ID: 3021, Name: "城市民谣"}}},
-	{ID: 4000, Name: "电子", Children: []RoamStyle{{ID: 4020, Name: "电子"}, {ID: 4021, Name: "氛围电子"}}},
-	{ID: 5000, Name: "说唱", Children: []RoamStyle{{ID: 5020, Name: "说唱"}}},
-	{ID: 6000, Name: "R&B/Soul", Children: []RoamStyle{{ID: 6020, Name: "R&B/Soul"}}},
-	{ID: 7000, Name: "爵士", Children: []RoamStyle{{ID: 7020, Name: "爵士"}}},
-	{ID: 8000, Name: "古典", Children: []RoamStyle{{ID: 8020, Name: "古典"}}},
-	{ID: 9000, Name: "古风", Children: []RoamStyle{{ID: 9020, Name: "古风"}}},
-	{ID: 10000, Name: "轻音乐", Children: []RoamStyle{{ID: 10020, Name: "轻音乐"}}},
-	{ID: 11000, Name: "金属", Children: []RoamStyle{{ID: 11020, Name: "金属"}}},
-	{ID: 12000, Name: "后摇", Children: []RoamStyle{{ID: 12020, Name: "后摇"}}},
-}
-
-// RoamStyles lists the built-in genre directory, including subgenres.
-func (c *Catalog) RoamStyles(ctx context.Context) ([]RoamStyle, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if len(builtinRoamStyles) == 0 {
-		return nil, ErrRoamStylesEmpty
-	}
-	return cloneRoamStyles(builtinRoamStyles), nil
-}
-
-func cloneRoamStyles(styles []RoamStyle) []RoamStyle {
-	out := make([]RoamStyle, len(styles))
-	for i, style := range styles {
-		out[i] = style
-		if len(style.Children) > 0 {
-			out[i].Children = cloneRoamStyles(style.Children)
-		}
-	}
-	return out
-}
 
 // RoamPersonal identifies the desktop mix. It never leaves the host as a query.
 const RoamPersonal = "personal"

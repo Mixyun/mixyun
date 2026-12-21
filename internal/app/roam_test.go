@@ -59,10 +59,6 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	if len(rockChoices) != 1 || rockChoices[0].Track.ID != song.ID {
 		t.Fatalf("local tag choices = %+v, want the local song", rockChoices)
 	}
-	styles, err := catalog.RoamStyles(t.Context())
-	if err != nil || len(styles) == 0 {
-		t.Fatalf("RoamStyles = %v, %v", styles, err)
-	}
 	preview, err := catalog.RoamPreview(t.Context())
 	if err != nil || len(preview) != 1 || !preview[0].Replay || len(a.roamPushed[RoamPersonal]) != 0 {
 		t.Fatalf("unexpected preview %v, %v", preview, err)

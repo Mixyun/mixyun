@@ -15,11 +15,17 @@ multi-source candidate aggregation, and UI state:
 - **`internal/app/roam.go` & `internal/app/roam_catalog.go`** persist the
   local profile in `roam.json` (learning off by default, excluded from cloud
   sync and backups), expose export/forget/clear operations, and gather
-  candidates concurrently (`roamSourceTimeout = 8s`) across local files,
-  local library, WebDAV NAS, YouTube Music, Spotify, Navidrome, Jellyfin,
-  and enabled music-source plugins (`PluginSources().Roam`, `Liked`, or
-  search fallback).
-- **`cmd/mixyun/roam.go`** renders the Roam page (mode switcher, built-in
-  era/language/genre tags, hierarchical styles, plugin-contributed
-  `RoamTags`, recommendation reasons, **Not interested** with undo toast,
-  and the **Preferences** privacy/profile dialog).
+  candidates concurrently with an eight-second per-source timeout. Personal
+  Roam combines indexed files, NAS, playlists, history and enabled sources'
+  likes. Related tracks use a seed from that same source via radio or artist
+  search. The desktop mix never sends mode names or genre tags to providers.
+- Library likes and play counts inform ranking without writing to the profile.
+  Explore favors unheard tracks near liked genres and artists, with a bonus
+  for new artists. Balanced aims for two discoveries per familiar track.
+  Recent recommendations and quick skips move back. Recording keys group
+  feedback across uploads. The queue excludes earlier recordings before
+  taking each batch of 20.
+- **`cmd/mixyun/roam.go`** previews up to ten indexed picks without consuming
+  recommendation history. The slider changes the next ranking. Start and
+  restart explicitly replace the queue. During playback the page shows
+  feedback controls, reasons and the upcoming queue.

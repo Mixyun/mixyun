@@ -5439,10 +5439,8 @@
   "replayGainDesc": "Plays the music on this computer at the level its files' ReplayGain tags tell: each track's own, or its album's, which keeps the album's quiet and loud songs as they were mastered. A gain stops before the track's peak passes full scale.",
   "replayGainOff": "off",
   "replayGainTrack": "track",
-  "roamByEra": "By era",
-  "roamByGenre": "By genre",
-  "roamByLanguage": "By language",
   "roamClear": "Clear records",
+  "roamEmpty": "Like a song or add music to your library to get started.",
   "roamExport": "Export",
   "roamExportTitle": "Export local taste profile",
   "roamExported": "Exported preferences to {file}",
@@ -5459,8 +5457,6 @@
   "roamKindGenre": "Genre",
   "roamKindTrack": "Song",
   "roamLearn": "Learn local listening preferences (never uploaded)",
-  "roamLiked": "Your likes",
-  "roamLocal": "Recent plays recorded (up to 100)",
   "roamLocalPrivacy": "Stored strictly on this device. Never uploaded or synced.",
   "roamLocalSummary": "{tracks, plural, one {1 song} other {{tracks} songs}} · {artists, plural, one {1 artist} other {{artists} artists}} · {genres, plural, one {1 genre} other {{genres} genres}}",
   "@roamLocalSummary": {
@@ -5483,17 +5479,10 @@
   "roamModeFamiliar": "Familiar",
   "roamModeFamiliarDesc": "Prioritizes songs, artists, and genres you replay or saved",
   "roamModeLabel": "Roam mode",
+  "roamNextBatch": "Mode changes apply to the next batch.",
   "roamNotInterested": "Not interested",
-  "roamNothing": "No songs to roam in {tag} right now.",
-  "@roamNothing": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
+  "roamNothing": "No songs available. Check your music sources or add music to your library.",
   "roamNowTitle": "Now roaming",
-  "roamPluginTags": "More tags",
   "roamPrefDisliked": "disliked",
   "roamPrefFavorite": "saved",
   "roamPrefLiked": "liked",
@@ -5516,6 +5505,7 @@
   "roamPreferences": "Preferences",
   "roamPrefsEmpty": "No preferences recorded yet. Turn on learning to build a local taste profile.",
   "roamPrefsTitle": "Local taste preferences",
+  "roamPreview": "From your library",
   "roamQueueLine": "{line} · {reason}",
   "@roamQueueLine": {
     "placeholders": {
@@ -5593,16 +5583,9 @@
   "roamReasonRecent": "pushed by the last roam",
   "roamReasonReplay": "you replay this song",
   "roamReasonSkipped": "you skipped it quickly before",
-  "roamStarting": "Roaming {tag}…",
-  "@roamStarting": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
-  "roamStyles": "Browse genres",
-  "roamStylesEmpty": "No genres available right now.",
+  "roamRestart": "Start a new mix",
+  "roamStart": "Start roaming",
+  "roamStarting": "Finding songs…",
   "roamTitle": "Roam",
   "searchAlbums": "Albums",
   "searchAllResults": "All results",

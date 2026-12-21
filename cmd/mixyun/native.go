@@ -256,6 +256,7 @@ type shell struct {
 	searchPivot  int
 	// roamProfile caches the local taste summary and counts until the app's
 	// roam profile version changes.
+	roamPreviewVersion string
 	roamProfileReady   bool
 	roamProfileVersion uint64
 	roamProfileItems   []app.RoamPreference

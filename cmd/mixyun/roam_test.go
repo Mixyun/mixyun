@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"image/color"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,7 +18,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tools"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -29,101 +27,26 @@ func TestRoamLearningControls(t *testing.T) {
 		shell := newTestShell(t)
 		window := testerOf(t, shell, width, 900)
 		show(shell, window, "/roam")
-		if window.HasText(locales.RoamClear()) || shell.p.State().Learning {
-			t.Fatalf("%d: learning enabled before opt-in", width)
+		click(t, shell, window, locales.RoamPreferences())
+		if shell.p.State().Learning {
+			t.Fatal("learning enabled before opt-in")
 		}
 		click(t, shell, window, locales.RoamLearn())
-		shell.settle(t, func(state player.State) bool { return state.Learning })
+		shell.settle(t, func(st player.State) bool { return st.Learning })
 		window.Frame()
-		click(t, shell, window, locales.RoamClear())
 		click(t, shell, window, locales.RoamLearn())
-		shell.settle(t, func(state player.State) bool { return !state.Learning && state.LearnedPlays == 0 })
+		shell.settle(t, func(st player.State) bool { return !st.Learning })
 	}
 }
 
-// TestRoamPage shows the Roam page of the rail: a tile for each built-in
-// tag by era, language and genre, and one for the user's likes, all without
-// any plugin installed.
 func TestRoamPage(t *testing.T) {
-	s := newTestShell(t)
-	tt := testerOf(t, s, 1280, 900)
-	show(s, tt, "/roam")
-	for _, label := range []string{"Roaming 90后…", "Roaming 粤语…", "Roaming 摇滚…", "Roaming Your likes…"} {
-		if _, ok := tt.Find(label); !ok {
-			t.Errorf("no tile labelled %q", label)
+	for _, path := range []string{"/roam", "/roam/styles/1000"} {
+		s := newTestShell(t)
+		tt := testerOf(t, s, 1280, 900)
+		show(s, tt, path)
+		if !tt.HasText(locales.RoamStart()) || tt.HasText("By era") || tt.HasText("Browse genres") {
+			t.Fatalf("unexpected page %q", tt.Texts())
 		}
-	}
-}
-
-func TestRoamArtCoverage(t *testing.T) {
-	tags := []string{app.RoamLiked}
-	for _, group := range app.RoamTags {
-		tags = append(tags, group...)
-	}
-	for _, tag := range tags {
-		accent := roamAccent(tag, false)
-		if accent.A != 255 {
-			t.Errorf("%q: representative image has no accent", tag)
-		}
-		if phosphor := roamAccent(tag, true); phosphor.A != 255 || phosphor.G <= phosphor.R || phosphor.G <= phosphor.B {
-			t.Errorf("%q: expected opaque green phosphor accent, got %v", tag, phosphor)
-		}
-	}
-}
-
-func TestRoamCardRenderedColors(t *testing.T) {
-	for _, tc := range []struct {
-		theme  string
-		layout settings.Layout
-	}{
-		{"material-dark", settings.LayoutExpressive},
-		{"daylight", settings.LayoutTiles},
-	} {
-		t.Run(tc.theme, func(t *testing.T) {
-			s := newTestShell(t)
-			st := s.svc.Preferences.Get()
-			st.FollowSystem, st.Theme, st.Layout, st.Panel = false, tc.theme, tc.layout, "none"
-			if _, err := s.svc.Preferences.Set(st); err != nil {
-				t.Fatal(err)
-			}
-			s.refresh()
-			// Include the genre row below the learning and directory controls.
-			tt := testerOf(t, s, 1280, 1440)
-			show(s, tt, "/roam")
-			img := tt.Image()
-
-			fills := map[color.RGBA]struct{}{}
-			for _, tag := range []string{app.RoamLiked, "70后", "90后", "粤语", "摇滚"} {
-				name := tag
-				if tag == app.RoamLiked {
-					name = locales.RoamLiked()
-				}
-				label := locales.RoamStarting(name)
-				r, ok := tt.Find(label)
-				if !ok {
-					t.Fatalf("no tile labelled %q", label)
-				}
-				if r.W <= 24 || r.H <= 24 || r.Y < 0 || r.Y+r.H > float32(img.Bounds().Dy()) {
-					t.Fatalf("%q outside the sampled viewport: %v in %v", label, r, img.Bounds())
-				}
-				bg, ink := s.lk.roamTileColors(tag, false)
-				want := color.RGBA{R: bg.R, G: bg.G, B: bg.B, A: bg.A}
-				// Check both corners on the right, clear of the rounded edges and title.
-				x := int(r.X + r.W - 12)
-				for _, y := range []int{int(r.Y + 12), int(r.Y + r.H - 12)} {
-					if got := img.RGBAAt(x, y); got != want {
-						t.Errorf("%q at (%d, %d): got %v, want flat fill %v", label, x, y, got, want)
-					}
-				}
-				fills[want] = struct{}{}
-				if ratio := contrast(nrgba(ink), nrgba(bg)); ratio < 4.5 {
-					t.Errorf("%q: title contrast %.2f:1, want at least 4.5:1", label, ratio)
-				}
-			}
-			if len(fills) < 3 {
-				t.Errorf("got %d distinct card fills, want at least 3", len(fills))
-			}
-		})
 	}
 }
 
@@ -134,9 +57,9 @@ func TestRoamLateFirstBatch(t *testing.T) {
 	if old.Err() != context.Canceled {
 		t.Fatal("previous roam still running")
 	}
-	s.finishRoam(latest, "摇滚", "摇滚", testTracks[:1], nil)
+	s.finishRoam(latest, testTracks[:1], nil)
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 })
-	s.finishRoam(old, "民谣", "民谣", testTracks[2:3], nil)
+	s.finishRoam(old, testTracks[2:3], nil)
 	// Use a subsequent player command as a barrier for both results.
 	s.p.SetLearning(true)
 	s.settle(t, func(st player.State) bool { return st.Learning })
@@ -151,11 +74,11 @@ func TestRoamFirstBatchNotices(t *testing.T) {
 		old := s.startRoamRequest()
 		latest := s.startRoamRequest()
 		before := len(s.notes)
-		s.finishRoam(old, "摇滚", "摇滚", nil, err)
+		s.finishRoam(old, nil, err)
 		if len(s.notes) != before || latest.Err() != nil {
 			t.Fatal("stale response affected the new request")
 		}
-		s.finishRoam(latest, "摇滚", "摇滚", nil, err)
+		s.finishRoam(latest, nil, err)
 		if len(s.notes) != before+1 || s.roamContext != nil {
 			t.Fatal("missing retry feedback or unfinished request")
 		}
@@ -213,26 +136,37 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if s.svc.Roam.Mode() != recommend.RoamBalanced {
 		t.Fatalf("default mode = %q, want balanced", s.svc.Roam.Mode())
 	}
-	if !tt.HasText(locales.RoamModeBalancedDesc()) {
-		t.Fatalf("missing balanced mode description: %q", tt.Texts())
+	if !tt.HasText(locales.RoamModeBalanced()) {
+		t.Fatalf("missing balanced mode label: %q", tt.Texts())
 	}
 
-	click(t, s, tt, s.lk.words(locales.RoamModeFamiliar()))
+	bar, ok := tt.Find(locales.RoamModeLabel())
+	if !ok {
+		t.Fatal("missing mode slider")
+	}
+	tt.ClickAt(bar.X+14, bar.Y+bar.H/2)
+	s.drain()
+	tt.Frame()
+	if s.roamContext != nil || len(s.p.State().Queue) != 0 {
+		t.Fatal("mode switch started playback")
+	}
 	if s.svc.Roam.Mode() != recommend.RoamFamiliar {
 		t.Fatalf("after click Familiar, mode = %q", s.svc.Roam.Mode())
 	}
-	if !tt.HasText(locales.RoamModeFamiliarDesc()) {
-		t.Fatalf("missing familiar mode description: %q", tt.Texts())
+	if !tt.HasText(locales.RoamModeFamiliar()) {
+		t.Fatalf("missing familiar mode label: %q", tt.Texts())
 	}
 
-	balRect, ok := tt.Find(s.lk.words(locales.RoamModeBalanced()))
+	bar, ok = tt.Find(locales.RoamModeLabel())
 	if !ok {
-		t.Fatal("missing balanced mode segment")
+		t.Fatal("missing mode slider")
 	}
-	tt.ClickAt(balRect.X+balRect.W+12, balRect.Y+balRect.H/2)
+	tt.ClickAt(bar.X+bar.W-32, bar.Y+bar.H/2)
 	s.drain()
 	tt.Frame()
+	click(t, s, tt, locales.RoamPreferences())
 	click(t, s, tt, locales.RoamLearn())
+	click(t, s, tt, locales.TrackInfoClose())
 	s.settle(t, func(st player.State) bool { return st.Learning })
 	if s.svc.Roam.Mode() != recommend.RoamExplore || !s.svc.Roam.Learning() {
 		t.Fatalf("before restart: mode=%q learning=%v", s.svc.Roam.Mode(), s.svc.Roam.Learning())
@@ -250,8 +184,8 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if !restarted.svc.Roam.Learning() || !restarted.p.State().Learning {
 		t.Fatalf("after restart: learning not persisted (svc=%v player=%v)", restarted.svc.Roam.Learning(), restarted.p.State().Learning)
 	}
-	if !tt2.HasText(locales.RoamModeExploreDesc()) {
-		t.Fatalf("after restart: missing explore description: %q", tt2.Texts())
+	if !tt2.HasText(locales.RoamModeExplore()) {
+		t.Fatalf("after restart: missing explore label: %q", tt2.Texts())
 	}
 }
 
@@ -260,7 +194,9 @@ func TestRoamReasonsAndNotInterestedUndo(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/roam")
 
+	click(t, s, tt, locales.RoamPreferences())
 	click(t, s, tt, locales.RoamLearn())
+	click(t, s, tt, locales.TrackInfoClose())
 	s.settle(t, func(st player.State) bool { return st.Learning })
 
 	first := media.Track{ID: "file:101", Source: media.SourceFile, Title: "Midnight Roam", Artists: []media.Ref{{Name: "Artist One"}}, Genre: "pop", DurationMs: 200000}
@@ -281,7 +217,7 @@ func TestRoamReasonsAndNotInterestedUndo(t *testing.T) {
 	}
 	tracks := []media.Track{choices[0].Track, choices[1].Track}
 	req := s.startRoamRequest()
-	s.finishRoam(req, "pop", "pop", tracks, nil)
+	s.finishRoam(req, tracks, nil)
 	s.settle(t, func(st player.State) bool { return st.Roaming && st.Playing && len(st.Queue) == 2 })
 
 	tt.Frame()
@@ -333,7 +269,9 @@ func TestRoamPreferencesDialogSummaryExportAndClear(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/roam")
 
+	click(t, s, tt, locales.RoamPreferences())
 	click(t, s, tt, locales.RoamLearn())
+	click(t, s, tt, locales.TrackInfoClose())
 	s.settle(t, func(st player.State) bool { return st.Learning })
 
 	song := media.Track{ID: "file:201", Source: media.SourceFile, Title: "Neon Echo", Artists: []media.Ref{{Name: "Echoes"}}, Genre: "synthwave"}
@@ -399,7 +337,9 @@ func TestRoamUIPlaybackFailureDoesNotRecordSkip(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/roam")
 
+	click(t, s, tt, locales.RoamPreferences())
 	click(t, s, tt, locales.RoamLearn())
+	click(t, s, tt, locales.TrackInfoClose())
 	s.settle(t, func(st player.State) bool { return st.Learning })
 
 	bad := media.Track{ID: "file:301", Source: media.SourceFile, Title: "Broken Stream", Artists: []media.Ref{{Name: "BadNet"}}, Genre: "pop", DurationMs: 200000}
@@ -431,7 +371,9 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/roam")
+	click(t, s, tt, locales.RoamPreferences())
 	click(t, s, tt, locales.RoamLearn())
+	click(t, s, tt, locales.TrackInfoClose())
 	s.settle(t, func(st player.State) bool { return st.Learning })
 	tt.Frame()
 
@@ -449,7 +391,7 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 	}
 	s.drain()
 	tt.Frame()
-	click(t, s, tt, locales.RoamStarting(locales.RoamLiked()))
+	click(t, s, tt, locales.RoamStart())
 	s.settle(t, func(st player.State) bool { return st.Roaming && st.Playing && len(st.Queue) == len(tracks) })
 	tt.Frame()
 	if !tt.HasText(s.lk.words(locales.RoamNowTitle())) {
