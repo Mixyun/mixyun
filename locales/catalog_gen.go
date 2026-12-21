@@ -16482,6 +16482,38 @@ func (msgs Messages) PlaybackActiveDevice() string {
 	return Catalog.Format(msgs.locale, "playbackActiveDevice", nil)
 }
 
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language the app shows.
+func PlaybackAutoSource() string { return In(i18n.Locale()).PlaybackAutoSource() }
+
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSource() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSource", nil)
+}
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language the app shows.
+func PlaybackAutoSourceDesc() string { return In(i18n.Locale()).PlaybackAutoSourceDesc() }
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceDesc() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceDesc", nil)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language the app shows.
+func PlaybackAutoSourceNotice(source string) string {
+	return In(i18n.Locale()).PlaybackAutoSourceNotice(source)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceNotice(source string) string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceNotice", map[string]any{"source": source})
+}
+
 // PlaybackAutoplay says "Autoplay"
 // in the language the app shows.
 func PlaybackAutoplay() string { return In(i18n.Locale()).PlaybackAutoplay() }
@@ -19640,6 +19672,26 @@ func SearchGroupSources(count int) string { return In(i18n.Locale()).SearchGroup
 // in the language of msgs.
 func (msgs Messages) SearchGroupSources(count int) string {
 	return Catalog.Format(msgs.locale, "searchGroupSources", map[string]any{"count": count})
+}
+
+// SearchGroupSwitch says "Switch source"
+// in the language the app shows.
+func SearchGroupSwitch() string { return In(i18n.Locale()).SearchGroupSwitch() }
+
+// SearchGroupSwitch says "Switch source"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitch() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitch", nil)
+}
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language the app shows.
+func SearchGroupSwitchFailed() string { return In(i18n.Locale()).SearchGroupSwitchFailed() }
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitchFailed() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitchFailed", nil)
 }
 
 // SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"

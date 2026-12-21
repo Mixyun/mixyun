@@ -306,7 +306,7 @@ func (a *App) roamMediaOn(source media.Source) bool {
 	return a.settings == nil || a.settings.Get().MediaOn(source)
 }
 
-func (a *App) roamTrackAllowed(track media.Track) bool {
+func (a *App) trackSourceEnabled(track media.Track) bool {
 	src := track.RecordingSource()
 	if src == "" {
 		return false
@@ -331,7 +331,7 @@ func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) 
 		liked := a.library.Liked()
 		out := make([]media.Track, 0, len(liked))
 		for _, track := range liked {
-			if a.roamTrackAllowed(track) {
+			if a.trackSourceEnabled(track) {
 				out = append(out, track)
 			}
 		}
@@ -340,7 +340,7 @@ func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) 
 	var pool []media.Track
 	appendAllowed := func(tracks []media.Track) {
 		for _, track := range tracks {
-			if a.roamTrackAllowed(track) {
+			if a.trackSourceEnabled(track) {
 				pool = append(pool, track)
 			}
 		}

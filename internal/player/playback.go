@@ -131,7 +131,7 @@ func (p *Player) disliked(id string, disliked bool) {
 // halt stops the current track at its start, as the end of the queue
 // does: Play plays it from there.
 func (p *Player) halt() {
-	p.loadToken++
+	p.beginLoad()
 	p.stopReadying()
 	p.endWait()
 	p.loaded = false
@@ -245,6 +245,10 @@ func (p *Player) ToggleMute() {
 // the speed of its kind.
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
+		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
+			p.cancelFallback()
+			f.exhausted()
+		}
 		if s.Surround != p.surround {
 			p.switchAudio(s.Surround)
 		}
@@ -416,7 +420,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 			start = p.resumeAt(entry.Track)
 		}
 	}
-	p.loadToken++
+	p.beginLoad()
 	token := p.loadToken
 	p.retry = retryState{}
 	p.stereoOnly = false
@@ -452,12 +456,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 			return
 		}
 		if err != nil {
-			if errors.Is(err, ErrOffline) && p.skipOffline(i, autoplay) {
-				return
-			}
-			if !p.offline(err, start, autoplay) {
-				p.fail(err.Error())
-			}
+			p.prepareFailed(err, start, autoplay)
 			return
 		}
 		switch {
@@ -530,12 +529,7 @@ func (p *Player) streamInstead(token int, entry Item, start time.Duration, autop
 				return
 			}
 			if err != nil {
-				if errors.Is(err, ErrOffline) && p.skipOffline(p.s.Index, autoplay) {
-					return
-				}
-				if !p.offline(err, start, autoplay) {
-					p.fail(err.Error())
-				}
+				p.prepareFailed(err, start, autoplay)
 				return
 			}
 			p.loadStream(src, start, autoplay)
@@ -638,6 +632,12 @@ func (p *Player) fail(message string) {
 // onStreamError takes in a stream the engine can't play on, and tries it
 // again where it stopped.
 func (p *Player) onStreamError(message string) {
+	if p.failedFallbackStream() {
+		return
+	}
+	if p.restoreSource() {
+		return
+	}
 	p.listening.resetInterval()
 	if _, ok := p.s.Current(); !ok || !p.loaded {
 		return // of a stream a load, or a try, took over from
@@ -672,7 +672,10 @@ func (p *Player) onStreamError(message string) {
 		p.retryStream(why)
 		return
 	}
-	p.checkOnline(func() { p.wait(p.s.Position, autoplay) }, func() { p.retryStream(why) })
+	p.checkOnline(func() {
+		at := p.s.Position
+		p.tryFallback(autoplay, true, func() { p.wait(at, autoplay) })
+	}, func() { p.retryStream(why) })
 }
 
 // retryStream plays the current track's stream again from where it was,
@@ -692,7 +695,7 @@ func (p *Player) retryStream(why string) {
 		tries = len(retryWaits)
 	}
 	if r.n >= tries {
-		p.fail(why)
+		p.tryFallback(!p.paused, false, func() { p.fail(why) })
 		return
 	}
 	if waits {
@@ -717,7 +720,13 @@ func (p *Player) retryStream(why string) {
 				return
 			}
 			if err != nil {
-				if !p.offline(err, at, autoplay) {
+				if errors.Is(err, ErrOffline) {
+					p.tryFallback(autoplay, true, func() {
+						if !p.offline(err, at, autoplay) {
+							p.retryStream(err.Error())
+						}
+					})
+				} else {
 					p.retryStream(err.Error())
 				}
 				return
@@ -888,7 +897,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		}
 		p.fadingInto(next)
 		p.finishListening(recommend.NaturalEnd)
-		p.loadToken++
+		p.beginLoad()
 		p.retry = retryState{}
 		p.stereoOnly = false
 		p.stopReadying()
@@ -1005,6 +1014,9 @@ func (p *Player) seek(t time.Duration) {
 		return
 	}
 	p.endWait()
+	if p.switchBack != nil {
+		p.switchBack.at = t
+	}
 	p.s.Position = t
 	p.atEnd = false
 	p.retry.from = t
@@ -1240,6 +1252,12 @@ func (p *Player) Ended() { p.do(p.onEnded) }
 // (#456). That try failed then, unless it resumed near the end the track
 // had before it broke: the try's own length can be the cut file's.
 func (p *Player) onEnded() {
+	if p.failedFallbackStream() {
+		return
+	}
+	if p.restoreSource() {
+		return
+	}
 	if p.retry.n > 0 && p.loaded && p.playsOffline() && !p.endsNear(p.retry.from) {
 		p.retryStream(p.retry.why)
 		return
@@ -1277,6 +1295,15 @@ func (p *Player) Buffering(buffering bool) {
 }
 
 func (p *Player) onTime(position, duration time.Duration) {
+	if f := p.fallback; f != nil && f.opening && position > f.at {
+		cur, _ := p.s.Current()
+		p.notify(Notice{FallbackSource: cur.Track.RecordingSource()})
+		p.cancelFallback()
+		p.fallbackUsed = true
+	}
+	if prev := p.switchBack; prev != nil && position > prev.at {
+		p.switchBack = nil
+	}
 	if position > p.s.Position {
 		// The track plays on, which a Time alone doesn't tell: the engine
 		// also tells the time while a stream opens, and just before it tells

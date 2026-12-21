@@ -4522,6 +4522,14 @@
     "description": "Title of the group of Settings › Storage, on a phone or a tablet, for the songs in the device's own folder, as computerSettingsGroup is on a computer."
   },
   "playbackActiveDevice": "The active device",
+  "playbackAutoSource": "Switch source on playback failure",
+  "playbackAutoSourceDesc": "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the title and artist to enabled music services.",
+  "playbackAutoSourceNotice": "Playback failed. Switched to {source}.",
+  "@playbackAutoSourceNotice": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
   "playbackAutoplay": "Autoplay",
   "playbackAutoplayDesc": "When the queue runs out, a radio of what you played carries on.",
   "playbackDevice": "Device",
@@ -5633,6 +5641,8 @@
       }
     }
   },
+  "searchGroupSwitch": "Switch source",
+  "searchGroupSwitchFailed": "Couldn’t switch audio source.",
   "searchGroupVersion": "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acoustic} sped {Sped up} mashup {Mashup} edit {Edit} dj {DJ} other {Original}}",
   "@searchGroupVersion": {
     "placeholders": {

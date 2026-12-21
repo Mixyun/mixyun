@@ -53,6 +53,8 @@ type Playback struct {
 	// Quality chooses between the best audio of YouTube Music and smaller
 	// streams.
 	Quality Quality `json:"quality"`
+	// AutoSourceFallback looks for the same recording after playback fails.
+	AutoSourceFallback bool `json:"autoSourceFallback"`
 	// SaverOnMetered streams at QualitySaver over a metered connection, as
 	// a phone's mobile data, whatever Quality says (#914). It is off at
 	// first, and a phone's Settings alone shows it.

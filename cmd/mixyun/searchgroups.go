@@ -510,6 +510,14 @@ func (s *shell) activeGroupTrack(g searchSongGroup, order string) media.Track {
 		return chosen
 	}
 
+	if cur, ok := s.st.Current(); ok && g.containsTrackID(cur.Track.ID) {
+		for _, variant := range g.platforms {
+			if variant.Track.ID == cur.Track.ID {
+				return setPrimary(variant.Track)
+			}
+		}
+	}
+
 	pickedID := st.picked[g.key]
 	if pickedID == "" {
 		for _, p := range g.platforms {
@@ -834,6 +842,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 		leftPad = 16
 	}
 	showOriginalTag := g.hasVariantTag()
+	currentGroup := hasCur && g.containsTrackID(cur.Track.ID)
 	ui.Column(c.Key(key+"-drawer-"+uiKey)).
 		Margin(2, 8, 8, leftPad).Padding(6, 6).Gap(4).
 		Background(k.surface).Border(1, k.border).Radius(k.radiusSm).
@@ -938,6 +947,11 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum").Shrink(0)
 						}
 					})
+					if currentGroup && s.st.CanSwitchSource(t) && !s.missingFile(t) && !s.hides(t) {
+						if s.button(c, key+"-variant-switch-"+variantKey, locales.SearchGroupSwitch(), false).Height(30).PaddingX(10).Clicked() {
+							s.p.SwitchSource(cur.UID, cur.Track.ID, t, locales.SearchGroupSwitchFailed())
+						}
+					}
 					s.downloadMark(c, key+"-variant-dl-"+variantKey, t, isPlaying)
 					switch {
 					case s.a.IsDisliked(t.ID):
