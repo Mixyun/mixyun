@@ -210,3 +210,41 @@ func TestSourceFallbackDisableDuringSearch(t *testing.T) {
 		t.Fatalf("stale selection %q", got)
 	}
 }
+
+type correctedFallback struct {
+	*fallbackServices
+	excluded, preferred string
+}
+
+func (s *correctedFallback) RecordingAllowed(id string) bool   { return id != s.excluded }
+func (s *correctedFallback) RecordingPreferred(id string) bool { return id == s.preferred }
+
+func TestSourceFallbackHonorsCorrection(t *testing.T) {
+	orig, alt := sourcePair()
+	rejected := alt
+	rejected.ID = "jf:bad"
+	preferred := alt
+	preferred.ID = "jf:preferred"
+	svc := &correctedFallback{fallbackServices: &fallbackServices{online: []media.Track{alt, rejected, preferred}}, excluded: rejected.ID, preferred: preferred.ID}
+	h := newHarnessWith(t, Saved{}, func(f *fakeServices) Services {
+		svc.fakeServices = f
+		f.settings.AutoSourceFallback = true
+		f.prepare = func(tr media.Track) (Source, error) {
+			if tr.ID == orig.ID {
+				return Source{}, errors.New("unavailable")
+			}
+			return streamOf(tr), nil
+		}
+		return svc
+	})
+	h.p.PlayTracks([]media.Track{orig}, 0)
+	h.wait("preferred recording", func(p *Player) bool { return p.s.Playing && current(p.s) == preferred.ID })
+	h.p.PlayTracks([]media.Track{rejected}, 0)
+	h.wait("separate recording", func(p *Player) bool { return p.s.Playing && current(p.s) == rejected.ID && !p.s.Loading })
+	h.on(func(p *Player) { p.retry.n = len(retryWaits) })
+	h.p.Error("stopped")
+	h.wait("separate recording does not switch back", func(p *Player) bool { return p.s.Error != "" && current(p.s) == rejected.ID })
+	if svc.requests.Load() != 2 {
+		t.Fatal("separate recording triggered automatic search")
+	}
+}

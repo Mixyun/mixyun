@@ -54,7 +54,7 @@ func (p *Player) tryFallback(autoplay, offline bool, exhausted func()) {
 	cur, ok := p.s.Current()
 	catalog, available := p.svc.(fallbackCatalog)
 	if !ok || !available || !autoplay || p.s.Live || p.fallback != nil || p.fallbackUsed || !p.svc.Settings().AutoSourceFallback ||
-		cur.Track.Video || spoken(cur.Track) || strings.TrimSpace(cur.Track.Title) == "" || strings.TrimSpace(cur.Track.ArtistNames()) == "" {
+		!p.recordingAllowed(cur.Track.ID) || cur.Track.Video || spoken(cur.Track) || strings.TrimSpace(cur.Track.Title) == "" || strings.TrimSpace(cur.Track.ArtistNames()) == "" {
 		exhausted()
 		return
 	}
@@ -73,7 +73,8 @@ func (p *Player) findFallback(f *sourceFallback) {
 	await(p, func(context.Context) ([]media.Track, error) {
 		defer cancel()
 		tracks := f.catalog.FallbackTracks(ctx, f.original.Track, local)
-		return rankFallbacks(f.original.Track, tracks), nil
+		choices, _ := f.catalog.(recordingChoices)
+		return rankFallbacks(f.original.Track, tracks, choices), nil
 	}, func(tracks []media.Track, _ error) {
 		if p.fallback != f {
 			return
@@ -83,7 +84,8 @@ func (p *Player) findFallback(f *sourceFallback) {
 	})
 }
 
-func rankFallbacks(original media.Track, tracks []media.Track) []media.Track {
+func rankFallbacks(original media.Track, tracks []media.Track, choices recordingChoices) []media.Track {
+	preferred := map[string]bool{}
 	var ranked []match.PlatformTrack
 	for _, track := range tracks {
 		src := track.RecordingSource()
@@ -93,6 +95,9 @@ func rankFallbacks(original media.Track, tracks []media.Track) []media.Track {
 		score := match.Evaluate(original, track)
 		if score.Score < 0.8 || !score.Accepted() || match.Evaluate(track, original).Version != match.VerdictSame {
 			continue
+		}
+		if choices != nil && choices.RecordingPreferred(track.ID) {
+			preferred[track.ID] = true
 		}
 		ranked = append(ranked, match.PlatformTrack{Track: track, Source: src, Score: score.Score})
 	}
@@ -105,6 +110,12 @@ func rankFallbacks(original media.Track, tracks []media.Track) []media.Track {
 				return 1
 			}
 		}
+		if preferred[a.Track.ID] != preferred[b.Track.ID] {
+			if preferred[a.Track.ID] {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Track.ID, b.Track.ID))
 	})
 	out := make([]media.Track, len(ranked))
@@ -114,20 +125,21 @@ func rankFallbacks(original media.Track, tracks []media.Track) []media.Track {
 	return out
 }
 
-func (p *Player) fallbackAllowed(t media.Track, at time.Duration) bool {
-	return p.sourceEnabled(t) && p.skipOf(t) == "" && (t.DurationMs <= 0 || ms(t.DurationMs) > at) &&
+func (p *Player) fallbackAllowed(f *sourceFallback, t media.Track) bool {
+	return p.recordingAllowed(f.original.Track.ID) && p.recordingAllowed(t.ID) &&
+		p.sourceEnabled(t) && p.skipOf(t) == "" && (t.DurationMs <= 0 || ms(t.DurationMs) > f.at) &&
 		(!p.checks(t) || p.knownLabel(t) != LabelUnknown)
 }
 
 func (p *Player) nextFallback(f *sourceFallback) {
-	if p.svc.Settings().AutoSourceFallback && len(f.tried) < 2 {
+	if p.recordingAllowed(f.original.Track.ID) && p.svc.Settings().AutoSourceFallback && len(f.tried) < 2 {
 		for len(f.candidates) > 0 {
 			t := f.candidates[0]
 			f.candidates = f.candidates[1:]
 			if f.offline && t.RecordingSource() != media.SourceFile {
 				continue
 			}
-			if slices.Contains(f.tried, t.RecordingSource()) || !p.fallbackAllowed(t, f.at) {
+			if slices.Contains(f.tried, t.RecordingSource()) || !p.fallbackAllowed(f, t) {
 				continue
 			}
 			f.tried = append(f.tried, t.RecordingSource())
@@ -158,7 +170,7 @@ func (p *Player) prepareFallback(f *sourceFallback, t media.Track) {
 		if p.fallback != f {
 			return
 		}
-		if err != nil || src.Live || src.Mode != ModeStream || src.URL == "" || !p.svc.Settings().AutoSourceFallback || !p.fallbackAllowed(t, f.at) {
+		if err != nil || src.Live || src.Mode != ModeStream || src.URL == "" || !p.svc.Settings().AutoSourceFallback || !p.fallbackAllowed(f, t) {
 			p.nextFallback(f)
 			return
 		}

@@ -271,3 +271,17 @@ func TestStreamNames(t *testing.T) {
 		t.Errorf("a live stream: %+v", s)
 	}
 }
+
+func TestTrackInfoPluginUsesCurrentStreamOnly(t *testing.T) {
+	a := newQuietApp(t, nil)
+	tr := media.Track{ID: media.PluginSourceID("demo", "music", "1"), Source: media.PluginSource("demo", "music")}
+	now := &player.Source{Track: tr, URL: "plugin-stream", Mode: player.ModeStream}
+	withEngine(t, audio.Loaded{URL: now.URL, Ready: true, Format: audio.Format{Codec: "FLAC", SampleRate: 96000}})
+	if info := infoOf(t, a, tr, now); info.Engine == nil || info.Engine.Format.SampleRate != 96000 {
+		t.Fatalf("missing decoder format: %+v", info)
+	}
+	now.URL = "replacement-stream"
+	if info := infoOf(t, a, tr, now); info.Engine != nil {
+		t.Fatal("displayed previous stream quality")
+	}
+}

@@ -721,6 +721,12 @@ func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuAt(m, t, -1) }
 // and the entry can be taken out, but the current one.
 func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 	one := []media.Track{t}
+	if s.a.RecordingChoice(t.ID).Separate {
+		if m.Item(locales.SearchGroupRestore()).Chosen() {
+			s.separateRecording(t.ID, false)
+		}
+		m.Separator()
+	}
 	switch {
 	case queued >= 0:
 		if m.Item(locales.PlayerPlay()).Chosen() {

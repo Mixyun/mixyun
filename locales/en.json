@@ -5619,6 +5619,7 @@
   "searchClear": "clear",
   "searchClearRecent": "Clear the recent searches",
   "searchFindAnything": "Find anything",
+  "searchGroupClearPreference": "Clear preferred version",
   "searchGroupOfficialVideo": "Official video",
   "searchGroupOffline": "Offline",
   "searchGroupPickLabel": "Play {title} on {source}",
@@ -5632,7 +5633,13 @@
       }
     }
   },
+  "searchGroupPrefer": "Prefer this version",
+  "searchGroupPreferred": "Preferred",
+  "searchGroupQualityUnknown": "Quality unknown",
+  "searchGroupRestore": "Restore automatic grouping",
   "searchGroupSelected": "Selected",
+  "searchGroupSeparate": "Show separately and exclude from switching",
+  "searchGroupSeparated": "Version separated from this recording",
   "searchGroupSources": "{count, plural, one {# source} other {# sources}}",
   "@searchGroupSources": {
     "placeholders": {

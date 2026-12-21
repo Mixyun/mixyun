@@ -756,3 +756,64 @@ func TestSearchRecordingGroupsSwitchSource(t *testing.T) {
 		t.Fatalf("switch changed queue or lost progress: %+v", st)
 	}
 }
+
+func TestRecordingChoiceAcrossSearchAndRestart(t *testing.T) {
+	dir := t.TempDir()
+	original := testTrack("yt:original", "Night Drive", "The Midnight", "Endless Summer", media.SourceYouTube)
+	alt := original
+	alt.ID, alt.Source = "jf:alternate", media.SourceJellyfin
+	results := app.SearchResponse{YouTube: media.SearchResults{Tracks: []media.Track{original}}, Additional: map[media.Source]media.SearchResults{media.SourceJellyfin: {Tracks: []media.Track{alt}}}}
+	results.Aggregated = aggregateSearchResponse(results)
+	open := func(t *testing.T) *shell { return newTestShellOf(t, func(o *app.Options) { o.DataDir = dir }) }
+	t.Run("choose", func(t *testing.T) {
+		s := open(t)
+		s.loads["search:night drive"] = &loaded[app.SearchResponse]{done: true, value: results}
+		tt := testerOf(t, s, 1280, 1000)
+		show(s, tt, searchPath("night drive"))
+		click(t, s, tt, "2 sources")
+		if !tt.HasText(locales.SearchGroupQualityUnknown()) {
+			t.Fatal("unverified stream quality missing")
+		}
+		if err := tt.RightClick(locales.SearchGroupPickLabel("Jellyfin", alt.Title)); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(locales.SearchGroupPrefer()); err != nil {
+			t.Fatalf("%v menu %v", err, tt.Menu())
+		}
+		tt.CloseMenu()
+		s.drain()
+		tt.Frame()
+		if !s.a.RecordingChoice(alt.ID).Preferred {
+			t.Fatal("menu did not save preferred version")
+		}
+		if err := tt.RightClick(locales.SearchGroupPickLabel("Jellyfin", alt.Title)); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(locales.SearchGroupSeparate()); err != nil {
+			t.Fatal(err)
+		}
+		tt.CloseMenu()
+		s.drain()
+		tt.Frame()
+		if !s.a.RecordingChoice(alt.ID).Separate || tt.HasText("2 sources") {
+			t.Fatal("split left stale search group")
+		}
+		s.separateRecording(alt.ID, false)
+	})
+	t.Run("split", func(t *testing.T) {
+		s := open(t)
+		tracks := media.SearchResults{Tracks: []media.Track{original, alt}}
+		groups := s.searchSongGroups(results, tracks)
+		if len(groups) != 1 || s.activeGroupTrack(groups[0], "").ID != alt.ID {
+			t.Fatal("lost preferred version after restart")
+		}
+		s.separateRecording(alt.ID, true)
+		if len(s.searchSongGroups(results, tracks)) != 2 {
+			t.Fatal("cached group survived correction")
+		}
+		s.notes[len(s.notes)-1].Undo()
+		if len(s.searchSongGroups(results, tracks)) != 1 || !s.a.RecordingChoice(alt.ID).Preferred {
+			t.Fatal("undo lost group or preference")
+		}
+	})
+}
