@@ -106,6 +106,8 @@ type RankOptions struct {
 }
 
 type rankedItem struct {
+	artistKey    string
+	source       media.Source
 	choice       Choice
 	key          string
 	recentAt     int
@@ -280,7 +282,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	items = dedupeRanked(items)
 	ordered := orderRanked(items, opts, snap)
 	if opts.Personal {
-		ordered = spacePersonalArtists(ordered, opts.Limit)
+		ordered = spacePersonalTracks(ordered, opts)
 	} else {
 		ordered = spaceRankedArtists(ordered)
 	}
@@ -484,35 +486,81 @@ func balanceRanked(discoveries, familiar []rankedItem) []rankedItem {
 	return out
 }
 
-// Keep the top-ranked song and look ahead within a small window for a
-// different artist. Never promote a skipped or recent track for variety.
-// Work is bounded even for large NAS libraries or a single-artist catalog.
-func spacePersonalArtists(items []rankedItem, limit int) []rankedItem {
+// Rerank a bounded window of similarly scored songs. Keep the first pick
+// and the discovery/replay slots chosen by the mode. A small pool can still
+// fill the queue even when every song comes from the same artist or source.
+func spacePersonalTracks(items []rankedItem, opts RankOptions) []rankedItem {
+	limit := opts.Limit
 	if limit <= 0 || limit > len(items) {
 		limit = len(items)
 	}
+	const lookahead = 24
+	const sourceWindow = 4
+	artistPenalty := 0.15
+	if opts.Mode == RoamBalanced {
+		artistPenalty = 0.35
+	} else if opts.Mode == RoamExplore {
+		artistPenalty = 0.65
+	}
+	// Normalize once per candidate, including only the reachable suffix.
+	for i := range min(limit+lookahead-1, len(items)) {
+		items[i].artistKey = personalArtistKey(items[i])
+		items[i].source = items[i].choice.Track.RecordingSource()
+	}
+	artists := make(map[string]int)
+	sources := make(map[media.Source]int)
 	previous := ""
-	for i := 0; i < limit; i++ {
+	for i := range limit {
 		first := items[i]
-		artist := firstArtistKey(first.choice.Track, first.key)
-		if artist == previous {
-			for j := i + 1; j < min(i+12, len(items)); j++ {
-				next := items[j]
-				if next.quickSkipped != first.quickSkipped || (next.recentAt > 0) != (first.recentAt > 0) {
-					break
-				}
-				other := firstArtistKey(next.choice.Track, next.key)
-				if other != previous {
-					copy(items[i+1:j+1], items[i:j])
-					items[i] = next
-					artist = other
-					break
-				}
+		best := i
+		bestScore := 0.0
+		for j := i; j < min(i+lookahead, len(items)); j++ {
+			next := items[j]
+			if next.quickSkipped || next.recentAt > 0 {
+				break
+			}
+			if next.choice.Discovery != first.choice.Discovery || first.choice.Score-next.choice.Score > 1 {
+				continue
+			}
+			artist := next.artistKey
+			score := next.choice.Score - min(1.3, artistPenalty*float64(artists[artist]))
+			score -= 0.35 * float64(sources[next.source])
+			if artist == previous {
+				score -= 1
+			}
+			if j == i || score > bestScore {
+				best, bestScore = j, score
+			}
+			if i == 0 {
+				break
 			}
 		}
-		previous = artist
+		// Rotate only within the same kind of slot so tied songs keep
+		// their input order and balanced picks stay in their slots.
+		pick := items[best]
+		for j := best - 1; j >= i; j-- {
+			if items[j].choice.Discovery == first.choice.Discovery {
+				items[best] = items[j]
+				best = j
+			}
+		}
+		items[i] = pick
+		previous = pick.artistKey
+		artists[previous]++
+		sources[pick.source]++
+		if i >= sourceWindow {
+			sources[items[i-sourceWindow].source]--
+		}
 	}
 	return items[:limit]
+}
+
+// Artist IDs are local to each service; match names across sources here.
+func personalArtistKey(item rankedItem) string {
+	if name := normalizeName(primaryArtist(item.choice.Track)); name != "" {
+		return name
+	}
+	return firstArtistKey(item.choice.Track, item.key)
 }
 
 // spaceRankedArtists keeps the first artist of a song apart from the one

@@ -374,3 +374,35 @@ func TestRankRecordingAccess(t *testing.T) {
 		t.Fatalf("access: %+v", choices)
 	}
 }
+
+func TestRankPersonalSourceSpacingPreservesModeSlots(t *testing.T) {
+	liked := testTrack("file:like", "Liked", "Band", "")
+	tracks := []media.Track{
+		testTrack("file:one", "One", "Band", ""),
+		testTrack("file:two", "Two", "Band", ""),
+		testTrack("file:three", "Three", "Band", ""),
+		testTrack("pl:demo/music:four", "Four", "Band", ""),
+		liked,
+	}
+	opts := RankOptions{Personal: true, LibraryLikes: []media.Track{liked}, Limit: 3}
+	got := Rank(tracks, opts)
+	if !slices.Equal(ids(got), []string{tracks[0].ID, tracks[3].ID, liked.ID}) {
+		t.Fatalf("balanced mix: %v", ids(got))
+	}
+	opts.Access = map[string]string{tracks[3].ID: "restricted"}
+	if got := Rank(tracks, opts); !slices.Equal(ids(got), []string{tracks[0].ID, tracks[1].ID, liked.ID}) {
+		t.Fatalf("single available source: %v", ids(got))
+	}
+}
+
+func TestRankPersonalArtistAcrossServiceIDs(t *testing.T) {
+	first := testTrack("file:one", "One", "Band", "")
+	second := testTrack("pl:demo/music:two", "Two", "BAND", "")
+	first.Artists[0].ID = "local-band"
+	second.Artists[0].ID = "remote-band"
+	other := testTrack("file:three", "Three", "Other", "")
+	got := Rank([]media.Track{first, second, other}, RankOptions{Personal: true, Mode: RoamExplore})
+	if !slices.Equal(ids(got), []string{first.ID, other.ID, second.ID}) {
+		t.Fatalf("cross-source artist spacing: %v", ids(got))
+	}
+}
