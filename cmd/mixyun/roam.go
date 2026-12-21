@@ -157,7 +157,7 @@ func (s *shell) roamPage(c *ui.Context) {
 }
 
 func (s *shell) roamPreview(c *ui.Context) {
-	version := fmt.Sprint(s.svc.Roam.Mode(), "/", s.svc.Roam.Version(), "/", s.svc.Collection.Version(), "/", s.svc.LocalFiles.Version(), "/", s.set.SourcesOff, s.set.HideExplicit, s.set.SkipDisliked)
+	version := fmt.Sprint(s.svc.Roam.Mode(), "/", s.svc.Roam.Version(), "/", s.svc.Collection.Version(), "/", s.svc.LocalFiles.Version(), "/", s.a.PluginSources().Revision(), "/", s.set.SourcesOff, s.set.HideExplicit, s.set.SkipDisliked)
 	const key = "roam-preview"
 	if version != s.roamPreviewVersion {
 		s.forget(key)

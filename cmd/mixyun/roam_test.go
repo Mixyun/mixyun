@@ -404,3 +404,29 @@ func TestRoamWithoutPluginsPlaysLocalLibrary(t *testing.T) {
 		t.Fatal("local taste profile recorded no preferences")
 	}
 }
+
+func TestRoamPluginRemoval(t *testing.T) {
+	s := newTestShell(t)
+	remove, src := registerDesktopSource(t, s, "demo", "Demo", func(context.Context, string) ([]media.Track, error) { return nil, nil })
+	defer remove()
+	song := media.Track{ID: "pl:demo/demo:42", Source: src, Title: "Plugin song", Artists: []media.Ref{{Name: "Demo artist"}}}
+	if err := s.svc.Collection.SetLiked(t.Context(), song, true); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := s.svc.Catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 1 || preview[0].Track.ID != song.ID {
+		t.Fatalf("installed: %v %v", preview, err)
+	}
+	window := testerOf(t, s, 1280, 900)
+	show(s, window, "/roam")
+	version := s.roamPreviewVersion
+	remove()
+	window.Frame()
+	if version == s.roamPreviewVersion {
+		t.Fatal("plugin removal retained the cached preview")
+	}
+	preview, err = s.svc.Catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 0 {
+		t.Fatalf("removed: %v %v", preview, err)
+	}
+}

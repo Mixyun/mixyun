@@ -44,6 +44,10 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	if err := a.Services().Collection.SetLiked(t.Context(), song, true); err != nil {
 		t.Fatal(err)
 	}
+	legacy := media.Track{ID: "qq:old", Source: "qqmusic", Title: "Legacy song"}
+	if a.roamTrackAllowed(legacy) {
+		t.Fatal("legacy source without a playback route entered roam")
+	}
 	catalog := &Catalog{a: a}
 	likedChoices, err := catalog.RoamChoices(t.Context(), RoamLiked)
 	if err != nil {

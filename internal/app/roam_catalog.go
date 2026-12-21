@@ -519,7 +519,8 @@ func (a *App) roamTrackAllowed(track media.Track) bool {
 	if _, _, isPlugin := media.ParsePluginSource(src); isPlugin {
 		return a.PluginSources().Has(src)
 	}
-	return true
+	// Legacy service IDs can survive in the library after a source moves to a plugin.
+	return src.Info().Playback != media.NoPlayback
 }
 
 func (a *App) roamPlaylists() [][]media.Track {
