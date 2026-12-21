@@ -1,6 +1,6 @@
 package app
 
-// The built-in multi-source roam: Mixyun owns the tags, styles and ranking,
+// The built-in multi-source roam: Mixyun owns candidate selection and ranking,
 // while every enabled playable source contributes candidates. Sources that
 // fail or are unavailable are skipped; the local library and local files
 // keep roam usable with no plugin installed.
@@ -8,6 +8,7 @@ package app
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -81,6 +82,135 @@ func cloneRoamStyles(styles []RoamStyle) []RoamStyle {
 	return out
 }
 
+// RoamPersonal identifies the desktop mix. It never leaves the host as a query.
+const RoamPersonal = "personal"
+
+// RoamPreview ranks only indexed music, without recording a batch as played.
+func (c *Catalog) RoamPreview(ctx context.Context) ([]recommend.Choice, error) {
+	tracks, err := c.a.collectRoamCandidates(ctx, RoamPersonal, c.indexedRoamSources()...)
+	if err != nil {
+		return nil, err
+	}
+	return c.a.rankRoam(ctx, RoamPersonal, c.filterRoam(tracks, nil), nil, 10, false)
+}
+
+func (c *Catalog) indexedRoamSources() []roamCandidateFetcher {
+	sources := []roamCandidateFetcher{{name: "library", fetch: func(context.Context, string) ([]media.Track, error) {
+		tracks, _ := c.a.localRoamCandidates(RoamPersonal)
+		return tracks, nil
+	}}}
+	if c.a.roamSourceOn(settings.SourceNAS) && c.a.nasStore.secret != nil {
+		sources = append(sources, roamCandidateFetcher{name: "nas", fetch: func(ctx context.Context, _ string) ([]media.Track, error) {
+			lib, err := (&Accounts{c.a}).NASLibrary(ctx)
+			if err != nil || lib == nil {
+				return nil, err
+			}
+			return lib.Tracks, nil
+		}})
+	}
+	return sources
+}
+
+// Choose one seed per enabled source from its own likes and recent plays.
+// Sample without a fixed prefix so older likes also get a turn. Repeated
+// appearances of a song in both lists give it an extra chance.
+func (c *Catalog) personalSeeds() map[media.Source]media.Track {
+	a := c.a
+	if a.library == nil {
+		return nil
+	}
+	pool := append(slices.Clone(a.library.Liked()), a.library.RecentTracks(100)...)
+	pool = c.filterRoam(pool, nil)
+	taste := a.taste.Snapshot(a.nowTime())
+	seeds := make(map[media.Source]media.Track)
+	counts := make(map[media.Source]int)
+	for _, track := range pool {
+		src := track.RecordingSource()
+		if src == media.SourceFile || src == media.SourceNAS || !a.roamTrackAllowed(track) || len(track.Artists) == 0 || strings.TrimSpace(track.Artists[0].Name) == "" {
+			continue
+		}
+		pref := taste.Track(track)
+		if pref.Disliked || pref.Skips > pref.Plays || taste.Artist(track.Artists[0].Name) < 0 {
+			continue
+		}
+		counts[src]++
+		if rand.IntN(counts[src]) == 0 {
+			seeds[src] = track
+		}
+	}
+	return seeds
+}
+
+// Only ask a source about its own music. Prefer its related tracks, using
+// artist search for sources without radio. Never send the profile to a source.
+func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
+	a := c.a
+	sources := c.indexedRoamSources()
+	seeds := c.personalSeeds()
+	add := func(src media.Source, likes bool, load func(context.Context) ([]media.Track, error)) {
+		sources = append(sources, roamCandidateFetcher{name: string(src), likes: likes, fetch: func(ctx context.Context, _ string) ([]media.Track, error) { return load(ctx) }})
+	}
+	if a.youtube != nil && a.roamMediaOn(media.SourceYouTube) && a.youtube.SignedIn() {
+		add(media.SourceYouTube, true, func(ctx context.Context) ([]media.Track, error) {
+			liked, err := a.youtube.LikedSongs(ctx)
+			return liked.Tracks, err
+		})
+	}
+	if a.spotify != nil && a.roamMediaOn(media.SourceSpotify) && a.spotify.SignedIn() {
+		add(media.SourceSpotify, true, func(ctx context.Context) ([]media.Track, error) {
+			tracks, _, err := a.spotify.SavedTracks(ctx, 0)
+			return tracks, err
+		})
+	}
+	for _, src := range []media.Source{media.SourceYouTube, media.SourceSpotify, media.SourceNavidrome, media.SourceJellyfin} {
+		seed, ok := seeds[src]
+		if !ok {
+			continue
+		}
+		switch src {
+		case media.SourceYouTube:
+			if a.youtube != nil {
+				add(src, false, func(ctx context.Context) ([]media.Track, error) { return c.radio(ctx, seed, []string{seed.ID}) })
+			}
+		case media.SourceNavidrome:
+			if a.navidrome != nil && a.navidromeAccount().SignedIn {
+				add(src, false, func(ctx context.Context) ([]media.Track, error) {
+					found, err := a.navidrome.SearchTracks(ctx, seed.Artists[0].Name)
+					return found.Tracks, err
+				})
+			}
+		case media.SourceSpotify, media.SourceJellyfin:
+			if src == media.SourceSpotify && (a.spotify == nil || !a.spotify.SignedIn()) || src == media.SourceJellyfin && !a.jellyfinSearchReady() {
+				continue
+			}
+			add(src, false, func(ctx context.Context) ([]media.Track, error) {
+				found, err := c.RetrySource(ctx, seed.Artists[0].Name, src)
+				return found.Tracks, err
+			})
+		}
+	}
+	for _, entry := range a.PluginSources().List() {
+		src := entry.Source
+		if !a.roamMediaOn(src) {
+			continue
+		}
+		if entry.LibraryLiked {
+			add(src, true, func(ctx context.Context) ([]media.Track, error) { return a.PluginSources().Liked(ctx, src) })
+		}
+		if seed, ok := seeds[src]; ok {
+			add(src, false, func(ctx context.Context) ([]media.Track, error) {
+				if entry.Radio {
+					if tracks, err := a.PluginSources().Radio(ctx, src, seed); len(tracks) > 0 || ctx.Err() != nil {
+						return tracks, err
+					}
+				}
+				return a.PluginSources().Search(ctx, src, seed.Artists[0].Name)
+			})
+		}
+	}
+	return sources
+}
+
 // Roam returns songs of tag to play shuffled, or after what the user liked
 // for RoamLiked, ranked by the local taste profile and roam mode.
 func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
@@ -113,10 +243,15 @@ func (c *Catalog) RoamChoices(ctx context.Context, tag string) ([]recommend.Choi
 
 func (c *Catalog) roamChoices(ctx context.Context, tag string, queued []media.Track, limit int) ([]recommend.Choice, error) {
 	tag = strings.TrimSpace(tag)
-	tracks, err := c.roamCandidates(ctx, tag)
+	var likes []media.Track
+	tracks, err := c.roamCandidates(ctx, tag, &likes)
 	if err != nil {
 		return nil, err
 	}
+	return c.a.rankRoam(ctx, tag, c.filterRoam(tracks, queued), likes, limit, true)
+}
+
+func (c *Catalog) filterRoam(tracks, queued []media.Track) []media.Track {
 	var excluded match.Recordings
 	seen := make(map[string]bool, len(queued))
 	for _, track := range queued {
@@ -136,7 +271,7 @@ func (c *Catalog) roamChoices(ctx context.Context, tag string, queued []media.Tr
 	if len(seen) > 0 {
 		tracks = slices.DeleteFunc(tracks, func(t media.Track) bool { return seen[excluded.Key(t)] })
 	}
-	return c.a.rankRoam(ctx, tag, tracks, limit)
+	return tracks
 }
 
 const roamSourceTimeout = 8 * time.Second
@@ -146,6 +281,7 @@ const roamSourceTimeout = 8 * time.Second
 // local or NAS libraries do not flood an online genre roam.
 type roamCandidateFetcher struct {
 	name     string
+	likes    bool
 	fallback bool
 	search   bool
 	fetch    func(ctx context.Context, tag string) ([]media.Track, error)
@@ -153,15 +289,19 @@ type roamCandidateFetcher struct {
 
 // roamCandidates asks every enabled source at once and merges what they
 // answer. A failing source is skipped while another answers.
-func (c *Catalog) roamCandidates(ctx context.Context, tag string) ([]media.Track, error) {
+func (c *Catalog) roamCandidates(ctx context.Context, tag string, likes *[]media.Track) ([]media.Track, error) {
 	tag = strings.TrimSpace(tag)
 	if tag == "" {
 		return nil, nil
 	}
-	return c.a.collectRoamCandidates(ctx, tag, c.roamCandidateFetchers(tag)...)
+	return c.a.collectRoamPool(ctx, tag, likes, c.roamCandidateFetchers(tag))
 }
 
 func (a *App) collectRoamCandidates(ctx context.Context, tag string, fetchers ...roamCandidateFetcher) ([]media.Track, error) {
+	return a.collectRoamPool(ctx, tag, nil, fetchers)
+}
+
+func (a *App) collectRoamPool(ctx context.Context, tag string, likes *[]media.Track, fetchers []roamCandidateFetcher) ([]media.Track, error) {
 	if len(fetchers) == 0 {
 		return nil, nil
 	}
@@ -200,6 +340,9 @@ func (a *App) collectRoamCandidates(ctx context.Context, tag string, fetchers ..
 		if len(tracks) == 0 {
 			continue
 		}
+		if source.likes && likes != nil {
+			*likes = append(*likes, tracks...)
+		}
 		total += len(tracks)
 		switch {
 		case source.fallback:
@@ -209,6 +352,9 @@ func (a *App) collectRoamCandidates(ctx context.Context, tag string, fetchers ..
 		default:
 			direct = append(direct, tracks)
 		}
+	}
+	if tag == RoamPersonal && len(direct) > 0 {
+		return interleave(total, direct...), nil
 	}
 	if len(direct)+len(searches) > 0 {
 		// A genre feed or a tagged library is a stronger signal than a keyword
@@ -238,6 +384,9 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	a := c.a
 	if a == nil {
 		return nil
+	}
+	if tag == RoamPersonal {
+		return c.personalRoamSources()
 	}
 	var out []roamCandidateFetcher
 	add := func(name string, fetch func(context.Context, string) ([]media.Track, error)) {
@@ -422,6 +571,9 @@ func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) 
 	}
 	if a.localFiles != nil && a.roamSourceOn(settings.SourceFiles) {
 		appendAllowed(a.localFiles.Tracks())
+	}
+	if tag == RoamPersonal {
+		return pool, nil
 	}
 	return selectRoamTagCandidates(pool, tag, 200)
 }

@@ -361,28 +361,30 @@ func TestRoamBatchDrainsPoolAndHonorsAutoplay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var queued []media.Track
-	seen := map[string]bool{}
-	for _, want := range []int{20, 20, 5, 0} {
-		batch, err := catalog.RoamBatch(t.Context(), RoamLiked, queued)
-		if err != nil || len(batch) != want {
-			t.Fatalf("after %d: got %d, want %d: %v", len(queued), len(batch), want, err)
-		}
-		for _, song := range batch {
-			if seen[song.ID] {
-				t.Fatalf("repeated %s", song.ID)
+	for _, tag := range []string{RoamLiked, RoamPersonal} {
+		var queued []media.Track
+		seen := map[string]bool{}
+		for _, want := range []int{20, 20, 5, 0} {
+			batch, err := catalog.RoamBatch(t.Context(), tag, queued)
+			if err != nil || len(batch) != want {
+				t.Fatalf("after %d: got %d, want %d: %v", len(queued), len(batch), want, err)
 			}
-			seen[song.ID] = true
+			for _, song := range batch {
+				if seen[song.ID] {
+					t.Fatalf("repeated %s", song.ID)
+				}
+				seen[song.ID] = true
+			}
+			queued = append(queued, batch...)
 		}
-		queued = append(queued, batch...)
-	}
-	if len(a.roamPushed[RoamLiked]) != len(songs) {
-		t.Fatalf("remembered %d songs", len(a.roamPushed[RoamLiked]))
+		if len(a.roamPushed[tag]) != len(songs) {
+			t.Fatalf("remembered %d songs", len(a.roamPushed[tag]))
+		}
 	}
 	if err := a.settings.Update(func(s *settings.Settings) error { s.Autoplay = false; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if tracks, err := catalog.Roam(t.Context(), RoamLiked); err != nil || len(tracks) != len(songs) {
+	if tracks, err := catalog.Roam(t.Context(), RoamPersonal); err != nil || len(tracks) != len(songs) {
 		t.Fatalf("autoplay off: got %d, %v", len(tracks), err)
 	}
 }
@@ -403,5 +405,42 @@ func TestRoamMixesSearchWithFeedsAfterSourceFailure(t *testing.T) {
 	want := []string{"file:1", "file:2", "file:5", "file:3", "file:4", "file:7", "file:6", "file:8"}
 	if err != nil || !slices.Equal(roamTrackIDs(got), want) {
 		t.Fatalf("mixed pool: %v %v", roamTrackIDs(got), err)
+	}
+}
+
+func TestRoamPersonalUsesOnlySourceOwnSeedAndLikes(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	src := media.PluginSource("radioexample", "src")
+	seed := media.Track{ID: media.PluginSourceID("radioexample", "src", "one"), Source: src, Title: "Seed", Artists: []media.Ref{{Name: "Known"}}}
+	remove, err := a.PluginSources().Register("radioexample", "Example", "src", "Music", []string{"*.example.com"}, func(_ context.Context, q string) ([]media.Track, error) {
+		if q != "Known" {
+			t.Errorf("unexpected search %q", q)
+		}
+		return []media.Track{{ID: "two", Title: "Fresh", Artists: seed.Artists}}, nil
+	}, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{
+		Roam: func(context.Context, string) ([]media.Track, error) {
+			t.Error("personal mix used tag hook")
+			return nil, nil
+		},
+		Liked: func(context.Context) ([]media.Track, error) {
+			return []media.Track{{ID: "three", Title: "Remote like", Artists: []media.Ref{{Name: "Another"}}}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	if err := a.library.SetLiked(seed, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Services().Roam.SetMode(recommend.RoamExplore); err != nil {
+		t.Fatal(err)
+	}
+	choices, err := a.Services().Catalog.RoamChoices(t.Context(), RoamPersonal)
+	if err != nil || len(choices) != 3 || choices[0].Track.Title != "Fresh" || !choices[1].Replay || !choices[2].Replay {
+		t.Fatalf("personal choices: %+v, %v", choices, err)
+	}
+	if len(a.Services().Roam.Summary()) != 0 {
+		t.Fatal("ranking wrote a profile with learning off")
 	}
 }

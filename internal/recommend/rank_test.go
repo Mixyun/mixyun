@@ -1,6 +1,7 @@
 package recommend
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -266,5 +267,48 @@ func TestRankEmptyAndNilProfile(t *testing.T) {
 	got := Rank([]media.Track{testTrack("ne:1", "One", "A", "pop")}, RankOptions{Now: at})
 	if len(got) != 1 {
 		t.Fatalf("Rank with nil profile = %v", ids(got))
+	}
+}
+
+func TestRankPersonalModesAfterSmallLibraryExhausted(t *testing.T) {
+	liked := testTrack("file:liked", "Old", "Known", "rock")
+	near := testTrack("file:near", "Near", "New", "rock")
+	far := testTrack("file:far", "Far", "Other", "jazz")
+	tracks := []media.Track{far, liked, near}
+	opts := RankOptions{Personal: true, LibraryLikes: []media.Track{liked}, Recent: []string{far.ID, liked.ID, near.ID}}
+	for mode, want := range map[RoamMode][]string{
+		RoamFamiliar: {liked.ID, near.ID, far.ID},
+		RoamBalanced: {near.ID, far.ID, liked.ID},
+		RoamExplore:  {near.ID, far.ID, liked.ID},
+	} {
+		got := Rank(tracks, withMode(opts, mode))
+		if !slices.Equal(ids(got), want) {
+			t.Errorf("%v: got %v, want %v", mode, ids(got), want)
+		}
+	}
+}
+
+func TestRankPersonalFeedbackFollowsRecording(t *testing.T) {
+	original := testTrack("file:old", "Song", "Artist", "rock")
+	copyTrack := original
+	copyTrack.ID = "yt:copy"
+	fresh := testTrack("file:new", "Fresh", "Other", "jazz")
+	p := NewProfile()
+	opts := RankOptions{Personal: true, Mode: RoamExplore, Profile: p, Key: func(t media.Track) string { return t.Title }}
+	tracks := []media.Track{copyTrack, original, fresh}
+	for _, signal := range []Signal{SignalSkip, SignalDislike} {
+		if err := p.Record(original, signal, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		got := Rank(tracks, opts)
+		if len(got) == 0 || got[0].Track.ID != fresh.ID {
+			t.Fatalf("%v: %v", signal, ids(got))
+		}
+		if signal == SignalSkip && (len(got) != 2 || got[1].Tier != TierSkipped) {
+			t.Fatalf("skip: %+v", got)
+		}
+		if signal == SignalDislike && len(got) != 1 {
+			t.Fatalf("dislike: %v", ids(got))
+		}
 	}
 }

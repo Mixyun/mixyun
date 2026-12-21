@@ -63,6 +63,11 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	if err != nil || len(styles) == 0 {
 		t.Fatalf("RoamStyles = %v, %v", styles, err)
 	}
+	preview, err := catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 1 || !preview[0].Replay || len(a.roamPushed[RoamPersonal]) != 0 {
+		t.Fatalf("unexpected preview %v, %v", preview, err)
+	}
+
 }
 
 func TestRoamCrossSourceCandidatesDedupeAndModes(t *testing.T) {

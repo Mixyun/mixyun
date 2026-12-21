@@ -462,16 +462,25 @@ func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Trac
 // profile, roam mode, play history, and previously pushed tracks for tag,
 // keeping the head for the next roam and caching each choice's reason.
 func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []media.Track) ([]recommend.Choice, error) {
-	return a.rankRoam(ctx, tag, candidates, 0)
+	return a.rankRoam(ctx, tag, candidates, nil, 0, true)
 }
 
-func (a *App) rankRoam(ctx context.Context, tag string, candidates []media.Track, limit int) ([]recommend.Choice, error) {
+func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
 	var recordings match.Recordings
 	var history map[string]bool
+	var repeats map[string]int
 	if a.library != nil {
+		if tag == RoamPersonal {
+			liked = append(liked, a.library.Liked()...)
+			repeats = make(map[string]int)
+		}
 		history = make(map[string]bool)
 		for _, play := range a.library.History(1000) {
-			history[recordings.Key(play.Track)] = true
+			key := recordings.Key(play.Track)
+			history[key] = true
+			if repeats != nil {
+				repeats[key]++
+			}
 		}
 	}
 	a.roamMu.Lock()
@@ -487,12 +496,16 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates []media.Track
 		keys[i] = recordings.Key(t)
 	}
 	choices := recommend.Rank(roamSongCandidates(candidates), recommend.RankOptions{
-		Mode:    a.RoamMode(),
-		Now:     a.nowTime(),
-		Recent:  keys,
-		Played:  history,
-		Profile: a.taste,
-		Key:     recordings.Key,
+		Mode:         a.RoamMode(),
+		Now:          a.nowTime(),
+		Recent:       keys,
+		Played:       history,
+		Personal:     tag == RoamPersonal,
+		LibraryLikes: liked,
+		PlayCounts:   repeats,
+		Limit:        limit,
+		Profile:      a.taste,
+		Key:          recordings.Key,
 	})
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.
@@ -504,6 +517,9 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates []media.Track
 	}
 	if limit > 0 && len(choices) > limit {
 		choices = choices[:limit]
+	}
+	if !remember {
+		return choices, nil
 	}
 	// Move repeated recordings to the newest end without dropping earlier
 	// short batches. Keep the metadata needed to match a different upload.
