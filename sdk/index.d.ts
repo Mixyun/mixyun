@@ -42,8 +42,21 @@ export interface Ref {
   name: string;
 }
 
+/** Optional recording attributes. Preserve style labels separately from general tags. */
+export interface TrackMetadata {
+  genre?: string;
+  genres?: string[];
+  language?: string;
+  releaseYear?: number;
+  tags?: string[];
+  /** Song moods only. Omit activities, playlists and other general tags. */
+  moods?: ("calm" | "relaxed" | "comforting" | "romantic" | "sweet" | "upbeat" |
+    "energetic" | "sad" | "nostalgic" | "longing" | "lonely" | "moving")[];
+  isrc?: string;
+}
+
 /** A track. Its id starts with its service: "yt:" for YouTube Music, "sp:" for Spotify. */
-export interface Track {
+export interface Track extends TrackMetadata {
   id: string;
   source: Source;
   title: string;
@@ -54,8 +67,6 @@ export interface Track {
   explicit?: boolean;
   video?: boolean;
   url?: string;
-  genre?: string;
-  language?: string;
   /** Set for a podcast's episode; its artists then name its show. */
   episode?: Episode;
 }
@@ -286,6 +297,13 @@ export interface Theme {
   dark: boolean;
 }
 
+/** The current account's access to one recording. `playable` means full
+ * access is confirmed but its billing category is not disclosed. */
+export interface SourceAvailability {
+  id: string;
+  state: "free" | "vip" | "purchased" | "playable" | "preview" | "restricted" | "unavailable" | "unknown";
+}
+
 export interface SourceAccount {
   signedIn: boolean;
   name?: string;
@@ -415,6 +433,12 @@ export interface MixMusicAPI {
         playlists?(): Playlist[] | Promise<Playlist[]>;
         liked?(): Track[] | Promise<Track[]>;
       };
+      /** Optional recording details. Only IDs native to this source are sent. */
+      metadata?(id: string): TrackMetadata | Promise<TrackMetadata>;
+      /** Up to 60 source-local IDs. Omit uncertain results. Never return stream URLs. */
+      availabilityBatch?(ids: string[]): SourceAvailability[] | Promise<SourceAvailability[]>;
+      /** Preferred over metadata. Up to five IDs. Omit missing rows, order is arbitrary. */
+      metadataBatch?(ids: string[]): (TrackMetadata & { id: string })[] | Promise<(TrackMetadata & { id: string })[]>;
       /** Optional: additional labels for the host's Roam page. Requires roam. */
       roamTags?(): string[] | Promise<string[]>;
       /** Optional: candidates for a tag. Unknown tags may return an empty list. */

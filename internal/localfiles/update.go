@@ -108,7 +108,7 @@ func (x *Index) update(ctx context.Context, changed map[string]bool) (rescan boo
 	for _, f := range files {
 		seen[f.path] = true
 		e, ok := old[f.path]
-		if !ok || e.Size != f.info.Size() || e.Modified != f.info.ModTime().UnixNano() || !x.hasArt(e.Art) {
+		if !ok || !e.MetadataRead || e.Size != f.info.Size() || e.Modified != f.info.ModTime().UnixNano() || !x.hasArt(e.Art) {
 			todo = append(todo, f)
 		}
 	}

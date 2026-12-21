@@ -130,7 +130,11 @@ func jellyfinTrack(cred jellyfinCredential, item jellyfin.Item) media.Track {
 		// reference ID would offer a navigation that always fails.
 		album = &media.Ref{Name: item.Album}
 	}
-	return media.Track{
+	genre := ""
+	if len(item.Genres) > 0 {
+		genre = item.Genres[0]
+	}
+	return media.Track{Genre: genre, Genres: item.Genres, ReleaseYear: item.Year,
 		ID:         media.ID(media.SourceJellyfin, jellyfinNative(cred.ServerID, cred.LibraryID, item.ID)),
 		Source:     media.SourceJellyfin,
 		Title:      item.Name,

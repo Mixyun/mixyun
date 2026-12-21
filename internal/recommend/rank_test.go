@@ -1,6 +1,7 @@
 package recommend
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -266,5 +267,142 @@ func TestRankEmptyAndNilProfile(t *testing.T) {
 	got := Rank([]media.Track{testTrack("ne:1", "One", "A", "pop")}, RankOptions{Now: at})
 	if len(got) != 1 {
 		t.Fatalf("Rank with nil profile = %v", ids(got))
+	}
+}
+
+func TestRankPersonalModesAfterSmallLibraryExhausted(t *testing.T) {
+	liked := testTrack("file:liked", "Old", "Known", "rock")
+	near := testTrack("file:near", "Near", "New", "rock")
+	far := testTrack("file:far", "Far", "Other", "jazz")
+	tracks := []media.Track{far, liked, near}
+	opts := RankOptions{Personal: true, LibraryLikes: []media.Track{liked}, Recent: []string{far.ID, liked.ID, near.ID}}
+	for mode, want := range map[RoamMode][]string{
+		RoamFamiliar: {liked.ID, near.ID, far.ID},
+		RoamBalanced: {near.ID, far.ID, liked.ID},
+		RoamExplore:  {near.ID, far.ID, liked.ID},
+	} {
+		got := Rank(tracks, withMode(opts, mode))
+		if !slices.Equal(ids(got), want) {
+			t.Errorf("%v: got %v, want %v", mode, ids(got), want)
+		}
+	}
+}
+
+func TestRankPersonalFeedbackFollowsRecording(t *testing.T) {
+	original := testTrack("file:old", "Song", "Artist", "rock")
+	copyTrack := original
+	copyTrack.ID = "yt:copy"
+	fresh := testTrack("file:new", "Fresh", "Other", "jazz")
+	p := NewProfile()
+	opts := RankOptions{Personal: true, Mode: RoamExplore, Profile: p, Key: func(t media.Track) string { return t.Title }}
+	tracks := []media.Track{copyTrack, original, fresh}
+	for _, signal := range []Signal{SignalSkip, SignalDislike} {
+		if err := p.Record(original, signal, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		got := Rank(tracks, opts)
+		if len(got) == 0 || got[0].Track.ID != fresh.ID {
+			t.Fatalf("%v: %v", signal, ids(got))
+		}
+		if signal == SignalSkip && (len(got) != 2 || got[1].Tier != TierSkipped) {
+			t.Fatalf("skip: %+v", got)
+		}
+		if signal == SignalDislike && len(got) != 1 {
+			t.Fatalf("dislike: %v", ids(got))
+		}
+	}
+}
+
+func TestRankPersonalWithoutGenre(t *testing.T) {
+	seed := testTrack("file:seed", "Seed", "Anchor", "")
+	other := testTrack("file:other", "Other", "Nearby", "")
+	fresh := testTrack("file:fresh", "Fresh", "Nearby", "")
+	random := testTrack("file:random", "Random", "Unknown", "")
+	pool := []media.Track{random, fresh, seed}
+	opts := RankOptions{Personal: true, Mode: RoamExplore, LibraryLikes: []media.Track{seed}, Playlists: [][]media.Track{{seed, other, other}}}
+	got := Rank(pool, opts)
+	if got[0].Track.ID != fresh.ID || got[0].Reason != "shares a playlist with Anchor" || got[0].Score-got[1].Score != 1 {
+		t.Fatalf("playlist: %+v", got)
+	}
+	opts.Playlists = nil
+	now := time.Now()
+	opts.Listening = []Listening{{seed, now}, {other, now.Add(-time.Minute)}, {seed, now.Add(-2 * time.Minute)}}
+	if got := Rank(pool, opts); got[0].Track.ID != random.ID {
+		t.Fatalf("single session: %v", ids(got))
+	}
+	opts.Listening = append(opts.Listening, Listening{other, now.Add(-time.Hour)}, Listening{seed, now.Add(-time.Hour - time.Minute)})
+	if got := Rank(pool, opts); got[0].Track.ID != fresh.ID || got[0].Reason != "you often listen to this artist alongside Anchor" {
+		t.Fatalf("repeated pair: %+v", got)
+	}
+	opts.Disliked = []media.Track{other}
+	if got := Rank(pool, opts); got[0].Track.ID != random.ID {
+		t.Fatalf("disliked link: %v", ids(got))
+	}
+}
+
+func TestRankPersonalMetadataAcrossSources(t *testing.T) {
+	likes := []media.Track{testTrack("file:a", "A", "A", "摇滚-日系摇滚"), testTrack("file:b", "B", "B", ""), testTrack("file:c", "C", "C", "")}
+	for i := range likes {
+		likes[i].Language = "日语"
+		likes[i].ReleaseYear = 2023
+	}
+	unknown := testTrack("file:x", "X", "X", "")
+	lang := testTrack("file:y", "Y", "Y", "")
+	lang.Language = "ja"
+	genre := testTrack("file:z", "Z", "Z", "Alternative")
+	genre.Genres = []string{"Alternative", "Rock"}
+	got := Rank([]media.Track{unknown, lang, genre}, RankOptions{Personal: true, LibraryLikes: likes, Mode: RoamExplore})
+	if !slices.Equal(ids(got), []string{genre.ID, lang.ID, unknown.ID}) || got[0].Reason != "you enjoy Rock" {
+		t.Fatalf("metadata order: %+v", got)
+	}
+}
+
+func TestRankRecordingAccess(t *testing.T) {
+	songs := []media.Track{{ID: "preview"}, {ID: "restricted"}, {ID: "vip"}, {ID: "unavailable"}, {ID: "unknown"}, {ID: "free"}}
+	opts := RankOptions{Personal: true, Access: map[string]string{}}
+	for _, song := range songs {
+		opts.Access[song.ID] = song.ID
+	}
+	opts.Key = func(t media.Track) string {
+		if t.ID == "free" {
+			return "other"
+		}
+		return "same"
+	}
+	choices := Rank(songs, opts)
+	if len(choices) != 2 || choices[0].Track.ID != "vip" || choices[1].Track.ID != "free" || choices[0].Score != choices[1].Score {
+		t.Fatalf("access: %+v", choices)
+	}
+}
+
+func TestRankPersonalSourceSpacingPreservesModeSlots(t *testing.T) {
+	liked := testTrack("file:like", "Liked", "Band", "")
+	tracks := []media.Track{
+		testTrack("file:one", "One", "Band", ""),
+		testTrack("file:two", "Two", "Band", ""),
+		testTrack("file:three", "Three", "Band", ""),
+		testTrack("pl:demo/music:four", "Four", "Band", ""),
+		liked,
+	}
+	opts := RankOptions{Personal: true, LibraryLikes: []media.Track{liked}, Limit: 3}
+	got := Rank(tracks, opts)
+	if !slices.Equal(ids(got), []string{tracks[0].ID, tracks[3].ID, liked.ID}) {
+		t.Fatalf("balanced mix: %v", ids(got))
+	}
+	opts.Access = map[string]string{tracks[3].ID: "restricted"}
+	if got := Rank(tracks, opts); !slices.Equal(ids(got), []string{tracks[0].ID, tracks[1].ID, liked.ID}) {
+		t.Fatalf("single available source: %v", ids(got))
+	}
+}
+
+func TestRankPersonalArtistAcrossServiceIDs(t *testing.T) {
+	first := testTrack("file:one", "One", "Band", "")
+	second := testTrack("pl:demo/music:two", "Two", "BAND", "")
+	first.Artists[0].ID = "local-band"
+	second.Artists[0].ID = "remote-band"
+	other := testTrack("file:three", "Three", "Other", "")
+	got := Rank([]media.Track{first, second, other}, RankOptions{Personal: true, Mode: RoamExplore})
+	if !slices.Equal(ids(got), []string{first.ID, other.ID, second.ID}) {
+		t.Fatalf("cross-source artist spacing: %v", ids(got))
 	}
 }

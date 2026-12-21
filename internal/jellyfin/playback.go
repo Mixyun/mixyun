@@ -47,7 +47,7 @@ func (c *Client) Lookup(ctx context.Context, libraryID, itemID string) (Item, er
 		"IncludeItemTypes": {"Audio"},
 		"Recursive":        {"true"},
 		"Limit":            {"1"},
-		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear,Container"},
+		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,Genres,ProductionYear,Container"},
 	}
 	var r struct {
 		Items []Item `json:"Items"`
@@ -92,7 +92,7 @@ func (c *Client) LookupMany(ctx context.Context, libraryID string, itemIDs []str
 		"IncludeItemTypes": {"Audio"},
 		"Recursive":        {"true"},
 		"Limit":            {strconv.Itoa(len(ids))},
-		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear,Container"},
+		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,Genres,ProductionYear,Container"},
 	}
 	var r struct {
 		Items []Item `json:"Items"`

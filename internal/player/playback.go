@@ -430,6 +430,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 	p.atEnd = false
 	p.markPlayed(entry.UID)
 	p.s.Index = i
+	p.prefetchEndless()
 	p.s.Position = start
 	p.s.Duration = ms(entry.Track.DurationMs)
 	if p.s.Live {
@@ -907,6 +908,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		p.askedAt = time.Time{}
 		p.unsounded = false // it fades in under the track that ends
 		p.s.Index = i
+		p.prefetchEndless()
 		p.s.Position = 0
 		p.s.Duration = ms(next.Track.DurationMs)
 		p.s.Source = &src

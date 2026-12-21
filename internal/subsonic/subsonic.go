@@ -128,6 +128,8 @@ func (c *Client) Ping(ctx context.Context) error { return c.get(ctx, "ping", nil
 
 // Song is a song as the server lists it.
 type Song struct {
+	Genre       string `json:"genre"`
+	Year        int    `json:"year"`
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Album       string `json:"album"`
@@ -171,7 +173,7 @@ func ref(id, name string) media.Ref {
 // shortcut: no artwork, as the server's cover art addresses carry the
 // credentials; serve covers through the local proxy to show them.
 func (s Song) MediaTrack() media.Track {
-	t := media.Track{ID: media.ID(media.SourceNavidrome, s.ID), Source: media.SourceNavidrome, Title: s.Title,
+	t := media.Track{ID: media.ID(media.SourceNavidrome, s.ID), Source: media.SourceNavidrome, Title: s.Title, Genre: s.Genre, ReleaseYear: s.Year,
 		Artists: []media.Ref{ref(s.ArtistID, s.Artist)}, DurationMs: s.Duration * 1000, Artwork: []media.Image{}}
 	if s.Album != "" {
 		a := ref(s.AlbumID, s.Album)

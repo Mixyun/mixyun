@@ -211,10 +211,7 @@ func (s *shell) page(c *ui.Context, r *ui.Route) {
 	case r.Match("/mood/{params}"):
 		s.moodPage(c, r.Param("params"))
 		s.titleByHead(r)
-	case r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
-		s.roamStylesPage(c, r.Param("id"))
-		s.titleByHead(r)
-	case r.Match("/roam"):
+	case r.Match("/roam"), r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
 		r.Title(locales.RoamTitle())
 		s.roamPage(c)
 	case r.Match("/stats"):

@@ -128,6 +128,9 @@ type SuggestionsFunc func(ctx context.Context, query string) (media.Suggestions,
 
 // Options are the optional capabilities a source declares.
 type Options struct {
+	AvailabilityBatch func(context.Context, []string) ([]Availability, error)
+	Metadata          func(context.Context, string) (Metadata, error)
+	MetadataBatch     func(context.Context, []string) ([]Metadata, error)
 	// SelectQuality is set when resolve honors Quality(ctx).
 	SelectQuality bool
 	// Lyrics supplies lyrics for the source's own tracks, or nil.
@@ -151,41 +154,48 @@ type Options struct {
 
 // Entry is a registered source.
 type Entry struct {
-	Generation      uint64
-	accountRevision uint64
-	Source          media.Source
-	Plugin          string
-	ID              string
-	Name            string
-	Hosts           []string
-	SelectQuality   bool
-	Lyrics          bool
-	Album           bool
-	Artist          bool
-	Playlist        bool
-	Radio           bool
-	Suggestions     bool
-	Roam            bool
-	RoamTags        bool
-	Auth            bool
-	QR              bool
-	LibraryLists    bool
-	LibraryLiked    bool
-	Home            bool
-	search          SearchFunc
-	resolve         ResolveFunc
-	lyrics          LyricsFunc
-	album           AlbumFunc
-	artist          ArtistFunc
-	playlist        PlaylistFunc
-	radio           RadioFunc
-	suggestions     SuggestionsFunc
-	roam            RoamFunc
-	roamTags        func(context.Context) ([]string, error)
-	auth            AuthHooks
-	playlists       func(context.Context) ([]media.Playlist, error)
-	liked           func(context.Context) ([]media.Track, error)
-	home            func(context.Context) ([]HomeShelf, error)
+	Availability      bool
+	availabilityBatch func(context.Context, []string) ([]Availability, error)
+	access            map[string]cachedAccess
+	Metadata          bool
+	metadata          func(context.Context, string) (Metadata, error)
+	metadataBatch     func(context.Context, []string) ([]Metadata, error)
+	details           map[string]Metadata
+	Generation        uint64
+	accountRevision   uint64
+	Source            media.Source
+	Plugin            string
+	ID                string
+	Name              string
+	Hosts             []string
+	SelectQuality     bool
+	Lyrics            bool
+	Album             bool
+	Artist            bool
+	Playlist          bool
+	Radio             bool
+	Suggestions       bool
+	Roam              bool
+	RoamTags          bool
+	Auth              bool
+	QR                bool
+	LibraryLists      bool
+	LibraryLiked      bool
+	Home              bool
+	search            SearchFunc
+	resolve           ResolveFunc
+	lyrics            LyricsFunc
+	album             AlbumFunc
+	artist            ArtistFunc
+	playlist          PlaylistFunc
+	radio             RadioFunc
+	suggestions       SuggestionsFunc
+	roam              RoamFunc
+	roamTags          func(context.Context) ([]string, error)
+	auth              AuthHooks
+	playlists         func(context.Context) ([]media.Playlist, error)
+	liked             func(context.Context) ([]media.Track, error)
+	home              func(context.Context) ([]HomeShelf, error)
 }
 
 // Held is a prepared audio address for the engine, under an opaque token
@@ -246,7 +256,7 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 		return nil, err
 	}
 	source := media.PluginSource(plugin, id)
-	entry := &Entry{Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
+	entry := &Entry{Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
 		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
@@ -320,7 +330,7 @@ func (r *Registry) List() []Entry {
 }
 
 func publicEntry(entry *Entry) Entry {
-	return Entry{Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
+	return Entry{Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
 		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, Home: entry.Home}
@@ -618,9 +628,8 @@ func sanitizeTrack(entry *Entry, track media.Track) (media.Track, bool) {
 		DurationMs: max(0, track.DurationMs),
 		Artwork:    make([]media.Image, 0, min(len(track.Artwork), 8)),
 		Explicit:   track.Explicit,
-		Genre:      truncateUTF8(strings.TrimSpace(track.Genre), 200),
-		Language:   truncateUTF8(strings.TrimSpace(track.Language), 200),
 	}
+	metadataOf(track).apply(&out)
 	for _, artist := range track.Artists {
 		if ref, ok := sanitizeRef(entry, artist, 256); ok {
 			out.Artists = append(out.Artists, ref)

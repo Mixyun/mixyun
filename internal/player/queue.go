@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 )
 
@@ -33,6 +34,7 @@ func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([
 		if p.playTracks(tracks, 0) {
 			p.more, p.moreOf = more, p.s.Queue[len(p.s.Queue)-1].UID
 			p.syncRoaming()
+			p.prefetchEndless()
 			p.emit(StateChange)
 		}
 	})
@@ -42,6 +44,10 @@ func (p *Player) syncRoaming() {
 	if p.more != nil && p.indexOf(p.moreOf) >= 0 {
 		p.s.Roaming = true
 		return
+	}
+	if p.nextBatch != nil {
+		p.nextBatch.cancel()
+		p.nextBatch = nil
 	}
 	p.more, p.moreOf = nil, ""
 	p.s.Roaming = false
@@ -65,7 +71,7 @@ func (p *Player) playWithRadio(t media.Track) {
 	seed := p.s.Queue[0]
 	await(p, func(ctx context.Context) ([]media.Track, error) { return p.svc.Radio(ctx, t) }, func(found []media.Track, err error) {
 		if err == nil && indexIn(p.s.Queue, seed.UID) >= 0 {
-			p.addRadio(found)
+			p.addRadio(found, false)
 		}
 	})
 }
@@ -642,6 +648,43 @@ func (p *Player) radioSeed() (Item, bool) {
 	return Item{}, false
 }
 
+type endlessRevision interface {
+	RoamRevision() uint64
+}
+
+func (p *Player) roamRevision() uint64 {
+	if svc, ok := p.svc.(endlessRevision); ok {
+		return svc.RoamRevision()
+	}
+	return 0
+}
+
+type endlessBatch struct {
+	revision uint64
+	tail     string
+	cancel   context.CancelFunc
+	ready    chan struct{}
+	tracks   []media.Track
+	err      error
+}
+
+// Start once with five entries left. The normal end-of-queue path consumes
+// the result and still applies current queue exclusions and playback policy.
+func (p *Player) prefetchEndless() {
+	if p.more == nil || p.nextBatch != nil || len(p.s.Queue)-p.s.Index != 5 || !p.svc.Settings().Autoplay || p.s.Repeat != RepeatOff {
+		return
+	}
+	ctx, cancel := context.WithCancel(p.ctx)
+	batch := &endlessBatch{revision: p.roamRevision(), tail: p.moreOf, cancel: cancel, ready: make(chan struct{})}
+	p.nextBatch = batch
+	find := p.more
+	go func() {
+		defer close(batch.ready)
+		defer cancel()
+		batch.tracks, batch.err = find(ctx)
+	}()
+}
+
 // extendWithRadio adds tracks like seed's to the queue, or more of an
 // endless queue's (PlayEndless), and then tells whether it added any, or
 // why it couldn't find them.
@@ -650,6 +693,24 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 	endless := p.more != nil && indexIn(p.s.Queue, p.moreOf) >= 0
 	if endless {
 		find = p.more
+		if batch := p.nextBatch; batch != nil && (batch.tail != p.moreOf || batch.revision != p.roamRevision()) {
+			batch.cancel()
+			p.nextBatch = nil
+		}
+		if batch := p.nextBatch; batch != nil {
+			more := p.more
+			find = func(ctx context.Context) ([]media.Track, error) {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-batch.ready:
+					if batch.err != nil {
+						return more(ctx)
+					}
+					return batch.tracks, nil
+				}
+			}
+		}
 	}
 	token := p.loadToken
 	await(p, find, func(found []media.Track, err error) {
@@ -657,11 +718,15 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 			then(false, context.Canceled)
 			return
 		}
+		if endless && p.nextBatch != nil {
+			p.nextBatch.cancel()
+			p.nextBatch = nil
+		}
 		if err != nil {
 			then(false, err)
 			return
 		}
-		added, err := p.addRadio(found)
+		added, err := p.addRadio(found, endless)
 		if added && endless {
 			p.moreOf = p.s.Queue[len(p.s.Queue)-1].UID
 		}
@@ -673,12 +738,17 @@ func (p *Player) extendWithRadio(seed Item, then func(added bool, err error)) {
 // addRadio adds, of the tracks a radio found, those it keeps at the end
 // of the queue, as the radio's entries, and tells whether it added any,
 // or that all it would have added YouTube labels as made with AI.
-func (p *Player) addRadio(found []media.Track) (added bool, err error) {
+func (p *Player) addRadio(found []media.Track, endless bool) (added bool, err error) {
 	queued := make([]media.Track, len(p.s.Queue))
 	for i, it := range p.s.Queue {
 		queued[i] = it.Track
 	}
-	tracks, labeled := p.withoutLabeled(RadioTracks(found, queued))
+	key := SongKey
+	if endless {
+		var recordings match.Recordings
+		key = recordings.Key
+	}
+	tracks, labeled := p.withoutLabeled(radioSelection(found, queued, key))
 	tracks = tracks[:min(len(tracks), radioMax)]
 	if len(tracks) == 0 {
 		if labeled {
@@ -730,27 +800,31 @@ func plain(s string) string {
 // and keeps them only when it has no song left to add, so that the music
 // carries on.
 func RadioTracks(found, queued []media.Track) []media.Track {
-	if songs := radioTracks(found, queued, false); len(songs) > 0 {
+	return radioSelection(found, queued, SongKey)
+}
+
+func radioSelection(found, queued []media.Track, key func(media.Track) string) []media.Track {
+	if songs := radioTracks(found, queued, false, key); len(songs) > 0 {
 		return songs
 	}
-	return radioTracks(found, queued, true)
+	return radioTracks(found, queued, true, key)
 }
 
 // radioTracks keeps, of what a radio suggests, the songs not queued yet,
 // or the videos.
-func radioTracks(found, queued []media.Track, videos bool) []media.Track {
+func radioTracks(found, queued []media.Track, videos bool, keyFor func(media.Track) string) []media.Track {
 	ids := map[string]bool{}
 	songs := map[string]bool{}
 	for _, t := range queued {
 		ids[t.ID] = true
-		songs[SongKey(t)] = true
+		songs[keyFor(t)] = true
 	}
 	var out []media.Track
 	for _, t := range found {
 		if t.Video != videos {
 			continue
 		}
-		key := SongKey(t)
+		key := keyFor(t)
 		if ids[t.ID] || songs[key] {
 			continue
 		}

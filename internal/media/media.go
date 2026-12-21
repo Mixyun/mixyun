@@ -109,8 +109,12 @@ type Track struct {
 	Episode *Episode `json:"episode,omitempty"`
 	// Genre and Language are a track's own, where its source supplies
 	// them; they are empty for other tracks.
-	Genre    string `json:"genre,omitempty"`
-	Language string `json:"language,omitempty"`
+	Genre       string   `json:"genre,omitempty"`
+	Genres      []string `json:"genres,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Moods       []string `json:"moods,omitempty"`
+	ReleaseYear int      `json:"releaseYear,omitempty"`
+	Language    string   `json:"language,omitempty"`
 }
 
 // The kinds of video of YouTube Music that MusicVideo takes, as VideoType

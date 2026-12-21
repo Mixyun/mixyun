@@ -310,6 +310,20 @@ func (pl *plugin) natives() *sobek.Object {
 				return sourceJSON[[]pluginsources.HomeShelf](pl, ctx, home)
 			}
 		}
+		if check := optional(23, "availabilityBatch"); check != nil {
+			opts.AvailabilityBatch = func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
+				return sourceJSON[[]pluginsources.Availability](pl, ctx, check, ids)
+			}
+		}
+		if batch := optional(22, "metadataBatch"); batch != nil {
+			opts.MetadataBatch = func(ctx context.Context, ids []string) ([]pluginsources.Metadata, error) {
+				return sourceJSON[[]pluginsources.Metadata](pl, ctx, batch, ids)
+			}
+		} else if single := optional(21, "metadata"); single != nil {
+			opts.Metadata = func(ctx context.Context, id string) (pluginsources.Metadata, error) {
+				return sourceJSON[pluginsources.Metadata](pl, ctx, single, id)
+			}
+		}
 		remove, err := pl.registerSource(id, name, hosts, opts, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))

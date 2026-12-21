@@ -40,6 +40,9 @@ type Entry struct {
 	AlbumArtists []string `json:"albumArtists,omitempty"`
 	Track        int      `json:"track,omitempty"`
 	Disc         int      `json:"disc,omitempty"`
+	Genre        string   `json:"genre,omitempty"`
+	ISRC         string   `json:"isrc,omitempty"`
+	MetadataRead bool     `json:"metadataRead,omitempty"`
 	Year         int      `json:"year,omitempty"`
 	DurationMs   int      `json:"durationMs,omitempty"`
 	// Explicit is set for a file its tags' content advisory marks explicit.

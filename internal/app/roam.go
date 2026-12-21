@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/recommend"
@@ -341,11 +342,21 @@ func (a *App) enrichTrackGenre(track media.Track) media.Track {
 	return track
 }
 
+func (a *App) cachedTasteTrack(track media.Track) media.Track {
+	src := track.RecordingSource()
+	if _, _, plugin := media.ParsePluginSource(src); !plugin || len(track.Moods) > 0 {
+		return track
+	}
+	tracks := []media.Track{track}
+	a.PluginSources().Enrich(context.Background(), src, tracks, false)
+	return tracks[0]
+}
+
 func (a *App) recordTaste(track media.Track, signal recommend.Signal) {
 	if a == nil || a.taste == nil || !a.RoamLearning() {
 		return
 	}
-	if err := a.taste.Record(track, signal, a.nowTime()); err != nil {
+	if err := a.taste.Record(a.cachedTasteTrack(track), signal, a.nowTime()); err != nil {
 		log.Printf("mixmusic: recording taste signal %s for %s: %v", signal, track.ID, err)
 		return
 	}
@@ -370,7 +381,7 @@ func (a *App) recordDislikeTaste(track media.Track, disliked bool) {
 	if a == nil || a.taste == nil || !a.RoamLearning() {
 		return
 	}
-	if err := a.taste.SetDisliked(track, disliked, a.nowTime()); err != nil {
+	if err := a.taste.SetDisliked(a.cachedTasteTrack(track), disliked, a.nowTime()); err != nil {
 		log.Printf("mixmusic: recording dislike (%v) for %s: %v", disliked, track.ID, err)
 		return
 	}
@@ -461,39 +472,135 @@ func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Trac
 // profile, roam mode, play history, and previously pushed tracks for tag,
 // keeping the head for the next roam and caching each choice's reason.
 func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []media.Track) ([]recommend.Choice, error) {
+	return a.rankRoam(ctx, tag, candidates, nil, 0, true)
+}
+
+func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
+	var recordings match.Recordings
+	recordingKey := func(t media.Track) string {
+		if a.RecordingChoice(t.ID).Separate {
+			return "separate:" + t.ID
+		}
+		return recordings.Key(t)
+	}
 	var history map[string]bool
+	var repeats map[string]int
+	var listening []recommend.Listening
+	var playlists [][]media.Track
+	var disliked []media.Track
 	if a.library != nil {
+		if tag == RoamPersonal {
+			liked = append(liked, a.library.Liked()...)
+			repeats = make(map[string]int)
+			playlists = a.roamPlaylists()
+			disliked = a.library.Disliked()
+		}
+		learn := a.RoamLearning()
 		history = make(map[string]bool)
 		for _, play := range a.library.History(1000) {
-			history[player.SongKey(play.Track)] = true
+			key := recordingKey(play.Track)
+			history[key] = true
+			if repeats != nil {
+				repeats[key]++
+				if learn {
+					listening = append(listening, recommend.Listening{Track: play.Track, At: play.PlayedAt})
+				}
+			}
 		}
 	}
+	if tag == RoamPersonal {
+		candidates = slices.Clone(candidates)
+		a.enrichPersonal(ctx, candidates, liked, remember)
+		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.trackSourceEnabled(t) })
+	}
 	a.roamMu.Lock()
-	defer a.roamMu.Unlock()
+	previous := slices.Clone(a.roamPushed[tag])
+	a.roamMu.Unlock()
 	// A canceled request is a stale answer the user no longer waits for:
 	// it must not replace what the tag remembered for the request that won.
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	choices := recommend.Rank(roamSongCandidates(candidates), recommend.RankOptions{
-		Mode:    a.RoamMode(),
-		Now:     a.nowTime(),
-		Recent:  a.roamPushed[tag],
-		Played:  history,
+	keys := make([]string, len(previous))
+	for i, t := range previous {
+		keys[i] = recordingKey(t)
+	}
+	opts := recommend.RankOptions{
+		Mode:         a.RoamMode(),
+		Now:          a.nowTime(),
+		Recent:       keys,
+		Played:       history,
+		Personal:     tag == RoamPersonal,
+		LibraryLikes: liked,
+		PlayCounts:   repeats,
+		Playlists:    playlists, Listening: listening, Disliked: disliked,
+		Limit:   limit,
 		Profile: a.taste,
-		Key:     player.SongKey,
-	})
+		Key:     recordingKey,
+	}
+	candidates = roamSongCandidates(candidates)
+	if opts.Personal {
+		var preliminary []recommend.Choice
+		if remember {
+			// Check replacements before the final batch is truncated. A
+			// restricted first choice must not promote an unchecked upload.
+			probe := opts
+			if probe.Limit > 0 {
+				probe.Limit = max(probe.Limit, roamAccessBudget)
+			}
+			preliminary = recommend.Rank(candidates, probe)
+		}
+		opts.Access = a.roamAccess(ctx, candidates, preliminary, opts.Key, remember)
+		candidates = slices.DeleteFunc(candidates, func(track media.Track) bool { return !a.trackSourceEnabled(track) })
+	}
+	a.roamMu.Lock()
+	defer a.roamMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	recent := a.roamPushed[tag]
+	opts.Recent = make([]string, len(recent))
+	for i, t := range recent {
+		opts.Recent[i] = opts.Key(t)
+	}
+	choices := recommend.Rank(candidates, opts)
 	// An empty answer pushed nothing: keep what the tag pushed before, so a
 	// blank or filtered-out response does not make its next roam repeat.
 	if len(choices) == 0 {
 		return choices, nil
 	}
-	pushed := make([]string, 0, roamRemembered)
-	for _, ch := range choices[:min(roamRemembered, len(choices))] {
-		pushed = append(pushed, player.SongKey(ch.Track))
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit > 0 && len(choices) > limit {
+		choices = choices[:limit]
+	}
+	if !remember {
+		return choices, nil
+	}
+	// Move repeated recordings to the newest end without dropping earlier
+	// short batches. Keep the metadata needed to match a different upload.
+	head := choices[:min(roamRemembered, len(choices))]
+	seen := make(map[string]bool, len(head))
+	for _, ch := range head {
+		seen[recordingKey(ch.Track)] = true
+	}
+	pushed := make([]media.Track, 0, roamRemembered)
+	for i := len(recent) - 1; i >= 0 && len(pushed)+len(head) < roamRemembered; i-- {
+		if !seen[opts.Recent[i]] {
+			pushed = append(pushed, recent[i])
+			seen[opts.Recent[i]] = true
+		}
+	}
+	slices.Reverse(pushed)
+	for _, ch := range head {
+		track := ch.Track
+		track.Artwork = nil
+		track.URL = ""
+		pushed = append(pushed, track)
 	}
 	if a.roamPushed == nil {
-		a.roamPushed = make(map[string][]string)
+		a.roamPushed = make(map[string][]media.Track)
 	}
 	a.roamPushed[tag] = pushed
 	a.rememberRoamChoicesLocked(choices)
@@ -545,9 +652,9 @@ func (a *App) rememberRoamChoicesLocked(choices []recommend.Choice) {
 	a.roamChoiceOrder = kept
 }
 
-// roamRemembered is how many songs of a roam MixMusic keeps from pushing
-// again in the roam after: three batches of 20.
-const roamRemembered = 60
+// Keep the last three batches per tag, including short batches.
+const roamBatchSize = 20
+const roamRemembered = 3 * roamBatchSize
 
 func roamSongCandidates(candidates []media.Track) []media.Track {
 	songs := make([]media.Track, 0, len(candidates))

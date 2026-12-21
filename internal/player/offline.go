@@ -80,7 +80,7 @@ func (p *Player) waitRadio() {
 	p.waitFor(true, true, func(play bool) {
 		token := p.loadToken
 		seed, ok := p.radioSeed()
-		if !ok {
+		if !ok && !p.s.Roaming {
 			return
 		}
 		p.extendWithRadio(seed, func(added bool, err error) {

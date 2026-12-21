@@ -138,6 +138,7 @@ type trackState struct {
 	// Artists and Genre are those of the track when its first signal was
 	// recorded, so undoing or forgetting it takes its share out of the same
 	// entities it was added to.
+	Moods         []string       `json:"moods,omitempty"`
 	Artists       []string       `json:"artists,omitempty"`
 	Genre         string         `json:"genre,omitempty"`
 	Contributions []contribution `json:"contributions,omitempty"`
@@ -233,6 +234,9 @@ func fillEntities(tr *trackState, track media.Track) {
 				tr.Artists = append(tr.Artists, name)
 			}
 		}
+	}
+	if len(tr.Moods) == 0 {
+		tr.Moods = slices.Clone(track.Moods)
 	}
 	if tr.Genre == "" {
 		tr.Genre = normalizeName(track.Genre)
@@ -566,6 +570,7 @@ func (t TrackPreference) Discovery(played bool) bool {
 
 // Snapshot is a profile read at one time, with every term decayed to it.
 type Snapshot struct {
+	moods   map[string][]string
 	now     time.Time
 	tracks  map[string]TrackPreference
 	artists map[string]float64
@@ -577,7 +582,8 @@ type Snapshot struct {
 func (p *Profile) Snapshot(now time.Time) Snapshot {
 	now = normalizeAt(now)
 	s := Snapshot{
-		now: now, tracks: map[string]TrackPreference{}, artists: map[string]float64{},
+		moods: map[string][]string{},
+		now:   now, tracks: map[string]TrackPreference{}, artists: map[string]float64{},
 		genres: map[string]float64{}, known: map[string]bool{},
 	}
 	if p == nil {
@@ -587,6 +593,9 @@ func (p *Profile) Snapshot(now time.Time) Snapshot {
 	defer p.mu.Unlock()
 	for key, tr := range p.data.Tracks {
 		state := tr.stateAt(now)
+		if len(tr.Moods) > 0 {
+			s.moods[key] = tr.Moods
+		}
 		s.tracks[key] = TrackPreference{
 			Long: state.Long, Short: state.Short, Score: state.score(),
 			Liked: tr.has(SignalLike), Favorite: tr.has(SignalFavorite), Disliked: tr.has(SignalDislike),

@@ -83,13 +83,22 @@ type Choice struct {
 
 // RankOptions is what a roam knows when it ranks its candidates.
 type RankOptions struct {
-	Mode RoamMode
-	Now  time.Time
+	Access map[string]string
+	Mode   RoamMode
+	Now    time.Time
 	// Recent holds the keys of the songs the last roam pushed, oldest
 	// first; they come last so a roam does not repeat itself.
 	Recent []string
 	// Played holds the keys of the songs the listener played before.
 	Played map[string]bool
+	// Personal uses library likes as read-only evidence even without learning.
+	Personal     bool
+	LibraryLikes []media.Track
+	Playlists    [][]media.Track
+	Listening    []Listening
+	Disliked     []media.Track
+	PlayCounts   map[string]int
+	Limit        int
 	// Profile is the long- and short-term taste; nil means none.
 	Profile *Profile
 	// Key names a song across uploads and versions; nil names it by ID.
@@ -97,11 +106,14 @@ type RankOptions struct {
 }
 
 type rankedItem struct {
+	artistKey    string
+	source       media.Source
 	choice       Choice
 	key          string
 	recentAt     int
 	order        int
 	quickSkipped bool
+	uncertain    bool
 }
 
 func defaultKey(track media.Track) string {
@@ -132,15 +144,71 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		keyFn = defaultKey
 	}
 	snap := opts.Profile.Snapshot(now)
+	// A library like supplies a baseline for related discoveries. Explicit
+	// learned feedback (especially negative feedback) takes precedence.
+	liked := make(map[string]bool, len(opts.LibraryLikes))
+	affinity := newMetadataAffinity(opts.LibraryLikes, snap)
+	var moods moodAffinity
+	if opts.Personal {
+		moods = buildMoodAffinity(opts.LibraryLikes, candidates, snap, keyFn)
+	}
+	for _, t := range opts.LibraryLikes {
+		liked[keyFn(t)] = true
+		for _, artist := range t.Artists {
+			if name := normalizeName(artist.Name); name != "" && !snap.HasArtist(name) {
+				snap.artists[name] = 1
+				snap.known["artist:"+name] = true
+			}
+		}
+		if genre := normalizeName(t.Genre); genre != "" && !snap.HasGenre(genre) {
+			snap.genres[genre] = 1
+			snap.known["genre:"+genre] = true
+		}
+	}
+	links := relatedArtists(opts, snap)
 	pushedAt := make(map[string]int, len(opts.Recent))
 	for index, key := range opts.Recent {
 		pushedAt[key] = index + 1
 	}
 
+	// Apply signals to the recording before ranking its uploads. Keep the
+	// individual scores for choosing between alternative uploads.
+	feedback := make(map[string]TrackPreference)
+	keys := make([]string, len(candidates))
+	for i, track := range candidates {
+		key := keyFn(track)
+		keys[i] = key
+		pref := snap.Track(track)
+		if pref == (TrackPreference{}) {
+			continue
+		}
+		shared := feedback[key]
+		shared.Disliked = shared.Disliked || pref.Disliked
+		shared.Favorite = shared.Favorite || pref.Favorite
+		shared.Liked = shared.Liked || pref.Liked
+		shared.Plays = max(shared.Plays, pref.Plays)
+		shared.Skips = max(shared.Skips, pref.Skips)
+		feedback[key] = shared
+	}
+	// When a small library has been exhausted, score it again in the new
+	// mode so changing the slider still affects the next selection.
+	if opts.Personal && !slices.ContainsFunc(keys, func(key string) bool { return !feedback[key].Disliked && pushedAt[key] == 0 }) {
+		clear(pushedAt)
+	}
 	items := make([]rankedItem, 0, len(candidates))
 	for order, track := range candidates {
-		key := keyFn(track)
-		tp := snap.Track(track)
+		key := keys[order]
+		access := opts.Access[track.ID]
+		switch access {
+		case "preview", "restricted", "unavailable":
+			continue
+		}
+		tp := feedback[key]
+		tp.Score = snap.Track(track).Score
+		tp.Liked = tp.Liked || liked[key]
+		if tp.Skips == 0 {
+			tp.Plays = max(tp.Plays, opts.PlayCounts[key])
+		}
 		if tp.Disliked {
 			continue
 		}
@@ -148,16 +216,28 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		replay := tp.ReplayFavorite()
 		discovery := tp.Discovery(played)
 		quickSkipped := tp.Skips > tp.Plays
-		artistName := ""
-		if len(track.Artists) > 0 {
-			artistName = track.Artists[0].Name
-		}
+		artistName := primaryArtist(track)
 		artistAff := snap.Artist(artistName)
+		reasonTrack := track
 		genreAff := snap.Genre(track.Genre)
+		if opts.Personal {
+			genreAff, reasonTrack.Genre = affinity.genre(track, snap)
+		}
 		knownArtist := snap.HasArtist(artistName)
-		knownGenre := snap.HasGenre(track.Genre)
+		knownGenre := snap.HasGenre(track.Genre) || genreAff != 0
 
-		score := rankScore(opts.Mode, tp.Score, artistAff, genreAff, played, replay, discovery, knownArtist, knownGenre, track.Genre != "")
+		score := rankScore(opts.Mode, tp.Score, artistAff, genreAff, played, replay, discovery, knownArtist, artistName != "")
+		if access == "unknown" {
+			score -= 0.75
+		}
+		if opts.Mode == RoamFamiliar {
+			score += 0.25 * float64(min(tp.Plays, 8))
+		}
+		var moodScore float64
+		if opts.Personal && discovery {
+			moodScore = moods.score(track.Moods)
+			score += affinity.additional(track) + moodScore
+		}
 		recentAt := pushedAt[key]
 		if quickSkipped {
 			score -= 5
@@ -173,13 +253,27 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		case played:
 			tier = TierFamiliar
 		}
-		reason := roamReason(opts.Mode, track, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		reason := roamReason(opts.Mode, reasonTrack, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		if moodScore > 0 && !quickSkipped && recentAt == 0 && artistAff == 0 && genreAff == 0 {
+			reason = "matches your preferred mood"
+		}
+		if link := links[normalizeName(artistName)]; discovery && !quickSkipped && recentAt == 0 && artistAff >= 0 && link.score > 0 {
+			// Associations are weaker than direct feedback and cannot grow without bound.
+			bonus := min(link.score, 1.5)
+			if opts.Mode == RoamFamiliar {
+				bonus *= 0.5
+			}
+			score += bonus
+			if artistAff == 0 && genreAff <= 0 {
+				reason = link.reason
+			}
+		}
 		items = append(items, rankedItem{
 			choice: Choice{
 				Track: track, Score: score, Tier: tier, Reason: reason,
 				Replay: replay, Discovery: discovery,
 			},
-			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped,
+			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped, uncertain: access == "unknown",
 		})
 	}
 	if len(items) == 0 {
@@ -187,7 +281,11 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	}
 	items = dedupeRanked(items)
 	ordered := orderRanked(items, opts, snap)
-	ordered = spaceRankedArtists(ordered)
+	if opts.Personal {
+		ordered = spacePersonalTracks(ordered, opts)
+	} else {
+		ordered = spaceRankedArtists(ordered)
+	}
 	choices := make([]Choice, len(ordered))
 	for index, item := range ordered {
 		choices[index] = item.choice
@@ -195,7 +293,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	return choices
 }
 
-func rankScore(mode RoamMode, trackAff, artistAff, genreAff float64, played, replay, discovery, knownArtist, knownGenre, hasGenre bool) float64 {
+func rankScore(mode RoamMode, trackAff, artistAff, genreAff float64, played, replay, discovery, knownArtist, hasArtist bool) float64 {
 	tpPos, tpNeg := splitAffinity(trackAff)
 	arPos, arNeg := splitAffinity(artistAff)
 	grPos, grNeg := splitAffinity(genreAff)
@@ -213,15 +311,14 @@ func rankScore(mode RoamMode, trackAff, artistAff, genreAff float64, played, rep
 		}
 		return score
 	case RoamExplore:
-		score := -0.8*tpPos - 0.6*arPos - 0.4*grPos + 0.8*tpNeg + 0.6*arNeg + 0.4*grNeg
+		// Explore within taste. Cap positive signals so one heavily played
+		// artist cannot drown out a new artist in a preferred genre.
+		score := 0.8*tpNeg + arNeg + 0.6*grNeg
 		if discovery {
-			score += 3
-		}
-		if !knownArtist {
-			score += 1.5
-		}
-		if hasGenre && !knownGenre {
-			score += 1
+			score += 3 + min(arPos, 1.0) + 1.5*min(grPos, 1.0)
+			if hasArtist && !knownArtist {
+				score += 0.75
+			}
 		}
 		if replay {
 			score -= 2
@@ -292,7 +389,7 @@ func dedupeRanked(items []rankedItem) []rankedItem {
 	out := make([]rankedItem, 0, len(items))
 	for _, item := range items {
 		if at, ok := seen[item.key]; ok {
-			if item.choice.Score > out[at].choice.Score {
+			if out[at].uncertain && !item.uncertain || out[at].uncertain == item.uncertain && item.choice.Score > out[at].choice.Score {
 				out[at] = item
 			}
 			continue
@@ -319,10 +416,10 @@ func orderRanked(items []rankedItem, opts RankOptions, snap Snapshot) []rankedIt
 	var normal, recent, skipped []rankedItem
 	for _, item := range items {
 		switch {
-		case item.recentAt > 0:
-			recent = append(recent, item)
 		case item.quickSkipped:
 			skipped = append(skipped, item)
+		case item.recentAt > 0:
+			recent = append(recent, item)
 		default:
 			normal = append(normal, item)
 		}
@@ -350,13 +447,13 @@ func orderRanked(items []rankedItem, opts RankOptions, snap Snapshot) []rankedIt
 	if opts.Mode == RoamBalanced {
 		var discoveries, familiar []rankedItem
 		for _, item := range normal {
-			if item.choice.Tier == TierDiscovery {
+			if item.choice.Discovery {
 				discoveries = append(discoveries, item)
 			} else {
 				familiar = append(familiar, item)
 			}
 		}
-		if snap.Empty() {
+		if snap.Empty() && (!opts.Personal || len(opts.Played) == 0 && len(opts.LibraryLikes) == 0) {
 			ordered = append(ordered, discoveries...)
 			ordered = append(ordered, familiar...)
 		} else {
@@ -387,6 +484,83 @@ func balanceRanked(discoveries, familiar []rankedItem) []rankedItem {
 		}
 	}
 	return out
+}
+
+// Rerank a bounded window of similarly scored songs. Keep the first pick
+// and the discovery/replay slots chosen by the mode. A small pool can still
+// fill the queue even when every song comes from the same artist or source.
+func spacePersonalTracks(items []rankedItem, opts RankOptions) []rankedItem {
+	limit := opts.Limit
+	if limit <= 0 || limit > len(items) {
+		limit = len(items)
+	}
+	const lookahead = 24
+	const sourceWindow = 4
+	artistPenalty := 0.15
+	if opts.Mode == RoamBalanced {
+		artistPenalty = 0.35
+	} else if opts.Mode == RoamExplore {
+		artistPenalty = 0.65
+	}
+	// Normalize once per candidate, including only the reachable suffix.
+	for i := range min(limit+lookahead-1, len(items)) {
+		items[i].artistKey = personalArtistKey(items[i])
+		items[i].source = items[i].choice.Track.RecordingSource()
+	}
+	artists := make(map[string]int)
+	sources := make(map[media.Source]int)
+	previous := ""
+	for i := range limit {
+		first := items[i]
+		best := i
+		bestScore := 0.0
+		for j := i; j < min(i+lookahead, len(items)); j++ {
+			next := items[j]
+			if next.quickSkipped || next.recentAt > 0 {
+				break
+			}
+			if next.choice.Discovery != first.choice.Discovery || first.choice.Score-next.choice.Score > 1 {
+				continue
+			}
+			artist := next.artistKey
+			score := next.choice.Score - min(1.3, artistPenalty*float64(artists[artist]))
+			score -= 0.35 * float64(sources[next.source])
+			if artist == previous {
+				score -= 1
+			}
+			if j == i || score > bestScore {
+				best, bestScore = j, score
+			}
+			if i == 0 {
+				break
+			}
+		}
+		// Rotate only within the same kind of slot so tied songs keep
+		// their input order and balanced picks stay in their slots.
+		pick := items[best]
+		for j := best - 1; j >= i; j-- {
+			if items[j].choice.Discovery == first.choice.Discovery {
+				items[best] = items[j]
+				best = j
+			}
+		}
+		items[i] = pick
+		previous = pick.artistKey
+		artists[previous]++
+		sources[pick.source]++
+		if i >= sourceWindow {
+			sources[items[i-sourceWindow].source]--
+		}
+	}
+	return items[:limit]
+}
+
+// Artist IDs are local to each service; match names across sources here.
+func personalArtistKey(item rankedItem) string {
+	if name := normalizeName(primaryArtist(item.choice.Track)); name != "" {
+		return name
+	}
+	return firstArtistKey(item.choice.Track, item.key)
 }
 
 // spaceRankedArtists keeps the first artist of a song apart from the one

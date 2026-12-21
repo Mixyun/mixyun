@@ -375,11 +375,19 @@ func TestSearch(t *testing.T) {
 // refuses one the engine can't play.
 func TestReadFile(t *testing.T) {
 	ti := newIndex(t)
+	ti.readTags = func(r io.ReadSeeker) (tags.Tags, error) {
+		meta, err := fakeTags(r)
+		meta.Genre, meta.Year, meta.ISRC = "Rock", 2023, "JPABC2312345"
+		return meta, err
+	}
 	path := filepath.Join(t.TempDir(), "opened.mp3")
 	os.WriteFile(path, []byte("Opened|Mira Holt|Alone"), 0o644)
 	e, err := ti.ReadFile(path)
 	if err != nil || TrackOf(e).Title != "Opened" || TrackOf(e).ID != TrackID(path) {
 		t.Fatalf("%+v, %v", e, err)
+	}
+	if tr := TrackOf(e); tr.Genre != "Rock" || tr.ReleaseYear != 2023 || tr.ISRC != "JPABC2312345" {
+		t.Fatalf("file metadata: %+v", tr)
 	}
 	if got, ok := PathOf(TrackOf(e).ID); !ok || got != path {
 		t.Errorf("the ID names %q", got)

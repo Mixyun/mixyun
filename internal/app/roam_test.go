@@ -15,8 +15,10 @@ import (
 
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/gitsync"
+	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -44,6 +46,10 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	if err := a.Services().Collection.SetLiked(t.Context(), song, true); err != nil {
 		t.Fatal(err)
 	}
+	legacy := media.Track{ID: "qq:old", Source: "qqmusic", Title: "Legacy song"}
+	if a.trackSourceEnabled(legacy) {
+		t.Fatal("legacy source without a playback route entered roam")
+	}
 	catalog := &Catalog{a: a}
 	likedChoices, err := catalog.RoamChoices(t.Context(), RoamLiked)
 	if err != nil {
@@ -59,10 +65,11 @@ func TestRoamCatalogLocalWithoutPlugins(t *testing.T) {
 	if len(rockChoices) != 1 || rockChoices[0].Track.ID != song.ID {
 		t.Fatalf("local tag choices = %+v, want the local song", rockChoices)
 	}
-	styles, err := catalog.RoamStyles(t.Context())
-	if err != nil || len(styles) == 0 {
-		t.Fatalf("RoamStyles = %v, %v", styles, err)
+	preview, err := catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 1 || !preview[0].Replay || len(a.roamPushed[RoamPersonal]) != 0 {
+		t.Fatalf("unexpected preview %v, %v", preview, err)
 	}
+
 }
 
 func TestRoamCrossSourceCandidatesDedupeAndModes(t *testing.T) {
@@ -70,7 +77,7 @@ func TestRoamCrossSourceCandidatesDedupeAndModes(t *testing.T) {
 	familiar := media.Track{ID: "yt:familiar", Source: media.SourceYouTube, Title: "Familiar Song", Artists: []media.Ref{{Name: "Known Artist"}}, Genre: "pop"}
 	duplicate := media.Track{ID: "sp:familiar", Source: media.SourceSpotify, Title: "Familiar Song", Artists: []media.Ref{{Name: "Known Artist"}}, Genre: "pop"}
 	fresh := media.Track{ID: "file:fresh", Source: media.SourceFile, Title: "Fresh Song", Artists: []media.Ref{{Name: "New Artist"}}, Genre: "jazz"}
-	candidates, err := collectRoamCandidates(t.Context(), "pop",
+	candidates, err := (&App{}).collectRoamCandidates(t.Context(), "pop",
 		roamCandidateFetcher{name: "youtube", fetch: func(context.Context, string) ([]media.Track, error) {
 			return []media.Track{familiar}, nil
 		}},
@@ -575,7 +582,7 @@ func TestRoamEmptyResultKeepsMemory(t *testing.T) {
 	if got, err := application.orderRoam(t.Context(), "liked", nil); err != nil || len(got) != 0 {
 		t.Fatalf("empty candidates gave %d songs: %v", len(got), err)
 	}
-	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
+	if got := application.roamPushed["liked"]; !slices.Equal(roamTrackIDs(got), roamTrackIDs(pushed)) {
 		t.Fatalf("empty result changed remembered songs: %d, want %d", len(got), len(pushed))
 	}
 	again, err := application.orderRoam(t.Context(), "liked", library)
@@ -583,7 +590,7 @@ func TestRoamEmptyResultKeepsMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, track := range again[:20] {
-		if slices.Contains(pushed, player.SongKey(track)) {
+		if slices.Contains(roamTrackIDs(pushed), track.ID) {
 			t.Errorf("%s led again after its pushed memory was kept", track.ID)
 		}
 	}
@@ -606,7 +613,7 @@ func TestRoamCanceledKeepsMemory(t *testing.T) {
 	if _, err := application.orderRoam(ctx, "liked", reversed); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled roam error = %v, want context.Canceled", err)
 	}
-	if got := application.roamPushed["liked"]; !slices.Equal(got, pushed) {
+	if got := application.roamPushed["liked"]; !slices.Equal(roamTrackIDs(got), roamTrackIDs(pushed)) {
 		t.Errorf("a canceled answer replaced the remembered songs: %v, want %v", got, pushed)
 	}
 }
@@ -898,5 +905,107 @@ func TestRoamExportForgetAndClear(t *testing.T) {
 	}
 	if rb.Mode() != recommend.RoamFamiliar {
 		t.Fatalf("Clear reset mode to %q, want familiar", rb.Mode())
+	}
+}
+
+func TestRoamRecordingVersionsAndShortBatches(t *testing.T) {
+	a := &App{}
+	studio := media.Track{ID: "file:studio", Source: media.SourceFile, Title: "晴天", Artists: []media.Ref{{Name: "周杰伦"}}, DurationMs: 269000, ISRC: "TWA530300001"}
+	upload := studio
+	upload.ID, upload.Source, upload.Title, upload.ISRC = "pl:demo/music:42", media.PluginSource("demo", "music"), "晴天 (Official Audio)", ""
+	upload.Artists = []media.Ref{{Name: "周杰倫"}}
+	live := upload
+	live.ID, live.Title = "pl:demo/music:43", "晴天 (Live Video)"
+	other := studio
+	other.ID, other.ISRC = "file:other", "TWA530300002"
+	first, err := a.orderRoam(t.Context(), "pop", []media.Track{studio, upload, live, other})
+	if err != nil || !slices.Equal(roamTrackIDs(first), []string{studio.ID, live.ID, other.ID}) {
+		t.Fatalf("recordings %v: %v", roamTrackIDs(first), err)
+	}
+	if _, err := a.orderRoam(t.Context(), "pop", roamLibrary(2, 2)); err != nil {
+		t.Fatal(err)
+	}
+	next, err := a.orderRoamChoices(t.Context(), "pop", []media.Track{upload, roamLibrary(3, 3)[2]})
+	if err != nil || len(next) != 2 || next[0].Track.ID == upload.ID || next[1].Tier != recommend.TierRecent {
+		t.Fatalf("lost earlier recording: %+v %v", next, err)
+	}
+}
+
+func TestRoamAccessBeforeRecordingDedup(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	var songs []media.Track
+	for _, name := range []string{"trial", "member"} {
+		remove, err := a.PluginSources().Register(name, name, name, name, []string{"*.kugou.com"}, func(context.Context, string) ([]media.Track, error) { return nil, nil }, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{
+			AvailabilityBatch: func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
+				if !slices.Equal(ids, []string{name}) {
+					t.Errorf("wrong source IDs %v", ids)
+				}
+				state := "preview"
+				if name == "member" {
+					state = "vip"
+				}
+				return []pluginsources.Availability{{ID: name, State: state}}, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(remove)
+		src := media.PluginSource(name, name)
+		songs = append(songs, media.Track{ID: media.ID(src, name), Source: src, Title: "Same recording", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
+	}
+	for _, online := range []bool{true, false} {
+		choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 20, online)
+		if err != nil || len(choices) != 1 || choices[0].Track.ID != songs[1].ID {
+			t.Fatalf("online=%v access=%v err=%v", online, choices, err)
+		}
+	}
+}
+
+func TestRoamAccessChecksReplacementsBeforeTruncating(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	var checked int
+	remove, err := a.PluginSources().Register("test", "test", "test", "test", []string{"*.kugou.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil },
+		pluginsources.Options{AvailabilityBatch: func(_ context.Context, ids []string) ([]pluginsources.Availability, error) {
+			checked += len(ids)
+			var rows []pluginsources.Availability
+			for _, id := range ids {
+				state := "restricted"
+				if id == "full" {
+					state = "purchased"
+				}
+				rows = append(rows, pluginsources.Availability{ID: id, State: state})
+			}
+			return rows, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	src := media.PluginSource("test", "test")
+	var songs []media.Track
+	for _, id := range []string{"first", "second", "full"} {
+		songs = append(songs, media.Track{ID: media.ID(src, id), Source: src, Title: id, Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
+	}
+	choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 1, true)
+	if err != nil || checked != len(songs) || len(choices) != 1 || choices[0].Track.ID != songs[2].ID {
+		t.Fatalf("checked=%d choices=%v err=%v", checked, choices, err)
+	}
+}
+
+func TestRoamOfficialVideoCredits(t *testing.T) {
+	studio := media.Track{ID: "file:song", Title: "叶有灯", DurationMs: 245000, Artists: []media.Ref{{Name: "MyGO!!!!!"}}}
+	upload := media.Track{ID: "pl:demo/music:mv", Source: media.PluginSource("demo", "music"), DurationMs: 246000,
+		Title: "【Official Music Video】叶有灯（Candle） / MyGO!!!!!【原创歌曲】", Artists: []media.Ref{{Name: "Shared channel"}}}
+	live := upload
+	live.ID, live.Title = "pl:demo/music:live", "【Official Music Video】叶有灯（Live） / MyGO!!!!!"
+	other := upload
+	other.ID, other.Title = "pl:demo/music:other", "【Official Music Video】叶有灯 / CRYCHIC"
+	var recordings match.Recordings
+	key := recordings.Key(upload)
+	if recordings.Key(studio) != key || recordings.Key(live) == key || recordings.Key(other) == key {
+		t.Fatal("expected only the matching official upload to share the studio recording")
 	}
 }
