@@ -242,6 +242,7 @@ func (h *searchGroupHash) trackValue(t media.Track) {
 
 func (s *shell) searchGroupsSignature(found app.SearchResponse, r media.SearchResults) uint64 {
 	h := searchGroupHash(fnvOffset64)
+	h.uintValue(s.a.RecordingRevision())
 	h.boolValue(s.set.HideExplicit)
 	h.intValue(len(found.Aggregated))
 	for _, agg := range found.Aggregated {
@@ -309,7 +310,7 @@ func (s *shell) buildSearchSongGroups(found app.SearchResponse, r media.SearchRe
 		seen := map[string]bool{}
 		hasSong := false
 		for _, p := range agg.Platforms {
-			if !s.searchSourceEnabled(p.Source) || s.hides(p.Track) {
+			if !s.searchSourceEnabled(p.Source) || s.hides(p.Track) || s.a.RecordingChoice(p.Track.ID).Separate {
 				continue
 			}
 			k := trackIdentityKey(p.Source, p.Track)
@@ -510,6 +511,14 @@ func (s *shell) activeGroupTrack(g searchSongGroup, order string) media.Track {
 		return chosen
 	}
 
+	if cur, ok := s.st.Current(); ok && g.containsTrackID(cur.Track.ID) {
+		for _, variant := range g.platforms {
+			if variant.Track.ID == cur.Track.ID {
+				return setPrimary(variant.Track)
+			}
+		}
+	}
+
 	pickedID := st.picked[g.key]
 	if pickedID == "" {
 		for _, p := range g.platforms {
@@ -527,6 +536,11 @@ func (s *shell) activeGroupTrack(g searchSongGroup, order string) media.Track {
 		}
 	}
 
+	for _, p := range g.platforms {
+		if s.a.RecordingChoice(p.Track.ID).Preferred && !s.missingFile(p.Track) {
+			return setPrimary(p.Track)
+		}
+	}
 	for _, p := range g.platforms {
 		k := trackIdentityKey(p.Source, p.Track)
 		if st.primary[k] == k {
@@ -834,6 +848,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 		leftPad = 16
 	}
 	showOriginalTag := g.hasVariantTag()
+	currentGroup := hasCur && g.containsTrackID(cur.Track.ID)
 	ui.Column(c.Key(key+"-drawer-"+uiKey)).
 		Margin(2, 8, 8, leftPad).Padding(6, 6).Gap(4).
 		Background(k.surface).Border(1, k.border).Radius(k.radiusSm).
@@ -857,6 +872,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					row.Background(k.accent.Alpha(0.12))
 				}
 				menu := func(m *ui.Menu) {
+					s.recordingMenu(m, g, t)
 					s.trackMenu(m, t)
 					if o.menu != nil {
 						o.menu(m, i, t)
@@ -904,7 +920,9 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 									}
 									s.searchBadge(c, vLabel, sub, k.border, ui.Color{})
 								}
-								if isSelected {
+								if s.a.RecordingChoice(t.ID).Preferred {
+									s.searchBadge(c, locales.SearchGroupPreferred(), sub, k.border, ui.Color{})
+								} else if isSelected {
 									selInk, selBorder := k.accent, k.accent.Alpha(0.5)
 									if isPlaying && !k.tonal {
 										selInk, selBorder = k.accentText, k.accentText.Alpha(0.6)
@@ -913,12 +931,20 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 								}
 							})
 							var meta []string
+							qText, isProb := s.trackQualityIndicator(t)
+							if isPlaying && s.st.Source != nil {
+								if line := s.currentQuality(c, t); line != "" {
+									qText, isProb = line, false
+								}
+							}
+							if qText == "" {
+								qText = locales.SearchGroupQualityUnknown()
+							}
+							if !isProb {
+								meta = append(meta, qText)
+							}
 							if t.Album != nil && t.Album.Name != "" && !s.phone.on {
 								meta = append(meta, t.Album.Name)
-							}
-							qText, isProb := s.trackQualityIndicator(t)
-							if qText != "" && !isProb {
-								meta = append(meta, qText)
 							}
 							if plays := playsLabel(t); plays != "" {
 								meta = append(meta, plays)
@@ -938,6 +964,11 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum").Shrink(0)
 						}
 					})
+					if currentGroup && s.st.CanSwitchSource(t) && !s.missingFile(t) && !s.hides(t) {
+						if s.button(c, key+"-variant-switch-"+variantKey, locales.SearchGroupSwitch(), false).Height(30).PaddingX(10).Clicked() {
+							s.p.SwitchSource(cur.UID, cur.Track.ID, t, locales.SearchGroupSwitchFailed())
+						}
+					}
 					s.downloadMark(c, key+"-variant-dl-"+variantKey, t, isPlaying)
 					switch {
 					case s.a.IsDisliked(t.ID):

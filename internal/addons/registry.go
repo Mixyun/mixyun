@@ -58,10 +58,8 @@ type Entry struct {
 	Checksums map[string]string `json:"checksums,omitempty"`
 }
 
-// CommunityFilesURL is where the independent community marketplace serves the
-// add-ons from: its main branch, with the plugins compiled from their
-// TypeScript. It is the baseUrl of its registries.
-const CommunityFilesURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
+// CommunityFilesURL serves the packaged community assets.
+const CommunityFilesURL = settings.MarketplaceBaseURL
 
 // Registry is the community registry of themes and plugins.
 type Registry struct {
@@ -292,6 +290,10 @@ func (m *Manager) checkInstallable(final string, sources map[string]string, key,
 		installed := sources[key]
 		if installed == "" {
 			return ErrAlreadyInstalled
+		}
+		// Only the official GitHub registry can migrate to the new market.
+		if installed == settings.GitHubRegistryURL && sourceKey == settings.DefaultRegistryURL {
+			return nil
 		}
 		if installed != sourceKey {
 			return ErrOtherSource

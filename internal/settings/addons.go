@@ -10,10 +10,13 @@ import (
 // that old default; a self-hosted default is chosen separately.
 const LegacyRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry-2.json"
 
-// DefaultRegistryURL is the independent community marketplace's registry, a
-// new install's source. Older Mixyun settings pointing at the upstream
-// default are migrated to it; custom HTTPS addresses are kept.
-const DefaultRegistryURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json"
+// MarketplaceBaseURL serves the official index and its plugin files.
+const MarketplaceBaseURL = "https://mixyun-market.shizuku11451.workers.dev/"
+const DefaultRegistryURL = MarketplaceBaseURL + "registry.json"
+
+// GitHubRegistryBaseURL also serves the frozen community registries.
+const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/"
+const GitHubRegistryURL = GitHubRegistryBaseURL + "registry.json"
 
 // MarketplaceRepoURL is the repository of the community marketplace.
 const MarketplaceRepoURL = "https://github.com/Shizuku11451/mixyun-plugins"
@@ -61,7 +64,7 @@ func (a Addons) clean(d Addons) Addons {
 	switch a.RegistryURL {
 	case "":
 		a.RegistryURL = d.RegistryURL
-	case WebRegistryURL:
+	case WebRegistryURL, GitHubRegistryURL:
 		a.RegistryURL = d.RegistryURL
 	case LegacyRegistryURL:
 		// The old default follows a new default, while any address the

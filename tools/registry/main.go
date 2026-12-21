@@ -30,11 +30,11 @@ import (
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
-// baseURL is where the app downloads the add-ons listed: the independent
-// community marketplace's main branch.
-const baseURL = addons.CommunityFilesURL
+// The bundled community snapshots predate the live Cloudflare catalog.
+const baseURL = settings.GitHubRegistryBaseURL
 
 // webBaseURL is where MixMusic 0.4 and before download the add-ons of
 // registry.json.

@@ -804,3 +804,16 @@ func TestUninstallRejectsOutOfScopePendingPath(t *testing.T) {
 		})
 	}
 }
+
+func TestOfficialRegistryMigration(t *testing.T) {
+	m := NewManager(t.TempDir(), nil)
+	const key = "plugins/hello"
+	sources := map[string]string{key: settings.GitHubRegistryURL}
+	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
+		t.Fatal(err)
+	}
+	sources[key] = settings.GitHubRegistryURL + "?custom"
+	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); !errors.Is(err, ErrOtherSource) {
+		t.Fatalf("custom registry: %v", err)
+	}
+}

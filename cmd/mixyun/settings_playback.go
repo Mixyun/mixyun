@@ -144,6 +144,16 @@ func (s *shell) qualityRow(c *ui.Context) {
 	}, "best bitrate")
 }
 
+func init() { addSettings(soundRows, 11, (*shell).sourceFallbackRow) }
+
+func (s *shell) sourceFallbackRow(c *ui.Context) {
+	s.row(c, locales.PlaybackAutoSource(), locales.PlaybackAutoSourceDesc(), func() {
+		if s.switchOf(c.Key("auto-source"), &s.set.AutoSourceFallback).Label(locales.PlaybackAutoSource()).Changed() {
+			s.save()
+		}
+	})
+}
+
 func init() { addSettings(soundRows, 12, (*shell).saverOnMobileRow) }
 
 // saverOnMobileRow, on a phone or a tablet, streams at data saver's

@@ -4522,6 +4522,14 @@
     "description": "Title of the group of Settings › Storage, on a phone or a tablet, for the songs in the device's own folder, as computerSettingsGroup is on a computer."
   },
   "playbackActiveDevice": "The active device",
+  "playbackAutoSource": "Switch source on playback failure",
+  "playbackAutoSourceDesc": "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the title and artist to enabled music services.",
+  "playbackAutoSourceNotice": "Playback failed. Switched to {source}.",
+  "@playbackAutoSourceNotice": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
   "playbackAutoplay": "Autoplay",
   "playbackAutoplayDesc": "When the queue runs out, a radio of what you played carries on.",
   "playbackDevice": "Device",
@@ -5610,6 +5618,7 @@
   "searchClear": "clear",
   "searchClearRecent": "Clear the recent searches",
   "searchFindAnything": "Find anything",
+  "searchGroupClearPreference": "Clear preferred version",
   "searchGroupOfficialVideo": "Official video",
   "searchGroupOffline": "Offline",
   "searchGroupPickLabel": "Play {title} on {source}",
@@ -5623,7 +5632,13 @@
       }
     }
   },
+  "searchGroupPrefer": "Prefer this version",
+  "searchGroupPreferred": "Preferred",
+  "searchGroupQualityUnknown": "Quality unknown",
+  "searchGroupRestore": "Restore automatic grouping",
   "searchGroupSelected": "Selected",
+  "searchGroupSeparate": "Show separately and exclude from switching",
+  "searchGroupSeparated": "Version separated from this recording",
   "searchGroupSources": "{count, plural, one {# source} other {# sources}}",
   "@searchGroupSources": {
     "placeholders": {
@@ -5632,6 +5647,8 @@
       }
     }
   },
+  "searchGroupSwitch": "Switch source",
+  "searchGroupSwitchFailed": "Couldn’t switch audio source.",
   "searchGroupVersion": "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acoustic} sped {Sped up} mashup {Mashup} edit {Edit} dj {DJ} other {Original}}",
   "@searchGroupVersion": {
     "placeholders": {

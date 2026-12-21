@@ -284,3 +284,15 @@ func (fn SearchFuncs) Only(source media.Source) SearchFuncs {
 	}
 	return fn
 }
+
+// Without omits a failed source from a search for alternatives.
+func (fn SearchFuncs) Without(source media.Source) SearchFuncs {
+	providers := fn.providers
+	fn.providers = nil
+	for _, p := range providers {
+		if p.source != source {
+			fn.providers = append(fn.providers, p)
+		}
+	}
+	return fn
+}

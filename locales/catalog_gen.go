@@ -16482,6 +16482,38 @@ func (msgs Messages) PlaybackActiveDevice() string {
 	return Catalog.Format(msgs.locale, "playbackActiveDevice", nil)
 }
 
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language the app shows.
+func PlaybackAutoSource() string { return In(i18n.Locale()).PlaybackAutoSource() }
+
+// PlaybackAutoSource says "Switch source on playback failure"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSource() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSource", nil)
+}
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language the app shows.
+func PlaybackAutoSourceDesc() string { return In(i18n.Locale()).PlaybackAutoSourceDesc() }
+
+// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceDesc() string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceDesc", nil)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language the app shows.
+func PlaybackAutoSourceNotice(source string) string {
+	return In(i18n.Locale()).PlaybackAutoSourceNotice(source)
+}
+
+// PlaybackAutoSourceNotice says "Playback failed. Switched to {source}."
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoSourceNotice(source string) string {
+	return Catalog.Format(msgs.locale, "playbackAutoSourceNotice", map[string]any{"source": source})
+}
+
 // PlaybackAutoplay says "Autoplay"
 // in the language the app shows.
 func PlaybackAutoplay() string { return In(i18n.Locale()).PlaybackAutoplay() }
@@ -19580,6 +19612,16 @@ func (msgs Messages) SearchFindAnything() string {
 	return Catalog.Format(msgs.locale, "searchFindAnything", nil)
 }
 
+// SearchGroupClearPreference says "Clear preferred version"
+// in the language the app shows.
+func SearchGroupClearPreference() string { return In(i18n.Locale()).SearchGroupClearPreference() }
+
+// SearchGroupClearPreference says "Clear preferred version"
+// in the language of msgs.
+func (msgs Messages) SearchGroupClearPreference() string {
+	return Catalog.Format(msgs.locale, "searchGroupClearPreference", nil)
+}
+
 // SearchGroupOfficialVideo says "Official video"
 // in the language the app shows.
 func SearchGroupOfficialVideo() string { return In(i18n.Locale()).SearchGroupOfficialVideo() }
@@ -19612,6 +19654,46 @@ func (msgs Messages) SearchGroupPickLabel(source string, title string) string {
 	return Catalog.Format(msgs.locale, "searchGroupPickLabel", map[string]any{"source": source, "title": title})
 }
 
+// SearchGroupPrefer says "Prefer this version"
+// in the language the app shows.
+func SearchGroupPrefer() string { return In(i18n.Locale()).SearchGroupPrefer() }
+
+// SearchGroupPrefer says "Prefer this version"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPrefer() string {
+	return Catalog.Format(msgs.locale, "searchGroupPrefer", nil)
+}
+
+// SearchGroupPreferred says "Preferred"
+// in the language the app shows.
+func SearchGroupPreferred() string { return In(i18n.Locale()).SearchGroupPreferred() }
+
+// SearchGroupPreferred says "Preferred"
+// in the language of msgs.
+func (msgs Messages) SearchGroupPreferred() string {
+	return Catalog.Format(msgs.locale, "searchGroupPreferred", nil)
+}
+
+// SearchGroupQualityUnknown says "Quality unknown"
+// in the language the app shows.
+func SearchGroupQualityUnknown() string { return In(i18n.Locale()).SearchGroupQualityUnknown() }
+
+// SearchGroupQualityUnknown says "Quality unknown"
+// in the language of msgs.
+func (msgs Messages) SearchGroupQualityUnknown() string {
+	return Catalog.Format(msgs.locale, "searchGroupQualityUnknown", nil)
+}
+
+// SearchGroupRestore says "Restore automatic grouping"
+// in the language the app shows.
+func SearchGroupRestore() string { return In(i18n.Locale()).SearchGroupRestore() }
+
+// SearchGroupRestore says "Restore automatic grouping"
+// in the language of msgs.
+func (msgs Messages) SearchGroupRestore() string {
+	return Catalog.Format(msgs.locale, "searchGroupRestore", nil)
+}
+
 // SearchGroupSelected says "Selected"
 // in the language the app shows.
 func SearchGroupSelected() string { return In(i18n.Locale()).SearchGroupSelected() }
@@ -19622,6 +19704,26 @@ func (msgs Messages) SearchGroupSelected() string {
 	return Catalog.Format(msgs.locale, "searchGroupSelected", nil)
 }
 
+// SearchGroupSeparate says "Show separately and exclude from switching"
+// in the language the app shows.
+func SearchGroupSeparate() string { return In(i18n.Locale()).SearchGroupSeparate() }
+
+// SearchGroupSeparate says "Show separately and exclude from switching"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSeparate() string {
+	return Catalog.Format(msgs.locale, "searchGroupSeparate", nil)
+}
+
+// SearchGroupSeparated says "Version separated from this recording"
+// in the language the app shows.
+func SearchGroupSeparated() string { return In(i18n.Locale()).SearchGroupSeparated() }
+
+// SearchGroupSeparated says "Version separated from this recording"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSeparated() string {
+	return Catalog.Format(msgs.locale, "searchGroupSeparated", nil)
+}
+
 // SearchGroupSources says "{count, plural, one {# source} other {# sources}}"
 // in the language the app shows.
 func SearchGroupSources(count int) string { return In(i18n.Locale()).SearchGroupSources(count) }
@@ -19630,6 +19732,26 @@ func SearchGroupSources(count int) string { return In(i18n.Locale()).SearchGroup
 // in the language of msgs.
 func (msgs Messages) SearchGroupSources(count int) string {
 	return Catalog.Format(msgs.locale, "searchGroupSources", map[string]any{"count": count})
+}
+
+// SearchGroupSwitch says "Switch source"
+// in the language the app shows.
+func SearchGroupSwitch() string { return In(i18n.Locale()).SearchGroupSwitch() }
+
+// SearchGroupSwitch says "Switch source"
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitch() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitch", nil)
+}
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language the app shows.
+func SearchGroupSwitchFailed() string { return In(i18n.Locale()).SearchGroupSwitchFailed() }
+
+// SearchGroupSwitchFailed says "Couldn’t switch audio source."
+// in the language of msgs.
+func (msgs Messages) SearchGroupSwitchFailed() string {
+	return Catalog.Format(msgs.locale, "searchGroupSwitchFailed", nil)
 }
 
 // SearchGroupVersion says "{kind, select, remaster {Remaster} live {Live} cover {Cover} instrumental {Instrumental} remix {Remix} acoustic {Acou…"

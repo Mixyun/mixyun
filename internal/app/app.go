@@ -256,6 +256,7 @@ type App struct {
 	roamPushed      map[string][]media.Track
 	roamChoices     map[string]recommend.Choice
 	roamChoiceOrder []string
+	recordings      *store.File[map[string]RecordingChoice]
 	roamPrefs       *store.File[roamPrefs]
 	taste           *recommend.Profile
 	clock           func() time.Time
@@ -396,6 +397,9 @@ func New(opts Options) (*App, error) {
 	}
 	if a.positions, err = library.OpenPositions(filepath.Join(opts.DataDir, "positions.json")); err != nil {
 		return nil, fmt.Errorf("opening where episodes were left: %w", err)
+	}
+	if a.recordings, err = store.Open(filepath.Join(opts.DataDir, "recording-choices.json"), map[string]RecordingChoice{}); err != nil {
+		return nil, fmt.Errorf("opening recording choices: %w", err)
 	}
 	if a.roamPrefs, err = store.Open(filepath.Join(opts.DataDir, "roam.json"), roamPrefs{Mode: recommend.RoamBalanced.String()}); err != nil {
 		return nil, fmt.Errorf("opening roam preferences: %w", err)

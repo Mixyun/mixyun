@@ -291,8 +291,9 @@ const (
 
 // Notice is something to tell the user.
 type Notice struct {
-	Message string
-	Error   bool
+	FallbackSource media.Source
+	Message        string
+	Error          bool
 	// Failure names the track that couldn't play it tells of, for
 	// FailureOf: 0 for none.
 	Failure int
@@ -585,13 +586,17 @@ type Player struct {
 	notices []Notice
 	// saveAsked is set once a task asked to save the queue, and saveDue
 	// once the throttle lets it be written, as the task publishes it.
-	saveAsked  bool
-	saveDue    bool
-	loadToken  int
-	retry      retryState
-	counted    string
-	prepared   string
-	prefetched string
+	saveAsked    bool
+	saveDue      bool
+	loadToken    int
+	switchCancel context.CancelFunc
+	switchBack   *sourceRestore
+	fallback     *sourceFallback
+	fallbackUsed bool
+	retry        retryState
+	counted      string
+	prepared     string
+	prefetched   string
 	// following is the entry the engine runs the current track into as it
 	// ends, without a gap (Follow): "" for none.
 	following   string

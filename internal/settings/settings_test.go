@@ -211,7 +211,10 @@ func TestRegistryURL(t *testing.T) {
 	if got := (Settings{Addons: Addons{RegistryURL: LegacyRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
 		t.Errorf("the old upstream default did not migrate to the independent registry: %q", got)
 	}
-	if DefaultRegistryURL == LegacyRegistryURL || !strings.Contains(DefaultRegistryURL, "-plugins/main/registry.json") {
+	if got := (Settings{Addons: Addons{RegistryURL: GitHubRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
+		t.Errorf("GitHub default migrated to %q", got)
+	}
+	if DefaultRegistryURL == GitHubRegistryURL || !strings.HasPrefix(DefaultRegistryURL, "https://") {
 		t.Errorf("the new-install registry is %q", DefaultRegistryURL)
 	}
 	if !strings.Contains(MarketplaceShareURL, "-plugins/blob/main/README.md") {

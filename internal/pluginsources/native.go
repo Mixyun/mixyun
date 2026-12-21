@@ -1,8 +1,11 @@
 package pluginsources
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image/color"
+	"image/png"
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -25,8 +28,10 @@ type AccountStatus struct {
 }
 
 type QRChallenge struct {
-	URL string `json:"url"`
-	Key string `json:"key"`
+	URL    string   `json:"url"`
+	PNG    []byte   `json:"png,omitempty"`
+	Matrix [][]bool `json:"-"`
+	Key    string   `json:"key"`
 }
 
 type QRStatus string
@@ -108,11 +113,54 @@ func (r *Registry) QRStart(ctx context.Context, source media.Source, generation 
 	if err != nil {
 		return QRChallenge{}, err
 	}
-	qr.URL = sanitizePageURL(entry, qr.URL)
-	if qr.URL == "" || !validQRKey(qr.Key) {
+	if qr.PNG != nil {
+		if qr.URL != "" {
+			return QRChallenge{}, errors.New("ambiguous QR sign-in challenge")
+		}
+		qr.Matrix = qrPixels(qr.PNG)
+		qr.PNG = nil
+	} else {
+		qr.URL = sanitizePageURL(entry, qr.URL)
+	}
+	if (qr.URL == "" && qr.Matrix == nil) || !validQRKey(qr.Key) {
 		return QRChallenge{}, errors.New("the source returned an invalid QR sign-in challenge")
 	}
 	return qr, nil
+}
+
+// qrPixels reads a provider-issued monochrome QR. The smallest dialog fits
+// 140 pixels including four white pixels on each side. Check before decoding.
+func qrPixels(raw []byte) [][]bool {
+	if len(raw) > 32<<10 {
+		return nil
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width != cfg.Height || cfg.Width < 21 || cfg.Width > 132 {
+		return nil
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil
+	}
+	matrix := make([][]bool, cfg.Height)
+	dark := 0
+	for y := range matrix {
+		matrix[y] = make([]bool, cfg.Width)
+		for x := range matrix[y] {
+			pixel := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			if pixel.A != 255 || pixel.R != pixel.G || pixel.G != pixel.B || (pixel.R != 0 && pixel.R != 255) {
+				return nil
+			}
+			if pixel.R == 0 {
+				matrix[y][x] = true
+				dark++
+			}
+		}
+	}
+	if dark == 0 || dark == cfg.Width*cfg.Height {
+		return nil
+	}
+	return matrix
 }
 
 func (r *Registry) QRPoll(ctx context.Context, source media.Source, generation uint64, key string) (QRResult, error) {

@@ -19,31 +19,14 @@ import (
 // nowQualityView is the track the line tells of, when it started telling,
 // and when it last asked.
 type nowQualityView struct {
-	id           string
-	since, asked time.Time
+	id, url, surround string
+	since, asked      time.Time
 }
 
 // nowQualityLine shows the quality of t, the track playing, once known.
 func (s *shell) nowQualityLine(c *ui.Context, t media.Track) {
 	k := &s.lk
-	v := &s.nowQuality
-	now := s.playingSource(t)
-	key := "now-quality:" + t.ID
-	l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
-	at := c.Now()
-	if v.id != t.ID {
-		*v = nowQualityView{id: t.ID, since: at, asked: at}
-	}
-	// As the dialog: the engine opens the track a moment after it's asked.
-	if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
-		at.Sub(v.asked) >= time.Second && at.Sub(v.since) < trackInfoWait {
-		v.asked = at
-		s.refetch(key)
-	}
-	if !l.done || l.err != nil {
-		return
-	}
-	line := qualityLine(l.value)
+	line := s.currentQuality(c, t)
 	if line == "" {
 		return
 	}
@@ -51,9 +34,33 @@ func (s *shell) nowQualityLine(c *ui.Context, t media.Track) {
 	if b.Clicked() {
 		s.showTrackInfo(t)
 	}
-	b.Children(func() {
-		ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted)
-	})
+	b.Children(func() { ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted) })
+}
+
+func (s *shell) currentQuality(c *ui.Context, t media.Track) string {
+	v := &s.nowQuality
+	now := s.playingSource(t)
+	key := "now-quality:" + t.ID
+	at := c.Now()
+	var url, surround string
+	if now != nil {
+		url, surround = now.URL, now.SurroundURL
+	}
+	if v.id != t.ID || v.url != url || v.surround != surround {
+		s.forget(key)
+		*v = nowQualityView{id: t.ID, url: url, surround: surround, since: at, asked: at}
+	}
+	l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
+	// As the dialog: the engine opens the track a moment after it's asked.
+	if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
+		at.Sub(v.asked) >= time.Second && at.Sub(v.since) < trackInfoWait {
+		v.asked = at
+		s.refetch(key)
+	}
+	if !l.done || l.err != nil || l.value.Playing != (now != nil) {
+		return ""
+	}
+	return qualityLine(l.value)
 }
 
 // qualityLine is info's codec, bit depth, sample rate and bitrate, those

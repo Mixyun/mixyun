@@ -300,7 +300,7 @@ func (p *Player) goTo(m *move, i int) {
 // hold stops what plays while a move checks the entry it reached: the
 // current entry shows loading, and nothing it waited for comes back.
 func (p *Player) hold() {
-	p.loadToken++
+	p.beginLoad()
 	p.stopReadying()
 	p.retry = retryState{}
 	p.endWait()

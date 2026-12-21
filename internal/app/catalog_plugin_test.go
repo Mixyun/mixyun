@@ -64,4 +64,19 @@ func TestCatalogSearchBuiltinExcludesPluginSources(t *testing.T) {
 	if tracks := res.Additional[source].Tracks; len(tracks) != 1 || tracks[0].ID != "pl:kugou/kugou:ABC" {
 		t.Fatalf("plugin results missing from a normal search: %+v", res.Additional)
 	}
+
+	service := playerServices{a}
+	for _, private := range []media.Source{media.SourceFile, media.SourceNAS, media.SourceJellyfin, media.SourceNavidrome, source} {
+		service.FallbackTracks(ctx, media.Track{Title: "Private", Source: private}, false)
+	}
+	if calls != 1 {
+		t.Fatal("fallback sent a private query or retried the failed provider")
+	}
+	tracks := service.FallbackTracks(ctx, media.Track{Title: "Song", Source: media.SourceYouTube}, false)
+	if calls != 2 || len(tracks) != 1 || tracks[0].Source != source {
+		t.Fatalf("fallback plugin results: %v, calls %d", tracks, calls)
+	}
+	if len(a.library.Searches()) != 0 {
+		t.Fatal("automatic lookup wrote search history")
+	}
 }
