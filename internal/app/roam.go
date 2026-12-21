@@ -542,7 +542,13 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 	if opts.Personal {
 		var preliminary []recommend.Choice
 		if remember {
-			preliminary = recommend.Rank(candidates, opts)
+			// Check replacements before the final batch is truncated. A
+			// restricted first choice must not promote an unchecked upload.
+			probe := opts
+			if probe.Limit > 0 {
+				probe.Limit = max(probe.Limit, roamAccessBudget)
+			}
+			preliminary = recommend.Rank(candidates, probe)
 		}
 		opts.Access = a.roamAccess(ctx, candidates, preliminary, opts.Key, remember)
 		candidates = slices.DeleteFunc(candidates, func(track media.Track) bool { return !a.trackSourceEnabled(track) })

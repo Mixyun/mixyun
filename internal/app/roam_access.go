@@ -12,6 +12,8 @@ import (
 	"github.com/fzn0x/mixmusic/internal/recommend"
 )
 
+const roamAccessBudget = 60
+
 // Probe the highest-ranked uploads first. Cached decisions also apply to
 // alternate uploads and later candidates, including in offline previews.
 func (a *App) roamAccess(ctx context.Context, candidates []media.Track, ranked []recommend.Choice, key func(media.Track) string, online bool) map[string]string {
@@ -33,12 +35,12 @@ func (a *App) roamAccess(ctx context.Context, candidates []media.Track, ranked [
 	}
 	checked := map[string]bool{}
 	for _, ch := range ranked {
-		if len(checked) >= 60 {
+		if len(checked) >= roamAccessBudget {
 			break
 		}
 		for _, index := range alternatives[key(ch.Track)] {
 			t := candidates[index]
-			if len(checked) >= 60 {
+			if len(checked) >= roamAccessBudget {
 				break
 			}
 			src, id, err := media.ParseID(t.ID)

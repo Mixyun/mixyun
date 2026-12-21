@@ -960,3 +960,36 @@ func TestRoamAccessBeforeRecordingDedup(t *testing.T) {
 		}
 	}
 }
+
+func TestRoamAccessChecksReplacementsBeforeTruncating(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	var checked int
+	remove, err := a.PluginSources().Register("test", "test", "test", "test", []string{"*.kugou.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil },
+		pluginsources.Options{AvailabilityBatch: func(_ context.Context, ids []string) ([]pluginsources.Availability, error) {
+			checked += len(ids)
+			var rows []pluginsources.Availability
+			for _, id := range ids {
+				state := "restricted"
+				if id == "full" {
+					state = "purchased"
+				}
+				rows = append(rows, pluginsources.Availability{ID: id, State: state})
+			}
+			return rows, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	src := media.PluginSource("test", "test")
+	var songs []media.Track
+	for _, id := range []string{"first", "second", "full"} {
+		songs = append(songs, media.Track{ID: media.ID(src, id), Source: src, Title: id, Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
+	}
+	choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 1, true)
+	if err != nil || checked != len(songs) || len(choices) != 1 || choices[0].Track.ID != songs[2].ID {
+		t.Fatalf("checked=%d choices=%v err=%v", checked, choices, err)
+	}
+}
