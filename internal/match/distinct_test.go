@@ -1,6 +1,7 @@
 package match
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -160,5 +161,16 @@ func TestAggregateKeysTellRecordingsApart(t *testing.T) {
 	})
 	if !reflect.DeepEqual(c, d) {
 		t.Errorf("keys depend on input order:\n%+v\n%+v", c, d)
+	}
+}
+
+func TestRecordingKeysWithinDurationBucket(t *testing.T) {
+	var tracks []media.Track
+	for _, ms := range []int{216000, 224000} {
+		tracks = append(tracks, sameArtistTrack(fmt.Sprint(ms), "Song", "Band", ms))
+	}
+	groups := Aggregate([]SourceResults{{Results: media.SearchResults{Tracks: tracks}}})
+	if len(groups) != 2 || groups[0].Key == groups[1].Key {
+		t.Fatalf("edits shared a group or key: %+v", groups)
 	}
 }

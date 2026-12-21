@@ -52,6 +52,17 @@ func Judge(t, candidate media.Track) (Verdict, float64) {
 
 // Evaluate scores candidate against t and explains the result.
 func Evaluate(t, candidate media.Track) Assessment {
+	return evaluate(t, candidate, true)
+}
+
+// JudgeLyrics scores a lyrics provider's partial recording metadata. The
+// provider may list only the lead artist and omit the release album.
+func JudgeLyrics(t, candidate media.Track) (Verdict, float64) {
+	a := evaluate(t, candidate, false)
+	return a.Version, a.Score
+}
+
+func evaluate(t, candidate media.Track, compareReleases bool) Assessment {
 	sv, cv := ParseVersion(titleWithoutArtist(t)), ParseVersion(titleWithoutArtist(candidate))
 	version := CompareVersions(sv, cv)
 
@@ -95,6 +106,27 @@ func Evaluate(t, candidate media.Track) Assessment {
 		}
 	}
 
+	// A credited original artist can also appear on a remix. Without a
+	// common ISRC, only merge audio releases with compatible credits and
+	// timing. Music videos can credit the channel and include an intro.
+	var conflict string
+	if compareReleases && verdict == VerdictSame && !isrcKnown && !t.Video && !candidate.Video {
+		switch {
+		case t.DurationMs > 0 && candidate.DurationMs > 0 && abs(t.DurationMs-candidate.DurationMs) > 5000:
+			conflict = "duration: audio lengths differ by more than five seconds"
+		case sv.IsOriginal() && cv.IsOriginal() && albumTake(t.Album) != albumTake(candidate.Album):
+			conflict = "album: conflicting performance or mix credits"
+		case len(t.Artists) > 0 && len(candidate.Artists) > 0:
+			reverse, _ := artistSetScore(candidate, t, cv, sv)
+			if artist < 1 || reverse < 1 {
+				conflict = "artist: incomplete credit match"
+			}
+		}
+		if conflict != "" {
+			verdict = VerdictUncertain
+		}
+	}
+
 	// Weights; optional dimensions only enter when both sides carry them.
 	wTitle, wArtist, wDuration, wAlbum, wISRC := 0.45, 0.35, 0.20, 0.0, 0.0
 	if albumKnown {
@@ -134,7 +166,9 @@ func Evaluate(t, candidate media.Track) Assessment {
 		ISRC:      round3(isrc),
 		Version:   verdict,
 	}
-	if verdict != VerdictSame {
+	if conflict != "" {
+		a.Reasons = append(a.Reasons, conflict)
+	} else if verdict != VerdictSame {
 		a.Reasons = append(a.Reasons, fmt.Sprintf("version: %s (%s vs %s)", verdict, versionLabel(sv), versionLabel(cv)))
 	}
 	if isrcKnown {
@@ -363,6 +397,21 @@ func isrcScore(a, b string) (float64, bool) {
 		return 1, true
 	}
 	return 0, true
+}
+
+// Some catalogs keep the concert or remix credit only on the album.
+func albumTake(album *media.Ref) string {
+	if album == nil {
+		return ""
+	}
+	name := normalize(album.Name)
+	if strings.Contains(name, "演唱会") || strings.Contains(name, "ライブ盤") || strings.Contains(name, "live at ") || strings.Contains(name, "live cd") {
+		return name
+	}
+	if strings.Contains(name, "remix") || strings.Contains(name, "混音版") {
+		return name
+	}
+	return ""
 }
 
 // SameRecording reports whether a and b name the same recording, with

@@ -161,6 +161,17 @@ func Aggregate(sources []SourceResults) []AggregatedTrack {
 		}
 		return out[i].Platforms[0].Track.ID < out[j].Platforms[0].Track.ID
 	})
+	// Distinct edits can fall into the same ten-second bucket. Keep the
+	// normal key stable unless two groups would share a UI expansion state.
+	var lastKey string
+	for i := range out {
+		original := out[i].Key
+		if original == lastKey {
+			rep := out[i].Platforms[0]
+			out[i].Key += "|upload:" + string(rep.Source) + ":" + rep.Track.ID + ":" + strconv.Itoa(rep.Track.DurationMs)
+		}
+		lastKey = original
+	}
 	return out
 }
 
@@ -204,6 +215,9 @@ func aggregateKey(rep media.Track, v Version) string {
 	// keeps two takes of one title far apart in length on separate keys.
 	if isrc := normalizeISRC(rep.ISRC); isrc != "" {
 		return key + "|isrc:" + isrc
+	}
+	if take := albumTake(rep.Album); take != "" && v.IsOriginal() && !rep.Video {
+		key += "|take:" + take
 	}
 	if rep.DurationMs > 0 {
 		return key + "|dur:" + strconv.Itoa((rep.DurationMs+5000)/10000)

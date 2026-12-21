@@ -180,6 +180,30 @@
       "source": {"title": "Bohemian Rhapsody - 2011 Remaster", "artists": ["Queen"], "durationMs": 354000},
       "candidate": {"title": "Bohemian Rhapsody (Remastered 2022)", "artists": ["Queen"], "durationMs": 359000},
       "note": "two different remaster years"
+    },
+    {
+      "id": "en14", "label": "uncertain", "tags": ["en", "remix"],
+      "source": {"title": "Hello", "artists": ["Adele"], "durationMs": 295000},
+      "candidate": {"title": "Hello", "artists": ["R3AKTIV", "Adele"], "album": "Hello (R3AKTIV Remix)", "durationMs": 292000},
+      "note": "QQ Music puts the remix credit in the album instead of the title"
+    },
+    {
+      "id": "zh10-solo", "label": "uncertain", "tags": ["zh", "duet"],
+      "source": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 223000},
+      "candidate": {"title": "稻香", "artists": ["周杰伦", "林俊杰"], "durationMs": 198000},
+      "note": "solo and joint performance under the same title"
+    },
+    {
+      "id": "zh11-short", "label": "uncertain", "tags": ["zh", "edit"],
+      "source": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 30000},
+      "candidate": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 6000},
+      "note": "different excerpts with identical credits"
+    },
+    {
+      "id": "zh12-concert", "label": "uncertain", "tags": ["zh", "live"],
+      "source": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 223000, "album": "魔杰座"},
+      "candidate": {"title": "稻香", "artists": ["周杰伦"], "durationMs": 222000, "album": "The Era 2010 超时代演唱会"},
+      "note": "the concert credit appears only on the album"
     }
   ]
 }

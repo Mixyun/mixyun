@@ -8,7 +8,7 @@ package lyricssources
 // recording version).
 //
 // The scoring is deliberately simple and explainable: a source that names
-// the record it matched (LRCLIB does) is scored with match.Score, then
+// the record it matched (LRCLIB does) is scored with match.JudgeLyrics, then
 // multiplied by a version factor: 1 for the same recording, 0.25 for
 // another version (a live take, a remix, an instrumental). A source that
 // names no record has no evidence against it, scores a neutral 0.5 and is
@@ -189,7 +189,7 @@ func NewCandidate(key string, l lyrics.Lyrics, info CandidateInfo) Candidate {
 
 // MatchScore is the explainable score of a candidate against a track.
 type MatchScore struct {
-	// Recording is match.Score of the track and the record the source
+	// Recording is match.JudgeLyrics of the track and the record the source
 	// named: title, artist and duration, 0 to 1.
 	Recording float64 `json:"recording"`
 	// VersionFactor is 1 for the same version, 0.25 for another version.
@@ -202,7 +202,7 @@ type MatchScore struct {
 
 // ScoreCandidate scores c against track. A source that named no record
 // scores a neutral 0.5 and VerdictUnknown; one that named a record is
-// scored by match.Score and its recording version.
+// scored by match.JudgeLyrics and its recording version.
 func ScoreCandidate(track media.Track, c Candidate) MatchScore {
 	l := c.Lyrics
 	if l.MatchedTitle == "" {
@@ -218,7 +218,7 @@ func ScoreCandidate(track media.Track, c Candidate) MatchScore {
 	if l.MatchedArtist != "" {
 		rec.Artists = []media.Ref{{Name: l.MatchedArtist}}
 	}
-	identity, base := match.Judge(track, rec)
+	identity, base := match.JudgeLyrics(track, rec)
 	trackVersion := RecordingVersion(track.Title)
 	candVersion := RecordingVersion(l.MatchedTitle)
 	factor := 1.0
