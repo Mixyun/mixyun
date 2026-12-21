@@ -23,7 +23,7 @@ func TestNASIncrementalLibrary(t *testing.T) {
 	var offline, removed, partial atomic.Bool
 	var imageVersion, imageReads atomic.Int32
 	cover := pngCover(32)
-	first := flacTagged(t, "TITLE=初雪", "ARTIST=Winter", "ALBUM=冬日", "COVERARTMIME=image/png", "COVERART="+base64.StdEncoding.EncodeToString(cover))
+	first := flacTagged(t, "TITLE=初雪", "GENRE=Rock", "DATE=2023", "ARTIST=Winter", "ALBUM=冬日", "COVERARTMIME=image/png", "COVERART="+base64.StdEncoding.EncodeToString(cover))
 	revised := flacTagged(t, "TITLE=新雪", "ARTIST=Winter", "ALBUM=冬日")
 	item := func(name string, revision int32) string {
 		return strings.Replace(davItem(name, false), "</d:prop>", fmt.Sprintf("<d:getetag>\"%d\"</d:getetag></d:prop>", revision), 1)
@@ -116,6 +116,9 @@ func TestNASIncrementalLibrary(t *testing.T) {
 		t.Fatalf("metadata: %+v", index.Tracks)
 	}
 	track := index.Track("专辑", "b.flac")
+	if track.Genre != "Rock" || track.ReleaseYear != 2023 {
+		t.Fatalf("NAS tags: %+v", track)
+	}
 	if len(track.Artwork) != 1 {
 		t.Fatal("missing embedded artwork")
 	}

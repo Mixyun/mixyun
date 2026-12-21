@@ -479,3 +479,37 @@ func TestRoamPersonalGenrelessPlaylistPreviewAndStart(t *testing.T) {
 		t.Fatalf("first batch: %v %v", roamTrackIDs(batch), err)
 	}
 }
+
+func TestRoamMetadataIsBoundedAndPreviewIsOffline(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	src := media.PluginSource("metademo", "src")
+	calls := 0
+	remove, err := a.PluginSources().Register("metademo", "Demo", "src", "Music", []string{"*.example.com"}, func(context.Context, string) ([]media.Track, error) { return nil, nil }, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{Metadata: func(ctx context.Context, id string) (pluginsources.Metadata, error) {
+		calls++
+		return pluginsources.Metadata{Genres: []string{"Rock"}, Language: "ja"}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	tracks := roamLibrary(4, 4)
+	for i := range tracks {
+		tracks[i].Source = src
+		tracks[i].ID = media.ID(src, fmt.Sprint(i))
+	}
+	if _, err := a.library.CreatePlaylist("Demo", "", tracks); err != nil {
+		t.Fatal(err)
+	}
+	catalog := a.Services().Catalog
+	if _, err := catalog.RoamPreview(t.Context()); err != nil || calls != 0 {
+		t.Fatalf("preview: %d calls, %v", calls, err)
+	}
+	batch, err := catalog.Roam(t.Context(), RoamPersonal)
+	if err != nil || len(batch) != 4 || calls != 2 {
+		t.Fatalf("batch: %d tracks, %d calls, %v", len(batch), calls, err)
+	}
+	preview, err := catalog.RoamPreview(t.Context())
+	if err != nil || len(preview) != 4 || calls != 2 || preview[0].Track.Genre != "Rock" {
+		t.Fatalf("cached preview: %v %d %v", preview, calls, err)
+	}
+}

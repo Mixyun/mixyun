@@ -102,7 +102,7 @@ func (x *Index) scan(ctx context.Context, folders []string) error {
 	var todo []found
 	for _, f := range files {
 		e, ok := old[f.path]
-		if !ok || e.Size != f.info.Size() || e.Modified != f.info.ModTime().UnixNano() || !x.hasArt(e.Art) {
+		if !ok || !e.MetadataRead || e.Size != f.info.Size() || e.Modified != f.info.ModTime().UnixNano() || !x.hasArt(e.Art) {
 			todo = append(todo, f)
 		}
 	}

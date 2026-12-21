@@ -25,6 +25,41 @@ const RoamLiked = "liked"
 // RoamPersonal identifies the desktop mix. It never leaves the host as a query.
 const RoamPersonal = "personal"
 
+// Bound the whole enrichment round, including slow individual providers.
+// Each worker owns disjoint tracks. The library slices themselves are immutable.
+func (a *App) enrichPersonal(ctx context.Context, tracks, likes []media.Track, online bool) {
+	reg := a.PluginSources()
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	groups := make(map[media.Source][]*media.Track)
+	for _, pool := range [][]media.Track{tracks, likes} {
+		for i := range pool {
+			src := pool[i].RecordingSource()
+			if _, _, plugin := media.ParsePluginSource(src); plugin {
+				groups[src] = append(groups[src], &pool[i])
+			}
+		}
+	}
+	var wg sync.WaitGroup
+	for src, targets := range groups {
+		entry, ok := reg.Get(src)
+		if !ok || !entry.Metadata || !a.roamMediaOn(src) {
+			continue
+		}
+		wg.Go(func() {
+			group := make([]media.Track, len(targets))
+			for i, t := range targets {
+				group[i] = *t
+			}
+			reg.Enrich(ctx, src, group, online)
+			for i, t := range group {
+				*targets[i] = t
+			}
+		})
+	}
+	wg.Wait()
+}
+
 // RoamPreview ranks only indexed music, without recording a batch as played.
 func (c *Catalog) RoamPreview(ctx context.Context) ([]recommend.Choice, error) {
 	tracks, err := c.a.collectRoamCandidates(ctx, RoamPersonal, c.indexedRoamSources()...)

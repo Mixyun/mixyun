@@ -143,6 +143,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	// A library like supplies a baseline for related discoveries. Explicit
 	// learned feedback (especially negative feedback) takes precedence.
 	liked := make(map[string]bool, len(opts.LibraryLikes))
+	affinity := newMetadataAffinity(opts.LibraryLikes, snap)
 	for _, t := range opts.LibraryLikes {
 		liked[keyFn(t)] = true
 		for _, artist := range t.Artists {
@@ -204,13 +205,20 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		quickSkipped := tp.Skips > tp.Plays
 		artistName := primaryArtist(track)
 		artistAff := snap.Artist(artistName)
+		reasonTrack := track
 		genreAff := snap.Genre(track.Genre)
+		if opts.Personal {
+			genreAff, reasonTrack.Genre = affinity.genre(track, snap)
+		}
 		knownArtist := snap.HasArtist(artistName)
-		knownGenre := snap.HasGenre(track.Genre)
+		knownGenre := snap.HasGenre(track.Genre) || genreAff != 0
 
 		score := rankScore(opts.Mode, tp.Score, artistAff, genreAff, played, replay, discovery, knownArtist, artistName != "")
 		if opts.Mode == RoamFamiliar {
 			score += 0.25 * float64(min(tp.Plays, 8))
+		}
+		if opts.Personal && discovery {
+			score += affinity.additional(track)
 		}
 		recentAt := pushedAt[key]
 		if quickSkipped {
@@ -227,7 +235,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		case played:
 			tier = TierFamiliar
 		}
-		reason := roamReason(opts.Mode, track, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		reason := roamReason(opts.Mode, reasonTrack, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
 		if link := links[normalizeName(artistName)]; discovery && !quickSkipped && recentAt == 0 && artistAff >= 0 && link.score > 0 {
 			// Associations are weaker than direct feedback and cannot grow without bound.
 			bonus := min(link.score, 1.5)

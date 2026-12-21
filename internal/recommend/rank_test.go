@@ -339,3 +339,20 @@ func TestRankPersonalWithoutGenre(t *testing.T) {
 		t.Fatalf("disliked link: %v", ids(got))
 	}
 }
+
+func TestRankPersonalMetadataAcrossSources(t *testing.T) {
+	likes := []media.Track{testTrack("file:a", "A", "A", "摇滚-日系摇滚"), testTrack("file:b", "B", "B", ""), testTrack("file:c", "C", "C", "")}
+	for i := range likes {
+		likes[i].Language = "日语"
+		likes[i].ReleaseYear = 2023
+	}
+	unknown := testTrack("file:x", "X", "X", "")
+	lang := testTrack("file:y", "Y", "Y", "")
+	lang.Language = "ja"
+	genre := testTrack("file:z", "Z", "Z", "Alternative")
+	genre.Genres = []string{"Alternative", "Rock"}
+	got := Rank([]media.Track{unknown, lang, genre}, RankOptions{Personal: true, LibraryLikes: likes, Mode: RoamExplore})
+	if !slices.Equal(ids(got), []string{genre.ID, lang.ID, unknown.ID}) || got[0].Reason != "you enjoy Rock" {
+		t.Fatalf("metadata order: %+v", got)
+	}
+}

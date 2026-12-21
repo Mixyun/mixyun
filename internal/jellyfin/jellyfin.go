@@ -281,6 +281,7 @@ func (c *Client) MusicLibraries(ctx context.Context) ([]Library, error) {
 
 // Item is a song as a search lists it.
 type Item struct {
+	Genres      []string `json:"Genres"`
 	ID          string   `json:"Id"`
 	Name        string   `json:"Name"`
 	Album       string   `json:"Album"`
@@ -349,7 +350,7 @@ func (c *Client) search(ctx context.Context, libraryID, query string, limit, off
 		"Recursive":        {"true"},
 		"Limit":            {fmt.Sprint(limit)},
 		"StartIndex":       {fmt.Sprint(offset)},
-		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear"},
+		"Fields":           {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,Genres,ProductionYear"},
 	}
 	if libraryID != "" {
 		params.Set("ParentId", libraryID)
@@ -478,7 +479,7 @@ func (c *Client) PlaylistItems(ctx context.Context, playlistID, userID string, l
 		"userId":     {userID},
 		"StartIndex": {fmt.Sprint(offset)},
 		"Limit":      {fmt.Sprint(limit)},
-		"Fields":     {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear,Container"},
+		"Fields":     {"Album,AlbumId,AlbumArtist,Artists,RunTimeTicks,IndexNumber,ParentIndexNumber,Genres,ProductionYear,Container"},
 	}
 	var r struct {
 		Items            []Item `json:"Items"`

@@ -33,3 +33,16 @@ multi-source candidate aggregation, and UI state:
   recommendation history. The slider changes the next ranking. Start and
   restart explicitly replace the queue. During playback the page shows
   feedback controls, reasons and the upcoming queue.
+
+### Optional source metadata
+
+Sources may return fields from `TrackMetadata` inline. During personal Roam,
+`metadataBatch(ids)` receives up to five source-local IDs, or `metadata(id)`
+runs for up to two IDs per source. A shared 1.5 second timeout covers this
+phase. The registry retains up to 1,024 results per loaded source in memory
+and drops them on account changes or unload. Previews only read the cache.
+Genre aliases affect ranking while original labels remain available for
+explanations. Language and release decade contribute at most half a point
+for discoveries once three likes have values for that dimension. General
+tags are kept separate from genre. Old file and NAS entries pick up the
+new fields on their next scan, even when their size or ETag is unchanged.

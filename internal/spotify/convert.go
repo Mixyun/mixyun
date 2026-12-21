@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -155,6 +156,10 @@ func toTrack(t *track, from *album) (media.Track, bool) {
 		ISRC:       t.ExternalIDs.ISRC,
 	}
 	if al != nil {
+		year, _, _ := strings.Cut(al.ReleaseDate, "-")
+		if len(year) == 4 {
+			mt.ReleaseYear, _ = strconv.Atoi(year)
+		}
 		mt.Album = &media.Ref{ID: media.ID(media.SourceSpotify, al.ID), Name: al.Name}
 		mt.Artwork = images(al.Images)
 	}

@@ -149,6 +149,7 @@ func (r *Registry) accountChanged(entry *Entry) {
 	if r.bySource[entry.Source] == entry {
 		r.revision++
 		entry.accountRevision = r.revision
+		entry.details = nil
 		for token, held := range r.held {
 			if held.Source == entry.Source {
 				delete(r.held, token)

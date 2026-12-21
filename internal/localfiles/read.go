@@ -26,7 +26,7 @@ const MaxCoverBytes = 16 << 20
 // it plays, and keeps its cover: a broken file, or one the engine can't
 // play, is an entry of why.
 func (x *Index) readFile(path string, info fs.FileInfo) (e Entry) {
-	e = Entry{Path: path, Size: info.Size(), Modified: info.ModTime().UnixNano()}
+	e = Entry{MetadataRead: true, Path: path, Size: info.Size(), Modified: info.ModTime().UnixNano()}
 	defer func() {
 		// Tags made to break what reads them are a broken file.
 		if p := recover(); p != nil {
@@ -52,6 +52,7 @@ func (x *Index) readFile(path string, info fs.FileInfo) (e Entry) {
 	}
 	e.Title, e.Artists, e.Album, e.AlbumArtists = t.Title, t.Artists, t.Album, t.AlbumArtists
 	e.Track, e.Disc, e.Year = t.Track, t.Disc, t.Year
+	e.Genre, e.ISRC = t.Genre, t.ISRC
 	e.Explicit = t.Explicit
 	if t.Picture != nil {
 		e.Art = x.keepArt(t.Picture.Data, t.Picture.MIME)

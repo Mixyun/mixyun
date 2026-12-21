@@ -21,6 +21,7 @@ import (
 type nasRecord struct {
 	Version        string
 	ArtworkChecked bool
+	MetadataRead   bool
 	FolderCover    *NASEntry `json:",omitempty"`
 	Track          media.Track
 }
@@ -156,11 +157,11 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 			}
 			track := account.Track(directory, entry.Name)
 			record, ok := previous[track.ID]
-			if !ok || entry.Version == "" || record.Version != entry.Version {
+			if !ok || !record.MetadataRead || entry.Version == "" || record.Version != entry.Version {
 				if err := application.readNASMetadata(ctx, session, login, &track); err != nil {
 					return nil, err
 				}
-				record = nasRecord{Version: entry.Version, Track: track, ArtworkChecked: true}
+				record = nasRecord{Version: entry.Version, Track: track, MetadataRead: true, ArtworkChecked: true}
 			}
 			// A folder image can change independently of the audio file.
 			if record.FolderCover != nil {
@@ -232,6 +233,7 @@ func (application *App) readNASMetadata(ctx, session context.Context, login nasC
 	}
 	track.Explicit = metadata.Explicit
 	track.ISRC = metadata.ISRC
+	track.Genre, track.ReleaseYear = metadata.Genre, metadata.Year
 	return ctx.Err()
 }
 

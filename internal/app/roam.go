@@ -492,6 +492,11 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 			}
 		}
 	}
+	if tag == RoamPersonal {
+		candidates = slices.Clone(candidates)
+		a.enrichPersonal(ctx, candidates, liked, remember)
+		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.roamTrackAllowed(t) })
+	}
 	a.roamMu.Lock()
 	defer a.roamMu.Unlock()
 	// A canceled request is a stale answer the user no longer waits for:

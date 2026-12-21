@@ -25,6 +25,11 @@ export default function activate(api) {
     name: "Demo",
     hosts: ["*.kugou.com"],
     async search() { return []; },
+    async metadataBatch(ids) {
+      if (ids.length !== 2 || ids[0] !== one || ids[1] !== two) throw Error("wrong batch");
+      return [{ id: two, genre: " Pop " }, {id: "other", genre: "bad"},
+        { id: one, genres: [" Rock ", "Rock", "J-Pop"], language: "ja", releaseYear: 2023, isrc: "JP-ABC-23-12345", title: "changed" }];
+    },
     async resolve() { return { url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }; },
     async album(id) {
       return { id, title: "Album", artists: [{ id: "artist-1", name: "Artist" }],
@@ -77,6 +82,18 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	reg, ctx := h.a.PluginSources(), t.Context()
 	if !entry.Auth || !entry.QR || !entry.LibraryLists || !entry.LibraryLiked || !entry.Roam || !entry.RoamTags {
 		t.Fatalf("missing native capabilities: %+v", entry)
+	}
+	first := media.ID(source, "ABCDEF0123456789ABCDEF0123456789")
+	second := media.ID(source, "ABCDEF0123456789ABCDEF0123456780")
+	batch := []media.Track{{ID: first, Title: "original"}, {ID: second}, {ID: "file:private"}}
+	reg.Enrich(ctx, source, batch, true)
+	if !entry.Metadata || batch[0].Title != "original" || batch[0].Genre != "Rock" || len(batch[0].Genres) != 2 || batch[0].ISRC != "JPABC2312345" || batch[0].ReleaseYear != 2023 || batch[1].Genre != "Pop" || batch[2].Genre != "" {
+		t.Fatalf("metadata: %+v", batch)
+	}
+	cached := []media.Track{{ID: first}}
+	reg.Enrich(ctx, source, cached, false)
+	if cached[0].Language != "ja" {
+		t.Fatal("missing cached metadata")
 	}
 	st, err := reg.Account(ctx, source)
 	if err != nil || !st.SignedIn || st.Name != "User" || st.Avatar != "" {
