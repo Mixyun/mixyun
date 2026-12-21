@@ -5578,6 +5578,7 @@
       }
     }
   },
+  "roamReasonMood": "matches your preferred mood",
   "roamReasonPlayed": "you played it before",
   "roamReasonPlaylist": "this artist shares a playlist with {artist}",
   "@roamReasonPlaylist": {

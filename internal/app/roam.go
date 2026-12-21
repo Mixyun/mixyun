@@ -342,11 +342,21 @@ func (a *App) enrichTrackGenre(track media.Track) media.Track {
 	return track
 }
 
+func (a *App) cachedTasteTrack(track media.Track) media.Track {
+	src := track.RecordingSource()
+	if _, _, plugin := media.ParsePluginSource(src); !plugin || len(track.Moods) > 0 {
+		return track
+	}
+	tracks := []media.Track{track}
+	a.PluginSources().Enrich(context.Background(), src, tracks, false)
+	return tracks[0]
+}
+
 func (a *App) recordTaste(track media.Track, signal recommend.Signal) {
 	if a == nil || a.taste == nil || !a.RoamLearning() {
 		return
 	}
-	if err := a.taste.Record(track, signal, a.nowTime()); err != nil {
+	if err := a.taste.Record(a.cachedTasteTrack(track), signal, a.nowTime()); err != nil {
 		log.Printf("mixmusic: recording taste signal %s for %s: %v", signal, track.ID, err)
 		return
 	}
@@ -371,7 +381,7 @@ func (a *App) recordDislikeTaste(track media.Track, disliked bool) {
 	if a == nil || a.taste == nil || !a.RoamLearning() {
 		return
 	}
-	if err := a.taste.SetDisliked(track, disliked, a.nowTime()); err != nil {
+	if err := a.taste.SetDisliked(a.cachedTasteTrack(track), disliked, a.nowTime()); err != nil {
 		log.Printf("mixmusic: recording dislike (%v) for %s: %v", disliked, track.ID, err)
 		return
 	}

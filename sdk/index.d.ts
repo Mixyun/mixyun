@@ -49,6 +49,9 @@ export interface TrackMetadata {
   language?: string;
   releaseYear?: number;
   tags?: string[];
+  /** Song moods only. Omit activities, playlists and other general tags. */
+  moods?: ("calm" | "relaxed" | "comforting" | "romantic" | "sweet" | "upbeat" |
+    "energetic" | "sad" | "nostalgic" | "longing" | "lonely" | "moving")[];
   isrc?: string;
 }
 

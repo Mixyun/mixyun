@@ -144,6 +144,10 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 	// learned feedback (especially negative feedback) takes precedence.
 	liked := make(map[string]bool, len(opts.LibraryLikes))
 	affinity := newMetadataAffinity(opts.LibraryLikes, snap)
+	var moods moodAffinity
+	if opts.Personal {
+		moods = buildMoodAffinity(opts.LibraryLikes, candidates, snap, keyFn)
+	}
 	for _, t := range opts.LibraryLikes {
 		liked[keyFn(t)] = true
 		for _, artist := range t.Artists {
@@ -217,8 +221,10 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		if opts.Mode == RoamFamiliar {
 			score += 0.25 * float64(min(tp.Plays, 8))
 		}
+		var moodScore float64
 		if opts.Personal && discovery {
-			score += affinity.additional(track)
+			moodScore = moods.score(track.Moods)
+			score += affinity.additional(track) + moodScore
 		}
 		recentAt := pushedAt[key]
 		if quickSkipped {
@@ -236,6 +242,9 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 			tier = TierFamiliar
 		}
 		reason := roamReason(opts.Mode, reasonTrack, tp, artistAff, genreAff, artistName, played, replay, discovery, knownArtist, knownGenre, recentAt, quickSkipped)
+		if moodScore > 0 && !quickSkipped && recentAt == 0 && artistAff == 0 && genreAff == 0 {
+			reason = "matches your preferred mood"
+		}
 		if link := links[normalizeName(artistName)]; discovery && !quickSkipped && recentAt == 0 && artistAff >= 0 && link.score > 0 {
 			// Associations are weaker than direct feedback and cannot grow without bound.
 			bonus := min(link.score, 1.5)

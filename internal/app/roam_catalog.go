@@ -31,14 +31,31 @@ func (a *App) enrichPersonal(ctx context.Context, tracks, likes []media.Track, o
 	reg := a.PluginSources()
 	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
-	groups := make(map[media.Source][]*media.Track)
-	for _, pool := range [][]media.Track{tracks, likes} {
+	// Interleave each source's evidence and discoveries so a two-call
+	// metadata budget can cover both, even in a large catalog.
+	groupBySource := func(pool []media.Track) map[media.Source][]*media.Track {
+		bySource := make(map[media.Source][]*media.Track)
 		for i := range pool {
 			src := pool[i].RecordingSource()
 			if _, _, plugin := media.ParsePluginSource(src); plugin {
-				groups[src] = append(groups[src], &pool[i])
+				bySource[src] = append(bySource[src], &pool[i])
 			}
 		}
+		return bySource
+	}
+	groups := groupBySource(tracks)
+	for src, liked := range groupBySource(likes) {
+		candidates := groups[src]
+		targets := make([]*media.Track, 0, len(liked)+len(candidates))
+		for i := 0; i < max(len(liked), len(candidates)); i++ {
+			if i < len(liked) {
+				targets = append(targets, liked[i])
+			}
+			if i < len(candidates) {
+				targets = append(targets, candidates[i])
+			}
+		}
+		groups[src] = targets
 	}
 	var wg sync.WaitGroup
 	for src, targets := range groups {

@@ -112,6 +112,7 @@ type Track struct {
 	Genre       string   `json:"genre,omitempty"`
 	Genres      []string `json:"genres,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	Moods        []string `json:"moods,omitempty"`
 	ReleaseYear int      `json:"releaseYear,omitempty"`
 	Language    string   `json:"language,omitempty"`
 }

@@ -15,6 +15,7 @@ type Metadata struct {
 	Genre       string   `json:"genre"`
 	Genres      []string `json:"genres"`
 	Tags        []string `json:"tags"`
+	Moods       []string `json:"moods"`
 	Language    string   `json:"language"`
 	ReleaseYear int      `json:"releaseYear"`
 	ISRC        string   `json:"isrc"`
@@ -23,7 +24,7 @@ type Metadata struct {
 var recordingCode = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$`)
 
 func metadataOf(t media.Track) Metadata {
-	return Metadata{Genre: t.Genre, Genres: t.Genres, Tags: t.Tags, Language: t.Language, ReleaseYear: t.ReleaseYear, ISRC: t.ISRC}
+	return Metadata{Genre: t.Genre, Genres: t.Genres, Tags: t.Tags, Moods: t.Moods, Language: t.Language, ReleaseYear: t.ReleaseYear, ISRC: t.ISRC}
 }
 
 func cleanLabels(labels []string) []string {
@@ -52,6 +53,14 @@ func (m Metadata) apply(t *media.Track) {
 	}
 	if len(t.Tags) == 0 {
 		t.Tags = cleanLabels(m.Tags)
+	}
+	if len(t.Moods) == 0 {
+		for _, key := range cleanLabels(m.Moods) {
+			switch key {
+			case "calm", "relaxed", "comforting", "romantic", "sweet", "upbeat", "energetic", "sad", "nostalgic", "longing", "lonely", "moving":
+				t.Moods = append(t.Moods, key)
+			}
+		}
 	}
 	if t.Language == "" {
 		t.Language = truncateUTF8(strings.TrimSpace(m.Language), 200)
@@ -92,7 +101,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 			m.apply(&tracks[i])
 			continue
 		}
-		if online && len(ids) < limit && (t.Genre == "" || t.Language == "" || t.ReleaseYear == 0) && !slices.Contains(ids, id) {
+		if online && len(ids) < limit && (t.Genre == "" || t.Language == "" || t.ReleaseYear == 0 || len(t.Moods) == 0) && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}

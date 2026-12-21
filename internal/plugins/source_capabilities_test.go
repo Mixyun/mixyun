@@ -28,7 +28,7 @@ export default function activate(api) {
     async metadataBatch(ids) {
       if (ids.length !== 2 || ids[0] !== one || ids[1] !== two) throw Error("wrong batch");
       return [{ id: two, genre: " Pop " }, {id: "other", genre: "bad"},
-        { id: one, genres: [" Rock ", "Rock", "J-Pop"], language: "ja", releaseYear: 2023, isrc: "JP-ABC-23-12345", title: "changed" }];
+        { id: one, moods: ["calm", "calm", "KTV"], tags: ["sad"], genres: [" Rock ", "Rock", "J-Pop"], language: "ja", releaseYear: 2023, isrc: "JP-ABC-23-12345", title: "changed" }];
     },
     async resolve() { return { url: "https://audio.kugou.com/a.mp3", mimeType: "audio/mpeg" }; },
     async album(id) {
@@ -92,7 +92,7 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 	}
 	cached := []media.Track{{ID: first}}
 	reg.Enrich(ctx, source, cached, false)
-	if cached[0].Language != "ja" {
+	if cached[0].Language != "ja" || len(cached[0].Moods) != 1 || cached[0].Moods[0] != "calm" {
 		t.Fatal("missing cached metadata")
 	}
 	st, err := reg.Account(ctx, source)

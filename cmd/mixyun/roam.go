@@ -482,6 +482,8 @@ func localizeRoamReason(reason string) string {
 		return locales.RoamReasonFamiliar()
 	case "something new to explore":
 		return locales.RoamReasonExplore()
+	case "matches your preferred mood":
+		return locales.RoamReasonMood()
 	case "a balanced pick":
 		return locales.RoamReasonBalanced()
 	}

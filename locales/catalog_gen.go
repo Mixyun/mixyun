@@ -19400,6 +19400,16 @@ func (msgs Messages) RoamReasonLine(reason string) string {
 	return Catalog.Format(msgs.locale, "roamReasonLine", map[string]any{"reason": reason})
 }
 
+// RoamReasonMood says "matches your preferred mood"
+// in the language the app shows.
+func RoamReasonMood() string { return In(i18n.Locale()).RoamReasonMood() }
+
+// RoamReasonMood says "matches your preferred mood"
+// in the language of msgs.
+func (msgs Messages) RoamReasonMood() string {
+	return Catalog.Format(msgs.locale, "roamReasonMood", nil)
+}
+
 // RoamReasonPlayed says "you played it before"
 // in the language the app shows.
 func RoamReasonPlayed() string { return In(i18n.Locale()).RoamReasonPlayed() }

@@ -46,3 +46,9 @@ explanations. Language and release decade contribute at most half a point
 for discoveries once three likes have values for that dimension. General
 tags are kept separate from genre. Old file and NAS entries pick up the
 new fields on their next scan, even when their size or ETag is unchanged.
+
+Personal Roam interleaves likes and candidates within each source's lookup
+budget. Only explicit `moods` contribute to mood matching. At least two
+recordings must support a mood. Each contributes its decayed feedback clamped
+to ±1, with a +1 fallback for library likes. Averaging distinct candidate
+moods limits the effect on a discovery to ±0.5. Missing moods are neutral.
