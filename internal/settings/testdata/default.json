@@ -146,6 +146,6 @@
   "shortcuts": {},
   "globalShortcuts": {},
   "enabledPlugins": [],
-  "registryUrl": "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json",
+  "registryUrl": "https://mixyun-market.shizuku11451.workers.dev/registry.json",
   "registryOff": false
 }
