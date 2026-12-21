@@ -93,7 +93,7 @@ jobs:
       # The tools of flake.nix's shell, at the versions of flake.lock.
       # From main rather than the checkout: a tag rebuilt from before the
       # action came has none of its own.
-      - uses: Shizuku11451/mixyun/.github/actions/install-nix@main
+      - uses: Mixyun/mixyun/.github/actions/install-nix@main
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       # The shell's tools, fetched once, again if a download breaks off. A
@@ -680,7 +680,7 @@ jobs:
       # The tools of flake.nix's shell, at the versions of flake.lock.
       # From main rather than the checkout: a tag rebuilt from before the
       # action came has none of its own.
-      - uses: Shizuku11451/mixyun/.github/actions/install-nix@main
+      - uses: Mixyun/mixyun/.github/actions/install-nix@main
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       # The shell's tools, fetched once, again if a download breaks off. A

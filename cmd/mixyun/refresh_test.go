@@ -396,7 +396,7 @@ func TestRefreshRegistry(t *testing.T) {
 	}
 	publish := func(themes ...string) {
 		t.Helper()
-		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/", "themes": [` + strings.Join(themes, ", ") + `], "plugins": []}`
+		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/", "themes": [` + strings.Join(themes, ", ") + `], "plugins": []}`
 		if err := os.WriteFile(filepath.Join(community, "registry-2.json"), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}

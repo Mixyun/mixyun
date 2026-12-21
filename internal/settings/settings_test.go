@@ -191,6 +191,9 @@ func TestCleanCopies(t *testing.T) {
 // earlier versions kept as theirs, migrates the old default only when the
 // default changes, and keeps a custom address and the off switch.
 func TestRegistryURL(t *testing.T) {
+	if got := (Settings{Addons: Addons{RegistryURL: PersonalRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
+		t.Fatalf("pre-transfer registry migrated to %q", got)
+	}
 	if got := (Settings{Addons: Addons{RegistryURL: WebRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
 		t.Errorf("the web interface's registry became %q", got)
 	}
@@ -217,7 +220,7 @@ func TestRegistryURL(t *testing.T) {
 	if DefaultRegistryURL == GitHubRegistryURL || !strings.HasPrefix(DefaultRegistryURL, "https://") {
 		t.Errorf("the new-install registry is %q", DefaultRegistryURL)
 	}
-	if !strings.Contains(MarketplaceShareURL, "-plugins/blob/main/README.md") {
+	if MarketplaceShareURL != "https://github.com/Mixyun/plugins/blob/main/README.md" {
 		t.Errorf("the submission README is %q", MarketplaceShareURL)
 	}
 }

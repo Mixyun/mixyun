@@ -172,7 +172,7 @@
   "agentSetupAbout": "把提示词粘贴给能在这台电脑上执行命令的 Agent。它会配置 Skill 并检查连接，之后你就能让它搜歌、点歌或调整播放队列。",
   "agentSetupCopied": "已复制提示词，请粘贴给你的 Agent。",
   "agentSetupCopy": "复制提示词",
-  "agentSetupPrompt": "请把下方的 Mixyun SKILL.md 安装到你的用户技能目录。如果不支持安装，就在本次会话中使用。先查找混云终端客户端 mixyun 或 mixyun-tui。若缺少，请从 https://github.com/Shizuku11451/mixyun/releases 选择与我的桌面版、系统和架构匹配的终端压缩包，单独安装，保留桌面程序。运行 status --json，确认 ok 为 true 且 instance 为 desktop。接入期间保持播放状态和队列不变。告诉我连接结果，以及是否需要重新加载技能。",
+  "agentSetupPrompt": "请把下方的 Mixyun SKILL.md 安装到你的用户技能目录。如果不支持安装，就在本次会话中使用。先查找混云终端客户端 mixyun 或 mixyun-tui。若缺少，请从 https://github.com/Mixyun/mixyun/releases 选择与我的桌面版、系统和架构匹配的终端压缩包，单独安装，保留桌面程序。运行 status --json，确认 ok 为 true 且 instance 为 desktop。接入期间保持播放状态和队列不变。告诉我连接结果，以及是否需要重新加载技能。",
   "agentSetupSkill": "Mixyun Skill（可选）",
   "agentSetupTitle": "接入个人 Agent",
   "alreadyInAddAnyway": "仍然添加",

@@ -13,18 +13,18 @@
 <p align="center">Search your local files, streaming services, and self-hosted library together. Open a match to pick the recording you want.</p>
 
 <p align="center">
-  <a href="https://github.com/Shizuku11451/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Shizuku11451/mixyun?style=flat-square" alt="Latest release" /></a>
-  <a href="https://github.com/Shizuku11451/mixyun/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Shizuku11451/mixyun/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/Mixyun/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Mixyun/mixyun?style=flat-square" alt="Latest release" /></a>
+  <a href="https://github.com/Mixyun/mixyun/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Mixyun/mixyun/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android%20%7C%20CLI-555?style=flat-square" alt="Platforms" />
   <a href="#privacy--license"><img src="https://img.shields.io/badge/license-MIT%20%2F%20GPL--3.0-blue?style=flat-square" alt="License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Shizuku11451/mixyun/releases/latest"><strong>Download</strong></a> ·
-  <a href="https://github.com/Shizuku11451/mixyun-plugins">Marketplace</a> ·
+  <a href="https://github.com/Mixyun/mixyun/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/Mixyun/plugins">Marketplace</a> ·
   <a href="docs/getting-started.md">Docs</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/Shizuku11451/mixyun/issues">Issues</a>
+  <a href="https://github.com/Mixyun/mixyun/issues">Issues</a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 ## Highlights
 
 - **Search once, play from one queue** · Search enabled sources together and play results as they arrive. Matches for the same recording are grouped so you can compare versions and pick a source.
-- **Bring your music sources** · Use YouTube Music, Spotify, local files, Navidrome, Jellyfin, and WebDAV. Sources from the <a href="https://github.com/Shizuku11451/mixyun-plugins">plugin marketplace</a> can join Search, Accounts, Home, Library, and Roam.
+- **Bring your music sources** · Use YouTube Music, Spotify, local files, Navidrome, Jellyfin, and WebDAV. Sources from the <a href="https://github.com/Mixyun/plugins">plugin marketplace</a> can join Search, Accounts, Home, Library, and Roam.
 - **Let Roam find the next track** · Choose Familiar, Balanced, or Explore and let Roam look across sources. Recommendations explain why they were picked, and taste learning is off by default.
 - **Follow lyrics word by word** · See translations and floating, macOS notch, or Windows taskbar lyrics. If a match is wrong, pick a different lyrics source or adjust the timing for that track.
 - **Native playback and audio** · The pure-Go audio engine supports lossless FLAC, gapless playback, ReplayGain, and a 10-band EQ. Mixyun is available on macOS, Windows, Linux, and Android.
@@ -73,7 +73,7 @@ Control playback from the terminal. The TUI and CLI can connect to a running des
 
 ## Install
 
-Download from [Releases](https://github.com/Shizuku11451/mixyun/releases/latest) (see [Getting started](docs/getting-started.md) for first-launch notes, Linux dependencies, and Flatpak):
+Download from [Releases](https://github.com/Mixyun/mixyun/releases/latest) (see [Getting started](docs/getting-started.md) for first-launch notes, Linux dependencies, and Flatpak):
 
 | Platform | Package |
 | --- | --- |
@@ -89,7 +89,7 @@ Download from [Releases](https://github.com/Shizuku11451/mixyun/releases/latest)
 <summary><strong>Build from source</strong> (Desktop: Go 1.27.3+ &amp; Bun 1.2+; Terminal client: Go only)</summary>
 
 ```sh
-git clone https://github.com/Shizuku11451/mixyun
+git clone https://github.com/Mixyun/mixyun
 cd mixyun
 
 # Desktop

@@ -1236,5 +1236,5 @@ func (d tuiConnectDevice) State(ctx context.Context) (*player.DeviceState, error
 }
 
 func tuiUserAgent() string {
-	return "Mixyun/" + version + " (https://github.com/Shizuku11451/mixyun)"
+	return "Mixyun/" + version + " (https://github.com/Mixyun/mixyun)"
 }

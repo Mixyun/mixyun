@@ -383,6 +383,6 @@ api.ui.addTrackAction({
 ## Share it
 
 Submit community plugins to
-[Shizuku11451/mixyun-plugins](https://github.com/Shizuku11451/mixyun-plugins)
+[Mixyun/plugins](https://github.com/Mixyun/plugins)
 to publish them in Mixyun's default marketplace, or see
 [community/README.md](../community/README.md) for in-repo reference add-ons.

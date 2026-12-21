@@ -8,7 +8,7 @@ Mixyun brings YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local mus
 ## Install
 
 Download the file for your system from the
-[latest release](https://github.com/Shizuku11451/mixyun/releases/latest):
+[latest release](https://github.com/Mixyun/mixyun/releases/latest):
 
 - **macOS 12 and later**, on Apple silicon or Intel: `mixmusic-<version>-macos-universal.dmg`. Open it and move Mixyun into your Applications folder.
 - **Windows 10 and 11**, on x64 or Arm: the installer, `mixmusic-<version>-windows-<arch>-setup.exe`, or the portable zip, `mixmusic-<version>-windows-<arch>-portable.zip`, which you unpack anywhere and start with `Mixyun.exe` (or `MixMusic.exe` on older packages).

@@ -17,7 +17,7 @@ body:
     id: where
     attributes:
       label: Could it be a plugin or a theme?
-      description: Many ideas fit as plugins or themes, which anyone can write and share via mixyun-plugins.
+      description: Many ideas fit as plugins or themes, which anyone can write and share via Mixyun/plugins.
       options:
         - It needs a change to the app
         - It could be a plugin

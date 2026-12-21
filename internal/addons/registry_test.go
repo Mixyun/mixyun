@@ -812,6 +812,10 @@ func TestOfficialRegistryMigration(t *testing.T) {
 	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
 		t.Fatal(err)
 	}
+	sources[key] = settings.PersonalRegistryURL
+	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
+		t.Fatal(err)
+	}
 	sources[key] = settings.GitHubRegistryURL + "?custom"
 	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); !errors.Is(err, ErrOtherSource) {
 		t.Fatalf("custom registry: %v", err)

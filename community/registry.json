@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseUrl": "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/web/",
+  "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/web/",
   "themes": [
     {
       "id": "neon-nights",

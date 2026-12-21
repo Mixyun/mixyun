@@ -292,7 +292,7 @@ func (m *Manager) checkInstallable(final string, sources map[string]string, key,
 			return ErrAlreadyInstalled
 		}
 		// Only the official GitHub registry can migrate to the new market.
-		if installed == settings.GitHubRegistryURL && sourceKey == settings.DefaultRegistryURL {
+		if (installed == settings.GitHubRegistryURL || installed == settings.PersonalRegistryURL) && sourceKey == settings.DefaultRegistryURL {
 			return nil
 		}
 		if installed != sourceKey {

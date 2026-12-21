@@ -28,7 +28,7 @@ export default defineConfig({
   // MYGO_UPDATER_PRIVATE_KEY secret of the release workflow).
   updates: {
     publicKey: "/RvgrC9+wFaQcdvUYTn2t8tvqG1By3RljBbJWIItThc=",
-    github: "Shizuku11451/mixyun",
+    github: "Mixyun/mixyun",
   },
   // The release workflow signs with the certificate of its secrets, which
   // it puts in a keychain of its own: `mygo build` signs the app with the
