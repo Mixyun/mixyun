@@ -1,1 +1,2 @@
-Stop word highlights, the bouncing ball and floating lyric scrolling from requesting more frames when playback progress stalls.
+- Word highlights, the bouncing ball and scrolling lyrics stop requesting
+  frames when playback progress stalls (#110).
