@@ -2,10 +2,12 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // TestVisualizerOfSilence draws nothing while MixMusic hears nothing, as
@@ -65,5 +67,43 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	}
 	if room := s.lyricsView.room; room <= 0 || room >= 300 {
 		t.Errorf("lyrics took %v in a window 480 high", room)
+	}
+}
+
+func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
+	var lines []lyrics.Line
+	for i := range 45 {
+		lines = append(lines, lyrics.Line{TimeMs: i * 5000, Text: "line " + count(i)})
+	}
+	s, tt := sungOn(t, "/now-playing", "en", lines, 2*time.Second)
+	row, ok := tt.Find("line 2")
+	if !ok {
+		t.Fatal("missing lyric row")
+	}
+	tt.Scroll(row.X+row.W/2, row.Y+row.H/2, 0, 300)
+	tt.Frame()
+	view := &s.lyricsView.page
+	if !readingLyrics(view) {
+		t.Fatal("scroll did not reach the lyrics")
+	}
+	bar, ok := tt.Find("Seek")
+	if !ok {
+		t.Fatal("missing progress slider")
+	}
+	y := bar.Y + bar.H/2
+	tt.Press(bar.X+bar.W/4, y)
+	tt.Frame()
+	tt.Move(bar.X+bar.W/2, y)
+	tt.Frame()
+	if !readingLyrics(view) {
+		t.Fatal("drag interrupted reading before release")
+	}
+	tt.Release(bar.X+bar.W/2, y)
+	tt.Frame()
+	s.settle(t, func(st player.State) bool { return (st.Position - 100*time.Second).Abs() < 2*time.Second })
+	tt.Frame()
+	tt.Frame()
+	if readingLyrics(view) || view.scrolled != 20 || !tt.HasText("line 20") {
+		t.Fatalf("after seek at %v, following line %d, visible %q", s.st.Position, view.scrolled, tt.Texts())
 	}
 }

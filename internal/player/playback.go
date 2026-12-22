@@ -166,6 +166,9 @@ func (p *Player) ToggleOnce() {
 func (p *Player) Seek(t time.Duration) {
 	p.do(func() {
 		if !p.s.Loading {
+			if !p.s.Live {
+				p.s.SeekRevision++
+			}
 			p.seek(t)
 		}
 	})

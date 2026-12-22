@@ -289,10 +289,11 @@ type lyricsState struct {
 // lyricsScroll is where a lyrics view scrolled, the line it last scrolled
 // to, and when the user last scrolled it (lyricsNow).
 type lyricsScroll struct {
-	track    string
-	list     ui.ListState
-	scrolled int
-	userAt   time.Time
+	track        string
+	list         ui.ListState
+	scrolled     int
+	userAt       time.Time
+	seekRevision uint64
 }
 
 // lyricsNow is the clock of the user's scrolling of lyrics; tests set the
@@ -420,11 +421,13 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		return
 	}
 	ly := l.value
-	if view.track != t.ID {
+	synced := ly.Synced && !s.set.LyricsPlain
+	seeked := view.seekRevision != s.st.SeekRevision
+	view.seekRevision = s.st.SeekRevision
+	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
 		view.list.ScrollTo(0, ui.Start)
 	}
-	synced := ly.Synced && !s.set.LyricsPlain
 	x := s.lyricsChoicesWith(c, t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil})
 	if o.stage == nil {
 		s.lyricsShareBar(c, t, ly, where)
