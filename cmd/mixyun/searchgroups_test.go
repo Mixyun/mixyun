@@ -155,8 +155,16 @@ func TestSearchRecordingGroupsLowConfidenceSeparate(t *testing.T) {
 	if !tt.HasText("Harbour") || !tt.HasText("Harbour (Demo)") {
 		t.Fatalf("low-confidence Harbour pair not shown separately: %q", tt.Texts())
 	}
-	if textCount(tt, "2 sources") != 2 {
-		t.Fatalf("expected exactly 1 expandable group, got %d in %q", textCount(tt, "2 sources")/2, tt.Texts())
+	// Compact rows display just the count. Count the actual buttons in both
+	// layouts instead of counting a label and its optional visible copy.
+	buttons := 0
+	for _, node := range tt.AccessAll() {
+		if node.Role == ui.RoleButton && node.Name == locales.SearchGroupSources(2) {
+			buttons++
+		}
+	}
+	if buttons != 1 {
+		t.Fatalf("expected exactly 1 expandable group, got %d in %q", buttons, tt.Texts())
 	}
 }
 
