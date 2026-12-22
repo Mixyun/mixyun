@@ -20,17 +20,18 @@ import (
 )
 
 type Request struct {
-	Index   int          `json:"index,omitempty"`
-	To      int          `json:"to,omitempty"`
-	UID     string       `json:"uid,omitempty"`
-	ToUID   string       `json:"to_uid,omitempty"`
-	Command string       `json:"command"`
-	Query   string       `json:"query,omitempty"`
-	ID      string       `json:"id,omitempty"`
-	Source  media.Source `json:"source,omitempty"`
-	Limit   int          `json:"limit,omitempty"`
-	Offset  int          `json:"offset,omitempty"`
-	Value   float64      `json:"value,omitempty"`
+	Argument string       `json:"argument,omitempty"`
+	Index    int          `json:"index,omitempty"`
+	To       int          `json:"to,omitempty"`
+	UID      string       `json:"uid,omitempty"`
+	ToUID    string       `json:"to_uid,omitempty"`
+	Command  string       `json:"command"`
+	Query    string       `json:"query,omitempty"`
+	ID       string       `json:"id,omitempty"`
+	Source   media.Source `json:"source,omitempty"`
+	Limit    int          `json:"limit,omitempty"`
+	Offset   int          `json:"offset,omitempty"`
+	Value    float64      `json:"value,omitempty"`
 	// Track names the track a track-lyrics request asks about.
 	Track *Track `json:"track,omitempty"`
 }
@@ -127,22 +128,30 @@ const (
 )
 
 type Response struct {
-	OK        bool           `json:"ok"`
-	Error     string         `json:"error,omitempty"`
-	Instance  string         `json:"instance,omitempty"`
-	Status    *Status        `json:"status,omitempty"`
-	Lyrics    *Lyric         `json:"lyrics,omitempty"`
-	Playlists []Playlist     `json:"playlists,omitempty"`
-	Playlist  *Playlist      `json:"playlist,omitempty"`
-	Page      *Page          `json:"page,omitempty"`
-	Tracks    []Track        `json:"tracks"`
-	Sources   []Source       `json:"sources,omitempty"`
-	Failed    []media.Source `json:"failed_sources,omitempty"`
+	Liked     *bool                  `json:"liked,omitempty"`
+	Quality   settings.Quality       `json:"quality,omitempty"`
+	Output    *settings.OutputDevice `json:"output,omitempty"`
+	Devices   []Device               `json:"devices,omitempty"`
+	OK        bool                   `json:"ok"`
+	Error     string                 `json:"error,omitempty"`
+	Instance  string                 `json:"instance,omitempty"`
+	Status    *Status                `json:"status,omitempty"`
+	Lyrics    *Lyric                 `json:"lyrics,omitempty"`
+	Playlists []Playlist             `json:"playlists,omitempty"`
+	Playlist  *Playlist              `json:"playlist,omitempty"`
+	Page      *Page                  `json:"page,omitempty"`
+	Tracks    []Track                `json:"tracks"`
+	Sources   []Source               `json:"sources,omitempty"`
+	Failed    []media.Source         `json:"failed_sources,omitempty"`
 	// TrackLyrics are the full lyrics of a track-lyrics request.
 	TrackLyrics *lyrics.Lyrics `json:"track_lyrics,omitempty"`
 }
 
 type Service struct {
+	Local         LocalLibrary
+	AsSong        func(media.Track) media.Track
+	Devices       func(context.Context) ([]Device, error)
+	UpdateAudio   func(func(*settings.Settings)) error
 	Player        *player.Player
 	Settings      func() settings.Settings
 	Search        func(media.Source) catalog.SearchFuncs
@@ -162,6 +171,9 @@ type Service struct {
 }
 
 func (r Request) Validate() error {
+	if ok, err := r.validateLibraryAudio(); ok || err != nil {
+		return err
+	}
 	if r.Command == "track-lyrics" {
 		if r.Track == nil {
 			return errors.New("expected one track")
@@ -301,11 +313,17 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return svc.trackLyrics(ctx, r.Track)
 	}
 	switch r.Command {
-	case "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek":
+	case "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek", "like", "unlike", "liked", "playlist-add":
 		svc.syncPlugins()
 	}
 	if r.Command == "sources" {
 		return svc.listSources()
+	}
+	switch r.Command {
+	case "quality", "devices", "device":
+		return svc.audioSettings(ctx, r)
+	case "playlist-create":
+		return svc.editLocal(r, media.Track{})
 	}
 	// Browsing local playlists reads the library only: it neither needs a
 	// player nor touches one, so the queue and its progress stay as they
@@ -343,6 +361,9 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		if svc.sourceDisabled(source) {
 			return out, errors.New("source disabled")
 		}
+		if svc.Lookup == nil {
+			return out, errors.New("track lookup unavailable")
+		}
 		track, err := svc.Lookup(ctx, source, id)
 		if errors.Is(err, pluginsources.ErrDisabled) {
 			return out, errors.New("source disabled")
@@ -356,6 +377,17 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return out, err
 	}
 	state := p.State()
+	switch r.Command {
+	case "like", "unlike", "liked", "playlist-add":
+		if selected == nil {
+			cur, ok := state.Current()
+			if !ok || cur.Track.ID == "" {
+				return out, errors.New("no current track")
+			}
+			selected = &cur.Track
+		}
+		return svc.editLocal(r, *selected)
+	}
 	if state.Index < 0 && selected == nil {
 		switch r.Command {
 		case "play":

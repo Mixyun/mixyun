@@ -31,6 +31,17 @@ mixyun queue move @FROM_UID @TO_UID
 mixyun lyrics                                  # print the current synced line or lyrics state
 mixyun playlists --offset 0 --limit 20 --json
 mixyun playlist <id> --offset 0 --limit 50 --json
+mixyun liked --json                            # check the current track
+mixyun like                                    # save the current track locally
+mixyun unlike --id sp:123456
+mixyun playlist create "Evening mix" --json    # returns playlist.id
+mixyun playlist add mx:abc                     # add the current track
+mixyun playlist add mx:abc --id sp:123456
+mixyun quality                                 # requested streaming preference
+mixyun quality saver                           # saver or best
+mixyun devices --json                          # list local outputs and the selected preference
+mixyun device "DEVICE_ID"                      # exact ID from devices
+mixyun device default                          # follow the system output
 mixyun volume 35
 mixyun seek 60
 mixyun pause
@@ -38,6 +49,16 @@ mixyun play
 mixyun next
 mixyun previous
 ```
+
+`like`, `liked`, `unlike` and `playlist add` accept `--id TRACK_ID` or use
+the current track, including while paused. Writes stay in Mixyun's local
+library. Adding the same track twice keeps one copy. Use the `mx:` ID
+returned by `playlist create` or `playlists`.
+
+`quality` applies to subsequent stream resolutions. Metered-network settings
+and source availability can affect playback. `device` selects the local
+player's output and leaves Spotify Connect and the system default unchanged.
+Both the CLI and the running instance must support these commands.
 
 ### Source values (`--source`)
 

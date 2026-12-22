@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/audio/output"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
@@ -62,9 +63,10 @@ type StandaloneBackend struct {
 	player       *player.Player
 
 	// Lazy audio engine (created on first Load/Crossfade).
-	engMu     sync.Mutex
-	eng       *audio.Engine
-	engClosed bool
+	engMu           sync.Mutex
+	audioSettingsMu sync.Mutex
+	eng             *audio.Engine
+	engClosed       bool
 
 	// Lazy service clients & stores.
 	youtubeOnce sync.Once
@@ -173,6 +175,45 @@ func (b *StandaloneBackend) SetReportHook(fn func(player.Now)) {
 	b.reportMu.Lock()
 	defer b.reportMu.Unlock()
 	b.onReport = fn
+}
+
+func terminalDevices(context.Context) ([]control.Device, error) {
+	found, err := output.Devices()
+	if errors.Is(err, output.ErrNoDevice) {
+		return nil, nil
+	}
+	var devices []control.Device
+	for _, d := range found {
+		devices = append(devices, control.Device{ID: d.ID, Name: d.Name, Default: d.Default})
+	}
+	return devices, err
+}
+
+func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
+	b.audioSettingsMu.Lock()
+	defer b.audioSettingsMu.Unlock()
+	prev := b.Settings()
+	if err := b.settingsFile.Update(func(s *settings.Settings) error {
+		change(s)
+		return nil
+	}); err != nil {
+		return err
+	}
+	next := b.Settings()
+	if prev.Quality != next.Quality {
+		b.initStream()
+		b.resolver.SetQuality(stream.Quality(next.Quality))
+		b.player.SettingsChanged(next)
+	}
+	if prev.OutputDevice.ID != next.OutputDevice.ID {
+		b.engMu.Lock()
+		e := b.eng
+		b.engMu.Unlock()
+		if e != nil {
+			e.ReopenOutput()
+		}
+	}
+	return nil
 }
 
 func (b *StandaloneBackend) Settings() settings.Settings {
