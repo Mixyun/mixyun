@@ -1,4 +1,5 @@
 # Desktop catalog design
+<!-- docs: group=inside order=70 -->
 
 Use the current `look` in `cmd/mixyun` and its `tokens()` in `tokens.go`.
 The examples below cover finding a recording, choosing a version and
