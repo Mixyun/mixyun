@@ -4558,7 +4558,7 @@
   "playbackOnConnectDesc": "Your Spotify app, or another Spotify device, plays them, at Spotify's own quality. Needs Spotify Premium and a device with Spotify open.",
   "playbackQuality": "Quality",
   "playbackQualityBest": "best",
-  "playbackQualityDesc": "Data saver streams smaller files of YouTube Music.",
+  "playbackQualityDesc": "YouTube Music and supported plugins use this preference. Available quality depends on the recording and your account.",
   "playbackQualitySaver": "data saver",
   "playbackSaverOnMobile": "Data saver on mobile data",
   "@playbackSaverOnMobile": {
@@ -6761,7 +6761,18 @@
       }
     }
   },
+  "trackInfoQualityAccount": "Limited by your account",
+  "trackInfoQualityHigh": "High",
+  "trackInfoQualityHires": "High resolution",
+  "trackInfoQualityLimit": "Plugin reports",
+  "trackInfoQualityLossless": "Lossless",
+  "trackInfoQualityMetered": "Data saver (metered connection)",
+  "trackInfoQualityRegion": "Limited in your region",
+  "trackInfoQualityReported": "Plugin quality",
+  "trackInfoQualityRequested": "Requested quality",
   "trackInfoQualitySpotify": "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio.",
+  "trackInfoQualityStandard": "Standard",
+  "trackInfoQualityUnavailable": "Higher quality unavailable for this recording",
   "trackInfoReading": "Reading what it holds…",
   "trackInfoRecording": "{title} · {artists}",
   "@trackInfoRecording": {

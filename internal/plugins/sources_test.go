@@ -426,6 +426,7 @@ export default function activate(api) {
     async resolve(track, options) {
       return {
         url: "https://audio.kugou.com/" + track.id.split(":").pop() + ".mp3?q=" + (options?.quality ?? "none"),
+        qualityReport: options.quality === "best" ? {tier: "high", kbps: 320, reason: "account"} : {kbps: "invalid"},
         mimeType: "audio/mpeg",
         trackId: track.id,
         title: track.title,
@@ -452,11 +453,11 @@ export default function activate(api) {
 	}
 	track := tracks[0]
 	audio, err := h.a.PluginSources().ResolveQuality(t.Context(), track, pluginsources.QualitySaver)
-	if err != nil || !strings.Contains(audio.URL, "q=saver") {
+	if err != nil || !strings.Contains(audio.URL, "q=saver") || audio.Quality != (pluginsources.QualityReport{Requested: "saver"}) {
 		t.Fatalf("resolve saver = %+v, %v", audio, err)
 	}
 	audio, err = h.a.PluginSources().Resolve(t.Context(), track)
-	if err != nil || !strings.Contains(audio.URL, "q=best") {
+	if err != nil || !strings.Contains(audio.URL, "q=best") || audio.Quality != (pluginsources.QualityReport{Requested: "best", Tier: "high", Kbps: 320, Reason: "account"}) {
 		t.Fatalf("resolve best = %+v, %v", audio, err)
 	}
 	l, err := h.a.Services().Catalog.Lyrics(t.Context(), track)

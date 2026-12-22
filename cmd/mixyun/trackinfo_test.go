@@ -12,6 +12,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/internal/tags"
 )
@@ -186,6 +187,21 @@ func TestTrackInfoOfTheTrackPlaying(t *testing.T) {
 	tt.Frame()
 	if got := len(f.asks()); got != n {
 		t.Errorf("asked %d times, then %d", n, got)
+	}
+}
+
+func TestPluginQualityFacts(t *testing.T) {
+	q := pluginsources.QualityReport{Requested: "best", Tier: "high", Kbps: 320, Reason: "account"}
+	info := app.TrackInfo{PluginQuality: q, Engine: &audio.Loaded{Ready: true, Format: audio.Format{Codec: "MP3"}}}
+	values := map[string]string{}
+	for _, row := range trackFacts(testTracks[0], info) {
+		values[row.label] = row.value
+	}
+	if values["Requested quality"] != "best" || values["Plugin quality"] != "High · 320 kbit/s" || values["Plugin reports"] != "Limited by your account" || values["Format"] != "MP3" || values["Bitrate"] != "" {
+		t.Fatal(values)
+	}
+	if rows := appendPluginQuality(nil, pluginsources.QualityReport{}); len(rows) != 0 {
+		t.Fatal("unexpected empty quality rows", rows)
 	}
 }
 

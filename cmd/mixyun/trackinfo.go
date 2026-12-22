@@ -21,6 +21,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -217,6 +218,7 @@ func trackFacts(t media.Track, info app.TrackInfo) []infoRow {
 		}
 		return append(rows, infoRow{locales.TrackInfoLoudness(), locales.TrackInfoLoudnessSpotify(), false})
 	}
+	rows = appendPluginQuality(rows, info.PluginQuality)
 	f, ok := formatOf(info)
 	st := info.Stream
 	switch {
@@ -283,6 +285,54 @@ func formatOf(info app.TrackInfo) (audio.Format, bool) {
 		return f.Format, true
 	}
 	return audio.Format{}, false
+}
+
+// Keep a plugin's report distinct from the decoder's measured format.
+func appendPluginQuality(rows []infoRow, q pluginsources.QualityReport) []infoRow {
+	var requested, tier, reason string
+	switch q.Requested {
+	case pluginsources.QualityBest:
+		requested = locales.PlaybackQualityBest()
+	case pluginsources.QualitySaver:
+		requested = locales.PlaybackQualitySaver()
+		if q.Metered {
+			requested = locales.TrackInfoQualityMetered()
+		}
+	}
+	switch q.Tier {
+	case "standard":
+		tier = locales.TrackInfoQualityStandard()
+	case "high":
+		tier = locales.TrackInfoQualityHigh()
+	case "lossless":
+		tier = locales.TrackInfoQualityLossless()
+	case "hires":
+		tier = locales.TrackInfoQualityHires()
+	}
+	if q.Kbps > 0 {
+		if tier != "" {
+			tier += " · "
+		}
+		tier += locales.TrackInfoBitrateValue(q.Kbps)
+	}
+	switch q.Reason {
+	case "account":
+		reason = locales.TrackInfoQualityAccount()
+	case "region":
+		reason = locales.TrackInfoQualityRegion()
+	case "unavailable":
+		reason = locales.TrackInfoQualityUnavailable()
+	}
+	if requested != "" {
+		rows = append(rows, infoRow{locales.TrackInfoQualityRequested(), requested, false})
+	}
+	if tier != "" {
+		rows = append(rows, infoRow{locales.TrackInfoQualityReported(), tier, false})
+	}
+	if reason != "" {
+		rows = append(rows, infoRow{locales.TrackInfoQualityLimit(), reason, false})
+	}
+	return rows
 }
 
 // sourceLine tells where t comes from: its service, and whether it plays

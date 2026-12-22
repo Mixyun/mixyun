@@ -42,6 +42,15 @@ export interface Ref {
   name: string;
 }
 
+/** Optional source-reported stream details, separate from decoder measurements. */
+export interface QualityReport {
+  tier?: "standard" | "high" | "lossless" | "hires";
+  /** Nominal bitrate in kbit/s, as a positive integer. */
+  kbps?: number;
+  /** Include only when the service explicitly reports this limitation. */
+  reason?: "account" | "unavailable" | "region";
+}
+
 /** Optional recording attributes. Preserve style labels separately from general tags. */
 export interface TrackMetadata {
   genre?: string;
@@ -391,6 +400,7 @@ export interface MixMusicAPI {
       selectQuality?: boolean;
       search(query: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
       resolve(track: Track, options?: { quality: "best" | "saver" }): {
+        qualityReport?: QualityReport;
         url: string;
         mimeType: string;
         /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
@@ -399,6 +409,7 @@ export interface MixMusicAPI {
         title?: string;
         durationMs?: number;
       } | Promise<{
+        qualityReport?: QualityReport;
         url: string;
         mimeType: string;
         /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */

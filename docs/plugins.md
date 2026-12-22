@@ -213,7 +213,18 @@ headers, so a plugin can keep a session with `api.storage`.
 `hosts` lists exact or `*.domain` public host names; loopback, private hosts,
 credentials in URLs, non-https addresses and ports other than the default are
 refused. With `selectQuality`, `resolve` gets the quality Settings asks for in
-its second argument. `resolve` may declare `trackId`, `title` and
+its second argument (`best` or `saver`). Choose among the streams the
+current account may play. To explain the choice in Track info, return an
+optional `qualityReport` alongside `url` and `mimeType`, for example
+`qualityReport: { tier: "high", kbps: 320, reason: "account" }`.
+Use `standard`, `high`, `lossless` or `hires` for the service's tier and
+an integer bitrate in kbit/s. Report `account`, `region` or `unavailable`
+only when the service confirms the corresponding limit. Omit unknown
+fields. The host records the effective request with the prepared stream
+and shows these details separately from the decoder's format. Changing
+settings later does not relabel an existing stream.
+
+`resolve` may declare `trackId`, `title` and
 `durationMs` of the recording it found: when they disagree with the requested
 track, the bridge refuses the audio as another recording rather than playing
 it. A source that supplies `lyrics` answers lyrics for its own tracks before

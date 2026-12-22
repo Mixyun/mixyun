@@ -16726,11 +16726,11 @@ func (msgs Messages) PlaybackQualityBest() string {
 	return Catalog.Format(msgs.locale, "playbackQualityBest", nil)
 }
 
-// PlaybackQualityDesc says "Data saver streams smaller files of YouTube Music."
+// PlaybackQualityDesc says "YouTube Music and supported plugins use this preference. Available quality depends on the recording and your account."
 // in the language the app shows.
 func PlaybackQualityDesc() string { return In(i18n.Locale()).PlaybackQualityDesc() }
 
-// PlaybackQualityDesc says "Data saver streams smaller files of YouTube Music."
+// PlaybackQualityDesc says "YouTube Music and supported plugins use this preference. Available quality depends on the recording and your account."
 // in the language of msgs.
 func (msgs Messages) PlaybackQualityDesc() string {
 	return Catalog.Format(msgs.locale, "playbackQualityDesc", nil)
@@ -23902,6 +23902,96 @@ func (msgs Messages) TrackInfoProcessingSpeed(speed string) string {
 	return Catalog.Format(msgs.locale, "trackInfoProcessingSpeed", map[string]any{"speed": speed})
 }
 
+// TrackInfoQualityAccount says "Limited by your account"
+// in the language the app shows.
+func TrackInfoQualityAccount() string { return In(i18n.Locale()).TrackInfoQualityAccount() }
+
+// TrackInfoQualityAccount says "Limited by your account"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityAccount() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityAccount", nil)
+}
+
+// TrackInfoQualityHigh says "High"
+// in the language the app shows.
+func TrackInfoQualityHigh() string { return In(i18n.Locale()).TrackInfoQualityHigh() }
+
+// TrackInfoQualityHigh says "High"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityHigh() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityHigh", nil)
+}
+
+// TrackInfoQualityHires says "High resolution"
+// in the language the app shows.
+func TrackInfoQualityHires() string { return In(i18n.Locale()).TrackInfoQualityHires() }
+
+// TrackInfoQualityHires says "High resolution"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityHires() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityHires", nil)
+}
+
+// TrackInfoQualityLimit says "Plugin reports"
+// in the language the app shows.
+func TrackInfoQualityLimit() string { return In(i18n.Locale()).TrackInfoQualityLimit() }
+
+// TrackInfoQualityLimit says "Plugin reports"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityLimit() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityLimit", nil)
+}
+
+// TrackInfoQualityLossless says "Lossless"
+// in the language the app shows.
+func TrackInfoQualityLossless() string { return In(i18n.Locale()).TrackInfoQualityLossless() }
+
+// TrackInfoQualityLossless says "Lossless"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityLossless() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityLossless", nil)
+}
+
+// TrackInfoQualityMetered says "Data saver (metered connection)"
+// in the language the app shows.
+func TrackInfoQualityMetered() string { return In(i18n.Locale()).TrackInfoQualityMetered() }
+
+// TrackInfoQualityMetered says "Data saver (metered connection)"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityMetered() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityMetered", nil)
+}
+
+// TrackInfoQualityRegion says "Limited in your region"
+// in the language the app shows.
+func TrackInfoQualityRegion() string { return In(i18n.Locale()).TrackInfoQualityRegion() }
+
+// TrackInfoQualityRegion says "Limited in your region"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityRegion() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityRegion", nil)
+}
+
+// TrackInfoQualityReported says "Plugin quality"
+// in the language the app shows.
+func TrackInfoQualityReported() string { return In(i18n.Locale()).TrackInfoQualityReported() }
+
+// TrackInfoQualityReported says "Plugin quality"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityReported() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityReported", nil)
+}
+
+// TrackInfoQualityRequested says "Requested quality"
+// in the language the app shows.
+func TrackInfoQualityRequested() string { return In(i18n.Locale()).TrackInfoQualityRequested() }
+
+// TrackInfoQualityRequested says "Requested quality"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityRequested() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityRequested", nil)
+}
+
 // TrackInfoQualitySpotify says "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio."
 // in the language the app shows.
 func TrackInfoQualitySpotify() string { return In(i18n.Locale()).TrackInfoQualitySpotify() }
@@ -23910,6 +24000,26 @@ func TrackInfoQualitySpotify() string { return In(i18n.Locale()).TrackInfoQualit
 // in the language of msgs.
 func (msgs Messages) TrackInfoQualitySpotify() string {
 	return Catalog.Format(msgs.locale, "trackInfoQualitySpotify", nil)
+}
+
+// TrackInfoQualityStandard says "Standard"
+// in the language the app shows.
+func TrackInfoQualityStandard() string { return In(i18n.Locale()).TrackInfoQualityStandard() }
+
+// TrackInfoQualityStandard says "Standard"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityStandard() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityStandard", nil)
+}
+
+// TrackInfoQualityUnavailable says "Higher quality unavailable for this recording"
+// in the language the app shows.
+func TrackInfoQualityUnavailable() string { return In(i18n.Locale()).TrackInfoQualityUnavailable() }
+
+// TrackInfoQualityUnavailable says "Higher quality unavailable for this recording"
+// in the language of msgs.
+func (msgs Messages) TrackInfoQualityUnavailable() string {
+	return Catalog.Format(msgs.locale, "trackInfoQualityUnavailable", nil)
 }
 
 // TrackInfoReading says "Reading what it holds…"
