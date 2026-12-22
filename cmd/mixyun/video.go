@@ -25,6 +25,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -359,8 +360,8 @@ func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
 	playing := s.st.Playing && !s.st.Buffering
 	frame.Children(func() {
 		s.movingCover(c, "sleeve", t.Artwork, size, playing, locales.CollectionMovingCover(t.Title))
-		if playing && !reduce {
-			s.visualizer(c, size)
+		if s.set.SpectrumPosition != settings.SpectrumPlayerBar {
+			s.visualizer(c, size/3)
 		}
 	})
 }

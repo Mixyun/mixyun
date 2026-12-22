@@ -8,6 +8,15 @@ import (
 	"time"
 )
 
+// SpectrumPosition places the desktop audio visualizer.
+type SpectrumPosition string
+
+const (
+	SpectrumCoverBottom SpectrumPosition = "cover-bottom"
+	SpectrumCoverTop    SpectrumPosition = "cover-top"
+	SpectrumPlayerBar   SpectrumPosition = "player-bar"
+)
+
 // Density chooses how much room the interface gives each element.
 type Density string
 
@@ -106,7 +115,9 @@ type Appearance struct {
 	// WavyProgress draws the played part of the seek bar as a wave that
 	// moves while the track plays and lies flat while it doesn't (#382).
 	// It is off at first.
-	WavyProgress bool `json:"wavyProgress"`
+	WavyProgress     bool             `json:"wavyProgress"`
+	ShowSpectrum     bool             `json:"showSpectrum"`
+	SpectrumPosition SpectrumPosition `json:"spectrumPosition"`
 	// CoverBackdrop fills the window, on the now playing page, with the
 	// cover of what plays, blurred. It is on at first.
 	CoverBackdrop bool `json:"coverBackdrop"`
@@ -142,6 +153,8 @@ func defaultAppearance(goos string) Appearance {
 	a.Panel = "queue"
 	a.FontScale = 1
 	a.Zoom = 1
+	a.ShowSpectrum = true
+	a.SpectrumPosition = SpectrumCoverBottom
 	a.CoverBackdrop = true
 	a.CoverBackdropVeil = 0.55
 	a.FrostedGlass = true
@@ -197,6 +210,11 @@ func (a Appearance) clean(d Appearance) Appearance {
 		a.FontScale = d.FontScale
 	}
 	a.Zoom = zoomStep(a.Zoom, d.Zoom)
+	switch a.SpectrumPosition {
+	case SpectrumCoverBottom, SpectrumCoverTop, SpectrumPlayerBar:
+	default:
+		a.SpectrumPosition = d.SpectrumPosition
+	}
 	if !(a.CoverBackdropVeil >= 0 && a.CoverBackdropVeil <= 0.9) {
 		a.CoverBackdropVeil = d.CoverBackdropVeil
 	}

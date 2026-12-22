@@ -19,6 +19,10 @@ import (
 // shortcut: its buttons are fixed; show, hide and reorder them as upstream's fzn0x/mixmusic#588 settles (#6).
 func (s *shell) playerBar(c *ui.Context) {
 	k := &s.lk
+	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
+		// Keep the strip reserved while paused so page content never jumps.
+		ui.Box(c).Height(12).Shrink(0).Children(func() { s.visualizer(c, 12) })
+	}
 	bar := ui.Row(c).Height(k.player).Shrink(0).Padding(0, 24, 0, 16).Gap(24)
 	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
 	bare := s.onBackdrop()

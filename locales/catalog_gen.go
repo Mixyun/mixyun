@@ -15530,14 +15530,74 @@ func (msgs Messages) NowPlayingTitle() string {
 	return Catalog.Format(msgs.locale, "nowPlayingTitle", nil)
 }
 
-// NowPlayingVisualizer says "Visualizer"
+// NowPlayingVisualizer says "Audio spectrum"
 // in the language the app shows.
 func NowPlayingVisualizer() string { return In(i18n.Locale()).NowPlayingVisualizer() }
 
-// NowPlayingVisualizer says "Visualizer"
+// NowPlayingVisualizer says "Audio spectrum"
 // in the language of msgs.
 func (msgs Messages) NowPlayingVisualizer() string {
 	return Catalog.Format(msgs.locale, "nowPlayingVisualizer", nil)
+}
+
+// NowPlayingVisualizerBottom says "Bottom of cover"
+// in the language the app shows.
+func NowPlayingVisualizerBottom() string { return In(i18n.Locale()).NowPlayingVisualizerBottom() }
+
+// NowPlayingVisualizerBottom says "Bottom of cover"
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerBottom() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerBottom", nil)
+}
+
+// NowPlayingVisualizerCoverTop says "Top of cover"
+// in the language the app shows.
+func NowPlayingVisualizerCoverTop() string { return In(i18n.Locale()).NowPlayingVisualizerCoverTop() }
+
+// NowPlayingVisualizerCoverTop says "Top of cover"
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerCoverTop() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerCoverTop", nil)
+}
+
+// NowPlayingVisualizerPlayerBar says "Above player bar"
+// in the language the app shows.
+func NowPlayingVisualizerPlayerBar() string { return In(i18n.Locale()).NowPlayingVisualizerPlayerBar() }
+
+// NowPlayingVisualizerPlayerBar says "Above player bar"
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerPlayerBar() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerPlayerBar", nil)
+}
+
+// NowPlayingVisualizerPosition says "Spectrum position"
+// in the language the app shows.
+func NowPlayingVisualizerPosition() string { return In(i18n.Locale()).NowPlayingVisualizerPosition() }
+
+// NowPlayingVisualizerPosition says "Spectrum position"
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerPosition() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerPosition", nil)
+}
+
+// NowPlayingVisualizerShow says "Show audio spectrum"
+// in the language the app shows.
+func NowPlayingVisualizerShow() string { return In(i18n.Locale()).NowPlayingVisualizerShow() }
+
+// NowPlayingVisualizerShow says "Show audio spectrum"
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerShow() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerShow", nil)
+}
+
+// NowPlayingVisualizerWhere says "Cover positions appear on Now playing. The player bar works across pages."
+// in the language the app shows.
+func NowPlayingVisualizerWhere() string { return In(i18n.Locale()).NowPlayingVisualizerWhere() }
+
+// NowPlayingVisualizerWhere says "Cover positions appear on Now playing. The player bar works across pages."
+// in the language of msgs.
+func (msgs Messages) NowPlayingVisualizerWhere() string {
+	return Catalog.Format(msgs.locale, "nowPlayingVisualizerWhere", nil)
 }
 
 // NowPlayingWaiting says "waiting for the network"

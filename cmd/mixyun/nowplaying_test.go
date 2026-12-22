@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // TestVisualizerOfSilence draws nothing while MixMusic hears nothing, as
@@ -13,8 +14,9 @@ import (
 // broken.
 func TestVisualizerOfSilence(t *testing.T) {
 	s := newTestShell(t)
+	s.st.Playing = true
 	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 240) })
+		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 80) })
 	}, 240, 240)
 	tt.Frame()
 	img := tt.Image()
@@ -65,5 +67,34 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	}
 	if room := s.lyricsView.room; room <= 0 || room >= 300 {
 		t.Errorf("lyrics took %v in a window 480 high", room)
+	}
+}
+
+func TestSpectrumPreferences(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 4400)
+	show(s, tt, "/settings/appearance")
+	click := func(text string) {
+		t.Helper()
+		r, ok := tt.Find(text)
+		if !ok {
+			t.Fatalf("missing %q", text)
+		}
+		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.Frame()
+	}
+	click("Bottom of cover")
+	click("Above player bar")
+	until(t, s, tt, "spectrum position saved", func() bool { return s.svc.Preferences.Get().SpectrumPosition == settings.SpectrumPlayerBar })
+	for _, enabled := range []bool{false, true} {
+		sw, ok := tt.AccessByRole(ui.RoleSwitch, "Show audio spectrum")
+		if !ok {
+			t.Fatal("missing spectrum switch")
+		}
+		tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+		until(t, s, tt, "spectrum toggle saved", func() bool { return s.svc.Preferences.Get().ShowSpectrum == enabled })
+		if s.svc.Preferences.Get().SpectrumPosition != settings.SpectrumPlayerBar {
+			t.Fatal("toggle reset spectrum position")
+		}
 	}
 }
