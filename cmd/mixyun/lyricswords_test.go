@@ -214,6 +214,21 @@ func TestSungWordsSettle(t *testing.T) {
 	}
 }
 
+func TestSungWordsStalled(t *testing.T) {
+	s, tt := sungIn(t, "en", lanterns, 2*time.Second)
+	// The clock freezes halfway through "home" without another report.
+	tt.Advance(glide + time.Second)
+	if tt.FramePending() {
+		t.Error("still requesting frames with the highlight frozen")
+	}
+	s.p.Time(3600*time.Millisecond, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 3600*time.Millisecond })
+	tt.Frame()
+	if !tt.FramePending() {
+		t.Error("highlight did not resume with fresh progress")
+	}
+}
+
 // TestSungWordsAsLines shows a line whose words are all sung as a line
 // synced line by line shows, glyph for glyph, on one row or wrapped on
 // several; and lyrics synced line by line as they did: the line sung now

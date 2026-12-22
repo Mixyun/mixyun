@@ -144,13 +144,7 @@ func (r *ballRig) paint(p *ui.Painter, field ui.Rect) {
 	// The ball moves as the line paints it again, and no more: a frame that
 	// only paints again runs the drawings that asked for it. A ball that
 	// isn't there yet asks too, for the moment it comes.
-	switch w := r.wakeIn; {
-	case !r.clock.moving || w < 0:
-	case w == 0:
-		p.AnimationFrameRate(60)
-	default:
-		p.After(r.clock.wall(w))
-	}
+	r.clock.repaint(p, r.wakeIn)
 	if !ok {
 		return
 	}

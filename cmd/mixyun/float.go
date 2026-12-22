@@ -284,7 +284,7 @@ func (s *shell) floatLyricView(c *ui.Context, id string, ly floatLyric, l floatL
 				return
 			}
 			clock := ui.Local(view, "clock", func() sungLine { return sungLine{} }).follow(s.st, c.Now())
-			if clock.moving {
+			if clock.advancing(c.Now()) {
 				view.Loop("scroll", time.Second, ui.Linear) // a frame each, while it scrolls
 			}
 			at := clock.at(c.Now()) + lyricsLead(s.st.Speed) + ly.shift

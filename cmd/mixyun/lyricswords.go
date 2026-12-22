@@ -97,14 +97,7 @@ func (s *shell) sungTextWith(c *ui.Context, e ui.Element, text string, font ui.F
 				}
 			}
 		}
-		switch {
-		case !clock.moving || wake < 0:
-		case wake == 0:
-			// A fill sweeps as slowly as a level meter moves.
-			p.AnimationFrameRate(60)
-		default:
-			p.After(clock.wall(wake))
-		}
+		clock.repaint(p, wake)
 	})
 }
 
@@ -160,9 +153,23 @@ func (c songClock) at(now time.Time) time.Duration {
 	return c.pos + time.Duration(float64(d)*c.speed)
 }
 
-// wall returns how long the song takes to play d of it.
-func (c songClock) wall(d time.Duration) time.Duration {
-	return time.Duration(float64(d) / c.speed)
+// Once at stops advancing, only a new player report can change the drawing.
+func (c songClock) advancing(now time.Time) bool {
+	return c.moving && now.Sub(c.seen) < glide
+}
+
+// repaint follows the word fill or ball until the clock freezes. A timed
+// change beyond that point will be rescheduled by the next player report.
+func (c songClock) repaint(p *ui.Painter, wake time.Duration) {
+	now := p.Now()
+	if wake < 0 || !c.advancing(now) {
+		return
+	}
+	if wake == 0 {
+		p.AnimationFrameRate(60)
+	} else if delay := time.Duration(float64(wake) / c.speed); delay <= glide-now.Sub(c.seen) {
+		p.After(delay)
+	}
 }
 
 // light returns how much of each word is lit at the song's time at: 1
