@@ -677,8 +677,7 @@ func (p *Player) onStreamError(message string) {
 		return
 	}
 	p.checkOnline(func() {
-		at := p.s.Position
-		p.tryFallback(autoplay, true, func() { p.wait(at, autoplay) })
+		p.resumeOffline(autoplay)
 	}, func() { p.retryStream(why) })
 }
 
@@ -792,7 +791,7 @@ func (p *Player) onProgress() {
 			}
 		})
 	}
-	if hasNext && next.UID != entry.UID && p.prefetched != next.UID && pos > prefetchAfter && p.retry.n == 0 {
+	if hasNext && next.UID != entry.UID && p.prefetched != next.UID && pos > prefetchAfter && p.loaded && p.retry.n == 0 && p.sourceEnabled(next.Track) {
 		p.prefetched = next.UID
 		p.prefetch(entry, next)
 	}
@@ -800,9 +799,9 @@ func (p *Player) onProgress() {
 	// 10 s of the track before its end. A track paused, whose time a seek
 	// tells, waits to play again.
 	fade := time.Duration(p.svc.Settings().Crossfade) * time.Second
-	if fade > 0 && !p.crossfading && !p.paused && p.s.Source != nil && p.s.Source.Mode == ModeStream &&
+	if fade > 0 && p.loaded && p.retry.n == 0 && !p.crossfading && !p.paused && p.s.Source != nil && p.s.Source.Mode == ModeStream &&
 		hasNext && next.UID != entry.UID && dur > 0 && p.heard(p.endOf(dur)-pos) <= fade && p.heard(dur) > 3*fade && p.mayStart(next) &&
-		!spoken(entry.Track) && !spoken(next.Track) {
+		!spoken(entry.Track) && !spoken(next.Track) && p.sourceEnabled(next.Track) {
 		p.crossfadeTo(next, fade)
 	}
 	p.reporting.call(p, func() {
@@ -811,10 +810,26 @@ func (p *Player) onProgress() {
 	})
 }
 
+// A late preparation can outlive an insertion, retry, or settings change.
+func (p *Player) stillNext(next Item, token int, quality settings.Quality) bool {
+	up, ok := p.s.UpNext()
+	return ok && up.UID == next.UID && up.Track.ID == next.Track.ID && token == p.loadToken &&
+		p.loaded && !p.s.Waiting && p.retry.n == 0 && p.svc.Settings().Quality == quality &&
+		p.sourceEnabled(up.Track) && p.mayStart(up)
+}
+
 // preload downloads the audio of next, which plays after the current
 // track, so that it plays at once.
 func (p *Player) preload(next Item) {
+	token, quality := p.loadToken, p.svc.Settings().Quality
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, func(src Source, err error) {
+		if p.prefetched != next.UID || token != p.loadToken {
+			return
+		}
+		if !p.stillNext(next, token, quality) {
+			p.prefetched = ""
+			return
+		}
 		// A live stream isn't: what the engine would hold of it would be
 		// behind its live edge by then. Nor is an episode, which the
 		// engine would hold whole beside the track that plays.
@@ -880,19 +895,18 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		return
 	}
 	p.crossfading = true
-	token := p.loadToken
+	token, quality, seek := p.loadToken, p.svc.Settings().Quality, p.s.SeekRevision
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, func(src Source, err error) {
-		if p.paused {
-			// Paused meanwhile, the track stays paused where it is. Played
-			// again, it's crossfaded out of while there's time, as it plays
-			// on, or next starts as it ends.
+		if p.paused || !p.stillNext(next, token, quality) || p.out.Stream != nil ||
+			p.s.SeekRevision != seek || time.Duration(p.svc.Settings().Crossfade)*time.Second != fade {
+			// Reconsider the current queue and settings on the next progress tick.
 			p.crossfading = false
 			return
 		}
 		p.after(fade, p.fadeEnded)
 		// A track the user chose meanwhile, or a Connect track, starts as
 		// the current one ends.
-		if err != nil || token != p.loadToken || src.Mode != ModeStream || src.URL == "" {
+		if err != nil || src.Mode != ModeStream || src.URL == "" {
 			return
 		}
 		i := p.indexOf(next.UID)

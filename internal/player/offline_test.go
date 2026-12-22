@@ -434,6 +434,30 @@ func (s keptServices) Prepare(ctx context.Context, t media.Track) (Source, error
 	return s.netServices.Prepare(ctx, t)
 }
 
+func (s keptServices) PrepareStream(ctx context.Context, t media.Track) (Source, error) {
+	if s.kept[t.ID] {
+		return s.fakeServices.PrepareStream(ctx, t)
+	}
+	return s.netServices.PrepareStream(ctx, t)
+}
+
+func TestStallResumesCachedTrack(t *testing.T) {
+	old := stallCheck
+	stallCheck = 15 * time.Millisecond
+	t.Cleanup(func() { stallCheck = old })
+	net := newNet(true)
+	h := newKeptHarness(t, net, "a")
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.Time(42*time.Second, 200*time.Second)
+	net.set(false)
+	h.p.Buffering(true)
+	h.wait("cached retry", func(p *Player) bool { return retries(h, "a") == 1 && playing("a")(p) })
+	if !strings.HasSuffix(h.stream.lastLoad(), " 42s true") {
+		t.Fatal(h.stream.lastLoad())
+	}
+}
+
 func newKeptHarness(t *testing.T, net *fakeNet, kept ...string) *harness {
 	t.Helper()
 	set := map[string]bool{}
