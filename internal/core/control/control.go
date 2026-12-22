@@ -444,7 +444,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			out.Tracks = append(out.Tracks, track)
 		}
 	case "lyrics":
-		lv, snapshot, err := svc.lyricsView(ctx, p, state)
+		lv, snapshot, err := svc.LyricsView(ctx, p, state)
 		if err != nil {
 			return out, err
 		}
@@ -483,12 +483,13 @@ func (svc Service) listSources() (Response, error) {
 		return out, errors.New("search unavailable")
 	}
 	for _, src := range svc.Search("").Sources() {
-		out.Sources = append(out.Sources, describeSource(src, svc.PluginSources))
+		out.Sources = append(out.Sources, DescribeSource(src, svc.PluginSources))
 	}
 	return out, nil
 }
 
-func describeSource(src media.Source, reg *pluginsources.Registry) Source {
+// DescribeSource returns the public capabilities of a search provider.
+func DescribeSource(src media.Source, reg *pluginsources.Registry) Source {
 	if plugin, _, ok := media.ParsePluginSource(src); ok {
 		if reg != nil {
 			if entry, exists := reg.Get(src); exists {

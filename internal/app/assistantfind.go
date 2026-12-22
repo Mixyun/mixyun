@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/mcp"
 	"github.com/fzn0x/mixmusic/internal/media"
 )
@@ -22,7 +23,7 @@ import (
 type assistantCatalog interface {
 	// Search searches the services, and doesn't keep the query among the
 	// user's recent searches.
-	Search(ctx context.Context, query string) (SearchResponse, error)
+	Search(ctx context.Context, query string, source media.Source) (SearchResponse, error)
 	Album(ctx context.Context, id string) (media.Album, error)
 	Artist(ctx context.Context, id string) (media.Artist, error)
 	// ArtistSongs returns all the songs of the artist, their top songs
@@ -40,8 +41,23 @@ type assistantCatalog interface {
 // appCatalog is the app as the tools' catalog.
 type appCatalog struct{ a *App }
 
-func (c appCatalog) Search(ctx context.Context, q string) (SearchResponse, error) {
-	return (&Catalog{c.a}).search(ctx, q)
+func (c appCatalog) Search(ctx context.Context, q string, source media.Source) (SearchResponse, error) {
+	fn := (&Catalog{c.a}).searchFuncs().Only(source)
+	if len(fn.Sources()) == 0 {
+		return SearchResponse{}, errors.New("source unavailable: check list_sources")
+	}
+	var problems []string
+	res, err := catalog.SearchProgress(ctx, q, fn, func(u catalog.SearchUpdate) {
+		if u.Err != nil {
+			problems = append(problems, string(u.Source)+": search failed")
+		}
+	})
+	if err != nil {
+		return SearchResponse{}, errors.New("no source answered the search")
+	}
+	// Provider errors may include signed URLs or private server addresses.
+	res.Errors = problems
+	return searchResponseOf(res), nil
 }
 
 func (c appCatalog) Album(ctx context.Context, id string) (media.Album, error) {
@@ -121,16 +137,17 @@ func (a *App) foundItems() *memo[assistantFound] {
 // assistantResult is a result of search, or a playlist of
 // list_playlists.
 type assistantResult struct {
-	ID              string   `json:"id"`
-	Kind            string   `json:"kind"`
-	Title           string   `json:"title"`
-	Artists         []string `json:"artists,omitempty"`
-	Album           string   `json:"album,omitempty"`
-	Year            string   `json:"year,omitempty"`
-	Owner           string   `json:"owner,omitempty"`
-	Tracks          int      `json:"tracks,omitempty"`
-	Service         string   `json:"service"`
-	DurationSeconds float64  `json:"durationSeconds,omitempty"`
+	Source          media.Source `json:"source,omitempty"`
+	ID              string       `json:"id"`
+	Kind            string       `json:"kind"`
+	Title           string       `json:"title"`
+	Artists         []string     `json:"artists,omitempty"`
+	Album           string       `json:"album,omitempty"`
+	Year            string       `json:"year,omitempty"`
+	Owner           string       `json:"owner,omitempty"`
+	Tracks          int          `json:"tracks,omitempty"`
+	Service         string       `json:"service"`
+	DurationSeconds float64      `json:"durationSeconds,omitempty"`
 }
 
 // keepFound keeps r as found, for the tools that play, and returns it.
@@ -141,7 +158,7 @@ func (a *App) keepFound(r assistantResult, t media.Track) assistantResult {
 
 func (a *App) songResult(t media.Track, kind string) assistantResult {
 	at := assistantTrackOf(t)
-	return a.keepFound(assistantResult{ID: t.ID, Kind: kind, Title: at.Title, Artists: at.Artists, Album: at.Album,
+	return a.keepFound(assistantResult{ID: t.ID, Source: t.RecordingSource(), Kind: kind, Title: at.Title, Artists: at.Artists, Album: at.Album,
 		Service: at.Service, DurationSeconds: at.DurationSeconds}, t)
 }
 
@@ -190,9 +207,10 @@ func interleave[T any](n int, lists ...[]T) []T {
 
 func (a *App) toolSearch(ctx context.Context, args json.RawMessage) (mcp.Result, error) {
 	in, err := mcp.Args[struct {
-		Query string `json:"query"`
-		Kind  string `json:"kind"`
-		Limit *int   `json:"limit"`
+		Query  string        `json:"query"`
+		Source *media.Source `json:"source"`
+		Kind   string        `json:"kind"`
+		Limit  *int          `json:"limit"`
 	}](args)
 	if err != nil {
 		return mcp.Result{}, err
@@ -215,7 +233,14 @@ func (a *App) toolSearch(ctx context.Context, args json.RawMessage) (mcp.Result,
 	if limit < 1 || limit > 10 {
 		return mcp.Result{}, errors.New("limit is from 1 to 10")
 	}
-	res, err := a.toolCatalog().Search(ctx, query)
+	var source media.Source
+	if in.Source != nil {
+		source = *in.Source
+		if source == "" {
+			return mcp.Result{}, errors.New("source must be an id from list_sources")
+		}
+	}
+	res, err := a.toolCatalog().Search(ctx, query, source)
 	if err != nil {
 		return mcp.Result{}, fmt.Errorf("the search failed: %w", err)
 	}
@@ -230,7 +255,16 @@ func (a *App) toolSearch(ctx context.Context, args json.RawMessage) (mcp.Result,
 	out := assistantSearch{Results: []assistantResult{}, Problems: res.Errors}
 	wants := func(k string) bool { return kind == k || kind == "any" && k != kindVideo }
 	if wants(kindSong) {
-		for _, t := range interleave(limit, songs(yt.Tracks), songs(sp.Tracks), songs(res.Additional[media.SourceJellyfin].Tracks)) {
+		lists := [][]media.Track{songs(yt.Tracks), songs(sp.Tracks)}
+		var sources []media.Source
+		for src := range res.Additional {
+			sources = append(sources, src)
+		}
+		slices.Sort(sources)
+		for _, src := range sources {
+			lists = append(lists, songs(res.Additional[src].Tracks))
+		}
+		for _, t := range interleave(limit, lists...) {
 			out.Results = append(out.Results, a.songResult(t, kindSong))
 		}
 	}
@@ -263,6 +297,9 @@ func (a *App) foundTracks(ctx context.Context, id string, f assistantFound) ([]m
 	cat := a.toolCatalog()
 	switch f.Kind {
 	case kindSong, kindVideo:
+		if _, _, plugin := media.ParsePluginSource(f.Track.RecordingSource()); plugin && !a.trackSourceEnabled(f.Track) {
+			return nil, "this recording", errors.New("source disabled")
+		}
 		return []media.Track{f.Track}, named(f.Track), nil
 	case kindAlbum:
 		al, err := cat.Album(ctx, id)
