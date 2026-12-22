@@ -71,7 +71,14 @@ func (s *shell) collectionHead(c *ui.Context, h headProps) {
 	if pane < 720 {
 		size = float32(math.Round(float64(k.cover * 128 / 172)))
 	}
-	head := ui.Row(c).Gap(24).AlignItems(ui.End).Margin(0, 0, 32)
+	tok := k.tokens()
+	width := s.catalogWidth(c)
+	compact := !s.phone.on && width < k.size(40)
+	head := ui.Row(c).Gap(tok.Space5).AlignItems(ui.Center).Margin(0, 0, tok.Space5)
+	if compact {
+		size = min(size, width*0.18)
+		head.Gap(tok.Space4)
+	}
 	if h.title != "" {
 		s.headed(head, barHead{title: h.title, art: h.art, round: h.round, play: h.play, shuffle: h.shuffle,
 			download: h.download, menu: h.menu})
@@ -82,7 +89,7 @@ func (s *shell) collectionHead(c *ui.Context, h headProps) {
 		} else {
 			s.cover(c, "head-cover", h.art, size, h.round)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(12).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(tok.Space3).Children(func() {
 			ui.Row(c).Gap(6).Wrap().Children(func() {
 				s.sourceMark(c, h.source, false)
 				ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Children(func() {
@@ -114,7 +121,7 @@ func (s *shell) collectionHead(c *ui.Context, h headProps) {
 				}
 				ui.Text(c, d).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(3).MaxWidth(640)
 			}
-			ui.Row(c).Gap(8).Wrap().Children(func() {
+			ui.Row(c).Gap(tok.Space2).Wrap().Children(func() {
 				if h.play != nil {
 					label := h.playLabel
 					if label == "" {

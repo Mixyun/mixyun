@@ -669,10 +669,7 @@ func (s *shell) searchGroupList(c *ui.Context, key string, groups []searchSongGr
 	list := ui.Column(c.Key(key))
 	s.pickList(list, key, tracks)
 
-	variantH := float32(48)
-	if s.phone.on {
-		variantH = 54
-	}
+	variantH := s.searchVariantHeight()
 	heights := make([]float32, len(groups))
 	for i, g := range groups {
 		h := s.lk.row
@@ -704,7 +701,7 @@ func (s *shell) searchGroupList(c *ui.Context, key string, groups []searchSongGr
 			expanded := s.isSearchGroupExpanded(g)
 			current := hasCur && (cur.Track.ID == active.ID || g.containsTrackID(cur.Track.ID))
 			rowOpts.titleBadge = func(c *ui.Context, _ int, t media.Track, ink, sub ui.Color) {
-				if s.phone.on {
+				if s.phone.on || s.catalogWidth(c) < s.lk.size(43) {
 					return
 				}
 				if ver := searchGroupVersionText(t); ver != "" {
@@ -787,8 +784,9 @@ func (s *shell) groupSourcesButton(c *ui.Context, key string, i int, uiKey strin
 	if len(unique) <= 1 {
 		label = locales.VersionsCount(len(g.platforms))
 	}
+	height := max(float32(26), k.captionSize()+12)
 	btn := s.buttonBase(c.Key(key+"-expand-"+uiKey)).
-		Height(26).Padding(0, 8).Gap(5).Radius(k.round(26)).
+		Height(height).Padding(0, 8).Gap(5).Radius(k.round(height)).Tooltip(label).
 		Label(label).Expanded(expanded).Cursor(ui.CursorPointer).Shrink(0)
 	ink := k.muted
 	switch {
@@ -814,12 +812,17 @@ func (s *shell) groupSourcesButton(c *ui.Context, key string, i int, uiKey strin
 		s.toggleSearchGroup(g)
 	}
 	btn.Children(func() {
-		for _, src := range unique[:min(len(unique), 4)] {
-			s.sourceMark(c, src, current)
-		}
 		text := label
-		if s.phone.on {
+		if !s.phone.on && s.catalogWidth(c) < k.size(43) {
+			s.sourceMark(c, active.Source, current)
 			text = count(len(g.platforms))
+		} else {
+			for _, src := range unique[:min(len(unique), 4)] {
+				s.sourceMark(c, src, current)
+			}
+			if s.phone.on {
+				text = count(len(g.platforms))
+			}
 		}
 		ui.Text(c, text).FontSize(k.captionSize()).TextColor(ink).SingleLine().Shrink(0)
 		chevron := "chevronRight"
@@ -840,11 +843,22 @@ func searchVariantKey(index int, source media.Source, t media.Track) string {
 	return "v" + count(index)
 }
 
+// Keep the virtual list's scroll offsets in sync with the two lines of metadata.
+func (s *shell) searchVariantHeight() float32 {
+	if s.phone.on {
+		return 54
+	}
+	return max(52, 20+2.5*s.lk.smallSize())
+}
+
 func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey string, g searchSongGroup, active media.Track, tracks []media.Track, o trackListOptions) {
 	k := &s.lk
 	cur, hasCur := s.st.Current()
 	leftPad := float32(48)
-	if s.phone.on {
+	compact := !s.phone.on && s.catalogWidth(c) < k.size(43)
+	if compact {
+		leftPad = 0
+	} else if s.phone.on {
 		leftPad = 16
 	}
 	showOriginalTag := g.hasVariantTag()
@@ -864,6 +878,9 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					ink = k.muted
 				}
 				row := ui.Row(c.Key(key+"-variant-"+variantKey)).Padding(2, 4).Gap(6).Radius(k.radiusSm).AlignItems(ui.Center)
+				if !s.phone.on {
+					row.Height(s.searchVariantHeight())
+				}
 				switch {
 				case isPlaying:
 					row.Background(k.selected)
@@ -903,10 +920,12 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					}
 					pickBtn.Children(func() {
 						s.sourceMark(c, p.Source, isPlaying)
-						ui.Text(c, srcLabel).FontSize(k.smallSize()).FontWeight(k.leadWeight()).TextColor(ink).SingleLine().Shrink(0)
+						if !compact {
+							ui.Text(c, srcLabel).FontSize(k.smallSize()).FontWeight(k.leadWeight()).TextColor(ink).SingleLine().MaxWidth(k.size(10)).Tooltip(srcLabel).Shrink(0)
+						}
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 							ui.Row(c).Gap(6).MinWidth(0).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, t.Title).FontSize(k.smallSize()).TextColor(ink).SingleLine().MinWidth(0)
+								ui.Text(c, t.Title).FontSize(k.smallSize()).TextColor(ink).SingleLine().MinWidth(0).Tooltip(t.Title)
 								s.explicitMark(c, t, sub)
 								if ver := searchGroupVersionText(t); ver != "" {
 									s.searchBadge(c, ver, sub, k.border, ui.Color{})
@@ -931,6 +950,9 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 								}
 							})
 							var meta []string
+							if compact {
+								meta = append(meta, srcLabel)
+							}
 							qText, isProb := s.trackQualityIndicator(t)
 							if isPlaying && s.st.Source != nil {
 								if line := s.currentQuality(c, t); line != "" {
@@ -952,7 +974,8 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							if len(meta) > 0 || isProb {
 								ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 									if len(meta) > 0 {
-										ui.Text(c, strings.Join(meta, " · ")).FontSize(k.captionSize()).TextColor(sub).SingleLine().MinWidth(0)
+										line := strings.Join(meta, " · ")
+										ui.Text(c, line).FontSize(k.captionSize()).TextColor(sub).SingleLine().MinWidth(0).Tooltip(line)
 									}
 									if isProb {
 										ui.Text(c, qText).FontSize(k.captionSize()).TextColor(k.danger).SingleLine().Shrink(0)

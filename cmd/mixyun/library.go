@@ -274,9 +274,11 @@ func (s *shell) likedSongs(c *ui.Context, entries []pluginsources.Entry) {
 		if pending {
 			return
 		}
-		ui.Text(c, k.words(locales.LibraryNothingLiked())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-		ui.Text(c, locales.LibraryLikedHint()).
-			FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640)
+		tok := k.tokens()
+		ui.Column(c).Gap(tok.Space2).PaddingY(tok.Space4).Children(func() {
+			ui.Text(c, k.words(locales.LibraryNothingLiked())).FontSize(tok.TypeSubtitle).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.text)
+			ui.Text(c, locales.LibraryLikedHint()).FontSize(tok.TypeBody).TextColor(k.muted).MaxWidth(640)
+		})
 		return
 	}
 	s.likedHead(c, liked)

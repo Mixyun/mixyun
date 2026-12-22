@@ -273,7 +273,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 		if run != nil {
 			target, run.activePlay = run.activePlay, searchPlayTarget{}
 		}
-		sectionGap := float32(48)
+		sectionGap := k.tokens().Space6
 		if s.phone.on {
 			sectionGap = 24
 		}
@@ -335,6 +335,13 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 				s.trackList(c, "video-results", videos, trackListOptions{art: true, plays: true, empty: empty})
 			})
 		}
+		if res.done && !res.refreshing && run == nil && len(found.Errors) == 0 {
+			if pivot == "albums" && len(r.Albums) == 0 || pivot == "artists" && len(r.Artists) == 0 ||
+				pivot == "playlists" && len(r.Playlists) == 0 && !(s.searchScope == spotifyScope && found.SpotifySignedIn) {
+				s.emptyLine(c, locales.HomeNothingYet())
+				return
+			}
+		}
 		switch pivot {
 		case "all":
 			if len(r.Artists) > 0 {
@@ -392,7 +399,8 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 	if s.phone.on {
 		row.Gap(6).Margin(0, 0, 14)
 	} else {
-		row.Margin(0, 0, 24).Wrap().GapX(16).GapY(12)
+		tok := s.lk.tokens()
+		row.Margin(0, 0, tok.Space4).Wrap().GapX(tok.Space4).GapY(tok.Space2)
 	}
 	row.Children(func() {
 		if s.phone.on && len(pivots) > 0 {
@@ -429,7 +437,20 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 					labels[i] = all[scope]
 				}
 				at := slices.Index(scopes, s.searchScope)
-				s.segmented(c, "scope", locales.SearchServices(), &at, labels...)
+				// The segmented control clips its children; let long service lists wrap.
+				needed := float32(4)
+				for _, label := range labels {
+					w, _ := c.MeasureText(0, ui.Span{Text: s.lk.sentence(s.lk.words(label)), Font: s.lk.body, Size: s.lk.smallSize()})
+					needed += w + 28
+				}
+				if needed > s.catalogWidth(c) {
+					for i, label := range labels {
+						labels[i] = s.lk.words(label)
+					}
+					s.chips(c.Key("scope"), labels, nil, &at)
+				} else {
+					s.segmented(c, "scope", locales.SearchServices(), &at, labels...)
+				}
 				s.searchScope = scopes[at]
 			}
 		}
