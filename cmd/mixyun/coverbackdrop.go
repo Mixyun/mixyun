@@ -110,31 +110,34 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 	tok := s.lk.tokens()
 	url := artworkURL(cur.Track.Artwork, backdropPixels)
 	reduce := c.Preferences().ReduceMotion
-	if url != s.backdrop.url {
-		if backdropCrossfade(s.backdrop.url, url, reduce) {
-			s.backdrop.prevURL = s.backdrop.url
-		} else {
-			s.backdrop.prevURL = ""
-		}
-		s.backdrop.url = url
-	}
 	amb := s.ambientOf(cur.Track.Artwork)
-	b := s.art.backdrop(c, cur.Track.Artwork)
-	if b != nil {
-		backdropImage(c, b)
-		if prev := s.backdrop.prevURL; prev != "" && prev != url {
+	key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
+	bitmap := s.art.bitmap(c, key)
+	// Only a cover actually drawn can become the outgoing image. A skipped
+	// track may finish loading while the next one is still pending.
+	if bitmap == nil {
+		entry := s.art.m[key]
+		if entry != nil && entry.loading && backdropCrossfade(s.backdrop.url, url, reduce) {
+			url = s.backdrop.url
+			bitmap = s.art.backdropURL(c, url)
+		}
+		s.backdrop.prevURL = ""
+	}
+	if bitmap == nil {
+		s.backdrop = backdropState{}
+		s.backdropGround(c, amb)
+	} else {
+		if url != s.backdrop.url {
+			previous := s.backdrop.url
+			s.backdrop = backdropState{url: url}
+			if backdropCrossfade(previous, url, reduce) {
+				s.backdrop.prevURL = previous
+			}
+		}
+		backdropImage(c, bitmap)
+		if prev := s.backdrop.prevURL; prev != "" {
 			s.fadeBackdrop(c, prev, tok)
 		}
-	} else if prev := s.backdrop.prevURL; prev != "" && prev != url {
-		// The new cover is still loading: keep the previous one showing until
-		// it arrives, then cross-fade.
-		if pb := s.art.backdropURL(c, prev); pb != nil {
-			backdropImage(c, pb)
-		} else {
-			s.backdropGround(c, amb)
-		}
-	} else {
-		s.backdropGround(c, amb)
 	}
 	s.backdropWash(c, amb)
 }
