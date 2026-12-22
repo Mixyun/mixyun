@@ -2,7 +2,9 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,10 +16,13 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/online"
+	"github.com/fzn0x/mixmusic/internal/player"
 )
 
-func nasTestWAV() []byte {
-	data := make([]byte, 44+96000)
+func nasTestWAV(seconds int) []byte {
+	data := make([]byte, 44+96000*seconds)
 	copy(data, "RIFF")
 	binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
 	copy(data[8:], "WAVEfmt ")
@@ -29,12 +34,12 @@ func nasTestWAV() []byte {
 	binary.LittleEndian.PutUint16(data[32:], 2)
 	binary.LittleEndian.PutUint16(data[34:], 16)
 	copy(data[36:], "data")
-	binary.LittleEndian.PutUint32(data[40:], 96000)
+	binary.LittleEndian.PutUint32(data[40:], uint32(len(data)-44))
 	return data
 }
 
 func TestNASAudioFormats(t *testing.T) {
-	files := map[string][]byte{"file.wav": nasTestWAV(), "file.flac": flacTagged(t, "TITLE=demo")}
+	files := map[string][]byte{"file.wav": nasTestWAV(1), "file.flac": flacTagged(t, "TITLE=demo")}
 	for name, fixture := range map[string]string{"file.mp3": "../audio/testdata/tone.mp3", "file.m4a": "../../mp4/testdata/progressive.m4a"} {
 		data, err := os.ReadFile(fixture)
 		if err != nil {
@@ -88,7 +93,7 @@ func BenchmarkNASLibrary10000(bench *testing.B) {
 		listing.WriteString(strings.Replace(davItem(fmt.Sprintf("%05d.wav", position), false), "</d:prop>", `<d:getetag>"v1"</d:getetag></d:prop>`, 1))
 	}
 	listing.WriteString("</d:multistatus>")
-	data := nasTestWAV()[:4844]
+	data := nasTestWAV(1)[:4844]
 	binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
 	binary.LittleEndian.PutUint32(data[40:], uint32(len(data)-44))
 	var reads atomic.Int64
@@ -130,5 +135,75 @@ func BenchmarkNASLibrary10000(bench *testing.B) {
 		if pass == 0 {
 			bench.ResetTimer()
 		}
+	}
+}
+
+// Exercise the native decoder and Range reader together. The server drops
+// connections while the network probe reports the simulated outage.
+func TestNASResumesAfterNetworkLoss(t *testing.T) {
+	data := nasTestWAV(90)
+	var offline, dropped atomic.Bool
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if offline.Load() {
+			dropped.Store(true)
+			panic(http.ErrAbortHandler)
+		}
+		if r.Header.Get("Range") == "" {
+			t.Error("expected a Range request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("ETag", `"track"`)
+		http.ServeContent(w, r, "track.wav", time.Time{}, bytes.NewReader(data))
+	}))
+	defer server.Close()
+	a := newQuietApp(t, func(opts *Options) { opts.SecretKeeper = newKeeper() })
+	a.nasTransport = server.Client().Transport
+	account := NASAccount{server.URL + "/music/", "listener"}
+	if err := a.nasStore.Save(nasCredential{Folder: account.Folder, Username: account.Username, Password: "sample"}); err != nil {
+		t.Fatal(err)
+	}
+	a.online = online.New(func(context.Context) error {
+		if offline.Load() {
+			return errors.New("offline")
+		}
+		return nil
+	})
+	engine := audio.NewEngine(a.openNative, startSilent, engineEvents{a})
+	defer engine.Close()
+	p := player.New(playerServices{a}, engine, connectDevice{a}, player.Saved{})
+	a.goPlayer.Store(p)
+	defer p.Flush()
+	defer p.Close()
+	track := account.Track("", "track.wav")
+	p.PlayTracks([]media.Track{track}, 0)
+	waitPlayer(t, p, "initial playback", func(s player.State) bool { return s.Playing && s.Position >= time.Second })
+	before := p.State()
+	offline.Store(true)
+	server.CloseClientConnections()
+	a.online.Kick()
+	// Wait for the buffered audio to drain and the reader to exhaust its retries.
+	deadline := time.Now().Add(20 * time.Second)
+	for !p.State().Waiting {
+		if time.Now().After(deadline) {
+			t.Fatalf("never waited for network: %+v", p.State())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	held := p.State()
+	if !dropped.Load() || !held.WillPlay || held.Position < before.Position {
+		t.Fatalf("lost playback state: %+v", held)
+	}
+	offline.Store(false)
+	a.online.Kick()
+	waitPlayer(t, p, "resumed playback", func(s player.State) bool {
+		if s.Playing && !s.Buffering && s.Position < held.Position-time.Second {
+			t.Fatalf("restarted at %v after waiting at %v", s.Position, held.Position)
+		}
+		return s.Playing && !s.Waiting && !s.Buffering && s.Position > held.Position
+	})
+	after := p.State()
+	if len(after.Queue) != 1 || after.Index != 0 || after.Queue[0].UID != before.Queue[0].UID || after.Position-held.Position > time.Second {
+		t.Fatalf("unexpected resume at %v from %v, queue: %+v", after.Position, held.Position, after.Queue)
 	}
 }
