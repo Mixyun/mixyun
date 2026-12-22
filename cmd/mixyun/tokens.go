@@ -68,6 +68,7 @@ func (k *look) tokens() designTokens {
 // ambient is the colour set the immersive player draws with, derived
 // from the cover when one is known and from the theme otherwise.
 type ambient struct {
+	exposure                                       float32
 	Accent, Background, Surface, AccentText, Muted ui.Color
 	FromCover                                      bool
 }
@@ -99,6 +100,9 @@ func backdropWash(a ambient, themeBg ui.Color, veil, t float32) ui.Color {
 	top := float64(veil) * 0.78
 	bottom := math.Min(0.94, float64(veil)+0.22)
 	alpha := top + (bottom-top)*float64(t)
+	// At the default veil, attenuate up to 70% of the remaining light or
+	// shadow. Scale down with lighter user settings, including zero.
+	alpha += (1 - alpha) * 0.7 * float64(a.exposure) * min(1, float64(veil)/0.55)
 	ground := mixUI(themeBg, a.Background, 0.55)
 	c := mixUI(ground, themeBg, float64(t))
 	c.A = uint8(math.Round(alpha * 255))

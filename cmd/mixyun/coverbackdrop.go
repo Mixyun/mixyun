@@ -16,6 +16,39 @@ const (
 	backdropBleed  = 3 * backdropSigma
 )
 
+type backdropTones struct {
+	bright, dark uint8
+}
+
+// measureBackdrop runs once on the artwork worker, on the already blurred
+// thumbnail. Premultiplied channels discount transparent pixels in both themes.
+func measureBackdrop(img *image.RGBA) backdropTones {
+	var tones backdropTones
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			pixel := img.RGBAAt(x, y)
+			luma := uint8((54*int(pixel.R) + 183*int(pixel.G) + 19*int(pixel.B)) >> 8)
+			tones.bright = max(tones.bright, luma)
+			tones.dark = max(tones.dark, pixel.A-luma)
+		}
+	}
+	return tones
+}
+
+// Only the part of the range opposite the theme needs a stronger wash.
+func (s *shell) backdropExposure(key artKey) float32 {
+	entry := s.art.m[key]
+	if entry == nil {
+		return 0
+	}
+	peak := entry.tones.dark
+	if s.lk.dark {
+		peak = entry.tones.bright
+	}
+	return clamp01f((float32(peak) - 128) / 127)
+}
+
 // backdropState is the cover backdrop shown, and the cover fading out
 // under it as the track changes.
 type backdropState struct {
@@ -119,6 +152,7 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 		entry := s.art.m[key]
 		if entry != nil && entry.loading && backdropCrossfade(s.backdrop.url, url, reduce) {
 			url = s.backdrop.url
+			key.url = url
 			bitmap = s.art.backdropURL(c, url)
 		}
 		s.backdrop.prevURL = ""
@@ -135,8 +169,11 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 			}
 		}
 		backdropImage(c, bitmap)
+		amb.exposure = s.backdropExposure(key)
 		if prev := s.backdrop.prevURL; prev != "" {
-			s.fadeBackdrop(c, prev, tok)
+			opacity := s.fadeBackdrop(c, prev, tok)
+			key.url = prev
+			amb.exposure += (s.backdropExposure(key) - amb.exposure) * opacity
 		}
 	}
 	s.backdropWash(c, amb)
@@ -163,15 +200,15 @@ func (s *shell) backdropWash(c *ui.Context, amb ambient) {
 // zero: AnimateTo starts a new channel at its first target, so heading for
 // zero at once would jump there instead of fading. Once settled it clears
 // itself, and while the desktop asks for less motion it clears at once.
-func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) {
+func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) float32 {
 	if c.Preferences().ReduceMotion {
 		s.backdrop.prevURL = ""
-		return
+		return 0
 	}
 	pb := s.art.backdropURL(c, prevURL)
 	if pb == nil {
 		s.backdrop.prevURL = ""
-		return
+		return 0
 	}
 	el := backdropImage(c.Key("backdrop-prev-"+prevURL), pb)
 	started := ui.Local(el, "fade", func() bool { return false })
@@ -189,6 +226,7 @@ func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) {
 		s.backdrop.prevURL = ""
 		c.Invalidate()
 	}
+	return op
 }
 
 // ambientOf resolves the immersive colours for the artwork images: the
