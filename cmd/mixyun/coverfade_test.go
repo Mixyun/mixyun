@@ -194,3 +194,37 @@ func TestFollowArtworkPaletteIsNotStale(t *testing.T) {
 		t.Errorf("a cover whose palette failed used a stale palette: %+v", amb)
 	}
 }
+
+func TestBackdropSkipsUnseenArtwork(t *testing.T) {
+	s := newTestShell(t)
+	s.set.CoverBackdrop = true
+	s.navigate("/now-playing")
+	const a, b, c = "https://covers.test/a", "https://covers.test/b", "https://covers.test/c"
+	key := func(url string) artKey {
+		return artKey{url: url, px: backdropPixels, backdrop: true, phosphor: s.art.phosphor}
+	}
+	ready := &artEntry{bmp: ui.NewBitmap(solidWhiteCover(24))}
+	s.art.m[key(a)] = ready
+	s.art.m[key(b)] = &artEntry{loading: true}
+	s.art.m[key(c)] = &artEntry{loading: true}
+	tt := ui.NewTester(s.coverBackdrop, 120, 80)
+	showCover := func(url string) {
+		track := testTracks[0]
+		track.Artwork = []media.Image{{URL: url, Width: 96, Height: 96}}
+		s.st = player.State{Queue: []player.Item{{Track: track}}}
+		tt.Frame()
+	}
+	showCover(a)
+	showCover(b)
+	showCover(c)
+	s.art.m[key(b)] = ready
+	tt.Frame()
+	if s.backdrop.url != a {
+		t.Fatalf("while C loads, fading from %q; B was skipped before it loaded", s.backdrop.url)
+	}
+	s.art.m[key(c)] = &artEntry{fails: 1, retryAt: time.Now().Add(time.Hour)}
+	tt.Frame()
+	if s.backdrop.url != "" {
+		t.Fatal("failed cover kept the old song's background")
+	}
+}
