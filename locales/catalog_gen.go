@@ -15530,11 +15530,11 @@ func (msgs Messages) NowPlayingTitle() string {
 	return Catalog.Format(msgs.locale, "nowPlayingTitle", nil)
 }
 
-// NowPlayingVisualizer says "Audio spectrum"
+// NowPlayingVisualizer says "Visualizer"
 // in the language the app shows.
 func NowPlayingVisualizer() string { return In(i18n.Locale()).NowPlayingVisualizer() }
 
-// NowPlayingVisualizer says "Audio spectrum"
+// NowPlayingVisualizer says "Visualizer"
 // in the language of msgs.
 func (msgs Messages) NowPlayingVisualizer() string {
 	return Catalog.Format(msgs.locale, "nowPlayingVisualizer", nil)
