@@ -338,9 +338,22 @@ func (s *shell) progress(c *ui.Context) {
 	if !s.seeking {
 		s.seekTo = s.st.Position.Seconds()
 	}
-	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).Children(func() {
-		ui.Text(c, clock(time.Duration(s.seekTo*float64(time.Second)))).FontSize(k.captionSize()).TextColor(k.muted).
-			FontFeatures("tnum").Width(44).TextAlign(ui.End)
+	elapsed := clock(time.Duration(s.seekTo * float64(time.Second)))
+	length := clockLength(dur)
+	// Reserve both ends for the longest clock, including the rounded-up
+	// duration. Tabular digits keep the slider still while seeking.
+	widest := length
+	if len(elapsed) > len(length) {
+		widest = elapsed
+	}
+	width := float32(44)
+	if len(widest) > len("00:00") || k.scale > 1 {
+		measured, _ := c.MeasureText(0, ui.Span{Text: widest, Font: k.body, Size: k.captionSize(), Features: "tnum"})
+		width = max(width, measured+2)
+	}
+	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, elapsed).FontSize(k.captionSize()).TextColor(k.muted).
+			FontFeatures("tnum").Width(width).SingleLine().TextAlign(ui.End)
 		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1)).Grow(1).MinWidth(0).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		pinAcross(seek, &s.seekPin)
@@ -349,7 +362,7 @@ func (s *shell) progress(c *ui.Context) {
 			s.p.Seek(time.Duration(s.seekTo * float64(time.Second)))
 		}
 		s.seeking = held
-		ui.Text(c, clockLength(dur)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(44)
+		ui.Text(c, length).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(width).SingleLine()
 	})
 }
 

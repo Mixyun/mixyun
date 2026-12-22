@@ -21,6 +21,9 @@ import (
 type nowQualityView struct {
 	id, url, surround string
 	since, asked      time.Time
+	// Refit only when the text, typeface or column changes.
+	full, fitted, font string
+	width, size        float32
 }
 
 // nowQualityLine shows the quality of t, the track playing, once known.
@@ -30,11 +33,35 @@ func (s *shell) nowQualityLine(c *ui.Context, t media.Track) {
 	if line == "" {
 		return
 	}
-	b := s.buttonBase(c.Key("now-quality")).Label(locales.TrackInfoTitle()).Cursor(ui.CursorPointer)
+	b := s.buttonBase(c.Key("now-quality")).FillWidth().Justify(ui.Start).MinWidth(0).Tooltip(line).Label(locales.TrackInfoTitle()).Cursor(ui.CursorPointer)
 	if b.Clicked() {
 		s.showTrackInfo(t)
 	}
-	b.Children(func() { ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted) })
+	width := b.LayoutBounds().W
+	v := &s.nowQuality
+	if v.full != line || v.width != width || v.font != k.body || v.size != k.smallSize() {
+		v.full, v.width, v.font, v.size = line, width, k.body, k.smallSize()
+		v.fitted = fitQualityLine(c, line, width, v.font, v.size)
+	}
+	b.Children(func() {
+		ui.Text(c, v.fitted).SingleLine().MinWidth(0).FontSize(k.smallSize()).TextColor(k.muted)
+	})
+}
+
+// Keep each value with its unit. The full line remains in the tooltip.
+func fitQualityLine(c *ui.Context, line string, available float32, font string, size float32) string {
+	for available > 0 {
+		last := strings.LastIndex(line, " · ")
+		if last < 0 {
+			break
+		}
+		width, _ := c.MeasureText(0, ui.Span{Text: line, Font: font, Size: size})
+		if width+2 <= available {
+			break
+		}
+		line = line[:last]
+	}
+	return line
 }
 
 func (s *shell) currentQuality(c *ui.Context, t media.Track) string {
