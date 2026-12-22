@@ -52,6 +52,8 @@ func (s *shell) commands() []command {
 		{"player.previous", locales.CmdPlayerPrevious(), "Mod+ArrowLeft", locales.CmdGroupPlayback(), s.p.Previous},
 		{"player.forward", locales.CmdPlayerForward(), "ArrowRight", locales.CmdGroupPlayback(), func() { s.p.Seek(s.st.Position + 10e9) }},
 		{"player.back", locales.CmdPlayerBack(), "ArrowLeft", locales.CmdGroupPlayback(), func() { s.p.Seek(s.st.Position - 10e9) }},
+		{"player.previousLyric", locales.CmdPlayerPreviousLyric(), "Alt+ArrowUp", locales.CmdGroupPlayback(), func() { s.stepLyric(-1) }},
+		{"player.nextLyric", locales.CmdPlayerNextLyric(), "Alt+ArrowDown", locales.CmdGroupPlayback(), func() { s.stepLyric(1) }},
 		{"player.highlight", locales.PlayerJumpToHighlight(), "", locales.CmdGroupPlayback(), s.jumpToHighlight},
 		{"player.volumeUp", locales.CmdPlayerVolumeUp(), "ArrowUp", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.st.Volume + 0.05) }},
 		{"player.volumeDown", locales.CmdPlayerVolumeDown(), "ArrowDown", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.st.Volume - 0.05) }},

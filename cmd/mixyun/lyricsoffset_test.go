@@ -14,6 +14,26 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
+func TestLyricLineKeys(t *testing.T) {
+	s, tt := sungOn(t, "/now-playing", "en", stageSong, 15200*time.Millisecond)
+	s.set.LyricsOffset = 500
+	press := func(key ui.Key, want time.Duration) {
+		t.Helper()
+		tt.Key(ui.Alt, key)
+		s.drain()
+		s.settle(t, func(st player.State) bool { return st.Position == want })
+		tt.Frame()
+	}
+	press(ui.KeyDown, 18500*time.Millisecond)
+	s.toggleStage()
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !s.stage.open {
+		t.Fatal("lyrics stage did not open")
+	}
+	press(ui.KeyUp, 13500*time.Millisecond)
+}
+
 // shownLyrics are the lyrics the test shell shows of testTracks[0].
 func shownLyrics(s *shell) lyrics.Lyrics {
 	return s.loads["lyrics:"+testTracks[0].ID].(*loaded[lyrics.Lyrics]).value

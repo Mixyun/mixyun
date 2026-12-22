@@ -54,6 +54,41 @@ func (s *shell) lyricsAt(t media.Track, ly lyrics.Lyrics) time.Duration {
 	return s.st.Position + lyricsLead(s.st.Speed) + s.lyricsShift(t, ly)
 }
 
+// activeLyric returns the last line lit at pos, or -1 during the intro.
+func activeLyric(lines []lyrics.Line, pos time.Duration) int {
+	for i, line := range lines {
+		if ms(line.TimeMs) > pos {
+			return i - 1
+		}
+	}
+	return len(lines) - 1
+}
+
+// stepLyric follows the displayed line, including its timing adjustment.
+// Only use lyrics already loaded for the current song.
+func (s *shell) stepLyric(dir int) {
+	cur, ok := s.st.Current()
+	if !ok || s.st.Loading || s.st.Live || s.set.LyricsPlain || cur.Track.IsEpisode() {
+		return
+	}
+	if !s.stage.open && s.panel != "lyrics" && s.router.Path() != "/now-playing" && s.router.Path() != "/lyrics" {
+		return
+	}
+	l, _ := s.loads["lyrics:"+cur.Track.ID].(*loaded[lyrics.Lyrics])
+	if l == nil || !l.done || l.err != nil || !l.value.Synced || l.value.Instrumental {
+		return
+	}
+	lines := l.value.Lines
+	active := activeLyric(lines, s.lyricsAt(cur.Track, l.value))
+	for i := active + dir; i >= 0 && i < len(lines); i += dir {
+		if (active >= 0 && lines[i].TimeMs == lines[active].TimeMs) || strings.TrimSpace(lines[i].Text) == "" {
+			continue
+		}
+		s.seekLine(lines[i], s.lyricsShift(cur.Track, l.value))
+		return
+	}
+}
+
 // seekLine plays the song from a line of lyrics moved by shift: from its
 // time less shift, never before the track's start, so that it is the line
 // sung then.

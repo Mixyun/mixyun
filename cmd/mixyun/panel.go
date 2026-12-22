@@ -453,14 +453,7 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 	shift := s.lyricsShift(t, ly)
 	active := -1
 	if synced {
-		pos := s.lyricsAt(t, ly)
-		for i, line := range ly.Lines {
-			if ms(line.TimeMs) <= pos {
-				active = i
-			} else {
-				break
-			}
-		}
+		active = activeLyric(ly.Lines, s.lyricsAt(t, ly))
 	}
 	size, sub, weight := k.bodySize(), k.smallSize(), k.leadWeight()
 	largePage := where == "page"
