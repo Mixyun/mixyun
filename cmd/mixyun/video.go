@@ -344,10 +344,22 @@ func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
 	if s.clipSleeve(c, t, size) {
 		return
 	}
-	// Clipped as the cover is, so the visualizer's corner bars keep to its rounded corners.
-	ui.Box(c).Size(size, size).Shrink(0).Radius(s.lk.radiusSm).Clip().Children(func() {
-		s.movingCover(c, "sleeve", t.Artwork, size, s.st.Playing && !s.st.Buffering, locales.CollectionMovingCover(t.Title))
-		if s.st.Playing {
+	// Scale the painted cover only. Its layout and cached artwork size stay
+	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
+	frame := ui.Box(c.Key("now-sleeve")).Size(size, size).Shrink(0).Radius(s.lk.radiusSm).Clip()
+	reduce := c.Preferences().ReduceMotion
+	if !reduce && len(t.Artwork) > 0 {
+		target := float32(1)
+		if !s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay) {
+			target = 0.94
+		}
+		scale := frame.AnimateTo("playback", target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
+		frame.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	}
+	playing := s.st.Playing && !s.st.Buffering
+	frame.Children(func() {
+		s.movingCover(c, "sleeve", t.Artwork, size, playing, locales.CollectionMovingCover(t.Title))
+		if playing && !reduce {
 			s.visualizer(c, size)
 		}
 	})

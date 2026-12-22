@@ -216,19 +216,26 @@ type NativeAnalysis struct {
 	Waveform []float64 `json:"waveform"`
 }
 
+// ReadAnalysis fills a caller-owned buffer for native visualizers. It uses
+// the listener tap when playback is outside the engine.
+func (p *Player) ReadAnalysis(out *audio.Analysis) bool {
+	if l := p.a.listen.Load(); l != nil && l.outside.Load() {
+		l.analyse(out)
+	} else if e := p.a.nativeEngine(); e != nil {
+		e.Analyse(out)
+	} else {
+		return false
+	}
+	return true
+}
+
 // NativeAnalyser returns what the analyser gives now: the native engine's,
 // or, while the track plays outside the engine, the listener's, which hears
 // Spotify where MixMusic can, while the analyser is read.
 func (p *Player) NativeAnalyser(decibels, waveform bool) NativeAnalysis {
 	var a audio.Analysis
-	if l := p.a.listen.Load(); l != nil && l.outside.Load() {
-		l.analyse(&a)
-	} else {
-		e := p.a.nativeEngine()
-		if e == nil {
-			return NativeAnalysis{}
-		}
-		e.Analyse(&a)
+	if !p.ReadAnalysis(&a) {
+		return NativeAnalysis{}
 	}
 	out := NativeAnalysis{Bytes: make([]int, len(a.Bytes))}
 	for i, b := range a.Bytes {

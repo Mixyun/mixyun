@@ -255,7 +255,6 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 }
 
 func (s *shell) transport(c *ui.Context) {
-	k := &s.lk
 	_, hasTrack := s.st.Current()
 	ui.Row(c).Gap(12).Children(func() {
 		if s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Clicked() {
@@ -269,7 +268,11 @@ func (s *shell) transport(c *ui.Context) {
 		name, label := toggleOf(s.st)
 		main := s.roundButton(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
 		if pulses(s.st) {
-			main.Opacity(0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut))
+			opacity := float32(0.7)
+			if !c.Preferences().ReduceMotion {
+				opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
+			}
+			main.Opacity(opacity)
 		}
 		if main.Clicked() {
 			s.tick(feelLight)
@@ -291,7 +294,6 @@ func (s *shell) transport(c *ui.Context) {
 			s.p.CycleRepeat()
 		}
 	})
-	_ = k
 }
 
 // toggleOf is the icon and the label of the play button, which tells
