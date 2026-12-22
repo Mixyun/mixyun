@@ -556,7 +556,7 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 				}
 			}
 			s.stageLine(c, stageLine{style: *o.stage, index: i, active: active, line: line, text: text, roman: roman, meaning: meaning,
-				words: words, synced: synced, reading: reading, glide: glide, ball: ball, next: next, shift: shift})
+				words: words, romanWords: romanWords, synced: synced, reading: reading, glide: glide, ball: ball, next: next, shift: shift})
 			return
 		}
 		// The line, then in Latin letters, then its translation, which

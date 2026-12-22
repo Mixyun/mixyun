@@ -23,7 +23,7 @@ type stageLine struct {
 	text, roman, meaning string
 	// words are the line's words with their times, while it is the one sung
 	// now.
-	words []lyrics.Word
+	words, romanWords []lyrics.Word
 	// synced tells whether the lyrics follow the song, and reading whether
 	// the user scrolled them lately, to read back.
 	synced, reading bool
@@ -70,7 +70,7 @@ func (s *shell) stageLine(c *ui.Context, a stageLine) {
 	}
 	col := s.stageLineView(c, stageLineView{
 		style: a.style, scale: s.stage.lineScale(), text: a.text, roman: a.roman, meaning: a.meaning,
-		words: a.words, active: active, opacity: opacity, blur: blur, ball: a.ball,
+		words: a.words, romanWords: a.romanWords, active: active, opacity: opacity, blur: blur, ball: a.ball,
 		rig: &s.stage.ball, line: a.index, motion: s.set.LyricsBallMotion, next: a.next, shift: a.shift,
 	})
 	if a.glide && active {
@@ -96,8 +96,8 @@ type stageLineView struct {
 	scale                float32
 	text, roman, meaning string
 	// words are the words of the line sung, with their times.
-	words  []lyrics.Word
-	active bool
+	words, romanWords []lyrics.Word
+	active            bool
 	// opacity and blur are where the line's distance from the line sung puts
 	// it, which it moves to, rather than jumps.
 	opacity, blur float32
@@ -157,7 +157,11 @@ func (s *shell) stageLineView(c *ui.Context, v stageLineView) ui.Element {
 			text.Gap(0.1 * size).Children(func() {
 				s.stageLineText(c, v, size)
 				if v.roman != "" {
-					ui.Text(c, v.roman).Font(st.family).FontSize(0.55 * size).FontWeight(400).TextColor(stageDim)
+					font := ui.Font{Family: st.family, Size: 0.55 * size, Weight: 400}
+					e := ui.Text(c, v.roman).Font(font.Family).FontSize(font.Size).FontWeight(font.Weight).TextColor(stageDim)
+					if v.active && len(v.romanWords) > 0 {
+						s.sungTextWith(c, e, v.roman, font, stageInk, stageInk.Alpha(0.5), v.romanWords, 0, 0, sungOptions{state: v.state, shift: v.shift})
+					}
 				}
 				if v.meaning != "" {
 					ui.Text(c, v.meaning).Font(st.family).FontSize(0.5 * size).FontWeight(400).TextColor(stageDim)
