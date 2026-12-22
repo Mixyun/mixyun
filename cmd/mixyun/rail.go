@@ -116,26 +116,44 @@ func (s *shell) rail(c *ui.Context) {
 	}
 	ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip().Children(func() {
 		least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast + railGap + railFoot
+		_, h := c.Size()
+		if !collapsed {
+			least += mixesLeast
+		}
 		// Where the rail is short, and only there, as the mixes grow from
 		// nothing into the rest, the entries give some of their height.
-		ui.Column(c).Gap(4).MinHeight(navLeast).Children(func() {
+		var reveal bool
+		buildEntries := func() {
 			for _, n := range pages {
-				s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current)
+				s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
 			}
 			for _, it := range items {
-				s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path)
+				s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
 			}
-		})
+		}
+		// Keep the brand fixed and the mixes reachable even with extra plugin
+		// entries. Only introduce a scroll area when the minimum heights overflow.
+		if h-k.barRoom() < least {
+			scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
+			last := ui.Local(scroll, "path", func() string { return "" })
+			reveal, *last = *last != path, path
+			scroll.Children(func() {
+				ui.Column(c).Gap(4).Children(buildEntries)
+			})
+			if !collapsed {
+				ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+			}
+			return
+		}
+		ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
 		if !collapsed {
 			s.mixes(c, path)
-			least += mixesLeast
 		} else {
 			ui.Spacer(c)
 		}
 		// The live tile shows where the rail has room for it whole, with
 		// the entries tight and the mixes short, above the player bar,
 		// which covered it in a short window when the rail ran on (#258).
-		_, h := c.Size()
 		if h-k.barRoom()-least >= railGap+liveSize(collapsed) {
 			s.liveTile(c, collapsed)
 		}
@@ -275,13 +293,17 @@ func fitSize(size, w, room float32) float32 {
 // navEntry is an outlined box of an icon with its lowercase label; the
 // current page floods its box with the accent. Tonal controls show it as
 // an icon and its label on an indicator (tonalNav).
-func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path string, current bool) {
+func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path string, current, reveal bool) {
 	k := &s.lk
+	row := s.buttonBase(c.Key(key)).Label(label).Cursor(ui.CursorPointer)
+	if current && reveal {
+		row.ScrollIntoView()
+	}
 	if k.tonal {
-		s.tonalNav(c, key, label, svg, path, current)
+		s.tonalNav(c, row, label, svg, path, current)
 		return
 	}
-	row := s.buttonBase(c.Key(key)).Gap(12).Justify(ui.Start).Label(label).Cursor(ui.CursorPointer)
+	row.Gap(12).Justify(ui.Start)
 	if s.railFolded() {
 		row.Tooltip(label)
 	}
@@ -316,7 +338,7 @@ func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path str
 			if k.body != face {
 				font = k.body
 			}
-			ui.Text(c, label).FontSize(17 * k.scale).Font(font).TextColor(ink).SingleLine()
+			ui.Text(c, label).FontSize(17 * k.scale).Font(font).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
 		}
 	})
 }
@@ -338,11 +360,11 @@ func (s *shell) leastEntry() float32 {
 // tonalNav is a page of the rail as tonal controls show it: its icon and
 // label, the current one on an indicator in the fill of what is chosen,
 // which grows from the middle on the theme's spring as it becomes current.
-func (s *shell) tonalNav(c *ui.Context, key, label string, svg *ui.SVG, path string, current bool) {
+func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SVG, path string, current bool) {
 	k := &s.lk
 	folded := s.railFolded()
 	h := k.tonalEntry()
-	row := s.buttonBase(c.Key(key)).Height(h).MinHeight(s.leastEntry()).Shrink(1).Gap(14).Padding(0, 16).Justify(ui.Start).Label(label).Cursor(ui.CursorPointer)
+	row.Height(h).MinHeight(s.leastEntry()).Shrink(1).Gap(14).Padding(0, 16).Justify(ui.Start)
 	if folded {
 		row.Tooltip(label).Padding(0).Justify(ui.Center)
 	}
@@ -374,9 +396,9 @@ func (s *shell) tonalNav(c *ui.Context, key, label string, svg *ui.SVG, path str
 		ink = k.selectedText
 	}
 	row.Children(func() {
-		ui.Icon(c, svg).FontSize(22).TextColor(ink)
+		ui.Icon(c, svg).FontSize(22).TextColor(ink).Shrink(0)
 		if !folded {
-			t := ui.Text(c, label).FontSize(k.size(0.875)).TextColor(ink).SingleLine()
+			t := ui.Text(c, label).FontSize(k.size(0.875)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
 			k.labelWeight(t)
 		}
 	})
@@ -406,17 +428,24 @@ func (s *shell) mixes(c *ui.Context, path string) {
 
 func (s *shell) sideLink(c *ui.Context, key, title string, n int, to, path string) {
 	k := &s.lk
-	link := s.buttonBase(c.Key(key)).Justify(ui.SpaceBetween).Gap(12).Padding(7, 0).Label(title).Cursor(ui.CursorPointer)
+	tok := k.tokens()
+	link := s.buttonBase(c.Key(key)).Justify(ui.SpaceBetween).Gap(tok.Space2).Padding(tok.Space2).Radius(tok.RadiusSm).Label(title).Tooltip(title).Cursor(ui.CursorPointer)
 	if link.Clicked() {
 		s.navigate(to)
 	}
-	ink := k.text
-	if link.Hovered() || path == to {
-		ink = k.accent
+	ink, sub := k.text, k.muted
+	switch {
+	case path == to:
+		link.Background(k.selected)
+		ink, sub = k.selectedText, k.selectedSub
+	case link.Pressed():
+		link.Background(k.press)
+	case link.Hovered():
+		link.Background(k.hover)
 	}
 	link.Children(func() {
 		ui.Text(c, title).FontSize(k.bodySize()).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-		ui.Text(c, count(n)).FontSize(k.smallSize()).TextColor(k.accent).FontFeatures("tnum")
+		ui.Text(c, count(n)).FontSize(tok.TypeSmall).TextColor(sub).FontFeatures("tnum").Shrink(0)
 	})
 }
 
@@ -467,6 +496,10 @@ func (s *shell) liveTile(c *ui.Context, collapsed bool) {
 		s.liveSince = c.Now()
 	}
 	tile := s.buttonBase(c.Key("live")).Gap(12).Justify(ui.Start).Shrink(0).Label(locales.RailOpenNowPlaying()).Cursor(ui.CursorPointer)
+	tile.Tooltip(trackLine(t)).Radius(k.radiusSm)
+	if tile.Hovered() {
+		tile.Background(k.hover)
+	}
 	if tile.Clicked() {
 		s.navigate("/now-playing")
 	}

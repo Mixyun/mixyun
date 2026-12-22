@@ -170,7 +170,7 @@ func (s *shell) settingsPage(c *ui.Context, tab, q string) {
 			}
 			s.phoneMoreGroup(c)
 		})
-	case s.paneWidth(c) >= settingsSideMin:
+	case s.settingsHasSide(c):
 		ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			s.settingsSide(c, tab, q, current, tabs, &pick)
 			s.pageScroll(c, func() {
@@ -189,7 +189,7 @@ func (s *shell) settingsPage(c *ui.Context, tab, q string) {
 			if s.selectOf(c.Key("settings-section"), &choice, names).Label(locales.SettingsTitle()).FillWidth().Margin(0, 0, 12).Changed() {
 				pick = slices.Index(names, choice)
 			}
-			s.findBox(c, tab, q, current, 32)
+			s.findBox(c, tab, q, current, s.lk.tokens().Space4)
 			body()
 		})
 	}
@@ -208,7 +208,11 @@ func (s *shell) settingsHeading(c *ui.Context, title string) {
 		s.headTitle = k.sentence(title)
 	}
 	if !tabBarNames(s, c) {
-		ui.Text(c, k.words(k.sentence(title))).FontSize(k.size(1.875)).FontWeight(650).Padding(12, 0, 20)
+		heading := ui.Text(c, k.words(k.sentence(title))).FontSize(k.size(1.875)).FontWeight(650).Padding(12, 0, 20)
+		if !s.phone.on {
+			tok := k.tokens()
+			heading.Font(k.display).FontWeight(k.displayWeight()).FontSize(tok.TypeTitle).TextColor(k.text).Padding(tok.Space3, 0, tok.Space4)
+		}
 	}
 }
 
@@ -216,9 +220,28 @@ func (s *shell) settingsGroupLabel(c *ui.Context, title string) {
 	ui.Text(c, s.lk.sentence(title)).FontSize(s.lk.smallSize()).FontWeight(600).TextColor(s.lk.muted).Padding(8, 12, 6)
 }
 
-// settingsSideMin is the narrowest pane the settings' sections list at
-// the page's left in.
-const settingsSideMin = 680
+// Widen the search field with the text, keeping room for the section body.
+func (s *shell) settingsSideWidth() float32 {
+	return min(264, max(184, s.lk.size(11.5)))
+}
+
+func (s *shell) settingsHasSide(c *ui.Context) bool {
+	return !s.phone.on && s.paneWidth(c) >= s.settingsSideWidth()+max(496, s.lk.size(30))
+}
+
+func (s *shell) settingsBodyWidth(c *ui.Context) float32 {
+	k := &s.lk
+	w := s.paneWidth(c) - 2*k.gutter
+	if s.settingsHasSide(c) {
+		theme := c.Theme()
+		w -= s.settingsSideWidth() + k.gutter + theme.ScrollbarStyle.Resolve(theme).TrackWidth + 4
+	}
+	w = min(880, w)
+	if k.cards {
+		w -= 4 * k.cardPad()
+	}
+	return w
+}
 
 // settingsSide is the column at the page's left where the settings list
 // their sections, names, the chosen one, *selected, filled, under the box
@@ -227,9 +250,10 @@ const settingsSideMin = 680
 func (s *shell) settingsSide(c *ui.Context, tab, q string, current bool, tabs []string, selected *int) {
 	theme := c.Theme()
 	scrollbarRoom := theme.ScrollbarStyle.Resolve(theme).TrackWidth + 4
-	ui.Column(c).Width(settingsSideWidth+scrollbarRoom).Shrink(0).MinHeight(0).Margin(0, 0, 0, s.lk.gutter).
+	width := s.settingsSideWidth()
+	ui.Column(c).Width(width+scrollbarRoom).Shrink(0).MinHeight(0).Margin(0, 0, 0, s.lk.gutter).
 		Padding(settingsSideTop, 0, settingsSideInset).Children(func() {
-		ui.Column(c).Width(settingsSideWidth).Children(func() {
+		ui.Column(c).Width(width).Children(func() {
 			s.findBox(c, tab, q, current, 16)
 		})
 		ui.Scroll(c.Key("settings-sections")).Grow(1).MinHeight(0).PaddingEnd(scrollbarRoom).Children(func() {
@@ -237,10 +261,6 @@ func (s *shell) settingsSide(c *ui.Context, tab, q string, current bool, tabs []
 		})
 	})
 }
-
-// settingsSideWidth is how wide the settings' sections list and its search
-// box are, at the page's left.
-const settingsSideWidth = 184
 
 // settingsSideTop is how far the search box over the settings' sections
 // list is from the page's top, and settingsSideInset how far the list
@@ -263,7 +283,7 @@ func (s *shell) sectionTabs(c *ui.Context, tabs []string, selected *int) {
 			}
 			name := k.sentence(settingsTabName(section))
 			b := s.buttonBase(c.Key("section-" + section)).Role(ui.RoleTab).Label(name).AccessSelected(i == *selected).TabStop(!s.find.on()).
-				Height(36).PaddingX(12).Gap(10).Justify(ui.Start).AlignItems(ui.Center).Radius(k.radiusSm).Cursor(ui.CursorPointer)
+				Height(max(36, k.bodySize()+20)).PaddingX(12).Gap(10).Justify(ui.Start).AlignItems(ui.Center).Radius(k.radiusSm).Cursor(ui.CursorPointer)
 			fill, ink := ui.Color{}, k.text.Alpha(0.75)
 			switch {
 			case i == *selected:
@@ -279,7 +299,7 @@ func (s *shell) sectionTabs(c *ui.Context, tabs []string, selected *int) {
 			}
 			b.Children(func() {
 				ui.Icon(c, icon(settingsIcons[section])).FontSize(16).TextColor(ink).Shrink(0)
-				ui.Text(c, name).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
+				ui.Text(c, name).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0).Tooltip(name)
 			})
 		}
 	})
@@ -411,6 +431,9 @@ func (s *shell) groupWith(c *ui.Context, title string, links, rows func()) {
 		return
 	}
 	g := ui.Column(c).Margin(0, 0, k.sections())
+	if !k.phone {
+		g.Margin(0, 0, k.tokens().Space5)
+	}
 	// The group a search's link showed in its section comes into view.
 	if f.reveal != "" && f.reveal == title && f.current {
 		f.reveal = ""
@@ -459,7 +482,10 @@ func (s *shell) rowOf(c *ui.Context, title, description string, control func()) 
 	}
 	s.settingRow(c, func(text ui.Element) {
 		text.Children(func() {
-			ui.Text(c, title).FontSize(k.bodySize())
+			label := ui.Text(c, title).FontSize(k.bodySize())
+			if !k.phone {
+				k.labelWeight(label)
+			}
 			if description != "" {
 				ui.Text(c, description).FontSize(k.smallSize()).TextColor(k.muted)
 			}
@@ -489,9 +515,13 @@ func phoneNote(description string) string {
 // titles. The text then takes the row's width, rather than wrapping in a
 // column a few words wide.
 func (s *shell) settingRow(c *ui.Context, text func(ui.Element), control func()) {
-	row := ui.Row(c).Gap(24).Padding(14, 0)
+	tok := s.lk.tokens()
+	row := ui.Row(c).Gap(tok.Space4).Padding(tok.Space3, 0)
+	if s.phone.on {
+		row.Gap(24).Padding(14, 0)
+	}
 	col := func() ui.Element { return ui.Column(c).Grow(1).MinWidth(0).Gap(4) }
-	if w, _ := c.Size(); w < phoneWidth {
+	if w, _ := c.Size(); w < phoneWidth || !s.phone.on && s.settingsBodyWidth(c) < s.lk.size(23) {
 		row.GapY(10).Wrap()
 		col = func() ui.Element { return ui.Column(c).Basis(0).Grow(1).MinWidthPercent(75).Gap(4) }
 	}

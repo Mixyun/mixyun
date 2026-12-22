@@ -8,6 +8,24 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
+func TestSettingsBesideQueue(t *testing.T) {
+	s, tt := themed(t, "mix", settings.LayoutBlend)
+	st := s.svc.Preferences.Get()
+	st.FontScale = 1.3
+	if _, err := s.svc.Preferences.Set(st); err != nil {
+		t.Fatal(err)
+	}
+	s.refresh()
+	s.panel = "queue"
+	tt.SetSize(960, 820)
+	show(s, tt, settingsPath("general", ""))
+	desc, found := tt.Find(locales.LanguageDescription())
+	control, ok := tt.Find(locales.LanguageSystem())
+	if !found || !ok || control.Y < desc.Y+desc.H || desc.W < 350 {
+		t.Fatalf("expected the language selector under a full-width description: %v, %v", desc, control)
+	}
+}
+
 // TestPhoneSettingsRows shows a phone's settings without what each does:
 // the language's row keeps its select, and no description (#63). A wide
 // window keeps them side by side.
