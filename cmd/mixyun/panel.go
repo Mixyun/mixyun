@@ -284,6 +284,14 @@ type lyricsState struct {
 	// room is the height the page's lyrics took, the window's under its head:
 	// the page only compares it, to redraw once a resize settles.
 	room float32
+	// The current line can rewrap without the song advancing.
+	pageLayout lyricPageLayout
+}
+
+type lyricPageLayout struct {
+	index                int
+	width, height, size  float32
+	text, roman, meaning string
 }
 
 // lyricsScroll is where a lyrics view scrolled, the line it last scrolled
@@ -642,6 +650,17 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		// Clear of the choices at their side (lyricsRail), which leave no room
 		// for a scrollbar: the lyrics follow the song, and scroll all the same.
 		list.Padding(0, lyricsRailWidth, 0, 0).Scrollbars(false)
+		if following {
+			bounds := list.LayoutBounds()
+			text, roman, meaning := x.line(active, ly.Lines[active].Text)
+			layout := lyricPageLayout{active, bounds.W, bounds.H, size, text, roman, meaning}
+			// Recenter the same line on resize or when extra lines arrive.
+			// A new line already has its own scroll animation above.
+			if ls.pageLayout.index == active && ls.pageLayout != layout {
+				view.list.ScrollTo(active, ui.Center)
+			}
+			ls.pageLayout = layout
+		}
 	}
 	// Lyrics the user scrolls, to read back say, stop following the song
 	// for a while, and never pull the page they're on.
