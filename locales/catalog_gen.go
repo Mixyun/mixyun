@@ -13022,6 +13022,16 @@ func (msgs Messages) LyricsLocalTip() string {
 	return Catalog.Format(msgs.locale, "lyricsLocalTip", nil)
 }
 
+// LyricsLoadFailed says "Couldn’t load lyrics"
+// in the language the app shows.
+func LyricsLoadFailed() string { return In(i18n.Locale()).LyricsLoadFailed() }
+
+// LyricsLoadFailed says "Couldn’t load lyrics"
+// in the language of msgs.
+func (msgs Messages) LyricsLoadFailed() string {
+	return Catalog.Format(msgs.locale, "lyricsLoadFailed", nil)
+}
+
 // LyricsLooking says "Looking for the lyrics…"
 // in the language the app shows.
 func LyricsLooking() string { return In(i18n.Locale()).LyricsLooking() }
@@ -13030,6 +13040,16 @@ func LyricsLooking() string { return In(i18n.Locale()).LyricsLooking() }
 // in the language of msgs.
 func (msgs Messages) LyricsLooking() string {
 	return Catalog.Format(msgs.locale, "lyricsLooking", nil)
+}
+
+// LyricsNotFound says "No matching lyrics found"
+// in the language the app shows.
+func LyricsNotFound() string { return In(i18n.Locale()).LyricsNotFound() }
+
+// LyricsNotFound says "No matching lyrics found"
+// in the language of msgs.
+func (msgs Messages) LyricsNotFound() string {
+	return Catalog.Format(msgs.locale, "lyricsNotFound", nil)
 }
 
 // LyricsPlainText says "plain text"

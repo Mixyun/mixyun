@@ -411,6 +411,14 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		s.lyricsEmpty(c, o, locales.LyricsLooking())
 		return
 	case l.err != nil:
+		if where == "page" {
+			if errors.Is(l.err, lyrics.ErrNotFound) {
+				s.pageLyricsStatus(c, t, locales.LyricsNotFound(), nil)
+			} else {
+				s.pageLyricsStatus(c, t, locales.LyricsLoadFailed(), l.err)
+			}
+			return
+		}
 		s.lyricsEmpty(c, o, l.err.Error())
 		// A track without lyrics stays so; a failure may pass. The
 		// full-screen lyrics refresh with the page (F5) instead.
