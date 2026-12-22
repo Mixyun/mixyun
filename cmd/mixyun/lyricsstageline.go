@@ -54,6 +54,9 @@ type ballNext struct {
 // plays the song from there.
 func (s *shell) stageLine(c *ui.Context, a stageLine) {
 	active := a.synced && a.index == a.active
+	if active && a.ball && len(a.words) > 0 {
+		s.stage.ballLine = true
+	}
 	opacity, blur := float32(0.92), float32(0)
 	if a.synced {
 		// Before the first line is sung, all lie ahead: the first is the

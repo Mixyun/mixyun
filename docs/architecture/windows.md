@@ -172,6 +172,26 @@ belongs to its main thread: what finishes elsewhere comes back through
   cross-fades the previous cover under the new one unless the desktop
   asks for less motion, and wide windows bound the lyrics' measure so
   long lines wrap readably.
+
+  When applying the player’s styling to another page, use `k.tokens()`
+  for measurements and `k.text`, `k.muted` and `k.accent` for foregrounds.
+  Keep the cover wash local to the player. At normal density and 100% text
+  size, the shared measures are:
+
+  | Use | Tokens | Reference values |
+  | --- | --- | --- |
+  | Related labels, icons and row contents | `Space1`–`Space3` | 4, 8, 12 DIP |
+  | Groups, sections and columns | `Space4`–`Space7` | 16, 24, 32, 48 DIP |
+  | Caption, metadata and body | `TypeCaption`, `TypeSmall`, `TypeBody` | 12, 13, 15 DIP |
+  | Section and page headings | `TypeSubtitle`, `TypeTitle` | 22, 34 DIP |
+  | Controls, cards and covers | `RadiusSm`, `RadiusMd`, `RadiusLg` | Theme small, standard and 1.5× standard radius |
+  | Feedback, transitions and fades | `MotionFast`, `MotionBase`, `MotionSlow` | 150, 260, 420 ms |
+
+  Compact density scales spacing separately from text size. With reduced
+  motion, show the final state immediately and skip animation timers.
+  Word timing still drives text updates. Cache the layout by text, word
+  boundaries, font, width and direction so a timing-only edit reuses it.
+
   The windows draw the effects of the built-in themes, as their options
   say (`effects.go`): Mix's textures, Aurora's drifting lights and frosted
   dialogs, Sakura's petals, Terminal's scanlines, glow and phosphor
