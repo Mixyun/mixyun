@@ -3442,6 +3442,16 @@ func (msgs Messages) CmdPlayerNext() string {
 	return Catalog.Format(msgs.locale, "cmdPlayerNext", nil)
 }
 
+// CmdPlayerNextLyric says "Jump to next lyric line"
+// in the language the app shows.
+func CmdPlayerNextLyric() string { return In(i18n.Locale()).CmdPlayerNextLyric() }
+
+// CmdPlayerNextLyric says "Jump to next lyric line"
+// in the language of msgs.
+func (msgs Messages) CmdPlayerNextLyric() string {
+	return Catalog.Format(msgs.locale, "cmdPlayerNextLyric", nil)
+}
+
 // CmdPlayerNormalSpeed says "Normal speed"
 // in the language the app shows.
 func CmdPlayerNormalSpeed() string { return In(i18n.Locale()).CmdPlayerNormalSpeed() }
@@ -3470,6 +3480,16 @@ func CmdPlayerPrevious() string { return In(i18n.Locale()).CmdPlayerPrevious() }
 // in the language of msgs.
 func (msgs Messages) CmdPlayerPrevious() string {
 	return Catalog.Format(msgs.locale, "cmdPlayerPrevious", nil)
+}
+
+// CmdPlayerPreviousLyric says "Jump to previous lyric line"
+// in the language the app shows.
+func CmdPlayerPreviousLyric() string { return In(i18n.Locale()).CmdPlayerPreviousLyric() }
+
+// CmdPlayerPreviousLyric says "Jump to previous lyric line"
+// in the language of msgs.
+func (msgs Messages) CmdPlayerPreviousLyric() string {
+	return Catalog.Format(msgs.locale, "cmdPlayerPreviousLyric", nil)
 }
 
 // CmdPlayerRadio says "Start a radio of what plays"
