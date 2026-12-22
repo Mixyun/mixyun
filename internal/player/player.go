@@ -110,9 +110,11 @@ type State struct {
 	Playing   bool
 	Buffering bool
 	Position  time.Duration
-	Duration  time.Duration
-	Shuffle   bool
-	Repeat    Repeat
+	// SeekRevision lets lyrics resume following after an explicit seek, even within the same line.
+	SeekRevision uint64 `json:"-"`
+	Duration     time.Duration
+	Shuffle      bool
+	Repeat       Repeat
 	// Volume is from 0 to 1, without Muted.
 	Volume float64
 	Muted  bool
