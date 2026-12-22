@@ -74,7 +74,8 @@ func (p *Player) playsSurround() bool {
 func (p *Player) loadAudio(src Source, cue audio.Cue, again bool) {
 	if p.preloadReady != nil {
 		cur, _ := p.s.Current()
-		if !p.validPreload(cur) {
+		// A retry uses a unique URL, so Load itself releases the idle deck.
+		if !again && !p.validPreload(cur) {
 			p.discardPreload()
 		}
 		p.preloadReady = nil
