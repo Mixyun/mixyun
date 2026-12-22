@@ -203,6 +203,9 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 		return info, nil
 	}
 	info.Surround = now != nil && st.Surround && now.SurroundURL != ""
+	if now != nil && now.LoadedURL != "" {
+		info.Surround = now.LoadedSurround
+	}
 	key := video
 	if info.Surround {
 		key = stream.SurroundKey(video)
@@ -300,11 +303,21 @@ func (info *TrackInfo) engine(a *App, now *player.Source) {
 		return
 	}
 	l, ok := engineLoaded(a)
-	if !ok || l.URL == "" || l.URL != now.URL && l.URL != now.SurroundURL {
+	if !ok || l.URL == "" {
 		return
 	}
+	if now.LoadedURL != "" {
+		if l.URL != now.LoadedURL {
+			return // The engine is still reporting the previous load.
+		}
+		info.Surround = now.LoadedSurround
+	} else {
+		if l.URL != now.URL && l.URL != now.SurroundURL {
+			return
+		}
+		info.Surround = now.SurroundURL != "" && l.URL == now.SurroundURL
+	}
 	info.Engine = &l
-	info.Surround = now.SurroundURL != "" && l.URL == now.SurroundURL
 	info.EvenLoudness, info.Levelling = l.EvenLoudness, l.Levelling
 	info.LKFS, info.Measured, info.Trim = l.LKFS, l.Measured, l.Trim
 	info.Output = a.playingOutput()

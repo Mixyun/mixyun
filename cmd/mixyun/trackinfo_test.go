@@ -187,6 +187,13 @@ func TestTrackInfoOfTheTrackPlaying(t *testing.T) {
 	if got := len(f.asks()); got != n {
 		t.Errorf("asked %d times, then %d", n, got)
 	}
+	// A fresh load after the initial ten-second observation window must
+	// refresh the open dialog even if both entries point to the same song.
+	tt.Advance(12 * time.Second)
+	old := s.p.State().Source
+	s.p.PlayTracks(testTracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && st.Source != nil && st.Source != old })
+	until(t, s, tt, "the new load of the same track", func() bool { return len(f.asks()) > n })
 }
 
 // TestTrackFacts words the facts of a few tracks, and their copies' place.

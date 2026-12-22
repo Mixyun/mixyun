@@ -50,6 +50,10 @@ const (
 // Source is how a track plays.
 type Source struct {
 	Mode Mode
+	// LoadedURL is the exact stream handed to the engine, including a retry
+	// suffix. LoadedSurround distinguishes stereo fallback from a 5.1 request.
+	LoadedURL      string `json:"-"`
+	LoadedSurround bool   `json:"-"`
 	// URL is the audio of a stream.
 	URL string
 	// SurroundURL is the 5.1 surround audio of a stream, which plays in
