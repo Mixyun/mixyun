@@ -202,10 +202,21 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 		info.engine(a, now)
 		return info, nil
 	}
+	if lkfs, ok := a.loudness.lkfs(video); ok {
+		info.LKFS, info.Measured = lkfs, true
+		if info.EvenLoudness {
+			info.Trim = audio.LoudnessTrim(lkfs)
+		}
+	}
 	info.Surround = now != nil && st.Surround && now.SurroundURL != ""
 	key := video
+	info.engine(a, now)
 	if info.Surround {
 		key = stream.SurroundKey(video)
+	} else if l := info.Engine; l != nil && (l.CacheKey == video || l.CacheKey == stream.StereoKey(video, stream.QualitySaver)) {
+		key = l.CacheKey
+	} else {
+		key = a.stereoKey(video)
 	}
 	// What plays of a video, as the proxy serves it: its download, which
 	// holds its stereo audio, else the cache's copy, else its stream.
@@ -219,7 +230,7 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 			if info.Surround {
 				known = a.resolver.KnownSurround
 			}
-			if s, ok := known(video); ok {
+			if s, ok := known(video); ok && (info.Surround || key == s.StereoKey(video)) {
 				info.Stream = trackStream(s)
 				// A Navidrome song's address carries the credentials.
 				if _, nd := stream.NavidromeSong(video); nd {
@@ -228,13 +239,6 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 			}
 		}
 	}
-	if lkfs, ok := a.loudness.lkfs(video); ok {
-		info.LKFS, info.Measured = lkfs, true
-		if info.EvenLoudness {
-			info.Trim = audio.LoudnessTrim(lkfs)
-		}
-	}
-	info.engine(a, now)
 	return info, ctx.Err()
 }
 

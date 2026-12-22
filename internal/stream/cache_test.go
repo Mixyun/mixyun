@@ -10,6 +10,27 @@ import (
 	"time"
 )
 
+func TestCacheInvalidation(t *testing.T) {
+	c := NewCache(t.TempDir(), 100)
+	for _, disable := range []bool{false, true} {
+		cp := c.Begin(testID, "audio/webm", 5)
+		io.WriteString(cp, "hello")
+		if disable {
+			c.SetLimit(0)
+			c.SetLimit(100)
+		} else if err := c.Clear(); err != nil {
+			t.Fatal(err)
+		}
+		cp.Commit()
+		if files, err := os.ReadDir(c.Dir); err != nil || len(files) != 0 {
+			t.Fatalf("stale capture left files: %v, %v", files, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(c.Dir, testID+".webm"), nil, 0600); err != nil || c.Has(testID) {
+		t.Fatalf("empty cache entry: %v", err)
+	}
+}
+
 func TestCacheKeepsWholeStreams(t *testing.T) {
 	c := NewCache(t.TempDir(), 1<<20)
 	cp := c.Begin("w3XzgjlKFjc", `audio/webm; codecs="opus"`, 5)

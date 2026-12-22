@@ -50,6 +50,8 @@ type Proxy struct {
 	HTTP     *http.Client
 	// Cache keeps the audio of tracks played to their end, if set.
 	Cache *Cache
+	// Offline allows cached stereo of another quality when disconnected.
+	Offline func() bool
 	// Kept, if set, holds audio kept apart from the cache, as downloads,
 	// which the proxy serves first.
 	Kept Store
@@ -136,12 +138,20 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// What is kept holds stereo audio only: 5.1 surround audio comes from
 	// the cache or YouTube, and with no network fails, which the player
 	// plays in stereo instead.
-	if !surround && p.Kept != nil && fromHere(w, func() bool { return p.Kept.Serve(w, r, videoID) }) {
+	sw, _ := w.(*sourceWriter)
+	pinned := sw != nil && sw.cacheKey != ""
+	if !surround && !pinned && p.Kept != nil && fromHere(w, func() bool { return p.Kept.Serve(w, r, videoID) }) {
 		return
 	}
 	cacheKey := SurroundKey(videoID)
 	if !surround {
-		cacheKey = videoID
+		cacheKey = p.Cache.PlaybackKey(videoID, p.Resolver.Quality(), p.Offline != nil && p.Offline())
+		if pinned {
+			cacheKey = sw.cacheKey
+		}
+	}
+	if sw != nil {
+		sw.cacheKey = cacheKey
 	}
 	if p.Cache != nil && cacheKey != "" && fromHere(w, func() bool {
 		return p.Cache.Serve(w, r, cacheKey)
@@ -154,7 +164,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return p.resolve(r.Context(), videoID)
 	}
-	s, err := resolve()
+	var s Stream
+	var err error
+	if pinned && sw.stream != nil {
+		s = *sw.stream // a seek after a settings change still needs the original bytes
+	} else {
+		s, err = resolve()
+	}
 	if err != nil {
 		p.fail(w, videoID, err)
 		return
@@ -186,6 +202,18 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer first.Close()
+	if !surround {
+		key := s.StereoKey(videoID)
+		if sw != nil {
+			if pinned && sw.cacheKey != key {
+				p.fail(w, videoID, errors.New("audio quality changed during playback"))
+				return
+			}
+			sw.cacheKey = key
+			sw.stream = &s
+		}
+		cacheKey = key
+	}
 
 	h := w.Header()
 	h.Set("Content-Type", s.MimeType)
@@ -202,14 +230,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key := SurroundKey(videoID)
-	if !surround {
-		key = videoID
-	}
 	var out io.Writer = w
 	var capture *capture
-	if p.Cache != nil && key != "" && start == 0 && end == s.Size-1 {
-		if capture = p.Cache.Begin(key, s.MimeType, s.Size); capture != nil {
+	if p.Cache != nil && cacheKey != "" && start == 0 && end == s.Size-1 {
+		if capture = p.Cache.Begin(cacheKey, s.MimeType, s.Size); capture != nil {
 			out = io.MultiWriter(w, capture)
 			defer capture.Abort() // a no-op once committed
 		}

@@ -487,6 +487,7 @@ func New(opts Options) (*App, error) {
 	// tells too.
 	a.online = online.New(online.Probe)
 	a.proxy.Seen = a.online.Seen
+	a.proxy.Offline = a.offline
 	a.youtubeStore = newYouTubeStore(opts.DataDir, opts.SecretKeeper)
 	a.openYouTube()
 	a.proxy.Cache = a.cache

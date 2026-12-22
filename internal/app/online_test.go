@@ -74,6 +74,25 @@ func ytTrack(id string) media.Track {
 	return media.Track{ID: "yt:" + id, Source: media.SourceYouTube, Title: "Track " + id}
 }
 
+func TestSaverCacheOffline(t *testing.T) {
+	n := newNetTest(t)
+	a := n.p.a
+	const id = "ddddddddddd"
+	cp := a.cache.Begin(stream.StereoKey(id, stream.QualitySaver), "audio/webm", 5)
+	cp.Write([]byte("audio"))
+	cp.Commit()
+	if !a.playsOffline(ytTrack(id)) || a.cache.Has(a.stereoKey(id)) {
+		t.Fatal("saver must be available offline but not selected for online best")
+	}
+	if src, err := n.p.PrepareStream(t.Context(), ytTrack(id)); err != nil || !src.Cached || !a.offline() {
+		t.Fatalf("fallback on network loss: %+v, %v", src, err)
+	}
+	runs := n.runs.Load()
+	if src, err := n.p.PrepareStream(t.Context(), ytTrack(id)); err != nil || !src.Cached || n.runs.Load() != runs {
+		t.Fatalf("offline replay: %+v, %v", src, err)
+	}
+}
+
 func TestPrepareStreamOffline(t *testing.T) {
 	n := newNetTest(t)
 	ctx := context.Background()

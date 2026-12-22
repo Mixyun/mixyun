@@ -833,6 +833,7 @@ func (b *StandaloneBackend) initStream() {
 		b.proxy.Cache = b.cache
 		b.onlineMon = online.New(online.Probe)
 		b.proxy.Seen = b.onlineMon.Seen
+		b.proxy.Offline = b.onlineMon.Offline
 
 		matches, _ := store.Open(filepath.Join(b.dirs.Cache, "matches.json"), map[string]media.Track{})
 		primary := lazySearcher(func() match.Searcher { return b.getYouTube() })
@@ -1019,12 +1020,15 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 		URL:   "stream://mixyun" + stream.Path(key),
 		Track: matched,
 	}
-	if s.b.cache.Has(key) {
+	cached := func() bool {
+		return s.b.cache.Has(s.b.cache.PlaybackKey(key, s.b.resolver.Quality(), s.b.onlineMon.Offline()))
+	}
+	if cached() {
 		return src, nil
 	}
 	st, err := s.b.resolver.Resolve(ctx, key)
 	if err != nil {
-		if s.b.cache.Has(key) {
+		if cached() {
 			return src, nil
 		}
 		return player.Source{}, err

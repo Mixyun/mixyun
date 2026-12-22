@@ -19,8 +19,34 @@ import (
 type Cache struct {
 	Dir string
 
-	mu    sync.Mutex
-	limit int64
+	mu         sync.Mutex
+	limit      int64
+	generation uint64 // captures started before Clear cannot repopulate the cache
+}
+
+// StereoKey keeps the original key for best quality and for Navidrome,
+// whose original file is independent of YouTube's quality selector.
+func StereoKey(id string, q Quality) string {
+	if _, nd := NavidromeSong(id); !nd && q == QualitySaver {
+		return id + ".saver"
+	}
+	return id
+}
+
+// StereoKey returns the cache key for the quality used at resolution time.
+func (s Stream) StereoKey(id string) string { return StereoKey(id, s.quality) }
+
+// PlaybackKey prefers the requested quality. Only offline playback can
+// substitute the other copy. An absent key is still usable for a lookup.
+func (c *Cache) PlaybackKey(id string, q Quality, offline bool) string {
+	key := StereoKey(id, q)
+	if offline && c != nil && !c.Has(key) {
+		if key != id {
+			return id
+		}
+		return StereoKey(id, QualitySaver)
+	}
+	return key
 }
 
 // extensions maps content types to the extensions cached files get, which
@@ -40,6 +66,9 @@ func NewCache(dir string, limit int64) *Cache {
 // SetLimit changes the size of the cache, removing what no longer fits.
 func (c *Cache) SetLimit(limit int64) {
 	c.mu.Lock()
+	if limit <= 0 {
+		c.generation++
+	}
 	c.limit = limit
 	c.mu.Unlock()
 	c.prune()
@@ -55,7 +84,7 @@ func (c *Cache) limitBytes() int64 {
 func (c *Cache) find(videoID string) (string, string, bool) {
 	for mime, ext := range extensions {
 		p := filepath.Join(c.Dir, videoID+ext)
-		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
 			return p, mime, true
 		}
 	}
@@ -170,7 +199,9 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, videoID string) bo
 // Begin starts keeping the audio of a video as it streams, or returns nil
 // when the cache is off or cannot take it.
 func (c *Cache) Begin(videoID, mime string, size int64) *capture {
-	limit := c.limitBytes()
+	c.mu.Lock()
+	limit, generation := c.limit, c.generation
+	c.mu.Unlock()
 	base, _, _ := strings.Cut(mime, ";")
 	ext, known := extensions[strings.TrimSpace(base)]
 	if limit <= 0 || !known || size <= 0 || size > limit {
@@ -183,19 +214,20 @@ func (c *Cache) Begin(videoID, mime string, size int64) *capture {
 	if err != nil {
 		return nil
 	}
-	return &capture{cache: c, f: f, final: filepath.Join(c.Dir, videoID+ext), size: size}
+	return &capture{cache: c, generation: generation, f: f, final: filepath.Join(c.Dir, videoID+ext), size: size}
 }
 
 // capture writes a stream into the cache as it is served. Its Write never
 // fails, so that a full disk never interrupts playback.
 type capture struct {
-	cache   *Cache
-	f       *os.File
-	final   string
-	size    int64
-	written int64
-	failed  bool
-	done    bool
+	generation uint64
+	cache      *Cache
+	f          *os.File
+	final      string
+	size       int64
+	written    int64
+	failed     bool
+	done       bool
 }
 
 func (c *capture) Write(p []byte) (int, error) {
@@ -214,7 +246,11 @@ func (c *capture) Commit() {
 	}
 	c.done = true
 	err := c.f.Close()
-	if err != nil || c.failed || c.written != c.size || os.Rename(c.f.Name(), c.final) != nil {
+	c.cache.mu.Lock()
+	ok := err == nil && !c.failed && c.written == c.size && c.size <= c.cache.limit &&
+		c.generation == c.cache.generation && os.Rename(c.f.Name(), c.final) == nil
+	c.cache.mu.Unlock()
+	if !ok {
 		os.Remove(c.f.Name())
 		return
 	}
@@ -242,6 +278,9 @@ func (c *Cache) Usage() (bytes int64, tracks int) {
 
 // Clear removes every cached track.
 func (c *Cache) Clear() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.generation++
 	var errs []error
 	for _, f := range c.files() {
 		errs = append(errs, os.Remove(f.path))

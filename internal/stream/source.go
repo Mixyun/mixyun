@@ -50,12 +50,14 @@ type Source struct {
 	mu   sync.Mutex
 	cond *sync.Cond
 	// spans are the ranges that came, in order, apart from one another.
-	spans  []span
-	size   int64     // from the first answer, or -1
-	dl     *download // the download under way, or nil
-	err    error     // why a download failed
-	closed bool
-	pos    int64
+	spans    []span
+	cacheKey string // keep range reads on the same quality as the first answer
+	stream   *Stream
+	size     int64     // from the first answer, or -1
+	dl       *download // the download under way, or nil
+	err      error     // why a download failed
+	closed   bool
+	pos      int64
 	// Once file is set, spans index offsets in it and no longer own bytes.
 	file       *os.File
 	buffered   int64
@@ -141,7 +143,7 @@ func (s *Source) fetch(off int64) (*sourceWriter, chan struct{}) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	d := &download{start: off, at: off, cancel: cancel}
 	s.dl = d
-	w := &sourceWriter{s: s, d: d, header: http.Header{}, ready: make(chan struct{})}
+	w := &sourceWriter{s: s, d: d, header: http.Header{}, ready: make(chan struct{}), cacheKey: s.cacheKey, stream: s.stream}
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
@@ -411,12 +413,14 @@ func (s *Source) Close() error {
 
 // sourceWriter is the response the proxy writes a download to.
 type sourceWriter struct {
-	s      *Source
-	d      *download
-	header http.Header
-	status int
-	once   sync.Once
-	ready  chan struct{}
+	cacheKey string
+	stream   *Stream
+	s        *Source
+	d        *download
+	header   http.Header
+	status   int
+	once     sync.Once
+	ready    chan struct{}
 
 	// here is set while the proxy serves the download from this
 	// computer, as fromHere does.
@@ -450,6 +454,8 @@ func (w *sourceWriter) answer(status int) {
 		}
 		if s.dl == w.d && (status == http.StatusOK || status == http.StatusPartialContent) {
 			s.local = w.here
+			s.cacheKey = w.cacheKey
+			s.stream = w.stream
 		}
 		s.mu.Unlock()
 		close(w.ready)
@@ -469,6 +475,14 @@ func fromHere(w http.ResponseWriter, serve func() bool) bool {
 		sw.here = false
 	}
 	return served
+}
+
+// CacheKey identifies the representation opened by the decoder, even
+// after the preferred quality or network state has changed.
+func (s *Source) CacheKey() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cacheKey
 }
 
 // Local reports whether a read failure is local, as audio.Local: audio

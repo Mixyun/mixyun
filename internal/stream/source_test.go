@@ -272,7 +272,11 @@ func TestSourceJumpsAhead(t *testing.T) {
 		})
 	}
 	// Far ahead, the download starts again there, and goes on to the end.
+	s.p.Resolver.SetQuality(QualitySaver)
 	readAt(2*chunkSize + 100)
+	if s.CacheKey() != testID || s.p.Resolver.Fresh(testID) {
+		t.Fatal("seek resolved a different quality")
+	}
 	readAt(int64(size) - 1000)
 	// The first download stopped: what it left out comes when read.
 	readAt(chunkSize + 10)

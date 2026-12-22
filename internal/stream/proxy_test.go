@@ -135,6 +135,33 @@ func TestProxyWaitsUntilYouTubeServesTheStream(t *testing.T) {
 	}
 }
 
+func TestProxyQualityCache(t *testing.T) {
+	var gen atomic.Int32
+	srv, data := upstream(t, 2000, &gen)
+	p := testProxy(srv, len(data))
+	p.Cache = NewCache(t.TempDir(), 1<<20)
+	cp := p.Cache.Begin(testID, "audio/webm", 4)
+	cp.Write([]byte("best"))
+	cp.Commit()
+	p.Resolver.SetQuality(QualitySaver)
+	p.Offline = func() bool { return true }
+	if got := get(t, p, "").Body.String(); got != "best" {
+		t.Fatal("missing offline fallback")
+	}
+	p.Offline = func() bool { return false }
+	if got := get(t, p, ""); !bytes.Equal(got.Body.Bytes(), data) || !p.Cache.Has(StereoKey(testID, QualitySaver)) {
+		t.Fatal("online saver reused best or failed to cache")
+	}
+	srv.Close()
+	if got := get(t, p, "bytes=1-3"); !bytes.Equal(got.Body.Bytes(), data[1:4]) {
+		t.Fatal("saver range missed cache")
+	}
+	p.Resolver.SetQuality(QualityBest)
+	if got := get(t, p, "").Body.String(); got != "best" {
+		t.Fatal("saver replaced best")
+	}
+}
+
 func TestProxyCachesWholePlays(t *testing.T) {
 	var minGen atomic.Int32
 	srv, data := upstream(t, 2000, &minGen)

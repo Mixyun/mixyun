@@ -153,7 +153,7 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	offline := p.a.offline()
 	// The stereo audio of its recording may be downloaded for another
 	// track.
-	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.Has(videoID)
+	stereo := p.a.downloads.Snapshot().HasVideo(videoID) || p.a.cache.Has(p.a.stereoKey(videoID))
 	if cachedSurround := p.a.cache.Has(stream.SurroundKey(videoID)); cachedSurround || stereo {
 		surround := p.a.settings.Get().Surround
 		if cachedSurround {
@@ -205,7 +205,7 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	}
 	s, err := p.a.resolveStream(ctx, videoID)
 	if err != nil {
-		if p.a.cache.Has(videoID) {
+		if p.a.cache.Has(p.a.stereoKey(videoID)) {
 			src.Cached = true
 			return src, nil
 		}
@@ -279,6 +279,10 @@ func (p *Player) ForgetMatch(trackID string) error {
 // streamKey returns the key the proxy knows a track's audio by.
 func streamKey(t media.Track) (string, error) {
 	return engine.StreamKey(t)
+}
+
+func (a *App) stereoKey(videoID string) string {
+	return a.cache.PlaybackKey(videoID, a.resolver.Quality(), a.offline())
 }
 
 // streamURL is the address of a video's audio, which the engine opens.
