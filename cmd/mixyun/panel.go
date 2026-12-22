@@ -256,7 +256,7 @@ func (s *shell) lyricsPanel(c *ui.Context) {
 		}
 	}
 	s.panelHead(c, s.lyricsTitle(), actions)
-	s.lyrics(c, false)
+	s.lyricsWith(c, lyricsOptions{})
 }
 
 // lyricsState is the lyrics views' own: the track they show, and where
@@ -353,15 +353,13 @@ func lineRank(c *ui.Context, line ui.Element, on bool, i, active int, padX float
 	}
 }
 
-// lyrics follows the track playing: synchronized lines light up as they
-// are sung. large sets them at the size of the now playing page.
-func (s *shell) lyrics(c *ui.Context, large bool) { s.lyricsWith(c, lyricsOptions{large: large}) }
-
 // lyricsOptions say how lyricsWith shows the lyrics. Its zero value is the
 // panel's.
 type lyricsOptions struct {
 	// large sets them at the size of the now playing page.
 	large bool
+	// pageWidth includes the choices rail, but excludes the sleeve and grid gap.
+	pageWidth float32
 	// sheet shows them in the phone's now playing sheet, which keeps
 	// where they scrolled apart from the page's (nowsheet.go).
 	sheet bool
@@ -371,7 +369,7 @@ type lyricsOptions struct {
 	stage *lyricStyle
 }
 
-// lyricsWith is lyrics for the options o.
+// lyricsWith follows the playing track and highlights synchronized lines.
 func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 	k := &s.lk
 	ls := &s.lyricsView
@@ -446,8 +444,18 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		}
 	}
 	size, sub, weight := k.bodySize(), k.smallSize(), k.leadWeight()
-	if o.large {
-		// The page's lyrics grow with the pane, from 2rem to 3rem.
+	largePage := where == "page"
+	var padX, gap float32 = 24, 2
+	if largePage {
+		// Reserve room for the rail and target at least twelve full-width
+		// characters per line, with a readable floor on narrow windows.
+		padX = min(24, o.pageWidth*0.03)
+		measure := o.pageWidth - lyricsRailWidth - 2*padX
+		size = min(max(k.size(1.5), measure/12.5), k.size(3))
+		gap = 0.16 * size
+		sub = max(k.bodySize(), size*0.5)
+		weight = lyricsPageWeight
+	} else if o.large {
 		size = min(max(k.size(2), s.paneWidth(c)/40), k.size(3))
 		sub = k.bodySize() * size / k.size(2)
 		weight = lyricsPageWeight
@@ -542,10 +550,11 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		// The line, then in Latin letters, then its translation, which
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
-		largePage := o.large && !o.sheet
 		p := ui.Column(c)
-		if largePage || !plain {
-			p.Padding(4, 24)
+		if largePage && !plain {
+			p.Padding(0.32*size, padX)
+		} else if largePage || !plain {
+			p.Padding(4, padX)
 		}
 		// Lines fade between their colours, the line sung now grows a
 		// little, and on the now playing page and phone sheet the lines
@@ -583,7 +592,7 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 			p.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollCenter, Animation: &lyricsSpring})
 		}
 		drawLine := func(line ui.Element) {
-			line.Gap(2).Children(func() {
+			line.Gap(gap).Children(func() {
 				if plain && !largePage {
 					s.lyricsText(c, text, size, weight, ink, words, shift, 24, 4)
 					return
@@ -593,7 +602,10 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 					s.lyricsRoman(c, roman, sub, romanWords, shift)
 				}
 				if meaning != "" {
-					ui.Text(c, meaning).FontSize(sub).TextColor(k.muted)
+					translation := ui.Text(c, meaning).FontSize(sub).TextColor(k.muted)
+					if largePage && i == active {
+						translation.TextColor(k.text)
+					}
 				}
 			})
 		}
