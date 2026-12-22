@@ -8,6 +8,8 @@ import (
 
 // playTracks plays tracks from i, as the player's PlayTracks does.
 func (s *shell) playTracks(tracks []media.Track, i int) {
+	// A late first batch must not replace a newer pick from a row or menu.
+	s.stopRoamRequest()
 	s.p.PlayTracks(tracks, i)
 }
 

@@ -51,6 +51,25 @@ func TestRoamPage(t *testing.T) {
 	}
 }
 
+func TestRoamPreviewPlay(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 780, 820)
+	show(s, tt, "/roam")
+	track := testTracks[2]
+	s.loads["roam-preview"] = &loaded[[]recommend.Choice]{done: true, value: []recommend.Choice{{Track: track}}}
+	req := s.startRoamRequest()
+	tt.Frame()
+	click(t, s, tt, locales.PanelPlayTrack(track.Title))
+	s.finishRoam(req, testTracks[:2], nil)
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == track.ID && st.Playing && !st.Roaming && len(st.Queue) == 1
+	})
+	if req.Err() == nil || s.roamContext != nil {
+		t.Fatal("preview left a pending batch active")
+	}
+}
+
 func TestRoamLateFirstBatch(t *testing.T) {
 	s := newTestShell(t)
 	old := s.startRoamRequest()

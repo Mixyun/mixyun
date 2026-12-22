@@ -49,6 +49,24 @@ func (s *shell) homePivots() []homeFilter {
 // answer for it.
 var networkOnline = func(s *shell) bool { return s.svc.Downloads.Online() }
 
+// discoveryHeader keeps actions next to the title when there's room. Source
+// filters and mode controls get the full width below it.
+func (s *shell) discoveryHeader(c *ui.Context, title string, actions func()) {
+	k := &s.lk
+	tok := k.tokens()
+	s.headTitle = title
+	ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(tok.Space3).Padding(tok.Space4, 0).Children(func() {
+		if !tabBarNames(s, c) {
+			ui.Text(c, k.words(title)).Font(k.display).FontWeight(k.displayWeight()).FontSize(tok.TypeTitle).TextColor(k.text)
+		}
+		ui.Row(c).Gap(tok.Space2).Wrap().Children(actions)
+	})
+}
+
+func (s *shell) discoveryWidth(c *ui.Context) float32 {
+	return max(0, s.paneWidth(c)-2*s.lk.gutter)
+}
+
 // homePage shows the user's own tiles, then the shelves of every service,
 // in the order the user arranged them (homelayout.go), or, while they
 // edit it, the list they arrange them in (homeedit.go).
@@ -65,17 +83,21 @@ func (s *shell) homePage(c *ui.Context) {
 		pivots := s.homePivots()
 		pick := max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.set.HomePivot }), 0)
 		before := pick
-		switch {
-		case s.phone.on:
+		if s.phone.on {
 			s.phoneHomeHeader(c, pivots, &pick)
-		case len(pivots) > 1:
-			labels := make([]string, len(pivots))
-			for i, f := range pivots {
-				labels[i] = f.label()
+		} else {
+			s.discoveryHeader(c, locales.HomeTitle(), func() {
+				if s.button(c, "home-edit", locales.HomeEditButton(), false).Clicked() {
+					s.home.editing = true
+				}
+			})
+			if len(pivots) > 1 {
+				labels := make([]string, len(pivots))
+				for i, f := range pivots {
+					labels[i] = k.words(f.label())
+				}
+				ui.Column(c).Margin(0, 0, k.tokens().Space5).Children(func() { s.chips(c, labels, nil, &pick) })
 			}
-			s.pageHeader(c, locales.HomeTitle(), labels, &pick)
-		default:
-			s.pageHeader(c, locales.HomeTitle(), nil, nil)
 		}
 		if pick != before {
 			s.set.HomePivot = string(pivots[pick].source)
@@ -94,13 +116,6 @@ func (s *shell) homePage(c *ui.Context) {
 		if last != nil && s.hides(*last) {
 			last = nil // the settings hide it (explicit.go)
 		}
-		if !s.phone.on {
-			ui.Row(c).Justify(ui.End).Margin(0, 0, 16).Children(func() {
-				if s.button(c, "home-edit", locales.HomeEditButton(), false).Clicked() {
-					s.home.editing = true
-				}
-			})
-		}
 		// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
 		likedSources, playlistSources := s.pluginLibrarySources()
 		likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
@@ -118,9 +133,7 @@ func (s *shell) homePage(c *ui.Context) {
 			if last != nil {
 				title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
 				art = last.Artwork
-				if s.phone.on {
-					glyph = icon("play")
-				}
+				glyph = icon("play")
 			}
 			// A phone's Home has the search box over it: no tile to search.
 			if (last != nil || !s.phone.on) && s.flatTile(c, "tile-last", 0, tileLarge, columns, title, caption, label, glyph, art) {
@@ -132,9 +145,16 @@ func (s *shell) homePage(c *ui.Context) {
 			}
 			offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
 			span := tileWide
-			if offer {
+			if columns == 2 {
 				span = tileSmall
-				if s.flatTile(c, "tile-spotify", 3, tileTall, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil) {
+			}
+			if offer {
+				account := tileTall
+				span = tileSmall
+				if columns == 2 {
+					account = tileWide
+				}
+				if s.flatTile(c, "tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil) {
 					s.navigate("/settings/accounts")
 				}
 			}
