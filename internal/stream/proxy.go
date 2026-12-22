@@ -184,8 +184,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// Range offsets and cached bytes belong to one representation.
-		if found.Size != old.Size || found.MimeType != old.MimeType || found.quality != old.quality ||
-			found.Itag() != old.Itag() || found.Version() != old.Version() {
+		if old.Size > 0 && (found.Size != old.Size || found.MimeType != old.MimeType || found.quality != old.quality ||
+			found.Version() != old.Version() || found.Itag() != old.Itag()) {
 			return Stream{}, errChanged
 		}
 		return found, nil
@@ -193,7 +193,22 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Fetch the first chunk before answering so failure can still set the status.
 	first, err := p.fetch(r.Context(), s, start, min(start+chunkSize-1, end))
 	if errors.Is(err, errExpired) {
-		if s, err = refresh(s); err == nil {
+		// With no earlier bytes, a refused account URL may fall back to
+		// another representation. Recompute the range for the new file.
+		if start == 0 && !strings.HasPrefix(r.Header.Get("Range"), "bytes=-") {
+			s, err = refresh(Stream{})
+			if err == nil {
+				start, end, partial, ok = parseRange(r.Header.Get("Range"), s.Size)
+				if !ok {
+					w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(s.Size, 10))
+					http.Error(w, "range not satisfiable", http.StatusRequestedRangeNotSatisfiable)
+					return
+				}
+			}
+		} else {
+			s, err = refresh(s)
+		}
+		if err == nil {
 			first, err = p.fetch(r.Context(), s, start, min(start+chunkSize-1, end))
 		}
 	}

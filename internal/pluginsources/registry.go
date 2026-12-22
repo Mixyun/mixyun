@@ -575,6 +575,15 @@ func (r *Registry) Hold(track media.Track, audio Audio) (string, error) {
 	return token, nil
 }
 
+// Holds reports whether the track's prepared handle is still valid without
+// copying its audio headers on every playback tick.
+func (r *Registry) Holds(token, trackID string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	h := r.held[token]
+	return h != nil && h.Track.ID == trackID && r.bySource[h.Source] != nil && time.Now().Before(h.until)
+}
+
 // Held returns the prepared audio of token while its source remains loaded.
 func (r *Registry) Held(token string) (Held, bool) {
 	r.mu.RLock()

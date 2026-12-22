@@ -248,6 +248,7 @@ func (p *Player) ToggleMute() {
 // the speed of its kind.
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
+		p.checkPreload()
 		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
 			p.cancelFallback()
 			f.exhausted()
@@ -291,7 +292,7 @@ func (p *Player) SettingsChanged(s settings.Settings) {
 func (p *Player) switchAudio(on bool) {
 	p.surround = on
 	src := p.s.Source
-	p.prefetched = ""
+	p.discardPreload()
 	p.stereoOnly = false // 5.1 that failed is tried again
 	if !on {
 		p.stopReadying()
@@ -455,6 +456,10 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 	p.unsounded = false
 	p.emit(TrackChange)
 	p.report()
+	if src, ok := p.takePluginPreload(entry); ok {
+		p.loadStream(src, start, autoplay)
+		return
+	}
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, entry.Track) }, func(src Source, err error) {
 		if token != p.loadToken {
 			return
@@ -751,6 +756,7 @@ func (p *Player) retryStream(why string) {
 
 // onProgress counts the play, prepares the next track, and crossfades.
 func (p *Player) onProgress() {
+	p.checkPreload()
 	entry, ok := p.s.Current()
 	if !ok {
 		return
@@ -780,7 +786,8 @@ func (p *Player) onProgress() {
 		go p.svc.RecordPlay(entry.Track)
 	}
 	next, hasNext := p.s.UpNext()
-	if hasNext && next.UID != entry.UID && p.prepared != next.UID && pos > prepareAfter {
+	_, _, plugin := media.ParsePluginSource(next.Track.RecordingSource())
+	if hasNext && !plugin && next.UID != entry.UID && p.prepared != next.UID && pos > prepareAfter && p.sourceEnabled(next.Track) {
 		// Finding the next track's stream costs a request; downloading its
 		// audio waits until this track has played a while, so that skipping
 		// through a queue doesn't download every track.
@@ -814,19 +821,19 @@ func (p *Player) onProgress() {
 func (p *Player) stillNext(next Item, token int, quality settings.Quality) bool {
 	up, ok := p.s.UpNext()
 	return ok && up.UID == next.UID && up.Track.ID == next.Track.ID && token == p.loadToken &&
-		p.loaded && !p.s.Waiting && p.retry.n == 0 && p.svc.Settings().Quality == quality &&
+		p.loaded && !p.s.Waiting && p.retry.n == 0 && p.playbackQuality() == quality &&
 		p.sourceEnabled(up.Track) && p.mayStart(up)
 }
 
 // preload downloads the audio of next, which plays after the current
 // track, so that it plays at once.
 func (p *Player) preload(next Item) {
-	token, quality := p.loadToken, p.svc.Settings().Quality
+	token, quality := p.loadToken, p.playbackQuality()
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, func(src Source, err error) {
 		if p.prefetched != next.UID || token != p.loadToken {
 			return
 		}
-		if !p.stillNext(next, token, quality) {
+		if !p.stillNext(next, token, quality) || !p.pluginValid(src) {
 			p.prefetched = ""
 			return
 		}
@@ -834,6 +841,7 @@ func (p *Player) preload(next Item) {
 		// behind its live edge by then. Nor is an episode, which the
 		// engine would hold whole beside the track that plays.
 		if err == nil && src.Mode == ModeStream && src.URL != "" && !src.Live && !spoken(next.Track) {
+			p.preloadReady = &readyPreload{item: next, src: src, quality: quality}
 			p.partsFor(src.audio(p.surround), src)
 			p.stream.Preload(src.audio(p.surround))
 			if p.followable(next) {
@@ -895,10 +903,10 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		return
 	}
 	p.crossfading = true
-	token, quality, seek := p.loadToken, p.svc.Settings().Quality, p.s.SeekRevision
-	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, func(src Source, err error) {
+	token, quality, seek := p.loadToken, p.playbackQuality(), p.s.SeekRevision
+	start := func(src Source, err error) {
 		if p.paused || !p.stillNext(next, token, quality) || p.out.Stream != nil ||
-			p.s.SeekRevision != seek || time.Duration(p.svc.Settings().Crossfade)*time.Second != fade {
+			p.s.SeekRevision != seek || !p.pluginValid(src) || time.Duration(p.svc.Settings().Crossfade)*time.Second != fade {
 			// Reconsider the current queue and settings on the next progress tick.
 			p.crossfading = false
 			return
@@ -913,6 +921,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		if i < 0 || p.s.Queue[i].Skip != "" {
 			return // gone, or labeled meanwhile: it's passed over in turn
 		}
+		p.preloadReady = nil
 		p.fadingInto(next)
 		p.finishListening(recommend.NaturalEnd)
 		p.beginLoad()
@@ -945,7 +954,12 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		p.currentParts(url, src)
 		_ = p.stream.Crossfade(url, fade, p.cue(0, false))
 		p.readySurround()
-	})
+	}
+	if src, ok := p.takePluginPreload(next); ok {
+		start(src, nil)
+		return
+	}
+	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, start)
 }
 
 func (p *Player) play() {

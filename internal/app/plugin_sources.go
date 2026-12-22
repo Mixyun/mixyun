@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -18,6 +19,11 @@ func (a *App) PluginSources() *pluginsources.Registry {
 		a.pluginSources = pluginsources.New()
 	})
 	return a.pluginSources
+}
+
+func (s playerServices) PluginPreloadValid(src player.Source) bool {
+	token, ok := strings.CutPrefix(src.URL, schemeURL(streamScheme)+"plugin/")
+	return ok && s.a.PluginSources().Holds(token, src.Track.ID)
 }
 
 // preparePluginStream asks a loaded plugin source for a track's temporary

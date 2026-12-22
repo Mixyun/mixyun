@@ -211,7 +211,7 @@ func (p *Player) prefetchOnline(uid string) {
 // track prepared again, so that both play at once.
 func (p *Player) Woke() {
 	p.do(func() {
-		p.prefetched = ""
+		p.discardPreload()
 		p.retry.n = 0
 		n, ok := p.network()
 		if !ok {

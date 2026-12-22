@@ -77,7 +77,14 @@ func TestPreparePluginStreamHoldsValidatedAudio(t *testing.T) {
 		t.Fatalf("held = %+v, %v", held, ok)
 	}
 	// Disabling the plugin drops the handle and refuses the prepared stream.
+	svc := playerServices{a: a}
+	if !svc.PluginPreloadValid(playerSource(src)) {
+		t.Fatal("newly prepared plugin stream unavailable")
+	}
 	remove()
+	if svc.PluginPreloadValid(playerSource(src)) {
+		t.Fatal("disabled plugin retained a preload")
+	}
 	if _, err := a.openNative(t.Context(), src.URL, func() bool { return false }); err == nil {
 		t.Fatal("disabled source's prepared stream opened")
 	}

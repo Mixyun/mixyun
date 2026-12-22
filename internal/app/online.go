@@ -70,6 +70,9 @@ func (a *App) setMetered(metered bool) {
 	s := a.settings.Get()
 	a.downloads.SetMetered(metered, s.DownloadOnMetered)
 	a.resolver.SetQuality(stream.Quality(a.streamQuality(s)))
+	if p := a.goPlayer.Load(); p != nil {
+		p.CheckPreload()
+	}
 }
 
 // streamQuality is the quality the streams take under the settings s: data

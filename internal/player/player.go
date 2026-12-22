@@ -419,6 +419,7 @@ type Services interface {
 type Stream interface {
 	// Load and Crossfade start a track as cue asks, as the engine's do.
 	Load(url string, cue audio.Cue) error
+	// An empty URL discards the idle preload without stopping playback.
 	Preload(url string)
 	// Follow has the track playing run into url, preloaded, as it ends,
 	// without a gap, as the engine's does: "" follows nothing.
@@ -599,6 +600,7 @@ type Player struct {
 	counted      string
 	prepared     string
 	prefetched   string
+	preloadReady *readyPreload
 	// following is the entry the engine runs the current track into as it
 	// ends, without a gap (Follow): "" for none.
 	following   string
@@ -884,6 +886,9 @@ func (p *Player) run() {
 			p.saveAsked = false
 			fn()
 			p.checkFollow()
+			if slices.Contains(p.events, QueueChange) {
+				p.checkPreload()
+			}
 			if !p.saveAsked && slices.Contains(p.events, QueueChange) {
 				// An edit of the queue is kept, also while nothing plays to
 				// report it.
