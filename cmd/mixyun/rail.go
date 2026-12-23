@@ -56,6 +56,9 @@ func (s *shell) canExpandRail(c *ui.Context) bool {
 // railFolded tells whether the rail shows its icons only: as the user
 // chose, or in a narrow window, unless the user unfolded it there.
 func (s *shell) railFolded() bool {
+	if s.nowControls.active {
+		return !s.nowControls.expanded
+	}
 	if s.narrowFold != nil {
 		return *s.narrowFold
 	}
@@ -69,14 +72,20 @@ func (s *shell) railWidth() float32 {
 		return 0
 	}
 	if s.railFolded() {
-		return 76
+		return foldedRailWidth
 	}
 	return s.lk.rail
 }
 
+const foldedRailWidth = 76
+
 // toggleRail folds or unfolds the rail: in the settings, or in a narrow
 // window until it widens.
 func (s *shell) toggleRail() {
+	if s.nowControls.active {
+		s.nowControls.expanded = !s.nowControls.expanded
+		return
+	}
 	folded := !s.railFolded()
 	if s.narrow {
 		s.narrowFold = &folded
@@ -121,7 +130,7 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 	if edges.active {
 		rail.Absolute().Top(0).Left(0).Bottom(0).Background(withAlpha(k.bg, 0.96)).ZIndex(2)
 	}
-	edges.slide(c, rail, edges.x, s.railWidth(), 0)
+	edges.slide(c, rail, s.railWidth(), 0)
 	rail.Children(func() {
 		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
 			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
