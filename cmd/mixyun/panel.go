@@ -72,14 +72,11 @@ func (s *shell) playbackQueue(c *ui.Context, stacked bool) {
 	compact := stacked || h < 380 || w < 720
 	top := float32(0)
 	if !stacked && s.nowControls.active {
-		top = max(48, c.TitleBar().Height) + 8
+		top = max(48, c.TitleBar().Height)
 	}
 	bg := mixUI(k.surface, k.accent, 0.075)
-	panel := ui.Column(c.Key("now-queue")).Grow(1).MinHeight(0).FillWidth().MaxWidth(496).AlignSelf(ui.Center).Margin(top, 0, 24).
-		Radius(14).Background(bg).Border(1, withAlpha(k.text, 0.09)).Clip()
-	if !compact {
-		panel.MaxHeight(196 + float32(max(1, s.upcoming()))*queueRowHeight)
-	}
+	panel := ui.Column(c.Key("now-queue")).Grow(1).MinHeight(0).FillWidth().MaxWidth(496).AlignSelf(ui.Center).
+		Padding(top, 0, 0).Background(bg).Clip()
 	panel.Children(func() {
 		title := k.words(locales.PanelUpNext())
 		if cur, ok := s.st.Current(); ok && !compact {

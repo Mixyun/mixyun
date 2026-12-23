@@ -137,7 +137,6 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 			}
 			right.Children(func() {
 				if desktop && s.nowQueue {
-					right.Justify(ui.Center)
 					s.playbackQueue(c, lay.Stack)
 					return
 				}

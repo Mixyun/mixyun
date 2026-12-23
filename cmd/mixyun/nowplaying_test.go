@@ -113,6 +113,9 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 	tt.Advance(4 * time.Second)
 	tt.Advance(time.Second)
 	current, ok := tt.Find(locales.PanelPlayTrack(testTracks[0].Title))
+	if current.Y > 110 {
+		t.Fatalf("short queue left space above the current track: %v", current)
+	}
 	next, found := tt.Find(locales.PanelPlayTrack(testTracks[1].Title))
 	if !ok || !found || current.X != next.X || current.W <= next.W || current.Y+current.H >= next.Y {
 		t.Fatalf("current %v, next %v", current, next)
