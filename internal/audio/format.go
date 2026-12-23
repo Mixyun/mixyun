@@ -157,6 +157,8 @@ func (d *deck) format() (Format, bool) {
 // Loaded is what the engine's active deck plays: the track it loaded,
 // what its file holds, and how loud it plays it.
 type Loaded struct {
+	// CacheKey identifies the active representation when the source supplies one.
+	CacheKey string `json:"-"`
 	// URL is the address the deck loaded, as Load or Crossfade had it.
 	URL string
 	// Format is what the track's file holds, once Ready: the deck read
@@ -202,6 +204,12 @@ func (e *Engine) Loaded() (Loaded, bool) {
 	}
 	l.URL = d.url
 	l.Format, l.Ready = d.format()
+	d.mu.Lock()
+	src := d.src
+	d.mu.Unlock()
+	if keyed, ok := src.(interface{ CacheKey() string }); ok {
+		l.CacheKey = keyed.CacheKey()
+	}
 	if lkfs := math.Float64frombits(d.lkfs.Load()); !math.IsNaN(lkfs) {
 		l.LKFS, l.Measured = lkfs, true
 		if l.EvenLoudness {

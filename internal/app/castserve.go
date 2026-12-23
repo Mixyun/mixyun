@@ -99,7 +99,7 @@ func (a *App) castContentType(videoID string, surround bool) string {
 			return baseType(rec.Header().Get("Content-Type"))
 		}
 	}
-	if _, mt, ok := a.cache.Find(videoID); ok {
+	if _, mt, ok := a.cache.Find(a.stereoKey(videoID)); ok {
 		return baseType(mt)
 	}
 	if a.resolver.Fresh(videoID) {

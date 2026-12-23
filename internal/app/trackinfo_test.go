@@ -67,6 +67,25 @@ func TestTrackInfoOfAFile(t *testing.T) {
 	}
 }
 
+func TestTrackInfoKeepsOpenedQuality(t *testing.T) {
+	a := newQuietApp(t, nil)
+	const id = "aaaaaaaaaaa"
+	tr := ytTrack(id)
+	now := &player.Source{Mode: player.ModeStream, URL: streamURL(id), Track: tr}
+	key := stream.StereoKey(id, stream.QualitySaver)
+	if err := os.MkdirAll(a.cache.Dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(a.cache.Dir, key+".webm")
+	if err := os.WriteFile(path, []byte("saver"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	withEngine(t, audio.Loaded{URL: now.URL, Ready: true, CacheKey: key})
+	if info := infoOf(t, a, tr, now); info.File == nil || info.File.Path != path {
+		t.Fatalf("expected the opened saver file, got %+v", info.File)
+	}
+}
+
 // TestTrackInfoOfATrackPlaying tells what the engine plays of the track
 // that plays, and how loud: only when it's what the engine plays.
 func TestTrackInfoOfATrackPlaying(t *testing.T) {
