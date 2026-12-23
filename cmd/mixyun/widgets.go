@@ -567,6 +567,9 @@ func (s *shell) cover(c *ui.Context, key string, images []media.Image, size floa
 	frame.Children(func() {
 		if b != nil {
 			ui.Image(c, b).Size(size, size).Fit(ui.Cover).Radius(r)
+		} else if key == "sleeve" {
+			frame.Gradient(k.surface3.Mix(k.accent, 0.18), k.surface3, 145).AlignItems(ui.Center).Justify(ui.Center)
+			ui.Icon(c, icon("disc")).FontSize(size * 0.5).TextColor(k.muted)
 		}
 	})
 	return frame

@@ -373,6 +373,26 @@ func (s *shell) stageCredit(c *ui.Context, ly lyrics.Lyrics) {
 	})
 }
 
+// pageLyricsStatus keeps the source picker available even when a track is
+// marked instrumental. Only transient failures offer a retry.
+func (s *shell) pageLyricsStatus(c *ui.Context, track media.Track, message string, err error) {
+	k := &s.lk
+	ui.Column(c).Grow(1).MinHeight(0).Justify(ui.Center).AlignItems(ui.Center).Gap(k.tokens().Space4).Children(func() {
+		title := ui.Text(c, message).TextAlign(ui.Center).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).TextColor(k.text)
+		if err != nil {
+			title.Tooltip(err.Error())
+		}
+		ui.Row(c).Wrap().Justify(ui.Center).Gap(8).Children(func() {
+			if err != nil && s.button(c, "lyrics-retry-page", locales.WidgetsTryAgain(), true).Clicked() {
+				s.forget("lyrics:" + track.ID)
+			}
+			if s.button(c, "lyrics-choice-empty-page", locales.LyricsChoiceOpen(), false).Clicked() {
+				s.openLyricsChoice(track)
+			}
+		})
+	})
+}
+
 // lyricsEmpty says why there are no lyrics to show, in the panel's ink, or
 // the stage's when o is for the stage.
 func (s *shell) lyricsEmpty(c *ui.Context, o lyricsOptions, text string) {
@@ -382,16 +402,13 @@ func (s *shell) lyricsEmpty(c *ui.Context, o lyricsOptions, text string) {
 		}
 	}
 	if o.stage == nil {
-		s.emptyIn(c, text)
 		if o.large && !o.sheet {
 			if cur, ok := s.st.Current(); ok && !cur.Track.IsEpisode() {
-				ui.Row(c).Padding(0, 24, 8).Children(func() {
-					if s.button(c, "lyrics-choice-empty-page", locales.LyricsChoiceOpen(), false).Clicked() {
-						s.openLyricsChoice(cur.Track)
-					}
-				})
+				s.pageLyricsStatus(c, cur.Track, text, nil)
+				return
 			}
 		}
+		s.emptyIn(c, text)
 		return
 	}
 	ui.Text(c, text).FontSize(s.lk.size(1.25)).TextColor(stageDim).Padding(8, 28)
