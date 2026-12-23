@@ -21,6 +21,8 @@
   "zoom": 1.25,
   "sidebarCollapsed": true,
   "wavyProgress": true,
+  "showSpectrum": false,
+  "spectrumPosition": "player-bar",
   "coverBackdrop": false,
   "coverBackdropVeil": 0.7,
   "frostedGlass": false,

@@ -15,8 +15,9 @@ import (
 // broken.
 func TestVisualizerOfSilence(t *testing.T) {
 	s := newTestShell(t)
+	s.st.Playing = true
 	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 240) })
+		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 80) })
 	}, 240, 240)
 	tt.Frame()
 	img := tt.Image()

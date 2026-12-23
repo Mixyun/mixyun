@@ -19,6 +19,10 @@ import (
 // shortcut: its buttons are fixed; show, hide and reorder them as upstream's fzn0x/mixmusic#588 settles (#6).
 func (s *shell) playerBar(c *ui.Context) {
 	k := &s.lk
+	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
+		// Keep the strip reserved while paused so page content never jumps.
+		ui.Box(c).Height(12).Shrink(0).Children(func() { s.visualizer(c, 12) })
+	}
 	bar := ui.Row(c).Height(k.player).Shrink(0).Padding(0, 24, 0, 16).Gap(24)
 	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
 	bare := s.onBackdrop()
@@ -255,7 +259,6 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 }
 
 func (s *shell) transport(c *ui.Context) {
-	k := &s.lk
 	_, hasTrack := s.st.Current()
 	ui.Row(c).Gap(12).Children(func() {
 		if s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Clicked() {
@@ -269,7 +272,11 @@ func (s *shell) transport(c *ui.Context) {
 		name, label := toggleOf(s.st)
 		main := s.roundButton(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
 		if pulses(s.st) {
-			main.Opacity(0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut))
+			opacity := float32(0.7)
+			if !c.Preferences().ReduceMotion {
+				opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
+			}
+			main.Opacity(opacity)
 		}
 		if main.Clicked() {
 			s.tick(feelLight)
@@ -291,7 +298,6 @@ func (s *shell) transport(c *ui.Context) {
 			s.p.CycleRepeat()
 		}
 	})
-	_ = k
 }
 
 // toggleOf is the icon and the label of the play button, which tells

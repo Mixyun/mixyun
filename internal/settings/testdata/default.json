@@ -17,6 +17,8 @@
   "zoom": 1,
   "sidebarCollapsed": false,
   "wavyProgress": false,
+  "showSpectrum": true,
+  "spectrumPosition": "cover-bottom",
   "coverBackdrop": true,
   "coverBackdropVeil": 0.55,
   "frostedGlass": true,

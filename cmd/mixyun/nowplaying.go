@@ -5,13 +5,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
 // nowPlayingPage gives the track playing the whole pane: its sleeve under
 // a visualizer, or the picture of a music video, with its credits under
 // it, and its lyrics.
-// shortcut: the visualizer, the quality line and plugins' widgets always show; switches for them once users ask (#6).
 func (s *shell) nowPlayingPage(c *ui.Context) {
 	k := &s.lk
 	tok := k.tokens()
@@ -125,21 +126,42 @@ func (s *shell) onBackdrop() bool {
 	return ok && s.set.CoverBackdrop && s.router.Path() == "/now-playing"
 }
 
-// visualizer draws the spectrum of what plays over the foot of the sleeve,
-// in the accent, at every frame while it plays. Where MixMusic hears
-// nothing, as of a Spotify device elsewhere, it draws nothing.
-func (s *shell) visualizer(c *ui.Context, size float32) {
-	k := &s.lk
-	ui.Box(c).Absolute().Left(0).Bottom(0).Size(size, size/3).PassThrough().Label(locales.NowPlayingVisualizer()).Draw(func(p *ui.Painter, r ui.Rect) {
-		bins := s.svc.Player.NativeAnalyser(false, false).Bytes
-		const bars = 48
-		if len(bins) < bars {
+// spectrumVisible gates both the analyser and the painter's frame requests.
+func (s *shell) spectrumVisible(c *ui.Context) bool {
+	return s.set.ShowSpectrum && s.st.Playing && !s.st.Buffering && !s.st.Waiting && !c.Preferences().ReduceMotion
+}
+
+// visualizer anchors the bars to the selected edge of the artwork or player bar.
+func (s *shell) visualizer(c *ui.Context, height float32) {
+	if !s.spectrumVisible(c) {
+		return
+	}
+	position := s.set.SpectrumPosition
+	top := position == settings.SpectrumCoverTop
+	spectrum := ui.Box(c.Key("audio-spectrum")).Absolute().Left(0).Right(0).Height(height).PassThrough().Label(locales.NowPlayingVisualizer())
+	if top {
+		spectrum.Top(0)
+	} else {
+		spectrum.Bottom(0)
+	}
+	ink := s.lk.accent.Alpha(0.85)
+	spectrum.Draw(func(p *ui.Painter, r ui.Rect) {
+		if r.W < 4 || r.H < 2 {
+			return
+		}
+		var analysis audio.Analysis
+		if !s.svc.Player.ReadAnalysis(&analysis) {
 			// Nothing heard here: look again in a second rather than at every frame.
 			p.After(time.Second)
 			return
 		}
-		p.AnimationFrameRate(60) // bars look as smooth at 60 as at 120 Hz, for half the frames
-		w := r.W / bars
+		bins := analysis.Bytes[:]
+		bars := min(48, int(r.W/4))
+		if position == settings.SpectrumPlayerBar {
+			bars = min(len(bins)/2, int(r.W/4))
+		}
+		w := r.W / float32(bars)
+		visible := false
 		for i := range bars {
 			// The lower bins carry the music: spread them over the bars.
 			v := float32(bins[i*len(bins)/(bars*2)]) / 255
@@ -147,8 +169,19 @@ func (s *shell) visualizer(c *ui.Context, size float32) {
 				// Silence: a flat line of bars would look broken.
 				continue
 			}
+			visible = true
 			h := max(2, v*r.H)
-			p.Fill(ui.Rect{X: r.X + float32(i)*w + 1, Y: r.Y + r.H - h, W: w - 2, H: h}, k.accent.Alpha(0.85), 0)
+			y := r.Y + r.H - h
+			if top {
+				y = r.Y
+			}
+			p.Fill(ui.Rect{X: r.X + float32(i)*w + 1, Y: y, W: w - 2, H: h}, ink, (w-2)/2)
+		}
+		if visible {
+			p.AnimationFrameRate(60)
+		} else {
+			// Silent tracks still return a full array of zeroes.
+			p.After(100 * time.Millisecond)
 		}
 	})
 }

@@ -191,8 +191,14 @@ func (s *shell) backdropGround(c *ui.Context, amb ambient) {
 // ground at the foot.
 func (s *shell) backdropWash(c *ui.Context, amb ambient) {
 	veil := float32(s.set.CoverBackdropVeil)
-	ui.Box(c.Key("backdrop-wash")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
-		Gradient(backdropWash(amb, s.lk.bg, veil, 0), backdropWash(amb, s.lk.bg, veil, 1), 180)
+	wash := ui.Box(c.Key("backdrop-wash")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough()
+	// The palette can arrive after the image. Ease the tint on the existing
+	// gradient without generating another blurred bitmap.
+	top := backdropWash(amb, s.lk.bg, veil, 0)
+	if !c.Preferences().ReduceMotion {
+		top = wash.AnimateColor("tint", top, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
+	}
+	wash.Gradient(top, backdropWash(amb, s.lk.bg, veil, 1), 180)
 }
 
 // fadeBackdrop fades the previous cover out over the new one. The first
