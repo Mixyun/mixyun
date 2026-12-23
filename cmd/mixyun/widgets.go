@@ -398,7 +398,18 @@ func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts
 	if wrap {
 		fit = 0.6
 	}
-	ui.Column(c).Padding(16, 0, 28).Gap(20).Children(func() {
+	header := ui.Column(c).Padding(16, 0, 28).Gap(20)
+	path := s.router.Path()
+	if !s.phone.on && (path == "/search" || path == "/library" || strings.HasPrefix(path, "/library/") ||
+		strings.HasPrefix(path, "/album/") || strings.HasPrefix(path, "/playlist/")) {
+		tok := k.tokens()
+		header.Padding(tok.Space4, 0).Gap(tok.Space3)
+		if pane < k.size(43) {
+			size = min(size*fit, tok.TypeTitle)
+			fit, wrap = 1, true
+		}
+	}
+	header.Children(func() {
 		if title != "" {
 			t := ui.Text(c, title).FontSize(size * fit).FontWeight(k.displayWeight()).Font(k.display).
 				LetterSpacing(k.tracking(-0.02, size*fit)).LineHeight(leading).TextColor(k.text).MinWidth(0)
@@ -680,6 +691,11 @@ func (s *shell) problem(c *ui.Context, err error, retry func()) {
 // emptyLine is a muted line that tells a list has nothing.
 func (s *shell) emptyLine(c *ui.Context, text string) {
 	ui.Text(c, text).FontSize(s.lk.bodySize()).TextColor(s.lk.muted).PaddingY(8)
+}
+
+// catalogWidth excludes both margins of a scrolling catalog page.
+func (s *shell) catalogWidth(c *ui.Context) float32 {
+	return max(0, s.paneWidth(c)-2*s.lk.gutter)
 }
 
 // paneWidth is the width of the main pane: the window's, but the rail's

@@ -181,6 +181,8 @@ func (run *interactiveSearch) ordered(response app.SearchResponse) media.SearchR
 }
 
 func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
+	k := &s.lk
+	tok := k.tokens()
 	for _, source := range run.sources {
 		if !s.sourceOn(source) {
 			continue
@@ -190,21 +192,27 @@ func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
 		}
 		label := s.searchScopeSourceLabel(source)
 		if err := run.failed[source]; err != nil {
-			ui.Text(c, label+" · "+err.Error()).TextColor(s.lk.danger)
-			if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Disabled(!run.result.done).Clicked() {
-				s.retrySearchSource(run, source)
-			}
+			ui.Row(c).AlignItems(ui.Center).Gap(tok.Space3).Padding(tok.Space3).Margin(0, 0, tok.Space2).
+				Background(k.danger.Alpha(0.12).Over(k.bg)).Radius(tok.RadiusSm).Children(func() {
+				ui.Text(c, label+" · "+err.Error()).Grow(1).MinWidth(0).FontSize(tok.TypeBody).TextColor(k.text)
+				if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Shrink(0).Disabled(!run.result.done).Clicked() {
+					s.retrySearchSource(run, source)
+				}
+			})
 			continue
 		}
 		if !slices.Contains(run.order, source) {
 			if !run.result.done || run.retrying[source] {
-				ui.Text(c, label+" · "+locales.WidgetsLoading()).TextColor(s.lk.muted)
+				ui.Row(c).Gap(tok.Space2).PaddingY(tok.Space1).AlignItems(ui.Center).Children(func() {
+					ui.Spinner(c)
+					ui.Text(c, label+" · "+locales.WidgetsLoading()).FontSize(tok.TypeSmall).TextColor(k.muted)
+				})
 			}
 			continue
 		}
 		found := sourceResults(run.partial, source)
 		total := len(found.Tracks) + len(found.Videos) + len(found.Artists) + len(found.Albums) + len(found.Playlists)
-		ui.Text(c, label+" · "+count(total)).TextColor(s.lk.muted)
+		ui.Text(c, label+" · "+count(total)).FontSize(tok.TypeSmall).TextColor(k.muted).PaddingY(tok.Space1)
 	}
 }
 

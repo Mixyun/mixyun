@@ -155,8 +155,43 @@ func TestSearchRecordingGroupsLowConfidenceSeparate(t *testing.T) {
 	if !tt.HasText("Harbour") || !tt.HasText("Harbour (Demo)") {
 		t.Fatalf("low-confidence Harbour pair not shown separately: %q", tt.Texts())
 	}
-	if textCount(tt, "2 sources") != 2 {
-		t.Fatalf("expected exactly 1 expandable group, got %d in %q", textCount(tt, "2 sources")/2, tt.Texts())
+	// Compact rows display just the count. Count the actual buttons in both
+	// layouts instead of counting a label and its optional visible copy.
+	buttons := 0
+	for _, node := range tt.AccessAll() {
+		if node.Role == ui.RoleButton && node.Name == locales.SearchGroupSources(2) {
+			buttons++
+		}
+	}
+	if buttons != 1 {
+		t.Fatalf("expected exactly 1 expandable group, got %d in %q", buttons, tt.Texts())
+	}
+}
+
+func TestNarrowSearchGroupTitle(t *testing.T) {
+	s, tt := themed(t, "mix", settings.LayoutBlend)
+	st := s.svc.Preferences.Get()
+	st.FontScale = 1.3
+	if _, err := s.svc.Preferences.Set(st); err != nil {
+		t.Fatal(err)
+	}
+	s.refresh()
+	tt.SetSize(780, 820)
+	a := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Night Drive Through the City",
+		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
+		DurationMs: 240000, ISRC: "US1234500001", Plays: 11200000}
+	b := a
+	b.ID, b.Source = "yt:aaaaaaaaaaa", media.SourceYouTube
+	r := app.SearchResponse{SpotifySignedIn: true, Spotify: media.SearchResults{Tracks: []media.Track{a}}, YouTube: media.SearchResults{Tracks: []media.Track{b}}}
+	r.Aggregated = aggregateSearchResponse(r)
+	s.loads["search:night drive"] = &loaded[app.SearchResponse]{done: true, value: r}
+	show(s, tt, searchPath("night drive"))
+	if title, ok := tt.Find(a.Title); !ok || title.W < 180 {
+		t.Fatalf("source button and columns squeezed the title: %v", title)
+	}
+	click(t, s, tt, locales.SearchGroupSources(2))
+	if _, ok := tt.Find(locales.SearchGroupPickLabel("Spotify", a.Title)); !ok {
+		t.Fatal("compact source button did not reveal the Spotify version")
 	}
 }
 

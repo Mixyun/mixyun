@@ -76,7 +76,10 @@ func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track
 	view := tool.viewOf(tracks, s.svc.Collection)
 	row, pin := s.pinRow(c, key+"-tools")
 	query, sort := tool.query, tool.sort
-	row.Gap(12).Children(func() {
+	if !s.phone.on && s.catalogWidth(c) < 352+k.size(7) {
+		row.Wrap()
+	}
+	row.Gap(k.tokens().Space3).Children(func() {
 		s.filterBox(c, key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]

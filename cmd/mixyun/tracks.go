@@ -105,7 +105,9 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	k := &s.lk
 	rowSuffix, itemKey := trackRowSuffix(i, t, o)
 	row := ui.Row(c.Key(key+"-"+rowSuffix)).Height(k.row).Padding(0, 8).Gap(16).Radius(k.radiusSm)
-	if s.phone.on {
+	width := s.catalogWidth(c)
+	compact := width < k.size(43)
+	if s.phone.on || compact {
 		row.Gap(8).Padding(0, 4)
 	}
 	ink, sub := k.text, k.muted
@@ -145,13 +147,11 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	}
 	row.ContextMenu(menu)
 	hovered := hovers(c, row)
-	// A phone's row has no room for a computer's columns of the album and
-	// the plays: with them, the title's column, which starts from nothing,
-	// got none, and only the "e" of an explicit song showed. The plays go
-	// after the artists instead.
-	album, plays := o.album && !s.phone.on, o.plays && !s.phone.on
+	// Reserve room for the source picker before adding secondary columns.
+	album := o.album && !s.phone.on && width >= k.size(36) && (!o.plays || width >= k.size(53))
+	plays := o.plays && !s.phone.on && !compact
 	playsAfter := ""
-	if o.plays && s.phone.on {
+	if o.plays && !plays && (s.phone.on || width >= k.size(25)) {
 		playsAfter = playsLabel(t)
 	}
 	// A row of 60px or more shows larger artwork.
@@ -201,7 +201,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		})
 		ui.Column(c).Grow(2).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
+				ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0).Tooltip(t.Title)
 				s.explicitMark(c, t, sub)
 				if o.titleBadge != nil {
 					o.titleBadge(c, i, t, ink, sub)
@@ -222,7 +222,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			}
 		})
 		// A narrow pane gives the title the album's room.
-		if album && s.paneWidth(c) >= 640 {
+		if album {
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				if t.Album == nil {
 					return
@@ -245,7 +245,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			// Its column stays where none is said, to keep the others in
 			// line.
 			ui.Text(c, playsLabel(t)).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").
-				Width(88).TextAlign(ui.End).Shrink(0)
+				Width(k.size(6)).SingleLine().TextAlign(ui.End).Shrink(0)
 		}
 		if o.sourceSlot != nil {
 			o.sourceSlot(c, i, t, current)
@@ -273,7 +273,7 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 			if s.phone.on {
 				time.Shrink(0)
 			} else {
-				time.Width(48)
+				time.Width(k.size(3)).SingleLine().Shrink(0)
 			}
 		}
 		// The menu, without a right click: shown on the row the pointer is
