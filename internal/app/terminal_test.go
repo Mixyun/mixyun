@@ -9,7 +9,9 @@ import (
 )
 
 func TestDesktopTerminalControl(t *testing.T) {
-	a := newQuietApp(t, nil)
+	a := newQuietApp(t, func(o *Options) {
+		o.OutputDevices = func() ([]OutputDevice, error) { return []OutputDevice{{ID: "test", Name: "Speakers"}}, nil }
+	})
 	stop, err := a.StartTerminalControl()
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +30,14 @@ func TestDesktopTerminalControl(t *testing.T) {
 	}
 	if call("pause", 0).Playing {
 		t.Error("still playing")
+	}
+	for _, r := range []control.Request{{Command: "like"}, {Command: "quality", Argument: "saver"}, {Command: "device", Argument: "test"}} {
+		if res, err := control.Call(t.Context(), a.opts.DataDir, r); err != nil || !res.OK {
+			t.Fatalf("%+v: %v %s", r, err, res.Error)
+		}
+	}
+	if !a.IsLiked("yt:one") || a.resolver.Quality() != "saver" || a.settings.Get().OutputDevice.ID != "test" || p.State().Playing {
+		t.Fatal("desktop controls did not apply or resumed playback")
 	}
 	if call("seek", 12).Position != 12000 {
 		t.Error("wrong position")

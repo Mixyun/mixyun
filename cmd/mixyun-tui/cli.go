@@ -22,6 +22,11 @@ const usage = `Usage of mixyun:
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
        mixyun lyrics [--json]
+       mixyun liked | like | unlike [--id TRACK_ID] [--json]
+       mixyun playlist create TITLE | playlist add LOCAL_ID [--id TRACK_ID] [--json]
+       mixyun quality [best | saver] [--json]
+       mixyun devices | device ID | device default [--json]
+       Likes and playlist writes are local. Omit --id for the current song.
        mixyun playlists [--offset N] [--limit 1..100] [--json]
        mixyun playlist ID [--offset N] [--limit 1..100] [--json]
        mixyun search QUERY [--source SOURCE] [--limit 1..100] [--json]
@@ -38,12 +43,26 @@ func parseCommand(args []string) (control.Request, error) {
 	if len(args) == 0 {
 		return r, errors.New("missing command")
 	}
+	if strings.HasPrefix(args[0], "playlist-") {
+		return r, errors.New("use playlist followed by a subcommand")
+	}
 	if strings.HasPrefix(args[0], "queue-") {
 		return r, errors.New("use queue followed by a subcommand")
 	}
 	r.Command = args[0]
 	args = args[1:]
 	switch r.Command {
+	case "quality", "device", "devices":
+		if len(args) == 0 && r.Command != "device" {
+			return r, r.Validate()
+		}
+		if len(args) != 1 || r.Command == "devices" || strings.TrimSpace(args[0]) == "" {
+			return r, errors.New("expected one audio setting")
+		}
+		r.Argument = strings.TrimSpace(args[0])
+		return r, r.Validate()
+	case "like", "liked", "unlike":
+		return libraryTrack(r, args)
 	case "queue":
 		return parseQueue(args)
 	case "volume", "seek":
@@ -63,6 +82,20 @@ func parseCommand(args []string) (control.Request, error) {
 		r.Query = strings.TrimSpace(args[0])
 		args = args[1:]
 	case "playlist":
+		if len(args) > 0 && (args[0] == "create" || args[0] == "add") {
+			if len(args) < 2 {
+				return r, errors.New("missing playlist title or ID")
+			}
+			r.Command = "playlist-" + args[0]
+			r.Argument = strings.TrimSpace(args[1])
+			if r.Command == "playlist-add" {
+				return libraryTrack(r, args[2:])
+			}
+			if len(args) != 2 {
+				return r, errors.New("expected one playlist title")
+			}
+			return r, r.Validate()
+		}
 		if len(args) == 0 {
 			return r, errors.New("missing playlist ID")
 		}
@@ -107,6 +140,16 @@ func parseCommand(args []string) (control.Request, error) {
 	return r, r.Validate()
 }
 
+func libraryTrack(r control.Request, args []string) (control.Request, error) {
+	if len(args) != 0 {
+		if len(args) != 2 || args[0] != "--id" || strings.TrimSpace(args[1]) == "" {
+			return r, errors.New("expected --id TRACK_ID or no track argument")
+		}
+		r.ID = strings.TrimSpace(args[1])
+	}
+	return r, r.Validate()
+}
+
 func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 	asJSON := false
 	var words []string
@@ -137,6 +180,23 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 	} else if !response.OK {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
+	} else if response.Liked != nil {
+		fmt.Fprintf(out, "liked: %t\t%s\n", *response.Liked, response.Tracks[0].ID)
+	} else if response.Quality != "" {
+		fmt.Fprintln(out, response.Quality)
+	} else if response.Output != nil {
+		id := response.Output.ID
+		if id == "" {
+			id = "default"
+		}
+		fmt.Fprintln(out, "selected:", id)
+		if r.Command == "devices" {
+			for _, d := range response.Devices {
+				fmt.Fprintf(out, "%s\t%s\tdefault=%t\n", d.ID, d.Name, d.Default)
+			}
+		}
+	} else if pl := response.Playlist; pl != nil && r.Command != "playlist" {
+		fmt.Fprintf(out, "%s\t%s\t%d\n", pl.ID, pl.Title, pl.TrackCount)
 	} else if r.Command == "lyrics" && response.Lyrics != nil {
 		writeLyric(out, response.Lyrics)
 	} else if r.Command == "sources" {

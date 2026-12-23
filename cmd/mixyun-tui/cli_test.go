@@ -92,7 +92,10 @@ func TestCLILocalPlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 	clients := control.Clients{Local: index.Tracks}
-	stop, err := control.Listen(dirs.Data, "daemon", control.Service{Player: b.player, Settings: b.Settings, Search: b.SearchFuncs, Lookup: clients.Lookup})
+	stop, err := control.Listen(dirs.Data, "daemon", control.Service{Player: b.player, Settings: b.Settings, Search: b.SearchFuncs, Lookup: clients.Lookup,
+		Local: b.library, UpdateAudio: b.updateAudio, Devices: func(context.Context) ([]control.Device, error) {
+			return []control.Device{{ID: "sink:1", Name: "Test"}}, nil
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,6 +141,38 @@ func TestCLILocalPlayback(t *testing.T) {
 		return res
 	}
 	original := edit(0, "queue").Tracks[0].UID
+	if r := edit(0, "like"); r.Liked == nil || !*r.Liked || !b.library.IsLiked(id) {
+		t.Fatal(r)
+	}
+	if r := edit(0, "liked", "--id", id); r.Liked == nil || !*r.Liked {
+		t.Fatal(r)
+	}
+	if r := edit(0, "unlike", "--id", id); r.Liked == nil || *r.Liked || b.library.IsLiked(id) {
+		t.Fatal(r)
+	}
+	pl := edit(0, "playlist", "create", "Evening mix").Playlist
+	if pl == nil || pl.Title != "Evening mix" {
+		t.Fatal(pl)
+	}
+	edit(0, "playlist", "add", pl.ID)
+	if r := edit(0, "playlist", "add", pl.ID, "--id", id); r.Playlist == nil || r.Playlist.TrackCount != 1 {
+		t.Fatal(r)
+	}
+	edit(2, "playlist", "add", "sp:cloud")
+	edit(2, "like", "--id", "")
+	edit(2, "quality", "invalid")
+	edit(0, "quality", "saver")
+	if edit(0, "quality").Quality != settings.QualitySaver || b.resolver.Quality() != "saver" {
+		t.Fatal("quality not applied")
+	}
+	edit(0, "device", "sink:1")
+	edit(1, "device", "missing")
+	if r := edit(0, "devices"); len(r.Devices) != 1 || r.Output == nil || r.Output.ID != "sink:1" {
+		t.Fatal(r)
+	}
+	if r := edit(0, "device", "default"); r.Output == nil || r.Output.ID != "" {
+		t.Fatal(r)
+	}
 	edit(0, "queue", "add", id)
 	tail := edit(0, "queue").Tracks[1].UID
 	edit(0, "queue", "next", id)

@@ -8,6 +8,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/datalock"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/subsonic"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -44,6 +45,19 @@ func (a *App) StartTerminalControl() (func(), error) {
 	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, PluginSources: a.PluginSources(), Settings: a.settings.Get, Lyrics: a.controlLyrics,
 		Playlists: func() []media.Playlist { return a.library.Playlists() },
 		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
+		Local:     a.library, AsSong: a.asSong,
+		UpdateAudio: func(change func(*settings.Settings)) error {
+			_, err := (&Preferences{a}).Update(change)
+			return err
+		},
+		Devices: func(ctx context.Context) ([]control.Device, error) {
+			found, err := (&Player{a}).OutputDevices(ctx)
+			var devices []control.Device
+			for _, d := range found {
+				devices = append(devices, control.Device{ID: d.ID, Name: d.Name, Default: d.Default})
+			}
+			return devices, err
+		},
 	})
 }
 
