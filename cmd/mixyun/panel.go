@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -53,9 +54,7 @@ func (s *shell) panelHead(c *ui.Context, title string, actions func()) {
 		if actions != nil {
 			actions()
 		}
-		if s.iconButton(c, "close-panel", "close", locales.PanelClose(title), false, 16).Clicked() {
-			s.showPanel("")
-		}
+		s.closeQueueButton(c, title)
 	})
 }
 
@@ -63,6 +62,52 @@ func (s *shell) panelHead(c *ui.Context, title string, actions func()) {
 func (s *shell) queuePanel(c *ui.Context) {
 	s.panelHead(c, locales.PanelUpNext(), func() { s.clearQueueButton(c) })
 	s.queueEntries(c)
+}
+
+// Keep the current song and queue actions in place while the upcoming
+// tracks scroll. Leave the queue toggle on the deck reachable.
+func (s *shell) playbackQueue(c *ui.Context, stacked bool) {
+	k := &s.lk
+	w, h := c.Size()
+	compact := stacked || h < 380 || w < 720
+	top := float32(0)
+	if !stacked && s.nowControls.active {
+		top = max(48, c.TitleBar().Height) + 8
+	}
+	bg := mixUI(k.surface, k.accent, 0.075)
+	panel := ui.Column(c.Key("now-queue")).Grow(1).MinHeight(0).FillWidth().MaxWidth(496).AlignSelf(ui.Center).Margin(top, 0, 24).
+		Radius(14).Background(bg).Border(1, withAlpha(k.text, 0.09)).Clip()
+	if !compact {
+		panel.MaxHeight(196 + float32(max(1, s.upcoming()))*queueRowHeight)
+	}
+	panel.Children(func() {
+		title := k.words(locales.PanelUpNext())
+		if cur, ok := s.st.Current(); ok && !compact {
+			ui.Column(c).Shrink(0).Padding(12, 12, 10).Children(func() {
+				ui.Row(c).Padding(0, 0, 0, 8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, k.words(locales.NowPlayingTitle())).FontSize(k.smallSize()).FontWeight(k.leadWeight()).TextColor(k.accent).Grow(1).SingleLine()
+					s.closeQueueButton(c, title)
+				})
+				s.queueRow(c, s.st.Index, cur, true)
+			})
+			ui.Box(c).Height(1).Margin(0, 20).Background(withAlpha(k.text, 0.12))
+		}
+		ui.Row(c).Shrink(0).Padding(12, 20, 10).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, title).FontSize(k.size(1)).FontWeight(k.titleWeight()).SingleLine().MinWidth(0)
+			ui.Text(c, strconv.Itoa(s.upcoming())).FontSize(k.smallSize()).TextColor(k.muted).Grow(1)
+			s.clearQueueButton(c)
+			if compact {
+				s.closeQueueButton(c, title)
+			}
+		})
+		s.queueScroll(c, true)
+	})
+}
+
+func (s *shell) closeQueueButton(c *ui.Context, title string) {
+	if s.iconButton(c, "close-panel", "close", locales.PanelClose(title), false, 16).Clicked() {
+		s.showPanel("")
+	}
 }
 
 // upcoming is how many entries of the queue come after the one playing.
@@ -89,11 +134,15 @@ func (s *shell) clearQueueButton(c *ui.Context) {
 // queueEntries is the track playing and what plays next, as the queue panel
 // and the phone's now playing sheet list them.
 func (s *shell) queueEntries(c *ui.Context) {
+	s.queueScroll(c, false)
+}
+
+func (s *shell) queueScroll(c *ui.Context, upcomingOnly bool) {
 	k := &s.lk
 	q, at := s.st.Queue, s.st.Index
 	upcoming := s.upcoming()
 	ui.Scroll(c).Grow(1).MinHeight(0).Padding(0, 12, 24).Children(func() {
-		if cur, ok := s.st.Current(); ok {
+		if cur, ok := s.st.Current(); ok && !upcomingOnly {
 			ui.Text(c, k.words(locales.NowPlayingTitle())).FontSize(k.smallSize()).TextColor(k.accent).Padding(0, 8, 6)
 			s.queueRow(c, at, cur, true)
 		}
@@ -107,7 +156,10 @@ func (s *shell) queueEntries(c *ui.Context) {
 		}
 		// The queue of a long playlist holds thousands of entries: those
 		// near the view are built, and the others take their room.
-		list := ui.Column(c.Key("queue-upcoming")).Margin(12, 0, 0)
+		list := ui.Column(c.Key("queue-upcoming"))
+		if !upcomingOnly {
+			list.Margin(12, 0, 0)
+		}
 		from, to := s.nearRows(c, "queue-upcoming", list, upcoming, queueRowHeight)
 		list.Children(func() {
 			if from > 0 {
@@ -131,7 +183,17 @@ const queueRowHeight = 56
 func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 	k := &s.lk
 	t := it.Track
+	playback := s.desktopPlaying()
+	artSize := float32(40)
 	row := ui.Row(c.Key("q-"+it.UID)).Height(queueRowHeight).Padding(0, 8).Gap(10).Radius(k.radiusSm).Cursor(ui.CursorDefault)
+	if playback {
+		row.Radius(7).Gap(12).AlignItems(ui.Center)
+		artSize = 38
+		if current {
+			row.Height(68)
+			artSize = 52
+		}
+	}
 	ink, sub := k.text, k.muted
 	skipped := it.Skip != "" && !current
 	missing := s.missingFile(t)
@@ -139,6 +201,10 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 		ink = k.muted
 	}
 	switch {
+	case current && playback:
+		ink = k.text
+	case playback && hovers(c, row):
+		row.Background(withAlpha(k.text, 0.07))
 	case current:
 		row.Background(k.selected)
 		ink, sub = k.selectedText, k.selectedSub
@@ -154,7 +220,7 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 	}
 	hovered := hovers(c, row)
 	row.Children(func() {
-		art := s.buttonBase(c.Key("q-art-"+it.UID)).Size(40, 40).Shrink(0).Label(locales.PanelPlayTrack(t.Title)).Cursor(ui.CursorPointer)
+		art := s.buttonBase(c.Key("q-art-"+it.UID)).Size(artSize, artSize).Shrink(0).Label(locales.PanelPlayTrack(t.Title)).Cursor(ui.CursorPointer)
 		if art.Clicked() {
 			if current {
 				s.p.Toggle()
@@ -163,23 +229,43 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 			}
 		}
 		art.Children(func() {
-			s.cover(c, "q-cover-"+it.UID, t.Artwork, 40, false)
-			if hovered && !current {
-				ui.Box(c).Absolute().Top(0).Left(0).Size(40, 40).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
-					ui.Icon(c, icon("play")).FontSize(14).TextColor(k.text)
+			if playback && len(t.Artwork) == 0 {
+				ui.Box(c).Size(artSize, artSize).Radius(6).Background(withAlpha(k.text, 0.06)).Center().Children(func() {
+					ui.Icon(c, icon("disc")).FontSize(artSize / 2).TextColor(k.muted)
+				})
+			} else {
+				s.cover(c, "q-cover-"+it.UID, t.Artwork, artSize, false)
+			}
+			if hovered && (!current || playback) {
+				glyph := "play"
+				if current && s.st.Playing {
+					glyph = "pause"
+				}
+				ui.Box(c).Absolute().Top(0).Left(0).Size(artSize, artSize).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
+					ui.Icon(c, icon(glyph)).FontSize(14).TextColor(k.text)
 				})
 			}
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			s.queueTitle(c, t, skipped && it.Skip == player.SkipExplicit, ink, sub)
+			if playback && !skipped {
+				size := k.size(0.875)
+				if current {
+					size = k.size(1)
+				}
+				ui.Text(c, t.Title).FontSize(size).FontWeight(k.leadWeight()).TextColor(ink).SingleLine().Tooltip(t.Title)
+			} else {
+				s.queueTitle(c, t, skipped && it.Skip == player.SkipExplicit, ink, sub)
+			}
 			ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-				s.sourceMark(c, t.Source, current)
-				s.downloadMark(c, "q-dl-"+it.UID, t, current)
+				if !playback {
+					s.sourceMark(c, t.Source, current)
+					s.downloadMark(c, "q-dl-"+it.UID, t, current)
+				}
 				line := names(t.Artists)
 				if it.Radio {
 					line = locales.PanelRadioLine(line)
 				}
-				if s.st.Roaming && !skipped && !missing {
+				if !playback && s.st.Roaming && !skipped && !missing {
 					if reason := s.roamReasonLabel(t.ID); reason != "" {
 						line = locales.RoamQueueLine(line, reason)
 					}
@@ -198,15 +284,29 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 				ui.Text(c, line).FontSize(k.smallSize()).TextColor(sub).SingleLine().MinWidth(0)
 			})
 		})
+		if playback {
+			ui.Row(c).Width(40).Shrink(0).Justify(ui.End).Children(func() {
+				if !current && hovered {
+					s.removeQueueButton(c, it, i)
+				} else if t.DurationMs > 0 {
+					ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum")
+				}
+			})
+			return
+		}
 		if t.DurationMs > 0 {
 			ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum")
 		}
 		if !current && hovered {
-			if s.iconButton(c, "q-remove-"+it.UID, "close", locales.PanelRemoveTrack(t.Title), false, 14).Clicked() {
-				s.p.RemoveAt(i)
-			}
+			s.removeQueueButton(c, it, i)
 		}
 	})
+}
+
+func (s *shell) removeQueueButton(c *ui.Context, it player.Item, i int) {
+	if s.iconButton(c, "q-remove-"+it.UID, "close", locales.PanelRemoveTrack(it.Track.Title), false, 14).Clicked() {
+		s.p.RemoveAt(i)
+	}
 }
 
 // queueDrag is an entry of the queue dragged, by its UID: what plays may

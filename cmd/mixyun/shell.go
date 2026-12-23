@@ -117,12 +117,6 @@ func (s *shell) windowContent(c *ui.Context) {
 				s.playerBar(c)
 			}
 		})
-		if playing && s.nowQueue {
-			w, _ := c.Size()
-			width := min(s.panelWidth(c), (w-foldedRailWidth)/2)
-			ui.Column(c.Key("now-queue")).Absolute().Right(0).Top(max(48, c.TitleBar().Height)).Bottom(0).
-				Width(width).Background(s.lk.surface).Shadow(0, 6, 28, 0, ui.RGBA(0, 0, 0, 0.25)).Children(func() { s.queuePanel(c) })
-		}
 	})
 	s.picksBar(c)
 	s.overlay(c)

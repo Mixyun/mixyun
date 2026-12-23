@@ -105,6 +105,28 @@ func TestNowPlayingPointerControls(t *testing.T) {
 	}
 }
 
+func TestNowPlayingQueueLayout(t *testing.T) {
+	s := markedShell(t)
+	tt := testerOf(t, s, 1067, 730)
+	show(s, tt, "/now-playing")
+	click(t, s, tt, locales.PlayerQueue())
+	tt.Advance(4 * time.Second)
+	tt.Advance(time.Second)
+	current, ok := tt.Find(locales.PanelPlayTrack(testTracks[0].Title))
+	next, found := tt.Find(locales.PanelPlayTrack(testTracks[1].Title))
+	if !ok || !found || current.X != next.X || current.W <= next.W || current.Y+current.H >= next.Y {
+		t.Fatalf("current %v, next %v", current, next)
+	}
+	before, _ := tt.Find(testTracks[1].Title)
+	tt.Move(next.X+10, next.Y+10)
+	tt.Frame()
+	if after, ok := tt.Find(testTracks[1].Title); !ok || before != after {
+		t.Fatalf("hover moved the track title from %v to %v", before, after)
+	}
+	click(t, s, tt, locales.PanelRemoveTrack(testTracks[1].Title))
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(testTracks)-1 })
+}
+
 func TestNowPlayingDeck(t *testing.T) {
 	s := markedShell(t)
 	s.panel = "queue"

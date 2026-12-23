@@ -136,6 +136,11 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 				right.MaxWidth(lay.LyricsMax)
 			}
 			right.Children(func() {
+				if desktop && s.nowQueue {
+					right.Justify(ui.Center)
+					s.playbackQueue(c, lay.Stack)
+					return
+				}
 				lyrics := ui.Column(c).Grow(1).MinHeight(0)
 				width := lay.LyricsMax
 				if lay.Stack {
