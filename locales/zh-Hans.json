@@ -1675,8 +1675,6 @@
   "railMixCreated": "已创建 {title}：可以向其中添加任意服务的歌曲",
   "railName": "名称",
   "railNewMix": "新建歌单",
-  "railNothingPlaying": "尚未播放任何内容",
-  "railOpenNowPlaying": "打开正在播放",
   "railSearch": "搜索",
   "railSettings": "设置",
   "railStats": "统计",

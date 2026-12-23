@@ -290,7 +290,7 @@ func (s *shell) picksBar(c *ui.Context) {
 	tracks := p.inOrder()
 	// Over the main pane, between the rail and the side panel, or above
 	// the phone's player bar and tabs.
-	right, foot := float32(0), k.barRoom()
+	right, foot := float32(0), k.barRoom()+s.playerExtra(c)
 	switch {
 	case s.phone.on:
 		foot = s.phone.foot

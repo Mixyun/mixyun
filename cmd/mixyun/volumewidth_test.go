@@ -40,7 +40,7 @@ func TestVolumeKeepsItsWidth(t *testing.T) {
 			} else if vol.W != wide {
 				t.Errorf("crowded %v, at %d: the volume slider is %v wide; want %v, as in a wide window", crowded, w, vol.W, wide)
 			}
-			if first.X < seek.X+seek.W {
+			if first.Y < seek.Y+seek.H && first.Y+first.H > seek.Y && first.X < seek.X+seek.W {
 				t.Errorf("crowded %v, at %d: the controls start at %v, over the progress, which ends at %v", crowded, w, first.X, seek.X+seek.W)
 			}
 			if vol.X+vol.W > float32(w) {

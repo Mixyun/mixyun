@@ -12,7 +12,7 @@ import (
 )
 
 // view builds the main window: the rail, the top bar over the main pane
-// and the side panel, and the player bar across the bottom; or, in a
+// and the side panel, and the player bar beneath them; or, in a
 // window as narrow as a phone's, the phone's layout (phoneShell).
 func (s *shell) view(c *ui.Context) {
 	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
@@ -38,6 +38,9 @@ func (s *shell) view(c *ui.Context) {
 	// its rail.
 	if w, _ := c.Size(); (w <= narrowWidth) != s.narrow {
 		s.narrow, s.narrowFold = w <= narrowWidth, nil
+	}
+	if s.narrow && !s.canExpandRail(c) {
+		s.narrowFold = nil
 	}
 	s.followArtwork()
 	s.keepYouTubePlaylists()
@@ -106,15 +109,15 @@ func (s *shell) windowContent(c *ui.Context) {
 					s.sidePanel(c, open)
 				}
 			})
+			if !playing {
+				s.playerBar(c)
+			}
 		})
 		if playing && s.nowQueue {
 			ui.Column(c.Key("now-queue")).Absolute().Right(0).Top(max(48, c.TitleBar().Height)).Bottom(0).
 				Width(s.panelWidth(c)).Background(s.lk.surface).Shadow(0, 6, 28, 0, ui.RGBA(0, 0, 0, 0.25)).Children(func() { s.queuePanel(c) })
 		}
 	})
-	if !playing {
-		s.playerBar(c)
-	}
 	s.picksBar(c)
 	s.overlay(c)
 }

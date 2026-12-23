@@ -3,12 +3,10 @@ package main
 import (
 	"math"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/brand"
-	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
@@ -49,6 +47,12 @@ func section(path string) string {
 // narrowWidth is the widest window whose rail folds to its icons.
 const narrowWidth = 1180
 
+// Keep enough space for the transport and song when the sidebar unfolds.
+func (s *shell) canExpandRail(c *ui.Context) bool {
+	w, _ := c.Size()
+	return w-s.lk.rail-2*s.lk.gutter >= 440
+}
+
 // railFolded tells whether the rail shows its icons only: as the user
 // chose, or in a narrow window, unless the user unfolded it there.
 func (s *shell) railFolded() bool {
@@ -83,20 +87,17 @@ func (s *shell) toggleRail() {
 	}
 }
 
-// The rail's parts are railGap apart, over its foot's padding of railFoot,
+// The rail's parts are railGap apart,
 // and the mixes take mixesLeast at least: their title and a mix and a
 // half. In a short window the entries of tonal controls tighten as far as
-// tightEntry, the least height Apple's guidelines give what is clicked,
-// to keep the live tile's room.
+// tightEntry, the least height Apple's guidelines give what is clicked.
 const (
 	railGap    = 24
-	railFoot   = 16
 	mixesLeast = 88
 	tightEntry = 44
 )
 
-// rail is the sidebar: where to go, the user's mixes, and a live tile of
-// what plays.
+// rail is the sidebar with navigation and the user's mixes.
 func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 	k := &s.lk
 	collapsed := s.railFolded()
@@ -108,60 +109,62 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 	}
 	items := s.plugins.SidebarItems()
 	pages := s.railPages()
-	entries := float32(len(pages) + len(items))
+	// Settings stays outside the scrolling pages, level with the player.
+	entries := float32(len(pages) - 1 + len(items))
 	navLeast := entries*s.leastEntry() + (entries-1)*4
 	railGround := k.bg
 	if s.onBackdrop() {
 		railGround = ui.Color{} // the cover's backdrop shows through
 	}
-	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip()
+	extra := s.playerExtra(c)
+	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, k.barRoom()-k.player).Background(railGround).Clip()
 	if edges.active {
 		rail.Absolute().Top(0).Left(0).Bottom(0).Background(withAlpha(k.bg, 0.96)).ZIndex(2)
 	}
 	edges.slide(c, rail, edges.x, s.railWidth(), 0)
 	rail.Children(func() {
-		least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast + railGap + railFoot
-		_, h := c.Size()
-		if !collapsed {
-			least += mixesLeast
-		}
-		// Where the rail is short, and only there, as the mixes grow from
-		// nothing into the rest, the entries give some of their height.
-		var reveal bool
-		buildEntries := func() {
-			for _, n := range pages {
-				s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
-			}
-			for _, it := range items {
-				s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
-			}
-		}
-		// Keep the brand fixed and the mixes reachable even with extra plugin
-		// entries. Only introduce a scroll area when the minimum heights overflow.
-		if h-k.barRoom() < least {
-			scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
-			last := ui.Local(scroll, "path", func() string { return "" })
-			reveal, *last = *last != path, path
-			scroll.Children(func() {
-				ui.Column(c).Gap(4).Children(buildEntries)
-			})
+		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
+			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
+			_, h := c.Size()
 			if !collapsed {
-				ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+				least += railGap + mixesLeast
 			}
-			return
-		}
-		ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
-		if !collapsed {
-			s.mixes(c, path)
-		} else {
-			ui.Spacer(c)
-		}
-		// The live tile shows where the rail has room for it whole, with
-		// the entries tight and the mixes short, above the player bar,
-		// which covered it in a short window when the rail ran on (#258).
-		if h-k.barRoom()-least >= railGap+liveSize(collapsed) {
-			s.liveTile(c, collapsed)
-		}
+			// Where the rail is short, and only there, as the mixes grow from
+			// nothing into the rest, the entries give some of their height.
+			var reveal bool
+			buildEntries := func() {
+				for _, n := range pages {
+					if n.id == "settings" {
+						continue
+					}
+					s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
+				}
+				for _, it := range items {
+					s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
+				}
+			}
+			// Keep the brand fixed and the mixes reachable even with extra plugin
+			// entries. Only introduce a scroll area when the minimum heights overflow.
+			if h-k.barRoom()-extra < least {
+				scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
+				last := ui.Local(scroll, "path", func() string { return "" })
+				reveal, *last = *last != path, path
+				scroll.Children(func() {
+					ui.Column(c).Gap(4).Children(buildEntries)
+				})
+				if !collapsed {
+					ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+				}
+				return
+			}
+			ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
+			if !collapsed {
+				s.mixes(c, path)
+			}
+		})
+		ui.Column(c).Height(k.player + extra).Shrink(0).Justify(ui.Center).Children(func() {
+			s.navEntry(c, "nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
+		})
 	})
 }
 
@@ -249,6 +252,9 @@ func (s *shell) logo(c *ui.Context, room float32) {
 
 // railButton folds or unfolds the rail.
 func (s *shell) railButton(c *ui.Context, collapsed bool) {
+	if collapsed && !s.canExpandRail(c) {
+		return
+	}
 	label := locales.RailCollapse()
 	if collapsed {
 		label = locales.RailExpand()
@@ -465,119 +471,6 @@ func (s *shell) newMix() {
 		s.notes = append(s.notes, player.Notice{Message: locales.RailMixCreated(p.Title)})
 		s.navigate(playlistPath(p.ID))
 	})
-}
-
-// liveSize is the size of the live tile's artwork, and its height: the
-// line it shows while nothing plays is shorter.
-func liveSize(collapsed bool) float32 {
-	if collapsed {
-		return 42
-	}
-	return 76
-}
-
-// liveTile shows what plays, and opens now playing.
-func (s *shell) liveTile(c *ui.Context, collapsed bool) {
-	k := &s.lk
-	cur, ok := s.st.Current()
-	if !ok {
-		if !collapsed {
-			ui.Column(c).Padding(12, 0).BorderWidth(1, 0, 0, 0).BorderColor(k.rule).Shrink(0).Children(func() {
-				ui.Text(c, k.words(locales.RailNothingPlaying())).FontSize(k.smallSize()).TextColor(k.muted)
-			})
-		}
-		return
-	}
-	size := liveSize(collapsed)
-	t := cur.Track
-	// While a track plays with another up next, the artwork turns over to
-	// it now and then.
-	next, flips := s.st.UpNext()
-	flips = flips && s.st.Playing && next.Track.ID != t.ID && !collapsed && !c.Preferences().ReduceMotion
-	switch {
-	case !flips:
-		s.liveSince = time.Time{}
-	case s.liveSince.IsZero():
-		s.liveSince = c.Now()
-	}
-	tile := s.buttonBase(c.Key("live")).Gap(12).Justify(ui.Start).Shrink(0).Label(locales.RailOpenNowPlaying()).Cursor(ui.CursorPointer)
-	tile.Tooltip(trackLine(t)).Radius(k.radiusSm)
-	if tile.Hovered() {
-		tile.Background(k.hover)
-	}
-	if tile.Clicked() {
-		s.navigate("/now-playing")
-	}
-	tile.Children(func() {
-		if !flips {
-			s.cover(c, "live-cover", t.Artwork, size, false)
-		} else {
-			s.liveCard(c, t, next.Track, size)
-		}
-		if !collapsed {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine()
-				ui.Text(c, names(t.Artists)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
-			})
-		}
-	})
-}
-
-// The live tile's card shows the artwork for liveRest, turns over in
-// liveTurn to what plays next, which shows as long, and turns back.
-const (
-	liveRest = 5040 * time.Millisecond
-	liveTurn = 960 * time.Millisecond
-)
-
-// liveCard is the live tile's artwork, which turns over to what plays
-// next, a tile of the accent, and back, since liveSince.
-func (s *shell) liveCard(c *ui.Context, t, next media.Track, size float32) {
-	k := &s.lk
-	// The card turns half over at the end of each rest, and the next turn
-	// wakes the window.
-	half := liveRest + liveTurn
-	at := c.Now().Sub(s.liveSince)
-	turns := int(at / half)
-	if at%half >= liveRest {
-		turns++
-	} else {
-		c.After(liveRest - at%half)
-	}
-	// Neither face clips: each rounds its own corners. A clip turning in 3D
-	// is drawn through a mask, which MyGo made anew for frames of each turn
-	// and kept: a hundred megabytes and more while something played (#309).
-	card := ui.Box(c.Key("live-card")).Size(size, size).Shrink(0)
-	// A new run of turns starts from the artwork.
-	angle := card.AnimateWith(s.liveSince, 180*float32(turns), liveTurn, ui.EaseInOut)
-	turned := math.Mod(float64(angle), 360)
-	back := turned > 90 && turned < 270
-	if back {
-		turned -= 180
-	}
-	card.RotateX(float32(turned)).Perspective(600)
-	card.Children(func() {
-		if !back {
-			s.liveFace(c, t.Artwork, size)
-			return
-		}
-		ui.Column(c).Fill().Radius(k.radiusSm).Justify(ui.SpaceBetween).Padding(6, 7).Background(k.tile(0)).Children(func() {
-			ui.Text(c, k.words(locales.RailUpNext())).FontSize(11).LineHeight(1).TextColor(k.tileText)
-			ui.Text(c, next.Title).FontSize(12).LineHeight(1.15).MaxLines(3).TextColor(k.tileText)
-		})
-	})
-}
-
-// liveFace is the artwork on the live card's face, as cover shows it but
-// without its clip: the image rounds its own corners, and crops to fill
-// the square.
-func (s *shell) liveFace(c *ui.Context, art []media.Image, size float32) {
-	k := &s.lk
-	if b := s.art.get(c, s.artAt(art, size), s.artPixels(size)); b != nil {
-		ui.Image(c, b).Size(size, size).Fit(ui.Cover).Radius(k.radiusSm)
-		return
-	}
-	ui.Box(c).Size(size, size).Radius(k.radiusSm).Background(k.surface3)
 }
 
 // noticeOf tells an error as a notice.
