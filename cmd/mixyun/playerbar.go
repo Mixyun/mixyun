@@ -82,7 +82,25 @@ func (s *shell) playerBar(c *ui.Context) {
 			s.transport(c)
 			s.progress(c)
 		})
-		ui.Row(c).Grow(1).Basis(0).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
+		// Let the right group grow to its intrinsic width when the speed
+		// icon becomes a label. Its right edge anchors the open speed menu.
+		minimum := float32(side)
+		if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+			minimum -= roomOutput // no status bar lyrics button
+		}
+		if speed, _ := s.playingSpeed(); *speed != 1 {
+			minimum += 32
+		}
+		if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
+			minimum += roomOutput
+		}
+		if s.castShown() {
+			minimum += roomOutput
+		}
+		if hasSurround(s.st) {
+			minimum += 44
+		}
+		ui.Row(c).Grow(1).Basis(0).MinWidth(minimum).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
 	})
 }
 
