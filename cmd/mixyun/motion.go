@@ -94,7 +94,7 @@ func (s *shell) movePage(c *ui.Context, el ui.Element) {
 func (s *shell) panelOpen(row ui.Element) float32 {
 	target := float32(0)
 	if s.panel != "" {
-		s.panelShown, target = s.panel, 1
+		target = 1
 	}
 	k := &s.lk
 	if !k.moves() {
@@ -105,17 +105,6 @@ func (s *shell) panelOpen(row ui.Element) float32 {
 		a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
 	}
 	return row.AnimateTo("panel", target, a)
-}
-
-// fadeMotion cross-fades what replaces something in place, as the queue
-// and the lyrics in the side panel.
-func (s *shell) fadeMotion() ui.ElementTransition {
-	k := &s.lk
-	if !k.moves() {
-		return ui.ElementTransition{Duration: -1}
-	}
-	a := k.spring(false)
-	return ui.ElementTransition{Animation: &a, Colors: true, Enter: &ui.Motion{}, Exit: &ui.Motion{}}
 }
 
 var (

@@ -237,7 +237,7 @@ belongs to its main thread: what finishes elsewhere comes back through
   without the focus and milliseconds with it (`timingField`).
 - **The full-screen lyrics** (`lyricsstage.go`) are a `DialogBase` whose
   panel fills the window, so that no click falls on its backdrop, and
-  that shows the lyrics of the panel and of the now playing page, which
+  that shows the lyrics of the now playing page, which
   `lyricsWith` builds for `lyricsOptions{stage: &style}`: the same fetch,
   states, translation and romanization (`lyricsChoicesWith` with `quiet`,
   which draws no switches) and scroll (`lyricsState.stage`), each line

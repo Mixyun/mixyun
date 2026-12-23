@@ -7,26 +7,23 @@ Lyrics come from Better Lyrics, Unison, LRCLIB, YouTube Music, YouTube captions,
 
 ## Where lyrics show
 
-- **The lyrics panel** opens at the right of the window, beside the page you're on, from the Lyrics button by the player (beside Queue), or with Ctrl+Shift+L (⇧⌘L on macOS). The same keys or button close it.
-- **The now playing page** shows them larger, under the player: open it from the cover in the player bar, the card at the foot of the sidebar, or Alt+4 (⌥4).
-- **The [full-screen lyrics](#full-screen-lyrics)** cover the window with the lyrics over the cover of the track, blurred, in a style you choose: from the full-screen button of the lyrics panel, or of the now playing page, or with Ctrl+Shift+F (⇧⌘F on macOS).
+- **Now Playing** shows lyrics beside the cover. Open it from the cover in the player bar, the card at the foot of the sidebar, or Alt+4 (⌥4). On desktop, move the pointer over the right side of the lyrics or use Tab to reveal the lyrics tools. Hover over the cover or playback controls for the full-screen button.
+- **The [full-screen lyrics](#full-screen-lyrics)** cover the window with the lyrics over the cover of the track, blurred, in a style you choose: from the full-screen button on Now Playing, or with Ctrl+Shift+F (⇧⌘F on macOS).
 - **Floating lyrics** (macOS and Windows): a frameless, transparent, always-on-top window with optional click-through lock (`FloatLocked`) and hover transport/unlock controls.
 - **The [notch player](desktop.md#the-player-around-the-notch)** (macOS MacBooks with a notch): shows the active lyric line around the camera housing.
 - **Menu bar & taskbar lyrics:** optionally display the active lyric line in the macOS menu bar or over the Windows taskbar (Settings › Desktop).
 - **Terminal client (`mixyun`):** shows synced and word-by-word lyrics with translation and romanization in the TUI and `mixyun lyrics` CLI command.
 
-![The lyrics panel at the right of the window, beside Library › Liked: its Synced and Plain text choice, the Translate and Romaji switches, and the lyrics of アイドル by YOASOBI, the line sung now lighting up in the accent colour](shots/lyrics.webp)
+Use the controls beside the lyrics on Now Playing. Synced lyrics follow the song; scroll them to read back or ahead, and they stay where you put them for a few seconds, ten on a phone or a tablet, before they follow again. On a phone or a tablet, the line sung is a little larger than the others, the lines still to come are fainter, and each line grows as the song reaches it. Click a line of synced lyrics to play the song from there, once it plays.
 
-The panel and the page show the same lyrics, with the same switches above them, and each keeps where it was scrolled. Synced lyrics follow the song; scroll them to read back or ahead, and they stay where you put them for a few seconds, ten on a phone or a tablet, before they follow again. On a phone or a tablet, the line sung is a little larger than the others, the lines still to come are fainter, and each line grows as the song reaches it. Click a line of synced lyrics to play the song from there, once it plays.
-
-The panel says what it found:
+Now Playing shows the result:
 
 - "Looking for the lyrics…" while it looks;
 - "No lyrics found for this track." when none of the sources has any, with try again when some of them couldn't be reached;
 - "Lyrics can't be loaded right now. Check your connection, or try again in a moment.", with try again, when no source could be reached;
 - "This track is instrumental." for a track whose lyrics source says so.
 
-Refresh this page (F5, or ⇧⌘R on macOS) asks again. For a podcast episode, the panel says Details, and shows the episode's description and chapters in place of lyrics: see [Podcasts](podcasts.md#episode-details-and-chapters).
+Refresh this page (F5, or ⇧⌘R on macOS) asks again. For a podcast episode, Now Playing shows the episode's description and chapters in place of lyrics: see [Podcasts](podcasts.md#episode-details-and-chapters).
 
 ## Where they come from
 
@@ -62,7 +59,7 @@ The first synced lyrics found show, else the first plain ones. Of a song with [c
 
 Settings › Lyrics › Lyrics lists the built-in sources and any enabled **lyrics provider plugins** (`api.lyrics.registerProvider`) under **Lyrics sources**, in the order Mixyun asks them, a row each with a switch and what Mixyun sends that source. Music-source plugins that provide native `lyrics(track)` are queried first for their own tracks.
 
-- **Per-track lyrics choice & confirmation dialog:** on desktop, open the lyrics source dialog from the lyrics panel or now playing page to inspect ranked candidates for the current track, switch to a specific lyrics source, confirm or reject a matched recording (showing matched title, artist, and duration), adjust the per-track timing offset, pick a per-track translation backend, refresh candidates, or reset to defaults — all persisted without interrupting playback or modifying the queue.
+- **Per-track lyrics choice & confirmation dialog:** on desktop, open the lyrics source dialog from Now Playing to inspect ranked candidates for the current track, switch to a specific lyrics source, confirm or reject a matched recording (showing matched title, artist, and duration), adjust the per-track timing offset, pick a per-track translation backend, refresh candidates, or reset to defaults — all persisted without interrupting playback or modifying the queue.
 - **Switch a source off,** and Mixyun never asks it, nor sends it anything. YouTube Music and the captions switch off too. The last source on can't be switched off.
 - **Move a source** by dragging its row onto another, or with Alt+Up and Alt+Down while its row has the focus.
 - **Reset to default** puts them back in their own order, every one on.
@@ -95,7 +92,7 @@ Plain lyrics show as they are, with no choice above them.
 
 ## Word by word
 
-Lyrics timed word by word, as Unison has many, light each word of the line sung now as it's sung, in the panel and on the now playing page:
+Lyrics timed word by word, as Unison has many, light each word of the line sung now as it's sung, on Now Playing:
 
 - each word fills with the accent from its start to its end;
 - words sung stay lit, and words to come keep the colour of the lines to come;
@@ -107,11 +104,11 @@ Lines shown in Latin letters made on your computer light word by word too. Romaj
 
 Some lyrics are timed a little early or late for the song that plays, and some headphones, as Bluetooth ones, sound late in ways your system doesn't tell Mixyun. Move the lyrics earlier or later, and keep it.
 
-- **This song:** above synced lyrics, in the panel and on the now playing page, beside Synced and Plain text, two arrows move them: ← (Earlier) shows the lyrics 0.05 s earlier, and → (Later) 0.05 s later, or 1 s with Shift. The line sung now changes at once. Between the arrows, the timing shows in words, as "0.35 s earlier" or "as timed"; click it, and type it in milliseconds: above 0 is earlier, below 0 later, and Enter or leaving it keeps it. **Reset** shows while the lyrics are moved. The arrows show only while the lyrics show synced.
+- **This song:** open Lyrics source & timing on Now Playing. Use the arrows to move synced lyrics: ← (Earlier) shows the lyrics 0.05 s earlier, and → (Later) 0.05 s later, or 1 s with Shift. The line sung now changes at once. Between the arrows, the timing shows in words, as "0.35 s earlier" or "as timed"; click it, and type it in milliseconds: above 0 is earlier, below 0 later, and Enter or leaving it keeps it. **Reset** shows while the lyrics are moved. The arrows show only while the lyrics show synced.
 - **Kept for these lyrics:** the timing is kept for the track, for the lyrics of the source it was set for. When another source's lyrics show, as when one can't be reached, they show as timed. Each caption language of a video is lyrics of its own. Mixyun keeps the timings of 10,000 tracks in `lyrics-offsets/`, in the [data folder](data-and-privacy.md#the-data-folder), the least used going past that, and writes a change a few seconds after the last press, or as it quits.
 - **Every song:** **Lyrics timing**, in Settings › Lyrics › Lyrics, moves the lyrics of every song, for an output that sounds late: the slider goes 10 s either way, earlier to the left and later to the right, in steps of 0.05 s, and its field takes one typed in milliseconds as far as 120 s, which the slider then shows at its end. **Reset** shows while it isn't 0. It adds to each song's timing. As it is a delay of the sound, it grows with the [speed](playing-music.md#speed): 0.2 s later is 0.3 s of the song at 1.5×. A song's own timing doesn't.
 - **As far as 120 s,** earlier or later, every control stops. A timing typed stays as it is, between the steps too.
-- **Everywhere the line sung shows:** the panel, the now playing page, the [full-screen lyrics](#full-screen-lyrics), the mini player, the [notch player](desktop.md#the-player-around-the-notch), the floating lyrics and the taskbar's lyrics follow the timing, and so do the words lit [word by word](#word-by-word). Clicking a line plays the song from its time less the timing, never before the start, so that it is the line sung then.
+- **Everywhere the line sung shows:** Now Playing, the [full-screen lyrics](#full-screen-lyrics), the mini player, the [notch player](desktop.md#the-player-around-the-notch), the floating lyrics and the taskbar's lyrics follow the timing, and so do the words lit [word by word](#word-by-word). Clicking a line plays the song from its time less the timing, never before the start, so that it is the line sung then.
 - **Under the timing:** an LRC file's own `[offset:]` still applies, and the timing adds to how far Mixyun times a [music video's lyrics](#music-videos) to it. Lyrics that show without their times, as plain lyrics, have no timing.
 - **Plugins** get the timing with the lyrics, as `offsetMs`.
 
@@ -119,15 +116,15 @@ Some lyrics are timed a little early or late for the song that plays, and some h
 
 The full-screen lyrics cover the window with the lyrics of the track playing. Its cover, blurred and darkened, is the ground. At the left are the buttons of the player (the previous track, play or pause, and the next track), the cover, and under it the title and the artist. In the middle are the lyrics: the line sung now large and white, lit word by word where its words have times, with a ball hopping over its words, and the lines away from it dimmer and, in most styles, blurrier the farther they lie. At the right, beside the lyrics' scroll bar, are the covers of the tracks next in the queue. The ink is white whatever your theme, as the ground is dark.
 
-- **Open them** with the full-screen button of the lyrics panel's head, beside its close button, or of the now playing page, with Ctrl+Shift+F (⇧⌘F on macOS), with "Show or hide the full-screen lyrics" in the [command palette](settings.md#the-command-palette), or with **show** in Settings › Lyrics › Lyrics style. Some input methods take Ctrl+Shift+F (Microsoft Pinyin on Windows, for one): [Settings › Shortcuts](settings.md#change-a-shortcut) gives the command other keys, as it does any command. Escape, the close button at the top right, or the same shortcut closes them. A podcast episode has no lyrics, so they don't open for one, and close when one starts.
+- **Open them** with the full-screen button on Now Playing, with Ctrl+Shift+F (⇧⌘F on macOS), with "Show or hide the full-screen lyrics" in the [command palette](settings.md#the-command-palette), or with **show** in Settings › Lyrics › Lyrics style. Some input methods take Ctrl+Shift+F (Microsoft Pinyin on Windows, for one): [Settings › Shortcuts](settings.md#change-a-shortcut) gives the command other keys, as it does any command. Escape, the close button at the top right, or the same shortcut closes them. A podcast episode has no lyrics, so they don't open for one, and close when one starts.
 - **On a phone**, the full-screen button of the now playing sheet, and of its lyrics, opens them. While they show, the phone turns on its side as you hold it, for longer lines across the screen; closed, Mixyun is upright again.
 - **The queue.** The covers at the right are those of the tracks after the one playing, as the queue panel lists them: click one to play it. In a window narrower than 760 pixels they give way to the lyrics, and, narrower than 600, so do the buttons.
 - **The style, the size and the ball** are Settings', and the full-screen lyrics have no controls for them. Settings › Lyrics › Lyrics style has the styles (Spotlight, the default, and five others, below), **Lyrics text size**, from 60% to 180% in steps of 10%, the **Bouncing ball** switch, **Ball between lines** (below), and a small preview that moves as you change them, so that you see what each does. "Lyrics style: …" in the [command palette](settings.md#the-command-palette) chooses a style too.
 - **The bouncing ball.** For lyrics timed word by word, a ball hops from word to word over the line sung. It waits on a word until the last moments before the next one starts, hops, and lands as it starts, with a squash and a ring that spreads over the word: it touches the tops of the letters, as high as the tall ones or as low as the small ones of the word. Lines timed only line by line have no ball. The switch is on at first. While your system asks for [less motion](look-and-feel.md#reduced-motion) the ball doesn't hop: it sits on the word being sung.
 - **Ball between lines.** From the last word of a line the ball goes to the first word of the next, landing on it as it starts, in a motion Settings › Lyrics › Lyrics style chooses while the ball is on: **Mix** (the default), a different one for each line, in turn, and the next that fits where the pause is short; **Hop**, one arc; **Boomerang**, thrown out past the end of the line and curved back to the next; **Loop**, a loop over the last word and a swoop down; **Dive**, a small rise and a drop; or **Ricochet**, off the right edge of the lyrics and their floor and up to the next line. A motion needs time, which the pause between two lines gives: where it is too short for the one chosen, the ball hops, and where there is no time for a hop it waits for the next line. The fast motions leave a short trail. The ball flies over the lyrics, past their edges, and is the same in the preview.
 - **The motion.** As the song goes on to the next line, the lyrics glide up to it slowly, and the lines fade and blur to where their distance puts them, rather than jump. A new style or size centers the line sung again at once. While your system asks for [less motion](look-and-feel.md#reduced-motion), they jump.
-- **What they show** is what you chose in the lyrics panel: synced or plain, translated, in Latin letters. The switches are in the panel, not here. A click on a line of synced lyrics plays the song from there. Scroll them to read back, and they stay where you put them for a few seconds, with nothing blurred, before they follow again.
-- **The keys.** The full-screen lyrics have none of their own: Space, the arrows, the volume, <kbd>Ctrl</kbd> <kbd>K</kbd> and the other shortcuts work as they do elsewhere. Reduce Motion lights each word whole, as it does in the panel.
+- **What they show** is what you chose on Now Playing: synced or plain, translated, in Latin letters. A click on a line of synced lyrics plays the song from there. Scroll them to read back, and they stay where you put them for a few seconds, with nothing blurred, before they follow again.
+- **The keys.** The full-screen lyrics have none of their own: Space, the arrows, the volume, <kbd>Ctrl</kbd> <kbd>K</kbd> and the other shortcuts work as they do elsewhere. Reduce Motion lights each word whole, as it does on Now Playing.
 
 | Style | Set in | What it looks like |
 |---|---|---|
@@ -142,14 +139,14 @@ The styles use the faces Mixyun brings, so they look the same on every computer.
 
 ## Translate
 
-Lyrics in another language can show their translation: turn on Translate above them, in the panel or on the now playing page. Each line then shows its translation under it, smaller, moving with it in synced lyrics.
+Lyrics in another language can show their translation: turn on Translate beside the lyrics on Now Playing. Each line then shows its translation under it, smaller, moving with it in synced lyrics.
 
 - **Translation backend (`Settings › Lyrics › Translate with`):** defaults to **Unison**, or choose any of **11 OpenAI-compatible LLM presets** (`OpenAI`, `OpenRouter`, `Google Gemini`, `DeepSeek`, `Groq`, `Mistral`, `xAI`, `Together AI`, `NVIDIA NIM`, `Ollama`, `LM Studio`) or a **Custom** endpoint (URL, model, and API key; local `Ollama` and `LM Studio` need no API key). API keys are sent only over HTTPS except for local loopback hosts.
 - **When the switch shows:** for lyrics in another language than the one they translate to. That's your system's language by default; "Translate lyrics to", in [Settings › Lyrics](settings.md#lyrics) › Lyrics, chooses another, among 47.
 - **It's remembered** for the next song in the same language: turned on for Korean lyrics, it stays on for Korean lyrics.
 - **What is sent:** while Translate is on, the lyrics of the track playing go to your chosen translation service (Unison or your configured LLM endpoint). Nothing is sent while it's off, as it is by default. [Your data and privacy](data-and-privacy.md#what-each-feature-sends-where) lists what every feature sends.
 - **Once per song:** each translation is kept on disk, by track and language, so a song is translated once.
-- **While it comes,** the panel says "Translation is on its way…". When the service is busy, the lyrics show untranslated, with "Translation isn't available right now." and try again.
+- **While it comes,** Now Playing says "Translation is on its way…". When the service is busy, the lyrics show untranslated, with "Translation isn't available right now." and try again.
 
 With romaji or Latin letters on too, each line shows the original, then its Latin letters, then its translation, as screen readers read them:
 
@@ -171,7 +168,7 @@ Japanese lyrics can show in romaji, Japanese in Latin letters by the Hepburn sys
 For 今日はいい天気, the romaji is "kyō wa ii tenki".
 
 - **Made on your computer.** Mixyun reads the kanji with kagome, a Japanese morphological analyser, and its IPA dictionary. The lyrics aren't sent anywhere for it.
-- **The dictionary.** The first time you turn romaji on, Mixyun downloads the dictionary of the readings of kanji, 11.7 MB, from GitHub, and keeps it in its cache folder. Until it's there, or while it can't be downloaded, kana show in romaji and kanji as they are: the panel says "The readings of kanji are downloading: kanji show as they are until then.", or that they couldn't be downloaded, with try again.
+- **The dictionary.** The first time you turn romaji on, Mixyun downloads the dictionary of the readings of kanji, 11.7 MB, from GitHub, and keeps it in its cache folder. Until it's there, or while it can't be downloaded, kana show in romaji and kanji as they are: Now Playing says "The readings of kanji are downloading: kanji show as they are until then.", or that they couldn't be downloaded, with try again.
 - **Memory.** While Japanese lyrics show in romaji, Mixyun uses some 90 MB more memory, which it gives back a few minutes after.
 - **It's remembered** for the next Japanese song.
 
@@ -221,8 +218,8 @@ Share lines, above the lyrics, saves lines you choose as an image card. Click Sh
 
 ## The notch player's line
 
-On a MacBook with a notch, the [notch player's](desktop.md#the-player-around-the-notch) panel shows the lyrics beside the player: the line sung now, larger, the line before and the line after it, following the music. It shows them in Latin letters as you chose for their language in the panel, with the line in Latin letters under the line sung now when you show them under. Plain lyrics say "No timed lyrics.", and a podcast episode shows its chapter instead, with those before and after it.
+On a MacBook with a notch, the [notch player's](desktop.md#the-player-around-the-notch) panel shows the lyrics beside the player: the line sung now, larger, the line before and the line after it, following the music. It shows them in Latin letters as you chose for their language on Now Playing, with the line in Latin letters under the line sung now when you show them under. Plain lyrics say "No timed lyrics.", and a podcast episode shows its chapter instead, with those before and after it.
 
 ## Credits
 
-Lyrics from [Better Lyrics](https://betterlyrics.org), whose service keeps lyrics timed word by word, and from [Unison](https://unison.betterlyrics.org), an open, crowdsourced database of lyrics, whose data is under the [Unison Community License](https://github.com/better-lyrics/unison/blob/main/LICENSE-DATA.md): Mixyun, an open-source project, may use it, and shows "Lyrics from Unison (https://unison.betterlyrics.org)" with its lyrics. As Unison asks, the lyrics panel ends Unison's lyrics with "lyrics from Unison · submitted by <name>": Unison links to the song's page there, and the name to the page of the person who submitted the lyrics. A lyrics card made from them names both too. Synced lyrics also come from [LRCLIB](https://lrclib.net), the open database of synced lyrics, and from the captions of the videos on YouTube. Romaji reads kanji with [kagome](https://github.com/ikawaha/kagome) and the IPA dictionary of [kagome-dict](https://github.com/ikawaha/kagome-dict), made from mecab-ipadic.
+Lyrics from [Better Lyrics](https://betterlyrics.org), whose service keeps lyrics timed word by word, and from [Unison](https://unison.betterlyrics.org), an open, crowdsourced database of lyrics, whose data is under the [Unison Community License](https://github.com/better-lyrics/unison/blob/main/LICENSE-DATA.md): Mixyun, an open-source project, may use it, and shows "Lyrics from Unison (https://unison.betterlyrics.org)" with its lyrics. As Unison asks, Now Playing ends Unison's lyrics with "lyrics from Unison · submitted by <name>": Unison links to the song's page there, and the name to the page of the person who submitted the lyrics. A lyrics card made from them names both too. Synced lyrics also come from [LRCLIB](https://lrclib.net), the open database of synced lyrics, and from the captions of the videos on YouTube. Romaji reads kanji with [kagome](https://github.com/ikawaha/kagome) and the IPA dictionary of [kagome-dict](https://github.com/ikawaha/kagome-dict), made from mecab-ipadic.

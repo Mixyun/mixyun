@@ -71,7 +71,7 @@ Settings › About › Licenses shows each of them in the app.
   [Unison Community License](https://github.com/better-lyrics/unison/blob/main/LICENSE-DATA.md),
   which lets people, non-profits and open-source projects like Mixyun
   use it, and asks apps that show it to credit Unison. Unison asks for the
-  person who submitted the lyrics too, and the lyrics panel credits both:
+  person who submitted the lyrics too, and Now Playing credits both:
   "lyrics from Unison · submitted by <name>", linked to their pages on
   Unison. Better Lyrics is credited under its own lyrics too.
 - **The parts of videos Mixyun skips** come from SponsorBlock as you

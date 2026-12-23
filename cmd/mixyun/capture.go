@@ -29,7 +29,7 @@ import (
 // text in the search box, whose suggestions show, act:suggested:<kind>
 // chooses the first song, video, album, artist or playlist it suggests,
 // act:refresh refreshes the
-// page, act:panel:<queue|lyrics|none> shows a side panel,
+// page, act:panel:<queue|none> shows or hides the queue,
 // act:scroll:<y|end> scrolls the page, act:theme:<id> wears a theme,
 // act:colors:<off|pywal|matugen|path> takes the colours from a file,
 // act:mini opens the mini player, which saves itself,
@@ -181,7 +181,7 @@ func (s *shell) captureFromEnv() {
 			case "refresh":
 				s.win.Update(s.refreshPage)
 			case "panel":
-				s.win.Update(func() { s.panel = strings.TrimSuffix(arg, "none") })
+				s.win.Update(func() { s.panel = shownPanel(arg) })
 			case "scroll":
 				y, err := strconv.ParseFloat(arg, 32)
 				if arg == "end" {

@@ -25,90 +25,116 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 		})
 		return
 	}
-	// The page fits the pane and doesn't scroll: only its lyrics do.
-	// The cover's backdrop under it is the window's: shell.view paints it.
-	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(tok.Space5, k.gutter).Children(func() {
+	desktop := !s.phone.on
+	w, h := c.Size()
+	if !c.Preferences().Hover() && desktop {
+		w -= s.railWidth()
+		h -= max(48, c.TitleBar().Height)
+	}
+	lay := nowPlayingLayout(w, h, tok, k.gutter)
+	if desktop {
+		lay = deckLayout(w, h, k.scale, s.st.Roaming)
+	}
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(lay.PadTop, lay.PadX, lay.PadBottom, lay.PadX).Children(func() {
 		t := cur.Track
-		pane := s.paneWidth(c) - 2*k.gutter
-		grid := ui.Row(c.Key("now-grid")).AlignItems(ui.Center).Grow(1).MinHeight(0)
-		// The grid takes the available height; the sleeve grows with
-		// it, leaving room for the credits under it. Bounds are the frame
-		// before's: one more frame settles a resize.
+		grid := ui.Row(c.Key("now-grid")).AlignItems(ui.Center).Justify(ui.Center).Grow(1).MinHeight(0)
+		// Lyrics spacing uses the measured height from the previous frame.
 		room := grid.LayoutBounds().H
 		if room != s.lyricsView.room {
 			s.lyricsView.room = room
 			c.Invalidate()
 		}
-		lay := nowPlayingLayout(pane, room, tok, k.gutter)
 		grid.Gap(lay.Gap)
 		if lay.Stack {
 			// The sleeve goes above the lyrics only where both can't sit side by side.
 			grid.Column().AlignItems(ui.Stretch)
 		}
 		sleeve := float32(int(lay.Sleeve))
-		// The transport is the player bar's: the pane keeps the lyrics room.
 		grid.Children(func() {
-			info := ui.Column(c).Shrink(0).Gap(lay.CreditGap)
-			if lay.Stack {
-				info.Row().AlignItems(ui.Center)
-			} else {
-				info.Width(sleeve)
+			deck := ui.Column(c.Key("now-deck")).Shrink(0).Gap(12)
+			if !lay.Stack {
+				deck.Width(max(244, sleeve))
 			}
-			info.Children(func() {
-				s.sleeve(c, t, sleeve)
-				credits := ui.Column(c).Gap(tok.Space1).MinWidth(0)
+			deck.Children(func() {
+				info := ui.Column(c).Shrink(0).Gap(lay.CreditGap)
 				if lay.Stack {
-					credits.Grow(1)
+					info.Row().AlignItems(ui.Center)
 				}
-				credits.Children(func() {
-					ui.Text(c, t.Title).FontSize(k.size(1.5)).FontWeight(k.displayWeight()).Font(k.display).
-						TextColor(k.text).SingleLine().Tooltip(t.Title)
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						s.sourceMark(c, t.Source, false)
-						s.artistLinks(c, "now-artists", t.Artists, k.text)
-						if t.Album != nil && t.Album.Name != "" {
-							ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
-							if t.Album.ID == "" {
-								ui.Text(c, t.Album.Name).SingleLine().MinWidth(0).Tooltip(t.Album.Name).FontSize(k.smallSize()).TextColor(k.muted)
-							} else {
-								link := s.buttonBase(c.Key("now-album")).MinWidth(0).Label(t.Album.Name).Cursor(ui.CursorPointer)
-								if link.Clicked() {
-									s.navigate(albumPath(t.Album.ID))
-								}
-								link.Children(func() {
+				info.Children(func() {
+					ui.Box(c.Key("now-art")).Size(sleeve, sleeve).Center().AlignSelf(ui.Center).Shrink(0).Children(func() {
+						s.sleeve(c, t, sleeve)
+					})
+					credits := ui.Column(c).Gap(tok.Space1).MinWidth(0)
+					if lay.Stack {
+						credits.Grow(1)
+					}
+					credits.Children(func() {
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, t.Title).FontSize(k.size(1.6)).FontWeight(k.displayWeight()).Font(k.display).
+								TextColor(k.text).SingleLine().Tooltip(t.Title).Grow(1).MinWidth(0).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+							if desktop {
+								s.likeButton(c, "now-like", t, 20)
+							}
+						})
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							s.artistLinks(c, "now-artists", t.Artists, withAlpha(k.text, 0.82))
+							if t.Album != nil && t.Album.Name != "" {
+								ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
+								if t.Album.ID == "" {
 									ui.Text(c, t.Album.Name).SingleLine().MinWidth(0).Tooltip(t.Album.Name).FontSize(k.smallSize()).TextColor(k.muted)
-								})
+								} else {
+									link := s.buttonBase(c.Key("now-album")).MinWidth(0).Label(t.Album.Name).Cursor(ui.CursorPointer)
+									if link.Clicked() {
+										s.navigate(albumPath(t.Album.ID))
+									}
+									link.Children(func() {
+										ui.Text(c, t.Album.Name).SingleLine().MinWidth(0).Tooltip(t.Album.Name).FontSize(k.smallSize()).TextColor(k.muted)
+									})
+								}
+							}
+							if s.st.Waiting {
+								ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
+								ui.Text(c, k.sentence(locales.NowPlayingWaiting())).FontSize(k.smallSize()).TextColor(k.muted)
+							}
+							s.videoToggle(c)
+							s.highlightButton(c)
+							if !t.IsEpisode() {
+								stage := s.iconButton(c, "now-stage", "expand", locales.LyricsFullScreen(), false, 18)
+								if desktop && c.Preferences().Hover() && !deck.Hovered() && !stage.FocusVisible() {
+									stage.Opacity(0)
+								}
+								if stage.Clicked() {
+									s.toggleStage()
+								}
+							}
+						})
+						s.nowQualityLine(c, t)
+						if s.st.Roaming {
+							if reason := s.roamReasonLabel(t.ID); reason != "" {
+								ui.Text(c, locales.RoamReasonLine(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
 							}
 						}
-						if s.st.Waiting {
-							ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
-							ui.Text(c, k.sentence(locales.NowPlayingWaiting())).FontSize(k.smallSize()).TextColor(k.muted)
-						}
-						s.videoToggle(c)
-						s.highlightButton(c)
-						// An episode has details, not lyrics: nothing to show full screen.
-						if !t.IsEpisode() && s.iconButton(c, "now-stage", "expand", locales.LyricsFullScreen(), false, 18).Clicked() {
-							s.toggleStage()
-						}
 					})
-					s.nowQualityLine(c, t)
-					if s.st.Roaming {
-						if reason := s.roamReasonLabel(t.ID); reason != "" {
-							ui.Text(c, locales.RoamReasonLine(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
-						}
-					}
 				})
-			})
-			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5).Children(func() {
-				lyrics := ui.Column(c).Grow(1).MinHeight(0)
-				if lay.LyricsMax > 0 {
-					// A readable measure: long lines wrap rather than run the
-					// width of a wide window.
-					lyrics.MaxWidth(lay.LyricsMax)
+				if desktop {
+					ui.Column(c).FillWidth().Children(func() {
+						if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
+							ui.Box(c).Height(12).Children(func() { s.visualizer(c, 12) })
+						}
+						s.progressRow(c, true)
+					})
+					s.transportRow(c, true)
 				}
+			})
+			right := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5)
+			if !lay.Stack {
+				right.MaxWidth(lay.LyricsMax)
+			}
+			right.Children(func() {
+				lyrics := ui.Column(c).Grow(1).MinHeight(0)
 				width := lay.LyricsMax
 				if lay.Stack {
-					width = pane
+					width = w - 2*lay.PadX
 				}
 				lyrics.Children(func() { s.lyricsWith(c, lyricsOptions{large: true, pageWidth: width}) })
 				s.pluginWidgets(c)

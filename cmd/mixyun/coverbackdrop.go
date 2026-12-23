@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -177,6 +178,30 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 		}
 	}
 	s.backdropWash(c, amb)
+	if bitmap != nil && amb.FromCover && !s.lk.fx.phosphor {
+		s.backdropLight(c, amb)
+	}
+}
+
+// Drift the light, not the bitmap. The artwork worker only blurs each
+// cover once. Use the player's clock so the light rests on pause.
+func (s *shell) backdropLight(c *ui.Context, amb ambient) {
+	glow := ui.Box(c.Key("backdrop-light")).Absolute().Top(0).Bottom(0).Left(0).Right(0).PassThrough()
+	accent := amb.Accent
+	if !c.Preferences().ReduceMotion {
+		accent = glow.AnimateColor("color", accent, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
+	}
+	phase := float64(0)
+	if !c.Preferences().ReduceMotion {
+		phase = s.st.Position.Seconds() * 2 * math.Pi / 36
+	}
+	w, h := c.Size()
+	intensity := 0.18 * (1 - s.set.CoverBackdropVeil)
+	glow.RadialGradient(ui.RadialGradient{
+		Center: ui.Point{X: 0.23 + 0.09*float32(math.Sin(phase)), Y: 0.32 + 0.12*float32(math.Cos(phase))},
+		Radius: min(w*0.68, h*0.92),
+		Stops:  []ui.GradientStop{{Color: withAlpha(accent, intensity)}, {Color: withAlpha(accent, 0), At: 1}},
+	})
 }
 
 // backdropGround paints the opaque fallback ground for a track without a

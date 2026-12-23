@@ -20,6 +20,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -372,9 +373,7 @@ func TestQueueMenu(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(testTracks)-1 })
 }
 
-// TestLyricsTwice shows the lyrics on the now playing page and in the side
-// panel at once, each in a list of its own.
-func TestLyricsTwice(t *testing.T) {
+func TestLyricsOnce(t *testing.T) {
 	s := newTestShell(t)
 	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "LRCLIB",
 		Lines: []lyrics.Line{{TimeMs: 0, Text: "Paper boats on the river"}, {TimeMs: 60000, Text: "Carry what the morning said"}}}}
@@ -391,8 +390,8 @@ func TestLyricsTwice(t *testing.T) {
 			n++
 		}
 	}
-	if n != 2 {
-		t.Errorf("the lyrics show %d times, not on the page and in the panel", n)
+	if n != 1 {
+		t.Errorf("the lyrics show %d times, want once", n)
 	}
 }
 
@@ -441,7 +440,7 @@ func TestLyricsTryAgain(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	s.open("/lyrics")
 	tt.Frame()
-	if !tt.HasText("Lyrics can't be loaded right now: lyrics: LRCLIB isn't answering") || !tt.HasText("try again") {
+	if !tt.HasText(locales.LyricsLoadFailed()) || !tt.HasText("try again") {
 		t.Fatalf("the failure shows %q", tt.Texts())
 	}
 	click(t, s, tt, "try again")
@@ -451,7 +450,7 @@ func TestLyricsTryAgain(t *testing.T) {
 
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("No lyrics found for this track: %w", lyrics.ErrNotFound)}
 	tt.Frame()
-	if !tt.HasText("No lyrics found for this track: lyrics: not found") || tt.HasText("try again") {
+	if !tt.HasText(locales.LyricsNotFound()) || tt.HasText("try again") {
 		t.Errorf("a track without lyrics shows %q", tt.Texts())
 	}
 
@@ -1237,11 +1236,7 @@ func TestPanelKept(t *testing.T) {
 	if s.panel != "queue" {
 		t.Fatalf("the first panel is %q", s.panel)
 	}
-	s.togglePanel("lyrics")
-	if again := newShell(s.a, s.p); again.panel != "lyrics" {
-		t.Errorf("the next start shows %q", again.panel)
-	}
-	s.togglePanel("lyrics")
+	s.togglePanel("queue")
 	if again := newShell(s.a, s.p); again.panel != "" {
 		t.Errorf("the next start shows %q, not none", again.panel)
 	}
@@ -1255,9 +1250,9 @@ func TestLyricsPlainKept(t *testing.T) {
 		Lines: []lyrics.Line{{TimeMs: 0, Text: "Paper boats on the river"}}}}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
-	s.showPanel("lyrics")
+	s.open("/lyrics")
 	tt := tester(t, s)
-	click(t, s, tt, "plain text")
+	click(t, s, tt, locales.LyricsShowAs())
 	if !s.svc.Preferences.Get().LyricsPlain {
 		t.Fatal("plain text wasn't kept")
 	}
@@ -1311,7 +1306,7 @@ func TestLyricsScrolledStay(t *testing.T) {
 	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: lines}}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
-	s.showPanel("lyrics")
+	s.open("/lyrics")
 	tt := tester(t, s)
 	r, ok := tt.Find("line 2")
 	if !ok {
@@ -1319,7 +1314,7 @@ func TestLyricsScrolledStay(t *testing.T) {
 	}
 	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 120)
 	tt.Frame()
-	if time.Since(s.lyricsView.panel.userAt) > time.Second {
+	if time.Since(s.lyricsView.page.userAt) > time.Second {
 		t.Error("scrolling the lyrics wasn't noticed")
 	}
 }

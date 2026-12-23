@@ -186,10 +186,10 @@ type shell struct {
 	// firewall is what the settings know of Windows Firewall
 	// (settings_firewall.go).
 	firewall firewallView
-	// panel is the side panel shown: "queue", "lyrics" or "".
+	// panel is "queue" or "".
 	panel string
-	// panelShown is the side panel drawn: panel, or the one closing.
-	panelShown string
+	// Now Playing opens the queue independently over its lyrics.
+	nowQueue bool
 	// move is how the page coming in moves (motion.go).
 	move pageMove
 	// mini is what the mini player keeps from frame to frame: its panel,
@@ -539,7 +539,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 
 // shownPanel is the side panel shown for the setting panel: "" for none.
 func shownPanel(panel string) string {
-	if panel == "none" {
+	if panel != "queue" {
 		return ""
 	}
 	return panel
@@ -904,11 +904,12 @@ var copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 // navigate shows the page at path.
 func (s *shell) navigate(path string) { s.router.Push(path) }
 
-// open shows what a deep link asks for: a page, or the lyrics, which show
-// in the side panel. A search shows in the search box too.
+// Legacy lyrics links open Now Playing. A search fills the search box too.
 func (s *shell) open(target string) {
 	if target == "/lyrics" {
-		s.showPanel("lyrics")
+		if s.router.Path() != "/now-playing" {
+			s.navigate("/now-playing")
+		}
 		return
 	}
 	if u, err := url.Parse(target); err == nil && u.Path == "/search" {

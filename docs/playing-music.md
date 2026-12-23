@@ -174,7 +174,7 @@ Spotify plays its own tracks and episodes at their own speed, in Mixyun or on Sp
 
 Dislike a song you never want to hear again:
 
-- with the thumbs-down beside the heart, in the player bar, on the now playing page and in the mini player;
+- with the thumbs-down in the player bar or mini player, or at the top edge of Now Playing on desktop;
 - with Dislike in any track's menu;
 - with Ctrl+D (⌘D on macOS) for the song playing, or from any app with a [global shortcut](desktop.md#global-shortcuts) of your own.
 

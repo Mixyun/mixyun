@@ -66,9 +66,7 @@ func lineLit(t *testing.T, s *shell, tt *ui.Tester, text string) bool {
 	return inkIn(img, r, s.lk.accent) > inkIn(img, r, s.lk.text)+inkIn(img, r, s.lk.muted)
 }
 
-// timingShown is what the timing field above the lyrics in the panel
-// shows.
-func timingShown(s *shell) string { return s.drafts["lyrics-timing-panel"].text }
+func timingShown(s *shell) string { return s.drafts["lyrics-timing-dialog"].text }
 
 // TestLyricsTimingMovesTheLines moves the song's lyrics earlier and later
 // above them: the line sung now changes at once, the field says how far in
@@ -78,22 +76,23 @@ func TestLyricsTimingMovesTheLines(t *testing.T) {
 	s, tt := sungIn(t, "en", lanternLines, 59*time.Second)
 	t0 := testTracks[0]
 	ly := shownLyrics(s)
-	showsAll(t, tt, "the lyrics panel", locales.LyricsTimingEarlier(), locales.LyricsTimingLater())
+	if !lineLit(t, s, tt, "Lanterns drifting home") || lineLit(t, s, tt, "Quiet harbour") {
+		t.Fatal("the first line isn't the one sung at 0:59")
+	}
+	click(t, s, tt, locales.LyricsChoiceOpen())
+	showsAll(t, tt, "lyrics timing", locales.LyricsTimingEarlier(), locales.LyricsTimingLater())
 	if got := timingShown(s); got != "as timed" {
 		t.Errorf("the timing shows %q at first", got)
 	}
-	if tt.HasText("reset") {
+	if _, ok := tt.Find("reset"); ok {
 		t.Error("reset shows for lyrics as timed")
-	}
-	if !lineLit(t, s, tt, "Lanterns drifting home") || lineLit(t, s, tt, "Quiet harbour") {
-		t.Fatal("the first line isn't the one sung at 0:59")
 	}
 	// With Shift, a second earlier: the line of 1:00 is sung at 0:59.
 	pressNamed(t, s, tt, ui.Shift, locales.LyricsTimingEarlier())
 	if got := s.svc.Catalog.LyricsOffset(t0, ly); got != time.Second {
 		t.Fatalf("Shift and Earlier moved the lyrics by %v", got)
 	}
-	if lineLit(t, s, tt, "Lanterns drifting home") || !lineLit(t, s, tt, "Quiet harbour") {
+	if s.lyricsView.page.scrolled != 1 {
 		t.Error("the lines don't move earlier at once")
 	}
 	if got := timingShown(s); got != "1 s earlier" {
@@ -117,7 +116,8 @@ func TestLyricsTimingMovesTheLines(t *testing.T) {
 	}
 	click(t, s, tt, "reset")
 	tt.Frame()
-	if got := s.svc.Catalog.LyricsOffset(t0, ly); got != 0 || timingShown(s) != "as timed" || tt.HasText("reset") {
+	_, reset := tt.Find("reset")
+	if got := s.svc.Catalog.LyricsOffset(t0, ly); got != 0 || timingShown(s) != "as timed" || reset {
 		t.Errorf("reset leaves the lyrics %v off, showing %q", got, timingShown(s))
 	}
 	// Later and later, to 120 s, where Later stops.
@@ -142,6 +142,7 @@ func TestLyricsTimingMovesTheLines(t *testing.T) {
 // isn't rounded to a step, and one past 120 s stops there.
 func TestLyricsTimingTyped(t *testing.T) {
 	s, tt := sungIn(t, "en", lanternLines, 59*time.Second)
+	click(t, s, tt, locales.LyricsChoiceOpen())
 	t0, ly := testTracks[0], shownLyrics(s)
 	typeTiming := func(text string) {
 		t.Helper()
@@ -330,7 +331,8 @@ func TestPseudoLocaleLyricsTiming(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	names := []string{"Lanterns drifting home", "Quiet harbour", "Midnight City", "M83", "Hurry Up, We're Dreaming"}
-	checkPseudo(t, "The lyrics panel", tt.Texts(), names...)
+	click(t, s, tt, xa.LyricsChoiceOpen())
+	checkPseudo(t, "Lyrics timing", tt.Texts(), names...)
 	if got := timingShown(s); !strings.HasPrefix(got, "[") || !strings.Contains(got, "0.35") {
 		t.Errorf("the timing shows %q", got)
 	}
@@ -342,6 +344,8 @@ func TestPseudoLocaleLyricsTiming(t *testing.T) {
 			t.Errorf("no button %q", name)
 		}
 	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
 	st := s.svc.Preferences.Get()
 	st.LyricsOffset = -1200
 	if _, err := s.svc.Preferences.Set(st); err != nil {

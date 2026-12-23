@@ -3656,16 +3656,6 @@ func (msgs Messages) CmdViewKeepOnTop() string {
 	return Catalog.Format(msgs.locale, "cmdViewKeepOnTop", nil)
 }
 
-// CmdViewLyrics says "Show or hide the lyrics"
-// in the language the app shows.
-func CmdViewLyrics() string { return In(i18n.Locale()).CmdViewLyrics() }
-
-// CmdViewLyrics says "Show or hide the lyrics"
-// in the language of msgs.
-func (msgs Messages) CmdViewLyrics() string {
-	return Catalog.Format(msgs.locale, "cmdViewLyrics", nil)
-}
-
 // CmdViewLyricsChoice says "Choose lyrics source"
 // in the language the app shows.
 func CmdViewLyricsChoice() string { return In(i18n.Locale()).CmdViewLyricsChoice() }
@@ -13550,16 +13540,6 @@ func (msgs Messages) LyricsShowAs() string {
 	return Catalog.Format(msgs.locale, "lyricsShowAs", nil)
 }
 
-// LyricsShowInLatin says "Show lyrics in Latin letters"
-// in the language the app shows.
-func LyricsShowInLatin() string { return In(i18n.Locale()).LyricsShowInLatin() }
-
-// LyricsShowInLatin says "Show lyrics in Latin letters"
-// in the language of msgs.
-func (msgs Messages) LyricsShowInLatin() string {
-	return Catalog.Format(msgs.locale, "lyricsShowInLatin", nil)
-}
-
 // LyricsSourceBetterLyricsSent says "Lyrics timed word by word. Gets the title, first artist, album and length of tracks that have an album."
 // in the language the app shows.
 func LyricsSourceBetterLyricsSent() string { return In(i18n.Locale()).LyricsSourceBetterLyricsSent() }
@@ -14146,16 +14126,6 @@ func LyricsTimingTitle() string { return In(i18n.Locale()).LyricsTimingTitle() }
 // the synced lyrics of every song earlier or later.
 func (msgs Messages) LyricsTimingTitle() string {
 	return Catalog.Format(msgs.locale, "lyricsTimingTitle", nil)
-}
-
-// LyricsTranslate says "translate"
-// in the language the app shows.
-func LyricsTranslate() string { return In(i18n.Locale()).LyricsTranslate() }
-
-// LyricsTranslate says "translate"
-// in the language of msgs.
-func (msgs Messages) LyricsTranslate() string {
-	return Catalog.Format(msgs.locale, "lyricsTranslate", nil)
 }
 
 // LyricsTranslateLyrics says "Translate lyrics"
