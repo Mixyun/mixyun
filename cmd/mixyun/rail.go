@@ -115,6 +115,9 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 		railGround = ui.Color{} // the cover's backdrop shows through
 	}
 	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip()
+	if edges.active {
+		rail.Absolute().Top(0).Left(0).Bottom(0).Background(withAlpha(k.bg, 0.96)).ZIndex(2)
+	}
 	edges.slide(c, rail, edges.x, s.railWidth(), 0)
 	rail.Children(func() {
 		least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast + railGap + railFoot

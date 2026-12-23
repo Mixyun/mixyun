@@ -427,11 +427,10 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 	largePage := where == "page"
 	var padX, gap float32 = 24, 2
 	if largePage {
-		// Reserve room for the rail and target at least twelve full-width
-		// characters per line, with a readable floor on narrow windows.
-		padX = min(24, o.pageWidth*0.03)
+		// Leave room for the controls and a full line of CJK lyrics.
+		padX = min(12, o.pageWidth*0.02)
 		measure := o.pageWidth - lyricsRailWidth - 2*padX
-		size = min(max(k.size(1.5), measure/12.5), k.size(3))
+		size = min(max(k.size(1.25), measure/16), k.size(2.6))
 		gap = 0.16 * size
 		sub = max(k.bodySize(), size*0.5)
 		weight = lyricsPageWeight
@@ -500,6 +499,9 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		var words, romanWords []lyrics.Word
 		if synced && i == active {
 			words, romanWords = x.words(i, line, text, roman)
+			if largePage && len(words) == 0 && s.onBackdrop() && len(t.Artwork) > 0 {
+				ink = mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
+			}
 		}
 		if o.stage != nil {
 			// The ball goes on from the line sung to the next, if its words have
@@ -531,9 +533,13 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
 		p := ui.Column(c)
-		if largePage && !plain {
-			p.Padding(0.32*size, padX)
-		} else if largePage || !plain {
+		if largePage {
+			vertical := size * 0.34
+			if plain && synced {
+				vertical = max(vertical, min(0.65*size, ls.room*0.045-size*0.6))
+			}
+			p.Padding(vertical, padX)
+		} else if !plain {
 			p.Padding(4, padX)
 		}
 		// Lines fade between their colours, the line sung now grows a
@@ -563,9 +569,16 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 			}
 			scale = p.AnimateTo("scale", scale, lyricsSpring)
 			p.Scale(scale, scale).TransformOrigin(origin, 0.5)
+			opacity := float32(1)
 			if largePage && following && i != active {
-				blur = lyricsBlur * float32(min(max(i-active, active-i), 4))
+				distance := min(max(i-active, active-i), 5)
+				blur = lyricsBlur * float32(distance-1)
+				opacity = [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
+				if i < active {
+					opacity = min(1, opacity*1.25)
+				}
 			}
+			p.Opacity(p.AnimateTo("distance", opacity, lyricsFade))
 			blur = p.AnimateTo("blur", blur, lyricsFade)
 		}
 		if i == glideTo {
@@ -621,7 +634,14 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 	if where == "page" {
 		// Clear of the choices at their side (lyricsRail), which leave no room
 		// for a scrollbar: the lyrics follow the song, and scroll all the same.
-		list.Padding(0, lyricsRailWidth, 0, 0).Scrollbars(false)
+		pad := float32(0)
+		if synced && !s.lyricPick.picking(t.ID) {
+			pad = max(0, list.LayoutBounds().H/2-size)
+		}
+		list.Padding(pad, lyricsRailWidth, pad, 0).Scrollbars(false)
+		if following && !s.lyricPick.picking(t.ID) {
+			list.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: lyricEdges})
+		}
 		if following {
 			bounds := list.LayoutBounds()
 			text, roman, meaning := x.line(active, ly.Lines[active].Text)
@@ -657,6 +677,7 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 // on a soft spring; colours and blur fade. Lines aside show at
 // lyricsAside of their size, and blur by lyricsBlur DIPs a line away.
 var (
+	lyricEdges   = []ui.GradientStop{{Color: ui.Transparent, At: 0}, {Color: ui.RGB(0, 0, 0), At: 0.15}, {Color: ui.RGB(0, 0, 0), At: 0.85}, {Color: ui.Transparent, At: 1}}
 	lyricsSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond}}
 	lyricsFade   = ui.Animation{Duration: 400 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true}
 )

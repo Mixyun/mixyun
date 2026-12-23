@@ -74,11 +74,20 @@ func (s *shell) view(c *ui.Context) {
 	s.dialogs(c)
 }
 
+func (s *shell) desktopPlaying() bool {
+	_, ok := s.st.Current()
+	return ok && !s.phone.on && s.router.Path() == "/now-playing"
+}
+
 // windowContent is the window's rail, top bar, page, panel and player bar.
 func (s *shell) windowContent(c *ui.Context) {
 	body := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
 	var edges playbackEdges
-	if _, ok := s.st.Current(); ok && s.router.Path() == "/now-playing" && c.Preferences().Hover() {
+	playing := s.desktopPlaying()
+	if !playing {
+		s.nowQueue = false
+	}
+	if playing && c.Preferences().Hover() {
 		edges.active = true
 		edges.x, edges.y, edges.over = body.PointerPosition()
 	}
@@ -87,7 +96,10 @@ func (s *shell) windowContent(c *ui.Context) {
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 			s.topBar(c, edges)
 			row := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
-			open := s.panelOpen(row)
+			open := float32(0)
+			if !playing {
+				open = s.panelOpen(row)
+			}
 			row.Children(func() {
 				s.mainPane(c)
 				if open > 0 {
@@ -95,8 +107,14 @@ func (s *shell) windowContent(c *ui.Context) {
 				}
 			})
 		})
+		if playing && s.nowQueue {
+			ui.Column(c.Key("now-queue")).Absolute().Right(0).Top(max(48, c.TitleBar().Height)).Bottom(0).
+				Width(s.panelWidth(c)).Background(s.lk.surface).Shadow(0, 6, 28, 0, ui.RGBA(0, 0, 0, 0.25)).Children(func() { s.queuePanel(c) })
+		}
 	})
-	s.playerBar(c)
+	if !playing {
+		s.playerBar(c)
+	}
 	s.picksBar(c)
 	s.overlay(c)
 }

@@ -78,7 +78,7 @@ The player bar runs along the foot of the window. In the Expressive layout it fl
 
 - **Up next,** the queue, opens at the right of the window from the Queue button, or with Ctrl+J (⌘J): the track playing, then what plays after it. See [The queue and Up next](playing-music.md#the-queue-and-up-next).
 - Open Now Playing to see [lyrics](lyrics.md) or [episode details](podcasts.md#episode-details-and-chapters).
-- **The now playing page** gives the track the whole window: open it with its cover in the player bar, the card in the sidebar, or Alt+4 (⌥4). It shows the cover with a visualizer over its foot (or the [picture of a music video](playing-music.md#the-picture-of-music-videos), if you turn that on), the artists and the album, the seek bar, play and next, like and dislike, the lyrics, the [widgets of plugins](marketplace.md#what-a-plugin-can-do), and at its foot the songs, playlists and artists YouTube Music relates to the track.
+- **Now Playing** opens from the cover in the player bar, the card in the sidebar, or Alt+4 (⌥4). On desktop, the heart, seek bar and playback controls sit under the cover or [music video](playing-music.md#the-picture-of-music-videos). Hover over the volume button for the slider. The queue opens over the lyrics and leaves the library's queue setting alone. Move the pointer to the left edge for navigation or the top edge for search, dislike, speed and output controls.
 
 ![The now playing page of アイドル by YOASOBI: its cover with the visualizer over its foot, the seek bar, play, next, like and dislike, and its synced lyrics under the Synced, Plain text, Translate and Romaji switches, with Up next open at the right of the window](shots/now-playing.webp)
 

@@ -21,7 +21,11 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	bar := c.TitleBar()
 	height := max(bar.Height, 48)
 	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
-	edges.over = edges.over && edges.x >= s.railWidth()
+	if edges.active {
+		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, bar.Left+16).
+			Background(withAlpha(k.bg, 0.94)).ZIndex(1)
+		edges.over = edges.over && edges.x >= 14
+	}
 	edges.slide(c, row, edges.y, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
@@ -38,6 +42,9 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 		})
 		s.searchField(c)
 		s.topBarHead(c)
+		if s.desktopPlaying() {
+			s.playbackExtras(c)
+		}
 		palette := s.buttonBase(c.Key("palette")).Height(32).PaddingX(8).Radius(k.round(32)).Label(locales.TopbarPalette()).Cursor(ui.CursorPointer)
 		ink := k.muted
 		if palette.Hovered() {
