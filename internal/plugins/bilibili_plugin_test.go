@@ -31,6 +31,7 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const bvid = "BV1xx411c7mD"
+	const multi = "BV19P4y1P75w"
 	var searched, resolved atomic.Bool
 	var searchURL, playURL atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +44,13 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 				return
 			}
 			fmt.Fprintf(w, `{"code":0,"data":{"result":[{"result_type":"video","data":[{"bvid":%q,"title":"<em class=\"keyword\">晴天</em> Live","author":"音乐现场","pic":"//i0.hdslb.com/bfs/archive/cover.jpg","duration":"4:29"}]}]}}`, bvid)
+		case "/x/player/pagelist":
+			fmt.Fprint(w, `{"code":0,"data":[{"cid":12345,"duration":269}]}`)
 		case "/x/web-interface/view":
+			if r.URL.Query().Get("bvid") == multi {
+				fmt.Fprintf(w, `{"code":0,"data":{"bvid":%q,"title":"合集","pages":[{"cid":11,"part":"第一首","duration":180},{"cid":22,"part":"第二首","duration":269}]}}`, multi)
+				return
+			}
 			if r.URL.Query().Get("bvid") != bvid {
 				http.Error(w, "bad bvid", http.StatusBadRequest)
 				return
@@ -52,7 +59,8 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		case "/x/player/playurl":
 			resolved.Store(true)
 			playURL.Store(r.URL.String())
-			if r.URL.Query().Get("bvid") != bvid || r.URL.Query().Get("cid") != "12345" || r.URL.Query().Get("fnval") != "16" {
+			q := r.URL.Query()
+			if q.Get("fnval") != "16" || !(q.Get("bvid") == bvid && q.Get("cid") == "12345" || q.Get("bvid") == multi && q.Get("cid") == "22") {
 				http.Error(w, "bad play query", http.StatusBadRequest)
 				return
 			}
@@ -100,6 +108,17 @@ func TestBilibiliPluginInIsolatedMock(t *testing.T) {
 		held.Audio.URL != "https://upos-sz.bilivideo.com/high.m4s" ||
 		held.Audio.Headers["Referer"] != "https://www.bilibili.com/" {
 		t.Fatalf("held = %+v ok=%v playURL=%q", held, ok, playRequest)
+	}
+	results, err := h.a.PluginSources().SearchCatalog(t.Context(), source, multi)
+	if err != nil || len(results.Tracks) != 0 || len(results.Playlists) != 1 || results.Playlists[0].TrackCount != 2 {
+		t.Fatalf("multipart search = %+v, %v", results, err)
+	}
+	list, err := h.a.Services().Catalog.Playlist(t.Context(), results.Playlists[0].ID)
+	if err != nil || len(list.Tracks) != 2 || list.Tracks[1].Title != "第二首" {
+		t.Fatalf("playlist = %+v, %v", list, err)
+	}
+	if _, err := h.a.Services().Player.PrepareStream(t.Context(), list.Tracks[1]); err != nil || !strings.Contains(playURL.Load().(string), "cid=22") {
+		t.Fatalf("P2 playback = %v, %v", playURL.Load(), err)
 	}
 	h.enable()
 	h.wait("the bilibili source to stop", func() bool { return !h.a.PluginSources().Has(source) })

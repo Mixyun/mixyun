@@ -130,6 +130,8 @@ type Audio struct {
 // the bridge namespaces and validates the tracks.
 type SearchFunc func(ctx context.Context, query string) ([]media.Track, error)
 
+type CatalogSearchFunc func(context.Context, string) (media.SearchResults, error)
+
 // ResolveFunc resolves one canonical track to its temporary audio address.
 // The requested stream quality is on ctx, as Quality(ctx).
 type ResolveFunc func(ctx context.Context, track media.Track) (Audio, error)
@@ -214,7 +216,7 @@ type Entry struct {
 	LibraryLists      bool
 	LibraryLiked      bool
 	Home              bool
-	search            SearchFunc
+	search            CatalogSearchFunc
 	resolve           ResolveFunc
 	lyrics            LyricsFunc
 	album             AlbumFunc
@@ -262,6 +264,17 @@ func New() *Registry {
 // manifest's permissions by the caller; this validates the source's own
 // name, host declaration and that it does not shadow a built-in source.
 func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string, search SearchFunc, resolve ResolveFunc, options ...Options) (func(), error) {
+	if search == nil {
+		return nil, errors.New("a source needs search and resolve functions")
+	}
+	return r.RegisterCatalog(plugin, pluginName, id, name, hosts, func(ctx context.Context, q string) (media.SearchResults, error) {
+		tracks, err := search(ctx, q)
+		return media.SearchResults{Tracks: tracks}, err
+	}, resolve, options...)
+}
+
+// RegisterCatalog accepts sources that can also return playlist summaries.
+func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []string, search CatalogSearchFunc, resolve ResolveFunc, options ...Options) (func(), error) {
 	if search == nil || resolve == nil {
 		return nil, errors.New("a source needs search and resolve functions")
 	}
@@ -379,8 +392,13 @@ func (r *Registry) Has(source media.Source) bool {
 // Search queries a registered source and sanitizes what it returns. A blank
 // query returns no results and asks the plugin nothing.
 func (r *Registry) Search(ctx context.Context, source media.Source, query string) ([]media.Track, error) {
+	results, err := r.SearchCatalog(ctx, source, query)
+	return results.Tracks, err
+}
+
+func (r *Registry) SearchCatalog(ctx context.Context, source media.Source, query string) (media.SearchResults, error) {
 	query = strings.TrimSpace(query)
-	out := []media.Track{}
+	out := media.SearchResults{Tracks: []media.Track{}, Playlists: []media.Playlist{}}
 	if query == "" {
 		return out, nil
 	}
@@ -393,20 +411,16 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 	if !ok {
 		return out, ErrDisabled
 	}
-	tracks, err := entry.search(ctx, query)
+	results, err := entry.search(ctx, query)
 	if err != nil {
 		return out, err
 	}
-	for _, track := range tracks {
-		if clean, ok := sanitizeTrack(entry, track); ok {
-			out = append(out, clean)
-			if len(out) == maxSearchTracks {
-				break
-			}
-		}
+	out.Tracks = sanitizeTracks(entry, results.Tracks, maxSearchTracks)
+	if entry.Playlist {
+		out.Playlists = playlistSummaries(entry, results.Playlists, maxSearchTracks)
 	}
-	if len(out) > 0 {
-		r.rememberTracks(entry, out)
+	if len(out.Tracks) > 0 {
+		r.rememberTracks(entry, out.Tracks)
 	}
 	return out, nil
 }
