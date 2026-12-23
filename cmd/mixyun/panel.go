@@ -64,38 +64,26 @@ func (s *shell) queuePanel(c *ui.Context) {
 	s.queueEntries(c)
 }
 
-// Keep the current song and queue actions in place while the upcoming
-// tracks scroll. Leave the queue toggle on the deck reachable.
+// The deck already shows the current song. Give the first upcoming track
+// the album art and let the remaining tracks read like a numbered set list.
 func (s *shell) playbackQueue(c *ui.Context, stacked bool) {
 	k := &s.lk
-	w, h := c.Size()
-	compact := stacked || h < 380 || w < 720
+	w, _ := c.Size()
 	top := float32(0)
 	if !stacked && s.nowControls.active {
 		top = max(48, c.TitleBar().Height)
 	}
-	bg := mixUI(k.surface, k.accent, 0.075)
-	panel := ui.Column(c.Key("now-queue")).Grow(1).MinHeight(0).FillWidth().MaxWidth(496).AlignSelf(ui.Center).
-		Padding(top, 0, 0).Background(bg).Clip()
+	panel := ui.Column(c.Key("now-queue")).Grow(1).MinHeight(0).FillWidth().Padding(top, 0, 0).Clip()
 	panel.Children(func() {
 		title := k.words(locales.PanelUpNext())
-		if cur, ok := s.st.Current(); ok && !compact {
-			ui.Column(c).Shrink(0).Padding(12, 12, 10).Children(func() {
-				ui.Row(c).Padding(0, 0, 0, 8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, k.words(locales.NowPlayingTitle())).FontSize(k.smallSize()).FontWeight(k.leadWeight()).TextColor(k.accent).Grow(1).SingleLine()
-					s.closeQueueButton(c, title)
-				})
-				s.queueRow(c, s.st.Index, cur, true)
-			})
-			ui.Box(c).Height(1).Margin(0, 20).Background(withAlpha(k.text, 0.12))
-		}
-		ui.Row(c).Shrink(0).Padding(12, 20, 10).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, title).FontSize(k.size(1)).FontWeight(k.titleWeight()).SingleLine().MinWidth(0)
-			ui.Text(c, strconv.Itoa(s.upcoming())).FontSize(k.smallSize()).TextColor(k.muted).Grow(1)
-			s.clearQueueButton(c)
-			if compact {
-				s.closeQueueButton(c, title)
+		ui.Row(c).Shrink(0).Padding(6, 0, 6, 8).AlignItems(ui.Center).Gap(12).Children(func() {
+			ui.Text(c, title).FontSize(k.size(1.1)).FontWeight(k.titleWeight()).SingleLine().MinWidth(0)
+			if w >= 800 {
+				ui.Text(c, locales.LibraryTrackCount(s.upcoming())).FontSize(k.smallSize()).TextColor(withAlpha(k.text, 0.68)).SingleLine().MinWidth(0)
 			}
+			ui.Spacer(c)
+			s.clearQueueButton(c)
+			s.closeQueueButton(c, title)
 		})
 		s.queueScroll(c, true)
 	})
@@ -125,7 +113,14 @@ func (s *shell) clearQueueButton(c *ui.Context) {
 	if clear.Clicked() {
 		s.p.ClearUpcoming()
 	}
-	clear.Children(func() { ui.Text(c, k.words(locales.PanelClear())).FontSize(k.smallSize()).TextColor(k.accent) })
+	ink := k.accent
+	if s.desktopPlaying() {
+		ink = withAlpha(k.text, 0.8)
+		if clear.Hovered() {
+			ink = k.text
+		}
+	}
+	clear.Children(func() { ui.Text(c, k.words(locales.PanelClear())).FontSize(k.smallSize()).TextColor(ink) })
 }
 
 // queueEntries is the track playing and what plays next, as the queue panel
@@ -138,7 +133,11 @@ func (s *shell) queueScroll(c *ui.Context, upcomingOnly bool) {
 	k := &s.lk
 	q, at := s.st.Queue, s.st.Index
 	upcoming := s.upcoming()
-	ui.Scroll(c).Grow(1).MinHeight(0).Padding(0, 12, 24).Children(func() {
+	scroll := ui.Scroll(c).Grow(1).MinHeight(0).Padding(0, 12, 24)
+	if upcomingOnly {
+		scroll.Padding(0, 0, 16)
+	}
+	scroll.Children(func() {
 		if cur, ok := s.st.Current(); ok && !upcomingOnly {
 			ui.Text(c, k.words(locales.NowPlayingTitle())).FontSize(k.smallSize()).TextColor(k.accent).Padding(0, 8, 6)
 			s.queueRow(c, at, cur, true)
@@ -153,6 +152,12 @@ func (s *shell) queueScroll(c *ui.Context, upcomingOnly bool) {
 		}
 		// The queue of a long playlist holds thousands of entries: those
 		// near the view are built, and the others take their room.
+		if upcomingOnly {
+			at++
+			s.queueRow(c, at, q[at], false)
+			upcoming--
+			ui.Box(c).Height(1).Margin(4, 8, 8).Background(withAlpha(k.text, 0.19))
+		}
 		list := ui.Column(c.Key("queue-upcoming"))
 		if !upcomingOnly {
 			list.Margin(12, 0, 0)
@@ -181,14 +186,21 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 	k := &s.lk
 	t := it.Track
 	playback := s.desktopPlaying()
+	lead := playback && i == s.st.Index+1
+	w, _ := c.Size()
+	narrow := playback && w < 760
 	artSize := float32(40)
 	row := ui.Row(c.Key("q-"+it.UID)).Height(queueRowHeight).Padding(0, 8).Gap(10).Radius(k.radiusSm).Cursor(ui.CursorDefault)
 	if playback {
 		row.Radius(7).Gap(12).AlignItems(ui.Center)
-		artSize = 38
-		if current {
-			row.Height(68)
-			artSize = 52
+		artSize = 36
+		if narrow {
+			row.Gap(6).Padding(0, 4)
+			artSize = 28
+		}
+		if lead {
+			artSize = min(84, max(44, (w-500)*0.14))
+			row.Height(artSize + 28)
 		}
 	}
 	ink, sub := k.text, k.muted
@@ -198,10 +210,11 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 		ink = k.muted
 	}
 	switch {
-	case current && playback:
-		ink = k.text
-	case playback && hovers(c, row):
-		row.Background(withAlpha(k.text, 0.07))
+	case playback:
+		sub = withAlpha(k.text, 0.65)
+		if hovers(c, row) {
+			row.Background(withAlpha(k.text, 0.07))
+		}
 	case current:
 		row.Background(k.selected)
 		ink, sub = k.selectedText, k.selectedSub
@@ -226,6 +239,20 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 			}
 		}
 		art.Children(func() {
+			if playback && !lead {
+				ui.Box(c).Fill().Center().Children(func() {
+					if hovered || art.FocusVisible() {
+						ui.Icon(c, icon("play")).FontSize(16).TextColor(k.text)
+					} else {
+						n := strconv.Itoa(i - s.st.Index)
+						if len(n) < 2 {
+							n = "0" + n
+						}
+						ui.Text(c, n).FontFeatures("tnum").FontSize(k.smallSize()).TextColor(sub).SingleLine()
+					}
+				})
+				return
+			}
 			if playback && len(t.Artwork) == 0 {
 				ui.Box(c).Size(artSize, artSize).Radius(6).Background(withAlpha(k.text, 0.06)).Center().Children(func() {
 					ui.Icon(c, icon("disc")).FontSize(artSize / 2).TextColor(k.muted)
@@ -233,23 +260,27 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 			} else {
 				s.cover(c, "q-cover-"+it.UID, t.Artwork, artSize, false)
 			}
-			if hovered && (!current || playback) {
-				glyph := "play"
-				if current && s.st.Playing {
-					glyph = "pause"
-				}
+			if hovered && !current {
 				ui.Box(c).Absolute().Top(0).Left(0).Size(artSize, artSize).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
-					ui.Icon(c, icon(glyph)).FontSize(14).TextColor(k.text)
+					ui.Icon(c, icon("play")).FontSize(14).TextColor(k.text)
 				})
 			}
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			if playback && !skipped {
-				size := k.size(0.875)
-				if current {
-					size = k.size(1)
+				size, weight := k.size(1.03), k.leadWeight()
+				if narrow {
+					size = k.bodySize()
 				}
-				ui.Text(c, t.Title).FontSize(size).FontWeight(k.leadWeight()).TextColor(ink).SingleLine().Tooltip(t.Title)
+				if lead {
+					size, weight = k.size(min(1.5, max(1.05, artSize/52))), k.titleWeight()
+				}
+				text := ui.Text(c, t.Title).FontSize(size).FontWeight(weight).TextColor(ink).Tooltip(t.Title)
+				if lead {
+					text.MaxLines(2)
+				} else {
+					text.SingleLine()
+				}
 			} else {
 				s.queueTitle(c, t, skipped && it.Skip == player.SkipExplicit, ink, sub)
 			}

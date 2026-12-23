@@ -112,13 +112,10 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 	click(t, s, tt, locales.PlayerQueue())
 	tt.Advance(4 * time.Second)
 	tt.Advance(time.Second)
-	current, ok := tt.Find(locales.PanelPlayTrack(testTracks[0].Title))
-	if current.Y > 110 {
-		t.Fatalf("short queue left space above the current track: %v", current)
-	}
 	next, found := tt.Find(locales.PanelPlayTrack(testTracks[1].Title))
-	if !ok || !found || current.X != next.X || current.W <= next.W || current.Y+current.H >= next.Y {
-		t.Fatalf("current %v, next %v", current, next)
+	second, ok := tt.Find(locales.PanelPlayTrack(testTracks[2].Title))
+	if !ok || !found || next.Y > 120 || next.X != second.X || next.W <= second.W || next.Y+next.H >= second.Y {
+		t.Fatalf("next %v, second %v", next, second)
 	}
 	before, _ := tt.Find(testTracks[1].Title)
 	tt.Move(next.X+10, next.Y+10)
@@ -128,6 +125,10 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 	}
 	click(t, s, tt, locales.PanelRemoveTrack(testTracks[1].Title))
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(testTracks)-1 })
+	tt.Frame()
+	if promoted, ok := tt.Find(locales.PanelPlayTrack(testTracks[2].Title)); !ok || promoted != next {
+		t.Fatalf("new next track did not take the first slot: %v, want %v", promoted, next)
+	}
 }
 
 func TestNowPlayingDeck(t *testing.T) {
