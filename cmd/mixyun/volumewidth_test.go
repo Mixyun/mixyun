@@ -24,7 +24,7 @@ func TestVolumeKeepsItsWidth(t *testing.T) {
 		s.p.PlayTracks(testTracks, 0)
 		s.settle(t, func(st player.State) bool { return st.Playing })
 		var wide float32
-		for _, w := range []int{1280, 940} {
+		for _, w := range []int{1280, 940, 780} {
 			tt := testerOf(t, s, w, 820)
 			vol, ok := tt.Find(locales.PlayerVolume())
 			if !ok {

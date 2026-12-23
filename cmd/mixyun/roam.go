@@ -75,19 +75,17 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 	selected := roamModeIndex(s.svc.Roam.Mode())
 	value := float64(selected)
 	const radius = 14
-	blue := ui.RGB(0, 136, 255)
-	ui.Row(c.Key("roam-control")).AlignItems(ui.Center).Gap(10).Children(func() {
-		slider := ui.SliderBase(c.Key("roam-mode"), &value, 0, 2).Step(1).Width(156).Height(34).PaddingX(radius).Cursor(ui.CursorPointer).Label(locales.RoamModeLabel())
+	tok := k.tokens()
+	ui.Row(c.Key("roam-control")).AlignItems(ui.Center).Wrap().Gap(tok.Space3).Margin(0, 0, tok.Space5).Children(func() {
+		slider := ui.SliderBase(c.Key("roam-mode"), &value, 0, 2).Step(1).Width(min(156, s.discoveryWidth(c))).Height(36).PaddingX(radius).Cursor(ui.CursorPointer).Label(locales.RoamModeLabel())
 		if slider.Changed() {
 			selected = int(value)
 			s.setRoamMode(roamModes[selected])
 		}
 		desc := roamModeDesc(roamModes[selected])
 		slider.Tooltip(desc)
-		ui.Text(c, labels[selected]).FontSize(k.bodySize()).FontWeight(600).TextColor(k.text).Tooltip(desc)
-		if slider.Pressed() {
-			ui.Text(c, desc).Absolute().Left(0).Top(34).Padding(6, 10).Radius(k.radiusSm).Background(k.surface).TextColor(k.text).FontSize(k.smallSize())
-		}
+		ui.Text(c, labels[selected]).FontSize(tok.TypeBody).FontWeight(600).TextColor(k.accent)
+		ui.Text(c, desc).FontSize(tok.TypeSmall).TextColor(k.muted).MinWidth(0)
 		rtl := c.Direction() == ui.RightToLeft
 		slider.Draw(func(p *ui.Painter, r ui.Rect) {
 			y := r.Y + r.H/2
@@ -99,7 +97,7 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 			if rtl {
 				filled.X += track.W - filled.W
 			}
-			p.Fill(filled, blue, 12)
+			p.Fill(filled, k.accent, 12)
 			for i := range labels {
 				pos := i
 				if rtl {
@@ -110,7 +108,11 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 					p.Fill(ui.Rect{X: x - radius, Y: y - radius + 1, W: 28, H: 28}, ui.RGBA(0, 0, 0, 0.14), radius)
 					p.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 28, H: 28}, ui.RGB(255, 255, 255), radius)
 				} else {
-					p.Fill(ui.Rect{X: x - 2, Y: y - 2, W: 4, H: 4}, ui.RGBA(255, 255, 255, 0.35), 2)
+					ink := k.muted
+					if i < selected {
+						ink = k.accentText
+					}
+					p.Fill(ui.Rect{X: x - 2, Y: y - 2, W: 4, H: 4}, ink, 2)
 				}
 			}
 		})
@@ -120,30 +122,22 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 func (s *shell) roamPage(c *ui.Context) {
 	k := &s.lk
 	s.pageScroll(c, func() {
-		s.headTitle = locales.RoamTitle()
-		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(12).Margin(0, 0, 20).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(16).Wrap().Children(func() {
-				if !tabBarNames(s, c) {
-					ui.Text(c, k.words(locales.RoamTitle())).Font(k.display).FontWeight(k.titleWeight()).FontSize(k.size(2.5)).TextColor(k.text)
-				}
-				s.roamModeSlider(c)
-			})
-			ui.Row(c).Gap(10).Wrap().Children(func() {
-				label := locales.RoamStart()
-				if s.st.Roaming {
-					label = locales.RoamRestart()
-				}
-				if s.roamContext != nil {
-					label = locales.RoamStarting()
-				}
-				if s.button(c, "roam-start", label, true).Disabled(s.roamContext != nil).Clicked() {
-					s.startPersonalRoam()
-				}
-				if s.button(c, "roam-prefs", locales.RoamPreferences(), false).Clicked() {
-					s.roamPrefsOpen = true
-				}
-			})
+		s.discoveryHeader(c, locales.RoamTitle(), func() {
+			label := locales.RoamStart()
+			if s.st.Roaming {
+				label = locales.RoamRestart()
+			}
+			if s.roamContext != nil {
+				label = locales.RoamStarting()
+			}
+			if s.button(c, "roam-start", label, true).Disabled(s.roamContext != nil).Clicked() {
+				s.startPersonalRoam()
+			}
+			if s.button(c, "roam-prefs", locales.RoamPreferences(), false).Clicked() {
+				s.roamPrefsOpen = true
+			}
 		})
+		s.roamModeSlider(c)
 		if s.st.Roaming {
 			if s.set.Autoplay {
 				ui.Text(c, locales.RoamNextBatch()).TextColor(k.muted).FontSize(k.smallSize()).Margin(0, 0, 12)
@@ -174,8 +168,8 @@ func (s *shell) roamPreview(c *ui.Context) {
 		return
 	}
 	if len(res.value) == 0 {
-		ui.Column(c).Gap(12).AlignItems(ui.Start).Children(func() {
-			ui.Text(c, locales.RoamEmpty()).TextColor(s.lk.muted)
+		ui.Column(c).Gap(s.lk.tokens().Space3).AlignItems(ui.Start).Children(func() {
+			s.emptyLine(c, locales.RoamEmpty())
 			if s.button(c, "roam-search", locales.SearchTitle(), false).Clicked() {
 				s.navigate("/search")
 			}
@@ -183,11 +177,12 @@ func (s *shell) roamPreview(c *ui.Context) {
 		return
 	}
 	s.sectionTitle(c, locales.RoamPreview())
+	tok := s.lk.tokens()
 	columns := 1
-	if s.paneWidth(c) >= 760 {
+	if s.discoveryWidth(c) >= 2*s.lk.size(23)+tok.Space5 {
 		columns = 2
 	}
-	ui.Grid(c.Key("roam-picks")).Columns(columns).GapX(32).GapY(14).Children(func() {
+	ui.Grid(c.Key("roam-picks")).Columns(columns).GapX(tok.Space5).GapY(tok.Space1).Children(func() {
 		for i, ch := range res.value {
 			s.roamSongRow(c, i, ch.Track, localizeRoamReason(ch.Reason), false)
 		}
@@ -211,19 +206,29 @@ func (s *shell) roamUpcoming(c *ui.Context) {
 
 func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason string, queued bool) {
 	k := &s.lk
-	wide := s.paneWidth(c) >= 760
-	inlineReason := wide && queued
-	key := "roam-song-" + count(index)
-	ui.Row(c.Key(key)).Padding(8, 0).Gap(12).AlignItems(ui.Center).Children(func() {
-		size := float32(56)
-		if inlineReason {
+	tok := k.tokens()
+	width := s.discoveryWidth(c)
+	inlineReason := queued && width >= k.size(42) && reason != ""
+	key := "roam-song-" + count(index) + "-" + t.ID
+	row := ui.Row(c.Key(key)).Padding(tok.Space2).Gap(tok.Space3).AlignItems(ui.Center).Radius(tok.RadiusMd)
+	if hovers(c, row) {
+		row.Background(k.hover)
+	}
+	row.ContextMenu(func(m *ui.Menu) {
+		if queued {
+			s.trackMenuAt(m, t, index)
+		} else {
+			s.trackMenu(m, t)
+		}
+	})
+	row.Children(func() {
+		size := float32(64)
+		if inlineReason || width < k.size(20) {
 			size = 44
-		} else if wide {
-			size = 80
 		}
 		s.cover(c, key+"-cover", t.Artwork, size, false)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, t.Title).SingleLine().TextColor(k.text).FontWeight(500).Tooltip(t.Title)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(tok.Space1).Children(func() {
+			ui.Text(c, t.Title).SingleLine().TextColor(k.text).FontSize(tok.TypeBody).FontWeight(600).Tooltip(t.Title)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				s.sourceMark(c, t.Source, false)
 				if artist := names(t.Artists); artist != "" {
@@ -235,14 +240,14 @@ func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason stri
 			}
 		})
 		if inlineReason {
-			ui.Text(c, reason).Width(s.paneWidth(c) * 0.34).TextColor(k.muted).FontSize(k.smallSize()).SingleLine().Tooltip(reason)
+			ui.Text(c, reason).Width(width * 0.34).TextColor(k.muted).FontSize(tok.TypeSmall).SingleLine().Tooltip(reason)
 		}
 		s.likeButton(c, key+"-like", t, 16)
-		if queued {
-			play := s.buttonBase(c.Key(key+"-play")).Size(36, 36).Label(locales.PanelPlayTrack(t.Title)).Cursor(ui.CursorPointer)
-			play.Children(func() { ui.Icon(c, icon("play")).FontSize(16).TextColor(k.text) })
-			if play.Clicked() {
+		if s.iconButton(c, key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Shrink(0).Clicked() {
+			if queued {
 				s.playAt(index)
+			} else {
+				s.playTracks([]media.Track{t}, 0)
 			}
 		}
 	})
@@ -261,16 +266,18 @@ func (s *shell) roamNowCard(c *ui.Context) {
 	k := &s.lk
 	t := cur.Track
 	reason := s.roamReasonLabel(t.ID)
-	card := ui.Row(c.Key("roam-now")).AlignItems(ui.Center).Wrap().Padding(14).Gap(14).Margin(0, 0, 20).Radius(k.radius).Background(k.surface)
+	tok := k.tokens()
+	card := ui.Row(c.Key("roam-now")).AlignItems(ui.Center).Wrap().Padding(tok.Space4).Gap(tok.Space4).Margin(0, 0, tok.Space5).Radius(tok.RadiusMd).Background(k.surface)
 	if !k.tonal {
 		card.Border(1, k.border)
 	}
 	card.Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(14).Grow(1).MinWidth(220).Children(func() {
-			s.cover(c, "roam-now-cover", t.Artwork, 88, false)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+		width := s.discoveryWidth(c)
+		ui.Row(c).AlignItems(ui.Center).Gap(tok.Space3).Grow(1).MinWidth(min(width-2*tok.Space4, k.size(20))).Children(func() {
+			s.cover(c, "roam-now-cover", t.Artwork, min(88, width*0.2), false)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(tok.Space1).Children(func() {
 				ui.Text(c, k.words(locales.RoamNowTitle())).FontSize(k.smallSize()).FontWeight(600).TextColor(k.accent)
-				ui.Text(c, t.Title).FontSize(k.size(1.2)).FontWeight(600).TextColor(k.text).SingleLine().Tooltip(t.Title)
+				ui.Text(c, t.Title).FontSize(tok.TypeSubtitle).FontWeight(600).TextColor(k.text).SingleLine().Tooltip(t.Title)
 				if artist := names(t.Artists); artist != "" {
 					ui.Text(c, artist).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().Tooltip(artist)
 				}
@@ -279,7 +286,7 @@ func (s *shell) roamNowCard(c *ui.Context) {
 				}
 			})
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Row(c).Gap(tok.Space2).AlignItems(ui.Center).Wrap().Children(func() {
 			s.likeButton(c, "roam-now-like", t, 16)
 			if s.button(c, "roam-not-interested", locales.RoamNotInterested(), false).Clicked() {
 				s.setDisliked(t, true)

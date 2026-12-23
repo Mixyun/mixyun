@@ -40,7 +40,7 @@ func (s *shell) playerBar(c *ui.Context) {
 	}
 	trackWidth, transportWidth := float32(140), float32(320)
 	w, _ := c.Size()
-	compact := w < 900 && s.router.Path() == "/now-playing"
+	compact := w < 900
 	if compact {
 		bar.Gap(8)
 		trackWidth, transportWidth = 72, 248
@@ -75,7 +75,7 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 	}
 	t := cur.Track
 	// The page already shows the artwork and credits above the controls.
-	if compact {
+	if compact && s.router.Path() == "/now-playing" {
 		s.likeButton(c, "player-like", t, 18)
 		s.dislikeButton(c, "player-dislike", t, 18)
 		return
@@ -91,6 +91,9 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 		s.navigate("/now-playing")
 	}
 	art.Children(func() { s.cover(c, "player-cover", t.Artwork, size, false) })
+	if compact {
+		art.Tooltip(trackLine(t))
+	}
 	ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 		if t.Album != nil && t.Album.ID != "" {
 			link := s.buttonBase(c.Key("player-title")).Justify(ui.Start).MinWidth(0).Label(t.Title).Cursor(ui.CursorPointer)
@@ -112,6 +115,9 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 			}
 		}
 	})
+	if compact {
+		return
+	}
 	ui.Row(c).Shrink(0).Children(func() {
 		s.likeButton(c, "player-like", t, 18)
 		s.dislikeButton(c, "player-dislike", t, 18)

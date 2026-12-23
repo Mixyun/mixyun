@@ -22,20 +22,23 @@ var (
 	tileLarge = tileSpan{2, 2}
 )
 
-// tileGrid lays tiles on four columns of rows (tileRow), as wide as the
-// pane up to tileGridMax, two columns under a 640px pane, half the theme's
-// gap apart.
+// Reserve enough room for each shortcut's label at the chosen text size.
 func (s *shell) tileGrid(c *ui.Context, tiles func(columns int)) {
 	if s.phone.on {
 		s.listGroup(c, func() { tiles(1) })
 		return
 	}
+	k := &s.lk
+	tok := k.tokens()
+	width := min(s.discoveryWidth(c), tileGridMax)
 	columns := 4
-	if s.paneWidth(c) < 640 {
+	if width < 4*k.size(11)+3*tok.Space3 {
 		columns = 2
 	}
-	k := &s.lk
-	ui.Grid(c).Columns(columns).GapX(k.gap/2).GapY(k.gap/2).MaxWidth(tileGridMax).Margin(0, 0, k.sections()).Children(func() { tiles(columns) })
+	if width < 2*k.size(9)+tok.Space3 {
+		columns = 1
+	}
+	ui.Grid(c).Columns(columns).GapX(tok.Space3).GapY(tok.Space3).MaxWidth(tileGridMax).Margin(0, 0, tok.Space6).Children(func() { tiles(columns) })
 }
 
 // tileGridMax is the widest the tile grid grows.
@@ -59,16 +62,40 @@ func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, col
 		return s.phoneHomeShortcut(c, key, title, caption, label, glyph, art)
 	}
 	k := &s.lk
-	if columns < 4 && span.cols > 1 {
-		span.cols = min(span.cols, columns)
+	if columns < 4 {
+		span.cols, span.rows = min(span.cols, columns), 1
 	}
-	t := s.buttonBase(c.Key(key)).ColumnSpan(span.cols).RowSpan(span.rows).MinHeight(s.tileRow(c)).Radius(k.radius).
+	t := s.buttonBase(c.Key(key)).ColumnSpan(span.cols).RowSpan(span.rows).Radius(k.radius).
 		Label(label).Cursor(ui.CursorPointer).Clip()
 	if k.moves() {
 		s.pressMotion(t, 0.97)
 	} else if t.Pressed() {
 		t.Scale(0.97, 0.97)
 	}
+	if columns < 4 && k.cards {
+		tok := k.tokens()
+		fill := k.surface
+		if hovers(c, t) {
+			fill = k.surface2
+		}
+		t.MinHeight(88).Padding(tok.Space4).Gap(tok.Space3).AlignItems(ui.Center).Justify(ui.Start).Background(fill).Children(func() {
+			if len(art) > 0 {
+				s.cover(c, key+"-cover", art, 56, false)
+			} else {
+				ui.Box(c).Size(40, 40).Shrink(0).Radius(k.round(40)).Background(k.tile(tone)).Center().Children(func() {
+					ui.Icon(c, glyph).FontSize(20).TextColor(k.tileText)
+				})
+			}
+			ui.Column(c).Grow(1).MinWidth(0).Gap(tok.Space1).Children(func() {
+				ui.Text(c, k.words(title)).FontSize(tok.TypeBody).FontWeight(600).TextColor(k.text)
+				if caption != "" {
+					ui.Text(c, caption).FontSize(tok.TypeSmall).TextColor(k.muted).MaxLines(2).Tooltip(caption)
+				}
+			})
+		})
+		return t.Clicked()
+	}
+	t.MinHeight(s.tileRow(c))
 	large := span.cols > 1 && span.rows > 1
 	pane := s.paneWidth(c)
 	size := min(max(24, 0.034*pane), 38) * k.scale
@@ -146,18 +173,19 @@ func (s *shell) cardTile(c *ui.Context, t ui.Element, tone int, large bool, titl
 		fill = k.surface2
 	}
 	t.Background(fill)
-	pad := max(16, 1.25*k.gap)
+	tok := k.tokens()
+	pad := tok.Space4
 	heading := func() {
 		ui.Text(c, title).FontSize(size).FontWeight(k.titleWeight()).Font(k.display).LineHeight(1.1).
 			LetterSpacing(k.tracking(-0.02, size)).TextColor(k.text)
 	}
-	t.Column().AlignItems(ui.Start).Justify(ui.SpaceBetween).Padding(pad)
+	t.Column().AlignItems(ui.Start).Justify(ui.SpaceBetween).Padding(pad).Gap(tok.Space3)
 	if len(art) > 0 {
 		shows := s.inView(c, t)
 		t.Children(func() {
 			heading()
-			ui.Row(c).Gap(16).AlignItems(ui.End).MinWidth(0).Children(func() {
-				const side = 136
+			ui.Row(c).Gap(tok.Space4).AlignItems(ui.Center).MinWidth(0).Children(func() {
+				side := min(float32(136), s.discoveryWidth(c)*0.23)
 				frame := ui.Box(c).Size(side, side).Shrink(0).Radius(k.radiusSm).Background(k.surface3).Clip()
 				frame.Children(func() {
 					if !shows {
@@ -167,7 +195,7 @@ func (s *shell) cardTile(c *ui.Context, t ui.Element, tone int, large bool, titl
 						ui.Image(c, b).Size(side, side).Fit(ui.Cover)
 					}
 				})
-				ui.Column(c).Gap(12).MinWidth(0).AlignItems(ui.Start).Children(func() {
+				ui.Column(c).Gap(tok.Space3).MinWidth(0).AlignItems(ui.Start).Children(func() {
 					k.labelWeight(ui.Text(c, caption).FontSize(k.bodySize()).TextColor(k.text).MaxLines(3))
 					ui.Box(c).Size(44, 44).Radius(k.round(44)).Background(k.accent).Center().Children(func() {
 						ui.Icon(c, icon("play")).FontSize(18).TextColor(k.accentText)
@@ -185,10 +213,10 @@ func (s *shell) cardTile(c *ui.Context, t ui.Element, tone int, large bool, titl
 		ui.Box(c).Size(badge, badge).Radius(k.round(badge)).Background(k.tile(tone)).Center().Children(func() {
 			ui.Icon(c, glyph).FontSize(badge / 2).TextColor(k.tileText)
 		})
-		ui.Column(c).Gap(4).Children(func() {
+		ui.Column(c).Gap(tok.Space1).Children(func() {
 			heading()
 			if caption != "" {
-				ui.Text(c, caption).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
+				ui.Text(c, caption).FontSize(tok.TypeSmall).TextColor(k.muted).MaxLines(2).Tooltip(caption)
 			}
 		})
 	})
