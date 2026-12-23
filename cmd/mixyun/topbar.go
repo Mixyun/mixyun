@@ -16,10 +16,13 @@ import (
 // then the head of the page shown once the page scrolled it away
 // (topBarHead). Under a hidden title bar, it keeps clear of the window's
 // controls and drags the window.
-func (s *shell) topBar(c *ui.Context) {
+func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	k := &s.lk
 	bar := c.TitleBar()
-	row := ui.Row(c).Height(max(bar.Height, 48)).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
+	height := max(bar.Height, 48)
+	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
+	edges.over = edges.over && edges.x >= s.railWidth()
+	edges.slide(c, row, edges.y, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}

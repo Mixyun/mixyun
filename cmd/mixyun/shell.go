@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -75,10 +76,16 @@ func (s *shell) view(c *ui.Context) {
 
 // windowContent is the window's rail, top bar, page, panel and player bar.
 func (s *shell) windowContent(c *ui.Context) {
-	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		s.rail(c)
+	body := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	var edges playbackEdges
+	if _, ok := s.st.Current(); ok && s.router.Path() == "/now-playing" && c.Preferences().Hover() {
+		edges.active = true
+		edges.x, edges.y, edges.over = body.PointerPosition()
+	}
+	body.Children(func() {
+		s.rail(c, edges)
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			s.topBar(c)
+			s.topBar(c, edges)
 			row := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
 			open := s.panelOpen(row)
 			row.Children(func() {
@@ -95,6 +102,31 @@ func (s *shell) windowContent(c *ui.Context) {
 	s.playerBar(c)
 	s.picksBar(c)
 	s.overlay(c)
+}
+
+// Track the stationary content area so a moving control can't lose hover
+// halfway through its entrance. Keep the original layout throughout.
+type playbackEdges struct {
+	active, over bool
+	x, y         float32
+}
+
+func (p playbackEdges) slide(c *ui.Context, bar ui.Element, distance, dx, dy float32) {
+	open := ui.Local(bar, "edge-open", func() bool { return false })
+	if !p.active {
+		*open = false
+		return
+	}
+	limit := float32(14)
+	if *open {
+		limit = dx + dy
+	}
+	*open = p.over && distance >= 0 && distance < limit || bar.FocusWithin()
+	shown := b2f(*open)
+	if !c.Preferences().ReduceMotion {
+		shown = bar.Animate("edge", shown, 180*time.Millisecond)
+	}
+	bar.Translate(dx*(shown-1), dy*(shown-1)).Opacity(shown)
 }
 
 // dialogs are the window's palette and dialogs, and what follows the

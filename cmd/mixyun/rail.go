@@ -97,7 +97,7 @@ const (
 
 // rail is the sidebar: where to go, the user's mixes, and a live tile of
 // what plays.
-func (s *shell) rail(c *ui.Context) {
+func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 	k := &s.lk
 	collapsed := s.railFolded()
 	path := s.router.Path()
@@ -114,7 +114,9 @@ func (s *shell) rail(c *ui.Context) {
 	if s.onBackdrop() {
 		railGround = ui.Color{} // the cover's backdrop shows through
 	}
-	ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip().Children(func() {
+	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip()
+	edges.slide(c, rail, edges.x, s.railWidth(), 0)
+	rail.Children(func() {
 		least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast + railGap + railFoot
 		_, h := c.Size()
 		if !collapsed {
