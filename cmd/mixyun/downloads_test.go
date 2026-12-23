@@ -170,6 +170,9 @@ func TestDownloadMenu(t *testing.T) {
 // first when it's big, and tells a downloaded one.
 func TestCollectionDownloadButton(t *testing.T) {
 	s, _ := newKeptShell(t, keptTracks...)
+	// Exercise the manual offer before newly added tracks can be queued.
+	s.set.DownloadAdded = false
+	s.save()
 	s.loads["album:al-mezz"] = &loaded[media.Album]{done: true, value: media.Album{ID: "al-mezz", Title: "Mezzanine", Source: media.SourceYouTube, Tracks: keptTracks}}
 	var many []media.Track
 	for i := range 150 {
