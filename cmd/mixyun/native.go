@@ -239,9 +239,6 @@ type shell struct {
 	zoomInAccelerator string
 	// onTop is whether the main window was kept on top (keepontop.go).
 	onTop onTop
-	// liveSince is when the live tile began turning over to what plays
-	// next, zero while it doesn't.
-	liveSince time.Time
 	// video is the picture of music videos on the now playing page.
 	video videoView
 	// moving is the covers that move (movingcover.go).

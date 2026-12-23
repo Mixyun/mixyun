@@ -253,16 +253,9 @@ func TestFloatingPanelRoom(t *testing.T) {
 	}
 }
 
-// TestLiveTileRoom checks that the rail's live tile shows whole above the
-// player bar, or not at all, in every layout design, the rail folded or
-// not, under macOS's window buttons or not, in windows down to 650 tall:
-// Expressive's rail, of taller entries, ran on under its floating bar in
-// macOS's default window of 1280×787 (#258). Since Roam made the rail's
-// eighth entry, the tile shows from 1280×812 under macOS's buttons in
-// every design, and from 1280×772 without them, and the entries keep
-// their height in a window of 1536×910, where nothing ran on, beside a
-// long list of mixes.
-func TestLiveTileRoom(t *testing.T) {
+// TestRailLayout checks navigation and mixes at different window heights
+// and keeps the now playing shortcut in the player bar alone.
+func TestRailLayout(t *testing.T) {
 	for _, layout := range settings.Layouts {
 		t.Run(string(layout), func(t *testing.T) {
 			s, _ := themed(t, "mix", layout)
@@ -291,15 +284,8 @@ func TestLiveTileRoom(t *testing.T) {
 						show(s, tt, "/")
 						what := fmt.Sprintf("%dx%d, folded %v, macOS %v", w, h, folded, bar.Left > 0)
 						top := float32(h) - s.lk.barRoom()
-						// The first of that label is the tile, or the player
-						// bar's artwork where there is none.
-						r, _ := tt.Find("Open now playing")
-						tile := r.Y < top || r.H == 0
-						switch {
-						case tile && (r.H != liveSize(folded) || r.Y+r.H > top):
-							t.Errorf("%s: the live tile shows at %+v, the player bar from %v", what, r, top)
-						case !tile && (h >= 812 || h == 772 && bar.Left == 0):
-							t.Errorf("%s: no live tile", what)
+						if r, ok := tt.Find("Open now playing"); !ok || r.H == 0 || r.Y < top {
+							t.Errorf("%s: expected now playing in the player bar below %v, got %+v", what, top, r)
 						}
 						entry, _ := tt.Find(s.lk.words("Settings"))
 						if h == 910 && entry.H != natural {

@@ -3,12 +3,10 @@ package main
 import (
 	"math"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/brand"
-	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
@@ -86,8 +84,7 @@ func (s *shell) toggleRail() {
 // The rail's parts are railGap apart, over its foot's padding of railFoot,
 // and the mixes take mixesLeast at least: their title and a mix and a
 // half. In a short window the entries of tonal controls tighten as far as
-// tightEntry, the least height Apple's guidelines give what is clicked,
-// to keep the live tile's room.
+// tightEntry, the least height Apple's guidelines give what is clicked.
 const (
 	railGap    = 24
 	railFoot   = 16
@@ -95,8 +92,7 @@ const (
 	tightEntry = 44
 )
 
-// rail is the sidebar: where to go, the user's mixes, and a live tile of
-// what plays.
+// rail is the sidebar with navigation and the user's mixes.
 func (s *shell) rail(c *ui.Context) {
 	k := &s.lk
 	collapsed := s.railFolded()
@@ -148,14 +144,6 @@ func (s *shell) rail(c *ui.Context) {
 		ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
 		if !collapsed {
 			s.mixes(c, path)
-		} else {
-			ui.Spacer(c)
-		}
-		// The live tile shows where the rail has room for it whole, with
-		// the entries tight and the mixes short, above the player bar,
-		// which covered it in a short window when the rail ran on (#258).
-		if h-k.barRoom()-least >= railGap+liveSize(collapsed) {
-			s.liveTile(c, collapsed)
 		}
 	})
 }
@@ -460,119 +448,6 @@ func (s *shell) newMix() {
 		s.notes = append(s.notes, player.Notice{Message: locales.RailMixCreated(p.Title)})
 		s.navigate(playlistPath(p.ID))
 	})
-}
-
-// liveSize is the size of the live tile's artwork, and its height: the
-// line it shows while nothing plays is shorter.
-func liveSize(collapsed bool) float32 {
-	if collapsed {
-		return 42
-	}
-	return 76
-}
-
-// liveTile shows what plays, and opens now playing.
-func (s *shell) liveTile(c *ui.Context, collapsed bool) {
-	k := &s.lk
-	cur, ok := s.st.Current()
-	if !ok {
-		if !collapsed {
-			ui.Column(c).Padding(12, 0).BorderWidth(1, 0, 0, 0).BorderColor(k.rule).Shrink(0).Children(func() {
-				ui.Text(c, k.words(locales.RailNothingPlaying())).FontSize(k.smallSize()).TextColor(k.muted)
-			})
-		}
-		return
-	}
-	size := liveSize(collapsed)
-	t := cur.Track
-	// While a track plays with another up next, the artwork turns over to
-	// it now and then.
-	next, flips := s.st.UpNext()
-	flips = flips && s.st.Playing && next.Track.ID != t.ID && !collapsed && !c.Preferences().ReduceMotion
-	switch {
-	case !flips:
-		s.liveSince = time.Time{}
-	case s.liveSince.IsZero():
-		s.liveSince = c.Now()
-	}
-	tile := s.buttonBase(c.Key("live")).Gap(12).Justify(ui.Start).Shrink(0).Label(locales.RailOpenNowPlaying()).Cursor(ui.CursorPointer)
-	tile.Tooltip(trackLine(t)).Radius(k.radiusSm)
-	if tile.Hovered() {
-		tile.Background(k.hover)
-	}
-	if tile.Clicked() {
-		s.navigate("/now-playing")
-	}
-	tile.Children(func() {
-		if !flips {
-			s.cover(c, "live-cover", t.Artwork, size, false)
-		} else {
-			s.liveCard(c, t, next.Track, size)
-		}
-		if !collapsed {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine()
-				ui.Text(c, names(t.Artists)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
-			})
-		}
-	})
-}
-
-// The live tile's card shows the artwork for liveRest, turns over in
-// liveTurn to what plays next, which shows as long, and turns back.
-const (
-	liveRest = 5040 * time.Millisecond
-	liveTurn = 960 * time.Millisecond
-)
-
-// liveCard is the live tile's artwork, which turns over to what plays
-// next, a tile of the accent, and back, since liveSince.
-func (s *shell) liveCard(c *ui.Context, t, next media.Track, size float32) {
-	k := &s.lk
-	// The card turns half over at the end of each rest, and the next turn
-	// wakes the window.
-	half := liveRest + liveTurn
-	at := c.Now().Sub(s.liveSince)
-	turns := int(at / half)
-	if at%half >= liveRest {
-		turns++
-	} else {
-		c.After(liveRest - at%half)
-	}
-	// Neither face clips: each rounds its own corners. A clip turning in 3D
-	// is drawn through a mask, which MyGo made anew for frames of each turn
-	// and kept: a hundred megabytes and more while something played (#309).
-	card := ui.Box(c.Key("live-card")).Size(size, size).Shrink(0)
-	// A new run of turns starts from the artwork.
-	angle := card.AnimateWith(s.liveSince, 180*float32(turns), liveTurn, ui.EaseInOut)
-	turned := math.Mod(float64(angle), 360)
-	back := turned > 90 && turned < 270
-	if back {
-		turned -= 180
-	}
-	card.RotateX(float32(turned)).Perspective(600)
-	card.Children(func() {
-		if !back {
-			s.liveFace(c, t.Artwork, size)
-			return
-		}
-		ui.Column(c).Fill().Radius(k.radiusSm).Justify(ui.SpaceBetween).Padding(6, 7).Background(k.tile(0)).Children(func() {
-			ui.Text(c, k.words(locales.RailUpNext())).FontSize(11).LineHeight(1).TextColor(k.tileText)
-			ui.Text(c, next.Title).FontSize(12).LineHeight(1.15).MaxLines(3).TextColor(k.tileText)
-		})
-	})
-}
-
-// liveFace is the artwork on the live card's face, as cover shows it but
-// without its clip: the image rounds its own corners, and crops to fill
-// the square.
-func (s *shell) liveFace(c *ui.Context, art []media.Image, size float32) {
-	k := &s.lk
-	if b := s.art.get(c, s.artAt(art, size), s.artPixels(size)); b != nil {
-		ui.Image(c, b).Size(size, size).Fit(ui.Cover).Radius(k.radiusSm)
-		return
-	}
-	ui.Box(c).Size(size, size).Radius(k.radiusSm).Background(k.surface3)
 }
 
 // noticeOf tells an error as a notice.

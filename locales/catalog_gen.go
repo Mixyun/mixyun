@@ -18264,26 +18264,6 @@ func (msgs Messages) RailNewMix() string {
 	return Catalog.Format(msgs.locale, "railNewMix", nil)
 }
 
-// RailNothingPlaying says "Nothing playing yet"
-// in the language the app shows.
-func RailNothingPlaying() string { return In(i18n.Locale()).RailNothingPlaying() }
-
-// RailNothingPlaying says "Nothing playing yet"
-// in the language of msgs.
-func (msgs Messages) RailNothingPlaying() string {
-	return Catalog.Format(msgs.locale, "railNothingPlaying", nil)
-}
-
-// RailOpenNowPlaying says "Open now playing"
-// in the language the app shows.
-func RailOpenNowPlaying() string { return In(i18n.Locale()).RailOpenNowPlaying() }
-
-// RailOpenNowPlaying says "Open now playing"
-// in the language of msgs.
-func (msgs Messages) RailOpenNowPlaying() string {
-	return Catalog.Format(msgs.locale, "railOpenNowPlaying", nil)
-}
-
 // RailSearch says "Search"
 // in the language the app shows.
 func RailSearch() string { return In(i18n.Locale()).RailSearch() }
