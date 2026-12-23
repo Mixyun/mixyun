@@ -154,6 +154,10 @@ func (s playerServices) RoamRevision() uint64 {
 
 func (s playerServices) SourceEnabled(t media.Track) bool { return s.a.trackSourceEnabled(t) }
 
+func (s playerServices) PlaybackQuality() settings.Quality {
+	return s.a.streamQuality(s.a.settings.Get())
+}
+
 func (s playerServices) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
 	src, err := (&Player{s.a}).Prepare(ctx, t)
 	return playerSource(src), err

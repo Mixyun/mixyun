@@ -188,12 +188,43 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch the first chunk before answering, so that an expired URL can
-	// still be resolved again and a failure reported as an error.
+	refresh := func(old Stream) (Stream, error) {
+		p.Resolver.Forget(videoID)
+		found, err := resolve()
+		if err != nil {
+			return Stream{}, err
+		}
+		if found.Size == 0 {
+			if found.Size, err = p.probeSize(r.Context(), found); err != nil {
+				return Stream{}, err
+			}
+		}
+		// Range offsets and cached bytes belong to one representation.
+		if old.Size > 0 && (found.Size != old.Size || found.MimeType != old.MimeType || found.quality != old.quality ||
+			found.Version() != old.Version() || found.Itag() != old.Itag()) {
+			return Stream{}, errChanged
+		}
+		return found, nil
+	}
+	// Fetch the first chunk before answering so failure can still set the status.
 	first, err := p.fetch(r.Context(), s, start, min(start+chunkSize-1, end))
 	if errors.Is(err, errExpired) {
-		p.Resolver.Forget(videoID)
-		if s, err = resolve(); err == nil {
+		// With no earlier bytes, a refused account URL may fall back to
+		// another representation. Recompute the range for the new file.
+		if start == 0 && !strings.HasPrefix(r.Header.Get("Range"), "bytes=-") {
+			s, err = refresh(Stream{})
+			if err == nil {
+				start, end, partial, ok = parseRange(r.Header.Get("Range"), s.Size)
+				if !ok {
+					w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(s.Size, 10))
+					http.Error(w, "range not satisfiable", http.StatusRequestedRangeNotSatisfiable)
+					return
+				}
+			}
+		} else {
+			s, err = refresh(s)
+		}
+		if err == nil {
 			first, err = p.fetch(r.Context(), s, start, min(start+chunkSize-1, end))
 		}
 	}
@@ -240,9 +271,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher, _ := w.(http.Flusher)
 	body := first
+	active := s
 	for off := start; off <= end; off += chunkSize {
 		// Once the response started, all a failure can do is stop it.
-		if !p.relay(r.Context(), out, videoID, s, off, min(off+chunkSize-1, end), body) {
+		if !p.relay(r.Context(), out, videoID, &active, off, min(off+chunkSize-1, end), body, refresh) {
 			return
 		}
 		body = nil
@@ -262,14 +294,15 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // answers. It gives up once the download stayed broken for reconnect. It
 // returns whether all came, and tells why not, unless the player went
 // away.
-func (p *Proxy) relay(ctx context.Context, out io.Writer, videoID string, s Stream, from, to int64, body *stallingBody) bool {
+func (p *Proxy) relay(ctx context.Context, out io.Writer, videoID string, s *Stream, from, to int64, body *stallingBody, refresh func(Stream) (Stream, error)) bool {
 	stall, reconnect, backoff := p.timing()
+	refreshed := false
 	wait := backoff
 	var broke time.Time // when the download broke, while it stays broken
 	for {
 		var err error
 		if body == nil {
-			body, err = p.fetch(ctx, s, from, to)
+			body, err = p.fetch(ctx, *s, from, to)
 		}
 		// lost is set when the network lost the download, rather than YouTube
 		// turning it down: the proxy connects again then.
@@ -301,6 +334,17 @@ func (p *Proxy) relay(ctx context.Context, out io.Writer, videoID string, s Stre
 		switch {
 		case ctx.Err() != nil:
 			return false
+		case errors.Is(err, errExpired) && !refreshed:
+			// Refresh once per chunk, retaining the exact offset after a short read.
+			found, err := refresh(*s)
+			if err != nil {
+				if ctx.Err() == nil {
+					p.fail(nil, videoID, err)
+				}
+				return false
+			}
+			*s, refreshed = found, true
+			continue
 		case !lost:
 			p.fail(nil, videoID, err)
 			return false

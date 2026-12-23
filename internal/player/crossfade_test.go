@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 // pausedInPreparation plays a and b with a crossfade of 5 s, and pauses a
@@ -57,6 +58,61 @@ func stillPaused(t *testing.T, h *harness) {
 	})
 	if n := h.stream.count("crossfade"); n != 0 {
 		t.Errorf("b faded in while a was paused: %q", h.stream.copy())
+	}
+}
+
+func TestPreloadAfterQualityChange(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	answer := make(chan struct{})
+	h.svc.with(func(f *fakeServices) {
+		f.prepare = func(tr media.Track) (Source, error) {
+			<-answer
+			src := streamOf(tr)
+			src.URL = "stale"
+			return src, nil
+		}
+	})
+	h.p.Time(11*time.Second, 200*time.Second)
+	h.wait("preload requested", func(p *Player) bool { return p.prefetched != "" })
+	h.svc.with(func(f *fakeServices) {
+		f.settings.Quality = settings.QualitySaver
+		f.prepare = nil
+	})
+	close(answer)
+	h.wait("preload invalidated", func(p *Player) bool { return p.prefetched == "" })
+	h.p.Time(12*time.Second, 200*time.Second)
+	h.wait("b preloaded", func(*Player) bool { return h.stream.has("preload url:yt:b") })
+	if h.stream.has("preload stale") {
+		t.Fatal("old quality preloaded")
+	}
+}
+
+func TestInsertionDuringCrossfadePreparation(t *testing.T) {
+	h := newHarness(t, Saved{}, func(f *fakeServices) { f.settings.Crossfade = 5 })
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.Time(11*time.Second, 200*time.Second)
+	h.wait("b preloaded", func(*Player) bool { return h.stream.has("preload url:yt:b") })
+	answer := make(chan struct{})
+	h.svc.with(func(f *fakeServices) {
+		f.prepare = func(tr media.Track) (Source, error) {
+			if tr.ID == "yt:b" {
+				<-answer
+			}
+			return streamOf(tr), nil
+		}
+	})
+	h.p.Time(196*time.Second, 200*time.Second)
+	h.wait("pending fade", func(p *Player) bool { return p.crossfading })
+	h.p.PlayNext(tracks("inserted"))
+	h.on(func(*Player) { close(answer) })
+	h.wait("old preparation dropped", func(p *Player) bool { return !p.crossfading || current(p.s) != "a" })
+	h.p.Time(197*time.Second, 200*time.Second)
+	h.wait("inserted playing", playing("inserted"))
+	if got := h.stream.with("crossfade"); !slices.Equal(got, []string{"crossfade url:yt:inserted 5s"}) {
+		t.Fatal(got)
 	}
 }
 

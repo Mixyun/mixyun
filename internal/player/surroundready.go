@@ -72,6 +72,14 @@ func (p *Player) playsSurround() bool {
 // stream, that audioOf gives, as cue asks, and keeps which it is. A try
 // again asks for it anew.
 func (p *Player) loadAudio(src Source, cue audio.Cue, again bool) {
+	if p.preloadReady != nil {
+		cur, _ := p.s.Current()
+		// A retry uses a unique URL, so Load itself releases the idle deck.
+		if !again && !p.validPreload(cur) {
+			p.discardPreload()
+		}
+		p.preloadReady = nil
+	}
 	url := p.audioOf(src)
 	p.inSurround = src.SurroundURL != "" && url == src.SurroundURL
 	if again {

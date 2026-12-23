@@ -101,6 +101,47 @@ func TestProxyServesRanges(t *testing.T) {
 	}
 }
 
+func TestProxyRefreshDuringPlayback(t *testing.T) {
+	for _, mode := range []string{"same", "changed", "refused again"} {
+		t.Run(mode, func(t *testing.T) {
+			data := audioBytes(2*chunkSize + 100)
+			var refused atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Range") != fmt.Sprintf("bytes=0-%d", chunkSize-1) && (r.URL.Query().Get("gen") == "1" || mode == "refused again") {
+					refused.Add(1)
+					w.WriteHeader(http.StatusGone)
+					return
+				}
+				http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+			}))
+			defer srv.Close()
+			p := testProxy(srv, len(data))
+			p.Cache = NewCache(t.TempDir(), int64(len(data)))
+			var calls atomic.Int32
+			resolve := p.Resolver.Run
+			p.Resolver.Run = func(ctx context.Context, args ...string) ([]byte, error) {
+				b, err := resolve(ctx, args...)
+				lmt := 1
+				if calls.Add(1) > 1 && mode == "changed" {
+					lmt++
+				}
+				return bytes.Replace(b, []byte("?gen="), fmt.Appendf(nil, "?itag=251&lmt=%d&gen=", lmt), 1), err
+			}
+			rec := get(t, p, "")
+			if calls.Load() != 2 || refused.Load() == 0 {
+				t.Fatalf("resolutions %d, refused %d", calls.Load(), refused.Load())
+			}
+			if mode == "same" {
+				if !bytes.Equal(rec.Body.Bytes(), data) || !p.Cache.Has(testID) || refused.Load() != 1 {
+					t.Fatal("did not continue on the refreshed address")
+				}
+			} else if rec.Body.Len() != chunkSize || p.Cache.Has(testID) || p.Failure(testID) == "" {
+				t.Fatal("unexpected continuation or partial cache")
+			}
+		})
+	}
+}
+
 func TestProxyResolvesExpiredURLsAgain(t *testing.T) {
 	var minGen atomic.Int32
 	srv, data := upstream(t, 1000, &minGen)

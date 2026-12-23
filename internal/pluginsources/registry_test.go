@@ -118,6 +118,27 @@ func TestResolveValidatesAddressAndMime(t *testing.T) {
 	}
 }
 
+func TestPreloadAccountChange(t *testing.T) {
+	r := New()
+	remove := registerTest(t, r, nil, func(context.Context, media.Track) (Audio, error) {
+		return Audio{URL: "https://audio.kugou.com/a.mp3", MimeType: "audio/mpeg"}, nil
+	})
+	defer remove()
+	track := media.Track{ID: "pl:kugou/kugou:ABC", Source: media.PluginSource("kugou", "kugou")}
+	audio, err := r.Resolve(t.Context(), track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := r.Hold(track, audio)
+	if err != nil || !r.Holds(token, track.ID) || r.Holds(token, "pl:kugou/kugou:other") {
+		t.Fatalf("invalid preload identity: %v", err)
+	}
+	r.accountChanged(r.bySource[track.Source])
+	if r.Holds(token, track.ID) {
+		t.Fatal("preload survived account change")
+	}
+}
+
 func TestResolveAndHoldDropOnUnregister(t *testing.T) {
 	r := New()
 	remove := registerTest(t, r, nil, func(_ context.Context, track media.Track) (Audio, error) {

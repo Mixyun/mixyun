@@ -332,7 +332,9 @@ func TestDirectLiveStream(t *testing.T) {
 	// A master playlist of 233 alone.
 	f.servesHLS(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/master.m3u8") {
-			fmt.Fprint(w, strings.ReplaceAll(masterPlaylist(f.srv.URL+"/media/hls/hls_playlist"), "234", "299"))
+			// The random test server port may itself contain the digits 234.
+			playlist := masterPlaylist(f.srv.URL + "/media/hls/hls_playlist")
+			fmt.Fprint(w, strings.NewReplacer(`/itag/234/`, `/itag/299/`, `"234"`, `"299"`).Replace(playlist))
 			return
 		}
 		f.serveHLS(w, r)

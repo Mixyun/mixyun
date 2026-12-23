@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -133,6 +134,19 @@ func (b *StandaloneBackend) preparePluginStream(ctx context.Context, track media
 		URL:   "stream://mixyun/plugin/" + token,
 		Track: track,
 	}, nil
+}
+
+func (s tuiPlayerServices) SourceEnabled(t media.Track) bool {
+	source := t.RecordingSource()
+	if _, _, plugin := media.ParsePluginSource(source); plugin && !s.b.PluginSources().Has(source) {
+		return false
+	}
+	return s.b.Settings().MediaOn(source)
+}
+
+func (s tuiPlayerServices) PluginPreloadValid(src player.Source) bool {
+	token, ok := strings.CutPrefix(src.URL, "stream://mixyun/plugin/")
+	return ok && s.b.PluginSources().Holds(token, src.Track.ID)
 }
 
 type standalonePluginEnv struct{ b *StandaloneBackend }

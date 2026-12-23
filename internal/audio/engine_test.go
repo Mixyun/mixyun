@@ -320,6 +320,7 @@ func TestEngineCrossfade(t *testing.T) {
 	if err := e.Crossfade(speech, fade, Cue{}); err != nil {
 		t.Fatal(err)
 	}
+	e.Preload("") // neither deck is idle during a fade
 	n := int(frames(fade)) + 4800
 	got := dev.play(t, n)
 	// The same ramps, from the same frames.
@@ -343,6 +344,20 @@ func TestEngineCrossfade(t *testing.T) {
 	}
 	if e.Position() != duration(int64(n)) {
 		t.Errorf("position %v, want %v", e.Position(), duration(int64(n)))
+	}
+}
+
+func TestDiscardIdlePreload(t *testing.T) {
+	e, _, _ := newTestEngine(t)
+	e.Load(cuesFront, Cue{})
+	e.Preload(speech)
+	buffered(t, e, 1, ringFrames/2)
+	e.Follow(speech)
+	e.Preload("")
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.decks[1-e.active] != nil || e.follow != "" || e.decks[e.active] == nil || e.decks[e.active].url != cuesFront {
+		t.Fatal("discarding the preload must leave only the current track")
 	}
 }
 

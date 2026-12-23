@@ -159,6 +159,31 @@ type offlineFallbackServices struct {
 	*fakeNet
 }
 
+func TestSourceFallbackStall(t *testing.T) {
+	old := stallCheck
+	stallCheck = 15 * time.Millisecond
+	t.Cleanup(func() { stallCheck = old })
+	orig, _ := sourcePair()
+	local := orig
+	local.Source, local.ID = media.SourceFile, "file:copy"
+	svc := &offlineFallbackServices{&fallbackServices{local: []media.Track{local}}, newNet(true)}
+	h := newHarnessWith(t, Saved{}, func(f *fakeServices) Services {
+		svc.fakeServices = f
+		f.settings.AutoSourceFallback = true
+		return svc
+	})
+	h.p.PlayTracks([]media.Track{orig, track("next")}, 0)
+	h.wait("original", playing("song"))
+	uid := h.p.State().Queue[0].UID
+	h.p.Time(42*time.Second, 200*time.Second)
+	svc.fakeNet.set(false)
+	h.p.Buffering(true)
+	h.wait("local recovery", func(p *Player) bool { return current(p.s) == local.ID && p.s.Playing && !p.s.Loading })
+	if st := h.p.State(); st.Position < 42*time.Second || st.Queue[0].UID != uid || st.Index != 0 || svc.requests.Load() != 1 {
+		t.Fatalf("lost position or queue: %+v", st)
+	}
+}
+
 func TestSourceFallbackOffline(t *testing.T) {
 	for _, name := range []string{"resume local", "wait for network"} {
 		t.Run(name, func(t *testing.T) {

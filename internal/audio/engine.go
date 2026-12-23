@@ -207,7 +207,7 @@ func (e *Engine) Load(url string, cue Cue) error {
 		}
 		return nil
 	}
-	if d := e.decks[other]; d != nil && d.url == url && cue.Start == 0 && d.fresh() {
+	if d := e.decks[other]; d != nil && d.url == url && cue.Start == 0 && d.fresh() && d.failure() == nil {
 		// The preloaded track: the decks swap.
 		stale = append(stale, e.decks[e.active])
 		e.decks[e.active] = nil
@@ -234,16 +234,22 @@ func (e *Engine) Load(url string, cue Cue) error {
 	return nil
 }
 
-// Preload starts loading url on the idle deck, for the next track.
+// Preload starts loading url on the idle deck. An empty URL releases
+// only the idle deck, never a track still fading out.
 func (e *Engine) Preload(url string) {
 	e.mu.Lock()
 	other := 1 - e.active
-	if (e.fading) || (e.decks[other] != nil && e.decks[other].url == url) {
+	if e.fading || (e.decks[other] != nil && e.decks[other].url == url && e.decks[other].failure() == nil) {
 		e.mu.Unlock()
 		return
 	}
 	stale := e.decks[other]
-	e.decks[other] = e.newDeck(url, 0)
+	if url == "" {
+		e.follow = ""
+		e.decks[other] = nil
+	} else {
+		e.decks[other] = e.newDeck(url, 0)
+	}
 	e.levels[other] = ramp{}
 	e.mu.Unlock()
 	closeDecks([]*deck{stale})
@@ -299,7 +305,7 @@ func (e *Engine) Crossfade(url string, d time.Duration, cue Cue) error {
 	e.follow, e.chained = "", false
 	from, to := e.active, 1-e.active
 	var stale []*deck
-	if dk := e.decks[to]; dk == nil || dk.url != url {
+	if dk := e.decks[to]; dk == nil || dk.url != url || dk.failure() != nil {
 		stale = append(stale, dk)
 		e.decks[to] = e.newDeck(url, 0)
 	} else if !dk.fresh() {

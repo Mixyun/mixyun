@@ -12,6 +12,8 @@ import (
 	"errors"
 	"log"
 	"time"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 // network returns the app's Network, if its services have it.
@@ -148,6 +150,13 @@ func (p *Player) endWait() {
 	}
 }
 
+// resumeOffline gives a matching local recording the same chance after
+// a sustained stall as after a decoder error. Otherwise wait in place.
+func (p *Player) resumeOffline(autoplay bool) {
+	at := p.s.Position
+	p.tryFallback(autoplay, true, func() { p.wait(at, autoplay) })
+}
+
 // watchStall asks whether the network answers once the stream buffered
 // for stallCheck, and has the track wait for it when it doesn't: a
 // download that stalled may sit for minutes before it fails.
@@ -161,9 +170,22 @@ func (p *Player) watchStall(buffering bool) {
 	p.after(stallCheck, func() {
 		if stalled() {
 			p.checkOnline(func() {
-				if stalled() {
-					p.wait(p.s.Position, !p.paused)
+				if !stalled() || p.fallback != nil {
+					return
 				}
+				cur, ok := p.s.Current()
+				if !ok || cur.Track.RecordingSource() == media.SourceFile {
+					return
+				}
+				p.loaded = false
+				p.s.Playing = false
+				p.stream.Unload()
+				// A cached copy may have become available since opening.
+				if p.retry.n == 0 && p.playsOffline() {
+					p.retryStream(ErrOffline.Error())
+					return
+				}
+				p.resumeOffline(!p.paused)
 			}, func() {})
 		}
 	})
@@ -189,7 +211,7 @@ func (p *Player) prefetchOnline(uid string) {
 // track prepared again, so that both play at once.
 func (p *Player) Woke() {
 	p.do(func() {
-		p.prefetched = ""
+		p.discardPreload()
 		p.retry.n = 0
 		n, ok := p.network()
 		if !ok {

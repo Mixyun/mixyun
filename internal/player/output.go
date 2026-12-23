@@ -48,6 +48,7 @@ func (p *Player) setOutput(o Output) {
 		p.engine = p.stream
 	}
 	left := p.stream
+	p.discardPreload()
 	p.out = o
 	p.s.Remote = o.Stream != nil
 	if o.Stream != nil {
