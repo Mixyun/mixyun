@@ -105,7 +105,11 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 					// width of a wide window.
 					lyrics.MaxWidth(lay.LyricsMax)
 				}
-				lyrics.Children(func() { s.lyrics(c, true) })
+				width := lay.LyricsMax
+				if lay.Stack {
+					width = pane
+				}
+				lyrics.Children(func() { s.lyricsWith(c, lyricsOptions{large: true, pageWidth: width}) })
 				s.pluginWidgets(c)
 			})
 		})

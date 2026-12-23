@@ -9,8 +9,10 @@ on:
   merge_group:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Only the newest push to main needs the full suite. Manual runs and
+  # merge groups keep independent results, even when they target main.
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -29,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.changes.outputs.go }}
+      audio: ${{ steps.changes.outputs.audio }}
       packages: ${{ steps.changes.outputs.packages }}
       site: ${{ steps.changes.outputs.site }}
       distribution: ${{ steps.changes.outputs.distribution }}
@@ -47,7 +50,13 @@ jobs:
     name: Go (${{ matrix.os }})
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
+    # Keep the check names used by merge-reviewed.sh. Lightweight checks
+    # need only Linux. Use Intel for PRs and Apple Silicon for main,
+    # merge groups and manual runs (including manual runs on PR branches).
+    runs-on: >-
+      ${{ (needs.changes.outputs.go || 'full') != 'full' && 'ubuntu-latest' ||
+          (matrix.os == 'macos-latest' && github.event_name == 'pull_request' && 'macos-15-intel') ||
+          matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +70,12 @@ jobs:
       CHECKS: ${{ (needs.changes.outputs.go || 'full') == 'full' && 'full' || (needs.changes.outputs.go == 'some' && matrix.os == 'ubuntu-latest' && 'some' || 'none') }}
       PACKAGES: ${{ needs.changes.outputs.packages }}
     steps:
+      - name: No native checks needed for these paths
+        if: env.CHECKS == 'none'
+        run: echo 'No native tests requested for this platform.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record macOS architecture
+        if: runner.os == 'macOS'
+        run: echo "macOS $(sw_vers -productVersion) · $(uname -m)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
         if: env.CHECKS != 'none'
       - uses: actions/setup-go@v6
@@ -119,8 +134,8 @@ jobs:
         if: env.CHECKS == 'full'
         with:
           path: .ci-timings/ui.json
-          key: ui-timing-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: ui-timing-v1-${{ runner.os }}-
+          key: ui-timing-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: ui-timing-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Test
         if: env.CHECKS == 'full'
         run: python3 .github/scripts/test-shards.py
@@ -181,24 +196,32 @@ jobs:
       - name: Changelog fragments
         if: env.CHECKS != 'none'
         run: go run ./tools/changelog -check
+      # Install the virtual device after the ordinary tests, which expect
+      # the unmodified runner. Reuse this Mac and its Go build cache.
+      - name: An audio device
+        if: runner.os == 'macOS' && env.CHECKS == 'full' && needs.changes.outputs.audio != 'false'
+        timeout-minutes: 50
+        run: |
+          bash .github/scripts/retry.sh 45 brew install --cask blackhole-2ch
+          sudo killall coreaudiod || true
+          sleep 5
+          system_profiler SPAudioDataType
+      - name: Play through the device and check Now Playing
+        if: runner.os == 'macOS' && env.CHECKS == 'full' && needs.changes.outputs.audio != 'false'
+        shell: bash
+        timeout-minutes: 100
+        run: bash .github/scripts/audio-check.sh
 
-  # MixMusic's own audio engine plays through each system's audio output:
-  # these play silence, and a track at volume 0, on Linux and macOS, whose
-  # runners have no sound card: a PulseAudio null sink, which keeps time as
-  # one does, and BlackHole, a virtual device, stand in for one.
+  # Keep PulseAudio and D-Bus isolated from the Linux desktop tests.
   audio:
-    name: Audio output (${{ matrix.os }})
+    name: Audio output (ubuntu-latest)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.go || 'full') == 'full' }}
-    runs-on: ${{ matrix.os }}
+    if: ${{ !cancelled() && (needs.changes.outputs.go || 'full') == 'full' && needs.changes.outputs.audio != 'false' }}
+    runs-on: ubuntu-latest
     # A run takes about a minute, and its steps' downloads and tests may
     # try again for longer; one that hangs gives up long before GitHub's 6
     # hours.
     timeout-minutes: 210
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
@@ -210,7 +233,6 @@ jobs:
       # and pacat; apt-install.sh goes on from Ubuntu's own archive when the
       # runner's mirror is slow.
       - name: A sound server
-        if: runner.os == 'Linux'
         timeout-minutes: 15
         run: |
           bash .github/scripts/apt-install.sh --no-install-recommends pulseaudio pulseaudio-utils
@@ -219,55 +241,11 @@ jobs:
           [ -f "$RUNNER_TEMP/apt-skipped" ] && exit 0
           pulseaudio --start --exit-idle-time=-1
           pactl info
-      - name: An audio device
-        if: runner.os == 'macOS'
-        timeout-minutes: 50
-        run: |
-          bash .github/scripts/retry.sh 45 brew install --cask blackhole-2ch
-          sudo killall coreaudiod || true
-          sleep 5
-          system_profiler SPAudioDataType
-      # A test that skips found no device: here, that fails.
-      - name: Play through the device
+      - name: Play through the device and check MPRIS and portals
         if: env.APT_SKIPPED != '1'
         shell: bash
-        timeout-minutes: 45
-        env:
-          MIXMUSIC_AUDIO: "1"
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            # An idle null sink wakes every 2 seconds, and starts a new
-            # stream at its next waking, as a sound card or PipeWire doesn't:
-            # silence played at a low latency keeps it awake.
-            pacat --latency-msec=10 --format=s16le --rate=48000 --channels=2 /dev/zero &
-            sleep 2
-          fi
-          go run ./tools/gotest ./internal/audio/... -run 'TestStream|TestStartStop|TestRenderPanic|TestEngineOnTheDevice' -count=1 -v | tee audio.log
-          if grep -q -- '--- SKIP' audio.log; then
-            echo "A test skipped: the runner has no audio device."
-            exit 1
-          fi
-      # The engine shows what it plays in the system's media controls: an
-      # MPRIS player that these call as a desktop does, on a session bus of
-      # their own, on Linux, and Now Playing on macOS. On Linux, a portal
-      # of the test's own answers the Flatpak's requests to run in the
-      # background and start at login.
-      - name: Show in the system's media controls
-        if: env.APT_SKIPPED != '1'
-        shell: bash
-        timeout-minutes: 55
-        run: |
-          bus=""
-          if [ "$RUNNER_OS" = Linux ]; then
-            bash .github/scripts/apt-install.sh dbus
-            [ -f "$RUNNER_TEMP/apt-skipped" ] && exit 0
-            bus="dbus-run-session --"
-          fi
-          $bus go run ./tools/gotest ./internal/nowplaying/ ./internal/portal/ -run 'TestMPRIS|TestNowPlaying|TestBackgroundPortal' -count=1 -v | tee controls.log
-          if grep -q -- '--- SKIP' controls.log; then
-            echo "A test skipped."
-            exit 1
-          fi
+        timeout-minutes: 100
+        run: bash .github/scripts/audio-check.sh
 
   visual:
     name: Visual comparison

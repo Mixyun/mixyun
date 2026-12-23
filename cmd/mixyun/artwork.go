@@ -35,9 +35,10 @@ type artKey struct {
 }
 
 type artEntry struct {
-	bmp  *ui.Bitmap
-	size int
-	used uint64
+	tones backdropTones
+	bmp   *ui.Bitmap
+	size  int
+	used  uint64
 	// host is the address's host.
 	host    string
 	loading bool
@@ -158,6 +159,10 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		})
 		return
 	}
+	var tones backdropTones
+	if blurred, ok := img.(*image.RGBA); k.backdrop && ok {
+		tones = measureBackdrop(blurred)
+	}
 	bmp := ui.NewBitmap(img)
 	w, h := bmp.Size()
 	a.update(func() {
@@ -165,6 +170,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		if a.m[k] != e {
 			return // dropped meanwhile
 		}
+		e.tones = tones
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
 		a.bytes += e.size
 		a.evict()

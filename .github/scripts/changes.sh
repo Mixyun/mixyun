@@ -7,6 +7,7 @@
 #   go        full: every Go check, as before. some: on Linux, the tests of
 #             `packages` alone, and the changelog's check. none: nothing.
 #   packages  the Go packages whose tests read what changed, for `some`.
+#   audio     run output-device and media-control integration tests.
 #   site      true: the website builds (the Website job).
 #
 # Pushes to main and merge queues test everything, and so does a pull
@@ -28,6 +29,7 @@ out() {
 all() {
 	echo "Everything runs: $1."
 	out go full
+	out audio true
 	out packages ""
 	out site true
 	out distribution true
@@ -45,7 +47,7 @@ files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
 # GitHub lists 3000 files of a pull request at most.
 [ "$(wc -l <<<"$files")" -lt 3000 ] || all "the pull request changes 3000 files or more"
 
-site=false docs=false changelog=false app=false
+site=false docs=false changelog=false app=false audio=false
 while IFS= read -r f; do
 	case "$f" in
 	# tools/sitefinish's tests read site/i18n.
@@ -57,7 +59,9 @@ while IFS= read -r f; do
 		docs=true
 		;;
 	changelog.d/*) changelog=true ;;
-	cmd/mixyun/*.go | internal/app/*.go | locales/*.json | locales/catalog_gen.go) app=true ;;
+	# The app layer includes device selection and native output wiring.
+	internal/app/*.go) app=true; audio=true ;;
+	cmd/mixyun/*.go | locales/*.json | locales/catalog_gen.go) app=true ;;
 	# Nothing builds, tests or publishes these.
 	CONTRIBUTORS.md | LICENSE* | .github/ISSUE_TEMPLATE/*) ;;
 	*) all "$f changed" ;;
@@ -79,5 +83,8 @@ else
 	out go none
 fi
 out packages "$packages"
+# Only the allowlisted application, locale and documentation paths reach
+# here. Changes to audio, media controls, dependencies or CI take all().
+out audio "$audio"
 out site "$site"
 out distribution false

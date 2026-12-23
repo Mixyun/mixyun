@@ -406,6 +406,34 @@ func brightIn(img *image.RGBA, r ui.Rect) int {
 	return n
 }
 
+func TestStageRomanizedWords(t *testing.T) {
+	lines := []lyrics.Line{{TimeMs: 1000, Text: "종이 배", Words: []lyrics.Word{word("종이", 1000, 2000), word("배", 2000, 3000)}}}
+	s, tt := sungOn(t, "/now-playing", "ko", lines, 1500*time.Millisecond)
+	s.p.Toggle()
+	s.settle(t, func(st player.State) bool { return !st.Playing })
+	s.set.LyricsOffset = 500
+	s.set.LyricsRomanize = map[string]string{"ko": settings.RomanizeUnder}
+	s.set.LyricsTranslate = []string{"ko"}
+	s.loads[romanizedKey(testTracks[0], "ko")] = &loaded[romanizedLines]{done: true, value: romanizeLyrics(shownLyrics(s), "ko")}
+	s.loads["lyrics-translation:"+testTracks[0].ID+":en"] = &loaded[translated]{done: true, value: translated{Translation: lyrics.Translation{From: "ko", To: "en", Lines: []lyrics.TranslatedLine{{Text: "Paper boat"}}}}}
+	s.toggleStage()
+	tt.Frame()
+	tt.Advance(time.Second)
+	r, ok := tt.Find("jongi bae")
+	tr, translatedOK := tt.Find("Paper boat")
+	if !ok || !translatedOK || tr.Y < r.Y+r.H-1 {
+		t.Fatalf("expected romanization above translation: %v %v, %q", r, tr, tt.Texts())
+	}
+	// With the offset, the first word is complete and the second just starts.
+	img := tt.Image()
+	first, last := r, r
+	first.W, last.W = r.W/3, r.W/3
+	last.X += 2 * r.W / 3
+	if brightIn(img, first) == 0 || brightIn(img, last) != 0 {
+		t.Errorf("expected only jongi to be lit: %v, %d / %d", r, brightIn(img, first), brightIn(img, last))
+	}
+}
+
 // TestStageBall puts a ball on the letters of the word being sung, its bottom
 // touching their tops, and none with the ball off.
 func TestStageBall(t *testing.T) {
