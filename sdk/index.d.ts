@@ -577,6 +577,8 @@ export interface MixMusicAPI {
 export interface LyricsProviderQuery {
   /** The host extracted recording credits from a video title; artist can be unknown. */
   parsedTitle?: boolean;
+  /** Best matching recording indexes for a video query, in priority order. */
+  rankSongs?(songs: Track[]): number[];
   title: string;
   artist: string;
   album: string;

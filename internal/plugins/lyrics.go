@@ -145,6 +145,18 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 			Title:       q.Title, Artist: q.Artist, Album: q.Album,
 			DurationMs: q.Duration.Milliseconds(), VideoID: q.VideoID,
 		})
+		if track.Source == media.PluginSource("bilibili", "bilibili") {
+			obj := queryArg.(*sobek.Object)
+			if err := obj.Set("rankSongs", func(v sobek.Value) sobek.Value {
+				var songs []media.Track
+				pl.toGo(v, &songs)
+				indexes := lyricssources.RankVideoSongs(q.Title, q.Artist, track.DurationMs, songs)
+				return pl.fromGo(append([]int{}, indexes...))
+			}); err != nil {
+				deliver(lyricsProviderResult{err: err})
+				return
+			}
+		}
 		v, err := fn(sobek.Undefined(), trackArg, queryArg)
 		if err != nil {
 			deliver(lyricsProviderResult{err: pl.lyricsFailure(err)})

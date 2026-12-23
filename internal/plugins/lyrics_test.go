@@ -40,6 +40,9 @@ export default function activate(api) {
   api.lyrics.registerProvider({ id: "lrclib", name: "LRCLIB", query(track, q) {
     if (!q.parsedTitle || q.title !== "晴天" || q.artist !== "周杰伦" || q.durationMs !== 269000 ||
         track.artists[0].name !== "搬运频道") return null;
+    const indexes = q.rankSongs([{title:"晴天", artists:[{name:"别人"}], durationMs:269000},
+      {title:"晴天", artists:[{name:"周杰倫"}], durationMs:269000}]);
+    if (indexes.length !== 1 || indexes[0] !== 1) return null;
     return { synced: true, lines: [{timeMs: 1000, text: "匹配成功"}] };
   }});
   api.ui.toast("ready");
