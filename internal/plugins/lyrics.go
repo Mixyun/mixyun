@@ -27,11 +27,12 @@ type lyricsRegistration struct {
 
 // pluginLyricsQuery is the track query JavaScript sees beside the track.
 type pluginLyricsQuery struct {
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	Album      string `json:"album"`
-	DurationMs int64  `json:"durationMs"`
-	VideoID    string `json:"videoId"`
+	ParsedTitle bool   `json:"parsedTitle,omitempty"`
+	Title       string `json:"title"`
+	Artist      string `json:"artist"`
+	Album       string `json:"album"`
+	DurationMs  int64  `json:"durationMs"`
+	VideoID     string `json:"videoId"`
 }
 
 // registerLyricsProvider adds a provider of pl's, replacing one of the same
@@ -140,7 +141,8 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 		}
 		trackArg := pl.fromGo(track)
 		queryArg := pl.fromGo(pluginLyricsQuery{
-			Title: q.Title, Artist: q.Artist, Album: q.Album,
+			ParsedTitle: track.Source == media.PluginSource("bilibili", "bilibili"),
+			Title:       q.Title, Artist: q.Artist, Album: q.Album,
 			DurationMs: q.Duration.Milliseconds(), VideoID: q.VideoID,
 		})
 		v, err := fn(sobek.Undefined(), trackArg, queryArg)

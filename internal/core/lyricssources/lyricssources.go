@@ -177,6 +177,7 @@ func SetupKey(set settings.Lyrics) string {
 
 // Query builds a lyrics.Query for track t.
 func Query(t media.Track) lyrics.Query {
+	t = lyricsRecording(t)
 	q := lyrics.Query{
 		Title:    match.CleanTitle(t.Title),
 		Duration: time.Duration(t.DurationMs) * time.Millisecond,
