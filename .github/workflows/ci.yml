@@ -50,9 +50,13 @@ jobs:
     name: Go (${{ matrix.os }})
     needs: changes
     if: ${{ !cancelled() }}
-    # Keep the check names used by merge-reviewed.sh without reserving
-    # macOS or Windows machines just to skip every step on a docs PR.
-    runs-on: ${{ (needs.changes.outputs.go || 'full') == 'full' && matrix.os || 'ubuntu-latest' }}
+    # Keep the check names used by merge-reviewed.sh. Lightweight checks
+    # need only Linux. Use Intel for PRs and Apple Silicon for main,
+    # merge groups and manual runs (including manual runs on PR branches).
+    runs-on: >-
+      ${{ (needs.changes.outputs.go || 'full') != 'full' && 'ubuntu-latest' ||
+          (matrix.os == 'macos-latest' && github.event_name == 'pull_request' && 'macos-15-intel') ||
+          matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +73,9 @@ jobs:
       - name: No native checks needed for these paths
         if: env.CHECKS == 'none'
         run: echo 'No native tests requested for this platform.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record macOS architecture
+        if: runner.os == 'macOS'
+        run: echo "macOS $(sw_vers -productVersion) · $(uname -m)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
         if: env.CHECKS != 'none'
       - uses: actions/setup-go@v6
@@ -127,8 +134,8 @@ jobs:
         if: env.CHECKS == 'full'
         with:
           path: .ci-timings/ui.json
-          key: ui-timing-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: ui-timing-v1-${{ runner.os }}-
+          key: ui-timing-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: ui-timing-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Test
         if: env.CHECKS == 'full'
         run: python3 .github/scripts/test-shards.py
