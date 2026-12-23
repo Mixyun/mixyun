@@ -39,15 +39,22 @@ func (s *shell) playerBar(c *ui.Context) {
 		bar.Background(k.surface).BorderWidth(1, 0, 0, 0).BorderColor(k.border)
 	}
 	trackWidth, transportWidth := float32(140), float32(320)
+	trackGrow, trackGap := float32(1), float32(12)
 	w, _ := c.Size()
 	compact := w < 900
 	if compact {
 		bar.Gap(8)
 		trackWidth, transportWidth = 72, 248
+	} else if w >= 900 && w < 1050 {
+		// Keep ratings and the full volume slider, but leave the title more
+		// room between the cover and transport at intermediate widths.
+		bar.Gap(k.tokens().Space2)
+		transportWidth = 264
+		trackGrow, trackGap = 1.4, k.tokens().Space2
 	}
 	bar.Children(func() {
 		// What plays gives up room before the volume does: its title trims.
-		ui.Row(c).Grow(1).Basis(0).MinWidth(trackWidth).Gap(12).Children(func() { s.nowPlayingInfo(c, compact) })
+		ui.Row(c).Grow(trackGrow).Basis(0).MinWidth(trackWidth).Gap(trackGap).Children(func() { s.nowPlayingInfo(c, compact) })
 		ui.Column(c).Grow(1.6).Basis(0).MinWidth(transportWidth).Gap(6).AlignItems(ui.Center).Children(func() {
 			s.transport(c)
 			s.progress(c)
@@ -100,18 +107,19 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 			if link.Clicked() {
 				s.navigate(albumPath(t.Album.ID))
 			}
-			link.Children(func() { ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0) })
+			link.Children(func() { ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0).Tooltip(t.Title) })
 		} else {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine()
+			ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().Tooltip(t.Title)
 		}
 		ui.Row(c).Gap(6).MinWidth(0).Children(func() {
 			s.sourceMark(c, t.Source, false)
-			ui.Text(c, s.artistsLine(t)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
+			artists := s.artistsLine(t)
+			ui.Text(c, artists).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0).Tooltip(artists)
 		})
 		if next, ok := s.st.UpNext(); ok && next.Track.ID != t.ID && s.panel != "queue" {
 			if w, _ := c.Size(); w >= 1100 {
-				ui.Text(c, locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))).FontSize(k.captionSize()).
-					TextColor(k.muted).SingleLine()
+				line := locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
+				ui.Text(c, line).FontSize(k.captionSize()).TextColor(k.muted).SingleLine().Tooltip(line)
 			}
 		}
 	})

@@ -89,6 +89,21 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 	}
 }
 
+func TestShortRailKeepsMixes(t *testing.T) {
+	s, tt := themed(t, "mix", settings.LayoutBlend)
+	tt.SetSize(1280, 540)
+	show(s, tt, "/settings/general")
+	entry, ok := tt.Find("Settings")
+	liked, found := tt.Find("Liked songs")
+	if !ok || !found || entry.H == 0 || liked.H == 0 || entry.X >= s.railWidth() || entry.Y+entry.H > liked.Y || liked.Y+liked.H > 540-s.lk.barRoom() {
+		t.Fatalf("short sidebar: settings %v, liked songs %v", entry, liked)
+	}
+	click(t, s, tt, "Liked songs")
+	if s.router.Path() != "/library/liked" {
+		t.Fatalf("liked songs opened %q", s.router.Path())
+	}
+}
+
 // TestHomeTilesLayOut checks that the user's own tiles on Home follow the
 // layout design: flat fields of the tile colours in Tiles, and cards on
 // the surface, as the covers', in the others.
@@ -290,7 +305,9 @@ func TestLiveTileRoom(t *testing.T) {
 						if h == 910 && entry.H != natural {
 							t.Errorf("%s: the entries are %v tall, want %v", what, entry.H, natural)
 						}
-						if mixes, ok := tt.Find(s.lk.words("Your mixes")); !folded && (!ok || mixes.Y < entry.Y+entry.H) {
+						// A clipped entry outside the navigation scroll area retains
+						// its original Y but has no visible height.
+						if mixes, ok := tt.Find(s.lk.words("Your mixes")); !folded && (!ok || mixes.H == 0 || entry.H > 0 && mixes.Y < entry.Y+entry.H) {
 							t.Errorf("%s: the mixes at %+v run into the entries, to %+v", what, mixes, entry)
 						}
 					}
