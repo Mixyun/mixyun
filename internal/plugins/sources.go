@@ -232,13 +232,14 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 			return pluginsources.Audio{}, err
 		}
 		var raw struct {
-			URL        string            `json:"url"`
-			MimeType   string            `json:"mimeType"`
-			Mime       string            `json:"mime"`
-			Headers    map[string]string `json:"headers"`
-			TrackID    string            `json:"trackId"`
-			Title      string            `json:"title"`
-			DurationMs int64             `json:"durationMs"`
+			URL           string            `json:"url"`
+			QualityReport json.RawMessage   `json:"qualityReport"`
+			MimeType      string            `json:"mimeType"`
+			Mime          string            `json:"mime"`
+			Headers       map[string]string `json:"headers"`
+			TrackID       string            `json:"trackId"`
+			Title         string            `json:"title"`
+			DurationMs    int64             `json:"durationMs"`
 		}
 		if err := json.Unmarshal([]byte(out), &raw); err != nil {
 			return pluginsources.Audio{}, errors.New("the source's resolve returned no {url, mimeType}")
@@ -246,7 +247,12 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 		if raw.MimeType == "" {
 			raw.MimeType = raw.Mime
 		}
-		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType, Headers: raw.Headers,
+		// Optional diagnostics must never make otherwise valid audio unplayable.
+		var report pluginsources.QualityReport
+		if len(raw.QualityReport) > 0 && json.Unmarshal(raw.QualityReport, &report) != nil {
+			report = pluginsources.QualityReport{}
+		}
+		return pluginsources.Audio{URL: raw.URL, MimeType: raw.MimeType, Headers: raw.Headers, Quality: report,
 			TrackID: raw.TrackID, Title: raw.Title, DurationMs: raw.DurationMs}, nil
 	}
 	if lyricsFn != nil {

@@ -39,13 +39,19 @@ func (p *Player) preparePluginStream(ctx context.Context, track media.Track) (Pl
 		return PlaybackSource{}, player.ErrOffline
 	}
 	quality := pluginsources.QualityBest
-	if p.a.settings != nil && p.a.streamQuality(p.a.settings.Get()) == settings.QualitySaver {
-		quality = pluginsources.QualitySaver
+	metered := false
+	if p.a.settings != nil {
+		st := p.a.settings.Get()
+		if p.a.streamQuality(st) == settings.QualitySaver {
+			quality = pluginsources.QualitySaver
+			metered = st.Quality != settings.QualitySaver
+		}
 	}
 	audio, err := p.a.PluginSources().ResolveQuality(ctx, track, quality)
 	if err != nil {
 		return PlaybackSource{}, err
 	}
+	audio.Quality.Metered = metered && audio.Quality.Requested != ""
 	token, err := p.a.PluginSources().Hold(track, audio)
 	if err != nil {
 		return PlaybackSource{}, err

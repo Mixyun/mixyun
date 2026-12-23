@@ -79,11 +79,43 @@ var (
 	ErrMismatch = errors.New("plugin source resolved audio for a different recording")
 )
 
+// QualityReport describes one resolution. Only the host sets Requested and Metered.
+// Decoder measurements are separate from the source's claims.
+type QualityReport struct {
+	Requested string `json:"-"`
+	Metered   bool   `json:"-"`
+	Tier      string `json:"tier,omitempty"`
+	Kbps      int    `json:"kbps,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+func (q QualityReport) checked(request string, selectable bool) QualityReport {
+	q.Requested, q.Metered = "", false
+	if selectable {
+		q.Requested = NormalizeQuality(request)
+	}
+	switch q.Tier {
+	case "standard", "high", "lossless", "hires":
+	default:
+		q.Tier = ""
+	}
+	switch q.Reason {
+	case "account", "unavailable", "region":
+	default:
+		q.Reason = ""
+	}
+	if q.Kbps < 0 || q.Kbps > 100000 {
+		q.Kbps = 0
+	}
+	return q
+}
+
 // Audio is what a source resolves a track to. The address is temporary and
 // is kept only in memory by the main program, never logged or saved. The
 // optional identity fields let a source state which recording the audio
 // is, so the bridge can refuse a mismatched one.
 type Audio struct {
+	Quality    QualityReport     `json:"-"`
 	URL        string            `json:"url"`
 	MimeType   string            `json:"mimeType"`
 	Headers    map[string]string `json:"headers,omitempty"`
@@ -477,7 +509,8 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
-	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision}, nil
+	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision,
+		Quality: audio.Quality.checked(quality, entry.SelectQuality)}, nil
 }
 
 // validateIdentity refuses audio whose declared track id, title or length
@@ -570,7 +603,7 @@ func (r *Registry) Hold(track media.Track, audio Audio) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(b[:])
-	heldAudio := Audio{URL: audio.URL, MimeType: audio.MimeType, Headers: cloneHeaders(audio.Headers)}
+	heldAudio := Audio{URL: audio.URL, MimeType: audio.MimeType, Headers: cloneHeaders(audio.Headers), Quality: audio.Quality}
 	r.held[token] = &Held{Source: source, Track: track, Audio: heldAudio, until: now.Add(heldLifetime)}
 	return token, nil
 }
@@ -587,7 +620,7 @@ func (r *Registry) Held(token string) (Held, bool) {
 	value := Held{
 		Source: h.Source,
 		Track:  h.Track,
-		Audio:  Audio{URL: h.Audio.URL, MimeType: h.Audio.MimeType, Headers: cloneHeaders(h.Audio.Headers)},
+		Audio:  Audio{URL: h.Audio.URL, MimeType: h.Audio.MimeType, Headers: cloneHeaders(h.Audio.Headers), Quality: h.Audio.Quality},
 	}
 	r.mu.RUnlock()
 	if !loaded || time.Now().After(h.until) {

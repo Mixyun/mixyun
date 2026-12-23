@@ -18,6 +18,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/internal/tags"
@@ -50,6 +51,7 @@ const (
 
 // TrackInfo is what MixMusic knows of a track, and of how it plays.
 type TrackInfo struct {
+	PluginQuality pluginsources.QualityReport
 	// Plays is what plays it: Spotify's tracks play in Spotify's own
 	// player while the settings ask for it, which tells MixMusic nothing
 	// of their audio, and the rest in MixMusic's engine.
@@ -176,6 +178,13 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 	a := p.a
 	st := a.settings.Get()
 	info := TrackInfo{Plays: PlaysEngine, Playing: now != nil, EvenLoudness: st.Loudness, Levelling: st.Normalize}
+	if now != nil && now.Mode == player.ModeStream {
+		if token, ok := strings.CutPrefix(now.URL, schemeURL(streamScheme)+"plugin/"); ok {
+			if held, ok := a.PluginSources().Held(token); ok && held.Track.ID == now.Track.ID {
+				info.PluginQuality = held.Audio.Quality
+			}
+		}
+	}
 	if t.Source == media.SourceFile {
 		path, ok := a.localFiles.FileOf(t.ID)
 		if !ok {

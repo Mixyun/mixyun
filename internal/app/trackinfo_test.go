@@ -15,6 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 )
@@ -278,6 +279,41 @@ func TestStreamNames(t *testing.T) {
 	}
 	if s := trackStream(stream.Stream{Live: true}); s.Codec != "AAC" || s.Container != "ADTS" {
 		t.Errorf("a live stream: %+v", s)
+	}
+}
+
+func TestPluginQualityAtResolution(t *testing.T) {
+	a := newQuietApp(t, nil)
+	remove, err := a.PluginSources().Register("demo", "Demo", "music", "Music", []string{"audio.example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) {
+			return pluginsources.Audio{URL: "https://audio.example.com/1.mp3", MimeType: "audio/mpeg",
+				Quality: pluginsources.QualityReport{Tier: "standard", Kbps: 128, Reason: "unknown"}}, nil
+		}, pluginsources.Options{SelectQuality: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	st := a.settings.Get()
+	st.Quality, st.SaverOnMetered = settings.QualityBest, true
+	if err := a.settings.Set(st); err != nil {
+		t.Fatal(err)
+	}
+	a.setMetered(true)
+	tr := media.Track{ID: media.PluginSourceID("demo", "music", "1"), Source: media.PluginSource("demo", "music")}
+	src, err := (&Player{a}).PrepareStream(t.Context(), tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.setMetered(false)
+	now := &player.Source{Mode: player.ModeStream, URL: src.URL, Track: tr}
+	want := pluginsources.QualityReport{Requested: "saver", Metered: true, Tier: "standard", Kbps: 128}
+	if got := infoOf(t, a, tr, now).PluginQuality; got != want {
+		t.Fatalf("quality %+v, want %+v", got, want)
+	}
+	now.Track.ID = media.PluginSourceID("demo", "music", "2")
+	if got := infoOf(t, a, tr, now).PluginQuality; got != (pluginsources.QualityReport{}) {
+		t.Fatal("quality from another recording")
 	}
 }
 
