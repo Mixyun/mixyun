@@ -66,11 +66,11 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 			if r, ok := tt.Find("Album 0"); !ok || r.W != c.tile {
 				t.Errorf("a cover's tile is %v wide, want %v", r.W, c.tile)
 			}
-			// A floating bar shows the ground under it, at the window's
-			// foot; a docked one its surface.
+			// The surface of a docked bar extends to the window's foot.
+			// A floating bar casts a shadow on the ground below it.
 			img := tt.Image()
-			foot := at(img, 4, img.Bounds().Dy()-3)
-			if floats := foot == s.lk.bg; floats != c.floating {
+			foot := at(img, img.Bounds().Dx()/2, img.Bounds().Dy()-3)
+			if floats := foot != at(img, img.Bounds().Dx()/2, img.Bounds().Dy()-int(s.lk.player)+8); floats != c.floating {
 				t.Errorf("the player bar floats: %v; the foot of the window is %v, the ground %v", floats, foot, s.lk.bg)
 			}
 			// The song liked last comes first.
@@ -89,13 +89,41 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 	}
 }
 
+func TestPlayerBarAlignment(t *testing.T) {
+	s, tt := themed(t, "mix", settings.LayoutBlend)
+	for _, width := range []int{1536, 1280, 1180, 1067, 960, 900, 800, 720, 600} {
+		tt.SetSize(width, 800)
+		show(s, tt, "/")
+		left, right := s.railWidth()+s.lk.gutter, float32(width)-s.lk.gutter
+		if width == 600 && tt.HasText("Expand the sidebar") {
+			t.Error("sidebar offered to expand over the playback controls")
+		}
+		end := left
+		for _, label := range []string{"Open now playing", "Shuffle", "Pause", "Repeat: off", "Seek", "Queue", "Mute", "Volume", "Open the floating window"} {
+			if label == "Seek" || label == "Queue" && right-left < stackedPlayerWidth {
+				end = left
+			}
+			r, ok := tt.Find(label)
+			if !ok || r.W <= 0 || r.X < end-1 || r.X+r.W > right+1 {
+				t.Errorf("%d: %s at %+v, want between %v and %v", width, label, r, end, right)
+			}
+			if label == "Pause" && right-left >= 900 {
+				if d := r.X + r.W/2 - (left+right)/2; d < -1 || d > 1 {
+					t.Errorf("%d: pause off center by %v", width, d)
+				}
+			}
+			end = r.X + r.W
+		}
+	}
+}
+
 func TestShortRailKeepsMixes(t *testing.T) {
 	s, tt := themed(t, "mix", settings.LayoutBlend)
 	tt.SetSize(1280, 540)
 	show(s, tt, "/settings/general")
 	entry, ok := tt.Find("Settings")
 	liked, found := tt.Find("Liked songs")
-	if !ok || !found || entry.H == 0 || liked.H == 0 || entry.X >= s.railWidth() || entry.Y+entry.H > liked.Y || liked.Y+liked.H > 540-s.lk.barRoom() {
+	if !ok || !found || entry.H == 0 || liked.H == 0 || entry.X >= s.railWidth() || entry.Y < 540-s.lk.barRoom() || liked.Y+liked.H > 540-s.lk.barRoom() {
 		t.Fatalf("short sidebar: settings %v, liked songs %v", entry, liked)
 	}
 	click(t, s, tt, "Liked songs")
@@ -291,9 +319,10 @@ func TestRailLayout(t *testing.T) {
 						if h == 910 && entry.H != natural {
 							t.Errorf("%s: the entries are %v tall, want %v", what, entry.H, natural)
 						}
-						// A clipped entry outside the navigation scroll area retains
-						// its original Y but has no visible height.
-						if mixes, ok := tt.Find(s.lk.words("Your mixes")); !folded && (!ok || mixes.H == 0 || entry.H > 0 && mixes.Y < entry.Y+entry.H) {
+						if d := entry.Y + entry.H/2 - (top + s.lk.player/2); d < -1 || d > 1 {
+							t.Errorf("%s: settings off center by %v", what, d)
+						}
+						if mixes, ok := tt.Find(s.lk.words("Your mixes")); !folded && (!ok || mixes.H == 0 || mixes.Y+mixes.H > top) {
 							t.Errorf("%s: the mixes at %+v run into the entries, to %+v", what, mixes, entry)
 						}
 					}

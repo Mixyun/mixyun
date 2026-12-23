@@ -47,6 +47,12 @@ func section(path string) string {
 // narrowWidth is the widest window whose rail folds to its icons.
 const narrowWidth = 1180
 
+// Keep enough space for the transport and song when the sidebar unfolds.
+func (s *shell) canExpandRail(c *ui.Context) bool {
+	w, _ := c.Size()
+	return w-s.lk.rail-2*s.lk.gutter >= 440
+}
+
 // railFolded tells whether the rail shows its icons only: as the user
 // chose, or in a narrow window, unless the user unfolded it there.
 func (s *shell) railFolded() bool {
@@ -81,13 +87,12 @@ func (s *shell) toggleRail() {
 	}
 }
 
-// The rail's parts are railGap apart, over its foot's padding of railFoot,
+// The rail's parts are railGap apart,
 // and the mixes take mixesLeast at least: their title and a mix and a
 // half. In a short window the entries of tonal controls tighten as far as
 // tightEntry, the least height Apple's guidelines give what is clicked.
 const (
 	railGap    = 24
-	railFoot   = 16
 	mixesLeast = 88
 	tightEntry = 44
 )
@@ -104,47 +109,57 @@ func (s *shell) rail(c *ui.Context) {
 	}
 	items := s.plugins.SidebarItems()
 	pages := s.railPages()
-	entries := float32(len(pages) + len(items))
+	// Settings stays outside the scrolling pages, level with the player.
+	entries := float32(len(pages) - 1 + len(items))
 	navLeast := entries*s.leastEntry() + (entries-1)*4
 	railGround := k.bg
 	if s.onBackdrop() {
 		railGround = ui.Color{} // the cover's backdrop shows through
 	}
-	ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, railFoot).Gap(railGap).Background(railGround).Clip().Children(func() {
-		least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast + railGap + railFoot
-		_, h := c.Size()
-		if !collapsed {
-			least += mixesLeast
-		}
-		// Where the rail is short, and only there, as the mixes grow from
-		// nothing into the rest, the entries give some of their height.
-		var reveal bool
-		buildEntries := func() {
-			for _, n := range pages {
-				s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
-			}
-			for _, it := range items {
-				s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
-			}
-		}
-		// Keep the brand fixed and the mixes reachable even with extra plugin
-		// entries. Only introduce a scroll area when the minimum heights overflow.
-		if h-k.barRoom() < least {
-			scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
-			last := ui.Local(scroll, "path", func() string { return "" })
-			reveal, *last = *last != path, path
-			scroll.Children(func() {
-				ui.Column(c).Gap(4).Children(buildEntries)
-			})
+	extra := s.playerExtra(c)
+	ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, k.barRoom()-k.player).Background(railGround).Clip().Children(func() {
+		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
+			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
+			_, h := c.Size()
 			if !collapsed {
-				ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+				least += railGap + mixesLeast
 			}
-			return
-		}
-		ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
-		if !collapsed {
-			s.mixes(c, path)
-		}
+			// Where the rail is short, and only there, as the mixes grow from
+			// nothing into the rest, the entries give some of their height.
+			var reveal bool
+			buildEntries := func() {
+				for _, n := range pages {
+					if n.id == "settings" {
+						continue
+					}
+					s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
+				}
+				for _, it := range items {
+					s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
+				}
+			}
+			// Keep the brand fixed and the mixes reachable even with extra plugin
+			// entries. Only introduce a scroll area when the minimum heights overflow.
+			if h-k.barRoom()-extra < least {
+				scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
+				last := ui.Local(scroll, "path", func() string { return "" })
+				reveal, *last = *last != path, path
+				scroll.Children(func() {
+					ui.Column(c).Gap(4).Children(buildEntries)
+				})
+				if !collapsed {
+					ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+				}
+				return
+			}
+			ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
+			if !collapsed {
+				s.mixes(c, path)
+			}
+		})
+		ui.Column(c).Height(k.player + extra).Shrink(0).Justify(ui.Center).Children(func() {
+			s.navEntry(c, "nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
+		})
 	})
 }
 
@@ -232,6 +247,9 @@ func (s *shell) logo(c *ui.Context, room float32) {
 
 // railButton folds or unfolds the rail.
 func (s *shell) railButton(c *ui.Context, collapsed bool) {
+	if collapsed && !s.canExpandRail(c) {
+		return
+	}
 	label := locales.RailCollapse()
 	if collapsed {
 		label = locales.RailExpand()

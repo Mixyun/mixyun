@@ -13,17 +13,32 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
+func (s *shell) playerWidth(c *ui.Context) float32 {
+	w, _ := c.Size()
+	return w - s.railWidth() - 2*s.lk.gutter
+}
+
+const stackedPlayerWidth = 740
+
+func (s *shell) playerExtra(c *ui.Context) float32 {
+	if s.playerWidth(c) < stackedPlayerWidth {
+		return 44
+	}
+	return 0
+}
+
 // playerBar shows what plays, the transport and where it is in the track,
 // and the volume; the next track waits in view under the current one. It
-// runs across the window's foot, or floats over it as a raised card.
+// sits below the page, leaving the sidebar its full height.
 // shortcut: its buttons are fixed; show, hide and reorder them as upstream's fzn0x/mixmusic#588 settles (#6).
 func (s *shell) playerBar(c *ui.Context) {
 	k := &s.lk
+	w := s.playerWidth(c)
 	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
 		// Keep the strip reserved while paused so page content never jumps.
-		ui.Box(c).Height(12).Shrink(0).Children(func() { s.visualizer(c, 12) })
+		ui.Box(c).Margin(0, k.gutter).Height(12).Shrink(0).Children(func() { s.visualizer(c, 12) })
 	}
-	bar := ui.Row(c).Height(k.player).Shrink(0).Padding(0, 24, 0, 16).Gap(24)
+	bar := ui.Row(c).Height(k.player).Shrink(0).Margin(0, k.gutter).Padding(0, 9).Gap(8)
 	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
 	bare := s.onBackdrop()
 	if k.floating {
@@ -31,35 +46,42 @@ func (s *shell) playerBar(c *ui.Context) {
 		if k.dark {
 			shade = 0.4
 		}
-		bar.Margin(0, floatMargin, floatMargin).Padding(0, 20, 0, 9).Radius(k.radius)
+		bar.Margin(0, k.gutter, floatMargin).Radius(k.radius)
 		if !bare {
 			bar.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, float32(shade)))
 		}
 	} else if !bare {
 		bar.Background(k.surface).BorderWidth(1, 0, 0, 0).BorderColor(k.border)
 	}
-	trackWidth, transportWidth := float32(140), float32(320)
-	trackGrow, trackGap := float32(1), float32(12)
-	w, _ := c.Size()
-	compact := w < 900
-	if compact {
-		bar.Gap(8)
-		trackWidth, transportWidth = 72, 248
-	} else if w >= 900 && w < 1050 {
-		// Keep ratings and the full volume slider, but leave the title more
-		// room between the cover and transport at intermediate widths.
-		bar.Gap(k.tokens().Space2)
-		transportWidth = 264
-		trackGrow, trackGap = 1.4, k.tokens().Space2
+	// Give the two sides equal space around the transport whenever they fit.
+	// On narrow pages let the title trim before squeezing the controls.
+	const transportMin = 240
+	inner := w - 2*9 - 2*8 // padding and gaps between the three groups
+	// Five 32-wide buttons, their gaps and the fixed volume control.
+	const side = 5*36 + 140
+	transport := max(float32(transportMin), min(inner-2*side, inner*0.30))
+	if extra := s.playerExtra(c); extra > 0 {
+		// Give the auxiliary controls their own row so the title stays readable.
+		bar.Height(k.player + extra).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+				ui.Row(c).Gap(8).Children(func() {
+					ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(8).Children(func() { s.nowPlayingInfo(c, true) })
+					ui.Column(c).Width(max(float32(transportMin), w/2)).Shrink(0).AlignItems(ui.Center).Children(func() {
+						s.transport(c)
+						s.progress(c)
+					})
+				})
+				ui.Row(c).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
+			})
+		})
+		return
 	}
 	bar.Children(func() {
-		// What plays gives up room before the volume does: its title trims.
-		ui.Row(c).Grow(trackGrow).Basis(0).MinWidth(trackWidth).Gap(trackGap).Children(func() { s.nowPlayingInfo(c, compact) })
-		ui.Column(c).Grow(1.6).Basis(0).MinWidth(transportWidth).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Grow(1).Basis(0).MinWidth(72).Gap(12).Children(func() { s.nowPlayingInfo(c, w < 800) })
+		ui.Column(c).Width(transport).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
 			s.transport(c)
 			s.progress(c)
 		})
-		// No minimum of its own: its controls' widths are, the volume's whole.
 		ui.Row(c).Grow(1).Basis(0).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
 	})
 }

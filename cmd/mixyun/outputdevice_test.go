@@ -263,7 +263,7 @@ func TestOutputButtonNarrowed(t *testing.T) {
 	})
 	tt := tester(t, s)
 	settleOutput(t, s, tt)
-	tt.SetSize(1150, 820)
+	tt.SetSize(960, 820)
 	outputFrames(s, tt)
 	mu.Lock()
 	devices = append(devices, app.OutputDevice{ID: "hp", Name: "Headphones"})
@@ -271,7 +271,7 @@ func TestOutputButtonNarrowed(t *testing.T) {
 	s.refetch(outputDevicesKey)
 	tt.SetSize(1400, 820)
 	tt.Frame()
-	tt.SetSize(1150, 820)
+	tt.SetSize(960, 820)
 	settleOutput(t, s, tt)
 	if _, ok := tt.Find("Output device: System default"); ok {
 		t.Error("a device button where the player bar has no room for it")
