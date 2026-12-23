@@ -480,13 +480,12 @@ func TestStageBall(t *testing.T) {
 
 	// The ball of a line that no longer gives it goes with it: the line's plan
 	// isn't given again.
-	was := rig.stamp
 	s.set.LyricsBall = false
 	s.drain()
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
-	if !rig.stamp.Equal(was) {
-		t.Errorf("with the ball off the line gave the ball a plan at %v, after %v", rig.stamp, was)
+	if rig.has || rig.hasPrev || !rig.stamp.IsZero() {
+		t.Error("turning the ball off retained its plan")
 	}
 }
 

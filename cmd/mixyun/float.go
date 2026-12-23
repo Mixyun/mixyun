@@ -291,7 +291,8 @@ func (s *shell) floatLyricView(c *ui.Context, id string, ly floatLyric, l floatL
 			// Where it is sung: by its words, as they light (sungTextWith
 			// keeps their layout on the line), or else by its time.
 			x := lineW * min(max(float32(at-ly.from)/float32(ly.to-ly.from), 0), 1)
-			if g := ui.Local(sung, "sung", func() sungLine { return sungLine{} }).shaped; len(ly.words) > 0 && g != nil {
+			g := ui.Local(sung, "sung", func() sungLine { return sungLine{} }).shaped
+			if len(ly.words) > 0 && g != nil && g.key.text == ly.first && g.matchesWords(ly.words) {
 				x = g.sungX(ly.words, at)
 			}
 			line.Translate(-floatScrollBy(x, lineW, viewW), 0)

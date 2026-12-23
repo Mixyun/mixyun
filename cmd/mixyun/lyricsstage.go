@@ -65,7 +65,8 @@ type stageState struct {
 	glided bool
 	// ball is what the line sung tells the ball of itself, which the overlay
 	// over the lyrics paints it from (lyricsballrig.go).
-	ball ballRig
+	ball     ballRig
+	ballLine bool // the current build has a timed line to feed the overlay
 	// scale is how big the lines are drawn (stageScale): 1, and less in a
 	// window narrower than a phone's.
 	scale float32
@@ -139,18 +140,14 @@ func (s *shell) lyricStage(c *ui.Context, window ui.Element) {
 	cur, ok := s.st.Current()
 	if !ok || cur.Track.IsEpisode() {
 		// Nothing to show: an episode has its details, not lyrics.
-		s.stage.open, s.stage.shown = false, false
-		s.stage.entering, s.stage.closing = 0, 0
-		s.stage.look = stageLook{}
+		s.stage = stageState{}
 		return
 	}
 	w, h := c.Size()
 	if !s.stage.open && s.stage.look.w > 0 && (w != s.stage.look.w || h != s.stage.look.h) {
 		// The window resized or turned while closing: finish at once rather
 		// than reflowing a departing stage.
-		s.stage.shown = false
-		s.stage.entering, s.stage.closing = 0, 0
-		s.stage.look = stageLook{}
+		s.stage = stageState{}
 		return
 	}
 	if s.stage.open {
@@ -223,7 +220,7 @@ func (s *shell) lyricStage(c *ui.Context, window ui.Element) {
 				}
 				top, _, bottom, _ := c.SafeArea()
 				if w < phoneWidth {
-					s.stageUpright(c, t, w, h, top, bottom, style, ball)
+					s.stageUpright(c, t, w, h, top, bottom, style)
 					s.stageClose(c, top+28)
 					return
 				}
@@ -245,11 +242,7 @@ func (s *shell) lyricStage(c *ui.Context, window ui.Element) {
 						})
 					})
 					ui.Column(c).Grow(1).MinWidth(0).Height(h).Children(func() {
-						s.lyricsWith(c, lyricsOptions{stage: &style})
-						if ball {
-							// The ball flies over the lyrics, and past the list's edges.
-							ballOverlay(c, &s.stage.ball)
-						}
+						s.stageLyrics(c, style)
 					})
 					if queue {
 						s.stageQueue(c, h)
@@ -267,7 +260,7 @@ func (s *shell) lyricStage(c *ui.Context, window ui.Element) {
 // over the lyrics, which take the whole width. The cover's column of a
 // computer's stage would leave the lyrics a third of the width, a word or
 // two a line. It keeps clear of the system's bars, top and bottom.
-func (s *shell) stageUpright(c *ui.Context, t media.Track, w, h, top, bottom float32, style lyricStyle, ball bool) {
+func (s *shell) stageUpright(c *ui.Context, t media.Track, w, h, top, bottom float32, style lyricStyle) {
 	k := &s.lk
 	ui.Column(c).Size(w, h).Padding(top+20, 0, bottom, 0).Children(func() {
 		// The end leaves room for the close button (stageClose).
@@ -279,13 +272,25 @@ func (s *shell) stageUpright(c *ui.Context, t media.Track, w, h, top, bottom flo
 			})
 		})
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-			s.lyricsWith(c, lyricsOptions{stage: &style})
-			if ball {
-				// The ball flies over the lyrics, and past the list's edges.
-				ballOverlay(c, &s.stage.ball)
-			}
+			s.stageLyrics(c, style)
 		})
 	})
+}
+
+// Don't carry a flight across a seek, a track change or untimed lyrics.
+func (s *shell) stageLyrics(c *ui.Context, style lyricStyle) {
+	view := &s.lyricsView.stage
+	cur, _ := s.st.Current()
+	if view.track != cur.Track.ID || view.seekRevision != s.st.SeekRevision {
+		s.stage.ball = ballRig{}
+	}
+	s.stage.ballLine = false
+	s.lyricsWith(c, lyricsOptions{stage: &style})
+	if !s.stage.ballLine {
+		s.stage.ball = ballRig{}
+		return
+	}
+	ballOverlay(c, &s.stage.ball)
 }
 
 // stageDrag is the strip along the top of the stage that drags the window

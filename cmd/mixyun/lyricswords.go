@@ -204,10 +204,24 @@ func (l *sungLine) light(words []lyrics.Word, at time.Duration, still bool) ([]f
 // layout returns the layout of the line, made again when what it's made of
 // changed.
 func (l *sungLine) layout(key sungKey, words []lyrics.Word) *sungLayout {
-	if l.shaped == nil || l.shaped.key != key {
+	if l.shaped == nil || l.shaped.key != key || !l.shaped.matchesWords(words) {
 		l.shaped = shapeSung(key, words)
 	}
 	return l.shaped
+}
+
+// A different provider can split the same line into different words. Each
+// cell indexes the current fill slice, so the boundaries must still match.
+func (g *sungLayout) matchesWords(words []lyrics.Word) bool {
+	if len(g.parts) != len(words) {
+		return false
+	}
+	for i, w := range words {
+		if g.parts[i] != w.Text {
+			return false
+		}
+	}
+	return true
 }
 
 // sungKey is what the layout of a line sung word by word is made of: its
@@ -222,9 +236,10 @@ type sungKey struct {
 // sungLayout is the layout of a line sung word by word, as its text lays
 // it out, and where its words are on its rows.
 type sungLayout struct {
-	key  sungKey
-	tl   *ui.TextLayout
-	rows []sungRow
+	key   sungKey
+	tl    *ui.TextLayout
+	rows  []sungRow
+	parts []string
 	// width is that of each word, on all its rows, and rise how high the
 	// tallest letter of each stands over its row's baseline, against the size
 	// of the font.
@@ -251,7 +266,9 @@ type sungCell struct {
 // shapeSung lays out the line of key, with its words.
 func shapeSung(key sungKey, words []lyrics.Word) *sungLayout {
 	g := &sungLayout{key: key, width: make([]float32, len(words)), rise: make([]float32, len(words))}
+	g.parts = make([]string, len(words))
 	for i, w := range words {
+		g.parts[i] = w.Text
 		g.rise[i] = glyphRise(w.Text)
 	}
 	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, key.font, ui.TextShape{Width: key.width, Direction: key.dir})

@@ -124,7 +124,7 @@ var (
 	stageEnterAnim = ui.Animation{Spring: ui.SpringOptions{Duration: 360 * time.Millisecond}}
 	// stageExitAnim dismisses the full-screen lyrics slightly faster than they
 	// enter, preserving momentum if interrupted mid-flight.
-	stageExitAnim = ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond}}
+	stageExitAnim = ui.Animation{Spring: ui.SpringOptions{Duration: motionBase}}
 )
 
 // stageHiddenPose is where the full-screen lyrics start as they enter and
@@ -143,6 +143,14 @@ func stageHiddenPose(w float32) ui.Pose {
 func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float32) (moving, done bool) {
 	hidden := stageHiddenPose(w)
 	st := &s.stage
+	if c.Preferences().ReduceMotion {
+		if !st.open {
+			*st = stageState{}
+			return false, true
+		}
+		st.entering = 2
+		return false, false
+	}
 	if st.open {
 		p, sp := ui.Pose{}, ui.Pose{}
 		if st.entering == 0 {
@@ -163,9 +171,7 @@ func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float3
 	// Closing: after at least one build with the exit pose committed, unmount
 	// once the pose finishes settling.
 	if st.closing >= 1 && !panel.Transitioning() {
-		st.shown = false
-		st.entering, st.closing = 0, 0
-		st.look = stageLook{}
+		*st = stageState{}
 		c.Invalidate()
 		return false, true
 	}
