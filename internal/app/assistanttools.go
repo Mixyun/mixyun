@@ -43,19 +43,26 @@ func assistantDid(p *player.Player, what string) {
 
 // assistantTrack is a track as the tools tell it.
 type assistantTrack struct {
-	Title           string   `json:"title"`
-	Artists         []string `json:"artists,omitempty"`
-	Album           string   `json:"album,omitempty"`
-	Service         string   `json:"service"`
-	DurationSeconds float64  `json:"durationSeconds,omitempty"`
+	ID              string       `json:"id,omitempty"`
+	Source          media.Source `json:"source,omitempty"`
+	Title           string       `json:"title"`
+	Artists         []string     `json:"artists,omitempty"`
+	Album           string       `json:"album,omitempty"`
+	Service         string       `json:"service"`
+	DurationSeconds float64      `json:"durationSeconds,omitempty"`
 }
 
 // assistantTrackOf is t as the tools tell it: as remote control does, and
 // its service.
 func assistantTrackOf(t media.Track) assistantTrack {
 	r := remoteTrackOf(t)
-	return assistantTrack{Title: r.Title, Artists: r.Artists, Album: r.Album, Service: serviceName(discordSource(t)),
+	at := assistantTrack{Title: r.Title, Artists: r.Artists, Album: r.Album, Service: serviceName(discordSource(t)),
 		DurationSeconds: seconds(int64(t.DurationMs))}
+	at.Source = t.RecordingSource()
+	if at.Source != "" && at.Source != media.SourceFile && at.Source != media.SourceNAS {
+		at.ID = t.ID
+	}
+	return at
 }
 
 // serviceName names a service for the assistant.
@@ -156,13 +163,18 @@ func (a *App) assistantTools() []mcp.Tool {
 				`"additionalProperties":false}`),
 			Description: "Sets Mixyun's volume: give percent, or by_percent, not both. It unmutes.",
 			Call:        a.toolVolume},
+		{Name: "list_sources", Title: "Search sources", ReadOnly: true, OpenWorld: true, Input: json.RawMessage(noArgs),
+			Description: "Lists available desktop catalog sources, sign-in status and capabilities. Use an exact id as search.source.", Call: a.toolSources},
+		{Name: "current_lyrics", Title: "Current lyric", ReadOnly: true, OpenWorld: true, Input: json.RawMessage(noArgs),
+			Description: "Returns the current lyric line, playback position, line time and offset in milliseconds, or a state such as unsynced or track_changed.", Call: a.toolLyrics},
 		{Name: "search", Title: "Search", ReadOnly: true, OpenWorld: true,
 			Input: json.RawMessage(`{"type":"object","properties":{` +
+				`"source":{"type":"string","minLength":1,"description":"Exact source id from list_sources. Omit to search all enabled catalog sources."},` +
 				`"query":{"type":"string","minLength":1,"maxLength":200,"description":"What to look for: a title, an artist, an album, words of a song."},` +
 				`"kind":{"type":"string","enum":["any","song","video","album","artist","playlist"],"description":"What to find: any, the default, finds songs, albums, artists and playlists; video finds music videos."},` +
 				`"limit":{"type":"integer","minimum":1,"maximum":10,"description":"How many results of each kind, 5 by default."}},` +
 				`"required":["query"],"additionalProperties":false}`),
-			Description: "Searches YouTube Music, and Spotify when the user signed in to it. Each result has an id, which " +
+			Description: "Searches the desktop catalog, including plugin songs. Each result has an id, which " +
 				"play_result plays, puts next or adds to the queue.",
 			Call: a.toolSearch},
 		{Name: "play_result", Title: "Play a result", OpenWorld: true,

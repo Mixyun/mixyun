@@ -68,10 +68,18 @@ Other assistants take the same command and argument in their own words.
 | `previous_track` | Goes back, as the previous button does: a track past its first 3 seconds starts again. |
 | `seek` | Moves the track to a time, or forward or back by some seconds. |
 | `set_volume` | Sets the volume, or turns it up or down by some percent. |
-| `search` | Searches YouTube Music, and Spotify once you signed in, for songs, music videos, albums, artists and playlists. While explicit content is hidden, it finds none. |
+| `list_sources` | Lists searchable desktop catalog sources, their capabilities and sign-in status. A failed account check returns `unknown`. |
+| `search` | Searches the desktop catalog, including songs from enabled plugins. Set `source` to an exact ID from `list_sources` to contact only that source. Other sources can still return songs if one fails. Explicit content settings apply. |
+| `current_lyrics` | Reads the current line and its start time (`line_time_ms`), playback position and timing offset. Reports `track_changed` if the song changed during lookup. |
 | `play_result` | Plays a song, an album, all of an artist's songs or a playlist that a search found, or puts it next, or at the end of the queue. An artist's songs are read first, which takes a moment for a long list. |
 | `list_playlists` | Lists your liked songs, your mixes, and your playlists on YouTube Music and Spotify. |
 | `play_playlist` | Plays one of them, by its name or its ID, shuffled if you like. |
+
+To queue a particular recording, ask for `search` with `kind: "song"`
+and the source ID. Pass the chosen result's `id` to `play_result` with
+`when: "next"`. Check `get_queue` for the same ID. Search returns five
+results per kind by default, up to ten. Use a source filter if a version
+is missing from a short list.
 
 An assistant can't like or dislike, change a mix or a playlist, download,
 change your settings, or read the paths of your music files.

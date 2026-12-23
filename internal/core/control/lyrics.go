@@ -10,13 +10,13 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// lyricsView reports the line of the current track's lyrics at the player's
+// LyricsView reports the line of the current track's lyrics at the player's
 // position, without keeping the lyrics: they are asked for afresh, from the
 // service that finds them. A track that changes while they are asked for
 // makes the answer track_changed, with no line of the old track.
 // It also returns the player's snapshot the line was chosen in, so that the
 // answer's status is of the same moment.
-func (svc Service) lyricsView(ctx context.Context, p *player.Player, state player.State) (*Lyric, player.State, error) {
+func (svc Service) LyricsView(ctx context.Context, p *player.Player, state player.State) (*Lyric, player.State, error) {
 	out := &Lyric{State: LyricNoTrack, PositionMs: state.Position.Milliseconds(), LineIndex: -1}
 	cur, ok := state.Current()
 	if !ok {

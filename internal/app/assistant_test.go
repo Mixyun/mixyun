@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,7 +20,9 @@ import (
 	"github.com/fzn0x/mixmusic/internal/mcp"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // fakeCatalog is the catalog of the assistant's tools in tests: what it
@@ -35,7 +38,9 @@ type fakeCatalog struct {
 	liked     []media.Track
 }
 
-func (f *fakeCatalog) Search(context.Context, string) (SearchResponse, error) { return f.found, nil }
+func (f *fakeCatalog) Search(context.Context, string, media.Source) (SearchResponse, error) {
+	return f.found, nil
+}
 
 func (f *fakeCatalog) Album(_ context.Context, id string) (media.Album, error) {
 	if al, ok := f.albums[id]; ok {
@@ -367,6 +372,88 @@ func TestAssistantPlayback(t *testing.T) {
 	}
 }
 
+func TestAssistantPluginRecording(t *testing.T) {
+	a, _ := newAssistantApp(t, nil)
+	st := a.settings.Get()
+	st.SourcesOff = slices.Clone(settings.MusicSources)
+	if err := a.settings.Set(st); err != nil {
+		t.Fatal(err)
+	}
+	c := connectAssistant(t, a)
+	var failures atomic.Int32
+	register := func(id string, search pluginsources.SearchFunc, options pluginsources.Options) func() {
+		remove, err := a.PluginSources().Register(id, id, id, id, []string{"*.kugou.com"}, search,
+			func(context.Context, media.Track) (pluginsources.Audio, error) {
+				return pluginsources.Audio{}, errors.New("unused")
+			}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return remove
+	}
+	defer register("offline", func(context.Context, string) ([]media.Track, error) {
+		failures.Add(1)
+		return nil, errors.New("private server URL")
+	}, pluginsources.Options{})()
+	src := media.PluginSource("demo", "demo")
+	track := media.Track{ID: media.PluginSourceID("demo", "demo", "live"), Source: src, Title: "Song", DurationMs: 60000}
+	remove := register("demo", func(_ context.Context, q string) ([]media.Track, error) {
+		if q != "Song" {
+			return nil, errors.New("wrong query")
+		}
+		return []media.Track{track}, nil
+	}, pluginsources.Options{Auth: pluginsources.AuthHooks{
+		Status: func(context.Context) (pluginsources.AccountStatus, error) {
+			return pluginsources.AccountStatus{SignedIn: true, Name: "private name"}, nil
+		},
+		SignOut: func(context.Context) error { return nil },
+	}, Lyrics: func(context.Context, media.Track) (lyrics.Lyrics, error) {
+		return lyrics.Lyrics{Synced: true, Lines: []lyrics.Line{{TimeMs: 1000, Text: "first"}, {TimeMs: 2000, Text: "second"}}}, nil
+	}})
+	t.Cleanup(remove)
+	if text := c.ok("list_sources", nil); strings.Contains(text, "private") || !strings.Contains(text, "signed_in") || !strings.Contains(text, string(src)) {
+		t.Fatal(text)
+	}
+	desktop, err := (&Catalog{a}).search(t.Context(), "Song")
+	if err != nil || len(desktop.Additional[src].Tracks) != 1 {
+		t.Fatalf("desktop: %+v, %v", desktop, err)
+	}
+	for _, source := range []media.Source{"", src} {
+		args := map[string]any{"query": "Song"}
+		if source != "" {
+			args["source"] = source
+		}
+		var out assistantSearch
+		text := c.ok("search", args)
+		if err := json.Unmarshal([]byte(text), &out); err != nil || len(out.Results) != 1 || out.Results[0].ID != desktop.Additional[src].Tracks[0].ID || out.Results[0].Source != src || strings.Contains(text, "private") || (source == "") != (len(out.Problems) == 1) {
+			t.Fatal(text)
+		}
+	}
+	c.fails("search", map[string]any{"query": "Song", "source": "missing"})
+	c.fails("search", map[string]any{"query": "Song", "source": ""})
+	if failures.Load() != 2 || len(a.library.Searches()) != 0 {
+		t.Fatal("scoped search contacted another source or saved history")
+	}
+	p := a.GoPlayer()
+	p.PlayTracks([]media.Track{song("a", "Song", "Band")}, 0)
+	waitPlayer(t, p, "playing", func(s player.State) bool { return s.Playing })
+	c.ok("play_result", map[string]any{"id": track.ID, "when": "next"})
+	waitPlayer(t, p, "queued exact recording", func(s player.State) bool { return slices.Equal(queueIDs(s), []string{"yt:a", track.ID}) })
+	if text := c.ok("get_queue", nil); !strings.Contains(text, track.ID) {
+		t.Fatal(text)
+	}
+	p.Next()
+	waitPlayer(t, p, "plugin playing", func(s player.State) bool { cur, ok := s.Current(); return ok && cur.Track.ID == track.ID && s.Playing })
+	p.Time(2500*time.Millisecond, time.Minute)
+	waitPlayer(t, p, "position", func(s player.State) bool { return s.Position == 2500*time.Millisecond })
+	if text := c.ok("current_lyrics", nil); !strings.Contains(text, "second") || !strings.Contains(text, "2000") || !strings.Contains(text, track.ID) {
+		t.Fatal(text)
+	}
+	remove()
+	c.fails("play_result", map[string]any{"id": track.ID, "when": "next"})
+	c.fails("search", map[string]any{"query": "Song", "source": src})
+}
+
 // TestAssistantSearchAndPlay plays, puts next and adds to the queue what
 // search found, by its id, and leaves out what's explicit while the
 // settings hide it.
@@ -521,7 +608,7 @@ func TestAssistantTools(t *testing.T) {
 	a := newQuietApp(t, nil)
 	tools := a.assistantTools()
 	want := []string{"now_playing", "get_queue", "play", "pause", "next_track", "previous_track", "seek", "set_volume",
-		"search", "play_result", "list_playlists", "play_playlist"}
+		"list_sources", "current_lyrics", "search", "play_result", "list_playlists", "play_playlist"}
 	var names []string
 	for _, tool := range tools {
 		names = append(names, tool.Name)
