@@ -17,6 +17,9 @@ import (
 // translated later. It is ErrUnavailable too.
 var ErrRateLimited = errors.New("lyrics: translation is rate limited")
 
+// ErrTranslationGateway identifies a temporary upstream gateway failure.
+var ErrTranslationGateway = errors.New("lyrics: translation gateway failed")
+
 // Translation is lyrics translated into another language, and in Latin
 // letters, line by line.
 type Translation struct {
@@ -124,6 +127,8 @@ func (u *Unison) translate(ctx context.Context, lines []string, to, from, videoI
 		return make([]TranslatedLine, len(lines)), "", nil
 	case res.StatusCode == http.StatusServiceUnavailable || res.StatusCode == http.StatusTooManyRequests:
 		return nil, "", unisonDown{fmt.Errorf("%w: HTTP %d", ErrRateLimited, res.StatusCode)}
+	case res.StatusCode == http.StatusBadGateway || res.StatusCode == http.StatusGatewayTimeout:
+		return nil, "", unisonDown{fmt.Errorf("%w: HTTP %d", ErrTranslationGateway, res.StatusCode)}
 	case res.StatusCode != http.StatusOK:
 		return nil, "", unisonDown{fmt.Errorf("HTTP %d", res.StatusCode)}
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -350,7 +351,7 @@ func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, c
 			ui.Row(c).Gap(0.66 * k.pivotSize()).Wrap().Children(func() {
 				for i, p := range pivots {
 					p := k.words(p)
-					b := s.buttonBase(c.Key("pivot-" + p)).Label(p).Cursor(ui.CursorPointer)
+					b := s.buttonBase(c.Key("pivot-" + strconv.Itoa(i))).Label(p).Cursor(ui.CursorPointer)
 					ink := k.text.Alpha(0.38)
 					switch {
 					case i == *selected:
@@ -430,7 +431,7 @@ func (s *shell) chips(c *ui.Context, pivots []string, counts []int, selected *in
 	k := &s.lk
 	ui.Row(c).Gap(8).Wrap().Children(func() {
 		for i, p := range pivots {
-			b := s.buttonBase(c.Key("pivot-" + p)).Height(32).PaddingX(16).Gap(6).Radius(k.round(32)).Label(p).Cursor(ui.CursorPointer)
+			b := s.buttonBase(c.Key("pivot-" + strconv.Itoa(i))).Height(32).PaddingX(16).Gap(6).Radius(k.round(32)).Label(p).Cursor(ui.CursorPointer)
 			fill, ink := k.surface2, k.text
 			switch {
 			case i == *selected:

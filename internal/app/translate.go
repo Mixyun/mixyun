@@ -48,8 +48,10 @@ type translations struct {
 	mu sync.Mutex
 	// until is when Unison may be asked again, after a rate limit, and
 	// hold how long that one held it off.
-	until time.Time
-	hold  time.Duration
+	until         time.Time
+	hold          time.Duration
+	gatewayFailed bool
+	gatewayUntil  time.Time
 }
 
 func newTranslations(dir string) *translations {
@@ -133,12 +135,18 @@ func (t *translations) prune() {
 	}
 }
 
-// ready tells whether Unison may be asked for a translation: not while a
-// rate limit holds it off.
-func (t *translations) ready() bool {
+// blocked returns the reason to wait before the next Unison translation.
+func (t *translations) blocked() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return !t.now().Before(t.until)
+	now := t.now()
+	if now.Before(t.until) {
+		return errHeldOff
+	}
+	if now.Before(t.gatewayUntil) {
+		return lyrics.ErrUnavailable
+	}
+	return nil
 }
 
 // answered holds off asking Unison again after it said it was rate
@@ -147,12 +155,23 @@ func (t *translations) ready() bool {
 func (t *translations) answered(err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	// Allow one immediate retry for a transient gateway error. During an
+	// outage, avoid asking the same gateway on every track change.
+	if errors.Is(err, lyrics.ErrTranslationGateway) {
+		if t.gatewayFailed {
+			t.gatewayUntil = t.now().Add(firstHold)
+		}
+		t.gatewayFailed = true
+		return
+	}
+	t.gatewayFailed = false
 	switch {
 	case errors.Is(err, lyrics.ErrRateLimited):
 		t.hold = min(max(t.hold*2, firstHold), longestHold)
 		t.until = t.now().Add(t.hold)
 	case err == nil:
 		t.hold, t.until = 0, time.Time{}
+		t.gatewayUntil = time.Time{}
 	}
 }
 
@@ -161,6 +180,7 @@ func (t *translations) resume() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.until = time.Time{}
+	t.gatewayUntil = time.Time{}
 }
 
 // Source translations from plugins can lack a language tag. Detect the
@@ -221,8 +241,8 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 		llm := lyrics.LLM{URL: set.LyricsLLMURL, Model: set.LyricsLLMModel, Key: c.a.llm.load()}
 		tr, err = llm.Translate(ctx, lines, to, l.Language)
 	} else {
-		if !c.a.translations.ready() {
-			return lyrics.Translation{}, translationError{errHeldOff}
+		if err := c.a.translations.blocked(); err != nil {
+			return lyrics.Translation{}, translationError{err}
 		}
 		tr, err = c.a.unison.Translate(ctx, lines, to, l.Language, c.videoID(track))
 		c.a.translations.answered(err)

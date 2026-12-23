@@ -356,7 +356,9 @@ func registersScheme(goos string, packaged bool) bool {
 // unregisters them. Phones have no global shortcuts: the lock screen and
 // headphones control the player there.
 func (a *App) applyMediaKeys(on bool) {
-	if onPhone {
+	// macOS delivers media keys through Now Playing. Registering them as
+	// global keyboard shortcuts fails for each key on every launch.
+	if onPhone || runtime.GOOS == "darwin" {
 		return
 	}
 	a.mu.Lock()

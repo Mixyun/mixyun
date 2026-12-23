@@ -738,10 +738,16 @@ func (c *Catalog) youtubeLyrics(ctx context.Context, track media.Track) (lyrics.
 // youtubeRecording returns the recording of a track on YouTube: the track
 // itself, or the one matched to it there.
 func (c *Catalog) youtubeRecording(ctx context.Context, track media.Track) (media.Track, error) {
-	if track.Source == media.SourceYouTube {
+	switch track.RecordingSource() {
+	case media.SourceYouTube:
+		track.Source = media.SourceYouTube
 		return track, nil
+	case media.SourceSpotify:
+		return c.a.matcher.Match(ctx, track)
+	default:
+		// Other native streams (including Navidrome) aren't YouTube IDs.
+		return media.Track{}, errNotAsked
 	}
-	return c.a.matcher.Match(ctx, track)
 }
 
 // Explore returns YouTube Music's new albums and singles, trending songs

@@ -509,7 +509,7 @@ func (a *App) roamMediaOn(source media.Source) bool {
 }
 
 func (a *App) trackSourceEnabled(track media.Track) bool {
-	src := track.RecordingSource()
+	src := pluginRecording(track).RecordingSource()
 	if src == "" || track.ID == "" {
 		return false
 	}

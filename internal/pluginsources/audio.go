@@ -187,6 +187,7 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 
 type pluginAudio struct {
 	*stream.Ranges
+	stall       time.Duration
 	client      *http.Client
 	request     *http.Request
 	mimeType    string
@@ -257,9 +258,38 @@ func (r *pluginAudio) readBlock(parent context.Context, offset, length int64) ([
 	return data, size, err
 }
 
+var errPluginStall = errors.New("plugin audio: timed out waiting for audio data")
+
+// Bound time without progress, not the total transfer time of a large block.
+type progressReader struct {
+	io.Reader
+	timer *time.Timer
+	stall time.Duration
+}
+
+func (r progressReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if n > 0 {
+		r.timer.Reset(r.stall)
+	}
+	return n, err
+}
+
 func (r *pluginAudio) fetch(req *http.Request, offset, length int64) ([]byte, int64, error) {
+	stall := r.stall
+	if stall <= 0 {
+		stall = 12 * time.Second
+	}
+	ctx, cancel := context.WithCancelCause(req.Context())
+	defer cancel(nil)
+	timer := time.AfterFunc(stall, func() { cancel(errPluginStall) })
+	defer timer.Stop()
+	req = req.Clone(ctx)
 	res, err := r.client.Do(req)
 	if err != nil {
+		if context.Cause(ctx) == errPluginStall {
+			return nil, 0, errPluginStall
+		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, 0, err
 		}
@@ -296,7 +326,11 @@ func (r *pluginAudio) fetch(req *http.Request, offset, length int64) ([]byte, in
 	if !ok || start != offset || end < start || end >= size || end-start+1 > length || size > pluginAudioMaxSize {
 		return nil, 0, errors.New("plugin audio: the server gave an unusable Content-Range")
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, end-start+2))
+	timer.Reset(stall)
+	data, err := io.ReadAll(io.LimitReader(progressReader{res.Body, timer, stall}, end-start+2))
+	if context.Cause(ctx) == errPluginStall {
+		return nil, 0, errPluginStall
+	}
 	if err != nil || int64(len(data)) != end-start+1 {
 		return nil, 0, errors.New("plugin audio: the audio was cut short")
 	}
