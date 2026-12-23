@@ -86,7 +86,8 @@ func TestNowPlayingClip(t *testing.T) {
 	if !ok {
 		t.Fatalf("no clip: %q", tt.Texts())
 	}
-	if r.W != r.H || r.W < 260 {
+	// Subtracting fractional window coordinates can lose a fraction of a DIP.
+	if max(r.W-r.H, r.H-r.W) > 0.001 || r.W < 260 {
 		t.Errorf("the clip is %v × %v", r.W, r.H)
 	}
 	if _, ok := tt.Find("Visualizer"); ok {

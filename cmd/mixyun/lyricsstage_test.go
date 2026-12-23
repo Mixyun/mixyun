@@ -241,12 +241,11 @@ func TestStagePaletteOverStage(t *testing.T) {
 	}
 }
 
-// TestStageOpensFromTheLyrics opens the stage from the button of the lyrics
-// panel and from its shortcut, and closes it with the shortcut again.
+// Open the stage from Now Playing and toggle it with the shortcut.
 func TestStageOpensFromTheLyrics(t *testing.T) {
 	s, tt := sungIn(t, "en", stageSong, 15200*time.Millisecond)
 	if err := tt.Click("Full-screen lyrics"); err != nil {
-		t.Fatalf("the lyrics panel has no button for the stage: %v; the window shows %q", err, tt.Texts())
+		t.Fatalf("Now Playing has no button for the stage: %v; the window shows %q", err, tt.Texts())
 	}
 	s.drain()
 	tt.Frame()

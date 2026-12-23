@@ -13,6 +13,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -331,9 +332,10 @@ func TestPullInside(t *testing.T) {
 		t.Fatalf("scrolling the lyrics scrolled the page to %v", y)
 	}
 	quiet("the lyrics")
-	// The queue, in the side panel.
-	if s.panel != "queue" {
-		t.Fatalf("the side panel is %q", s.panel)
+	// Now Playing opens its own queue over the lyrics.
+	click(t, s, tt, locales.PlayerQueue())
+	if !s.nowQueue || s.panel != "queue" {
+		t.Fatalf("Now Playing queue open: %v, library panel: %q", s.nowQueue, s.panel)
 	}
 	r, ok = tt.Find(testTracks[3].Title)
 	if !ok {

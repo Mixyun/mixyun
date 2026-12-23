@@ -224,7 +224,7 @@ func TestSettingsFileFollows(t *testing.T) {
 	s.loads["tools"] = toolsBefore
 	editSettings(t, s, `{"panel": "lyrics", "registryUrl": "https://example.com/registry.json", "ytdlpPath": "/opt/yt-dlp", "zoom": 1.25}`)
 	s.refresh()
-	if s.panel != "lyrics" {
+	if s.panel != "" || s.set.Panel != "none" {
 		t.Errorf("the panel is %q", s.panel)
 	}
 	if _, ok := s.loads["registry"]; ok {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -136,24 +137,15 @@ func (x lyricsExtra) line(i int, words string) (text, roman, meaning string) {
 	return text, roman, meaning
 }
 
-// lyricsChoices shows how lyrics show, above them: synced or as plain
-// text, translated, and in Latin letters, each where it can; and, while
-// their translation loads or when it fails, says so. It tells what their
-// lines show besides their words.
-func (s *shell) lyricsChoices(c *ui.Context, t media.Track, ly lyrics.Lyrics, where string) lyricsExtra {
-	return s.lyricsChoicesWith(c, t, ly, where, lyricsChoiceOptions{})
-}
-
-// lyricsChoiceOptions say what lyricsChoicesWith shows. Its zero value
-// shows what lyricsChoices does.
+// lyricsChoiceOptions say what lyricsChoicesWith shows.
 type lyricsChoiceOptions struct {
 	// quiet tells what the lines show without drawing the switches and the
 	// notes above them, as the full-screen lyrics (lyricsstage.go) have
-	// none: they show what the user chose in the panel.
+	// none: they show what the user chose on Now Playing.
 	quiet bool
 }
 
-// lyricsChoicesWith is lyricsChoices for the options o.
+// lyricsChoicesWith prepares translations and romanization for each line.
 func (s *shell) lyricsChoicesWith(c *ui.Context, t media.Track, ly lyrics.Lyrics, where string, o lyricsChoiceOptions) lyricsExtra {
 	lang, to := ly.Language, s.translateTarget()
 	// Lyrics of a language MixMusic can't tell may be in another.
@@ -191,8 +183,6 @@ func (s *shell) lyricsChoicesWith(c *ui.Context, t media.Track, ly lyrics.Lyrics
 		s.sheetLyricsTools(c, t, ly, canTranslate, canRomanize, &x)
 	case where == "page":
 		s.lyricsRail(c, t, ly, lang, canTranslate, canRomanize, &x)
-	default:
-		s.lyricsSwitches(c, ly, lang, where, canTranslate, canRomanize, &x, func() { s.lyricsShareStart(c, t, where) })
 	}
 	if x.ja && x.romanize != "" {
 		x.romaji = s.lyricsRomaji(c, t, ly, where, o.quiet)
@@ -295,72 +285,26 @@ func (s *shell) translationKey(t media.Track, into string) string {
 	return key
 }
 
-// lyricsSwitches shows the choices above lyrics in the language lang:
-// synced or as plain text, when they are synced; translated, when they
-// can be; and in Latin letters, under each line or in its place, when
-// they can be; and, last, share, which starts sharing lines. It changes x
-// as the user chooses. The now playing page has them at the side instead
-// (lyricsRail).
-func (s *shell) lyricsSwitches(c *ui.Context, ly lyrics.Lyrics, lang, where string, canTranslate, canRomanize bool, x *lyricsExtra, share func()) {
-	ui.Row(c).Padding(0, 24, 8).GapX(16).GapY(8).Wrap().AlignItems(ui.Center).Shrink(0).Children(func() {
-		if ly.Synced {
-			mode := 0
-			if s.set.LyricsPlain {
-				mode = 1
-			}
-			if s.segmented(c, "lyrics-mode-"+where, locales.LyricsShowAs(), &mode, locales.LyricsSynced(), locales.LyricsPlainText()) {
-				s.set.LyricsPlain = mode == 1
-				s.save()
-			}
-			s.songTiming(c, ly, where)
-		}
-		if canTranslate {
-			on := x.translate
-			if s.lyricsSwitch(c, "lyrics-translate-"+where, locales.LyricsTranslate(), locales.LyricsTranslateLyrics(), locales.LyricsTranslateTip(), &on) {
-				s.setTranslate(x, lang, on)
-			}
-		}
-		defer share()
-		if !canRomanize {
-			return
-		}
-		// The switch and its ways go on one line.
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Shrink(0).Children(func() {
-			as, tip := romanizeAs(x, lang)
-			names := romanizeNames(as == "ja")
-			on := x.romanize != ""
-			if s.lyricsSwitch(c, "lyrics-romanize-"+where, names[0], locales.LyricsShowInLatin(), tip, &on) {
-				s.romanizeLyrics(x, as, on, settings.RomanizeUnder)
-			}
-			if x.romanize == "" {
-				return
-			}
-			mode := 0
-			if x.romanize == settings.RomanizeOnly {
-				mode = 1
-			}
-			if s.segmented(c, "lyrics-romanize-mode-"+where, locales.LyricsShowInLatin(), &mode, names[1], names[2]) {
-				how := settings.RomanizeUnder
-				if mode == 1 {
-					how = settings.RomanizeOnly
-				}
-				s.romanizeLyrics(x, as, true, how)
-			}
-		})
-	})
-}
-
 // lyricsRailWidth is the width of the now playing page's column of lyrics
 // choices, which the lyrics keep clear of.
 const lyricsRailWidth = 40
 
-// lyricsRail is lyricsSwitches on the now playing page: a column of icon
+// lyricsRail is the now playing page's column of icon
 // buttons at the right of the lyrics of t, lit while on, which leaves the
 // lyrics the room above them. Showing in Latin letters under each line or
 // in its place is its button's menu.
 // shortcut: every button the track allows shows; a choice of synced, translate, romanize and share once users ask to trim it (#6).
 func (s *shell) lyricsRail(c *ui.Context, t media.Track, ly lyrics.Lyrics, lang string, canTranslate, canRomanize bool, x *lyricsExtra) {
-	ui.Column(c.Key("lyrics-rail")).Absolute().Top(0).Bottom(0).Right(0).Width(lyricsRailWidth).Gap(8).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+	rail := ui.Column(c.Key("lyrics-rail")).Absolute().Top(0).Bottom(0).Right(0).Width(lyricsRailWidth).Gap(8).Justify(ui.Center).AlignItems(ui.Center)
+	if c.Preferences().Hover() {
+		visible := rail.Hovered() || rail.FocusWithin() || s.lyricPick.picking(t.ID)
+		opacity := b2f(visible)
+		if !c.Preferences().ReduceMotion {
+			opacity = rail.Animate("tools", opacity, 160*time.Millisecond)
+		}
+		rail.Opacity(opacity)
+	}
+	rail.Children(func() {
 		if ly.Synced {
 			plain := s.set.LyricsPlain
 			shown := locales.LyricsSynced()
@@ -439,17 +383,6 @@ func (s *shell) romanizeLyrics(x *lyricsExtra, as string, on bool, how string) {
 		x.romanize = how
 	}
 	s.setRomanize(as, x.romanize)
-}
-
-// lyricsSwitch is a switch above the lyrics with its label, and tip,
-// which tells what it does: it tells whether the user flipped it.
-func (s *shell) lyricsSwitch(c *ui.Context, key, label, name, tip string, on *bool) bool {
-	changed := false
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-		changed = s.switchOf(c.Key(key), on).Label(name).Tooltip(tip).Changed()
-		ui.Text(c, s.lk.sentence(label)).FontSize(s.lk.smallSize())
-	})
-	return changed
 }
 
 // setRomanize shows the lyrics of the language lang in Latin letters as

@@ -28,7 +28,7 @@
   "frostedGlass": false,
   "haptics": false,
   "performanceLog": true,
-  "panel": "lyrics",
+  "panel": "none",
   "lyricsPlain": true,
   "lyricsSources": [
     {

@@ -344,7 +344,7 @@ func (s *shell) floatProgress(c *ui.Context, ok, times bool) {
 		if times {
 			ui.Text(c, clock(time.Duration(s.seekTo*float64(time.Second)))).FontSize(10).TextColor(k.muted).FontFeatures("tnum").Shrink(0)
 		}
-		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1)).Grow(1).MinWidth(0).
+		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), false).Grow(1).MinWidth(0).
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading || s.st.Live)
 		_, _, held := seek.Dragged()
 		if ok && !s.st.Live && !held && (s.seeking || seek.Changed()) {

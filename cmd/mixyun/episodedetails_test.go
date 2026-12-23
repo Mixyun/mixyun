@@ -58,9 +58,7 @@ func countText(texts []string, text string) int {
 	return n
 }
 
-// TestEpisodeDetailsTab shows an episode's details where a song's lyrics
-// show, on the now playing page and in the side panel, the button that
-// shows them saying Details; a song after it shows its lyrics again.
+// Now Playing replaces episode details with lyrics when a song starts.
 func TestEpisodeDetailsTab(t *testing.T) {
 	s := detailsShell(t, &loaded[media.EpisodeDetails]{done: true, value: testDetails()})
 	tt := testerOf(t, s, 1280, 1800)
@@ -69,16 +67,16 @@ func TestEpisodeDetailsTab(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 	texts := tt.Texts()
-	if n := countText(texts, "Why we dream, and what the owls know."); n != 2 {
-		t.Errorf("the description shows %d times, not on the page and in the panel: %q", n, texts)
+	if n := countText(texts, "Why we dream, and what the owls know."); n != 1 {
+		t.Errorf("the description shows %d times, want once: %q", n, texts)
 	}
-	for _, want := range []string{"details", "Night Science", "12K views", "Oct 26, 2025", "34 min", "12:34", "The barn"} {
+	for _, want := range []string{"Night Science", "12K views", "Oct 26, 2025", "34 min", "12:34", "The barn"} {
 		if !showsText(texts, want) {
 			t.Errorf("the details don't show %q: %q", want, texts)
 		}
 	}
-	if _, ok := tt.Find("Details"); !ok {
-		t.Error("the player bar's button doesn't say Details")
+	if _, ok := tt.Find("Details"); ok {
+		t.Error("the player bar still offers a details panel")
 	}
 	if _, asked := s.loads["lyrics:"+detailsEpisode.ID]; asked || showsText(texts, "lyrics") {
 		t.Errorf("an episode looked for lyrics: %q", texts)
@@ -89,11 +87,11 @@ func TestEpisodeDetailsTab(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 	texts = tt.Texts()
-	if countText(texts, "Paper boats on the river") != 2 || !slices.Contains(texts, "lyrics") || showsText(texts, "owls know") {
+	if countText(texts, "Paper boats on the river") != 1 || showsText(texts, "owls know") {
 		t.Errorf("the song after shows %q", texts)
 	}
-	if _, ok := tt.Find("Lyrics"); !ok {
-		t.Error("the player bar's button doesn't say Lyrics for a song")
+	if _, ok := tt.Find("Lyrics"); ok {
+		t.Error("the player bar still offers a lyrics panel")
 	}
 }
 

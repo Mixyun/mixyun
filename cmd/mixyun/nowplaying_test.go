@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -53,9 +54,7 @@ func TestNowPlayingFillsTheWindow(t *testing.T) {
 	}
 }
 
-// TestNowPlayingShortWindow keeps the lyrics room to the window's real
-// height, however short: held at 300, the sleeve and its credits
-// overflowed a page that doesn't scroll.
+// Even a short desktop window gives the lyrics the full height.
 func TestNowPlayingShortWindow(t *testing.T) {
 	s := newTestShell(t)
 	s.p.PlayTracks(testTracks, 0)
@@ -66,8 +65,52 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
-	if room := s.lyricsView.room; room <= 0 || room >= 300 {
+	if room := s.lyricsView.room; room != 480 {
 		t.Errorf("lyrics took %v in a window 480 high", room)
+	}
+}
+
+func TestNowPlayingDeck(t *testing.T) {
+	s := markedShell(t)
+	s.panel = "queue"
+	tt := testerOf(t, s, 1100, 800)
+	show(s, tt, "/now-playing")
+	for _, size := range [][2]int{{1100, 800}, {600, 480}, {1280, 480}} {
+		w, h := size[0], size[1]
+		tt.SetSize(w, h)
+		tt.Move(float32(w)/2, float32(h)/2)
+		for range 4 {
+			tt.Frame()
+		}
+		tt.Advance(time.Second)
+		seek, ok := tt.Find(locales.PlayerSeek())
+		next, found := tt.Find(locales.PlayerNext())
+		if !ok || !found || seek.X < 0 || seek.X+seek.W > float32(w)/2 || next.Y < seek.Y+seek.H || next.Y+next.H > float32(h) || next.X < seek.X || next.X+next.W > seek.X+seek.W {
+			t.Fatalf("%v: seek %v, next %v", size, seek, next)
+		}
+		click(t, s, tt, locales.PlayerQueue())
+		if after, _ := tt.Find(locales.PlayerSeek()); !s.nowQueue || after != seek {
+			t.Fatalf("queue moved seek from %v to %v", seek, after)
+		}
+		click(t, s, tt, locales.PlayerQueue())
+		if s.nowQueue || s.panel != "queue" {
+			t.Fatal("player queue changed the library panel")
+		}
+	}
+}
+
+func TestNowPlayingCentersSongEnds(t *testing.T) {
+	lines := []lyrics.Line{{Text: "First verse"}, {TimeMs: 5000, Text: "Last verse"}}
+	for i, line := range lines {
+		_, tt := sungOn(t, "/now-playing", "en", lines, time.Duration(1+5*i)*time.Second)
+		for range 4 {
+			tt.Frame()
+		}
+		tt.Advance(time.Second)
+		r, ok := tt.Find(line.Text)
+		if y := r.Y + r.H/2; !ok || y < 430 || y > 470 {
+			t.Errorf("%q at %v, want center near 450", line.Text, r)
+		}
 	}
 }
 

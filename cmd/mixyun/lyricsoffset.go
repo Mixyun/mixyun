@@ -1,7 +1,6 @@
 package main
 
-// Lyrics timing (#610). Above synced lyrics, in the lyrics panel and on the
-// now playing page, beside synced and plain text, the song's own timing
+// Lyrics timing (#610). In the lyrics source dialog, the song's own timing
 // moves its lyrics earlier or later: Earlier and Later by lyricsStep a
 // press, or a second with Shift, and a field that shows it in words, as
 // "0.35 s earlier", and takes it typed in milliseconds. It is kept for the
@@ -71,7 +70,7 @@ func (s *shell) stepLyric(dir int) {
 	if !ok || s.st.Loading || s.st.Live || s.set.LyricsPlain || cur.Track.IsEpisode() {
 		return
 	}
-	if !s.stage.open && s.panel != "lyrics" && s.router.Path() != "/now-playing" && s.router.Path() != "/lyrics" {
+	if !s.stage.open && s.router.Path() != "/now-playing" {
 		return
 	}
 	l, _ := s.loads["lyrics:"+cur.Track.ID].(*loaded[lyrics.Lyrics])

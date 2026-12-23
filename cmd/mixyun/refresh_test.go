@@ -144,31 +144,28 @@ func TestRefreshKeepsWhatFails(t *testing.T) {
 	}
 }
 
-// TestRefreshOneToast tells of a refresh whose asks failed in one toast:
-// the page's and the side panel's.
+// A failed Now Playing refresh keeps the lyrics and reports one error.
 func TestRefreshOneToast(t *testing.T) {
 	s := newTestShell(t)
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
-	s.panel = "lyrics"
 	lyricsKey := "lyrics:" + testTracks[0].ID
 	s.loads[lyricsKey] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Source: "LRCLIB", Lines: []lyrics.Line{{Text: "Paper boats on the river"}}}}
 	tt := tester(t, s)
-	badAlbum(s)
-	show(s, tt, "/album/al-x")
-	if !s.shown["album:al-x"] || !s.shown[lyricsKey] {
-		t.Fatalf("the page and the panel show %v", s.shown)
+	show(s, tt, "/now-playing")
+	if !s.shown[lyricsKey] {
+		t.Fatalf("the page shows %v", s.shown)
 	}
 	pressRefresh(t, tt)
 	if !s.refreshingKey(lyricsKey) {
-		t.Fatal("the panel's lyrics don't refresh with the page")
+		t.Fatal("lyrics don't refresh with the page")
 	}
 	waitRefreshed(t, s, tt)
 	if got := refreshToasts(tt); len(got) != 1 {
-		t.Errorf("two asks that failed showed the toasts %q", got)
+		t.Errorf("refresh showed the toasts %q", got)
 	}
 	if !tt.HasText("Paper boats on the river") {
-		t.Errorf("the panel dropped its lyrics: %q", tt.Texts())
+		t.Errorf("the page dropped its lyrics: %q", tt.Texts())
 	}
 }
 

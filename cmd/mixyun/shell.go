@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -76,28 +77,74 @@ func (s *shell) view(c *ui.Context) {
 	s.dialogs(c)
 }
 
+func (s *shell) desktopPlaying() bool {
+	_, ok := s.st.Current()
+	return ok && !s.phone.on && s.router.Path() == "/now-playing"
+}
+
 // windowContent is the window's rail, top bar, page, panel and player bar.
 func (s *shell) windowContent(c *ui.Context) {
-	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		s.rail(c)
+	body := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	var edges playbackEdges
+	playing := s.desktopPlaying()
+	if !playing {
+		s.nowQueue = false
+	}
+	if playing && c.Preferences().Hover() {
+		edges.active = true
+		edges.x, edges.y, edges.over = body.PointerPosition()
+	}
+	body.Children(func() {
+		s.rail(c, edges)
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			s.topBar(c)
+			s.topBar(c, edges)
 			row := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
-			open := s.panelOpen(row)
+			open := float32(0)
+			if !playing {
+				open = s.panelOpen(row)
+			}
 			row.Children(func() {
 				s.mainPane(c)
 				if open > 0 {
-					// The panel's lyrics refresh with the page.
-					s.collecting = true
 					s.sidePanel(c, open)
-					s.collecting = false
 				}
 			})
-			s.playerBar(c)
+			if !playing {
+				s.playerBar(c)
+			}
 		})
+		if playing && s.nowQueue {
+			ui.Column(c.Key("now-queue")).Absolute().Right(0).Top(max(48, c.TitleBar().Height)).Bottom(0).
+				Width(s.panelWidth(c)).Background(s.lk.surface).Shadow(0, 6, 28, 0, ui.RGBA(0, 0, 0, 0.25)).Children(func() { s.queuePanel(c) })
+		}
 	})
 	s.picksBar(c)
 	s.overlay(c)
+}
+
+// Track the stationary content area so a moving control can't lose hover
+// halfway through its entrance. Keep the original layout throughout.
+type playbackEdges struct {
+	active, over bool
+	x, y         float32
+}
+
+func (p playbackEdges) slide(c *ui.Context, bar ui.Element, distance, dx, dy float32) {
+	open := ui.Local(bar, "edge-open", func() bool { return false })
+	if !p.active {
+		*open = false
+		return
+	}
+	limit := float32(14)
+	if *open {
+		limit = dx + dy
+	}
+	*open = p.over && distance >= 0 && distance < limit || bar.FocusWithin()
+	shown := b2f(*open)
+	if !c.Preferences().ReduceMotion {
+		shown = bar.Animate("edge", shown, 180*time.Millisecond)
+	}
+	bar.Translate(dx*(shown-1), dy*(shown-1)).Opacity(shown)
 }
 
 // dialogs are the window's palette and dialogs, and what follows the

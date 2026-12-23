@@ -649,7 +649,6 @@
     }
   },
   "cmdViewKeepOnTop": "Keep the window on top, or not",
-  "cmdViewLyrics": "Show or hide the lyrics",
   "cmdViewLyricsChoice": "Choose lyrics source",
   "cmdViewLyricsStage": "Show or hide the full-screen lyrics",
   "cmdViewMini": "Mini player",
@@ -3768,7 +3767,6 @@
   },
   "lyricsShareStory": "save for a story",
   "lyricsShowAs": "Show lyrics as",
-  "lyricsShowInLatin": "Show lyrics in Latin letters",
   "lyricsSourceBetterLyricsSent": "Lyrics timed word by word. Gets the title, first artist, album and length of tracks that have an album.",
   "lyricsSourceCaptionsName": "YouTube captions",
   "lyricsSourceCaptionsSent": "The captions of the video that plays, never those made from speech. Gets the video ID, signed out.",
@@ -3895,7 +3893,6 @@
   "@lyricsTimingTitle": {
     "description": "In Settings › Lyrics › Lyrics: the title of the setting that moves the synced lyrics of every song earlier or later."
   },
-  "lyricsTranslate": "translate",
   "lyricsTranslateLyrics": "Translate lyrics",
   "lyricsTranslateTip": "Shows each line's translation under it. While it's on, the lyrics of the track playing and its video ID go to Unison, which has Google translate them.",
   "lyricsTranslationFailed": "Translation isn't available right now.",

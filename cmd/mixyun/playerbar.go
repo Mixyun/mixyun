@@ -121,12 +121,6 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 		return
 	}
 	t := cur.Track
-	// The page already shows the artwork and credits above the controls.
-	if compact && s.router.Path() == "/now-playing" {
-		s.likeButton(c, "player-like", t, 18)
-		s.dislikeButton(c, "player-dislike", t, 18)
-		return
-	}
 	// The artwork fills a short bar, but its margins.
 	size := float32(62)
 	if k.player < 80 {
@@ -313,18 +307,31 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 }
 
 func (s *shell) transport(c *ui.Context) {
+	s.transportRow(c, false)
+}
+
+func (s *shell) transportRow(c *ui.Context, deck bool) {
 	_, hasTrack := s.st.Current()
-	ui.Row(c).Gap(12).Children(func() {
+	row := ui.Row(c).Gap(12)
+	button := s.roundButton
+	if deck {
+		row.FillWidth().Gap(0).Justify(ui.SpaceBetween)
+		button = s.deckButton
+	}
+	row.Children(func() {
+		if deck {
+			s.miniVolume(c)
+		}
 		if s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Clicked() {
 			s.tick(feelSelection)
 			s.p.ToggleShuffle()
 		}
-		if s.roundButton(c, "previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
+		if button(c, "previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
 			s.tick(feelLight)
 			s.prevTrack()
 		}
 		name, label := toggleOf(s.st)
-		main := s.roundButton(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
+		main := button(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
 		if pulses(s.st) {
 			opacity := float32(0.7)
 			if !c.Preferences().ReduceMotion {
@@ -336,7 +343,7 @@ func (s *shell) transport(c *ui.Context) {
 			s.tick(feelLight)
 			s.p.Toggle()
 		}
-		if s.roundButton(c, "next", "next", locales.PlayerNext(), false, false).Clicked() {
+		if button(c, "next", "next", locales.PlayerNext(), false, false).Clicked() {
 			s.tick(feelLight)
 			s.nextTrack()
 		}
@@ -350,6 +357,9 @@ func (s *shell) transport(c *ui.Context) {
 		if s.iconButton(c, "repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).Clicked() {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
+		}
+		if deck && s.iconButton(c, "now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).Clicked() {
+			s.togglePanel("queue")
 		}
 	})
 }
@@ -379,6 +389,10 @@ func pulses(st player.State) bool { return st.Buffering || st.Waiting && st.Will
 // live stream shows that it is, in place of a time and a length, and has
 // no seeking; nor has a track that loads, as it can't be paused either.
 func (s *shell) progress(c *ui.Context) {
+	s.progressRow(c, false)
+}
+
+func (s *shell) progressRow(c *ui.Context, deck bool) {
 	k := &s.lk
 	if s.st.Live {
 		s.seeking = false
@@ -400,6 +414,16 @@ func (s *shell) progress(c *ui.Context) {
 	}
 	elapsed := clock(time.Duration(s.seekTo * float64(time.Second)))
 	length := clockLength(dur)
+	if deck {
+		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), true).FillWidth().KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
+		s.seekRelease(seek, ok)
+		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
+			for _, stamp := range []string{elapsed, length} {
+				ui.Text(c, stamp).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").SingleLine()
+			}
+		})
+		return
+	}
 	// Reserve both ends for the longest clock, including the rounded-up
 	// duration. Tabular digits keep the slider still while seeking.
 	widest := length
@@ -414,16 +438,20 @@ func (s *shell) progress(c *ui.Context) {
 	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, elapsed).FontSize(k.captionSize()).TextColor(k.muted).
 			FontFeatures("tnum").Width(width).SingleLine().TextAlign(ui.End)
-		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1)).Grow(1).MinWidth(0).KeepFocus().
+		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), false).Grow(1).MinWidth(0).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
-		pinAcross(seek, &s.seekPin)
-		_, _, held := seek.Dragged()
-		if ok && !held && (s.seeking || seek.Changed()) {
-			s.p.Seek(time.Duration(s.seekTo * float64(time.Second)))
-		}
-		s.seeking = held
+		s.seekRelease(seek, ok)
 		ui.Text(c, length).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(width).SingleLine()
 	})
+}
+
+func (s *shell) seekRelease(seek ui.Element, ok bool) {
+	pinAcross(seek, &s.seekPin)
+	_, _, held := seek.Dragged()
+	if ok && !held && (s.seeking || seek.Changed()) {
+		s.p.Seek(time.Duration(s.seekTo * float64(time.Second)))
+	}
+	s.seeking = held
 }
 
 // pinAcross keeps a finger dragging slider sl across on it, on a phone or
@@ -442,6 +470,18 @@ func pinAcross(sl ui.Element, pin *ui.Point) {
 }
 
 func (s *shell) playerSide(c *ui.Context) {
+	s.sideControls(c, false)
+}
+
+func (s *shell) playbackExtras(c *ui.Context) {
+	ui.Row(c.Key("playback-extras")).Gap(4).Shrink(0).Children(func() {
+		cur, _ := s.st.Current()
+		s.dislikeButton(c, "player-dislike", cur.Track, 18)
+		s.sideControls(c, true)
+	})
+}
+
+func (s *shell) sideControls(c *ui.Context, deck bool) {
 	room := s.outputRoom(c)
 	if hasSurround(s.st) {
 		s.surroundButton(c)
@@ -451,6 +491,9 @@ func (s *shell) playerSide(c *ui.Context) {
 	cur, _ := s.st.Current()
 	here := (runtime.GOOS == "darwin" || runtime.GOOS == "windows") && !cur.Track.IsEpisode()
 	room.place(s.outputChoice(), here)
+	if deck {
+		room.shown = s.outputChoice()
+	}
 	// Always there, as the device button's slot is, so that the controls
 	// after it keep what they hold as it comes and goes.
 	slot := ui.Row(c.Key("statuslyrics-slot")).Shrink(0)
@@ -464,10 +507,7 @@ func (s *shell) playerSide(c *ui.Context) {
 			}
 		})
 	}
-	if s.iconButton(c, "lyrics", s.lyricsIcon(), s.lyricsTitle(), s.panel == "lyrics", 18).Clicked() {
-		s.togglePanel("lyrics")
-	}
-	if s.iconButton(c, "queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).Clicked() {
+	if !deck && s.iconButton(c, "queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).Clicked() {
 		s.togglePanel("queue")
 	}
 	s.castButton(c)
@@ -476,7 +516,9 @@ func (s *shell) playerSide(c *ui.Context) {
 	}
 	s.speedButton(c)
 	s.outputButton(c, room)
-	s.volumeControl(c)
+	if !deck {
+		s.volumeControl(c)
+	}
 	// A phone shows one window, which fills its screen: it has no
 	// floating window, nor has Linux (floatsLyrics).
 	if !onPhone && floatsLyrics {
@@ -537,6 +579,10 @@ func (s *shell) surroundButton(c *ui.Context) {
 }
 
 func (s *shell) togglePanel(p string) {
+	if s.desktopPlaying() {
+		s.nowQueue = !s.nowQueue
+		return
+	}
 	if s.panel == p {
 		p = ""
 	}
@@ -545,6 +591,10 @@ func (s *shell) togglePanel(p string) {
 
 // showPanel shows the side panel p, "" for none, as the next start does.
 func (s *shell) showPanel(p string) {
+	if s.desktopPlaying() {
+		s.nowQueue = p == "queue"
+		return
+	}
 	s.panel, s.set.Panel = p, p
 	if p == "" {
 		s.set.Panel = "none"

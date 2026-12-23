@@ -275,7 +275,7 @@ func TestShowInTitle(t *testing.T) {
 // TestCleanPanel shows the queue for settings from before the panel, and
 // keeps the user's choice.
 func TestCleanPanel(t *testing.T) {
-	for in, want := range map[string]string{"": "queue", "bogus": "queue", "queue": "queue", "lyrics": "lyrics", "none": "none"} {
+	for in, want := range map[string]string{"": "queue", "bogus": "queue", "queue": "queue", "lyrics": "none", "none": "none"} {
 		if got := (Settings{Appearance: Appearance{Panel: in}}).Clean().Panel; got != want {
 			t.Errorf("Clean of the panel %q gives %q, not %q", in, got, want)
 		}

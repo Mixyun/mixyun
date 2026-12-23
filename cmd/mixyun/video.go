@@ -347,7 +347,8 @@ func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
 	}
 	// Scale the painted cover only. Its layout and cached artwork size stay
 	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
-	frame := ui.Box(c.Key("now-sleeve")).Size(size, size).Shrink(0).Radius(s.lk.radiusSm).Clip()
+	frame := ui.Box(c.Key("now-sleeve")).Size(size, size).Shrink(0).Radius(min(14, size/12)).Clip().
+		Shadow(0, 14, 36, -10, ui.RGBA(0, 0, 0, 0.42)).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 	reduce := c.Preferences().ReduceMotion
 	if !reduce && len(t.Artwork) > 0 {
 		target := float32(1)
@@ -361,7 +362,7 @@ func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
 	frame.Children(func() {
 		s.movingCover(c, "sleeve", t.Artwork, size, playing, locales.CollectionMovingCover(t.Title))
 		if s.set.SpectrumPosition != settings.SpectrumPlayerBar {
-			s.visualizer(c, size/3)
+			s.visualizer(c, min(20, size/10))
 		}
 	})
 }

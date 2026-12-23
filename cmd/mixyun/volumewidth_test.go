@@ -32,7 +32,7 @@ func TestVolumeKeepsItsWidth(t *testing.T) {
 			}
 			seek, _ := tt.Find(locales.PlayerSeek())
 			first, _ := tt.Find(locales.PlayerStatusBarLyrics())
-			if r, ok := tt.Find(s.lyricsTitle()); ok && (first.W == 0 || r.X < first.X) {
+			if r, ok := tt.Find(locales.PlayerQueue()); ok && (first.W == 0 || r.X < first.X) {
 				first = r
 			}
 			if wide == 0 {

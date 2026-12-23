@@ -55,7 +55,7 @@ func TestLyricsRomajiRemembered(t *testing.T) {
 	texts()
 	tt := testerOf(t, s, 1280, 900)
 	tt.Frame()
-	click(t, s, tt, "Show lyrics in Latin letters")
+	click(t, s, tt, "romaji")
 	if got := s.svc.Preferences.Get().LyricsRomanize; got["ja"] != settings.RomanizeUnder || len(got) != 1 {
 		t.Fatalf("saved %v", got)
 	}

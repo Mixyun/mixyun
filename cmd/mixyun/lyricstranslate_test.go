@@ -11,6 +11,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/romaji"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -24,7 +25,7 @@ var (
 	kiteRomaji = romaji.Lines{Romaji: []string{"kami no tako", "sora e"}, Readings: romaji.Read}
 )
 
-// lyricsIn shows made-up lyrics in the language lang in the lyrics panel,
+// lyricsIn shows made-up lyrics in the language lang on Now Playing,
 // with their translation into English when it is given, and kiteRomaji
 // as their romaji: the dictionary of the readings of kanji never
 // downloads.
@@ -78,6 +79,9 @@ func TestLyricsSwitches(t *testing.T) {
 		got := texts()
 		for _, name := range []string{"translate", "romaji", "romanize"} {
 			want := name == c.translate || name == c.romanize
+			if name == "translate" {
+				name = locales.LyricsTranslateLyrics()
+			}
 			if slices.Contains(got, name) != want {
 				t.Errorf("%q lyrics: %q shows: %v", c.lang, name, !want)
 			}
@@ -88,8 +92,7 @@ func TestLyricsSwitches(t *testing.T) {
 	}
 }
 
-// TestLyricsSwitchesInBlend names the switches above the lyrics as the
-// layouts set labels: capitalised in Blend, where Tiles' are lowercase.
+// Blend exposes the same accessible labels on the lyrics toolbar.
 func TestLyricsSwitchesInBlend(t *testing.T) {
 	s, texts := lyricsIn(t, "ko", nil)
 	s.loads["lyrics:"+testTracks[0].ID].(*loaded[lyrics.Lyrics]).value.Lines = seoulLines
@@ -100,14 +103,9 @@ func TestLyricsSwitchesInBlend(t *testing.T) {
 	}
 	s.refresh()
 	got := texts()
-	for _, name := range []string{"Synced", "Translate", "Romanize"} {
+	for _, name := range []string{locales.LyricsShowAs(), locales.LyricsTranslateLyrics(), locales.LyricsRomanize()} {
 		if !slices.Contains(got, name) {
 			t.Errorf("%q doesn't show in Blend: %q", name, got)
-		}
-	}
-	for _, name := range []string{"translate", "romanize"} {
-		if slices.Contains(got, name) {
-			t.Errorf("%q shows lowercase in Blend", name)
 		}
 	}
 }
@@ -135,9 +133,6 @@ func TestLyricsTranslated(t *testing.T) {
 	got = texts()
 	if i := slices.Index(got, "kami no tako"); i < 0 || slices.Contains(got, "紙の凧") || got[i+1] != "Paper kite" {
 		t.Errorf("romaji only: %q", got)
-	}
-	if !slices.Contains(got, "romaji under") || !slices.Contains(got, "romaji only") {
-		t.Errorf("no choice of romaji under or only: %q", got)
 	}
 
 	// Translations of other lyrics of the track don't show on these.
@@ -202,7 +197,7 @@ func TestLyricsTranslateRemembered(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	tt.Frame()
 	click(t, s, tt, "Translate lyrics")
-	click(t, s, tt, "Show lyrics in Latin letters")
+	click(t, s, tt, "romaji")
 	saved := s.svc.Preferences.Get()
 	if !slices.Equal(saved.LyricsTranslate, []string{"ja"}) || saved.LyricsRomanize["ja"] != settings.RomanizeUnder {
 		t.Fatalf("saved %q, %v", saved.LyricsTranslate, saved.LyricsRomanize)
@@ -210,7 +205,13 @@ func TestLyricsTranslateRemembered(t *testing.T) {
 	if got := texts(); !slices.Contains(got, "Paper kite") || !slices.Contains(got, "kami no tako") {
 		t.Errorf("turned on: %q", got)
 	}
-	click(t, s, tt, "romaji only")
+	if err := tt.RightClick("romaji"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("romaji only"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if s.svc.Preferences.Get().LyricsRomanize["ja"] != settings.RomanizeOnly {
 		t.Error("romaji only wasn't kept")
 	}

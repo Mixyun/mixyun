@@ -15,7 +15,7 @@ import (
 // and darkened for a ground; at the left, the buttons of the player, the
 // track's cover, title and artist; in the middle its lyrics, in one of the
 // styles of lyricsstyles.go; and at the right the covers of the tracks next
-// in the queue (lyricsstageside.go). The lines are those of the panel's
+// in the queue (lyricsstageside.go). The lines are those of Now Playing's
 // lyrics (lyricsWith): the same lyrics, the same translation and
 // romanization the user chose there, and a click on a line plays the song
 // from there. The stage has no controls for its style, the size of its text
@@ -170,7 +170,7 @@ func (s *shell) lyricStage(c *ui.Context, window ui.Element) {
 			view := &s.lyricsView.stage
 			view.scrolled, view.userAt = -1, time.Time{}
 		}
-		// Its lyrics refresh with the page, as the side panel's do.
+		// Its lyrics refresh with the page.
 		s.collecting = true
 		defer func() { s.collecting = false }()
 	}

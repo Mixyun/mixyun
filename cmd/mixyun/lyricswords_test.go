@@ -29,17 +29,17 @@ func word(text string, start, end int) lyrics.Word {
 	return lyrics.Word{Text: text, StartMs: start, EndMs: end}
 }
 
-// sungIn shows made-up lyrics in the language lang in the lyrics panel,
+// sungIn shows made-up lyrics in the language lang on Now Playing,
 // the track playing at pos.
 func sungIn(t *testing.T, lang string, lines []lyrics.Line, pos time.Duration) (*shell, *ui.Tester) {
-	return sungOn(t, "/lyrics", lang, lines, pos)
+	return sungOn(t, "/now-playing", lang, lines, pos)
 }
 
-// sungOn shows made-up lyrics as sungIn does, in the lyrics panel or on
-// the page at path.
+// sungOn shows made-up lyrics on the page at path.
 func sungOn(t *testing.T, path, lang string, lines []lyrics.Line, pos time.Duration) (*shell, *ui.Tester) {
 	t.Helper()
 	s := newTestShell(t)
+	s.panel = ""
 	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "Unison", Language: lang, Lines: lines}}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
@@ -60,11 +60,11 @@ func sungOn(t *testing.T, path, lang string, lines []lyrics.Line, pos time.Durat
 	return s, tt
 }
 
-// wordsAt returns where the words of the line text show in the panel,
+// wordsAt returns where the words of the line text show on Now Playing,
 // laid out apart from it: the words given, from the left.
 func wordsAt(t *testing.T, s *shell, tt *ui.Tester, text string, words ...string) []ui.Rect {
 	t.Helper()
-	return wordsOf(t, s, tt, s.lk.bodySize(), s.lk.leadWeight(), text, words...)
+	return wordsOf(t, s, tt, s.lyricsView.pageLayout.size, lyricsPageWeight, text, words...)
 }
 
 // wordsOf is wordsAt of a line of lyrics at size and weight.
@@ -81,8 +81,7 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 	before := ""
 	for _, w := range words {
 		x0, x1 := width(before), width(before+w)
-		// The panel pads lines by 24 and 4.
-		out = append(out, ui.Rect{X: r.X + 24 + x0 + 1, Y: r.Y + 4, W: x1 - x0 - 2, H: r.H - 8})
+		out = append(out, ui.Rect{X: r.X + x0 + 1, Y: r.Y + 4, W: x1 - x0 - 2, H: r.H - 8})
 		before += w + " "
 	}
 	return out
@@ -171,7 +170,7 @@ func TestSungWordsLight(t *testing.T) {
 // its size.
 func TestSungWordsOnThePage(t *testing.T) {
 	s, tt := sungOn(t, "/now-playing", "en", lanterns, 2500*time.Millisecond)
-	at := wordsOf(t, s, tt, s.lk.size(2), lyricsPageWeight, "Lanterns drifting home", "Lanterns", "drifting", "home")
+	at := wordsAt(t, s, tt, "Lanterns drifting home", "Lanterns", "drifting", "home")
 	if img := tt.Image(); !lit(t, s, img, at[0], "Lanterns") || lit(t, s, img, at[2], "home") {
 		t.Error("the words don't light as sung on the page")
 	}
@@ -246,18 +245,24 @@ func TestSungWordsAsLines(t *testing.T) {
 		words = append(words, word(w, 1000+100*i, 1100+100*i))
 	}
 	for _, line := range []lyrics.Line{lanterns[0], {TimeMs: 1000, Text: long, Words: words}} {
-		shown := func(lines []lyrics.Line) (*image.RGBA, ui.Rect) {
-			_, tt := sungIn(t, "en", lines, 4500*time.Millisecond)
+		// Compare the two text renderers at the same fixed wrap width,
+		// independent of cover layout and Now Playing animations.
+		shown := func(words []lyrics.Word) (*image.RGBA, ui.Rect) {
+			tt := ui.NewTester(func(c *ui.Context) {
+				c.SetTheme(&s.lk.theme)
+				ui.Column(c).Fill().Font(s.lk.body).Background(s.lk.bg).Children(func() {
+					s.lyricsText(c, line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
+				})
+			}, 300, 400)
+			tt.Frame()
 			r, ok := tt.Find(line.Text)
 			if !ok {
 				t.Fatalf("%q doesn't show: %q", line.Text, tt.Texts())
 			}
 			return tt.Image().SubImage(image.Rect(int(r.X), int(r.Y), int(r.X+r.W), int(r.Y+r.H))).(*image.RGBA), r
 		}
-		plain := line
-		plain.Words = nil
-		whole, r := shown([]lyrics.Line{plain, lanterns[1]})
-		sung, r2 := shown([]lyrics.Line{line, lanterns[1]})
+		whole, r := shown(nil)
+		sung, r2 := shown(line.Words)
 		if r != r2 {
 			t.Fatalf("%q moved: %v, %v", line.Text, r2, r)
 		}
@@ -297,9 +302,7 @@ func TestSungWordsRomanized(t *testing.T) {
 	s.p.Time(1500*time.Millisecond, 200*time.Second)
 	s.settle(t, func(st player.State) bool { return st.Position == 1500*time.Millisecond })
 	tt := testerOf(t, s, 1280, 900)
-	s.open("/lyrics")
-	s.drain()
-	tt.Frame()
+	show(s, tt, "/now-playing")
 	at := wordsAt(t, s, tt, "qalb habib", "qalb", "habib")
 	if img := tt.Image(); !lit(t, s, img, at[1], "habib") {
 		t.Error("a line in Latin letters doesn't light whole")

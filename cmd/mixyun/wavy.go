@@ -36,8 +36,11 @@ const (
 // theme's, or the wavy one while the settings ask for it, which waves
 // while the track plays, and which marks the parts the player passes over
 // (seekparts.go), flat unless it waves.
-func (s *shell) seekSlider(c *ui.Context, at *float64, most float64) ui.Element {
+func (s *shell) seekSlider(c *ui.Context, at *float64, most float64, deck bool) ui.Element {
 	if !s.set.WavyProgress && !s.hasMarks() {
+		if deck {
+			return s.deckSeek(c, at, most)
+		}
 		return ui.Slider(c.Key("seek"), at, 0, most)
 	}
 	dur := time.Duration(most * float64(time.Second))

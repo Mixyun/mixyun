@@ -16,10 +16,17 @@ import (
 // then the head of the page shown once the page scrolled it away
 // (topBarHead). Under a hidden title bar, it keeps clear of the window's
 // controls and drags the window.
-func (s *shell) topBar(c *ui.Context) {
+func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	k := &s.lk
 	bar := c.TitleBar()
-	row := ui.Row(c).Height(max(bar.Height, 48)).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
+	height := max(bar.Height, 48)
+	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
+	if edges.active {
+		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, bar.Left+16).
+			Background(withAlpha(k.bg, 0.94)).ZIndex(1)
+		edges.over = edges.over && edges.x >= 14
+	}
+	edges.slide(c, row, edges.y, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
@@ -35,6 +42,9 @@ func (s *shell) topBar(c *ui.Context) {
 		})
 		s.searchField(c)
 		s.topBarHead(c)
+		if s.desktopPlaying() {
+			s.playbackExtras(c)
+		}
 		palette := s.buttonBase(c.Key("palette")).Height(32).PaddingX(8).Radius(k.round(32)).Label(locales.TopbarPalette()).Cursor(ui.CursorPointer)
 		ink := k.muted
 		if palette.Hovered() {
