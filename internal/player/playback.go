@@ -928,6 +928,7 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		p.knowReady(src)
 		url := p.audioOf(src)
 		p.inSurround = src.SurroundURL != "" && url == src.SurroundURL
+		src.LoadedURL, src.LoadedSurround = url, p.inSurround
 		p.currentParts(url, src)
 		_ = p.stream.Crossfade(url, fade, p.cue(0, false))
 		p.readySurround()

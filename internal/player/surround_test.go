@@ -42,10 +42,15 @@ func TestSurroundSwitches(t *testing.T) {
 	}
 
 	// On, at 42 s of a: its 5.1 audio from there.
+	stereo := h.p.State().Source
 	h.p.Time(42*time.Second, 200*time.Second)
 	setSurround(true)
 	h.wait("a in 5.1", func(p *Player) bool { return h.stream.lastLoad() == "load url:yt:a/5.1 42s true" })
 	h.wait("a playing", playing("a"))
+	surround := h.p.State().Source
+	if stereo == nil || surround == nil || stereo.LoadedURL != stereo.URL || stereo.LoadedSurround || !surround.LoadedSurround || surround.LoadedURL != surround.SurroundURL {
+		t.Fatal("published stereo and surround loads must remain distinct")
+	}
 
 	// Off while paused: its stereo audio, paused.
 	h.p.Toggle()

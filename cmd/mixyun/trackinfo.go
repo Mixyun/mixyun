@@ -27,9 +27,26 @@ import (
 // trackInfoView is the dialog of Track info: whether it shows, the track
 // it tells of, and when it opened and last asked for what it shows.
 type trackInfoView struct {
+	playback      playbackIdentity
 	open          bool
 	track         media.Track
 	opened, asked time.Time
+}
+
+// A source is replaced when audio is reloaded, even when the queue item
+// and both candidate URLs stay the same. Progress ticks reuse the pointer.
+type playbackIdentity struct {
+	uid    string
+	source *player.Source
+	remote bool
+}
+
+func (s *shell) playbackOf(t media.Track) playbackIdentity {
+	cur, ok := s.st.Current()
+	if !ok || cur.Track.ID != t.ID {
+		return playbackIdentity{}
+	}
+	return playbackIdentity{uid: cur.UID, source: s.st.Source, remote: s.st.Remote}
 }
 
 // trackInfoWait is how long the dialog of the track playing asks again,
@@ -81,8 +98,13 @@ func (s *shell) trackInfoDialog(c *ui.Context) {
 		return
 	}
 	t := v.track
-	now := s.playingSource(t)
 	key := trackInfoKey(t)
+	if playback := s.playbackOf(t); v.playback != playback {
+		v.playback = playback
+		v.opened = time.Time{}
+		s.forget(key)
+	}
+	now := s.playingSource(t)
 	l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
 	at := c.Now()
 	if v.opened.IsZero() {

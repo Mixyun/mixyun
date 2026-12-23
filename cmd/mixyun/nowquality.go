@@ -19,8 +19,9 @@ import (
 // nowQualityView is the track the line tells of, when it started telling,
 // and when it last asked.
 type nowQualityView struct {
-	id, url, surround string
-	since, asked      time.Time
+	id           string
+	playback     playbackIdentity
+	since, asked time.Time
 	// Refit only when the text, typeface or column changes.
 	full, fitted, font string
 	width, size        float32
@@ -69,13 +70,9 @@ func (s *shell) currentQuality(c *ui.Context, t media.Track) string {
 	now := s.playingSource(t)
 	key := "now-quality:" + t.ID
 	at := c.Now()
-	var url, surround string
-	if now != nil {
-		url, surround = now.URL, now.SurroundURL
-	}
-	if v.id != t.ID || v.url != url || v.surround != surround {
+	if playback := s.playbackOf(t); v.id != t.ID || v.playback != playback {
 		s.forget(key)
-		*v = nowQualityView{id: t.ID, url: url, surround: surround, since: at, asked: at}
+		*v = nowQualityView{id: t.ID, playback: playback, since: at, asked: at}
 	}
 	l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
 	// As the dialog: the engine opens the track a moment after it's asked.

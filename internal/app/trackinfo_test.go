@@ -115,6 +115,15 @@ func TestTrackInfoOfSurround(t *testing.T) {
 	if !info.Surround || info.File == nil || info.File.Kind != FileCache || info.File.Format.Codec != "AC-3" || info.File.Format.Channels != 6 {
 		t.Errorf("surround: %+v, %+v", info, info.File)
 	}
+	// The request is still for surround but the player retried in stereo.
+	now.LoadedURL = now.URL + "?retry=123"
+	if info := infoOf(t, a, ytTrack(video), now); info.Engine != nil || info.File != nil || info.Surround {
+		t.Fatal("the previous surround deck or cached file leaked into the stereo retry")
+	}
+	withEngine(t, audio.Loaded{URL: now.LoadedURL, Ready: true, Format: audio.Format{Codec: "Opus", Channels: 2}})
+	if info := infoOf(t, a, ytTrack(video), now); info.Engine == nil || info.Engine.Format.Codec != "Opus" || info.Surround {
+		t.Fatal("the retry URL did not match the active stereo deck")
+	}
 }
 
 // TestTrackInfoOfADownload tells of the download a Spotify track plays
