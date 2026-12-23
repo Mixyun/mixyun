@@ -375,7 +375,7 @@ func (s *shell) progressRow(c *ui.Context, deck bool) {
 	elapsed := clock(time.Duration(s.seekTo * float64(time.Second)))
 	length := clockLength(dur)
 	if deck {
-		seek := s.deckSeek(c, max(dur.Seconds(), 1)).FillWidth().KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
+		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), true).FillWidth().KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
 		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 			for _, stamp := range []string{elapsed, length} {
@@ -398,7 +398,7 @@ func (s *shell) progressRow(c *ui.Context, deck bool) {
 	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, elapsed).FontSize(k.captionSize()).TextColor(k.muted).
 			FontFeatures("tnum").Width(width).SingleLine().TextAlign(ui.End)
-		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1)).Grow(1).MinWidth(0).KeepFocus().
+		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), false).Grow(1).MinWidth(0).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
 		ui.Text(c, length).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(width).SingleLine()

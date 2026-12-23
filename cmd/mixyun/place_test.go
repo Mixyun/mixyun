@@ -94,7 +94,8 @@ func TestPlaceLeftAlone(t *testing.T) {
 	if s.back == nil {
 		t.Fatal("20 tracks scrolled as far as 3000")
 	}
-	s.back.until = time.Now()
+	// Expire the deadline even when two reads fall on the same clock tick.
+	s.back.until = time.Now().Add(-time.Second)
 	tt.Frame()
 	tt.Frame()
 	if s.back != nil || s.pageY() == 0 {

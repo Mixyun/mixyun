@@ -43,12 +43,9 @@ func (s *shell) deckButton(c *ui.Context, key, name, label string, main, disable
 
 // Give the fine progress line a full-height hit target. Keep the custom
 // waveform and chapter markers when the user has enabled them.
-func (s *shell) deckSeek(c *ui.Context, most float64) ui.Element {
-	if s.set.WavyProgress || s.hasMarks() {
-		return s.seekSlider(c, &s.seekTo, most)
-	}
-	sl := ui.SliderBase(c.Key("seek"), &s.seekTo, 0, most).Height(20).PaddingX(4)
-	frac := clamp01f(float32(s.seekTo / most))
+func (s *shell) deckSeek(c *ui.Context, at *float64, most float64) ui.Element {
+	sl := ui.SliderBase(c.Key("seek"), at, 0, most).Height(20).PaddingX(4)
+	frac := clamp01f(float32(*at / most))
 	rtl := c.Direction() == ui.RightToLeft
 	ink := s.lk.text
 	knob := float32(8)
