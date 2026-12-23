@@ -85,7 +85,7 @@ code, ideas and reports shaped the project. Thank you all.
 ## Lyrics and their Latin letters
 
 - **[Better Lyrics](https://betterlyrics.org)**, whose service keeps
-  lyrics timed word by word, which Mixyun asks first. The lyrics panel
+  lyrics timed word by word, which Mixyun asks first. Now Playing
   credits it under each of its lyrics: "lyrics from Better Lyrics", linked
   to its site.
 - **[Unison](https://unison.betterlyrics.org)**, the open, crowdsourced
@@ -94,7 +94,7 @@ code, ideas and reports shaped the project. Thank you all.
   which lets a person, a non-profit or an open-source project use it, as
   Mixyun does, and asks for "Lyrics from Unison
   (https://unison.betterlyrics.org)" wherever the lyrics show. As Unison
-  asks, the lyrics panel credits it and the person who submitted them under each of
+  asks, Now Playing credits it and the person who submitted them under each of
   its lyrics: "lyrics from Unison · submitted by <name>", with Unison
   linked to the song's page there and the name to theirs. Unison also
   translates lyrics, and

@@ -94,7 +94,6 @@ func (s *shell) commands() []command {
 		{"go.settings", locales.RailSettings(), "Mod+,", locales.CmdGroupGoTo(), func() { s.navigate("/settings") }},
 		{"go.settingsSearch", locales.SettingsSearchLabel(), "", locales.CmdGroupGoTo(), s.searchSettings},
 		{"view.queue", locales.CmdViewQueue(), "Mod+J", locales.CmdGroupView(), func() { s.togglePanel("queue") }},
-		{"view.lyrics", locales.CmdViewLyrics(), "Mod+Shift+L", locales.CmdGroupView(), func() { s.togglePanel("lyrics") }},
 		{"view.lyricsChoice", locales.CmdViewLyricsChoice(), "", locales.CmdGroupView(), s.openCurrentLyricsChoice},
 		{"view.lyricsStage", locales.CmdViewLyricsStage(), "Mod+Shift+F", locales.CmdGroupView(), s.toggleStage},
 		{"view.palette", locales.CmdViewPalette(), "Mod+K", locales.CmdGroupView(), func() { s.paletteOpen = !s.paletteOpen }},

@@ -91,10 +91,7 @@ func (s *shell) windowContent(c *ui.Context) {
 			row.Children(func() {
 				s.mainPane(c)
 				if open > 0 {
-					// The panel's lyrics refresh with the page.
-					s.collecting = true
 					s.sidePanel(c, open)
-					s.collecting = false
 				}
 			})
 		})

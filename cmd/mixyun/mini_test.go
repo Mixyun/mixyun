@@ -55,8 +55,8 @@ func TestOpen(t *testing.T) {
 	s := newTestShell(t)
 	s.panel = ""
 	s.open("/lyrics")
-	if s.panel != "lyrics" {
-		t.Errorf("mixmusic://lyrics shows the panel %q", s.panel)
+	if s.panel != "" || s.router.Path() != "/now-playing" {
+		t.Errorf("lyrics link shows %q with panel %q", s.router.Path(), s.panel)
 	}
 	s.open("/album/al-1?from=link")
 	if got := s.router.Path(); got != "/album/al-1" {

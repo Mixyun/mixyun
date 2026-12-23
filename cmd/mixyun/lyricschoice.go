@@ -470,7 +470,6 @@ func (s *shell) saveLyricsPreference(t media.Track, pref app.LyricsPreference) {
 func (s *shell) invalidateTrackLyrics(t media.Track) {
 	s.forget("lyrics:" + t.ID)
 	s.forgetTrackLyricsExtras(t.ID)
-	s.lyricsView.panel.scrolled = -1
 	s.lyricsView.page.scrolled = -1
 	s.lyricsView.stage.scrolled = -1
 	if s.lyricPick.picking(t.ID) {

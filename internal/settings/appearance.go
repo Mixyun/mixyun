@@ -133,8 +133,7 @@ type Appearance struct {
 	Haptics bool `json:"haptics"`
 	// PerformanceLog records slow frames after the next launch.
 	PerformanceLog bool `json:"performanceLog"`
-	// Panel is the side panel beside the pages: "queue", "lyrics" or
-	// "none". Settings from before it show the queue.
+	// Panel is "queue" or "none". Settings from before it show the queue.
 	Panel string `json:"panel"`
 }
 
@@ -197,7 +196,9 @@ func (a Appearance) clean(d Appearance) Appearance {
 	if len(a.ColorFile) > maxColorFile {
 		a.ColorFile = ""
 	}
-	if a.Panel != "lyrics" && a.Panel != "none" {
+	if a.Panel == "lyrics" {
+		a.Panel = "none" // Retired lyrics sidebar.
+	} else if a.Panel != "none" {
 		a.Panel = d.Panel
 	}
 	if a.Density != DensityCompact {

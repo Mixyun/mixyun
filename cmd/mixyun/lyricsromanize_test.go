@@ -19,8 +19,8 @@ var (
 	seoulRoman = []string{"jongi yeoni nara", "haneullo baby"}
 )
 
-// romanizedIn shows made-up lyrics of lines in the language lang in the
-// lyrics panel, as lyricsIn does: what it shows comes once their
+// romanizedIn shows made-up lyrics of lines in the language lang on
+// Now Playing, as lyricsIn does: what it shows comes once their
 // romanization, made beside the main thread, is.
 func romanizedIn(t *testing.T, lang string, lines []lyrics.Line) (*shell, func() []string) {
 	t.Helper()
@@ -114,7 +114,7 @@ func TestLyricsRomanizedRemembered(t *testing.T) {
 	texts()
 	tt := testerOf(t, s, 1280, 900)
 	tt.Frame()
-	click(t, s, tt, "Show lyrics in Latin letters")
+	click(t, s, tt, "romanize")
 	if got := s.svc.Preferences.Get().LyricsRomanize; got["ko"] != settings.RomanizeUnder || len(got) != 1 {
 		t.Fatalf("saved %v", got)
 	}
@@ -212,15 +212,18 @@ func TestSungWordsRomanizedHere(t *testing.T) {
 	s.set.LyricsRomanize = map[string]string{"ko": settings.RomanizeOnly}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
-	s.p.Time(1500*time.Millisecond, 200*time.Second)
-	s.settle(t, func(st player.State) bool { return st.Position == 1500*time.Millisecond })
+	s.p.Time(1499*time.Millisecond, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 1499*time.Millisecond })
 	tt := testerOf(t, s, 1280, 900)
-	s.open("/lyrics")
+	show(s, tt, "/now-playing")
 	// The romanization is made beside the main thread.
 	for deadline := time.Now().Add(10 * time.Second); !tt.HasText("jongi bae") && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		s.drain()
 		tt.Frame()
 	}
+	s.p.Time(1500*time.Millisecond, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 1500*time.Millisecond })
+	tt.Frame()
 	at := wordsAt(t, s, tt, "jongi bae", "jongi", "bae")
 	// The start of jongi is sung, as lit tells: the strokes of Selawik
 	// Light, the line's, are thinner than a pixel, and Linux smooths them

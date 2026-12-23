@@ -1,6 +1,6 @@
 package main
 
-// An episode's details, where a song shows its lyrics: the side panel, the
+// An episode's details, where a song shows its lyrics: the
 // now playing page and the notch player show the show, views, day and
 // length of the episode that plays, and its description, whose times play
 // it from there and whose links open in the browser.

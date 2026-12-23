@@ -17,7 +17,7 @@ it without one, `act:resume` plays the queue kept in the data folder,
 show, `act:suggested:<song|video|album|artist|playlist>` chooses the
 first suggestion of that kind, as a click would,
 `act:refresh` refreshes the page, as F5 does,
-`act:panel:<queue|lyrics|none>` shows a side panel, `act:scroll:<y|end>`
+`act:panel:<queue|none>` shows or hides the queue, `act:scroll:<y|end>`
 scrolls the page, `act:theme:<id>` wears a theme,
 `act:colors:<off|pywal|matugen|path>` takes the colours from a file, as
 Settings › Appearance does, `act:mini` opens the mini player, which saves

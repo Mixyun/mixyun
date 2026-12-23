@@ -66,17 +66,6 @@ func (p *lyricsPick) chosen() []string {
 	return out
 }
 
-// lyricsShareStart is the quiet link, at the end of the switches above the
-// lyrics of t, that starts choosing lines to share.
-func (s *shell) lyricsShareStart(c *ui.Context, t media.Track, where string) {
-	if s.lyricPick.picking(t.ID) {
-		return
-	}
-	if s.link(c, "lyrics-share-start-"+where, locales.LyricsShareLines()) {
-		s.lyricPick = lyricsPick{on: true, track: t.ID}
-	}
-}
-
 // lyricsShareBar is the row above the lyrics of t, while lines of them are
 // being chosen, that saves them or stops.
 func (s *shell) lyricsShareBar(c *ui.Context, t media.Track, ly lyrics.Lyrics, where string) {

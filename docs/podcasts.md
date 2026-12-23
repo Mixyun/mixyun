@@ -70,7 +70,7 @@ Signed in to YouTube Music, Mixyun and YouTube Music go on from each other's pla
 
 ## Episode details and chapters
 
-Where a song shows its lyrics, an episode shows its details: in the [side panel](lyrics.md#where-lyrics-show), which then says Details (the same button by the player, or Ctrl+Shift+L), and on the now playing page, under the player.
+Open Now Playing from the cover in the player bar. Episode details appear where a song shows its [lyrics](lyrics.md#where-lyrics-show).
 
 - **What they show:** the show, which opens its page, the views, the day the episode came out and its length, then its whole description.
 - **Times** in the description, as 12:34 or 1:02:03, play the episode from there.

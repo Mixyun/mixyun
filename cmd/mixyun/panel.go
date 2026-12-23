@@ -14,9 +14,7 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// sidePanel is the panel at the right of the main pane: the queue, or the
-// lyrics, open as far as open says, from 0 to 1: its content keeps its
-// width, clipped, as the panel grows.
+// The queue keeps its width while the panel slides open.
 func (s *shell) sidePanel(c *ui.Context, open float32) {
 	k := &s.lk
 	w := s.panelWidth(c)
@@ -30,21 +28,14 @@ func (s *shell) sidePanel(c *ui.Context, open float32) {
 		panel.BorderWidth(0, 0, 0, 1).BorderColor(k.border)
 	}
 	panel.Children(func() {
-		// The queue and the lyrics cross-fade as one replaces the other.
-		shown := ui.Column(c.Key(s.panelShown)).Grow(1).MinHeight(0).Transition(s.fadeMotion())
+		shown := ui.Column(c.Key("queue")).Grow(1).MinHeight(0)
 		if open < 1 {
 			// shortcut: the panel closing still takes clicks and the focus
 			// for its few frames, as mygo makes no element inert; mark it
 			// so once it does.
 			shown.Width(w).Shrink(0).Opacity(max(open, 0))
 		}
-		shown.Children(func() {
-			if s.panelShown == "queue" {
-				s.queuePanel(c)
-			} else {
-				s.lyricsPanel(c)
-			}
-		})
+		shown.Children(func() { s.queuePanel(c) })
 	})
 }
 
@@ -242,29 +233,9 @@ func (s *shell) reorderable(row ui.Element, uid string, i int) {
 	}
 }
 
-// lyricsPanel shows the lyrics of the track playing, or the details of an
-// episode.
-func (s *shell) lyricsPanel(c *ui.Context) {
-	// An episode has details, not lyrics: nothing to show full screen.
-	var actions func()
-	if cur, ok := s.st.Current(); ok && !cur.Track.IsEpisode() {
-		actions = func() {
-			s.lyricsChoiceButton(c, cur.Track, "panel", 16)
-			if s.iconButton(c, "lyrics-stage", "expand", locales.LyricsFullScreen(), false, 16).Clicked() {
-				s.toggleStage()
-			}
-		}
-	}
-	s.panelHead(c, s.lyricsTitle(), actions)
-	s.lyricsWith(c, lyricsOptions{})
-}
-
-// lyricsState is the lyrics views' own: the track they show, and where
-// the panel's and the now playing page's lyrics scrolled, which show at
-// once. Whether synced lyrics show as plain text is a setting, as are
-// their translation and romanization.
+// Each lyrics view keeps its own scroll position.
 type lyricsState struct {
-	panel, page lyricsScroll
+	page lyricsScroll
 	// sheet is the phone's now playing sheet's (nowsheet.go).
 	sheet lyricsScroll
 	// stage is the full-screen lyrics' (lyricsstage.go).
@@ -362,8 +333,7 @@ func lineRank(c *ui.Context, line ui.Element, on bool, i, active int, padX float
 	}
 }
 
-// lyricsOptions say how lyricsWith shows the lyrics. Its zero value is the
-// panel's.
+// lyricsOptions say how lyricsWith shows the lyrics.
 type lyricsOptions struct {
 	// large sets them at the size of the now playing page.
 	large bool
@@ -382,14 +352,12 @@ type lyricsOptions struct {
 func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 	k := &s.lk
 	ls := &s.lyricsView
-	view, where := &ls.panel, "panel"
+	view, where := &ls.page, "page"
 	switch {
 	case o.stage != nil:
 		view, where = &ls.stage, "stage"
 	case o.sheet:
 		view, where = &ls.sheet, "sheet"
-	case o.large:
-		view, where = &ls.page, "page"
 	}
 	cur, ok := s.st.Current()
 	if !ok {

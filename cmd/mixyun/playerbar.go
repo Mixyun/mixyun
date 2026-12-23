@@ -424,9 +424,6 @@ func (s *shell) playerSide(c *ui.Context) {
 			}
 		})
 	}
-	if s.iconButton(c, "lyrics", s.lyricsIcon(), s.lyricsTitle(), s.panel == "lyrics", 18).Clicked() {
-		s.togglePanel("lyrics")
-	}
 	if s.iconButton(c, "queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).Clicked() {
 		s.togglePanel("queue")
 	}
