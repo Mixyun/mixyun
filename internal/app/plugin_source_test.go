@@ -54,6 +54,41 @@ func registerAppSource(t *testing.T, a *App, resolve pluginsources.ResolveFunc) 
 	return remove
 }
 
+func TestLegacyNetEasePlayback(t *testing.T) {
+	a := &App{}
+	track := media.Track{ID: "ne:722941", Source: "netease", Title: "Song"}
+	if a.trackSourceEnabled(track) {
+		t.Fatal("missing plugin enabled")
+	}
+	remove, err := a.PluginSources().Register("netease", "NetEase", "netease", "NetEase", []string{"audio.example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(_ context.Context, tr media.Track) (pluginsources.Audio, error) {
+			return pluginsources.Audio{URL: "https://audio.example.com/song.mp3", TrackID: tr.ID, MimeType: "audio/mpeg"}, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	src, err := (&Player{a}).Prepare(t.Context(), track)
+	if err != nil || !a.trackSourceEnabled(track) || src.Track.ID != "pl:netease/netease:722941" {
+		t.Fatalf("source: %+v, %v", src, err)
+	}
+	for _, bad := range []media.Track{{ID: "722941"}, {ID: "ne:abc"}, {ID: "ne:123", Source: media.SourceYouTube}} {
+		if pluginRecording(bad).ID != bad.ID {
+			t.Fatalf("unexpected migration: %v", bad)
+		}
+	}
+}
+
+func TestSkipUnrelatedYouTubeLyrics(t *testing.T) {
+	c := &Catalog{a: &App{}}
+	for _, id := range []string{"pl:bilibili/bilibili:BV123", "pl:netease/netease:123", "nd:123", "nas:123", "jf:123", "file:123"} {
+		if _, err := c.youtubeRecording(t.Context(), media.Track{ID: id}); err != errNotAsked {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+}
+
 func TestPreparePluginStreamHoldsValidatedAudio(t *testing.T) {
 	a := &App{}
 	remove := registerAppSource(t, a, func(_ context.Context, track media.Track) (pluginsources.Audio, error) {

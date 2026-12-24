@@ -26,6 +26,17 @@ func (s playerServices) PluginPreloadValid(src player.Source) bool {
 	return ok && s.a.PluginSources().Holds(token, src.Track.ID)
 }
 
+// pluginRecording upgrades old built-in NetEase IDs only for playback.
+// Preserve saved playlist IDs and never guess the provider of a bare number.
+func pluginRecording(t media.Track) media.Track {
+	id, old := strings.CutPrefix(t.ID, "ne:")
+	if old && (t.Source == "" || t.Source == "netease") && media.ValidPluginNative(id) && strings.Trim(id, "0123456789") == "" {
+		t.Source = media.PluginSource("netease", "netease")
+		t.ID = media.PluginSourceID("netease", "netease", id)
+	}
+	return t
+}
+
 // preparePluginStream asks a loaded plugin source for a track's temporary
 // audio address, validates it through the main program's bridge, and keeps
 // it under an opaque handle for the engine to open. A track of a disabled

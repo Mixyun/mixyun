@@ -7,7 +7,35 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestPluginAudioStall(t *testing.T) {
+	for _, headers := range []bool{false, true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if headers {
+				w.Header().Set("Content-Type", "audio/mpeg")
+				w.Header().Set("Content-Range", "bytes 0-11/128")
+				w.WriteHeader(http.StatusPartialContent)
+				w.Write([]byte("ID3"))
+				w.(http.Flusher).Flush()
+			}
+			<-r.Context().Done()
+		}))
+		client := srv.Client()
+		client.Timeout = 3 * time.Second
+		req, err := http.NewRequest(http.MethodGet, srv.URL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := pluginAudio{client: client, request: req, stall: 100 * time.Millisecond}
+		_, _, err = r.readBlock(t.Context(), 0, 12)
+		srv.Close()
+		if err != errPluginStall {
+			t.Fatalf("headers %v: %v", headers, err)
+		}
+	}
+}
 
 func TestPluginAudioDialAddress(t *testing.T) {
 	hosts := []string{"*.music.126.net"}

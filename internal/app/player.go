@@ -100,6 +100,7 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // only when it was found before: searching for it would wait for the
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
+	track = pluginRecording(track)
 	track.Source = track.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return p.preparePluginStream(ctx, track)
