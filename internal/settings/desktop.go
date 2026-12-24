@@ -49,6 +49,10 @@ type Desktop struct {
 	// MixMusic over MCP (#477), through the command they start. It is off
 	// at first.
 	AssistantControl bool `json:"assistantControl"`
+	// Optional MCP grants start off, including when loading older settings.
+	AssistantPlayback  bool `json:"assistantPlayback"`
+	AssistantQueue     bool `json:"assistantQueue"`
+	AssistantPlaylists bool `json:"assistantPlaylists"`
 	// DiscordPresence shows what plays on the user's Discord profile, as
 	// the Discord application of DiscordAppID, or MixMusic's own when it
 	// is empty.

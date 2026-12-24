@@ -109,6 +109,10 @@ func TestAssistantRows(t *testing.T) {
 	until(t, s, tt, "the assistant connected", func() bool { return tt.HasText("Test Assistant") })
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
+	if r := request("tools/call", map[string]any{"name": "pause"}); !strings.Contains(r, "playback control is disabled") {
+		t.Fatalf("new connection should be read-only: %s", r)
+	}
+	toggle(t, s, tt, locales.AssistantsPlayback(), locales.AssistantsPlaybackNote())
 	if r := request("tools/call", map[string]any{"name": "pause"}); !strings.Contains(r, `"isError":false`) {
 		t.Fatalf("pause: %s", r)
 	}

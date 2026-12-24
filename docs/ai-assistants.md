@@ -18,6 +18,24 @@ Mixyun**, under **AI assistants**. Under it Mixyun shows:
   **copy**.
 - **Connected**: the assistants connected now, by the names they give.
 
+## Choose permissions
+
+Mixyun connects to external assistants. The MCP switch is off by default.
+When enabled, it allows status, queue and current lyric queries, source and
+sign-in information, and catalog search. These extra permissions start off,
+including after an upgrade from the single-switch version:
+
+| Permission | What it allows |
+|---|---|
+| Control playback | Resume, pause, skip, seek and change volume. |
+| Edit the queue | With playback control, play a result now, insert it next or append it. Inserting into an idle player can start playback. |
+| Access playlists | List personal playlists and liked songs. Playing or queuing any playlist, including a cached search result, requires all three permissions. |
+
+Settings apply to all local MCP connections on their next call. Disabling
+the main switch disconnects them; individual choices are remembered. These
+controls only govern MCP. A program with shell access can still use the
+separate terminal client.
+
 ## Add Mixyun to an assistant
 
 An assistant starts the command as a server of MCP that runs a command,

@@ -2558,11 +2558,11 @@ func (msgs Messages) AppearanceUseTheme() string {
 	return Catalog.Format(msgs.locale, "appearanceUseTheme", nil)
 }
 
-// AssistantsAbout says "AI assistants on this computer that speak MCP, the Model Context Protocol, can tell what plays, play, pause, skip, se…"
+// AssistantsAbout says "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for mu…"
 // in the language the app shows.
 func AssistantsAbout() string { return In(i18n.Locale()).AssistantsAbout() }
 
-// AssistantsAbout says "AI assistants on this computer that speak MCP, the Model Context Protocol, can tell what plays, play, pause, skip, se…"
+// AssistantsAbout says "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for mu…"
 // in the language of msgs.
 func (msgs Messages) AssistantsAbout() string {
 	return Catalog.Format(msgs.locale, "assistantsAbout", nil)
@@ -2688,6 +2688,46 @@ func (msgs Messages) AssistantsNone() string {
 	return Catalog.Format(msgs.locale, "assistantsNone", nil)
 }
 
+// AssistantsPlayback says "Control playback"
+// in the language the app shows.
+func AssistantsPlayback() string { return In(i18n.Locale()).AssistantsPlayback() }
+
+// AssistantsPlayback says "Control playback"
+// in the language of msgs.
+func (msgs Messages) AssistantsPlayback() string {
+	return Catalog.Format(msgs.locale, "assistantsPlayback", nil)
+}
+
+// AssistantsPlaybackNote says "Play, pause, skip, seek and adjust volume."
+// in the language the app shows.
+func AssistantsPlaybackNote() string { return In(i18n.Locale()).AssistantsPlaybackNote() }
+
+// AssistantsPlaybackNote says "Play, pause, skip, seek and adjust volume."
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaybackNote() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaybackNote", nil)
+}
+
+// AssistantsPlaylists says "Access playlists"
+// in the language the app shows.
+func AssistantsPlaylists() string { return In(i18n.Locale()).AssistantsPlaylists() }
+
+// AssistantsPlaylists says "Access playlists"
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaylists() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaylists", nil)
+}
+
+// AssistantsPlaylistsNote says "List personal playlists and liked songs. Playing any playlist also requires playback and queue control."
+// in the language the app shows.
+func AssistantsPlaylistsNote() string { return In(i18n.Locale()).AssistantsPlaylistsNote() }
+
+// AssistantsPlaylistsNote says "List personal playlists and liked songs. Playing any playlist also requires playback and queue control."
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaylistsNote() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaylistsNote", nil)
+}
+
 // AssistantsProblem says "{problem}."
 // in the language the app shows.
 func AssistantsProblem(problem string) string { return In(i18n.Locale()).AssistantsProblem(problem) }
@@ -2706,6 +2746,26 @@ func AssistantsProblemTitle() string { return In(i18n.Locale()).AssistantsProble
 // in the language of msgs.
 func (msgs Messages) AssistantsProblemTitle() string {
 	return Catalog.Format(msgs.locale, "assistantsProblemTitle", nil)
+}
+
+// AssistantsQueue says "Edit the queue"
+// in the language the app shows.
+func AssistantsQueue() string { return In(i18n.Locale()).AssistantsQueue() }
+
+// AssistantsQueue says "Edit the queue"
+// in the language of msgs.
+func (msgs Messages) AssistantsQueue() string {
+	return Catalog.Format(msgs.locale, "assistantsQueue", nil)
+}
+
+// AssistantsQueueNote says "Play search results, insert tracks or replace the queue. Requires playback control."
+// in the language the app shows.
+func AssistantsQueueNote() string { return In(i18n.Locale()).AssistantsQueueNote() }
+
+// AssistantsQueueNote says "Play search results, insert tracks or replace the queue. Requires playback control."
+// in the language of msgs.
+func (msgs Messages) AssistantsQueueNote() string {
+	return Catalog.Format(msgs.locale, "assistantsQueueNote", nil)
 }
 
 // AssistantsSwitch says "Let AI assistants control Mixyun"

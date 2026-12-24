@@ -54,6 +54,16 @@ func (s *shell) assistantSettings(c *ui.Context) {
 		if !s.set.AssistantControl {
 			return
 		}
+		grant := func(key, title, note string, enabled *bool) {
+			s.row(c, title, note, func() {
+				if s.switchOf(c.Key(key), enabled).Label(title).Changed() {
+					s.save()
+				}
+			}, assistantWords)
+		}
+		grant("assistant-playback", locales.AssistantsPlayback(), locales.AssistantsPlaybackNote(), &s.set.AssistantPlayback)
+		grant("assistant-queue", locales.AssistantsQueue(), locales.AssistantsQueueNote(), &s.set.AssistantQueue)
+		grant("assistant-playlists", locales.AssistantsPlaylists(), locales.AssistantsPlaylistsNote(), &s.set.AssistantPlaylists)
 		st := s.svc.System.AssistantStatus()
 		if st.Problem != "" {
 			s.rowWith(c, locales.AssistantsProblemTitle(), func() {

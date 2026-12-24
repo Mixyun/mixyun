@@ -121,7 +121,7 @@ const noArgs = `{"type":"object","properties":{},"additionalProperties":false}`
 // assistantTools are what the AI assistants may call, in the order
 // tools/list tells them.
 func (a *App) assistantTools() []mcp.Tool {
-	return []mcp.Tool{
+	tools := []mcp.Tool{
 		{Name: "now_playing", Title: "Now playing", ReadOnly: true, Input: json.RawMessage(noArgs),
 			Description: "Tells what Mixyun plays: the track, with its artists, album and service, whether it plays or is " +
 				"paused, where it is and how long it is in seconds, the volume, shuffle and repeat. The track is null " +
@@ -202,6 +202,52 @@ func (a *App) assistantTools() []mcp.Tool {
 				"of the queue.",
 			Call: a.toolPlayPlaylist},
 	}
+	for i, tool := range tools {
+		tools[i].Call = func(ctx context.Context, args json.RawMessage) (mcp.Result, error) {
+			if err := a.assistantPermission(tool.Name); err != nil {
+				return mcp.Result{}, err
+			}
+			out, err := tool.Call(ctx, args)
+			if tool.ReadOnly || err != nil {
+				if denied := a.assistantPermission(tool.Name); denied != nil {
+					return mcp.Result{}, denied
+				}
+			}
+			return out, err
+		}
+	}
+	return tools
+}
+
+// Consult live preferences on each call, including sessions established before a change.
+func (a *App) assistantPermission(name string) error {
+	s := a.settings.Get()
+	if !s.AssistantControl {
+		return errors.New("MCP is disabled")
+	}
+	switch name {
+	case "now_playing", "get_queue", "list_sources", "current_lyrics", "search":
+		return nil
+	case "play", "pause", "next_track", "previous_track", "seek", "set_volume":
+		if !s.AssistantPlayback {
+			return errors.New("MCP playback control is disabled")
+		}
+	case "list_playlists", "play_playlist", "play_result":
+		if name != "play_result" && !s.AssistantPlaylists {
+			return errors.New("MCP playlist access is disabled")
+		}
+		if name != "list_playlists" {
+			if !s.AssistantQueue {
+				return errors.New("MCP queue editing is disabled")
+			}
+			if !s.AssistantPlayback {
+				return errors.New("MCP playback control is disabled")
+			}
+		}
+	default:
+		return errors.New("MCP tool has no permission policy")
+	}
+	return nil
 }
 
 // assistantNow is what plays, as now_playing tells it.

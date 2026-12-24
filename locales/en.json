@@ -405,7 +405,7 @@
   "appearanceThemes": "Themes",
   "appearanceUseFile": "use the file's",
   "appearanceUseTheme": "use the theme's",
-  "assistantsAbout": "AI assistants on this computer that speak MCP, the Model Context Protocol, can tell what plays, play, pause, skip, search, and play your playlists. Each thing one does shows here. Nothing on the network can reach it.",
+  "assistantsAbout": "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for music. The permissions below apply to all connected assistants.",
   "assistantsCommand": "Command",
   "assistantsCommandNote": ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach Mixyun while it runs.",
   "assistantsConfigNote": "For the assistants that keep their servers in a JSON file, as mcpServers. ",
@@ -425,6 +425,10 @@
   "assistantsHowTo": "How to add Mixyun to an assistant",
   "assistantsNameSeparator": ", ",
   "assistantsNone": "None now. Turning this off ends every session at once.",
+  "assistantsPlayback": "Control playback",
+  "assistantsPlaybackNote": "Play, pause, skip, seek and adjust volume.",
+  "assistantsPlaylists": "Access playlists",
+  "assistantsPlaylistsNote": "List personal playlists and liked songs. Playing any playlist also requires playback and queue control.",
   "assistantsProblem": "{problem}.",
   "@assistantsProblem": {
     "placeholders": {
@@ -434,6 +438,8 @@
     }
   },
   "assistantsProblemTitle": "AI assistants can't connect",
+  "assistantsQueue": "Edit the queue",
+  "assistantsQueueNote": "Play search results, insert tracks or replace the queue. Requires playback control.",
   "assistantsSwitch": "Let AI assistants control Mixyun",
   "assistantsTitle": "AI assistants",
   "audioAccount2Change": "You can change this in Settings › Playback › Sound.",
