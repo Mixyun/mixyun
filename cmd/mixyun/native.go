@@ -189,7 +189,8 @@ type shell struct {
 	// panel is "queue" or "".
 	panel string
 	// Now Playing opens the queue independently over its lyrics.
-	nowQueue bool
+	nowQueue    bool
+	nowControls playbackEdges
 	// move is how the page coming in moves (motion.go).
 	move pageMove
 	// mini is what the mini player keeps from frame to frame: its panel,

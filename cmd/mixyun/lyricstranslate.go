@@ -296,8 +296,8 @@ const lyricsRailWidth = 40
 // shortcut: every button the track allows shows; a choice of synced, translate, romanize and share once users ask to trim it (#6).
 func (s *shell) lyricsRail(c *ui.Context, t media.Track, ly lyrics.Lyrics, lang string, canTranslate, canRomanize bool, x *lyricsExtra) {
 	rail := ui.Column(c.Key("lyrics-rail")).Absolute().Top(0).Bottom(0).Right(0).Width(lyricsRailWidth).Gap(8).Justify(ui.Center).AlignItems(ui.Center)
-	if c.Preferences().Hover() {
-		visible := rail.Hovered() || rail.FocusWithin() || s.lyricPick.picking(t.ID)
+	if s.nowControls.active {
+		visible := s.nowControls.visible || rail.FocusWithin() || s.lyricPick.picking(t.ID)
 		opacity := b2f(visible)
 		if !c.Preferences().ReduceMotion {
 			opacity = rail.Animate("tools", opacity, 160*time.Millisecond)

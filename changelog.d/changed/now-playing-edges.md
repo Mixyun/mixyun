@@ -1,4 +1,6 @@
 - Desktop Now Playing puts playback controls under the cover and gives
-  lyrics the full window height. Move the pointer to the left edge for
-  navigation or the top for search, playback speed and output devices.
-  The queue opens over the lyrics without changing the library sidebar.
+  lyrics the full window height. Move the pointer anywhere to show the
+  navigation, toolbar, lyrics tools and full-screen button together.
+  They hide when the pointer leaves or stays still for three seconds.
+  The queue replaces the lyrics until closed, showing the next cover
+  above a numbered track list without changing the library sidebar.

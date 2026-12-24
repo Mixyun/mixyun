@@ -70,6 +70,67 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	}
 }
 
+func TestNowPlayingPointerControls(t *testing.T) {
+	s := markedShell(t)
+	tt := testerOf(t, s, 1280, 820)
+	show(s, tt, "/now-playing")
+	check := func(want bool) {
+		t.Helper()
+		tt.Frame()
+		tt.Advance(250 * time.Millisecond)
+		for _, label := range []string{locales.TopbarBack(), locales.RailExpand()} {
+			r, ok := tt.Find(label)
+			if s.nowControls.visible != want || (ok && r.H > 0 && r.W > 0) != want {
+				t.Fatalf("want %q visible=%v, bounds=%v, found=%v", label, want, r, ok)
+			}
+		}
+	}
+	tt.Move(900, 410)
+	check(true)
+	tt.Advance(2 * time.Second)
+	tt.Move(900, 420)
+	tt.Frame()
+	tt.Advance(time.Second)
+	check(true)
+	tt.Advance(2 * time.Second)
+	check(false)
+	tt.Move(640, 410)
+	check(true)
+	tt.Move(-10, -10)
+	check(false)
+	tt.Move(640, 410)
+	check(true)
+	if seek, ok := tt.Find(locales.PlayerSeek()); !ok || seek.X < s.railWidth() {
+		t.Fatalf("navigation covers playback: %v", seek)
+	}
+}
+
+func TestNowPlayingQueueLayout(t *testing.T) {
+	s := markedShell(t)
+	tt := testerOf(t, s, 1067, 730)
+	show(s, tt, "/now-playing")
+	click(t, s, tt, locales.PlayerQueue())
+	tt.Advance(4 * time.Second)
+	tt.Advance(time.Second)
+	next, found := tt.Find(locales.PanelPlayTrack(testTracks[1].Title))
+	second, ok := tt.Find(locales.PanelPlayTrack(testTracks[2].Title))
+	if !ok || !found || next.Y > 120 || next.X != second.X || next.W <= second.W || next.Y+next.H >= second.Y {
+		t.Fatalf("next %v, second %v", next, second)
+	}
+	before, _ := tt.Find(testTracks[1].Title)
+	tt.Move(next.X+10, next.Y+10)
+	tt.Frame()
+	if after, ok := tt.Find(testTracks[1].Title); !ok || before != after {
+		t.Fatalf("hover moved the track title from %v to %v", before, after)
+	}
+	click(t, s, tt, locales.PanelRemoveTrack(testTracks[1].Title))
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(testTracks)-1 })
+	tt.Frame()
+	if promoted, ok := tt.Find(locales.PanelPlayTrack(testTracks[2].Title)); !ok || promoted != next {
+		t.Fatalf("new next track did not take the first slot: %v, want %v", promoted, next)
+	}
+}
+
 func TestNowPlayingDeck(t *testing.T) {
 	s := markedShell(t)
 	s.panel = "queue"
@@ -85,7 +146,8 @@ func TestNowPlayingDeck(t *testing.T) {
 		tt.Advance(time.Second)
 		seek, ok := tt.Find(locales.PlayerSeek())
 		next, found := tt.Find(locales.PlayerNext())
-		if !ok || !found || seek.X < 0 || seek.X+seek.W > float32(w)/2 || next.Y < seek.Y+seek.H || next.Y+next.H > float32(h) || next.X < seek.X || next.X+next.W > seek.X+seek.W {
+		// The deck stays in the left half of the space beside navigation.
+		if !ok || !found || seek.X < s.railWidth() || seek.X+seek.W > (float32(w)+s.railWidth())/2 || next.Y < seek.Y+seek.H || next.Y+next.H > float32(h) || next.X < seek.X || next.X+next.W > seek.X+seek.W {
 			t.Fatalf("%v: seek %v, next %v", size, seek, next)
 		}
 		click(t, s, tt, locales.PlayerQueue())

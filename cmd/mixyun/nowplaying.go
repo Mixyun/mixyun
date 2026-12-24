@@ -35,7 +35,12 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 	if desktop {
 		lay = deckLayout(w, h, k.scale, s.st.Roaming)
 	}
-	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(lay.PadTop, lay.PadX, lay.PadBottom, lay.PadX).Children(func() {
+	left := lay.PadX
+	if s.nowControls.active {
+		left = max(left, foldedRailWidth+8)
+		lay.LyricsMax -= left - lay.PadX
+	}
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(lay.PadTop, lay.PadX, lay.PadBottom, left).Children(func() {
 		t := cur.Track
 		grid := ui.Row(c.Key("now-grid")).AlignItems(ui.Center).Justify(ui.Center).Grow(1).MinHeight(0)
 		// Lyrics spacing uses the measured height from the previous frame.
@@ -100,7 +105,7 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 							s.highlightButton(c)
 							if !t.IsEpisode() {
 								stage := s.iconButton(c, "now-stage", "expand", locales.LyricsFullScreen(), false, 18)
-								if desktop && c.Preferences().Hover() && !deck.Hovered() && !stage.FocusVisible() {
+								if s.nowControls.active && !s.nowControls.visible && !stage.FocusVisible() {
 									stage.Opacity(0)
 								}
 								if stage.Clicked() {
@@ -131,10 +136,14 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 				right.MaxWidth(lay.LyricsMax)
 			}
 			right.Children(func() {
+				if desktop && s.nowQueue {
+					s.playbackQueue(c, lay.Stack)
+					return
+				}
 				lyrics := ui.Column(c).Grow(1).MinHeight(0)
 				width := lay.LyricsMax
 				if lay.Stack {
-					width = w - 2*lay.PadX
+					width = w - left - lay.PadX
 				}
 				lyrics.Children(func() { s.lyricsWith(c, lyricsOptions{large: true, pageWidth: width}) })
 				s.pluginWidgets(c)

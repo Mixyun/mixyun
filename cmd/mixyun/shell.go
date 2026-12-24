@@ -30,6 +30,9 @@ func (s *shell) view(c *ui.Context) {
 	s.kept = s.svc.Downloads.Snapshot()
 	s.applyZoom(c)
 	s.usePhone(c)
+	if s.phone.on {
+		s.nowControls = playbackEdges{}
+	}
 	if s.svc.System.RecordingPerformance() {
 		w, h := c.Size()
 		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(c), w, h, s.pixelsOf())
@@ -85,19 +88,20 @@ func (s *shell) desktopPlaying() bool {
 // windowContent is the window's rail, top bar, page, panel and player bar.
 func (s *shell) windowContent(c *ui.Context) {
 	body := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
-	var edges playbackEdges
 	playing := s.desktopPlaying()
 	if !playing {
 		s.nowQueue = false
 	}
-	if playing && c.Preferences().Hover() {
-		edges.active = true
-		edges.x, edges.y, edges.over = body.PointerPosition()
+	edges := &s.nowControls
+	if playing && c.Preferences().Hover() && !s.stage.open {
+		edges.track(c, body)
+	} else {
+		*edges = playbackEdges{active: playing && c.Preferences().Hover()}
 	}
 	body.Children(func() {
-		s.rail(c, edges)
+		s.rail(c, *edges)
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			s.topBar(c, edges)
+			s.topBar(c, *edges)
 			row := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
 			open := float32(0)
 			if !playing {
@@ -113,34 +117,40 @@ func (s *shell) windowContent(c *ui.Context) {
 				s.playerBar(c)
 			}
 		})
-		if playing && s.nowQueue {
-			ui.Column(c.Key("now-queue")).Absolute().Right(0).Top(max(48, c.TitleBar().Height)).Bottom(0).
-				Width(s.panelWidth(c)).Background(s.lk.surface).Shadow(0, 6, 28, 0, ui.RGBA(0, 0, 0, 0.25)).Children(func() { s.queuePanel(c) })
-		}
 	})
 	s.picksBar(c)
 	s.overlay(c)
 }
 
-// Track the stationary content area so a moving control can't lose hover
-// halfway through its entrance. Keep the original layout throughout.
+const playbackIdle = 3 * time.Second
+
+// Sample the stationary page so sliding controls and scrolling lyrics
+// don't count as pointer movement.
 type playbackEdges struct {
-	active, over bool
-	x, y         float32
+	active, over, visible bool
+	expanded              bool
+	x, y                  float32
+	until                 time.Time
 }
 
-func (p playbackEdges) slide(c *ui.Context, bar ui.Element, distance, dx, dy float32) {
-	open := ui.Local(bar, "edge-open", func() bool { return false })
+func (p *playbackEdges) track(c *ui.Context, body ui.Element) {
+	x, y, over := body.PointerPosition()
+	now := c.Now()
+	if over && (!p.over || x != p.x || y != p.y) {
+		p.until = now.Add(playbackIdle)
+	}
+	p.active, p.over, p.x, p.y = true, over, x, y
+	p.visible = over && now.Before(p.until)
+	if p.visible {
+		c.After(p.until.Sub(now))
+	}
+}
+
+func (p playbackEdges) slide(c *ui.Context, bar ui.Element, dx, dy float32) {
 	if !p.active {
-		*open = false
 		return
 	}
-	limit := float32(14)
-	if *open {
-		limit = dx + dy
-	}
-	*open = p.over && distance >= 0 && distance < limit || bar.FocusWithin()
-	shown := b2f(*open)
+	shown := b2f(p.visible || bar.FocusWithin())
 	if !c.Preferences().ReduceMotion {
 		shown = bar.Animate("edge", shown, 180*time.Millisecond)
 	}

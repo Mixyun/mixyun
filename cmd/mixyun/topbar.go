@@ -22,11 +22,10 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	height := max(bar.Height, 48)
 	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
 	if edges.active {
-		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, bar.Left+16).
+		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).
 			Background(withAlpha(k.bg, 0.94)).ZIndex(1)
-		edges.over = edges.over && edges.x >= 14
 	}
-	edges.slide(c, row, edges.y, 0, height)
+	edges.slide(c, row, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
@@ -75,6 +74,9 @@ func (s *shell) searchField(c *ui.Context) {
 	phone := s.phone.on
 	box := ui.Row(c).Height(36).MaxWidth(520).Grow(1).Shrink(1).MinWidth(160).Gap(8).PaddingX(12).
 		Radius(k.round(36)).Background(k.bg).Cursor(ui.CursorText)
+	if s.nowControls.active {
+		box.MinWidth(64)
+	}
 	if phone {
 		s.floatingPill(box, phoneSearchFieldHeight)
 	}
