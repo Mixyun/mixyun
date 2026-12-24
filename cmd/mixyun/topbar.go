@@ -22,8 +22,7 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	height := max(bar.Height, 48)
 	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
 	if edges.active {
-		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).
-			Background(withAlpha(k.bg, 0.94)).ZIndex(1)
+		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).ZIndex(1)
 	}
 	edges.slide(c, row, 0, height)
 	if bar.Height > 0 {
@@ -92,6 +91,8 @@ func (s *shell) searchField(c *ui.Context) {
 	case focused:
 		box.Border(2, k.accent)
 		ink = k.text
+	case s.nowControls.active:
+		box.Background(ui.Transparent)
 	case phone:
 		// The pill's ground, which the blur shows the page through.
 	case k.tonal:
@@ -102,7 +103,7 @@ func (s *shell) searchField(c *ui.Context) {
 	if focused && k.tonal && !phone {
 		box.Background(k.surface2)
 	}
-	if s.onBackdrop() && !phone {
+	if s.onBackdrop() && !phone && (!s.nowControls.active || focused) {
 		// Over the cover's backdrop, the field is a shade of it, as the player bar.
 		box.Background(withAlpha(k.bg, 0.3))
 	}

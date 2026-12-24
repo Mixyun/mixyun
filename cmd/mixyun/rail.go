@@ -122,13 +122,16 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 	entries := float32(len(pages) - 1 + len(items))
 	navLeast := entries*s.leastEntry() + (entries-1)*4
 	railGround := k.bg
-	if s.onBackdrop() {
+	if edges.active && !collapsed {
+		// The expanded playlist labels overlap the artwork.
+		railGround = withAlpha(k.bg, 0.96)
+	} else if edges.active || s.onBackdrop() {
 		railGround = ui.Color{} // the cover's backdrop shows through
 	}
 	extra := s.playerExtra(c)
 	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, k.barRoom()-k.player).Background(railGround).Clip()
 	if edges.active {
-		rail.Absolute().Top(0).Left(0).Bottom(0).Background(withAlpha(k.bg, 0.96)).ZIndex(2)
+		rail.Absolute().Top(0).Left(0).Bottom(0).ZIndex(2)
 	}
 	edges.slide(c, rail, s.railWidth(), 0)
 	rail.Children(func() {
