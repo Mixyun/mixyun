@@ -404,8 +404,18 @@ func (r *RemoteBackend) ServicePlaylists(context.Context) ([]tui.ServicePlaylist
 	return nil, nil
 }
 func (r *RemoteBackend) History() []media.Track { return nil }
-func (r *RemoteBackend) PlaylistTracks(context.Context, string) ([]media.Track, error) {
-	return nil, nil
+func (r *RemoteBackend) PlaylistTracks(ctx context.Context, id string) ([]media.Track, error) {
+	if !r.canSearch || r.dirs.Data == "" {
+		return nil, errors.New("playlist unavailable")
+	}
+	res, err := control.Call(ctx, r.dirs.Data, control.Request{Command: "plugin-playlist", ID: id})
+	if err != nil {
+		return nil, err
+	}
+	if !res.OK {
+		return nil, errors.New(res.Error)
+	}
+	return remoteTracks(res.Tracks), nil
 }
 func (r *RemoteBackend) AlbumTracks(context.Context, string) ([]media.Track, error) {
 	return nil, nil
@@ -541,7 +551,16 @@ func (r *RemoteBackend) searchOverIPC(ctx context.Context, source media.Source, 
 		}
 		return out, errors.New("search failed")
 	}
-	for _, ct := range res.Tracks {
+	out.Tracks = remoteTracks(res.Tracks)
+	for _, pl := range res.Playlists {
+		out.Playlists = append(out.Playlists, media.Playlist{ID: pl.ID, Source: source, Title: pl.Title, TrackCount: pl.TrackCount})
+	}
+	return out, nil
+}
+
+func remoteTracks(tracks []control.Track) []media.Track {
+	out := make([]media.Track, 0, len(tracks))
+	for _, ct := range tracks {
 		var artists []media.Ref
 		if ct.Artist != "" {
 			artists = []media.Ref{{Name: ct.Artist}}
@@ -550,7 +569,7 @@ func (r *RemoteBackend) searchOverIPC(ctx context.Context, source media.Source, 
 		if ct.Album != "" {
 			album = &media.Ref{Name: ct.Album}
 		}
-		out.Tracks = append(out.Tracks, media.Track{
+		out = append(out, media.Track{
 			ID:         ct.ID,
 			Source:     ct.Source,
 			Title:      ct.Title,
@@ -559,7 +578,7 @@ func (r *RemoteBackend) searchOverIPC(ctx context.Context, source media.Source, 
 			DurationMs: ct.Duration,
 		})
 	}
-	return out, nil
+	return out
 }
 
 func (r *RemoteBackend) RecordSearch(string) {}
@@ -638,7 +657,24 @@ func (r *RemoteBackend) Lyrics(ctx context.Context, t media.Track) (tui.LyricsBu
 	return buildLyricsBundle(ctx, l, set, r.unison), nil
 }
 
-func (r *RemoteBackend) AccountStatuses(context.Context) []tui.AccountStatus { return nil }
+func (r *RemoteBackend) AccountStatuses(ctx context.Context) []tui.AccountStatus {
+	if r.dirs.Data == "" {
+		return nil
+	}
+	res, err := control.Call(ctx, r.dirs.Data, control.Request{Command: "accounts"})
+	if err == nil && res.OK && len(res.Accounts) > 0 {
+		return res.Accounts
+	}
+	// Older desktops expose searchable plugins but not their sign-in state.
+	sources, _ := r.fetchSources(ctx)
+	var rows []tui.AccountStatus
+	for _, s := range sources {
+		if _, _, ok := media.ParsePluginSource(s.ID); ok {
+			rows = append(rows, tui.AccountStatus{ID: string(s.ID), Name: s.Name, Unavailable: true})
+		}
+	}
+	return rows
+}
 
 func (r *RemoteBackend) Flush() error {
 	r.session.Close()

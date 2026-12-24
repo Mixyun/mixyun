@@ -390,6 +390,17 @@ func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.Service
 			})
 		}
 	}
+	b.syncPlugins()
+	for _, e := range b.PluginSources().List() {
+		if !e.LibraryLists {
+			continue
+		}
+		if pls, err := b.PluginSources().PersonalPlaylists(ctx, e.Source); err != nil {
+			errs = append(errs, e.Name+": "+err.Error())
+		} else if len(pls) > 0 {
+			groups = append(groups, tui.ServicePlaylistGroup{Service: e.Name, Playlists: pls})
+		}
+	}
 	if len(groups) == 0 && len(errs) > 0 {
 		return nil, errors.New(strings.Join(errs, "; "))
 	}
@@ -409,6 +420,11 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 	src, native, err := media.ParseID(id)
 	if err != nil {
 		return nil, err
+	}
+	if _, _, ok := media.ParsePluginSource(src); ok {
+		b.syncPlugins()
+		pl, err := b.PluginSources().Playlist(ctx, src, native)
+		return pl.Tracks, err
 	}
 	switch src {
 	case media.SourceYouTube:
@@ -689,6 +705,11 @@ func (b *StandaloneBackend) Lyrics(ctx context.Context, track media.Track) (tui.
 }
 
 func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountStatus {
+	b.syncPlugins()
+	return append(b.builtinAccounts(), control.PluginAccounts(ctx, b.PluginSources())...)
+}
+
+func (b *StandaloneBackend) builtinAccounts() []control.Account {
 	yt := b.getYouTube()
 	sp := b.getSpotify()
 	nd := b.getNavidrome()
@@ -711,11 +732,11 @@ func (b *StandaloneBackend) AccountStatuses(ctx context.Context) []tui.AccountSt
 			jfDetail += " · user access token needed for playlists"
 		}
 	}
-	return []tui.AccountStatus{
-		{ID: "youtube", Name: "YouTube Music", SignedIn: yt.SignedIn(), DesktopOnly: true},
-		{ID: "spotify", Name: "Spotify", SignedIn: sp.SignedIn(), DesktopOnly: true},
-		{ID: "navidrome", Name: "Navidrome", SignedIn: ndServer != "", Detail: ndDetail, DesktopOnly: true},
-		{ID: "jellyfin", Name: "Jellyfin", SignedIn: jf.Server != "" && jf.Token != "", Detail: jfDetail, DesktopOnly: true},
+	return []control.Account{
+		{ID: "youtube", Name: "YouTube Music", SignedIn: yt.SignedIn()},
+		{ID: "spotify", Name: "Spotify", SignedIn: sp.SignedIn()},
+		{ID: "navidrome", Name: "Navidrome", SignedIn: ndServer != "", Detail: ndDetail},
+		{ID: "jellyfin", Name: "Jellyfin", SignedIn: jf.Server != "" && jf.Token != "", Detail: jfDetail},
 	}
 }
 

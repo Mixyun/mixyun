@@ -478,7 +478,7 @@ func (a *App) renderQuery(x, y, width int) {
 }
 
 func (a *App) renderAccounts(w, top, h int) {
-	if a.snap.RemoteMode {
+	if a.snap.RemoteMode && !a.accountsLoading && len(a.accounts) == 0 {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("accounts.remote"), a.theme.Dim)
 		return
 	}
@@ -497,7 +497,11 @@ func (a *App) renderAccounts(w, top, h int) {
 		}
 		status := a.msg.T("accounts.signedOut")
 		stStatus := a.theme.Dim
-		if acc.SignedIn {
+		if acc.Unavailable {
+			status = a.msg.T("accounts.unknown")
+		} else if acc.NoAuth {
+			status = a.msg.T("accounts.noAuth")
+		} else if acc.SignedIn {
 			status = a.msg.T("accounts.signedIn")
 			if acc.Detail != "" {
 				status += " (" + acc.Detail + ")"
@@ -514,7 +518,11 @@ func (a *App) renderAccounts(w, top, h int) {
 		a.rowTarget(y, w, i)
 		a.canvas.DrawText(4+n, y, max(0, w-n-5), status, stStatus)
 		if y+1 < top+h-1 {
-			a.canvas.DrawText(4, y+1, w-5, a.msg.T("accounts.desktop"), a.theme.Dim)
+			hint := a.msg.T("accounts.desktop")
+			if _, _, ok := media.ParsePluginSource(media.Source(acc.ID)); ok && a.canSearch() {
+				hint = a.msg.T("accounts.search")
+			}
+			a.canvas.DrawText(4, y+1, w-5, hint, a.theme.Dim)
 		}
 	}
 }
