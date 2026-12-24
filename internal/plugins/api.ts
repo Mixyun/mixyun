@@ -130,6 +130,7 @@ interface Natives {
     }),
     sources: Object.freeze({
       nativeSlots: true as const,
+      searchPlaylists: true as const,
       register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch, availabilityBatch }: Source) =>
         native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null,
           album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null,

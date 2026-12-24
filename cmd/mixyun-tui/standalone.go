@@ -508,9 +508,9 @@ func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context
 			continue
 		}
 		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
-			tracks, err := b.PluginSources().Search(ctx, source, q)
+			results, err := b.PluginSources().SearchCatalog(ctx, source, q)
 			out := catalog.EmptyResults()
-			out.Tracks = tracks
+			out.Tracks, out.Playlists = results.Tracks, results.Playlists
 			return out, err
 		})
 	}

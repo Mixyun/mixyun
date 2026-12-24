@@ -379,6 +379,8 @@ export interface MixMusicAPI {
   sources: {
     /** Present on API v2 hosts with native account, library and roam slots. */
     readonly nativeSlots?: true;
+    /** Search can return playlist summaries opened through playlist(id). */
+    readonly searchPlaylists?: true;
     /**
      * Registers a source. Returned tracks have source-local ids (the bridge
      * prefixes them as "pl:<plugin>/<source>:<id>"), and resolve receives
@@ -398,7 +400,7 @@ export interface MixMusicAPI {
       name: string;
       hosts: string[];
       selectQuality?: boolean;
-      search(query: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+      search(query: string): Track[] | { tracks: Track[]; playlists?: Playlist[] } | Promise<Track[] | { tracks: Track[]; playlists?: Playlist[] }>;
       resolve(track: Track, options?: { quality: "best" | "saver" }): {
         qualityReport?: QualityReport;
         url: string;

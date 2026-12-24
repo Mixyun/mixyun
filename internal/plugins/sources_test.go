@@ -55,6 +55,37 @@ export default function activate(api) {
 }
 `
 
+func TestSearchPlaylistSummaryAndDetail(t *testing.T) {
+	h := newTestHost(t)
+	h.install("src", sourceManifest("src", "network", "playback"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.sources.register({id:"demo", name:"Demo", hosts:["audio.kugou.com"],
+    search: () => ({tracks:[], playlists: api.sources.searchPlaylists ? [
+      {id:"parts.1", title:"Set", trackCount:120, tracks:[{id:"unused",title:"unused"}]},
+      {id:"parts.1", title:"duplicate"}, {id:"../bad", title:"invalid"}
+    ] : []}),
+    playlist: id => ({id, title:"Set", tracks:[{id:"1.42",title:"P2"}]}),
+    resolve: () => ({url:"https://audio.kugou.com/song.mp3", mimeType:"audio/mpeg"})
+  });
+}`})
+	h.enable("src")
+	source := media.PluginSource("src", "demo")
+	r := h.a.PluginSources()
+	h.wait("source", func() bool { return r.Has(source) })
+	got, err := r.SearchCatalog(t.Context(), source, "set")
+	if err != nil || len(got.Tracks) != 0 || len(got.Playlists) != 1 {
+		t.Fatalf("search: %+v, %v", got, err)
+	}
+	p := got.Playlists[0]
+	if p.ID != media.ID(source, "parts.1") || p.Source != source || p.TrackCount != 120 || len(p.Tracks) != 0 {
+		t.Fatalf("summary: %+v", p)
+	}
+	detail, err := r.Playlist(t.Context(), source, "parts.1")
+	if err != nil || len(detail.Tracks) != 1 || detail.Tracks[0].ID != media.ID(source, "1.42") {
+		t.Fatalf("detail: %+v, %v", detail, err)
+	}
+}
+
 func TestPluginSourceSearchPrepareAndCleanup(t *testing.T) {
 	h := newTestHost(t)
 	h.install("src", sourceManifest("src", "network", "playback"), map[string]string{"index.js": sourcePluginJS})

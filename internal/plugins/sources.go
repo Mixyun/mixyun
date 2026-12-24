@@ -198,33 +198,18 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	if !pl.hasPermission("network") || !pl.hasPermission("playback") {
 		return nil, errors.New("a music source needs the plugin's \"network\" and \"playback\" permissions")
 	}
-	source := media.PluginSource(pl.id, id)
-	search := func(ctx context.Context, query string) ([]media.Track, error) {
+	search := func(ctx context.Context, query string) (media.SearchResults, error) {
 		out, err := pl.callJSON(ctx, searchFn, query)
 		if err != nil {
-			return nil, err
+			return media.SearchResults{}, err
 		}
-		var tracks []media.Track
-		if err := json.Unmarshal([]byte(out), &tracks); err != nil {
-			var wrapped struct {
-				Tracks []media.Track `json:"tracks"`
+		var results media.SearchResults
+		if err := json.Unmarshal([]byte(out), &results.Tracks); err != nil {
+			if err := json.Unmarshal([]byte(out), &results); err != nil {
+				return media.SearchResults{}, fmt.Errorf("invalid source search results: %w", err)
 			}
-			if err2 := json.Unmarshal([]byte(out), &wrapped); err2 != nil {
-				return nil, fmt.Errorf("the source's search returned neither tracks nor {tracks}: %v", err)
-			}
-			tracks = wrapped.Tracks
 		}
-		canonical := make([]media.Track, 0, len(tracks))
-		for _, track := range tracks {
-			native := strings.TrimSpace(track.ID)
-			if !media.ValidPluginNative(native) {
-				continue
-			}
-			track.ID = media.ID(source, native)
-			track.Source = source
-			canonical = append(canonical, track)
-		}
-		return canonical, nil
+		return results, nil
 	}
 	resolve := func(ctx context.Context, track media.Track) (pluginsources.Audio, error) {
 		out, err := pl.callJSON(ctx, resolveFn, track, map[string]string{"quality": pluginsources.Quality(ctx)})
@@ -321,7 +306,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 			return decodeSuggestions(out)
 		}
 	}
-	remove, err := pl.h.env.PluginSources().Register(pl.id, pl.name, id, name, hosts, search, resolve, opts)
+	remove, err := pl.h.env.PluginSources().RegisterCatalog(pl.id, pl.name, id, name, hosts, search, resolve, opts)
 	if err != nil {
 		return nil, err
 	}
