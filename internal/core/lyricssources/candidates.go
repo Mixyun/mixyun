@@ -218,6 +218,7 @@ func ScoreCandidate(track media.Track, c Candidate) MatchScore {
 	if l.MatchedArtist != "" {
 		rec.Artists = []media.Ref{{Name: l.MatchedArtist}}
 	}
+	track = lyricsRecording(track)
 	identity, base := match.JudgeLyrics(track, rec)
 	trackVersion := RecordingVersion(track.Title)
 	candVersion := RecordingVersion(l.MatchedTitle)
