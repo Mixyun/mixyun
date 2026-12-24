@@ -279,7 +279,12 @@ func trackFromRemote(rt remote.Track) media.Track {
 	if id == "" {
 		id = rt.Title + ":" + rt.Album
 	}
+	var artwork []media.Image
+	if rt.Artwork != "" {
+		artwork = []media.Image{{URL: rt.Artwork}}
+	}
 	return media.Track{
+		Artwork: artwork,
 		ID:      id,
 		Source:  media.Source(rt.Source),
 		Title:   rt.Title,

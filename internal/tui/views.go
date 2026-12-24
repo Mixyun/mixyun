@@ -126,6 +126,7 @@ func (a *App) renderLyrics(w, top, h int) {
 		}
 		return
 	}
+	w = a.drawCover(w, top, h)
 	entry, ok := a.lyricsCache[a.snap.Track.ID]
 	if !ok || entry.loading {
 		a.canvas.DrawCentered(0, top+h/2, w, a.msg.T("lyrics.loading"), a.theme.Dim)

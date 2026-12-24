@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"image"
 	"io"
 	"slices"
 	"strings"
@@ -49,11 +50,12 @@ const (
 
 // Options configures an App instance.
 type Options struct {
-	Screen  tcell.Screen
-	SyncOut io.Writer
-	Backend Backend
-	Clock   Clock
-	Locale  string
+	LoadCover func(context.Context, string) image.Image
+	Screen    tcell.Screen
+	SyncOut   io.Writer
+	Backend   Backend
+	Clock     Clock
+	Locale    string
 }
 
 type asyncMsg struct {
@@ -76,12 +78,14 @@ type drillLevel struct {
 
 // App is the event-driven Mixyun terminal UI.
 type App struct {
-	screen  tcell.Screen
-	canvas  *Canvas
-	backend Backend
-	clock   Clock
-	msg     *Messages
-	theme   Theme
+	loadCover func(context.Context, string) image.Image
+	cover     *coverEntry
+	screen    tcell.Screen
+	canvas    *Canvas
+	backend   Backend
+	clock     Clock
+	msg       *Messages
+	theme     Theme
 
 	view       View
 	showHelp   bool
@@ -170,6 +174,7 @@ func New(opts Options) *App {
 	}
 	set := opts.Backend.Settings()
 	a := &App{
+		loadCover:      opts.LoadCover,
 		screen:         opts.Screen,
 		canvas:         NewCanvas(opts.Screen, opts.SyncOut),
 		backend:        opts.Backend,
@@ -189,6 +194,7 @@ func New(opts Options) *App {
 // It flushes backend state before returning.
 func (a *App) Run(ctx context.Context) error {
 	defer a.flushOnce()
+	defer a.clearCover()
 	a.screen.EnableMouse(tcell.MouseButtonEvents)
 	defer a.screen.DisableMouse()
 
@@ -238,7 +244,8 @@ func (a *App) Run(ctx context.Context) error {
 
 	var timer Timer
 	var timerC <-chan time.Time
-	resetTimer := func() {
+	refresh := func() {
+		a.syncCover(ctx)
 		if timer != nil {
 			timer.Stop()
 			timer = nil
@@ -260,7 +267,7 @@ func (a *App) Run(ctx context.Context) error {
 			timerC = timer.C()
 		}
 	}
-	resetTimer()
+	refresh()
 	defer func() {
 		if timer != nil {
 			timer.Stop()
@@ -275,23 +282,23 @@ func (a *App) Run(ctx context.Context) error {
 			a.HandleEvent(ctx, ev)
 			if !a.quit {
 				a.render()
-				resetTimer()
+				refresh()
 			}
 		case <-stateCh:
 			a.snap = a.backend.Snapshot()
 			a.syncLyricsForSnapshot()
 			a.render()
-			resetTimer()
+			refresh()
 		case msg := <-a.asyncCh:
 			if msg.fn != nil {
 				msg.fn(a)
 			}
 			a.render()
-			resetTimer()
+			refresh()
 		case <-timerC:
 			// Exact timer wakeup for progress cell / clock / lyric line or word.
 			a.render()
-			resetTimer()
+			refresh()
 		}
 	}
 	return nil

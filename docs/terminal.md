@@ -97,6 +97,8 @@ Click view tabs, category headers, source filter chips, or retry badges; scroll 
 
 ## Plugin sources and synced lyrics
 
+The Lyrics view shows the current cover in color using `▀` characters. Each cell displays two colors, so no terminal image protocol is required. The cover hides automatically in small windows. Set `NO_COLOR=1` to disable colors and cover loading. Standalone playback supports indexed local covers and public HTTPS artwork; desktop control uses the HTTPS artwork shared by the desktop.
+
 Press `5` to refresh Accounts, select a plugin source and press `Enter` to search just that source. In Search, use `Tab` to reach Playlists, then `Enter` to open a playlist and play a selected track. Standalone Library also lists personal playlists from plugins that provide them.
 
 Sign in or out in the desktop app. When controlling a desktop, update both clients for account status and playlist browsing. Older desktops may show plugin sources with “Status unavailable”; you can still select them for song searches.
