@@ -100,6 +100,7 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // only when it was found before: searching for it would wait for the
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
+	track = pluginRecording(track)
 	track.Source = track.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return p.preparePluginStream(ctx, track)
@@ -528,6 +529,10 @@ var playHereRetry = time.Second
 // but those, in their order. Spotify may not know a device that just
 // connected for a moment, so it asks again a few times.
 func (p *Player) PlayHere(ctx context.Context, deviceID string, track media.Track, positionMs int, ahead ...media.Track) error {
+	return p.playHere(ctx, deviceID, nil, track, positionMs, ahead...)
+}
+
+func (p *Player) playHere(ctx context.Context, deviceID string, reconnect func() (string, error), track media.Track, positionMs int, ahead ...media.Track) error {
 	_, _, err := media.ParseID(track.ID)
 	if err != nil || track.Source != media.SourceSpotify {
 		return errors.New("only Spotify tracks play with Spotify")
@@ -540,10 +545,25 @@ func (p *Player) PlayHere(ctx context.Context, deviceID string, track media.Trac
 		uris = append(uris, spotify.TrackURI(t))
 	}
 	for try := 0; ; try++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		err = p.a.spotify.Play(ctx, deviceID, uris, positionMs)
 		var apiErr *spotify.APIError
 		if try == 4 || !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound {
 			return err
+		}
+		// Allow a new device to register before replacing it. Keep the
+		// remaining attempts for the replacement to register too.
+		if try == 1 && reconnect != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			deviceID, err = reconnect()
+			if err != nil {
+				return err
+			}
+			continue
 		}
 		select {
 		case <-time.After(playHereRetry):

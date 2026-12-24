@@ -32,6 +32,31 @@ func onlyLyricsSource(t *testing.T, h *testHost) {
 // TestLyricsProviderRegisterAndRelease runs a plugin that provides LRCLIB's
 // lyrics, asks for them through the catalog, and turns the plugin off: the
 // provider goes with it and no query follows.
+func TestBiliLyricsProviderQuery(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("lyr", manifest("lyr", "network"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({ id: "lrclib", name: "LRCLIB", query(track, q) {
+    if (!q.parsedTitle || q.title !== "晴天" || q.artist !== "周杰伦" || q.durationMs !== 269000 ||
+        track.artists[0].name !== "搬运频道") return null;
+    const indexes = q.rankSongs([{title:"晴天", artists:[{name:"别人"}], durationMs:269000},
+      {title:"晴天", artists:[{name:"周杰倫"}], durationMs:269000}]);
+    if (indexes.length !== 1 || indexes[0] !== 1) return null;
+    return { synced: true, lines: [{timeMs: 1000, text: "匹配成功"}] };
+  }});
+  api.ui.toast("ready");
+}`})
+	h.enable("lyr")
+	h.wait("provider", func() bool { return h.ui.said("ready") })
+	track := media.Track{ID: "pl:bilibili/bilibili:BV19P4y1P75w.42", Source: media.PluginSource("bilibili", "bilibili"),
+		Title: "合集 — 03. 周杰伦《晴天》【高音质】", Artists: []media.Ref{{Name: "搬运频道"}}, DurationMs: 269000}
+	l, err := h.a.Services().Catalog.Lyrics(t.Context(), track)
+	if err != nil || len(l.Lines) != 1 || l.Lines[0].Text != "匹配成功" {
+		t.Fatalf("lyrics = %+v, %v", l, err)
+	}
+}
+
 func TestLyricsProviderRegisterAndRelease(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)

@@ -66,6 +66,7 @@
 
         let player = null;
         let deviceID = null;
+        let readyID = null;
         let problem = null;
         let gain = 0.64;
         /**
@@ -137,7 +138,7 @@
             });
         }
 
-        async function open() {
+        async function open(timeout) {
           if (problem) throw new Error(problem);
           if (!(await canPlay())) throw new Error((problem = problems.initialization_error));
           await loadSDK();
@@ -148,9 +149,10 @@
           });
           player = p;
           return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error("Spotify's player did not connect")), READY_MS);
+            const timer = setTimeout(() => reject(new Error("Spotify's player did not connect")), timeout);
             for (const kind of ["initialization_error", "authentication_error", "account_error"]) {
               p.addListener(kind, ({ message }) => {
+                if (player !== p) return;
                 console.error(`spotify: ${kind}: ${message}`);
                 problem = problems[kind] ?? message;
                 clearTimeout(timer);
@@ -160,16 +162,24 @@
             }
             p.addListener("playback_error", ({ message }) => console.error(`spotify: playback_error: ${message}`));
             p.addListener("player_state_changed", (s) => {
+              if (player !== p) return;
               played(s);
               changed();
             });
             p.addListener("ready", ({ device_id }) => {
+              if (player !== p) return;
               clearTimeout(timer);
-              if (player === p) deviceID = Promise.resolve(device_id);
+              readyID = device_id;
+              deviceID = Promise.resolve(device_id);
               resolve(device_id);
             });
-            // Offline, the SDK connects again by itself, and tells when ready.
-            p.addListener("not_ready", ({ device_id }) => console.warn(`spotify: device ${device_id} went offline`));
+            // Let the SDK reconnect until the next play needs a device.
+            p.addListener("not_ready", ({ device_id }) => {
+              if (player === p && readyID === device_id) {
+                readyID = null;
+                deviceID = null;
+              }
+            });
             p.connect().then(
               (ok) => ok || reject(new Error("Spotify's player did not connect")),
               (err) => reject(err instanceof Error ? err : new Error(String(err))),
@@ -179,20 +189,25 @@
 
         /** close disconnects the player: MixMusic leaves the user's devices. */
         function close() {
-          player?.disconnect();
+          const previous = player;
           player = null;
+          readyID = null;
           deviceID = null;
+          previous?.disconnect();
         }
 
         window.mm = {
           /** supported tells whether the webview decrypts Spotify's audio. */
           supported: canPlay,
-          /** device connects the player, once, and returns its device ID. */
-          device: () =>
-            (deviceID ??= open().catch((err) => {
+          /** A rejected play may replace only its own device, once. */
+          device(rejected, expected) {
+            if (rejected && start?.n !== expected) throw new Error("Spotify play superseded");
+            if (player && (!deviceID || readyID === rejected)) close();
+            return (deviceID ??= open(rejected ? 5000 : READY_MS).catch((err) => {
               close();
               throw err;
-            })),
+            }));
+          },
           pause: async () => void (await player?.pause()),
           resume: async () => {
             loud();

@@ -71,6 +71,34 @@ func TestPlayHereAhead(t *testing.T) {
 	}
 }
 
+func TestPlayHereReplacesMissingDevice(t *testing.T) {
+	old := playHereRetry
+	playHereRetry = time.Millisecond
+	t.Cleanup(func() { playHereRetry = old })
+	var calls atomic.Int32
+	p := testPlayer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		id := r.URL.Query().Get("device_id")
+		if n <= 2 && id != "old" || n > 2 && id != "new" {
+			t.Errorf("attempt %d used %q", n, id)
+		}
+		if n < 4 {
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`{"error":{"status":404,"message":"Device not found"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}), settings.Default())
+	reconnects := 0
+	err := p.playHere(context.Background(), "old", func() (string, error) {
+		reconnects++
+		return "new", nil
+	}, media.Track{ID: "sp:t1", Source: media.SourceSpotify}, 0)
+	if err != nil || reconnects != 1 || calls.Load() != 4 {
+		t.Fatalf("play: %v, %d reconnects, %d calls", err, reconnects, calls.Load())
+	}
+}
+
 func TestPlayHereWaitsForTheDevice(t *testing.T) {
 	playHereRetry = time.Millisecond
 	t.Cleanup(func() { playHereRetry = time.Second })

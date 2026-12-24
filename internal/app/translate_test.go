@@ -144,7 +144,7 @@ func TestTranslateLyricsHoldsOff(t *testing.T) {
 		t.Errorf("hold = %v after an answer", c.a.translations.hold)
 	}
 
-	// Another failure doesn't hold translations off.
+	// Allow one retry for a gateway error, then pause without reporting a rate limit.
 	ts.code.Store(http.StatusBadGateway)
 	other := kiteLyrics
 	other.Lines = []lyrics.Line{{Text: "空"}}
@@ -152,6 +152,15 @@ func TestTranslateLyricsHoldsOff(t *testing.T) {
 	_, err2 := c.TranslateLyrics(context.Background(), kites, other, "en")
 	if err == nil || err2 == nil || errors.Is(err, lyrics.ErrRateLimited) || ts.asks.Load() != 5 {
 		t.Errorf("Unison failing: asked %d times: %v", ts.asks.Load(), err)
+	}
+	_, err = c.TranslateLyrics(context.Background(), kites, other, "en")
+	if !errors.Is(err, lyrics.ErrUnavailable) || errors.Is(err, lyrics.ErrRateLimited) || ts.asks.Load() != 5 {
+		t.Fatalf("gateway hold: %v (%d calls)", err, ts.asks.Load())
+	}
+	now = now.Add(firstHold)
+	ts.code.Store(http.StatusOK)
+	if _, err := c.TranslateLyrics(context.Background(), kites, other, "en"); err != nil || ts.asks.Load() != 6 {
+		t.Fatalf("gateway recovery: %v (%d calls)", err, ts.asks.Load())
 	}
 }
 
