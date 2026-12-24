@@ -233,7 +233,12 @@ func (d hereDevice) PlayAhead(ctx context.Context, t media.Track, at time.Durati
 	if err != nil {
 		return err
 	}
-	if err := (&Player{d.h.a}).PlayHere(ctx, id, t, int(at/time.Millisecond), ahead...); err != nil {
+	reconnect := func() (string, error) {
+		log.Print("mixyun: Spotify returned 404 twice; reconnecting the playback device")
+		id, err = eval[string](ctx, page, "return await mm.device("+strconv.Quote(id)+", "+strconv.Itoa(expected)+")")
+		return id, err
+	}
+	if err := (&Player{d.h.a}).playHere(ctx, id, reconnect, t, int(at/time.Millisecond), ahead...); err != nil {
 		return err
 	}
 	if _, err := page.EvalContext(ctx, "await mm.setVolume("+d.level()+")"); err != nil {

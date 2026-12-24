@@ -51,6 +51,34 @@ func spotifyPage(t *testing.T, secure bool, granted []string) *sobek.Runtime {
 	return vm
 }
 
+func TestSpotifyPageReplacesOfflineDevice(t *testing.T) {
+	vm := spotifyPage(t, true, []string{"com.apple.fps"})
+	for _, script := range []string{
+		`var players = [], ids = [], setTimeout = () => 1, clearTimeout = () => {};
+		var Spotify = { Player: class {
+			constructor() { players.push(this); }
+			addListener(name, fn) { this[name] = fn; }
+			connect() { this.ready({device_id: String(players.length)}); return Promise.resolve(true); }
+			disconnect() { this.closed = true; }
+		}};
+		function get(...args) { mm.device(...args).then(id => ids.push(id)); }
+		get(); get();`,
+		`players[0].not_ready({device_id: "1"}); get();`,
+		`var n = mm.expect("track"); get("2", n);`,
+		`mm.expect("next");
+		try { get("3", n); throw new Error("accepted stale retry"); }
+		catch (e) { if (!e.message.includes("superseded")) throw e; }
+		players[1].ready({device_id: "2"});
+		players[1].not_ready({device_id: "3"}); get();`,
+		`if (ids.join() !== "1,1,2,3,3" || !players[0].closed || !players[1].closed || players[2].closed)
+			throw new Error("devices: " + ids);`,
+	} {
+		if _, err := vm.RunString(script); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // TestSpotifyPageDecryptsWithFairPlay has the page of MixMusic's own
 // Spotify device take FairPlay, which macOS's webview has, as it takes
 // Widevine and PlayReady in WebView2, and nothing else: WebKitGTK has no
