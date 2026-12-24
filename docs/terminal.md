@@ -97,4 +97,6 @@ Click view tabs, category headers, source filter chips, or retry badges; scroll 
 
 ## Plugin sources and synced lyrics
 
+The Lyrics view shows the current cover in color using `▀` characters. Each cell displays two colors, so no terminal image protocol is required. The cover hides automatically in small windows. Set `NO_COLOR=1` to disable colors and cover loading. Standalone playback supports indexed local covers and public HTTPS artwork; desktop control uses the HTTPS artwork shared by the desktop.
+
 Standalone TUI and `daemon` mode load enabled plugins from the shared `addons/plugins` folder, so plugin music sources (`plugin:<plugin>/<source>`) work in `mixyun sources`, `mixyun search`, `mixyun play`, and interactive Search. Synced and word-by-word lyrics use an event-driven clock (zero wakeups while paused or stopped) and automatically refresh when lyrics source settings change on desktop.

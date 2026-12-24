@@ -162,10 +162,11 @@ func run(daemon bool) error {
 	defer screen.Fini()
 
 	app := tui.New(tui.Options{
-		Screen:  screen,
-		SyncOut: os.Stdout,
-		Backend: backend,
-		Locale:  paths.Locale(dirs.Data),
+		LoadCover: coverLoader(backend),
+		Screen:    screen,
+		SyncOut:   os.Stdout,
+		Backend:   backend,
+		Locale:    paths.Locale(dirs.Data),
 	})
 	return app.Run(ctx)
 }
