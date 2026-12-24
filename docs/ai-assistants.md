@@ -9,8 +9,8 @@ it.
 
 ## Turn it on
 
-Open Settings › Desktop, and turn on **Let AI assistants control
-Mixyun**, under **AI assistants**. Under it Mixyun shows:
+Open Settings › AI assistants, and turn on **Let AI assistants control
+Mixyun**. Under it Mixyun shows:
 
 - **Command**: the command an assistant starts, Mixyun's own program
   with `--mcp`, and **copy** beside it.
@@ -107,8 +107,8 @@ change your settings, or read the paths of your music files.
 Each thing an assistant does shows a toast in Mixyun's window, such as
 "An AI assistant paused “Song” by Artist", or "An AI assistant played
 your liked songs". Reading what plays, the queue, a search or your
-playlists shows none. Settings › Desktop › AI assistants lists the
-assistants connected.
+playlists shows none. Settings › AI assistants lists the assistants
+connected.
 
 Turning the switch off ends every assistant's session at once: the
 assistant shows Mixyun's server as stopped. After you turn it on again,
@@ -138,5 +138,5 @@ Turn it off when you don't use it.
   configuration names the program the settings page shows, which moves
   when you install Mixyun elsewhere.
 
-[Settings](settings.md#desktop) lists the other rows of Settings ›
-Desktop.
+[Settings](settings.md#ai-assistants) describes the other controls on
+this page.

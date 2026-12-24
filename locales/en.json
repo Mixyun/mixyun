@@ -406,6 +406,7 @@
   "appearanceUseFile": "use the file's",
   "appearanceUseTheme": "use the theme's",
   "assistantsAbout": "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for music. The permissions below apply to all connected assistants.",
+  "assistantsAccess": "MCP access",
   "assistantsCommand": "Command",
   "assistantsCommandNote": ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach Mixyun while it runs.",
   "assistantsConfigNote": "For the assistants that keep their servers in a JSON file, as mcpServers. ",
@@ -5856,6 +5857,7 @@
   "@settingsTabAppearance": {
     "description": "A section of the settings, lowercase as the pivots are."
   },
+  "settingsTabAssistants": "AI assistants",
   "settingsTabAudio": "audio",
   "settingsTabContent": "content",
   "settingsTabDesktop": "desktop",

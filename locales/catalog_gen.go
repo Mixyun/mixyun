@@ -2568,6 +2568,16 @@ func (msgs Messages) AssistantsAbout() string {
 	return Catalog.Format(msgs.locale, "assistantsAbout", nil)
 }
 
+// AssistantsAccess says "MCP access"
+// in the language the app shows.
+func AssistantsAccess() string { return In(i18n.Locale()).AssistantsAccess() }
+
+// AssistantsAccess says "MCP access"
+// in the language of msgs.
+func (msgs Messages) AssistantsAccess() string {
+	return Catalog.Format(msgs.locale, "assistantsAccess", nil)
+}
+
 // AssistantsCommand says "Command"
 // in the language the app shows.
 func AssistantsCommand() string { return In(i18n.Locale()).AssistantsCommand() }
@@ -20498,6 +20508,16 @@ func SettingsTabAppearance() string { return In(i18n.Locale()).SettingsTabAppear
 // A section of the settings, lowercase as the pivots are.
 func (msgs Messages) SettingsTabAppearance() string {
 	return Catalog.Format(msgs.locale, "settingsTabAppearance", nil)
+}
+
+// SettingsTabAssistants says "AI assistants"
+// in the language the app shows.
+func SettingsTabAssistants() string { return In(i18n.Locale()).SettingsTabAssistants() }
+
+// SettingsTabAssistants says "AI assistants"
+// in the language of msgs.
+func (msgs Messages) SettingsTabAssistants() string {
+	return Catalog.Format(msgs.locale, "settingsTabAssistants", nil)
 }
 
 // SettingsTabAudio says "audio"

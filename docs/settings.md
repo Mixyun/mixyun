@@ -128,7 +128,8 @@ tells more.
 ### Desktop
 
 Phones and tablets have no Desktop section, as its rows belong to
-computers: **Reset settings** is in About there.
+computers: **Reset settings** is in About there. AI assistants has
+its own section.
 
 The **On the desktop** group:
 
@@ -158,10 +159,16 @@ can't, with **allow** when Mixyun's own rules can let them in, and
 [Remote control](remote-control.md#firewalls-and-the-local-network) tells
 more.
 
-Under **AI assistants**, turn on **Let AI assistants control Mixyun** to
-allow local MCP queries. Playback control, queue editing and playlist
-access each have a separate switch, initially off. The group also shows
-the command, configuration and connected assistants. See
+### AI assistants
+
+Phones and tablets have no AI assistants section, as local MCP
+assistants connect to a computer.
+
+Turn on **Let AI assistants control Mixyun** to allow local MCP
+queries. Playback control, queue editing and playlist access each have
+a separate switch, initially off. The page also shows the optional
+Agent setup prompt, the command, configuration and connected
+assistants. See
 [MCP permissions](ai-assistants.md#choose-permissions) for details.
 
 ### Shortcuts
