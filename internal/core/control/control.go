@@ -128,6 +128,7 @@ const (
 )
 
 type Response struct {
+	Accounts  []Account              `json:"accounts,omitempty"`
 	Liked     *bool                  `json:"liked,omitempty"`
 	Quality   settings.Quality       `json:"quality,omitempty"`
 	Output    *settings.OutputDevice `json:"output,omitempty"`
@@ -148,16 +149,17 @@ type Response struct {
 }
 
 type Service struct {
-	Local         LocalLibrary
-	AsSong        func(media.Track) media.Track
-	Devices       func(context.Context) ([]Device, error)
-	UpdateAudio   func(func(*settings.Settings)) error
-	Player        *player.Player
-	Settings      func() settings.Settings
-	Search        func(media.Source) catalog.SearchFuncs
-	PluginSources *pluginsources.Registry
-	Lookup        func(context.Context, media.Source, string) (media.Track, error)
-	Lyrics        func(context.Context, media.Track) (LyricSource, error)
+	BuiltinAccounts func() []Account
+	Local           LocalLibrary
+	AsSong          func(media.Track) media.Track
+	Devices         func(context.Context) ([]Device, error)
+	UpdateAudio     func(func(*settings.Settings)) error
+	Player          *player.Player
+	Settings        func() settings.Settings
+	Search          func(media.Source) catalog.SearchFuncs
+	PluginSources   *pluginsources.Registry
+	Lookup          func(context.Context, media.Source, string) (media.Track, error)
+	Lyrics          func(context.Context, media.Track) (LyricSource, error)
 	// SyncPlugins runs before a command relies on plugin sources being
 	// registered, so a cold-start process can load enabled plugins before
 	// checking whether a plugin source is disabled.
@@ -190,9 +192,16 @@ func (r Request) Validate() error {
 		}
 		return nil
 	}
-	if r.Command == "sources" {
+	if r.Command == "plugin-playlist" {
+		src, _, err := media.ParseID(r.ID)
+		if _, _, ok := media.ParsePluginSource(src); err != nil || !ok || r != (Request{Command: r.Command, ID: r.ID}) {
+			return errors.New("expected one plugin playlist ID")
+		}
+		return nil
+	}
+	if r.Command == "sources" || r.Command == "accounts" {
 		if r.ID != "" || r.Query != "" || r.Source != "" || r.Limit != 0 || r.Offset != 0 || r.Index != 0 || r.To != 0 || r.UID != "" || r.ToUID != "" || r.Value != 0 || r.Track != nil {
-			return errors.New("sources takes no arguments")
+			return fmt.Errorf("%s takes no arguments", r.Command)
 		}
 		return nil
 	}
@@ -266,7 +275,7 @@ func (r Request) Validate() error {
 	return nil
 }
 
-func (svc Service) search(ctx context.Context, r Request) ([]media.Track, []media.Source, error) {
+func (svc Service) search(ctx context.Context, r Request, out *Response) ([]media.Track, []media.Source, error) {
 	fn := svc.Search(r.Source)
 	sources := fn.Sources()
 	if len(sources) == 0 {
@@ -277,12 +286,23 @@ func (svc Service) search(ctx context.Context, r Request) ([]media.Track, []medi
 	}
 	found := make(map[media.Source][]media.Track)
 	var failed []media.Source
+	limit := r.Limit
+	if limit == 0 {
+		limit = 10
+	}
 	_, err := catalog.SearchProgress(ctx, r.Query, fn, func(u catalog.SearchUpdate) {
 		if u.Err != nil {
 			failed = append(failed, u.Source)
 			return
 		}
 		found[u.Source] = slices.Concat(u.Results.Tracks, u.Results.Videos)
+		// The TUI queries one provider at a time. Only advertise playlists
+		// that the plugin-playlist command can open.
+		if _, _, ok := media.ParsePluginSource(r.Source); ok && r.Command == "search" {
+			for _, pl := range u.Results.Playlists[:min(limit, len(u.Results.Playlists))] {
+				out.Playlists = append(out.Playlists, Playlist{ID: pl.ID, Title: pl.Title, TrackCount: pl.TrackCount})
+			}
+		}
 	})
 	if err != nil {
 		return nil, failed, errors.New("search failed")
@@ -290,10 +310,6 @@ func (svc Service) search(ctx context.Context, r Request) ([]media.Track, []medi
 	var groups [][]media.Track
 	for _, src := range sources {
 		groups = append(groups, found[src])
-	}
-	limit := r.Limit
-	if limit == 0 {
-		limit = 10
 	}
 	return catalog.Interleave(limit, groups...), failed, nil
 }
@@ -313,13 +329,32 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return svc.trackLyrics(ctx, r.Track)
 	}
 	switch r.Command {
-	case "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek", "like", "unlike", "liked", "playlist-add":
+	case "accounts", "plugin-playlist", "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek", "like", "unlike", "liked", "playlist-add":
 		svc.syncPlugins()
 	}
 	if r.Command == "sources" {
 		return svc.listSources()
 	}
 	switch r.Command {
+	case "accounts":
+		if svc.BuiltinAccounts != nil {
+			out.Accounts = svc.BuiltinAccounts()
+		}
+		out.Accounts = append(out.Accounts, PluginAccounts(ctx, svc.PluginSources)...)
+		return out, nil
+	case "plugin-playlist":
+		src, native, _ := media.ParseID(r.ID)
+		if svc.PluginSources == nil || svc.sourceDisabled(src) {
+			return out, errors.New("source disabled")
+		}
+		pl, err := svc.PluginSources.Playlist(ctx, src, native)
+		if err != nil {
+			return out, errors.New("plugin playlist unavailable")
+		}
+		for _, t := range pl.Tracks {
+			out.Tracks = append(out.Tracks, describe(t))
+		}
+		return out, nil
 	case "quality", "devices", "device":
 		return svc.audioSettings(ctx, r)
 	case "playlist-create":
@@ -337,7 +372,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	}
 	var selected *media.Track
 	if r.Query != "" {
-		tracks, failed, err := svc.search(ctx, r)
+		tracks, failed, err := svc.search(ctx, r, &out)
 		out.Failed = failed
 		if err != nil {
 			return out, err

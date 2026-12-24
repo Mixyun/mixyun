@@ -138,7 +138,6 @@ type App struct {
 
 	// Accounts state.
 	accounts        []AccountStatus
-	accountsLoaded  bool
 	accountsLoading bool
 	accountCursor   int
 
@@ -480,7 +479,7 @@ func (a *App) handleKey(ctx context.Context, ev *tcell.EventKey) {
 		}
 	case ActionViewAccounts:
 		a.view = ViewAccounts
-		if !a.accountsLoaded && !a.accountsLoading {
+		if !a.accountsLoading {
 			a.loadAccounts(ctx)
 		}
 	case ActionMoveUp, ActionMoveDown:
@@ -688,10 +687,22 @@ func (a *App) handleEnter(ctx context.Context) {
 			}
 		}
 	case ViewAccounts:
-		if a.snap.RemoteMode {
+		if a.accountsLoading {
 			return
 		}
 		if a.accountCursor >= 0 && a.accountCursor < len(a.accounts) {
+			src := media.Source(a.accounts[a.accountCursor].ID)
+			if _, _, ok := media.ParsePluginSource(src); ok && a.canSearch() {
+				a.view = ViewSearch
+				a.searchSource = src
+				a.searchTab = SearchSongs
+				a.pendingSourceCycle = 0
+				a.startSearch(ctx, a.searchQuery)
+				a.searchTyping = a.searchQuery == ""
+				a.searchCaret = len(a.searchInput)
+				a.ensureAvailSources(ctx)
+				return
+			}
 			a.toast = a.msg.T("accounts.desktop")
 		}
 	}
@@ -944,8 +955,8 @@ func (a *App) loadAccounts(ctx context.Context) {
 		list := a.backend.AccountStatuses(actx)
 		a.postAsync(func(a *App) {
 			a.accountsLoading = false
-			a.accountsLoaded = true
 			a.accounts = list
+			a.accountCursor = min(a.accountCursor, max(0, len(list)-1))
 		})
 	}()
 }

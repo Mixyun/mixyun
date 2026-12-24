@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -56,13 +57,7 @@ type ServicePlaylistGroup struct {
 }
 
 // AccountStatus describes a service's sign-in status for the Accounts view.
-type AccountStatus struct {
-	ID          string // "youtube", "spotify", "navidrome"
-	Name        string
-	SignedIn    bool
-	Detail      string
-	DesktopOnly bool
-}
+type AccountStatus = control.Account
 
 // Backend abstracts standalone playback and remote-control mode, and is faked
 // directly in unit tests.

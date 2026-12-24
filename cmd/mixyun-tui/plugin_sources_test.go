@@ -291,6 +291,64 @@ func TestCLIPluginSearchPartialErrorAndPlayByQuery(t *testing.T) {
 	}
 }
 
+func TestRemoteAccountsFallbackToSearchablePlugins(t *testing.T) {
+	dirs := paths.Dirs{Data: t.TempDir()}
+	src := media.PluginSource("mock", "legacy")
+	stop, err := control.Listen(dirs.Data, "desktop", control.Service{Search: func(media.Source) catalog.SearchFuncs {
+		var fn catalog.SearchFuncs
+		fn.RegisterDirect(src, func(context.Context, string) (media.SearchResults, error) { return catalog.EmptyResults(), nil })
+		return fn
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	rb := &RemoteBackend{dirs: dirs, canSearch: true}
+	rows := rb.AccountStatuses(t.Context())
+	if len(rows) != 1 || rows[0].ID != string(src) || !rows[0].Unavailable {
+		t.Fatalf("fallback accounts: %+v", rows)
+	}
+}
+
+func TestPluginAccountErrorKeepsSourceSelectable(t *testing.T) {
+	reg := pluginsources.New()
+	opts := mockPlaylistOptions()
+	opts.Auth.Status = func(context.Context) (pluginsources.AccountStatus, error) {
+		return pluginsources.AccountStatus{}, errors.New("private provider error")
+	}
+	remove, err := reg.Register("mock", "Mock", "error", "Mock Error", []string{"*.example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	rows := control.PluginAccounts(t.Context(), reg)
+	if len(rows) != 1 || !rows[0].Unavailable || rows[0].Detail != "" || rows[0].ID != "plugin:mock/error" {
+		t.Fatalf("account error: %+v", rows)
+	}
+}
+
+func mockPlaylistOptions() pluginsources.Options {
+	return pluginsources.Options{
+		Auth: pluginsources.AuthHooks{
+			Status: func(context.Context) (pluginsources.AccountStatus, error) {
+				return pluginsources.AccountStatus{SignedIn: true, Name: "Listener"}, nil
+			},
+			SignOut: func(context.Context) error { return nil },
+		},
+		Playlists: func(context.Context) ([]media.Playlist, error) {
+			return []media.Playlist{{ID: "mix", Title: "Plugin mix"}}, nil
+		},
+		Playlist: func(_ context.Context, id string) (media.Playlist, error) {
+			if id != "mix" {
+				return media.Playlist{}, media.ErrBadID
+			}
+			return media.Playlist{ID: id, Title: "Plugin mix", Tracks: []media.Track{{ID: "song", Title: "Playlist song"}}}, nil
+		},
+	}
+}
+
 func TestStandaloneTUIFilterSearchAndPlayPluginSource(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MIXMUSIC_DATA_DIR", dir)
@@ -321,11 +379,26 @@ func TestStandaloneTUIFilterSearchAndPlayPluginSource(t *testing.T) {
 		func(context.Context, media.Track) (pluginsources.Audio, error) {
 			return pluginsources.Audio{URL: "https://cdn.example.com/s1.mp3", MimeType: "audio/mpeg"}, nil
 		},
+		mockPlaylistOptions(),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rm()
+	accounts := b.AccountStatuses(t.Context())
+	if !slices.ContainsFunc(accounts, func(row tui.AccountStatus) bool {
+		return row.ID == string(src) && row.SignedIn && row.Detail == "Listener"
+	}) {
+		t.Fatalf("missing standalone plugin account: %+v", accounts)
+	}
+	groups, err := b.ServicePlaylists(t.Context())
+	if err != nil || len(groups) != 1 || len(groups[0].Playlists) != 1 {
+		t.Fatalf("plugin library: %+v, %v", groups, err)
+	}
+	tracks, err := b.PlaylistTracks(t.Context(), groups[0].Playlists[0].ID)
+	if err != nil || len(tracks) != 1 || tracks[0].ID != "pl:mock/tui:song" {
+		t.Fatalf("plugin tracks: %+v, %v", tracks, err)
+	}
 
 	sim := &lockedScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
 	if err := sim.Init(); err != nil {
@@ -419,16 +492,17 @@ func TestRemoteTUIAndDesktopIPCPluginSources(t *testing.T) {
 	var badFail atomic.Bool
 	badFail.Store(true)
 
-	removeGood, err := a.PluginSources().Register("remote", "Remote", "good", "Remote Good", []string{"*.example.com"},
-		func(_ context.Context, q string) ([]media.Track, error) {
-			return []media.Track{{
+	removeGood, err := a.PluginSources().RegisterCatalog("remote", "Remote", "good", "Remote Good", []string{"*.example.com"},
+		func(_ context.Context, q string) (media.SearchResults, error) {
+			return media.SearchResults{Playlists: []media.Playlist{{ID: "mix", Title: "Plugin mix"}}, Tracks: []media.Track{{
 				ID: media.PluginSourceID("remote", "good", "r1"), Source: goodSrc,
 				Title: "Remote Plugin " + q, Artists: []media.Ref{{Name: "Remote Band"}}, DurationMs: 180000,
-			}}, nil
+			}}}, nil
 		},
 		func(context.Context, media.Track) (pluginsources.Audio, error) {
 			return pluginsources.Audio{URL: "https://cdn.example.com/r1.mp3", MimeType: "audio/mpeg"}, nil
 		},
+		mockPlaylistOptions(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -462,10 +536,7 @@ func TestRemoteTUIAndDesktopIPCPluginSources(t *testing.T) {
 				continue
 			}
 			fn.Register(s, func(ctx context.Context, q string) (media.SearchResults, error) {
-				tracks, err := a.PluginSources().Search(ctx, s, q)
-				res := catalog.EmptyResults()
-				res.Tracks = tracks
-				return res, err
+				return a.PluginSources().SearchCatalog(ctx, s, q)
 			})
 		}
 		return fn
@@ -557,8 +628,27 @@ func TestRemoteTUIAndDesktopIPCPluginSources(t *testing.T) {
 		return snap.Track != nil && snap.Track.ID == "pl:remote/good:r1" && snap.Track.Source == goodSrc
 	})
 
+	sim.InjectKey(tcell.KeyRune, '5', tcell.ModNone)
+	waitUntil(t, "remote account", 3*time.Second, func() bool { return strings.Contains(remoteScreenText(sim), "Signed in (Listener)") })
+	sim.InjectKey(tcell.KeyEnd, 0, tcell.ModNone)
+	sim.InjectKey(tcell.KeyEnter, 0, tcell.ModNone)
+	waitUntil(t, "account source selected", 3*time.Second, func() bool { return strings.Contains(remoteScreenText(sim), "[Remote Good]") })
+	sim.InjectKey(tcell.KeyBacktab, 0, tcell.ModNone)
+	waitUntil(t, "remote playlist summary", 3*time.Second, func() bool { return strings.Contains(remoteScreenText(sim), "Plugin mix") })
+	sim.InjectKey(tcell.KeyEnter, 0, tcell.ModNone)
+	waitUntil(t, "remote playlist tracks", 3*time.Second, func() bool { return strings.Contains(remoteScreenText(sim), "Playlist song") })
+	sim.InjectKey(tcell.KeyEnter, 0, tcell.ModNone)
+	waitUntil(t, "desktop playing playlist track", 3*time.Second, func() bool { snap := rb.Snapshot(); return snap.Track != nil && snap.Track.ID == "pl:remote/good:song" })
+	sim.InjectKey(tcell.KeyEscape, 0, tcell.ModNone)
+	sim.InjectKey(tcell.KeyTab, 0, tcell.ModNone)
 	// 4. Disable Remote Good on desktop while Remote TUI is filtered to it -> graceful error on search.
 	removeGood()
+	if _, err := rb.PlaylistTracks(t.Context(), "pl:remote/good:mix"); err == nil {
+		t.Fatal("disabled playlist still available")
+	}
+	if rows := rb.AccountStatuses(t.Context()); len(rows) != 1 || !rows[0].NoAuth || rows[0].ID != string(badSrc) {
+		t.Fatalf("stale accounts: %+v", rows)
+	}
 	sim.InjectKey(tcell.KeyRune, '/', tcell.ModNone)
 	sim.InjectKey(tcell.KeyEnter, 0, tcell.ModNone)
 	waitUntil(t, "remote TUI shows disabled plugin error", 5*time.Second, func() bool {
