@@ -17,6 +17,7 @@ Pass `--json` to any command for structured JSON output (positions and durations
 
 ```sh
 mixyun status --json
+mixyun watch --json                            # one status per line until Ctrl+C
 mixyun sources --json                          # list enabled built-in and plugin sources
 mixyun search "晴天" --source spotify --limit 5 --json
 mixyun play --id sp:123456                     # replace queue and play a track ID
@@ -24,6 +25,7 @@ mixyun play --query "晴天" --source youtube     # play the first search result
 mixyun queue --json                            # alias: queue list
 mixyun queue add sp:123456                     # append to manual queue
 mixyun queue next sp:123456                    # insert right after the current track
+mixyun queue next sp:123456 sp:789012          # insert both in argument order
 mixyun queue move 5 2                          # move upcoming index 5 to index 2
 mixyun queue remove 3                          # remove upcoming index 3
 mixyun queue remove @UID                       # address entries stably by uid from queue --json
@@ -49,6 +51,17 @@ mixyun play
 mixyun next
 mixyun previous
 ```
+
+`watch` prints the initial status (`event: snapshot` in JSON), then the latest
+status on track, playback state or queue changes (`event: change`). Bursts can
+coalesce. Progress ticks are omitted. Use `queue --json` for full queue details.
+Up to four subscriptions can share one running instance. Restart the command
+if the instance exits.
+
+`queue add` and `queue next` accept up to 50 IDs, including repeats. The player
+checks all IDs and resolves all tracks before editing the queue once. A failed
+lookup leaves the queue untouched. If the connection drops, check `queue`
+before retrying to avoid inserting duplicates.
 
 `like`, `liked`, `unlike` and `playlist add` accept `--id TRACK_ID` or use
 the current track, including while paused. Writes stay in Mixyun's local

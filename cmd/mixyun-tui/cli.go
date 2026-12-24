@@ -17,7 +17,8 @@ import (
 const usage = `Usage of mixyun:
        mixyun [tui | daemon | --version | --help]
        mixyun status | queue | play | pause | next | previous [--json]
-       mixyun queue list | queue add ID | queue next ID [--json]
+       mixyun watch [--json]                     # snapshot and changes as JSON lines
+       mixyun queue list | queue add ID... | queue next ID... [--json] (up to 50 IDs)
        mixyun queue remove INDEX | queue move FROM TO [--json]
        Queue edits take zero-based upcoming indices or @UID from queue --json.
        mixyun volume PERCENT | seek SECONDS [--json]
@@ -52,6 +53,11 @@ func parseCommand(args []string) (control.Request, error) {
 	r.Command = args[0]
 	args = args[1:]
 	switch r.Command {
+	case "watch":
+		if len(args) != 0 {
+			return r, errors.New("watch takes no arguments")
+		}
+		return r, nil
 	case "quality", "device", "devices":
 		if len(args) == 0 && r.Command != "device" {
 			return r, r.Validate()
@@ -167,7 +173,18 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		code = 1
 		var dirs paths.Dirs
 		dirs, err = paths.Resolve()
-		if err == nil {
+		if err == nil && r.Command == "watch" {
+			enc := json.NewEncoder(out)
+			err = control.Watch(ctx, dirs.Data, func(res control.Response) error {
+				if asJSON {
+					return enc.Encode(res)
+				}
+				return writeStatus(out, res)
+			})
+			if errors.Is(err, context.Canceled) {
+				return 0
+			}
+		} else if err == nil {
 			response, err = control.Call(ctx, dirs.Data, r)
 		}
 	}
@@ -217,30 +234,38 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		if len(response.Failed) > 0 {
 			fmt.Fprintln(errOut, "Unavailable sources:", response.Failed)
 		}
-	} else if st := response.Status; st != nil {
-		state := "paused"
-		switch {
-		case st.Error != "":
-			state = "error"
-		case st.Loading:
-			state = "loading"
-		case st.Waiting:
-			state = "waiting"
-		case st.Playing:
-			state = "playing"
-		case st.Track == nil:
-			state = "idle"
+	} else if response.Status != nil {
+		if writeStatus(out, response) != nil {
+			return 1
 		}
-		fmt.Fprintf(out, "%s · %s · %d%%", response.Instance, state, st.Volume)
-		if st.Track != nil {
-			fmt.Fprintf(out, " · %s — %s (%s) · %.1fs", st.Track.Title, st.Track.Artist, st.Track.ID, float64(st.Position)/1000)
-		}
-		fmt.Fprintln(out)
 	}
 	if !response.OK {
 		return code
 	}
 	return 0
+}
+
+func writeStatus(out io.Writer, response control.Response) error {
+	st := response.Status
+	state := "paused"
+	switch {
+	case st.Error != "":
+		state = "error"
+	case st.Loading:
+		state = "loading"
+	case st.Waiting:
+		state = "waiting"
+	case st.Playing:
+		state = "playing"
+	case st.Track == nil:
+		state = "idle"
+	}
+	line := fmt.Sprintf("%s · %s · %d%%", response.Instance, state, st.Volume)
+	if st.Track != nil {
+		line += fmt.Sprintf(" · %s — %s (%s) · %.1fs", st.Track.Title, st.Track.Artist, st.Track.ID, float64(st.Position)/1000)
+	}
+	_, err := fmt.Fprintln(out, line)
+	return err
 }
 
 // writeLyric prints the current lyric line of a track beside the player's
@@ -272,6 +297,11 @@ func parseQueue(args []string) (control.Request, error) {
 	r := control.Request{Command: "queue"}
 	if len(args) == 0 || len(args) == 1 && args[0] == "list" {
 		return r, nil
+	}
+	if len(args) > 2 && (args[0] == "add" || args[0] == "next") {
+		ids := args[1:]
+		r = control.Request{Command: "batch-" + args[0], IDs: &ids}
+		return r, r.Validate()
 	}
 	if len(args) == 2 && (args[0] == "add" || args[0] == "next") {
 		r.Command = "queue-" + args[0]
