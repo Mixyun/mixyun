@@ -43,6 +43,14 @@ func (a *App) StartTerminalControl() (func(), error) {
 		return fn.Only(only)
 	}
 	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, PluginSources: a.PluginSources(), Settings: a.settings.Get, Lyrics: a.controlLyrics,
+		BuiltinAccounts: func() []control.Account {
+			return []control.Account{
+				{ID: "youtube", Name: "YouTube Music", SignedIn: a.youtube.SignedIn()},
+				{ID: "spotify", Name: "Spotify", SignedIn: a.spotify.SignedIn()},
+				{ID: "navidrome", Name: "Navidrome", SignedIn: a.navidromeAccount().SignedIn},
+				{ID: "jellyfin", Name: "Jellyfin", SignedIn: a.jellyfinAccount().SignedIn},
+			}
+		},
 		Playlists: func() []media.Playlist { return a.library.Playlists() },
 		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },
 		Local:     a.library, AsSong: a.asSong,

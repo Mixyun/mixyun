@@ -97,4 +97,8 @@ Click view tabs, category headers, source filter chips, or retry badges; scroll 
 
 ## Plugin sources and synced lyrics
 
+Press `5` to refresh Accounts, select a plugin source and press `Enter` to search just that source. In Search, use `Tab` to reach Playlists, then `Enter` to open a playlist and play a selected track. Standalone Library also lists personal playlists from plugins that provide them.
+
+Sign in or out in the desktop app. When controlling a desktop, update both clients for account status and playlist browsing. Older desktops may show plugin sources with “Status unavailable”; you can still select them for song searches.
+
 Standalone TUI and `daemon` mode load enabled plugins from the shared `addons/plugins` folder, so plugin music sources (`plugin:<plugin>/<source>`) work in `mixyun sources`, `mixyun search`, `mixyun play`, and interactive Search. Synced and word-by-word lyrics use an event-driven clock (zero wakeups while paused or stopped) and automatically refresh when lyrics source settings change on desktop.

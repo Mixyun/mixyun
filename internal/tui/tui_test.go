@@ -179,7 +179,7 @@ func newFakeBackend(now time.Time) *fakeBackend {
 			},
 		},
 		accounts: []AccountStatus{
-			{ID: "spotify", Name: "Spotify", SignedIn: true, DesktopOnly: true},
+			{ID: "spotify", Name: "Spotify", SignedIn: true},
 		},
 	}
 }
