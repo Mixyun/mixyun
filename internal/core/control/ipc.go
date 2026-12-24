@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/player"
+
 	"github.com/fzn0x/mixmusic/internal/remote"
 	"github.com/fzn0x/mixmusic/internal/store"
 )
@@ -50,6 +52,7 @@ func Listen(dir, kind string, svc Service) (func(), error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 8)
+	watchers := make(chan struct{}, 4) // Reserve capacity for ordinary commands.
 	wg.Go(func() {
 		for {
 			conn, err := ln.Accept()
@@ -60,7 +63,7 @@ func Listen(dir, kind string, svc Service) (func(), error) {
 			case slots <- struct{}{}:
 				wg.Go(func() {
 					defer func() { <-slots }()
-					serve(ctx, conn, ep.Token, kind, svc)
+					serve(ctx, conn, ep.Token, kind, svc, watchers)
 				})
 			default:
 				conn.Close()
@@ -75,7 +78,7 @@ func Listen(dir, kind string, svc Service) (func(), error) {
 	}), nil
 }
 
-func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service) {
+func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service, watchers chan struct{}) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
@@ -85,8 +88,7 @@ func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service) 
 	if decoder.Decode(&msg) != nil || subtle.ConstantTimeCompare([]byte(msg.Token), []byte(token)) != 1 {
 		return
 	}
-	conn.SetDeadline(time.Now().Add(timeout))
-	request, done := context.WithTimeout(ctx, timeout-time.Second)
+	request, done := context.WithCancel(ctx)
 	defer done()
 	// Cancel an in-flight lookup if the caller exits before receiving its reply.
 	go func() {
@@ -94,7 +96,24 @@ func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service) 
 		_, _ = conn.Read(extra[:])
 		done()
 	}()
-	out, err := svc.execute(request, msg.Request)
+	if msg.Request == (Request{Command: "watch"}) && svc.Player != nil {
+		select {
+		case watchers <- struct{}{}:
+			defer func() { <-watchers }()
+			conn.SetDeadline(time.Time{})
+			streamStatus(request, conn, kind, svc.Player)
+		default:
+			_ = json.NewEncoder(conn).Encode(Response{Instance: kind, Error: "too many watchers"})
+		}
+		return
+	}
+	conn.SetDeadline(time.Now().Add(timeout))
+	bounded, cancel := context.WithTimeout(request, timeout-time.Second)
+	defer cancel()
+	if msg.Request == (Request{Command: "watch"}) {
+		msg.Request.Command = "status"
+	}
+	out, err := svc.execute(bounded, msg.Request)
 	out.Instance = kind
 	out.OK = err == nil
 	if err != nil {
@@ -103,26 +122,80 @@ func serve(ctx context.Context, conn net.Conn, token, kind string, svc Service) 
 	_ = json.NewEncoder(conn).Encode(out)
 }
 
+func streamStatus(ctx context.Context, conn net.Conn, kind string, p *player.Player) {
+	changed := make(chan struct{}, 1)
+	unsubscribe := p.Subscribe(func(e player.Event) {
+		if e == player.Progress {
+			return
+		}
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	})
+	defer unsubscribe()
+	enc := json.NewEncoder(conn)
+	event := "snapshot"
+	for {
+		conn.SetWriteDeadline(time.Now().Add(timeout))
+		if enc.Encode(Response{OK: true, Instance: kind, Event: event, Status: statusOf(p.State()), Tracks: []Track{}}) != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-changed:
+			event = "change"
+		}
+	}
+}
+
 func Call(ctx context.Context, dir string, request Request) (Response, error) {
 	var out Response
+	err := exchange(ctx, dir, request, func(_ net.Conn, dec *json.Decoder) error { return dec.Decode(&out) })
+	return out, err
+}
+
+// Watch receives a snapshot followed by coalesced player changes until cancellation.
+func Watch(ctx context.Context, dir string, emit func(Response) error) error {
+	return exchange(ctx, dir, Request{Command: "watch"}, func(conn net.Conn, dec *json.Decoder) error {
+		for {
+			var out Response
+			if err := dec.Decode(&out); err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				return err
+			}
+			if !out.OK {
+				return errors.New(out.Error)
+			}
+			conn.SetReadDeadline(time.Time{})
+			if err := emit(out); err != nil {
+				return err
+			}
+		}
+	})
+}
+
+func exchange(ctx context.Context, dir string, request Request, receive func(net.Conn, *json.Decoder) error) error {
 	ep, err := readEndpoint(dir)
 	if err != nil {
-		return out, err
+		return err
 	}
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp4", ep.Address)
 	if err != nil {
-		return out, err
+		return err
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	conn.SetDeadline(time.Now().Add(timeout))
 	if err := json.NewEncoder(conn).Encode(message{ep.Token, request}); err != nil {
-		return out, err
+		return err
 	}
-	err = json.NewDecoder(conn).Decode(&out)
-	return out, err
+	return receive(conn, json.NewDecoder(conn))
 }
 
 var errNoEndpoint = errors.New("no active CLI endpoint; start mixyun daemon, tui or desktop")

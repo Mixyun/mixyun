@@ -1,4 +1,4 @@
-// Package control serves one-shot terminal requests in the process that owns
+// Package control serves terminal requests in the process that owns
 // the library. Only compact, public track fields cross the local connection.
 package control
 
@@ -20,6 +20,7 @@ import (
 )
 
 type Request struct {
+	IDs      *[]string    `json:"ids,omitempty"`
 	Argument string       `json:"argument,omitempty"`
 	Index    int          `json:"index,omitempty"`
 	To       int          `json:"to,omitempty"`
@@ -128,6 +129,7 @@ const (
 )
 
 type Response struct {
+	Event     string                 `json:"event,omitempty"`
 	Accounts  []Account              `json:"accounts,omitempty"`
 	Liked     *bool                  `json:"liked,omitempty"`
 	Quality   settings.Quality       `json:"quality,omitempty"`
@@ -173,6 +175,17 @@ type Service struct {
 }
 
 func (r Request) Validate() error {
+	if r.IDs != nil || r.Command == "batch-add" || r.Command == "batch-next" {
+		if (r.Command != "batch-add" && r.Command != "batch-next") || r != (Request{Command: r.Command, IDs: r.IDs}) || r.IDs == nil || len(*r.IDs) < 2 || len(*r.IDs) > 50 {
+			return errors.New("expected 2 to 50 queue IDs")
+		}
+		for i, id := range *r.IDs {
+			if _, _, err := media.ParseID(id); err != nil {
+				return fmt.Errorf("track %d: %w", i+1, err)
+			}
+		}
+		return nil
+	}
 	if ok, err := r.validateLibraryAudio(); ok || err != nil {
 		return err
 	}
@@ -329,7 +342,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return svc.trackLyrics(ctx, r.Track)
 	}
 	switch r.Command {
-	case "accounts", "plugin-playlist", "sources", "search", "play", "queue-add", "queue-next", "next", "previous", "seek", "like", "unlike", "liked", "playlist-add":
+	case "accounts", "plugin-playlist", "sources", "search", "play", "queue-add", "queue-next", "batch-add", "batch-next", "next", "previous", "seek", "like", "unlike", "liked", "playlist-add":
 		svc.syncPlugins()
 	}
 	if r.Command == "sources" {
@@ -388,23 +401,27 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		}
 		selected = &tracks[0]
 	}
-	if r.ID != "" {
-		source, id, err := media.ParseID(r.ID)
+	var batch []media.Track
+	if r.IDs != nil {
+		for i, id := range *r.IDs {
+			if err := ctx.Err(); err != nil {
+				return out, err
+			}
+			track, err := svc.resolveTrack(ctx, id)
+			if err != nil {
+				return out, fmt.Errorf("track %d: %w", i+1, err)
+			}
+			batch = append(batch, track)
+		}
+		for _, track := range batch {
+			if svc.sourceDisabled(track.RecordingSource()) {
+				return out, errors.New("source disabled")
+			}
+		}
+	} else if r.ID != "" {
+		track, err := svc.resolveTrack(ctx, r.ID)
 		if err != nil {
 			return out, err
-		}
-		if svc.sourceDisabled(source) {
-			return out, errors.New("source disabled")
-		}
-		if svc.Lookup == nil {
-			return out, errors.New("track lookup unavailable")
-		}
-		track, err := svc.Lookup(ctx, source, id)
-		if errors.Is(err, pluginsources.ErrDisabled) {
-			return out, errors.New("source disabled")
-		}
-		if err != nil || track.ID != r.ID || track.RecordingSource() != source {
-			return out, errors.New("track unavailable or source disabled")
 		}
 		selected = &track
 	}
@@ -437,6 +454,10 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 		return out, err
 	}
 	switch r.Command {
+	case "batch-add":
+		p.Enqueue(batch)
+	case "batch-next":
+		p.PlayNext(batch)
 	case "queue-add":
 		p.Enqueue([]media.Track{*selected})
 	case "queue-next":
@@ -526,6 +547,27 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 	}
 	out.Status = statusOf(state)
 	return out, nil
+}
+
+func (svc Service) resolveTrack(ctx context.Context, key string) (media.Track, error) {
+	source, id, err := media.ParseID(key)
+	if err != nil {
+		return media.Track{}, err
+	}
+	if svc.sourceDisabled(source) {
+		return media.Track{}, errors.New("source disabled")
+	}
+	if svc.Lookup == nil {
+		return media.Track{}, errors.New("track lookup unavailable")
+	}
+	track, err := svc.Lookup(ctx, source, id)
+	if errors.Is(err, pluginsources.ErrDisabled) {
+		return media.Track{}, errors.New("source disabled")
+	}
+	if err != nil || track.ID != key || track.RecordingSource() != source {
+		return media.Track{}, errors.New("track unavailable or source disabled")
+	}
+	return track, nil
 }
 
 // statusOf describes a player state without changing it.

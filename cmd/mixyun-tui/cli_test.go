@@ -288,7 +288,13 @@ func TestParseQueueCommand(t *testing.T) {
 			t.Errorf("%s: %+v %v", tc.args, got, err)
 		}
 	}
-	for _, args := range []string{"queue list extra", "queue add", "queue add sp:42 sp:43", "queue next 42", "queue next sp:", "queue remove -1", "queue remove 1.5", "queue remove @", "queue move 2", "queue move 3 x", "queue move 2 -1", "queue move 1 2 3", "queue unknown", "queue-remove"} {
+	for _, args := range []string{"queue add sp:42 sp:43", "queue next sp:42 sp:43"} {
+		r, err := parseCommand(strings.Fields(args))
+		if err != nil || r.IDs == nil || strings.Join(*r.IDs, ",") != "sp:42,sp:43" {
+			t.Errorf("%s: %+v %v", args, r, err)
+		}
+	}
+	for _, args := range []string{"watch extra", "queue list extra", "queue add", "queue add sp:42 sp:", "queue next 42", "queue next sp:", "queue remove -1", "queue remove 1.5", "queue remove @", "queue move 2", "queue move 3 x", "queue move 2 -1", "queue move 1 2 3", "queue unknown", "queue-remove"} {
 		if _, err := parseCommand(strings.Fields(args)); err == nil {
 			t.Errorf("accepted %s", args)
 		}
