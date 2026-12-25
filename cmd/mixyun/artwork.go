@@ -35,10 +35,11 @@ type artKey struct {
 }
 
 type artEntry struct {
-	tones backdropTones
-	bmp   *ui.Bitmap
-	size  int
-	used  uint64
+	tones    backdropTones
+	bmp      *ui.Bitmap
+	size     int
+	original bool // unscaled pixels can serve other buckets without resampling
+	used     uint64
 	// host is the address's host.
 	host    string
 	loading bool
@@ -107,6 +108,13 @@ func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
 	}
 	a.clock++
 	e, ok := a.m[k]
+	if !ok || (e.bmp == nil && !e.loading) {
+		if same := a.originalCover(k); same != nil {
+			delete(a.m, k)
+			same.used = a.clock
+			return same.bmp
+		}
+	}
 	if !ok {
 		e = &artEntry{}
 		if u, err := url.Parse(k.url); err == nil {
@@ -128,14 +136,16 @@ func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
 	return e.bmp
 }
 
+var artBuckets = [...]int{64, 96, 128, 192, 256, 384, 512, 768, 1024}
+
 // bucket rounds a size up to one of the few sizes images are kept at.
 func bucket(px int) int {
-	for _, b := range []int{64, 96, 128, 192, 256, 384, 512, 768} {
+	for _, b := range artBuckets {
 		if px <= b {
 			return b
 		}
 	}
-	return 1024
+	return artBuckets[len(artBuckets)-1]
 }
 
 // backdropURL returns the softened backdrop of the artwork at rawURL,
@@ -148,7 +158,7 @@ func (a *artworks) backdropURL(c *ui.Context, rawURL string) *ui.Bitmap {
 }
 
 func (a *artworks) fetch(k artKey, e *artEntry) {
-	img, err := a.load(k)
+	img, original, err := a.load(k)
 	if err != nil {
 		a.update(func() {
 			e.loading = false
@@ -170,6 +180,14 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		e.loading = false
 		if a.m[k] != e {
 			return // dropped meanwhile
+		}
+		if original {
+			if same := a.originalCover(k); same != nil {
+				same.used = max(same.used, e.used)
+				delete(a.m, k)
+				return
+			}
+			e.original = true
 		}
 		e.tones = tones
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
@@ -224,11 +242,13 @@ func artColorWait(err error) time.Duration {
 }
 
 // load gets an image and scales it down to k's size.
-func (a *artworks) load(k artKey) (image.Image, error) {
+func (a *artworks) load(k artKey) (image.Image, bool, error) {
 	src, err := a.src.Image(context.Background(), k.url)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	b := src.Bounds()
+	original := !k.backdrop && max(b.Dx(), b.Dy()) <= k.px
 	img := scaleDown(src, k.px)
 	if k.phosphor {
 		img = phosphorize(img)
@@ -236,7 +256,29 @@ func (a *artworks) load(k artKey) (image.Image, error) {
 	if k.backdrop {
 		img = blurBackdrop(img)
 	}
-	return img, nil
+	return img, original, nil
+}
+
+// A source smaller than both requests produces identical pixels. Keep one
+// bitmap (and GPU texture) even when two sizes finish loading together.
+func (a *artworks) originalCover(k artKey) *artEntry {
+	if k.backdrop {
+		return nil
+	}
+	for _, px := range artBuckets {
+		other := k
+		other.px = px
+		if other == k {
+			continue
+		}
+		if e := a.m[other]; e != nil && e.original {
+			w, h := e.bmp.Size()
+			if max(w, h) <= k.px {
+				return e
+			}
+		}
+	}
+	return nil
 }
 
 // CatmullRom's scratch buffer takes 32 bytes per output column per
