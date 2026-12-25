@@ -467,8 +467,9 @@ type shell struct {
 	// plainKeys are the commands' keys without modifiers that a focused
 	// control takes, as the frame's runShortcuts found them;
 	// themeCommands choose the themes, made once for the add-ons.
-	plainKeys     []plainKey
-	themeCommands []command
+	plainKeys              []plainKey
+	themeCommands          []command
+	keyCommands, styleKeys []command
 	// offer is the new version the window offers, until the user answers;
 	// updating is set while it downloads, updated once it is installed.
 	offer                   *app.Release

@@ -69,6 +69,7 @@ func wavySliderMarked(c *ui.Context, v *float64, lo, hi float64, moving bool, ma
 		frac = float32(min(max((*v-lo)/(hi-lo), 0), 1))
 	}
 	rtl := c.Direction() == ui.RightToLeft
+	active := c.WindowActive() || sl.Hovered() || sl.Pressed()
 	still := c.Preferences().ReduceMotion
 	// Under Reduce Motion, both go to their ends at once.
 	rise := sl.Animate("wave", b2f(moving), waveEase)
@@ -105,7 +106,7 @@ func wavySliderMarked(c *ui.Context, v *float64, lo, hi float64, moving bool, ma
 				rest.X = mirror(track.X + track.W)
 			}
 			p.Fill(rest, t.Border, h/2)
-			strokeWave(p, points, track.X+h/2, x-h/2, cy, h, rise*waveHeight, still, mirror, t.Accent)
+			strokeWave(p, points, track.X+h/2, x-h/2, cy, h, rise*waveHeight, still, active, mirror, t.Accent)
 		}
 		if marks != nil {
 			marks(p, ui.Rect{X: r.X + kw/2, Y: track.Y, W: r.W - kw, H: h}, rtl)
@@ -119,11 +120,11 @@ func wavySliderMarked(c *ui.Context, v *float64, lo, hi float64, moving bool, ma
 // height above cy and falling as far below it, in col, reusing *points. It
 // moves along from the frame's time unless still is set, and mirror maps
 // the x of a point, to run it right to left.
-func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height float32, still bool, mirror func(float32) float32, col ui.Color) {
+func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height float32, still, active bool, mirror func(float32) float32, col ui.Color) {
 	phase := float32(0)
 	if !still {
 		phase = wavePhase(p.Now())
-		playbackFrame(p, 30)
+		decorationFrame(p, active, 30)
 	}
 	*points = wavePoints((*points)[:0], x0, x1, cy, height, phase)
 	for i := range *points {
@@ -202,4 +203,15 @@ func playbackFrame(p *ui.Painter, fallback float32) {
 		return
 	}
 	p.AnimationFrameRate(fallback)
+}
+
+// Unfocused desktop windows may still be visible beside another app.
+// Keep decorative motion at its fallback rate until focus or interaction
+// returns. Lyrics have their own display-paced clock.
+func decorationFrame(p *ui.Painter, active bool, fallback float32) {
+	if active {
+		playbackFrame(p, fallback)
+	} else {
+		p.AnimationFrameRate(fallback)
+	}
 }
