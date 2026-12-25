@@ -133,7 +133,7 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 	default:
 		rowAttrs = append(rowAttrs, style.Hover(style.Background(k.hover)))
 	}
-	row := ui.Row().Key(key + "-" + rowSuffix).Style(rowAttrs...)
+	row := ui.Row().Key(key + "-" + rowSuffix).Style(rowAttrs...).Tooltip(t.Title)
 	play := func() {
 		if current {
 			s.p.Toggle()
@@ -169,15 +169,13 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		}
 	})
 	s.pickRow(row, key, i, t, tracks, current)
-	var clicked func()
 	if onPhone {
-		clicked = func() {
+		row.OnClick(func() {
 			s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
 			if !s.picking(key) {
 				play()
 			}
-		}
-		row.OnClick(clicked)
+		})
 	}
 	menu := func(m *ui.Menu) {
 		s.trackMenu(m, t)
@@ -270,10 +268,7 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		})
 		ui.Column().Style(style.Grow(2), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
-				title := ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(t.Title).OnPointer(pressed)
-				if clicked != nil {
-					title.OnClick(clicked)
-				}
+				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
 				s.explicitMark(t, sub)
 				if o.titleBadge != nil {
 					o.titleBadge(i, t, ink, sub)
