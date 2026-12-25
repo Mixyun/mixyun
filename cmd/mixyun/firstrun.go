@@ -13,6 +13,8 @@ import (
 type welcomeGuide struct {
 	open bool
 	step int
+
+	syncOpen, accountsOpen, lyricsOpen, agentOpen bool
 }
 
 // welcomeSteps are the steps of the guide of the first launch: each builds
@@ -20,21 +22,43 @@ type welcomeGuide struct {
 // them, so that Next straight through is a working setup. The steps change
 // at once, without sliding, for the desktop that asks for less motion too.
 var welcomeSteps = []func(*shell, *ui.Context){
-	(*shell).languageSettings,
-	// A computer that joins the others first takes their settings in,
-	// which the steps after show.
-	(*shell).welcomeSync,
+	func(s *shell, c *ui.Context) {
+		s.languageSettings(c)
+		// Import settings before customizing this computer.
+		s.welcomeOption(c, "sync", locales.SettingsTabSync(), &s.welcome.syncOpen, s.welcomeSync)
+	},
+	func(s *shell, c *ui.Context) {
+		s.sourceSettings(c)
+		s.welcomeOption(c, "accounts", locales.SettingsTabAccounts(), &s.welcome.accountsOpen, s.accountSettings)
+	},
 	func(s *shell, c *ui.Context) {
 		s.themeSettings(c)
 		s.layoutSettings(c)
 	},
-	(*shell).sourceSettings,
-	(*shell).accountSettings,
 	func(s *shell, c *ui.Context) {
-		s.group(c, locales.LyricsSettingsGroup(), func() { s.translateToRow(c) })
+		s.startSettings(c)
+		s.welcomeOption(c, "lyrics", locales.LyricsSettingsGroup(), &s.welcome.lyricsOpen, func(c *ui.Context) { s.translateToRow(c) })
+		s.welcomeOption(c, "agent", locales.AgentSetupTitle(), &s.welcome.agentOpen, s.agentSetup)
 	},
-	(*shell).startSettings,
-	(*shell).agentSetup,
+}
+
+// Keep optional forms closed until requested. Back preserves open sections.
+func (s *shell) welcomeOption(c *ui.Context, key, label string, open *bool, show func(*ui.Context)) {
+	b := s.buttonBase(c.Key("welcome-" + key)).Label(label).Expanded(*open).Gap(8).Height(40).AlignSelf(ui.Start).Cursor(ui.CursorPointer)
+	if b.Clicked() {
+		*open = !*open
+	}
+	ink := s.lk.text
+	if b.Hovered() {
+		ink = s.lk.accent
+	}
+	b.Children(func() {
+		ui.Icon(c, icon(pick(*open, "chevronDown", "chevronRight"))).FontSize(16).TextColor(ink)
+		ui.Text(c, label).FontSize(s.lk.bodySize()).TextColor(ink)
+	})
+	if *open {
+		show(c)
+	}
 }
 
 // welcomeSync is the guide's step of the sync between computers: what
