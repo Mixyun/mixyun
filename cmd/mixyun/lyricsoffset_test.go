@@ -28,7 +28,7 @@ func TestLyricLineKeys(t *testing.T) {
 	s.toggleStage()
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("lyrics stage did not open")
 	}
 	press(ui.KeyUp, 13500*time.Millisecond)
@@ -47,7 +47,9 @@ func pressNamed(t *testing.T, s *shell, tt *ui.Tester, mods ui.Modifiers, name s
 	if !ok {
 		t.Fatalf("no button %q: %q", name, tt.Texts())
 	}
-	tt.ClickAtWith(mods, a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+	p := ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2}
+	tt.Press(p, mods)
+	tt.Release(p)
 	s.drain()
 	tt.Frame()
 	tt.Frame()
@@ -277,7 +279,7 @@ func TestLyricsTimingNotch(t *testing.T) {
 // the speed, and it adds to the song's own.
 func TestLyricsTimingEverySong(t *testing.T) {
 	s, tt := sungIn(t, "en", lanternLines, 59*time.Second)
-	tt.SetSize(1280, 2400)
+	tt.Resize(1280, 2400)
 	show(s, tt, "/settings/lyrics")
 	showsAll(t, tt, "Settings › Lyrics", "Lyrics timing", locales.LyricsTimingDescription())
 	if got := s.drafts["lyrics-offset-ms"].text; got != "as timed" {
@@ -352,7 +354,7 @@ func TestPseudoLocaleLyricsTiming(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refresh()
-	tt.SetSize(1280, 2400)
+	tt.Resize(1280, 2400)
 	show(s, tt, "/settings/lyrics")
 	checkPseudo(t, "Settings › Lyrics", tt.Texts(), names...)
 	if got := s.drafts["lyrics-offset-ms"].text; !strings.HasPrefix(got, "[") || !strings.Contains(got, "1.2") {
@@ -377,11 +379,11 @@ func TestRenderLyricsTiming(t *testing.T) {
 		}
 		s.refresh()
 		name := string(layout) + "-lyrics-timing-"
-		tt.SetSize(1000, 700)
+		tt.Resize(1000, 700)
 		renderTo(t, s, tt, dir, name+"panel")
 		s.svc.Catalog.SetLyricsOffset(testTracks[0], shownLyrics(s), 350*time.Millisecond)
 		renderTo(t, s, tt, dir, name+"panel-moved")
-		tt.SetSize(1280, 900)
+		tt.Resize(1280, 900)
 		show(s, tt, "/now-playing")
 		renderTo(t, s, tt, dir, name+"page")
 		st = s.svc.Preferences.Get()

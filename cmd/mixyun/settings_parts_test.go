@@ -153,7 +153,7 @@ func TestSettingsSectionsStill(t *testing.T) {
 	show(s, tt, "/settings/playback")
 	places := func() (ui.Rect, ui.Rect) {
 		t.Helper()
-		box, ok := tt.Access(locales.SettingsSearchLabel())
+		box, ok := tt.AccessNamed(locales.SettingsSearchLabel())
 		tab, found := tt.AccessByRole(ui.RoleTab, "general")
 		if !ok || !found {
 			t.Fatalf("no search box or section: %q", tt.Texts())
@@ -166,7 +166,7 @@ func TestSettingsSectionsStill(t *testing.T) {
 		t.Errorf("the search box %+v isn't over the sections %+v", box, tab)
 	}
 	for range 6 {
-		tt.Scroll(900, 500, 0, 120)
+		tt.Scroll(ui.Point{X: 900, Y: 500}, 0, 120)
 		tt.Frame()
 	}
 	tt.Advance(time.Second)
@@ -189,9 +189,9 @@ func TestSettingsSectionScrollbar(t *testing.T) {
 	}
 	tab := general.Bounds
 	edge, middle := tab.X+tab.W-5, tab.Y+tab.H/2
-	window.Move(edge, middle)
+	window.MoveTo(ui.Point{X: edge, Y: middle})
 	window.Frame()
-	window.ClickAt(edge, middle)
+	window.ClickAt(ui.Point{X: edge, Y: middle})
 	app.drain()
 	window.Frame()
 	if got := app.router.Path(); got != "/settings/general" {
@@ -199,12 +199,12 @@ func TestSettingsSectionScrollbar(t *testing.T) {
 	}
 	window.Advance(time.Second)
 	track := tab.X + tab.W + 10
-	window.Move(track, middle)
+	window.MoveTo(ui.Point{X: track, Y: middle})
 	window.Frame()
-	window.Press(track, middle)
-	window.Move(track, middle+16)
+	window.Press(ui.Point{X: track, Y: middle}, 0)
+	window.MoveTo(ui.Point{X: track, Y: middle + 16})
 	window.Frame()
-	window.Release(track, middle+16)
+	window.Release(ui.Point{X: track, Y: middle + 16})
 	window.Frame()
 	after, found := window.AccessByRole(ui.RoleTab, "general")
 	if !found || after.Bounds.Y >= tab.Y || app.pageY() != 0 {

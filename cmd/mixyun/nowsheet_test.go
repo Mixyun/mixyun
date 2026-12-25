@@ -41,12 +41,12 @@ func settle(tt *ui.Tester) {
 
 // fingerSwipe drags a finger from (x0, y0) to (x1, y1) and lets it go.
 func fingerSwipe(tt *ui.Tester, x0, y0, x1, y1 float32) {
-	tt.FingerDown(x0, y0)
+	tt.FingerDown(ui.Point{X: x0, Y: y0})
 	for i := float32(1); i <= 10; i++ {
-		tt.FingerMove(x0+(x1-x0)*i/10, y0+(y1-y0)*i/10)
+		tt.FingerMove(ui.Point{X: x0 + (x1-x0)*i/10, Y: y0 + (y1-y0)*i/10})
 		tt.Advance(16 * time.Millisecond)
 	}
-	tt.FingerUp(x1, y1)
+	tt.FingerUp(ui.Point{X: x1, Y: y1})
 	settle(tt)
 }
 
@@ -66,12 +66,12 @@ func TestPhoneNowPlayingSheet(t *testing.T) {
 	}
 	tapOn(t, s, tt, s.lk.words(locales.PanelUpNext()))
 	settle(tt)
-	if s.phone.pages.Page != sheetQueue || !tt.HasText("Strobe") {
-		t.Fatalf("Up next shows page %d: %q", s.phone.pages.Page, tt.Texts())
+	if s.phone.pages.pageSignal().Peek() != sheetQueue || !tt.HasText("Strobe") {
+		t.Fatalf("Up next shows page %d: %q", s.phone.pages.pageSignal().Peek(), tt.Texts())
 	}
 	fingerSwipe(tt, 60, 500, 340, 500)
-	if s.phone.pages.Page != sheetLyrics {
-		t.Errorf("a swipe from the queue went to page %d, want the lyrics", s.phone.pages.Page)
+	if s.phone.pages.pageSignal().Peek() != sheetLyrics {
+		t.Errorf("a swipe from the queue went to page %d, want the lyrics", s.phone.pages.pageSignal().Peek())
 	}
 	tt.Key(0, ui.KeyEscape)
 	settle(tt)
@@ -102,19 +102,19 @@ func TestPhoneSheetSeekKeepsTheFinger(t *testing.T) {
 				t.Fatalf("the sheet has no seek bar: %q", tt.Texts())
 			}
 			x, y := bar.X+bar.W/2, bar.Y+bar.H/2
-			tt.FingerDown(x, y)
+			tt.FingerDown(ui.Point{X: x, Y: y})
 			tt.Advance(hold)
 			for i := float32(1); i <= 8; i++ {
-				tt.FingerMove(x+dir*i*12, y)
+				tt.FingerMove(ui.Point{X: x + dir*i*12, Y: y})
 				tt.Advance(16 * time.Millisecond)
 			}
 			moved, _ := tt.Find(locales.PlayerSeek())
-			at[dir] = s.seekTo
-			tt.FingerUp(x+dir*96, y)
+			at[dir] = s.seekTo.Peek()
+			tt.FingerUp(ui.Point{X: x + dir*96, Y: y})
 			settle(tt)
-			if moved.X != bar.X || s.phone.pages.Page != sheetPlaying {
+			if moved.X != bar.X || s.phone.pages.pageSignal().Peek() != sheetPlaying {
 				t.Errorf("a drag of %+.0f after %v: the bar went from %v to %v, and the sheet to page %d",
-					dir*96, hold, bar.X, moved.X, s.phone.pages.Page)
+					dir*96, hold, bar.X, moved.X, s.phone.pages.pageSignal().Peek())
 			}
 		}
 		// 96 DIPs either way of the bar's middle: a third of the track at least.
@@ -142,7 +142,7 @@ func TestPhoneNowPlayingSheetCloses(t *testing.T) {
 	}
 
 	s, tt = sheetShell(t)
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	if s.phone.sheet {
 		t.Error("a window as wide as a computer's kept the sheet")
 	}
@@ -202,14 +202,14 @@ func TestPhoneSheetFillsTheScreen(t *testing.T) {
 func TestPhoneNowPlayingSheetStage(t *testing.T) {
 	s, tt := sheetShell(t)
 	tapOn(t, s, tt, locales.LyricsFullScreen())
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("the sheet's full screen button left the lyrics closed")
 	}
-	s.stage.open = false
-	s.phone.pages.Page = sheetLyrics
+	s.stageOpenSignal().Set(false)
+	s.phone.pages.pageSignal().Set(sheetLyrics)
 	settle(tt)
 	tapOn(t, s, tt, locales.LyricsFullScreen())
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("the sheet's lyrics' full screen button left them closed")
 	}
 }
@@ -225,14 +225,14 @@ func TestPhoneLyricsStayWhereScrolled(t *testing.T) {
 	}
 	// A finger scrolls ahead, then rests as its user reads.
 	x, y := float32(196), float32(700)
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(x, y-float32(i)*30)
+		tt.FingerMove(ui.Point{X: x, Y: y - float32(i)*30})
 		tt.Advance(16 * time.Millisecond)
 	}
 	// Still as it lifts, so that it flings nothing on.
 	tt.Advance(300 * time.Millisecond)
-	tt.FingerUp(x, y-300)
+	tt.FingerUp(ui.Point{X: x, Y: y - 300})
 	read, ok := tt.Find("Line number 20")
 	if !ok {
 		t.Fatalf("the finger didn't scroll to line 20: %q", tt.Texts())
@@ -282,7 +282,7 @@ func sheetLyricsAt(t *testing.T, sec int) (s *shell, tt *ui.Tester, at func(sec 
 	}
 	at(sec)
 	s.openNowSheet()
-	s.phone.pages.Page = sheetLyrics
+	s.phone.pages.pageSignal().Set(sheetLyrics)
 	tt.Frame()
 	tt.Advance(time.Second)
 	return s, tt, at
@@ -340,7 +340,7 @@ func TestPhoneLyricsBlur(t *testing.T) {
 	}
 	blurred := tt.Image()
 	// Scrolling manually enters reading mode, clearing the blur so lines are crisp.
-	tt.Scroll(far.X+far.W/2, far.Y+far.H/2, 0, 1)
+	tt.Scroll(ui.Point{X: far.X + far.W/2, Y: far.Y + far.H/2}, 0, 1)
 	tt.Advance(time.Second)
 	crisp := tt.Image()
 	far2, ok := tt.Find("Line number 14")
@@ -408,8 +408,8 @@ func TestPhoneLyricsSheetSwipe(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
 	// A moderate ~35% swipe left crosses cleanly from Lyrics to Up next.
 	fingerSwipe(tt, 280, 500, 140, 500)
-	if s.phone.pages.Page != sheetQueue {
-		t.Fatalf("35%% swipe left from lyrics landed on page %d, want queue (%d)", s.phone.pages.Page, sheetQueue)
+	if s.phone.pages.pageSignal().Peek() != sheetQueue {
+		t.Fatalf("35%% swipe left from lyrics landed on page %d, want queue (%d)", s.phone.pages.pageSignal().Peek(), sheetQueue)
 	}
 	if readingLyrics(&s.lyricsView.sheet) {
 		t.Errorf("horizontal pager swipe on lyrics falsely triggered reading mode")
@@ -417,21 +417,21 @@ func TestPhoneLyricsSheetSwipe(t *testing.T) {
 	// Two consecutive swipes right without waiting for the first spring to stop
 	// cross from Up next -> Lyrics -> Now playing without stalling on Lyrics.
 	quickSwipe := func(x0, x1 float32) {
-		tt.FingerDown(x0, 500)
+		tt.FingerDown(ui.Point{X: x0, Y: 500})
 		for i := float32(1); i <= 6; i++ {
-			tt.FingerMove(x0+(x1-x0)*i/6, 500)
+			tt.FingerMove(ui.Point{X: x0 + (x1-x0)*i/6, Y: 500})
 			tt.Advance(16 * time.Millisecond)
 		}
-		tt.FingerUp(x1, 500)
+		tt.FingerUp(ui.Point{X: x1, Y: 500})
 		tt.Advance(48 * time.Millisecond)
 	}
 	quickSwipe(120, 280)
-	if s.phone.pages.Page != sheetLyrics {
-		t.Fatalf("first quick swipe right landed on page %d, want lyrics (%d)", s.phone.pages.Page, sheetLyrics)
+	if s.phone.pages.pageSignal().Peek() != sheetLyrics {
+		t.Fatalf("first quick swipe right landed on page %d, want lyrics (%d)", s.phone.pages.pageSignal().Peek(), sheetLyrics)
 	}
 	quickSwipe(120, 280)
 	settle(tt)
-	if s.phone.pages.Page != sheetPlaying {
-		t.Fatalf("second quick swipe right mid-transition landed on page %d, want playing (%d)", s.phone.pages.Page, sheetPlaying)
+	if s.phone.pages.pageSignal().Peek() != sheetPlaying {
+		t.Fatalf("second quick swipe right mid-transition landed on page %d, want playing (%d)", s.phone.pages.pageSignal().Peek(), sheetPlaying)
 	}
 }

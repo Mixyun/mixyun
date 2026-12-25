@@ -38,7 +38,15 @@ func pickPage(t *testing.T) (*shell, *ui.Tester) {
 // clickRow clicks the row of the track titled title with mods held.
 func clickRow(t *testing.T, s *shell, tt *ui.Tester, mods ui.Modifiers, title string) {
 	t.Helper()
-	if err := tt.ClickWith(mods, title); err != nil {
+	var err error
+	if mods != 0 {
+		tt.HoldModifiers(mods)
+		err = tt.Click(title)
+		tt.HoldModifiers(0)
+	} else {
+		err = tt.Click(title)
+	}
+	if err != nil {
 		t.Fatalf("clicking %q: %v; the window shows %q", title, err, tt.Texts())
 	}
 	s.drain()
@@ -79,7 +87,7 @@ func TestSelectTracks(t *testing.T) {
 	if got, want := picked(s), titlesOf(3); !slices.Equal(got, want) || !tt.HasText("1 selected") {
 		t.Fatalf("selected %q, want %q; the window shows %q", got, want, tt.Texts())
 	}
-	if _, ok := tt.Access("Select " + pickTracks[0].Title); !ok {
+	if _, ok := tt.AccessNamed("Select " + pickTracks[0].Title); !ok {
 		t.Error("the rows show no check boxes")
 	}
 	// Once one is, a plain click selects another.
@@ -112,7 +120,7 @@ func TestSelectTracks(t *testing.T) {
 	if len(s.picks.ids) != 0 || tt.HasText("2 selected") {
 		t.Errorf("after Escape, %q are selected; the window shows %q", picked(s), tt.Texts())
 	}
-	if _, ok := tt.Access("Select " + pickTracks[0].Title); ok {
+	if _, ok := tt.AccessNamed("Select " + pickTracks[0].Title); ok {
 		t.Error("the check boxes stay")
 	}
 }
@@ -138,7 +146,10 @@ func TestSelectFromMenu(t *testing.T) {
 		t.Fatalf("selected %q, want %q", got, want)
 	}
 	click(t, s, tt, "Select "+pickTracks[2].Title)
-	if err := tt.ClickWith(ui.Shift, "Select "+pickTracks[4].Title); err != nil {
+	tt.HoldModifiers(ui.Shift)
+	err := tt.Click("Select " + pickTracks[4].Title)
+	tt.HoldModifiers(0)
+	if err != nil {
 		t.Fatal(err)
 	}
 	s.drain()
@@ -231,7 +242,7 @@ func TestSelectDownload(t *testing.T) {
 	if k := s.kept.State(pickTracks[3].ID).Kind; k != downloads.None {
 		t.Errorf("a track not selected is %v", k)
 	}
-	if _, ok := tt.Access("Download the selected tracks"); ok {
+	if _, ok := tt.AccessNamed("Download the selected tracks"); ok {
 		t.Error("Download stays with all of them waiting")
 	}
 }

@@ -252,6 +252,6 @@ func TestRenderZoom(t *testing.T) {
 	s.setZoom(1)
 	renderTo(t, s, tall, dir, "zoom-setting")
 	s.setZoom(1.5)
-	mini := ui.NewTester(s.miniView, int(miniWidth*1.5), int(miniHeight*1.5))
+	mini := ui.NewTester(s.miniView, float32(int(miniWidth*1.5)), float32(int(miniHeight*1.5)))
 	renderTo(t, s, mini, dir, "zoom-mini-150")
 }

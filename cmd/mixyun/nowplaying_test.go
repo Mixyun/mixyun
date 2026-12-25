@@ -46,7 +46,7 @@ func TestNowPlayingFillsTheWindow(t *testing.T) {
 		tt.Frame()
 	}
 	short := s.lyricsView.room
-	tt.SetSize(1280, 1220)
+	tt.Resize(1280, 1220)
 	for range 4 {
 		tt.Frame()
 	}
@@ -86,20 +86,20 @@ func TestNowPlayingPointerControls(t *testing.T) {
 			}
 		}
 	}
-	tt.Move(900, 410)
+	tt.MoveTo(ui.Point{X: 900, Y: 410})
 	check(true)
 	tt.Advance(2 * time.Second)
-	tt.Move(900, 420)
+	tt.MoveTo(ui.Point{X: 900, Y: 420})
 	tt.Frame()
 	tt.Advance(time.Second)
 	check(true)
 	tt.Advance(2 * time.Second)
 	check(false)
-	tt.Move(640, 410)
+	tt.MoveTo(ui.Point{X: 640, Y: 410})
 	check(true)
-	tt.Move(-10, -10)
+	tt.MoveTo(ui.Point{X: -10, Y: -10})
 	check(false)
-	tt.Move(640, 410)
+	tt.MoveTo(ui.Point{X: 640, Y: 410})
 	check(true)
 	if seek, ok := tt.Find(locales.PlayerSeek()); !ok || seek.X < s.railWidth() {
 		t.Fatalf("navigation covers playback: %v", seek)
@@ -119,7 +119,7 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 		t.Fatalf("next %v, second %v", next, second)
 	}
 	before, _ := tt.Find(testTracks[1].Title)
-	tt.Move(next.X+10, next.Y+10)
+	tt.MoveTo(ui.Point{X: next.X + 10, Y: next.Y + 10})
 	tt.Frame()
 	if after, ok := tt.Find(testTracks[1].Title); !ok || before != after {
 		t.Fatalf("hover moved the track title from %v to %v", before, after)
@@ -139,8 +139,8 @@ func TestNowPlayingDeck(t *testing.T) {
 	show(s, tt, "/now-playing")
 	for _, size := range [][2]int{{1100, 800}, {600, 480}, {1280, 480}} {
 		w, h := size[0], size[1]
-		tt.SetSize(w, h)
-		tt.Move(float32(w)/2, float32(h)/2)
+		tt.Resize(float32(w), float32(h))
+		tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 		for range 4 {
 			tt.Frame()
 		}
@@ -187,7 +187,7 @@ func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lyric row")
 	}
-	tt.Scroll(row.X+row.W/2, row.Y+row.H/2, 0, 300)
+	tt.Scroll(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, 0, 300)
 	tt.Frame()
 	view := &s.lyricsView.page
 	if !readingLyrics(view) {
@@ -198,14 +198,14 @@ func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 		t.Fatal("missing progress slider")
 	}
 	y := bar.Y + bar.H/2
-	tt.Press(bar.X+bar.W/4, y)
+	tt.Press(ui.Point{X: bar.X + bar.W/4, Y: y}, 0)
 	tt.Frame()
-	tt.Move(bar.X+bar.W/2, y)
+	tt.MoveTo(ui.Point{X: bar.X + bar.W/2, Y: y})
 	tt.Frame()
 	if !readingLyrics(view) {
 		t.Fatal("drag interrupted reading before release")
 	}
-	tt.Release(bar.X+bar.W/2, y)
+	tt.Release(ui.Point{X: bar.X + bar.W/2, Y: y})
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return (st.Position - 100*time.Second).Abs() < 2*time.Second })
 	tt.Frame()

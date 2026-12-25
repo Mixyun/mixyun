@@ -31,7 +31,7 @@ func TestLyricSizeSliderReachesTheEnds(t *testing.T) {
 		return a.Bounds
 	}
 	b := slider()
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Key(0, ui.KeyEnd)
 	if got := s.set.LyricsSize; got != settings.MaxLyricsSize {
 		t.Errorf("End takes the size to %v, not %v", got, settings.MaxLyricsSize)
@@ -42,7 +42,7 @@ func TestLyricSizeSliderReachesTheEnds(t *testing.T) {
 	}
 	// Dragged to the far right.
 	b = slider()
-	tt.ClickAt(b.X+b.W-1, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W - 1, Y: b.Y + b.H/2})
 	if got := s.set.LyricsSize; got != settings.MaxLyricsSize {
 		t.Errorf("a click at the far right takes the size to %v, not %v", got, settings.MaxLyricsSize)
 	}
@@ -80,7 +80,7 @@ func TestStageRomajiNotes(t *testing.T) {
 	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("the stage didn't open")
 	}
 	if !tt.HasText("紙の凧") || !tt.HasText("紙 no 凧") {
@@ -148,13 +148,13 @@ func TestStageShortcutCanBeChanged(t *testing.T) {
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
 	tt.Frame()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Error("the keys given up still open the full-screen lyrics")
 	}
 	tt.Key(ui.Cmd|ui.Alt, ui.KeyF)
 	s.drain()
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("the new keys don't open the full-screen lyrics")
 	}
 }

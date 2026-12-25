@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -164,7 +165,7 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mode slider")
 	}
-	tt.ClickAt(bar.X+14, bar.Y+bar.H/2)
+	tt.ClickAt(ui.Point{X: bar.X + 14, Y: bar.Y + bar.H/2})
 	s.drain()
 	tt.Frame()
 	if s.roamContext != nil || len(s.p.State().Queue) != 0 {
@@ -181,7 +182,7 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mode slider")
 	}
-	tt.ClickAt(bar.X+bar.W-32, bar.Y+bar.H/2)
+	tt.ClickAt(ui.Point{X: bar.X + bar.W - 32, Y: bar.Y + bar.H/2})
 	s.drain()
 	tt.Frame()
 	click(t, s, tt, locales.RoamPreferences())

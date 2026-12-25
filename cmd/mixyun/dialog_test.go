@@ -38,7 +38,7 @@ func TestPaletteInShortWindow(t *testing.T) {
 	if !ok || r.H == 0 {
 		t.Fatalf("the palette doesn't show its first command: %q", tt.Texts())
 	}
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 1e4)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 1e4)
 	tt.Frame()
 	shows(t, tt, h, last, 36)
 }
@@ -74,7 +74,7 @@ func TestPaletteFollowsArrows(t *testing.T) {
 	shows(t, tt, h, "Search for “theme”", 36)
 	// The row chosen doesn't keep the list from scrolling away from it.
 	r, _ := tt.Find("Search for “theme”")
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 1e4)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 1e4)
 	tt.Frame()
 	tt.Frame()
 	shows(t, tt, h, themes[len(themes)-1], 36)
@@ -278,7 +278,7 @@ func TestDialogsInShortWindows(t *testing.T) {
 						top = min(top, r.Y)
 					}
 					if body, ok := tt.Find("more of " + d.title); ok {
-						tt.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 1e4)
+						tt.Scroll(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2}, 0, 1e4)
 						tt.Frame()
 					} else if h <= 360 && (d.name == "update offer" || d.name == "question" && scale > 1) {
 						// Where the text wraps can differ by system and from
@@ -334,18 +334,18 @@ func TestDialogBodyKeys(t *testing.T) {
 	if !tt.Focused(body) {
 		t.Fatal("Tab doesn't reach the body")
 	}
-	sc := &s.dialogScrolls["offer"].state
+	sc := s.dialogScrolls["offer"].state
 	tt.Key(0, ui.KeyDown)
 	tt.Frame()
 	tt.Advance(time.Second)
-	if sc.Y == 0 {
+	if sc.Y() == 0 {
 		t.Error("Down didn't scroll the body")
 	}
 	tt.Key(0, ui.KeyEnd)
 	tt.Frame()
 	tt.Advance(time.Second)
-	if sc.Y < sc.MaxY-0.5 {
-		t.Errorf("End scrolled the body to %v of %v", sc.Y, sc.MaxY)
+	if sc.Y() < sc.MaxY()-0.5 {
+		t.Errorf("End scrolled the body to %v of %v", sc.Y(), sc.MaxY())
 	}
 	s.drain()
 	if v := s.p.State().Volume; v != 0.5 {
@@ -402,16 +402,16 @@ func TestDialogOpensAtTop(t *testing.T) {
 	if !ok {
 		t.Fatal("the offer's body doesn't scroll")
 	}
-	tt.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 1e4)
+	tt.Scroll(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2}, 0, 1e4)
 	tt.Frame()
-	if s.dialogScrolls["offer"].state.Y == 0 {
+	if s.dialogScrolls["offer"].state.Y() == 0 {
 		t.Fatal("the body didn't scroll")
 	}
 	click(t, s, tt, "later")
 	s.offer = &offer
 	tt.Frame()
 	tt.Advance(time.Second)
-	if y := s.dialogScrolls["offer"].state.Y; y != 0 {
+	if y := s.dialogScrolls["offer"].state.Y(); y != 0 {
 		t.Errorf("the offer opened again scrolled to %v", y)
 	}
 }
@@ -430,7 +430,7 @@ func TestQuestionKeeps(t *testing.T) {
 	if !tt.Focused("enable") || tt.Focused("cancel") {
 		t.Error("the question opens with the focus elsewhere than on its ok")
 	}
-	tt.ClickAt(5, 5)
+	tt.ClickAt(ui.Point{X: 5, Y: 5})
 	s.drain()
 	tt.Frame()
 	if s.asking == nil || canceled {
@@ -445,14 +445,14 @@ func TestQuestionKeeps(t *testing.T) {
 
 	s.promptName("New mix", "Name", "", "create", func(string) {})
 	tt.Frame()
-	tt.ClickAt(5, 5)
+	tt.ClickAt(ui.Point{X: 5, Y: 5})
 	tt.Frame()
 	if s.naming != nil {
 		t.Error("a click outside the name asked for left it")
 	}
 	s.paletteOpen = true
 	tt.Frame()
-	tt.ClickAt(5, 5)
+	tt.ClickAt(ui.Point{X: 5, Y: 5})
 	tt.Frame()
 	if s.paletteOpen {
 		t.Error("a click outside the palette left it")
@@ -483,7 +483,7 @@ func TestDialogLongTitle(t *testing.T) {
 	if !ok {
 		t.Fatal("the body doesn't scroll in a short window")
 	}
-	tt.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 1e4)
+	tt.Scroll(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2}, 0, 1e4)
 	tt.Frame()
 	if r, _ := tt.Find("Name"); r.H < whole.H-0.5 {
 		t.Errorf("the name's field doesn't show whole at the body's end: %v, of %v", r, whole)

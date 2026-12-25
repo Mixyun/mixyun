@@ -58,7 +58,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 	}
 	find("YouTube Music")
 	tapOn(t, s, tt, locales.HomeEditButton())
-	if !s.home.editing {
+	if !s.home.editing.Get() {
 		t.Fatal("the edit button did not open the Home editor")
 	}
 }

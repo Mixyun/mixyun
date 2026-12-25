@@ -125,7 +125,7 @@ func TestSeekBarTellsTheParts(t *testing.T) {
 	if !ok {
 		t.Fatalf("no progress: %q", tt.Texts())
 	}
-	tt.Move(r.X+r.W*40/211, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W*40/211, Y: r.Y + r.H/2})
 	tt.Frame()
 	if !tt.HasText("Sponsor, 0:20 to 1:00") {
 		t.Errorf("hovering the sponsor read in the mini player doesn't tell it: %q", tt.Texts())

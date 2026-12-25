@@ -276,7 +276,7 @@ func TestLyricsShare(t *testing.T) {
 		t.Errorf("chosen %q", got)
 	}
 	click(t, s, tt, "done")
-	if tt.HasText("save image") || s.lyricPick.on {
+	if tt.HasText("save image") || s.lyricPick.on() {
 		t.Error("done leaves lines chosen")
 	}
 }
@@ -287,8 +287,8 @@ func TestLyricsPick(t *testing.T) {
 	for i := range lyricsPickMax + 3 {
 		p.toggle(i, "line")
 	}
-	if len(p.lines) != lyricsPickMax {
-		t.Errorf("%d lines chosen", len(p.lines))
+	if n := p.count(); n != lyricsPickMax {
+		t.Errorf("%d lines chosen", n)
 	}
 	if p.toggle(lyricsPickMax, "more") {
 		t.Error("a line past the most was chosen")

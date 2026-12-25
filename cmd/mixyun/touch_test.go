@@ -64,13 +64,13 @@ func TestPhoneTapPlays(t *testing.T) {
 			}
 			continue
 		}
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		tt.Advance(time.Second)
 		if got := titlePlaying(t, s); got != "" {
 			t.Errorf("a computer's click played %q", got)
 		}
-		tt.ClickAt(x, y)
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		if got := titlePlaying(t, s); got != "Lantern 2" {
 			t.Errorf("a computer's double click played %q", got)
 		}
@@ -88,9 +88,9 @@ func TestPhoneLongPressMenu(t *testing.T) {
 		t.Fatalf("no Lantern 3: %q", tt.Texts())
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	tt.Advance(700 * time.Millisecond)
-	tt.FingerUp(x, y)
+	tt.FingerUp(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if menu := tt.Menu(); !slices.Contains(menu, locales.TrackSelectItem()) {
 		t.Errorf("a long press opened %q, not the track's menu", menu)
@@ -163,42 +163,49 @@ func TestPhoneTilePlays(t *testing.T) {
 // pulls as MyGo tells a pull (pullToRefresh).
 func TestPhonePullFromMiddle(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
-	// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
-	defer func(was func(ui.Element, *ui.RefreshState) bool) { pullToRefresh = was }(pullToRefresh)
+	defer func(was func(ui.Element, *ui.Signal[bool], func())) { pullToRefresh = was }(pullToRefresh)
 	fire := false
-	pullToRefresh = func(_ ui.Element, state *ui.RefreshState) bool {
+	var refreshing *ui.Signal[bool]
+	var onRefresh func()
+	pullToRefresh = func(_ ui.Element, r *ui.Signal[bool], fn func()) {
+		refreshing, onRefresh = r, fn
+	}
+	trigger := func() {
 		if !fire {
-			return false
+			return
 		}
-		fire, state.Refreshing = false, true
-		return true
+		fire = false
+		refreshing.Set(true)
+		onRefresh()
 	}
 	shell, window, album := touchAlbum(t, true, 390, 600)
-	window.Scroll(195, 300, 0, 140)
+	window.Scroll(ui.Point{X: 195, Y: 300}, 0, 140)
 	window.Advance(time.Second)
 	if shell.pageY() <= 0 {
 		t.Fatal("album did not scroll away from the top")
 	}
 	before := album.asks
-	window.FingerDown(195, 150)
+	window.FingerDown(ui.Point{X: 195, Y: 150})
 	for step := 1; step <= 10; step++ {
-		window.FingerMove(195, 150+float32(step)*36)
+		window.FingerMove(ui.Point{X: 195, Y: 150 + float32(step)*36})
 		window.Advance(16 * time.Millisecond)
 	}
 	if shell.pageY() != 0 {
 		t.Fatalf("pull did not reach the top: %v", shell.pageY())
 	}
 	fire = true
-	window.FingerUp(195, 510)
+	window.FingerUp(ui.Point{X: 195, Y: 510})
+	trigger()
 	window.Frame()
-	if fire || album.asks != before || shell.pull.touch.Refreshing {
+	if fire || album.asks != before || refreshing.Peek() {
 		t.Fatal("a gesture starting in the middle refreshed the album")
 	}
 	window.Advance(time.Second)
-	window.FingerDown(195, 150)
-	window.FingerMove(195, 410)
+	window.FingerDown(ui.Point{X: 195, Y: 150})
+	window.FingerMove(ui.Point{X: 195, Y: 410})
 	fire = true
-	window.FingerUp(195, 410)
+	window.FingerUp(ui.Point{X: 195, Y: 410})
+	trigger()
 	window.Frame()
 	if album.asks != before+1 {
 		t.Fatal("fresh pull from the top did not refresh once")
@@ -207,16 +214,20 @@ func TestPhonePullFromMiddle(t *testing.T) {
 
 func TestPhonePullRefresh(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
-	// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
-	defer func(was func(ui.Element, *ui.RefreshState) bool) { pullToRefresh = was }(pullToRefresh)
+	defer func(was func(ui.Element, *ui.Signal[bool], func())) { pullToRefresh = was }(pullToRefresh)
 	pulls := 0
-	pullToRefresh = func(_ ui.Element, r *ui.RefreshState) bool {
+	var refreshing *ui.Signal[bool]
+	var onRefresh func()
+	pullToRefresh = func(_ ui.Element, r *ui.Signal[bool], fn func()) {
+		refreshing, onRefresh = r, fn
+	}
+	trigger := func() {
 		if pulls == 0 {
-			return false
+			return
 		}
 		pulls--
-		r.Refreshing = true
-		return true
+		refreshing.Set(true)
+		onRefresh()
 	}
 	s, tt, l := touchAlbum(t, true, 390, 844)
 	notches(tt, 195, 400, 3)
@@ -225,9 +236,10 @@ func TestPhonePullRefresh(t *testing.T) {
 	}
 	asks := l.asks
 	pulls = 1
+	trigger()
 	tt.Frame()
-	if l.asks == asks || !s.pull.touch.Refreshing {
-		t.Fatalf("a pull asked again %v, the indicator spins %v", l.asks != asks, s.pull.touch.Refreshing)
+	if l.asks == asks || !s.pull.touch.Peek() {
+		t.Fatalf("a pull asked again %v, the indicator spins %v", l.asks != asks, s.pull.touch.Peek())
 	}
 	// The answers come as the window's would (Window.Update): each with a
 	// frame.
@@ -236,7 +248,7 @@ func TestPhonePullRefresh(t *testing.T) {
 		tt.Frame()
 		tt.Advance(100 * time.Millisecond)
 	}
-	if s.refreshing() || s.pull.touch.Refreshing {
-		t.Errorf("the page has what it asked for: refreshing %v, the indicator spins %v", s.refreshing(), s.pull.touch.Refreshing)
+	if s.refreshing() || s.pull.touch.Peek() {
+		t.Errorf("the page has what it asked for: refreshing %v, the indicator spins %v", s.refreshing(), s.pull.touch.Peek())
 	}
 }

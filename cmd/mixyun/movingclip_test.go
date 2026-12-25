@@ -93,7 +93,7 @@ func TestNowPlayingClip(t *testing.T) {
 	if _, ok := tt.Find("Visualizer"); ok {
 		t.Error("the visualizer draws over the clip")
 	}
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if !slices.Contains(tt.Menu(), "Find the moving cover again") {
 		t.Errorf("right-clicking the clip opens %q", tt.Menu())
 	}
@@ -224,7 +224,7 @@ func TestPhoneSheetClip(t *testing.T) {
 	onPhone = true
 	s, tt, page, _ := clipShell(t)
 	track := testTracks[0]
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	show(s, tt, "/")
 	click(t, s, tt, "Open now playing")
 	framesUntil(t, s, tt, page, "playing: true, active: true")
@@ -236,7 +236,7 @@ func TestPhoneSheetClip(t *testing.T) {
 	if r.W != r.H || r.W > 390 {
 		t.Errorf("the sheet's clip is %v × %v", r.W, r.H)
 	}
-	if v := tt.WebViewAt(r.X+r.W/2, r.Y+r.H/2); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}); v != nil {
 		t.Error("the page takes the finger")
 	}
 }

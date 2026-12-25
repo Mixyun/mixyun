@@ -321,7 +321,7 @@ func TestPhonePagesRest(t *testing.T) {
 	for _, path := range []string{"/", "/more", "/settings", "/library", "/search"} {
 		show(s, tt, path)
 		tt.Advance(3 * time.Second)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Errorf("%s asks for frames once it settled", path)
 		}
 	}

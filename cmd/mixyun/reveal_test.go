@@ -30,7 +30,7 @@ func reveal(tt *ui.Tester, label string) bool {
 			return true
 		}
 		last = r
-		tt.Scroll(w/2, h/2, 0, revealStep)
+		tt.Scroll(ui.Point{X: w / 2, Y: h / 2}, 0, revealStep)
 	}
 	r, _ := tt.Find(label)
 	return shows(r)

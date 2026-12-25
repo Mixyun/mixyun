@@ -76,7 +76,7 @@ func TestStageQueueCovers(t *testing.T) {
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Index == 4 })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("a cover closed the stage")
 	}
 }
@@ -149,11 +149,11 @@ func TestStageControls(t *testing.T) {
 	// the column of the three.
 	prev, _ := tt.Find("Previous track")
 	was := s.p.State().Playing
-	tt.ClickAt(prev.X+prev.W/2, prev.Y+prev.H+14+26)
+	tt.ClickAt(ui.Point{X: prev.X + prev.W/2, Y: prev.Y + prev.H + 14 + 26})
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Playing != was })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("a button closed the stage")
 	}
 }

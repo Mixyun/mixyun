@@ -29,8 +29,8 @@ func TestLiveInThePlayerBar(t *testing.T) {
 	}
 	// The bar doesn't seek, nor do the arrow keys.
 	if r, ok := tt.Find("Live: no seeking"); ok {
-		tt.Press(r.X+r.W/4, r.Y+r.H/2)
-		tt.Release(r.X+r.W/4, r.Y+r.H/2)
+		tt.Press(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2}, 0)
+		tt.Release(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2})
 	}
 	tt.Key(0, ui.KeyLeft)
 	s.drain()

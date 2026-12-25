@@ -317,7 +317,7 @@ func TestGroundSettles(t *testing.T) {
 		}, 200, 120)
 		tt.Frame()
 		tt.Advance(c.long + time.Second)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Fatalf("%s: the ground still asks for frames before anything moves", c.theme)
 		}
 		c.move()
@@ -328,7 +328,7 @@ func TestGroundSettles(t *testing.T) {
 			t.Errorf("%s: the ground stood still halfway through", c.theme)
 		}
 		tt.Advance(c.long)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Errorf("%s: the ground still asks for frames %v after it moved", c.theme, c.long)
 		}
 	}

@@ -36,7 +36,7 @@ func TestArtistTilePlaysAllSongs(t *testing.T) {
 	if !ok {
 		t.Fatalf("the tile isn't shown: %q", tt.Texts())
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(r.Center())
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("Shuffle " + artist.Name); err != nil {

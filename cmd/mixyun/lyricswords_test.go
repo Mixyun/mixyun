@@ -76,11 +76,8 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 		t.Fatalf("%q doesn't show: %q", text, tt.Texts())
 	}
 	k := &s.lk
-	font := ui.Font{Family: k.body, Size: size, Weight: weight}
 	width := func(s string) float32 {
-		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-		w, _ := ui.ShapeText(s, font, 0).Size()
-		return w
+		return ui.ShapeText(s, style.Of(style.Font(k.body), style.FontSize(size), style.FontWeight(style.Weight(weight))), 0).Width
 	}
 	var out []ui.Rect
 	before := ""
@@ -200,7 +197,7 @@ func TestSungWordsStill(t *testing.T) {
 func TestSungWordsSettle(t *testing.T) {
 	s, tt := sungIn(t, "en", lanterns, 4500*time.Millisecond)
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("frames go on with the line sung")
 	}
 	s.p.Time(2500*time.Millisecond, 200*time.Second)
@@ -209,7 +206,7 @@ func TestSungWordsSettle(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return !st.Playing })
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("frames go on while paused")
 	}
 	at := wordsAt(t, s, tt, "Lanterns drifting home", "Lanterns", "drifting", "home")
@@ -222,13 +219,13 @@ func TestSungWordsStalled(t *testing.T) {
 	s, tt := sungIn(t, "en", lanterns, 2*time.Second)
 	// The clock freezes halfway through "home" without another report.
 	tt.Advance(glide + time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("still requesting frames with the highlight frozen")
 	}
 	s.p.Time(3600*time.Millisecond, 200*time.Second)
 	s.settle(t, func(st player.State) bool { return st.Position == 3600*time.Millisecond })
 	tt.Frame()
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Error("highlight did not resume with fresh progress")
 	}
 }
@@ -256,8 +253,6 @@ func TestSungWordsAsLines(t *testing.T) {
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(&s.lk.theme)
-				// TODO(mygo 1.0): .Font(s.lk.body) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(s.lk.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Font(s.lk.body), style.Background(s.lk.bg)).Children(func() {
 					s.lyricsText(line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
 				})

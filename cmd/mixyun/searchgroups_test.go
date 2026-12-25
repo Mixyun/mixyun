@@ -176,7 +176,7 @@ func TestNarrowSearchGroupTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refresh()
-	tt.SetSize(780, 820)
+	tt.Resize(780, 820)
 	a := media.Track{ID: "sp:1", Source: media.SourceSpotify, Title: "Night Drive Through the City",
 		Artists: []media.Ref{{Name: "The Midnight"}}, Album: &media.Ref{Name: "Endless Summer"},
 		DurationMs: 240000, ISRC: "US1234500001", Plays: 11200000}

@@ -174,7 +174,7 @@ func TestMixCoverOfSong(t *testing.T) {
 	until(t, s, tt, "the mix's page", func() bool { return tt.HasText("your mix") })
 	chooseMixCover(t, s, tt)
 	for i, offered := range []bool{true, false, true} {
-		if _, ok := tt.Access("Use the cover of " + tracks[i].Title); ok != offered {
+		if _, ok := tt.AccessNamed("Use the cover of " + tracks[i].Title); ok != offered {
 			t.Errorf("the cover of %s offered: %v", tracks[i].Title, ok)
 		}
 	}

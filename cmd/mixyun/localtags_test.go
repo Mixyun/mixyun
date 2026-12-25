@@ -125,7 +125,7 @@ func TestEditInfo(t *testing.T) {
 	show(s, tt, "/library/computer")
 	choose(t, s, tt, "Slow Tide", "Edit info…")
 	e := &s.tagDialogs.edit
-	until(t, s, tt, "the dialog", func() bool { return e.open && tt.HasText("edit info") })
+	until(t, s, tt, "the dialog", func() bool { return e.open.Peek() && tt.HasText("edit info") })
 	if e.form.title != "Slow Tide" || e.form.artists != "The Harbour Lights" || e.form.track != "1" || e.form.year != "2019" {
 		t.Errorf("the dialog starts from %+v", e.form)
 	}
@@ -133,11 +133,11 @@ func TestEditInfo(t *testing.T) {
 		t.Fatalf("the dialog shows %q", tt.Texts())
 	}
 	click(t, s, tt, "choose an image…")
-	until(t, s, tt, "the cover chosen", func() bool { return e.cover != nil && tt.HasText("remove the cover") })
+	until(t, s, tt, "the cover chosen", func() bool { return e.cover.Peek() != nil && tt.HasText("remove the cover") })
 	e.form.title, e.form.genre = "Slow Tide (Live)", "Folk"
 	click(t, s, tt, "save")
 	until(t, s, tt, "the save", func() bool { return tt.HasText("Saved the tags of Slow Tide") })
-	if e.open {
+	if e.open.Peek() {
 		t.Error("the dialog stays open")
 	}
 	if !tt.HasText("Slow Tide (Live)") {
@@ -159,19 +159,19 @@ func TestEditInfoProblems(t *testing.T) {
 	until(t, s, tt, "the notice", func() bool {
 		return tt.HasText("Mixyun can't change Voice memo.wav: Mixyun doesn't change the tags of this kind of file")
 	})
-	if s.tagDialogs.edit.open {
+	if s.tagDialogs.edit.open.Peek() {
 		t.Error("a dialog opened of a WAV file")
 	}
 	choose(t, s, tt, "Low Water", "Edit info…")
 	e := &s.tagDialogs.edit
-	until(t, s, tt, "the dialog", func() bool { return e.open })
+	until(t, s, tt, "the dialog", func() bool { return e.open.Peek() })
 	e.form.year = "19"
 	click(t, s, tt, "save")
-	if !tt.HasText("The year must be a number from 1000 to 9999") || !e.open {
+	if !tt.HasText("The year must be a number from 1000 to 9999") || !e.open.Peek() {
 		t.Errorf("a year of two digits: %q", tt.Texts())
 	}
 	click(t, s, tt, "cancel")
-	if e.open {
+	if e.open.Peek() {
 		t.Error("cancel left the dialog open")
 	}
 }
@@ -186,7 +186,7 @@ func TestEditAlbum(t *testing.T) {
 	tt.Frame()
 	choose(t, s, tt, "Shore", "Edit album…")
 	e := &s.tagDialogs.edit
-	until(t, s, tt, "the dialog", func() bool { return e.open && tt.HasText("edit album") })
+	until(t, s, tt, "the dialog", func() bool { return e.open.Peek() && tt.HasText("edit album") })
 	if e.form.album != "Shore" || e.form.year != "2019" || len(e.ids) != 2 || tt.HasText("Title") {
 		t.Errorf("the dialog starts from %+v of %d songs: %q", e.form, len(e.ids), tt.Texts())
 	}
@@ -208,10 +208,10 @@ func TestEditAlbum(t *testing.T) {
 	if err := tt.ChooseMenuItem("Edit album…"); err != nil {
 		t.Fatalf("%v: the menu holds %q", err, tt.Menu())
 	}
-	until(t, s, tt, "the dialog", func() bool { return e.open })
+	until(t, s, tt, "the dialog", func() bool { return e.open.Peek() })
 	e.form.album = "Shore (Deluxe)"
 	click(t, s, tt, "save")
-	until(t, s, tt, "the save", func() bool { return tt.HasText("Saved Shore: 2 songs") && !e.open })
+	until(t, s, tt, "the save", func() bool { return tt.HasText("Saved Shore: 2 songs") && !e.open.Peek() })
 	deluxe := albumOf(t, s, "Shore (Deluxe)")
 	until(t, s, tt, "the album's new page", func() bool {
 		return s.router.Path() == albumPath(deluxe.ID) && tt.HasText("Slow Tide") && !tt.HasText("this album is no longer on this computer")
@@ -227,11 +227,11 @@ func TestMoveToAlbum(t *testing.T) {
 	show(s, tt, "/library/computer")
 	choose(t, s, tt, "Paper Kites", "Move to album…")
 	mv := &s.tagDialogs.move
-	until(t, s, tt, "the dialog", func() bool { return mv.open && tt.HasText("move to album") })
+	until(t, s, tt, "the dialog", func() bool { return mv.open.Peek() && tt.HasText("move to album") })
 	tt.Frame()
 	tt.Type("sho")
 	until(t, s, tt, "the albums found", func() bool {
-		return mv.query == "sho" && len(mv.found) == 1 && mv.found[0].Title == "Shore" && tt.HasText("Shore, The Harbour Lights")
+		return mv.query.Peek() == "sho" && len(mv.found) == 1 && mv.found[0].Title == "Shore" && tt.HasText("Shore, The Harbour Lights")
 	})
 	click(t, s, tt, "Shore, The Harbour Lights")
 	if !tt.HasText("The songs of Shore have no album artist, and are in another folder: they all take The Harbour Lights as theirs, so that they stay together.") {
@@ -248,7 +248,7 @@ func TestMoveToAlbum(t *testing.T) {
 	}
 
 	choose(t, s, tt, "Paper Kites", "Move to album…")
-	until(t, s, tt, "the dialog", func() bool { return mv.open })
+	until(t, s, tt, "the dialog", func() bool { return mv.open.Peek() })
 	tt.Frame()
 	tt.Type("Odds and Ends")
 	until(t, s, tt, "no album found", func() bool { return tt.HasText("No album of this computer is called that: Move makes a new one.") })

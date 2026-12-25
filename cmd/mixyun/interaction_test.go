@@ -37,7 +37,7 @@ func testerOf(t testing.TB, s *shell, w, h int) *ui.Tester {
 	if _, ok := s.loads["release"]; !ok {
 		s.loads["release"] = &loaded[app.Release]{done: true}
 	}
-	tt := ui.NewTester(s.view, w, h)
+	tt := ui.NewTester(s.view, float32(w), float32(h))
 	tt.Frame()
 	return tt
 }
@@ -1209,7 +1209,7 @@ func TestShelfArrows(t *testing.T) {
 	click(t, s, tt, "Scroll Albums for you on")
 	tt.Advance(time.Second)
 	tt.Frame()
-	if st := s.shelfScroll["/ home:youtube-0"]; st == nil || st.X <= 0 {
+	if st := s.shelfScroll["/ home:youtube-0"]; st == nil || st.X() <= 0 {
 		t.Errorf("the shelf didn't scroll on: %+v", st)
 	}
 }
@@ -1312,7 +1312,7 @@ func TestLyricsScrolledStay(t *testing.T) {
 	if !ok {
 		t.Fatalf("no lyrics: %q", tt.Texts())
 	}
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 120)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 120)
 	tt.Frame()
 	if time.Since(s.lyricsView.page.userAt) > time.Second {
 		t.Error("scrolling the lyrics wasn't noticed")
@@ -1468,12 +1468,12 @@ func TestQueueDrag(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("the queue doesn't list the tracks: %q", tt.Texts())
 	}
-	tt.Press(from.X+4, from.Y+4)
+	tt.Press(ui.Point{X: from.X + 4, Y: from.Y + 4}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(from.X+4, from.Y+4+(to.Y-from.Y)*step/8)
+		tt.MoveTo(ui.Point{X: from.X + 4, Y: from.Y + 4 + (to.Y-from.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(to.X+4, to.Y+4)
+	tt.Release(ui.Point{X: to.X + 4, Y: to.Y + 4})
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return st.Queue[1].Track.ID == testTracks[4].ID })
 	if got := s.p.State().Queue[2].Track.ID; got != testTracks[1].ID {
@@ -1500,18 +1500,18 @@ func TestDayChart(t *testing.T) {
 		t.Fatalf("no chart: %q", tt.Texts())
 	}
 	today := describeDay(days[n-1])
-	tt.Move(plot.X+plot.W-4, plot.Y+plot.H/2)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W - 4, Y: plot.Y + plot.H/2})
 	tt.Frame()
 	if !tt.HasText(today) {
 		t.Fatalf("the pointer on today's column doesn't tell it: %q", tt.Texts())
 	}
-	tt.Move(plot.X+plot.W/2, plot.Y-80)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W/2, Y: plot.Y - 80})
 	tt.Frame()
 	if tt.HasText(today) {
 		t.Error("the tip stays as the pointer leaves the chart")
 	}
 	tt.Click("Minutes listened each day")
-	tt.Move(plot.X+plot.W/2, plot.Y-80)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W/2, Y: plot.Y - 80})
 	tt.Key(0, ui.KeyEnd)
 	tt.Key(0, ui.KeyLeft)
 	yesterday := describeDay(days[n-2])
@@ -1746,12 +1746,12 @@ func TestNarrowRail(t *testing.T) {
 	if s.railFolded() || s.svc.Preferences.Get().SidebarCollapsed {
 		t.Fatalf("unfolding in a narrow window: folded %v, in the settings %v", s.railFolded(), s.svc.Preferences.Get().SidebarCollapsed)
 	}
-	tt.SetSize(1280, 820)
-	tt.SetSize(1100, 820)
+	tt.Resize(1280, 820)
+	tt.Resize(1100, 820)
 	if !s.railFolded() {
 		t.Error("the rail stays unfolded as the window turns narrow again")
 	}
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	if s.railFolded() {
 		t.Fatal("the wide window's rail is folded")
 	}

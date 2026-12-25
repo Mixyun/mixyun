@@ -14,15 +14,15 @@ func TestArtworkTrim(t *testing.T) {
 	const shown, before, loading = "https://i.ytimg.com/vi/a/hq.jpg", "https://i.ytimg.com/vi/b/hq.jpg", "https://i.ytimg.com/vi/c/hq.jpg"
 	a := newTestArt(&scriptedArt{})
 	for _, u := range []string{before, shown} {
-		a.get(nil, u, 64)
+		a.get(u, 64)
 		a.settle(t)
 	}
 	// The last frame shows one image, and asks for another, which loads.
 	a.startFrame()
-	if a.get(nil, shown, 64) == nil {
+	if a.get(shown, 64) == nil {
 		t.Fatal("the image shown isn't there")
 	}
-	a.get(nil, loading, 64)
+	a.get(loading, 64)
 	want := a.bytes - a.entry(before).size
 	a.trim()
 	if a.entry(before) != nil {

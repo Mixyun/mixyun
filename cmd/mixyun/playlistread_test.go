@@ -293,7 +293,7 @@ func TestLongQueueBuildsNearRows(t *testing.T) {
 	}
 	// Scrolled to its end, it shows the last.
 	r, _ := tt.Find("Song 1")
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 1e6)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 1e6)
 	tt.Frame()
 	if !tt.HasText("Song 2999") || tt.HasText("Song 1") {
 		t.Errorf("scrolled to its end, the queue shows the last entry %v, the first %v", tt.HasText("Song 2999"), tt.HasText("Song 1"))

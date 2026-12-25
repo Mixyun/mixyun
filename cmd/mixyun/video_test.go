@@ -298,10 +298,10 @@ func TestNowPlayingVideo(t *testing.T) {
 	}
 	waitScript(t, s, page, "playing: true, active: true")
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	if v := tt.WebViewAt(x, y); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: x, Y: y}); v != nil {
 		t.Error("the page takes the pointer")
 	}
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if !slices.Contains(tt.Menu(), "Add to queue") {
 		t.Errorf("right-clicking the picture opens %q", tt.Menu())
 	}
@@ -542,7 +542,7 @@ func TestPhoneSheetVideo(t *testing.T) {
 	onPhone = true
 	track := musicVideo()
 	s, tt, page, src := videoShell(t, track)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	show(s, tt, "/")
 	click(t, s, tt, "Open now playing")
 	if !s.phone.sheet {
@@ -561,10 +561,10 @@ func TestPhoneSheetVideo(t *testing.T) {
 	}
 	waitScript(t, s, page, "playing: true, active: true")
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	if v := tt.WebViewAt(x, y); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: x, Y: y}); v != nil {
 		t.Error("the page takes the finger")
 	}
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if !slices.Contains(tt.Menu(), "Add to queue") {
 		t.Errorf("the picture's menu holds %q", tt.Menu())
 	}

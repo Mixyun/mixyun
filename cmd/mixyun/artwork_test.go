@@ -81,8 +81,8 @@ func TestArtworkTriesAgainSooner(t *testing.T) {
 	src := &scriptedArt{fails: map[string][]error{u: errs}}
 	a := newTestArt(src)
 	for _, want := range []time.Duration{2, 4, 8, 16, 32, 64, 120, 120} {
-		a.get(nil, u, 64)
-		a.get(nil, u, 64) // loading: no second fetch
+		a.get(u, 64)
+		a.get(u, 64) // loading: no second fetch
 		a.settle(t)
 		e := a.entry(u)
 		if got := e.retryAt.Sub(a.at); got != want*time.Second {
@@ -90,14 +90,14 @@ func TestArtworkTriesAgainSooner(t *testing.T) {
 		}
 		asked := src.count(u)
 		a.at = e.retryAt.Add(-time.Millisecond)
-		if a.get(nil, u, 64); src.count(u) != asked || e.loading {
+		if a.get(u, 64); src.count(u) != asked || e.loading {
 			t.Fatalf("it tried again %v early", time.Millisecond)
 		}
 		a.at = e.retryAt
 	}
-	a.get(nil, u, 64)
+	a.get(u, 64)
 	a.settle(t)
-	if a.get(nil, u, 64) == nil {
+	if a.get(u, 64) == nil {
 		t.Error("the image that loaded at last doesn't show")
 	}
 }
@@ -107,7 +107,7 @@ func TestArtworkTriesAgainSooner(t *testing.T) {
 func TestArtworkWaitsOnMissingImages(t *testing.T) {
 	const u = "https://i.ytimg.com/vi/gone/hq.jpg"
 	a := newTestArt(&scriptedArt{fails: map[string][]error{u: {&artwork.Error{Host: "i.ytimg.com", Status: 404, Err: errors.New("HTTP 404")}}}})
-	a.get(nil, u, 64)
+	a.get(u, 64)
 	a.settle(t)
 	if got := a.entry(u).retryAt.Sub(a.at); got != artMissingRetry {
 		t.Errorf("a missing image waits %v", got)
@@ -119,7 +119,7 @@ func TestArtworkHonoursRetryAfter(t *testing.T) {
 	const u = "https://i.ytimg.com/vi/busy/hq.jpg"
 	busy := &artwork.Error{Host: "i.ytimg.com", Status: 503, Temporary: true, RetryAfter: 7 * time.Second, Err: errors.New("HTTP 503")}
 	a := newTestArt(&scriptedArt{fails: map[string][]error{u: {busy}}})
-	a.get(nil, u, 64)
+	a.get(u, 64)
 	a.settle(t)
 	if got := a.entry(u).retryAt.Sub(a.at); got != 7*time.Second {
 		t.Errorf("it waits %v", got)
@@ -143,13 +143,13 @@ func TestArtworkHostLoadsAgain(t *testing.T) {
 	}}
 	a := newTestArt(src)
 	for _, u := range []string{one, two, other, missing} {
-		a.get(nil, u, 64)
+		a.get(u, 64)
 		a.settle(t)
 	}
-	a.get(nil, loads, 64)
+	a.get(loads, 64)
 	a.settle(t)
 	for u, want := range map[string]bool{one: true, two: true, other: false, missing: false} {
-		a.get(nil, u, 64)
+		a.get(u, 64)
 		if got := a.entry(u).loading; got != want {
 			t.Errorf("%s tries again %v", u, got)
 		}
