@@ -120,3 +120,49 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 2. Phase 4：`widgets.go/dialog.go/effects.go/theme.go` 公共组件与主题/样式 token 适配，确定统一 `s.Of` 包与 `s.Dynamic` 模式。
 3. Phase 5–7：按页面模块逐批迁移（可用子 Agent 分文件所有权并行，先约定核心 API 与 signal 接口，禁止并发改同文件）。
 4. Phase 8–10：测试框架、截图、性能、跨平台 CI；当前不要创建 PR，不要合并远端 PR。
+
+## Phase 3 进展（2026-12-25 续接）
+
+### 第一批：可独立验证的播放状态
+
+- 新包 `cmd/mixyun/internal/playbackui`，只依赖 `internal/player`、`internal/media` 与 MyGo 公开的 `ui.Signal` API，不依赖 main 包。
+- `playbackui.Model`：
+  - 先 `p.Subscribe`，再读取初始 `p.State()`，避免初始快照与订阅之间的事件丢失。
+  - 播放器回调只置位事件 bit 并请求一次 UI dispatch；进度事件合并，非进度事件保持到 flush 读取最新 `p.State()`。
+  - 信号分离：`Current`（Present/UID）、`Track`（元数据，同 UID retag 也更新）、`Queue`（共享只读队列快照 + Index/Shuffle/Repeat）、`Playing`、`Loading`、`Buffering`、`Waiting`、`Error`、`Position`、`SeekRevision`、`Duration`、`Volume`、`Source`。
+  - 仅进度更新时不读取/复制/遍历队列，不触碰 Track/Queue/Current；`Queue` 以播放器发布的只读 slice 头和元数据比较，不复制队列。
+  - `Close` 幂等；取消订阅、清空挂起事件，已投递的迟到任务检查 closed 后 no-op。
+  - 命令方法 `Play/Pause/Toggle/Next/Previous/Seek/SetVolume/ToggleMute/ToggleShuffle/CycleRepeat` 调用真实 player。
+- 测试 `cmd/mixyun/internal/playbackui/playbackui_test.go` 使用真实 `player.New` 与 MyGo Signal，覆盖初始化、播放暂停、快速切歌、同曲不同 UID、同 UID 元数据更新、拖动 seek、队列更新、100 次进度合并（UI dispatch 仅 1 次且 track/queue/entry consumer 不重跑）、错误、Close 后迟到任务、重复挂载卸载。
+- 验证结果：
+  - `go test -count=1 ./cmd/mixyun/internal/playbackui`：通过
+  - `go test -race -count=1 ./cmd/mixyun/internal/playbackui`：通过
+
+### 第二批：真实窗口与底栏接入
+
+- 新增 `cmd/mixyun/playbackstate.go`：窗口在 view 创建时通过公开的 `c.Post` 调度建立 Model，`ui.OnCleanup` 与窗口 `OnClosed` 关闭并取消订阅。
+- `cmd/mixyun/native.go`：移除播放器订阅中的纯 `win.Invalidate()`；`shell` 持有每窗口独立的 `*playbackui.Model`。
+- `cmd/mixyun/shell.go`、`mini.go`、`float.go`、`notch.go`、`taskbarplayer.go`：移除 view 中的静态 `s.st = s.p.State()` 一次性读取，改为在 view 中通过 `usePlayback(c)` 建立模型。旧模块中对 `s.st` 的其余按帧读取仍待后续 Phase 5–7 迁移。
+- 生产组件 `cmd/mixyun/internal/playbackui/components.go`：
+  - `Title`、`Artists`、`Elapsed`、`Length`、`ToggleButton`、`PreviousButton`、`NextButton`、`PlaybackBar`。
+  - 底栏 `cmd/mixyun/playerbar.go` 的 `nowPlayingInfo` 曲目标题/艺术家/Up Next、`transportRow` 播放暂停按钮、`progressRow` 时间显示已接到 `s.playback` 信号和真实播放器命令；标题点击在事件执行时读取当前曲目。
+  - 缓冲区脉冲动画暂时移除（TODO Phase 6 用 Show 作用域动画恢复，避免静止按钮持续请求帧）；seek 拖动与其余底栏控件仍待 Phase 6 信号化。
+- 组件测试 `cmd/mixyun/internal/playbackui/components_test.go` 用新版 `ui.NewTester` 验证：
+  - 标题/时间/按钮文字随真实 player 状态和元数据更新；
+  - 进度更新仅更新绑定、`Stats().Made` 不增加、组件挂载次数保持 1；
+  - 点击、Space、Enter 按键触发真实播放暂停；
+  - 图标版本保留可访问 Label；
+  - `Untracked/OwnedWrites/StaticEffects` 均为空。
+- 验证结果：
+  - `go test -count=1 ./cmd/mixyun/internal/playbackui`：通过
+  - `go test -race -count=1 ./cmd/mixyun/internal/playbackui`：通过
+  - `go vet ./cmd/mixyun/internal/playbackui`：通过
+  - `go build -gcflags=-e ./cmd/mixyun`：仍失败（1171 行错误，日志 `/tmp/opencode/phase3-build-1798180367.log`）；本次接入未增加触达文件的新错误。
+- 尚未验证：完整 `cmd/mixyun` 构建与整窗运行（其他页面/系统集成仍为 1.0 迁移中状态）。
+
+### 下一批
+
+1. 继续 Phase 3 剩余响应式状态：设置、下载、本地文件、插件源、路由、页面请求缓存/取消、歌词时间轴。
+2. 迁移主窗口外壳与公共组件（Phase 4），按页面迁移消除其余 1171 行编译错误。
+3. 测试框架 229 个测试文件适配；每批记录命令与真实退出码。
+
