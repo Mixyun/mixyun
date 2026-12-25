@@ -562,6 +562,14 @@ func (s *shell) cover(c *ui.Context, key string, images []media.Image, size floa
 	if s.inView(c, frame) {
 		b = s.art.get(c, s.artAt(images, size), s.artPixels(size))
 	}
+	// Hold the bar thumbnail while the full-size sleeve loads.
+	if b == nil && key == "sleeve" {
+		small := k.playerArtSize()
+		key := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
+		if cached := s.art.m[key]; cached != nil {
+			b = cached.bmp
+		}
+	}
 	if b == nil {
 		frame.Background(k.surface3)
 	}

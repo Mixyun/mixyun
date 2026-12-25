@@ -50,6 +50,20 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 			c.Invalidate()
 		}
 		grid.Gap(lay.Gap)
+		rise := float32(0)
+		if s.collecting && s.move.cover.W > 0 {
+			// Measure the final layout before moving the artwork. Only the paint
+			// transform changes, so the lyrics keep their full width throughout.
+			target := float32(1)
+			if grid.LayoutBounds().W == 0 {
+				target = 0
+				c.Invalidate()
+			}
+			rise = 1 - grid.AnimateTo("cover-entry", target, stageEnterAnim)
+			if rise == 0 {
+				s.move.cover = ui.Rect{}
+			}
+		}
 		if lay.Stack {
 			// The sleeve goes above the lyrics only where both can't sit side by side.
 			grid.Column().AlignItems(ui.Stretch)
@@ -60,16 +74,31 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 			if !lay.Stack {
 				deck.Width(max(244, sleeve))
 			}
+			lift := float32(0)
+			if rise > 0 {
+				lift = (h - deck.LayoutBounds().Y - sleeve) * rise
+				deck.Translate(0, lift)
+			}
 			deck.Children(func() {
 				info := ui.Column(c).Shrink(0).Gap(lay.CreditGap)
 				if lay.Stack {
 					info.Row().AlignItems(ui.Center)
 				}
 				info.Children(func() {
-					ui.Box(c.Key("now-art")).Size(sleeve, sleeve).Center().AlignSelf(ui.Center).Shrink(0).Children(func() {
+					art := ui.Box(c.Key("now-art")).Size(sleeve, sleeve).Center().AlignSelf(ui.Center).Shrink(0)
+					if rise > 0 {
+						from, to := s.move.cover, art.LayoutBounds()
+						if to.W == 0 {
+							art.Invisible()
+						} else {
+							scale := 1 + (from.W/to.W-1)*rise
+							art.TransformOrigin(0, 0).Scale(scale, scale).Translate((from.X-to.X)*rise, (from.Y-to.Y)*rise-lift)
+						}
+					}
+					art.Children(func() {
 						s.sleeve(c, t, sleeve)
 					})
-					credits := ui.Column(c).Gap(tok.Space1).MinWidth(0)
+					credits := ui.Column(c).Gap(tok.Space1).MinWidth(0).Opacity(1 - rise)
 					if lay.Stack {
 						credits.Grow(1)
 					}
@@ -132,6 +161,9 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 				}
 			})
 			right := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5)
+			if rise > 0 {
+				right.Translate(0, 80*rise).Opacity(1 - rise)
+			}
 			if !lay.Stack {
 				right.MaxWidth(lay.LyricsMax)
 			}

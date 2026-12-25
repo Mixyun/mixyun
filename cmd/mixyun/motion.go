@@ -11,7 +11,8 @@ import (
 // from where it starts (from), in the first frame of it (starting), until
 // it stops (posing).
 type pageMove struct {
-	path             string // the path shown last
+	cover            ui.Rect // bottom bar artwork, only for a click through to Now Playing
+	path             string  // the path shown last
 	from             ui.Pose
 	posing, starting bool
 	frames           int
@@ -54,6 +55,13 @@ func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
 func (s *shell) followPage(c *ui.Context) {
 	m := &s.move
 	path := s.router.Path()
+	if !s.desktopPlaying() || c.Preferences().ReduceMotion {
+		m.cover = ui.Rect{}
+	}
+	if m.cover.W > 0 {
+		m.path, m.posing = path, false
+		return
+	}
 	if path == m.path {
 		return
 	}

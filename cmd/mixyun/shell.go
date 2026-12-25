@@ -187,6 +187,12 @@ func (s *shell) dialogs(c *ui.Context) {
 // as pageScroll does, or as lists, which build only the rows in view.
 func (s *shell) mainPane(c *ui.Context) {
 	s.followPage(c)
+	if s.move.cover.W > 0 {
+		// Keep the artwork visible from the first frame instead of fading it in.
+		previous := s.router.Transition
+		s.router.Transition = ui.TransitionNone
+		defer func() { s.router.Transition = previous }()
+	}
 	s.router.View(c, func(r *ui.Route) {
 		// The page's own column, which its move poses.
 		page := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0)
