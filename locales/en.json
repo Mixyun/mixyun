@@ -5859,7 +5859,6 @@
   "@settingsTabAppearance": {
     "description": "A section of the settings, lowercase as the pivots are."
   },
-  "settingsTabAssistants": "AI assistants",
   "settingsTabAudio": "audio",
   "settingsTabContent": "content",
   "settingsTabDesktop": "desktop",

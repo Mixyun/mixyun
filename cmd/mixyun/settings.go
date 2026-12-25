@@ -73,7 +73,7 @@ func settingsTabName(tab string) string {
 	case "desktop":
 		return locales.SettingsTabDesktop()
 	case "assistants":
-		return locales.SettingsTabAssistants()
+		return locales.AssistantsTitle()
 	case "shortcuts":
 		return locales.SettingsTabShortcuts()
 	case "about":

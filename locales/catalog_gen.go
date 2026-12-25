@@ -20530,16 +20530,6 @@ func (msgs Messages) SettingsTabAppearance() string {
 	return Catalog.Format(msgs.locale, "settingsTabAppearance", nil)
 }
 
-// SettingsTabAssistants says "AI assistants"
-// in the language the app shows.
-func SettingsTabAssistants() string { return In(i18n.Locale()).SettingsTabAssistants() }
-
-// SettingsTabAssistants says "AI assistants"
-// in the language of msgs.
-func (msgs Messages) SettingsTabAssistants() string {
-	return Catalog.Format(msgs.locale, "settingsTabAssistants", nil)
-}
-
 // SettingsTabAudio says "audio"
 // in the language the app shows.
 func SettingsTabAudio() string { return In(i18n.Locale()).SettingsTabAudio() }
