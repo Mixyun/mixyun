@@ -58,7 +58,7 @@ func (s *shell) showPage(page ui.Element) *ui.ScrollState {
 	sp := &s.here
 	if !sp.was || sp.path != s.pagePath {
 		path := s.pagePath
-		loc := s.router.Location()
+		loc := ui.Untrack(s.router.Location)
 		sc := s.pageScrolls[loc]
 		fresh := sc == nil
 		if sc == nil {

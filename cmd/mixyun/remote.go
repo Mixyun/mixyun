@@ -96,6 +96,7 @@ func (s *shell) remoteDo(id string, cmd remote.Command) {
 func (s *shell) followRemote() func() {
 	return s.a.OnRemote(func(note string) {
 		s.update(func() {
+			s.syncRemoteCode()
 			if note != "" {
 				s.pushNote(notice(note))
 			}

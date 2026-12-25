@@ -347,7 +347,7 @@ func (s *shell) picksBarContent() {
 	if len(p.ids) == 0 {
 		return
 	}
-	if p.page != s.router.Location() {
+	if p.page != ui.Untrack(s.router.Location) {
 		*p = trackPicks{seq: p.seq + 1}
 		return
 	}

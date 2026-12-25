@@ -178,7 +178,7 @@ jobs:
           GDK_BACKEND: x11
           NO_AT_BRIDGE: "1"
         run: |
-          bash .github/scripts/apt-install.sh xvfb xdotool libgtk-3-0t64
+          bash .github/scripts/apt-install.sh xvfb xdotool libgtk-4-1
           # Ubuntu's archive out of reach: apt-install.sh said so, and this skips.
           [ -f "$RUNNER_TEMP/apt-skipped" ] && exit 0
           xvfb-run -a go run ./tools/gotest ./internal/keypad/ -run 'TestWatch|TestPlusPressed' -count=1 -v | tee keys.log
@@ -652,7 +652,7 @@ jobs:
       - name: The libraries the docs name, a display, a sound server, and the checks' tools
         timeout-minutes: 25
         run: |
-          bash .github/scripts/apt-install.sh libgtk-3-0 libpulse0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libsecret-1-0
+          bash .github/scripts/apt-install.sh libgtk-4-1 libpulse0 libwebkitgtk-6.0-4 libsecret-1-0
           bash .github/scripts/apt-install.sh --no-install-recommends \
             xvfb xauth xfonts-base xdotool x11-utils dbus pulseaudio pulseaudio-utils python3-gi gir1.2-glib-2.0
           # Ubuntu's archive out of reach: apt-install.sh said so, and the

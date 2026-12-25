@@ -88,7 +88,7 @@ func (s *shell) roamModeSlider() {
 		slider.Tooltip(desc)
 		ui.Text(func() string { return labels[mode.Get()] }).Style(style.FontSize(tok.TypeBody), style.FontWeight(600), style.TextColor(k.accent))
 		ui.Text(desc).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MinWidth(0))
-		rtl := c.Direction() == ui.RightToLeft
+		rtl := ui.Untrack(c.Direction) == ui.RightToLeft
 		slider.Draw(func(p *ui.Painter, r ui.Rect) {
 			cur := mode.Peek()
 			y := r.Y + r.H/2

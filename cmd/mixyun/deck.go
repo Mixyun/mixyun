@@ -55,7 +55,7 @@ func (s *shell) deckButton(key, name, label string, main, disabled bool) ui.Elem
 func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {
 	c := ui.Current()
 	sl := ui.SliderBase(at, 0, most).Key("seek").Style(style.Height(20), style.Padding(0, 4, 0, 4))
-	rtl := c.Direction() == ui.RightToLeft
+	rtl := ui.Untrack(c.Direction) == ui.RightToLeft
 	ink := s.lk.text
 	sl.Draw(func(p *ui.Painter, r ui.Rect) {
 		frac := clamp01f(float32(at.Peek() / most))

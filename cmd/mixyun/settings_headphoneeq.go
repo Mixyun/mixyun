@@ -56,9 +56,12 @@ func (s *shell) headphoneEQRows() {
 			})
 		})
 	}, "autoeq", "parametric", "equalizer apo", "headphones", initial)
-	ui.Show(func() bool { return problem.Get() != "" }, func() {
-		s.found("", problem.Get(), func() {
-			ui.Text(problem.Get()+" "+locales.HeadphoneEQKept()).Style(
+	ui.DynamicOn(problem.Get, func(msg string) {
+		if msg == "" {
+			return
+		}
+		s.found("", msg, func() {
+			ui.Text(msg+" "+locales.HeadphoneEQKept()).Style(
 				style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.danger),
 				style.MaxWidth(720), style.Padding(0, 0, 12, 0),
 			)

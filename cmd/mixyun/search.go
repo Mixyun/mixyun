@@ -208,7 +208,7 @@ func (s *shell) searchPage(q string) {
 	q = strings.TrimSpace(q)
 	k := &s.lk
 	s.captureSearchSources()
-	if run := s.searchRun; run != nil && s.router.Location() != run.location {
+	if run := s.searchRun; run != nil && ui.Untrack(s.router.Location) != run.location {
 		s.stopSearch()
 	}
 	ui.OnCleanup(func() {

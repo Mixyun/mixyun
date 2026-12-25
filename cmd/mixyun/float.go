@@ -41,9 +41,8 @@ type floatLock struct {
 	applied, hover, overButton bool
 	button                     ui.Rect
 	stop                       func()
-	init                       bool
 	// Signals mirror the lock and pointer checks for the retained view.
-	lockedSig, hoverSig, overSig ui.Signal[bool]
+	lockedSig, hoverSig, overSig *ui.Signal[bool]
 }
 
 // OpenFloat opens the floating lyrics: a clear window with no frame over
@@ -133,13 +132,12 @@ func (s *shell) floatView() {
 	t := k.theme
 	t.Background = style.Transparent
 	c.SetTheme(&t)
-	if !s.fl.init {
-		s.fl.init = true
-		s.fl.lockedSig.Set(s.set.FloatLocked)
-		s.fl.hoverSig.Set(s.fl.hover)
-		s.fl.overSig.Set(s.fl.overButton)
+	if s.fl.lockedSig == nil {
+		s.fl.lockedSig = ui.NewSignal(s.set.FloatLocked)
+		s.fl.hoverSig = ui.NewSignal(s.fl.hover)
+		s.fl.overSig = ui.NewSignal(s.fl.overButton)
 	}
-	locked := &s.fl.lockedSig
+	locked := s.fl.lockedSig
 	s.followFloatLock(locked.Peek())
 	ui.Watch(locked.Get, func(on, _ bool) { s.followFloatLock(on) })
 	layout := ui.NewMemo(func() floatLayout {
@@ -587,7 +585,7 @@ func (s *shell) floatProgress(m *playbackui.Model, layout *ui.Memo[floatLayout],
 				style.FontSize(10), style.TextColor(k.muted), style.FontFeatures("tnum"), style.NoShrink(true),
 			)
 		})
-		t := c.Theme()
+		t := ui.Untrack(c.Theme)
 		kw := t.Space(5)
 		seek := ui.SliderBase(seekVal, 0, hi).Key("float-seek").Style(
 			style.Grow(1), style.MinWidth(0), style.Height(t.Space(5)),

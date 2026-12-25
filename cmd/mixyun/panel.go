@@ -711,7 +711,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		weight = lyricsPageWeight
 	}
 	origin := float32(0)
-	if c.Direction() == ui.RightToLeft {
+	if ui.Untrack(c.Direction) == ui.RightToLeft {
 		origin = 1
 	}
 	// The ball, and the room each line keeps for it, are for synced lyrics with

@@ -34,7 +34,7 @@ func (s *shell) view() {
 		}
 	})
 	s.post = c.Post
-	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
+	if s.searchRun != nil && ui.Untrack(s.router.Location) != s.searchRun.location {
 		s.stopSearch()
 	}
 	// One registry snapshot per frame: the search's scope indices, their
@@ -52,8 +52,8 @@ func (s *shell) view() {
 		s.nowControls = playbackEdges{}
 	}
 	if s.svc.System.RecordingPerformance() {
-		sz := c.Size().Get()
-		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
+		sz := c.Size().Peek()
+		s.svc.System.PerformanceFrame(performancePage(ui.Untrack(s.router.Path), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
 	}
 	s.followArtwork()
 	s.keepYouTubePlaylists()
@@ -123,11 +123,11 @@ func (s *shell) windowContent() {
 		s.nowQueue = false
 	}
 	edges := &s.nowControls
-	if playing && c.Preferences().Hover() && !s.stageOpenSignal().Peek() {
+	if playing && ui.Untrack(func() bool { return c.Preferences().Hover() }) && !s.stageOpenSignal().Peek() {
 		edges.track(body)
 	} else {
 		vis := edges.vis
-		*edges = playbackEdges{active: playing && c.Preferences().Hover(), vis: vis}
+		*edges = playbackEdges{active: playing && ui.Untrack(func() bool { return c.Preferences().Hover() }), vis: vis}
 	}
 	body.Children(func() {
 		s.rail(*edges)
@@ -311,7 +311,7 @@ func (s *shell) page(r *ui.Route) {
 	s.headTitle = ""
 	// The page shown, not one that slides away, is what a refresh asks
 	// again for.
-	s.collecting = r.Path() == s.router.Path()
+	s.collecting = r.Path() == ui.Untrack(s.router.Path)
 	if s.collecting {
 		clear(s.showing)
 		clear(s.used)
@@ -388,7 +388,7 @@ func (s *shell) page(r *ui.Route) {
 		r.Title(locales.StatsTitle())
 		s.statsPage()
 	case r.Match(morePath):
-		if s.router.Path() == morePath {
+		if ui.Untrack(s.router.Path) == morePath {
 			s.router.Replace("/settings")
 		}
 		r.Title(locales.SettingsTitle())

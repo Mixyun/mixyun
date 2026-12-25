@@ -96,7 +96,7 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 		s.stopSearch()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	run := &interactiveSearch{query: query, location: s.router.Location(), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
+	run := &interactiveSearch{query: query, location: ui.Untrack(s.router.Location), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
 	accounts := s.accounts()
 	run.partial.SpotifySignedIn = accounts.Spotify.SignedIn
 	jellyfinReady := accounts.Jellyfin.SignedIn && accounts.Jellyfin.LibraryID != ""

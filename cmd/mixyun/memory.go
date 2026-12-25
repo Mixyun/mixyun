@@ -129,7 +129,7 @@ func (s *shell) playbackMemory(c *ui.Context) {
 	if runtime.GOOS != "linux" || !s.main {
 		return
 	}
-	if s.router.Path() != "/now-playing" {
+	if ui.Untrack(s.router.Path) != "/now-playing" {
 		s.playerSince = time.Time{}
 		if s.playerCancel != nil {
 			s.playerCancel()

@@ -86,9 +86,9 @@ func pageEntry(from, to string, back, rtl bool) (style.Transform, bool) {
 func (s *shell) followPage() {
 	c := ui.Current()
 	m := &s.move
-	path := s.router.Path()
+	path := ui.Untrack(s.router.Path)
 
-	if !s.desktopPlaying() || c.Preferences().ReduceMotion || s.phone.on {
+	if !s.desktopPlaying() || ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) || s.phone.on {
 		s.setFromBar(false)
 	}
 	if m.fromBar {
@@ -110,7 +110,7 @@ func (s *shell) followPage() {
 			m.leaveCancel = nil
 		}
 	}
-	if old == "/now-playing" && path != "/now-playing" && !s.phone.on && !c.Preferences().ReduceMotion {
+	if old == "/now-playing" && path != "/now-playing" && !s.phone.on && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
 		s.setLeaving(true)
 		if m.leaveCancel != nil {
 			m.leaveCancel()
@@ -123,7 +123,7 @@ func (s *shell) followPage() {
 	if old == "" || !s.lk.moves() {
 		return
 	}
-	m.from, m.posing = pageEntry(old, path, s.router.CanGoForward(), c.Direction() == ui.RightToLeft)
+	m.from, m.posing = pageEntry(old, path, ui.Untrack(s.router.CanGoForward), ui.Untrack(c.Direction) == ui.RightToLeft)
 	m.starting, m.frames = m.posing, 0
 }
 

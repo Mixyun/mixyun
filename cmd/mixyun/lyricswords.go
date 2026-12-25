@@ -76,7 +76,8 @@ type sungOptions struct {
 func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
 	c := ui.Current()
 	l := &sungLine{}
-	dir, still := c.Direction(), c.Preferences().ReduceMotion
+	dir := ui.Untrack(c.Direction)
+	still := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	state := func() player.State {
 		switch {
 		case o.stateFn != nil:

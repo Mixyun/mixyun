@@ -81,9 +81,6 @@ func (s *shell) nasSettings() {
 				default:
 					if n.account != saved.value {
 						n.replace(nasBrowser{expanded: true, account: saved.value})
-						if n.expandedSig != nil {
-							n.expandedSig.Set(true)
-						}
 						s.openNASDirectory("")
 						return
 					}

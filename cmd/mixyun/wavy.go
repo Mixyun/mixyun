@@ -44,7 +44,7 @@ func (s *shell) seekSlider(at *ui.Signal[float64], most float64, deck bool) ui.E
 	dur := time.Duration(most * float64(time.Second))
 	marks := func(p *ui.Painter, line ui.Rect, rtl bool) { s.paintMarks(p, line, dur, rtl) }
 	sl := s.wavySliderRise(at, 0, most, s.waveProgress(), marks)
-	s.markTip(sl, dur, c.Theme().Space(5)/2, c.Direction() == ui.RightToLeft)
+	s.markTip(sl, dur, ui.Untrack(c.Theme).Space(5)/2, ui.Untrack(c.Direction) == ui.RightToLeft)
 	return sl
 }
 
@@ -78,12 +78,12 @@ func (s *shell) wavySliderRise(v *ui.Signal[float64], lo, hi float64, rise *ui.A
 
 func wavySliderView(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, marks func(p *ui.Painter, line ui.Rect, rtl bool)) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := ui.Untrack(c.Theme)
 	kw := t.Space(5)
 	// The knob moves across the content box, half of it inside the
 	// padding on each side, as the theme's slider has it.
 	sl := ui.SliderBase(v, lo, hi).Style(style.Height(t.Space(5)), style.MinWidth(t.Space(20)), style.Padding(0, kw/2, 0, kw/2)).FocusRing(false)
-	rtl := c.Direction() == ui.RightToLeft
+	rtl := ui.Untrack(c.Direction) == ui.RightToLeft
 	pressed := ui.NewSignal(false)
 	hover := ui.NewSignal(false)
 	active := c.WindowActive()

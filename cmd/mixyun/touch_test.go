@@ -60,7 +60,7 @@ func TestPhoneTapPlays(t *testing.T) {
 		if phone {
 			tap(s, tt, x, y)
 			if got := titlePlaying(t, s); got != "Lantern 2" {
-				t.Errorf("a phone's tap played %q", got)
+				t.Errorf("a phone's tap played %q (row %+v, phone.on %v, onPhone %v)", got, r, s.phone.on, onPhone)
 			}
 			continue
 		}

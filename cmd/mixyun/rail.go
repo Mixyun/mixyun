@@ -110,10 +110,21 @@ const (
 
 // rail is the sidebar with navigation and the user's mixes.
 func (s *shell) rail(edges playbackEdges) {
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
+		}
+		return 0
+	}, func(_ uint64) {
+		s.railContent(edges)
+	})
+}
+
+func (s *shell) railContent(edges playbackEdges) {
 	c := ui.Current()
 	k := &s.lk
 	collapsed := s.railFolded()
-	path := s.router.Path()
+	path := ui.Untrack(s.router.Path)
 	current := section(path)
 	pad := float32(16)
 	if collapsed {
@@ -412,7 +423,7 @@ func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string,
 		if s.move.posing {
 			grow := ui.NewAnimated(0, k.spring(true))
 			row.Draw(func(p *ui.Painter, r ui.Rect) {
-				grown := grow.Get()
+				grown := grow.Peek()
 				w := r.W * (0.5 + 0.5*grown)
 				p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y, W: w, H: r.H}, withAlpha(fill, float64(min(1, 2*grown))), min(radius, w/2))
 			})

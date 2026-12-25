@@ -60,7 +60,7 @@ func (s *shell) failureDialog() {
 	}
 	f, ok := s.p.FailureOf(s.failure.id)
 	if !ok {
-		open.Set(false)
+		ui.AfterFrame(func() { open.Set(false) })
 		return
 	}
 	s.dialog(open, dialogOptions{key: "failure", title: locales.FailureTitle(), width: 560}, func() {

@@ -421,7 +421,7 @@ def windows(pid):
 
 def libraries(pid):
     """The files of the libraries pid mapped, by the names of the files,
-    such as libgtk-3.so.0.2409.32."""
+    such as libgtk-4.so.1.1400.2."""
     libs = {}
     with open(f"/proc/{pid}/maps") as f:
         for line in f:
@@ -551,7 +551,7 @@ class Session:
         store's for the Nix build."""
         libs = libraries(self.app.pid)
         save_json(self.out, "libraries.json", libs)
-        gtk = next((p for n, p in libs.items() if n.startswith("libgtk-3.so")), "")
+        gtk = next((p for n, p in libs.items() if n.startswith("libgtk-4.so")), "")
         loader = next((p for n, p in libs.items() if n.startswith("ld-linux")), "")
         self.c.add(f"GTK and the loader are the {'Nix store' if self.nix else 'system'}'s",
                    gtk and loader and gtk.startswith("/nix/store/") == self.nix

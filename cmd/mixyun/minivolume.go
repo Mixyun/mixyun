@@ -78,6 +78,12 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 	// A dismissal (Escape or a press outside) keeps the popover closed
 	// until the pointer and focus leave the volume button.
 	ui.Watch(open.Get, func(isOpen, prev bool) {
+		if isOpen && !prev {
+			panelHover.Set(false)
+			held.Set(false)
+			sliderFocus.Set(false)
+			sliderFocused.Set(false)
+		}
 		if prev && !isOpen {
 			if hover.Peek() || buttonFocus.Peek() || panelHover.Peek() || held.Peek() ||
 				sliderFocus.Peek() || sliderFocused.Peek() {
@@ -110,10 +116,6 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 		}
 	})
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		panelHover.Set(false)
-		held.Set(false)
-		sliderFocus.Set(false)
-		sliderFocused.Set(false)
 		ui.OnCleanup(func() {
 			panelHover.Set(false)
 			held.Set(false)

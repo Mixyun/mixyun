@@ -65,7 +65,7 @@ func (s *shell) remoteQueue(id string, v app.RemoteView) {
 func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 	k := &s.lk
 	c := ui.Current()
-	hoverAllowed := !onPhone && !c.Preferences().NoHover
+	hoverAllowed := !onPhone && !ui.Untrack(func() bool { return c.Preferences().NoHover })
 	hovered := ui.NewSignal(false)
 	dragging := ui.NewSignal(false)
 	over := ui.NewSignal(false)

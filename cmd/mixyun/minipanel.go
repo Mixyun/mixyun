@@ -182,7 +182,7 @@ func (s *shell) beginMini() {
 	m.begun = true
 	s.sawFailure()
 	if p := s.set.MiniPanel; p != "" {
-		h := c.Size().Get().Height
+		h := c.Size().Peek().Height
 		s.openMini(p, min(max(h, miniMinHeight), miniArt))
 	}
 }
@@ -898,7 +898,7 @@ func (s *shell) miniOutputAside(m *playbackui.Model) string {
 	if d, on := s.svc.Player.CastingTo(); on {
 		return locales.OutputChoiceAsideCast(d.Name)
 	}
-	src := m.Source.Get()
+	src := ui.Untrack(m.Source.Get)
 	if src.HasSource && src.Mode != player.ModeStream {
 		if src.Mode == player.ModeConnect {
 			return locales.OutputChoiceAsideConnect()
@@ -958,9 +958,11 @@ func (s *shell) miniChoice(key, label, detail string, on, disabled bool, choose 
 func (s *shell) miniOutputDevices(m *playbackui.Model) {
 	devices := s.outputDevices()
 	s.miniSection("mini-output-devices", locales.MiniPanelOnComputer(), func() {
-		if aside := s.miniOutputAside(m); aside != "" {
-			s.miniNote(aside)
-		}
+		ui.DynamicOn(func() string { return s.miniOutputAside(m) }, func(aside string) {
+			if aside != "" {
+				s.miniNote(aside)
+			}
+		})
 		for _, o := range outputChoices(devices.value, devices.done && devices.err == nil, s.set.OutputDevice) {
 			o := o
 			s.miniChoice("mini-output-"+o.Device.ID, o.Label, o.Detail, o.Chosen, false, func() {

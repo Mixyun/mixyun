@@ -17,7 +17,7 @@ import (
 
 func (s *shell) playerWidth() float32 {
 	c := ui.Current()
-	w := c.Size().Get().Width
+	w := c.Size().Peek().Width
 	return w - s.railWidth() - 2*s.lk.gutter
 }
 
@@ -38,7 +38,7 @@ func (s *shell) playerBar() {
 	c := ui.Current()
 	k := &s.lk
 	w := s.playerWidth()
-	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
+	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
 		// Keep the strip reserved while paused so page content never jumps.
 		ui.Box().Style(style.Margin(0, k.gutter), style.Height(12), style.NoShrink(true)).Children(func() { s.visualizer(12) })
 	}
@@ -572,7 +572,7 @@ func pinAcross(sl ui.Element, pin *ui.Signal[ui.Point]) {
 	if !onPhone || pin == nil {
 		return
 	}
-	pin.Set(ui.Point{})
+	ui.AfterFrame(func() { pin.Set(ui.Point{}) })
 	sl.Draggable(pin, ui.DraggableOptions{Axis: style.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
 }
 

@@ -372,7 +372,7 @@ func (s *shell) sleeve(t media.Track, size float32) {
 	// Scale the painted cover only. Its layout and cached artwork size stay
 	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
 	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(min(14, size/12)), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-	reduce := c.Preferences().ReduceMotion
+	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	if !reduce && len(t.Artwork) > 0 {
 		target := func() float32 {
 			playing := false
@@ -459,7 +459,7 @@ func (s *shell) videoSleeve(t, rec media.Track, size float32) {
 	}
 	var res *loaded[app.VideoSource]
 	var src *app.VideoSource
-	if !c.Preferences().ReduceMotion || v.played[rec.ID] {
+	if !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) || v.played[rec.ID] {
 		res = s.videoSource(rec)
 		if res != nil && res.done && res.err == nil {
 			src = &res.value

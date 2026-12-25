@@ -95,7 +95,7 @@ func (s *shell) homePage() {
 				pickIdx = 0
 			}
 			if s.phone.on {
-				s.phoneHomeHeader(pivots, pick)
+				s.phoneHomeHeader(pivots, pickIdx, pick)
 			} else {
 				s.discoveryHeader(locales.HomeTitle(), func() {
 					s.button("home-edit", locales.HomeEditButton(), false).OnClick(func() {
@@ -227,10 +227,10 @@ func (s *shell) homePage() {
 	})
 }
 
-func (s *shell) phoneHomeHeader(pivots []homeFilter, pick *ui.Signal[int]) {
+func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int]) {
 	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 0, 12, 0)).Children(func() {
 		if len(pivots) > 1 {
-			label := pivots[pick.Get()].label()
+			label := pivots[selected].label()
 			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {
 				for i, f := range pivots {
 					i := i
@@ -276,7 +276,7 @@ func (s *shell) localShelves() []media.Shelf {
 func (s *shell) pageScroll(content func()) {
 	page := ui.ScrollView().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
 	var track *ui.ScrollState
-	if s.pagePath == s.router.Path() && !s.here.built {
+	if s.pagePath == ui.Untrack(s.router.Path) && !s.here.built {
 		track = s.showPage(page)
 		s.scrollBack(track)
 	}

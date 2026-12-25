@@ -126,7 +126,7 @@ func (s *shell) keepShown() {
 	if s.refreshAt == "" || s.refreshing() {
 		return
 	}
-	if s.refreshAt == s.router.Location() && !s.refreshTold {
+	if s.refreshAt == ui.Untrack(s.router.Location) && !s.refreshTold {
 		c.Announce(locales.RefreshPageRefreshed())
 	}
 	s.refreshAt = ""

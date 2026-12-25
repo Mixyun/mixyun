@@ -632,7 +632,7 @@ func (s *shell) shelfViewKey(at string) shelfViewKey {
 
 func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
 	c := ui.Current()
-	h := c.Size().Get().Height
+	h := c.Size().Peek().Height
 	previous, known := s.listTops[key]
 	top := s.followMoves(key, e)
 	margin := h
@@ -651,7 +651,7 @@ func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to
 // from where e was, as followMoves says.
 func (s *shell) farFromView(key string, e ui.Element) (height float32, far bool) {
 	c := ui.Current()
-	h := c.Size().Get().Height
+	h := c.Size().Peek().Height
 	s.followMoves(key, e)
 	b := e.Bounds()
 	if b == (ui.Rect{}) {

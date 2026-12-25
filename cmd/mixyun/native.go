@@ -578,6 +578,9 @@ func newShell(a *app.App, p *player.Player) *shell {
 		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, used: map[string]bool{}, missingMemos: map[string]missingMemo{}}
 	s.lyricsTimingRev = ui.NewSignal(uint64(0))
 	s.move.moveRev = ui.NewSignal(0)
+	s.fl.lockedSig = ui.NewSignal(s.set.FloatLocked)
+	s.fl.hoverSig = ui.NewSignal(s.fl.hover)
+	s.fl.overSig = ui.NewSignal(s.fl.overButton)
 	s.nowControls.vis = ui.NewSignal(false)
 	s.outputDevicesRev = ui.NewSignal(uint64(0))
 	s.stop = append(s.stop, a.OnLyricsOffset(s.bumpLyricsTiming), a.OnLyricsProvider(s.lyricsProviderChanged))
@@ -588,6 +591,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 	// the music on this computer do.
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
 	s.stop = append(s.stop, s.followCast(), s.followRemote())
+	s.syncRemoteCode()
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
 	if a.RoamLearning() {
@@ -885,7 +889,7 @@ func paletteKey(url string, dark bool) string {
 // the accent, a theme's ground, or the now playing page's backdrop.
 func (s *shell) wantsArtworkPalette() bool {
 	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
-		(s.set.CoverBackdrop && s.router.Path() == "/now-playing")
+		(s.set.CoverBackdrop && ui.Untrack(s.router.Path) == "/now-playing")
 }
 
 // question is what a dialog asks before an action: run does it, and

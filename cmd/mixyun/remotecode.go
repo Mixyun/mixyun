@@ -17,16 +17,7 @@ func (s *shell) remoteCodeDialog() {
 	}
 	rc := s.a.Remote()
 	code, ok := rc.Code()
-	if !ok {
-		v.codeOpen.Set(false)
-		v.codeOf = ""
-		return
-	}
-	if v.codeOf != code.Code {
-		v.codeOpen.Set(true)
-		v.codeOf = code.Code
-	}
-	if !v.codeOpen.Peek() {
+	if !ok || !v.codeOpen.Peek() {
 		return
 	}
 	k := &s.lk
@@ -49,4 +40,27 @@ func (s *shell) remoteCodeDialog() {
 		}
 		wasOpen = on
 	})
+}
+
+// syncRemoteCode mirrors the code this computer shows from the remote
+// control's state, which arrives on the UI thread as it changes.
+func (s *shell) syncRemoteCode() {
+	v := &s.remote
+	if v.codeOpen == nil {
+		v.codeOpen = ui.NewSignal(false)
+	}
+	code, ok := s.a.Remote().Code()
+	if !ok {
+		if v.codeOpen.Peek() {
+			v.codeOpen.Set(false)
+		}
+		v.codeOf = ""
+		return
+	}
+	if v.codeOf != code.Code {
+		if !v.codeOpen.Peek() {
+			v.codeOpen.Set(true)
+		}
+		v.codeOf = code.Code
+	}
 }

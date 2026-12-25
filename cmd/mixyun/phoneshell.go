@@ -130,7 +130,7 @@ func tabOf(path string) int {
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
 func (s *shell) usePhone() {
 	c := ui.Current()
-	sz := c.Size().Get()
+	sz := c.Size().Peek()
 	s.applyPhoneSize(sz.Width, sz.Height)
 	ui.Watch(func() ui.Size { return c.Size().Get() }, func(sz, prev ui.Size) {
 		if sz == prev {
@@ -184,10 +184,10 @@ func (s *shell) phoneLook(on bool) {
 // search box floating over its head, and the player bar and the tabs
 // floating over its foot, so that the page shows around them.
 func (s *shell) phoneShell() {
-	if s.router.CanGoBack() {
+	if ui.Untrack(s.router.CanGoBack) {
 		s.phoneTopBar()
 	}
-	sec := section(s.router.Path())
+	sec := section(ui.Untrack(s.router.Path))
 	search := sec == "home" || sec == "search"
 	if search && !onPhone {
 		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(func() { s.searchField() })
@@ -196,7 +196,7 @@ func (s *shell) phoneShell() {
 	newSearch := false
 	if search && onPhone {
 		pane.Style(mygostyle.Overflow(mygostyle.Clip))
-		if loc := s.router.Location(); loc != s.phone.search.location {
+		if loc := ui.Untrack(s.router.Location); loc != s.phone.search.location {
 			newSearch = true
 			if s.phone.search.location != "" {
 				// The router shares the same scroll container across queries.
@@ -229,7 +229,7 @@ func (s *shell) phoneShell() {
 // phoneSearchShown tells whether the search box shows over the page: over
 // Home, whose box searches both services, and over the search's page.
 func (s *shell) phoneSearchShown() bool {
-	switch section(s.router.Path()) {
+	switch section(ui.Untrack(s.router.Path)) {
 	case "home", "search":
 		return true
 	}
@@ -249,7 +249,7 @@ func (s *shell) phonePageTop() float32 {
 func (s *shell) phoneGlassOverContent() bool {
 	c := ui.Current()
 	bottom := c.SafeArea().Peek().Bottom
-	return s.phone.on && s.set.FrostedGlass && !c.Preferences().ReduceTransparency && bottom <= 120
+	return s.phone.on && s.set.FrostedGlass && !ui.Untrack(func() bool { return c.Preferences().ReduceTransparency }) && bottom <= 120
 }
 
 // phoneTopBar is the bar over a page that the user went to from another:
@@ -594,6 +594,17 @@ func (s *shell) morePages() []navItem {
 // phoneMoreGroup lists under Settings the rail's pages that the phone's
 // tab bar has no room for, and the plugins' pages.
 func (s *shell) phoneMoreGroup() {
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
+		}
+		return 0
+	}, func(_ uint64) {
+		s.phoneMoreGroupContent()
+	})
+}
+
+func (s *shell) phoneMoreGroupContent() {
 	pages := s.morePages()
 	plugins := s.plugins.SidebarItems()
 	if len(pages)+len(plugins) == 0 {

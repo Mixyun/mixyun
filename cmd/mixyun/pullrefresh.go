@@ -224,7 +224,11 @@ func (s *shell) touchPull(page ui.Element) {
 		pull.held = false
 	})
 	if r.Peek() && !s.refreshing() {
-		r.Set(false)
+		ui.AfterFrame(func() {
+			if r.Peek() && !s.refreshing() {
+				r.Set(false)
+			}
+		})
 	}
 }
 
@@ -321,7 +325,7 @@ func (s *shell) pullStrip() {
 		}
 	})
 	k := &s.lk
-	still := c.Preferences().ReduceMotion
+	still := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	open := ui.NewAnimated(0, k.spring(true))
 	ui.Watch(p.byS.Get, func(by, _ float32) {
 		if by > 0 {

@@ -33,10 +33,10 @@ func (s *shell) topBar(edges playbackEdges) {
 	}
 	row.Children(func() {
 		ui.Row().Style(style.Gap(4)).Children(func() {
-			s.iconButton("back", "back", locales.TopbarBack(), false, 18).Disabled(!s.router.CanGoBack()).OnClick(func() {
+			s.iconButton("back", "back", locales.TopbarBack(), false, 18).Disabled(!ui.Untrack(s.router.CanGoBack)).OnClick(func() {
 				s.router.Back()
 			})
-			s.iconButton("forward", "forward", locales.TopbarForward(), false, 18).Disabled(!s.router.CanGoForward()).OnClick(func() {
+			s.iconButton("forward", "forward", locales.TopbarForward(), false, 18).Disabled(!ui.Untrack(s.router.CanGoForward)).OnClick(func() {
 				s.router.Forward()
 			})
 			s.refreshButton()

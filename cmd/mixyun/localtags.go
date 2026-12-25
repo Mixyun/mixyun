@@ -282,7 +282,7 @@ func (s *shell) tagDialog() {
 				s.saveTags()
 			}
 		}
-		s.dialog(&e.open, dialogOptions{key: "tags", title: title, width: 560, alert: e.saving.Get()}, func() {
+		s.dialog(&e.open, dialogOptions{key: "tags", title: title, width: 560, alert: e.saving.Peek()}, func() {
 			about := locales.LocalTagsAboutSong(e.name)
 			if e.album {
 				about = locales.LocalTagsAboutAlbum(len(e.ids), e.name)
@@ -348,7 +348,9 @@ func (s *shell) tagCover(e *tagEditor) {
 	ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.LocalTagsCover()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
 		ui.Show(func() bool { return e.cover.Get() != nil }, func() {
-			s.cover("tags-cover-art", []media.Image{{URL: e.coverURL.Get()}}, 72, false)
+			ui.DynamicOn(e.coverURL.Get, func(url string) {
+				s.cover("tags-cover-art", []media.Image{{URL: url}}, 72, false)
+			})
 		}, func() {
 			ui.Text(locales.LocalTagsNone()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		})
@@ -562,7 +564,7 @@ func (s *shell) moveDialog() {
 				s.moveSong()
 			}
 		}
-		s.dialog(&mv.open, dialogOptions{key: "move-album", title: locales.LocalTagsMoveTitle(), width: 520, alert: mv.saving.Get()}, func() {
+		s.dialog(&mv.open, dialogOptions{key: "move-album", title: locales.LocalTagsMoveTitle(), width: 520, alert: mv.saving.Peek()}, func() {
 			ui.Text(locales.LocalTagsMoveAbout(mv.track.Title)).
 				Style(style.FontSize(k.bodySize()), style.TextColor(k.muted))
 			input := keyboard(ui.TextInputBase(&mv.query), fieldFind).OnChange(func() {

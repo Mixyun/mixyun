@@ -98,7 +98,6 @@ type notch struct {
 	lyricsAt int
 
 	// Signals mirroring the panel state for the retained view.
-	viewInit bool
 	openSig  ui.Signal[bool]
 	bigSig   ui.Signal[bool]
 	hoverSig ui.Signal[bool]
@@ -221,12 +220,6 @@ func (n *notch) view() {
 	c := ui.Current()
 	s := n.s
 	m := s.usePlayback(c)
-	if !n.viewInit {
-		n.viewInit = true
-		n.openSig.Set(n.open)
-		n.bigSig.Set(n.big)
-		n.seekSig.Set(n.seeking)
-	}
 	s.notes = s.notes[:0]
 	// Whatever the theme, the covers aren't tinted.
 	s.art.phosphor = false

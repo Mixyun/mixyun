@@ -57,9 +57,9 @@ func (s *shell) phoneSearchBar(newSearch bool) {
 	focused := focus.Peek()
 	sc := s.pageScrolled()
 	target := float32(0)
-	if newSearch || strings.TrimSpace(s.router.Query("q")) == "" {
+	if newSearch || strings.TrimSpace(ui.Untrack(func() string { return s.router.Query("q") })) == "" {
 		state.reveal(s.pageY())
-	} else if s.here.built && s.here.path == s.router.Path() {
+	} else if s.here.built && s.here.path == ui.Untrack(s.router.Path) {
 		state.follow(min(s.pageY(), sc.MaxY()), focused)
 		if state.hidden {
 			target = -phoneSearchHeight

@@ -167,7 +167,7 @@ func (s *shell) coverBackdropView() {
 	}
 	tok := s.lk.tokens()
 	url := artworkURL(cur.Artwork, backdropPixels)
-	reduce := c.Preferences().ReduceMotion
+	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	amb := s.ambientOf(cur.Artwork)
 	key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
 	bitmap := s.art.bitmap(key)
@@ -257,7 +257,7 @@ func (s *shell) backdropWash(amb ambient) {
 	// gradient without generating another blurred bitmap.
 	top := ui.AnimateColorTo(func() style.Color { return backdropWash(amb, s.lk.bg, veil, 0) }, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
 	bottom := backdropWash(amb, s.lk.bg, veil, 1)
-	isReduce := c.Preferences().ReduceMotion
+	isReduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	wash.Style(style.Dynamic(func() style.Attr {
 		from := top.Get()
 		if isReduce {
@@ -272,7 +272,7 @@ func (s *shell) backdropWash(amb ambient) {
 // once.
 func (s *shell) fadeBackdrop(prevURL string, tok designTokens) float32 {
 	c := ui.Current()
-	if c.Preferences().ReduceMotion {
+	if ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
 		s.backdrop.prevURL = ""
 		return 0
 	}

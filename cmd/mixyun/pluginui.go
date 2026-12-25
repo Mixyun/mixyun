@@ -213,12 +213,19 @@ func (s *shell) pluginPage(path string) {
 
 // pluginWidgets are the widgets plugins add to the now playing page.
 func (s *shell) pluginWidgets() {
-	for _, w := range s.plugins.Widgets() {
-		ui.Column().Key("widget-" + w.ID).Children(func() {
-			s.sectionTitle(w.Title)
-			s.pluginView("widget-"+w.ID, w.View)
-		})
-	}
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
+		}
+		return 0
+	}, func(_ uint64) {
+		for _, w := range s.plugins.Widgets() {
+			ui.Column().Key("widget-" + w.ID).Children(func() {
+				s.sectionTitle(w.Title)
+				s.pluginView("widget-"+w.ID, w.View)
+			})
+		}
+	})
 }
 
 // pluginView shows a view of a plugin: the elements it set last, in the
@@ -382,7 +389,7 @@ func (s *shell) pluginCanvas(key string, v *plugins.View, n plugins.Node) {
 	if n.Width > 0 {
 		box.Style(style.MaxWidth(n.Width))
 	}
-	animate := n.Animate && !c.Preferences().ReduceMotion
+	animate := n.Animate && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		if cv == nil {
 			return

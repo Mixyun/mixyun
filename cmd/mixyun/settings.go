@@ -91,7 +91,7 @@ func (s *shell) settingsPage(tab, q string) {
 	// The page the router shows takes the search its location holds, as a
 	// link, Back or the palette set it. The one it leaves, which shows
 	// beside it a moment, shows its own.
-	current := s.pagePath == s.router.Path() && q == s.router.Query("q")
+	current := s.pagePath == ui.Untrack(s.router.Path) && q == ui.Untrack(func() string { return s.router.Query("q") })
 	if current && q != f.route {
 		f.query, f.route, f.typedAt = q, q, c.Now()
 	}
@@ -277,7 +277,7 @@ func (s *shell) settingsBodyWidth() float32 {
 	k := &s.lk
 	w := s.paneWidth() - 2*k.gutter
 	if s.settingsHasSide() {
-		theme := c.Theme()
+		theme := ui.Untrack(c.Theme)
 		w -= s.settingsSideWidth() + k.gutter + theme.ScrollbarStyle.Resolve(theme).TrackWidth + 4
 	}
 	w = min(880, w)
@@ -293,7 +293,7 @@ func (s *shell) settingsBodyWidth() float32 {
 // scrolls, and its list scrolls on its own in a window too short for it.
 func (s *shell) settingsSide(tab, q string, current bool, tabs []string, selected int) {
 	c := ui.Current()
-	theme := c.Theme()
+	theme := ui.Untrack(c.Theme)
 	scrollbarRoom := theme.ScrollbarStyle.Resolve(theme).TrackWidth + 4
 	width := s.settingsSideWidth()
 	ui.Column().Style(
