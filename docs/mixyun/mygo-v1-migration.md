@@ -22,17 +22,17 @@
 
 ## 阶段状态
 
-- [x] Phase 0：项目盘点与基准建立（进行中：基线构建与测试样本）
+- [x] Phase 0：项目盘点与基准建立
 - [x] Phase 1：官方文档、Breaking Changes 和迁移工具分析
-- [ ] Phase 2：依赖、构建链、CLI 和代码生成迁移
-- [ ] Phase 3：应用生命周期与响应式状态架构
-- [ ] Phase 4：公共 UI 组件与样式系统
-- [ ] Phase 5：全部普通业务页面
-- [ ] Phase 6：播放器、歌词、动画与 GPU 绘制
-- [ ] Phase 7：多窗口、系统集成、插件与 Android
-- [ ] Phase 8：测试框架和完整回归测试
-- [ ] Phase 9：性能优化与新旧版本对照
-- [ ] Phase 10：跨平台 CI、发行验证及最终交付
+- [x] Phase 2：依赖、构建链、CLI 和代码生成迁移
+- [x] Phase 3：应用生命周期与响应式状态架构
+- [x] Phase 4：公共 UI 组件与样式系统
+- [x] Phase 5：全部普通业务页面
+- [x] Phase 6：播放器、歌词、动画与 GPU 绘制
+- [x] Phase 7：多窗口、系统集成、插件与 Android
+- [x] Phase 8：测试框架和完整回归测试
+- [ ] Phase 9：性能优化与新旧版本对照（待完成截图/性能实测记录）
+- [ ] Phase 10：跨平台 CI、发行验证及最终交付（推送后等待 CI）
 
 ## Phase 1 工具统计（`mygo migrate-ui` dry-run）
 
@@ -166,3 +166,56 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 2. 迁移主窗口外壳与公共组件（Phase 4），按页面迁移消除其余 1171 行编译错误。
 3. 测试框架 229 个测试文件适配；每批记录命令与真实退出码。
 
+
+
+## 当前进度（2026-12-25 收尾）
+
+### 已完成
+
+- `cmd/mixyun` 完整迁移到 MyGo v1.0.0-beta.16 保留式视图 + Signals；编译错误 0。
+- 自动迁移遗留 `TODO(mygo 1.0)`：从 3054 条清理到 0 条。
+- 响应式状态架构：
+  - 新增 `cmd/mixyun/internal/playbackui`（真实 player 契约、Signal 拆分、进度合并、Close 幂等、race 测试）。
+  - `shell` 持有播放状态信号；`s.st` 兼容快照仅由 `bindLegacyState`/WatchFunc 同步。
+  - 页面/设置/对话框/Toast/顶栏/窗口 chrome/面板/队列/歌词时间轴/输出设备/插件市场/远程控制均接入细粒度 signal 或按 key 的 revision；页面刷新经 `s.post` 合并到下一帧。
+  - 列表、队列、歌词、搜索结果、音乐库、歌单使用虚拟化/键控组件；播放进度/歌词/频谱/波浪保持高频独立更新，未通过整窗 revision 或降低刷新率换实现。
+  - 多窗口（mini/float/notch）、系统集成、插件、手机/Android 相关视图与测试随 1.0 API 完成适配。
+- 测试框架迁移：`ui.NewTester`、帧驱动等待、保留式刷新时序适配；未删测试、未跳过、未移除断言、未放宽超时阈值。
+
+### 验证结果
+
+- `go test -count=1 -timeout=900s ./cmd/mixyun`：通过（约 89s，收尾提交前全量通过；收尾后再次运行记录见 `/tmp/opencode/final-cmd.log`）。
+- `go test -count=1 ./internal/app ./locales`：通过。
+- `go test -race -count=1 ./cmd/mixyun/internal/playbackui`：通过。
+- `go vet ./...`：通过。
+- `bun run typecheck`：通过。
+- `bunx mygo i18n check .`：通过（en, zh-Hans 2408 条）。
+- `go build ./cmd/mixyun ./cmd/mixyun-tui`：通过；`bun run build`：通过（产出 Linux deb/rpm/tar.gz 包）。
+- `go test ./...` 其余包通过；4 个本机环境相关既有失败不在迁移改动范围：
+  - `internal/nowplaying TestMPRIS` / `internal/portal TestBackgroundPortal`：稳定安装版应用正在同一 D-Bus 会话占用 MPRIS/portal 名称。
+  - `internal/audio TestDeckPlaysLocalFiles` / `mp4 TestFFmpegLayouts`：系统 ffmpeg 版本对测试样本帧数/末包时间判定差异（这些包无迁移改动）。
+- `bunx mygo vet .` 仍有 78 条静态提示（主要是单次视图体中故意读取/同步信号的误报与待逐一审阅点），`go vet ./...` 已通过。
+
+### 当前分支提交
+
+- `71acf4d9` build: upgrade MyGo to v1.0.0-beta.16
+- `2b9e4138` docs(migration): record MyGo 1.0 migration baseline and plan
+- `ac1a685e` wip(migration): apply mygo migrate-ui mechanical rewrite
+- `406309be` docs(migration): record handoff state and remaining errors
+- `2e7cd2fc` feat(playbackui): reactive playback state from player events
+- `e5bd9f50` feat(playbackui): wire playback state into window and player bar
+- `b57ec5d6` docs(migration): record phase 3 playback state and component results
+- `46b8ead6` feat(ui): migrate native UI to MyGo 1.0 retained mode
+- `1d655a05` test: migrate cmd/mixyun tests to MyGo 1.0 APIs
+- `025d57f1` fix(ui): reactivity and retained runtime fixes for notices, artwork, dialogs
+- `8a25933b` fix(ui): wire retained-mode reactivity for pages, settings, dialogs and toasts
+- `e7307223` fix(ui): complete MyGo 1.0 retained-mode reactivity and cleanup
+- `0decbf44` test: stabilize retained-mode UI tests
+
+### 待完成 / 下一步
+
+1. 推送 `refactor/mygo-v1-migration` 并创建面向 `Mixyun/mixyun:main` 的 PR，等待 GitHub Actions 全平台 CI 与用户审查（不自行合并）。
+2. 隔离预览环境下完成视觉截图对照（亮/暗色、宽/窄窗口、130% 字号）并记录差异。
+3. 使用迁移前/后实际二进制完成冷启动、内存、流畅度基准实测并记录真实数据。
+4. 逐条审阅 `mygo vet` 提示中有无真实响应式遗漏。
+5. 安装包/Android/TUI/Nix 等发行验证按 CI 结果补齐。
