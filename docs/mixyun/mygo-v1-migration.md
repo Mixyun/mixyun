@@ -184,7 +184,7 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 
 ### 验证结果
 
-- `go test -count=1 -timeout=900s ./cmd/mixyun`：通过（约 89s，收尾提交前全量通过；收尾后再次运行记录见 `/tmp/opencode/final-cmd.log`）。
+- `go test -count=1 -timeout=900s ./cmd/mixyun`：通过（95.377s，`/tmp/opencode/final-cmd3.log`）。
 - `go test -count=1 ./internal/app ./locales`：通过。
 - `go test -race -count=1 ./cmd/mixyun/internal/playbackui`：通过。
 - `go vet ./...`：通过。
