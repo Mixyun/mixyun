@@ -170,14 +170,3 @@ func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float3
 	c.After(60 * time.Millisecond)
 	return true, false
 }
-
-// playbackFrame follows the display during active playback drawings. Keep
-// the cheaper cadence on phones and software renderers. Callers handle
-// silent, idle and reduced-motion states before requesting a repaint.
-func playbackFrame(p *ui.Painter, fallback float32) {
-	if !onPhone && p.Accelerated() {
-		p.AnimationFrame()
-		return
-	}
-	p.AnimationFrameRate(fallback)
-}
