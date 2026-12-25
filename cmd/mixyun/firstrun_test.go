@@ -150,7 +150,7 @@ func TestWelcomeAgent(t *testing.T) {
 	if s.welcome.open || s.set.AssistantControl {
 		t.Fatal("guide stayed open or enabled MCP")
 	}
-	show(s, tt, "/settings/desktop")
+	show(s, tt, "/settings/assistants")
 	copied = ""
 	click(t, s, tt, locales.AgentSetupCopy())
 	if !strings.HasSuffix(copied, mixyunSkill) {

@@ -73,9 +73,9 @@ func TestAssistantRows(t *testing.T) {
 	})
 	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.notes = append(s.notes, n) }) }))
 	tt := testerOf(t, s, 1280, 4000)
-	show(s, tt, "/settings/desktop")
+	show(s, tt, "/settings/assistants")
 	if !tt.HasText(locales.AssistantsTitle()) || !tt.HasText(locales.AssistantsSwitch()) {
-		t.Fatalf("Settings › Desktop doesn't show AI assistants: %q", tt.Texts())
+		t.Fatalf("Settings › AI assistants doesn't show its controls: %q", tt.Texts())
 	}
 	st := s.svc.System.AssistantStatus()
 	if st.On || tt.HasText(st.Command) || tt.HasText(locales.AssistantsConfiguration()) {
@@ -109,6 +109,10 @@ func TestAssistantRows(t *testing.T) {
 	until(t, s, tt, "the assistant connected", func() bool { return tt.HasText("Test Assistant") })
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
+	if r := request("tools/call", map[string]any{"name": "pause"}); !strings.Contains(r, "playback control is disabled") {
+		t.Fatalf("new connection should be read-only: %s", r)
+	}
+	toggle(t, s, tt, locales.AssistantsPlayback(), locales.AssistantsPlaybackNote())
 	if r := request("tools/call", map[string]any{"name": "pause"}); !strings.Contains(r, `"isError":false`) {
 		t.Fatalf("pause: %s", r)
 	}
@@ -121,7 +125,7 @@ func TestAssistantRows(t *testing.T) {
 	if !tt.HasText(locales.AssistantsSwitch()) {
 		t.Errorf("searching mcp doesn't find the switch: %q", tt.Texts())
 	}
-	show(s, tt, "/settings/desktop")
+	show(s, tt, "/settings/assistants")
 	toggle(t, s, tt, locales.AssistantsSwitch(), locales.AssistantsAbout())
 	select {
 	case status := <-ended:
@@ -133,6 +137,10 @@ func TestAssistantRows(t *testing.T) {
 	}
 	if s.svc.System.AssistantStatus().On || tt.HasText(st.Command) {
 		t.Error("turned off, assistants may connect, or the command shows")
+	}
+	show(s, tt, "/settings/desktop")
+	if tt.HasText(locales.AssistantsSwitch()) || tt.HasText(locales.AgentSetupTitle()) {
+		t.Error("AI assistant controls still appear under Desktop")
 	}
 }
 

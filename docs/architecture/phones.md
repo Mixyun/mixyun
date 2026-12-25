@@ -205,7 +205,7 @@ Phones leave out the settings and commands of what belongs to computers
 (#893). Settings has no On the desktop section (`shownSettingsTabs`), so
 neither shows nor finds the tray, the notch, a window kept on top,
 Discord's status, the overlay, the remote control,
-the firewall, the AI assistants or settings.json; About
+the firewall, or settings.json, and has no AI assistants section; About
 resets the settings instead. Shortcuts lists no global ones, and the
 command palette no mini player, window on top, settings.json or backups
 (`computerCommands`). The player bar has no cast button. A phone

@@ -13,6 +13,16 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/default.json from Default")
 
+func TestLegacyAssistantPermissions(t *testing.T) {
+	s := Default()
+	if err := json.Unmarshal([]byte(`{"assistantControl":true}`), &s); err != nil {
+		t.Fatal(err)
+	}
+	if !s.AssistantControl || s.AssistantPlayback || s.AssistantQueue || s.AssistantPlaylists {
+		t.Fatal("upgrading should preserve the MCP switch without granting new permissions")
+	}
+}
+
 // stored is v as the store writes settings.json.
 func stored(t *testing.T, v any) []byte {
 	t.Helper()

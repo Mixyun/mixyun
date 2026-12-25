@@ -1,6 +1,6 @@
 # AI assistants
 
-Settings › Desktop › AI assistants lets the AI assistants of this computer
+Settings › AI assistants lets the AI assistants of this computer
 control Mixyun over MCP, the Model Context Protocol (#477). It is off at
 first.
 

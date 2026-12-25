@@ -1,0 +1,143 @@
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
+	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/fzn0x/mixmusic/locales"
+)
+
+// TestMarketplacePluginLoginButton signs in to a loaded music-source plugin
+// from its marketplace card, without opening Settings › Accounts.
+func TestMarketplacePluginLoginButton(t *testing.T) {
+	s := newTestShell(t)
+	var signedIn atomic.Bool
+	reg := s.a.PluginSources()
+	remove, err := reg.Register("authplug", "Auth Plug", "authsrc", "Auth Plug", []string{"example.com"},
+		func(context.Context, string) ([]media.Track, error) { return nil, nil },
+		func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil },
+		pluginsources.Options{Auth: pluginsources.AuthHooks{
+			Status: func(context.Context) (pluginsources.AccountStatus, error) {
+				return pluginsources.AccountStatus{SignedIn: signedIn.Load(), Name: "Test listener"}, nil
+			},
+			SignOut: func(context.Context) error { signedIn.Store(false); return nil },
+			Start: func(context.Context) (pluginsources.QRChallenge, error) {
+				return pluginsources.QRChallenge{URL: "https://example.com/login?key=one", Key: "one"}, nil
+			},
+			Poll: func(context.Context, string) (pluginsources.QRResult, error) {
+				signedIn.Store(true)
+				return pluginsources.QRResult{Status: pluginsources.QRSignedIn}, nil
+			},
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	defer s.cancelPluginQR()
+	dir := filepath.Join(s.svc.System.Info().DataDir, "addons", "plugins", "authplug")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"id":"authplug","name":"Auth Plug","version":"1.0.0","author":"A","main":"index.js","api":2,"source":"authsrc"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.svc.Addons.Reload()
+	s.refresh()
+	s.loads["registry"] = &loaded[addons.Registry]{done: true, value: addons.Registry{
+		BaseURL: "https://example.com/", SourceURL: "https://example.com/registry.json",
+		Plugins: []addons.Entry{{
+			ID: "authplug", Name: "Auth Plug", Version: "1.0.0", Author: "A", Source: "authsrc",
+			Path: "plugins/authplug", Files: []string{"plugin.json", "index.js"}, API: 2,
+		}},
+	}}
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	until(t, s, tt, "the login button", func() bool {
+		return tt.HasText(locales.AccountSettingsPluginQRSignIn()) && tt.HasText(locales.MarketplaceRemove())
+	})
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	waitText(t, s, tt, locales.AccountSettingsPluginQRWaiting())
+	if s.pluginQR == nil {
+		t.Fatal("the marketplace login button did not open sign-in")
+	}
+	click(t, s, tt, locales.ShortcutsCancel())
+	if signedIn.Load() || s.pluginQR != nil {
+		t.Fatal("canceling left a login active")
+	}
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	waitText(t, s, tt, locales.AccountSettingsSignedInAs("Test listener"))
+	if !signedIn.Load() || tt.HasText(locales.AccountSettingsPluginQRSignIn()) {
+		t.Fatal("the signed-in card still offered sign-in")
+	}
+}
+
+// TestMarketplaceInstallAndSignIn installs, enables and starts QR sign-in
+// for a music-source plugin from the marketplace card in one flow.
+func TestMarketplaceInstallAndSignIn(t *testing.T) {
+	s := newTestShell(t)
+	community := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(community, "plugins", "market-auth"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","main":"index.js","api":2,"permissions":["network","playback"],"files":["plugin.json","index.js"]}`
+	script := `export default function activate(api) {
+  api.sources.register({
+    id: "netease",
+    name: "Market Auth",
+    hosts: ["example.com"],
+    search: async () => [],
+    resolve: async () => ({ url: "https://example.com/song.mp3", mimeType: "audio/mpeg" }),
+    auth: {
+      status: async () => ({ signedIn: false }),
+      signOut: () => {},
+      qr: {
+        start: async () => ({ url: "https://example.com/login?key=one", key: "one" }),
+        poll: async () => ({ status: "waiting" }),
+      },
+    },
+  });
+}`
+	registry := `{"version":2,"themes":[],"plugins":[{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","path":"plugins/market-auth","files":["plugin.json","index.js"],"permissions":["network","playback"],"api":2}]}`
+	for name, data := range map[string]string{
+		"registry-2.json":                 registry,
+		"plugins/market-auth/plugin.json": manifest,
+		"plugins/market-auth/index.js":    script,
+	} {
+		if err := os.WriteFile(filepath.Join(community, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.a.ReadCommunityFrom(community)
+	s.plugins = newAppPluginHost(s.a, s.p)
+	s.plugins.SetUI(pluginUI{s})
+	t.Cleanup(s.plugins.Close)
+	t.Cleanup(s.cancelPluginQR)
+	tt := testerOf(t, s, 1280, 1000)
+	show(s, tt, "/marketplace/plugins")
+	until(t, s, tt, "the install and sign in button", func() bool {
+		return tt.HasText(locales.MarketplaceInstallAndSignIn())
+	})
+	click(t, s, tt, locales.MarketplaceInstallAndSignIn())
+	click(t, s, tt, locales.MarketplaceInstall())
+	until(t, s, tt, "the plugin sign-in dialog", func() bool {
+		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRWaiting())
+	})
+	if !slices.Contains(s.svc.Preferences.Get().EnabledPlugins, "market-auth") {
+		t.Fatal("installing the plugin did not enable it")
+	}
+	click(t, s, tt, locales.ShortcutsCancel())
+	until(t, s, tt, "the marketplace login button", func() bool {
+		return s.pluginQR == nil && tt.HasText(locales.AccountSettingsPluginQRSignIn())
+	})
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	until(t, s, tt, "the second sign-in dialog", func() bool {
+		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRWaiting())
+	})
+}

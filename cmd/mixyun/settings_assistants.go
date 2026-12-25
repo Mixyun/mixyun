@@ -1,8 +1,8 @@
 package main
 
-// Settings › Desktop › AI assistants (#477): whether the AI assistants of
-// this computer that speak MCP may control MixMusic, how to add MixMusic
-// to one, and those connected. It is off at first; internal/app's
+// Settings › AI assistants (#477): whether external MCP assistants may
+// query or control MixMusic, their permissions, how to connect one, and
+// those connected. It is off at first; internal/app's
 // assistant*.go serves them, through internal/mcp.
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-func init() { addSettings("desktop", 20, (*shell).assistantSettings) }
+func init() { addSettings("assistants", 10, (*shell).assistantSettings) }
 
 // The words of the settings' search, and where the docs tell how to add
 // MixMusic to an assistant.
@@ -45,7 +45,7 @@ func (s *shell) agentSetup(c *ui.Context) {
 func (s *shell) assistantSettings(c *ui.Context) {
 	s.agentSetup(c)
 	k := &s.lk
-	s.group(c, locales.AssistantsTitle(), func() {
+	s.group(c, locales.AssistantsAccess(), func() {
 		s.row(c, locales.AssistantsSwitch(), locales.AssistantsAbout(), func() {
 			if s.switchOf(c.Key("assistant-control"), &s.set.AssistantControl).Label(locales.AssistantsSwitch()).Changed() {
 				s.save()
@@ -54,6 +54,16 @@ func (s *shell) assistantSettings(c *ui.Context) {
 		if !s.set.AssistantControl {
 			return
 		}
+		grant := func(key, title, note string, enabled *bool) {
+			s.row(c, title, note, func() {
+				if s.switchOf(c.Key(key), enabled).Label(title).Changed() {
+					s.save()
+				}
+			}, assistantWords)
+		}
+		grant("assistant-playback", locales.AssistantsPlayback(), locales.AssistantsPlaybackNote(), &s.set.AssistantPlayback)
+		grant("assistant-queue", locales.AssistantsQueue(), locales.AssistantsQueueNote(), &s.set.AssistantQueue)
+		grant("assistant-playlists", locales.AssistantsPlaylists(), locales.AssistantsPlaylistsNote(), &s.set.AssistantPlaylists)
 		st := s.svc.System.AssistantStatus()
 		if st.Problem != "" {
 			s.rowWith(c, locales.AssistantsProblemTitle(), func() {

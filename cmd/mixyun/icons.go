@@ -66,6 +66,7 @@ var iconPaths = map[string]string{
 	"romanize":     "M3 17.5 7.5 6.5l4.5 11M4.6 13.5h5.8M14.5 11.5h4a2.5 2.5 0 0 1 0 5h-4v-10h3.5a2.5 2.5 0 0 1 0 5",
 	"share":        "M4.5 12.5v7h15v-7M8 7l4-4 4 4M12 3.5v11",
 	"speed":        "M6 18A8.5 8.5 0 1 1 18 18M12 12l3.5-3.5",
+	"assistants":   "M5 7.5h14v11H5zM9 12h.01M15 12h.01M10 15.5h4M12 4v3.5",
 }
 
 // icons are iconPaths drawn as lines, and solidIcons as filled shapes, as

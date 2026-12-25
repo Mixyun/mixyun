@@ -22,6 +22,9 @@ func TestPhoneSettingsTabs(t *testing.T) {
 		if got := slices.Contains(tt.Texts(), settingsTabName("desktop")); got == phone {
 			t.Errorf("on a phone %v, the settings show On the desktop's tab %v", phone, got)
 		}
+		if got := slices.Contains(tt.Texts(), settingsTabName("assistants")); got == phone {
+			t.Errorf("on a phone %v, the settings show AI assistants' tab %v", phone, got)
+		}
 		show(s, tt, "/settings/desktop")
 		if got := tt.HasText(locales.DesktopSettingsMediaKeysTitle()); got == phone {
 			t.Errorf("on a phone %v, a link to On the desktop shows the tray %v", phone, got)

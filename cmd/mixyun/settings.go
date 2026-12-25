@@ -19,7 +19,7 @@ var settingsGroups = []struct {
 	{locales.SettingsBasics, []string{"general", "accounts", "appearance"}},
 	{locales.SettingsListening, []string{"playback", "audio", "lyrics", "content"}},
 	{locales.SettingsData, []string{"sync", "storage"}},
-	{locales.SettingsApp, []string{"desktop", "shortcuts", "plugins", "about"}},
+	{locales.SettingsApp, []string{"desktop", "shortcuts", "plugins", "assistants", "about"}},
 }
 
 var settingsTabs = func() []string {
@@ -34,17 +34,17 @@ var settingsIcons = map[string]string{
 	"general": "settings", "accounts": "user", "appearance": "palette",
 	"playback": "play", "audio": "equalizer", "lyrics": "lyrics", "content": "video",
 	"sync": "refresh", "storage": "folder", "desktop": "devices", "shortcuts": "edit",
-	"plugins": "puzzle", "about": "details",
+	"plugins": "puzzle", "assistants": "assistants", "about": "details",
 }
 
 // shownSettingsTabs are the sections of settingsTabs the settings show: on a
-// phone, all but On the desktop, whose rows belong to computers (#893), and
-// the keyboard's shortcuts.
+// phone, all but On the desktop and AI assistants, whose rows belong to
+// computers (#893), and the keyboard's shortcuts.
 func shownSettingsTabs() []string {
 	if !onPhone {
 		return settingsTabs
 	}
-	return slices.DeleteFunc(slices.Clone(settingsTabs), func(t string) bool { return t == "desktop" || t == "shortcuts" })
+	return slices.DeleteFunc(slices.Clone(settingsTabs), func(t string) bool { return t == "desktop" || t == "shortcuts" || t == "assistants" })
 }
 
 // settingsTabName names a section of settingsTabs, in the language shown.
@@ -72,6 +72,8 @@ func settingsTabName(tab string) string {
 		return locales.SettingsTabPlugins()
 	case "desktop":
 		return locales.SettingsTabDesktop()
+	case "assistants":
+		return locales.AssistantsTitle()
 	case "shortcuts":
 		return locales.SettingsTabShortcuts()
 	case "about":

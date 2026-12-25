@@ -93,6 +93,7 @@ func newAssistantApp(t *testing.T, cat assistantCatalog) (*App, *toasts) {
 	if _, err := (&Preferences{a}).Update(func(s *settings.Settings) {
 		s.Autoplay = false
 		s.AssistantControl = true
+		s.AssistantPlayback, s.AssistantQueue, s.AssistantPlaylists = true, true, true
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -533,6 +534,74 @@ func TestAssistantSearchAndPlay(t *testing.T) {
 // TestAssistantPlaylists lists the user's liked songs, mixes and
 // playlists, with what a service didn't answer, and plays one by its name
 // or its id.
+func TestAssistantLiveGrants(t *testing.T) {
+	a, _ := newAssistantApp(t, &fakeCatalog{liked: []media.Track{song("1", "One", "Artist")}})
+	c := connectAssistant(t, a)
+	c.ok("list_playlists", nil)
+	set := func(playback, queue, lists bool) {
+		t.Helper()
+		if _, err := (&Preferences{a}).Update(func(s *settings.Settings) {
+			s.AssistantPlayback, s.AssistantQueue, s.AssistantPlaylists = playback, queue, lists
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(true, true, false)
+	c.fails("list_playlists", nil)
+	c.fails("play_playlist", map[string]any{"name": "liked songs"})
+	for _, when := range []string{"now", "next", "last"} {
+		if text := c.fails("play_result", map[string]any{"id": likedID, "when": when}); !strings.Contains(text, "playlist access") {
+			t.Fatal(text)
+		}
+	}
+	set(true, false, true)
+	c.ok("list_playlists", nil)
+	c.ok("set_volume", map[string]any{"percent": 30})
+	c.fails("play_result", map[string]any{"id": likedID, "when": "next"})
+	c.fails("play_playlist", map[string]any{"id": likedID})
+	set(false, true, true)
+	c.fails("play_result", map[string]any{"id": likedID, "when": "last"})
+	c.fails("set_volume", map[string]any{"percent": 80})
+	c.ok("now_playing", nil)
+	c.ok("get_queue", nil)
+	if err := a.GoPlayer().WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if st := a.GoPlayer().State(); len(st.Queue) != 0 || math.Abs(st.Volume-.3) > .01 {
+		t.Fatalf("denied change: %+v", st)
+	}
+}
+
+type revokeCatalog struct {
+	*fakeCatalog
+	revoke func()
+}
+
+func (cat revokeCatalog) Album(context.Context, string) (media.Album, error) {
+	cat.revoke()
+	return media.Album{Tracks: []media.Track{song("1", "One", "Artist")}}, nil
+}
+
+func TestAssistantRevokeDuringLookup(t *testing.T) {
+	a, _ := newAssistantApp(t, nil)
+	a.assistants.catalog = revokeCatalog{&fakeCatalog{}, func() {
+		if _, err := (&Preferences{a}).Update(func(s *settings.Settings) { s.AssistantQueue = false }); err != nil {
+			t.Error(err)
+		}
+	}}
+	a.albumResult(media.Album{ID: "yt:album", Title: "Test"})
+	c := connectAssistant(t, a)
+	if text := c.fails("play_result", map[string]any{"id": "yt:album", "when": "last"}); !strings.Contains(text, "queue editing") {
+		t.Fatal(text)
+	}
+	if err := a.GoPlayer().WaitPending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.GoPlayer().State().Queue) != 0 {
+		t.Fatal("queued after revocation")
+	}
+}
+
 func TestAssistantPlaylists(t *testing.T) {
 	mix := media.Playlist{ID: "mx:1", Source: media.SourceLocal, Title: "Evening Mix", Owner: "You", TrackCount: 2,
 		Tracks: []media.Track{song("m1", "Mix One", "Made Up"), song("m2", "Mix Two", "Made Up")}}
@@ -591,7 +660,7 @@ func TestAssistantWithoutPlayer(t *testing.T) {
 	}
 	t.Cleanup(a.Close)
 	a.assistants.catalog = &fakeCatalog{}
-	if _, err := (&Preferences{a}).Update(func(s *settings.Settings) { s.AssistantControl = true }); err != nil {
+	if _, err := (&Preferences{a}).Update(func(s *settings.Settings) { s.AssistantControl = true; s.AssistantPlayback = true }); err != nil {
 		t.Fatal(err)
 	}
 	c := connectAssistant(t, a)

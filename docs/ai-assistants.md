@@ -9,14 +9,32 @@ it.
 
 ## Turn it on
 
-Open Settings › Desktop, and turn on **Let AI assistants control
-Mixyun**, under **AI assistants**. Under it Mixyun shows:
+Open Settings › AI assistants, and turn on **Let AI assistants control
+Mixyun**. Under it Mixyun shows:
 
 - **Command**: the command an assistant starts, Mixyun's own program
   with `--mcp`, and **copy** beside it.
 - **Configuration**: the same as the JSON most assistants take, with
   **copy**.
 - **Connected**: the assistants connected now, by the names they give.
+
+## Choose permissions
+
+Mixyun connects to external assistants. The MCP switch is off by default.
+When enabled, it allows status, queue and current lyric queries, source and
+sign-in information, and catalog search. These extra permissions start off,
+including after an upgrade from the single-switch version:
+
+| Permission | What it allows |
+|---|---|
+| Control playback | Resume, pause, skip, seek and change volume. |
+| Edit the queue | With playback control, play a result now, insert it next or append it. Inserting into an idle player can start playback. |
+| Access playlists | List personal playlists and liked songs. Playing or queuing any playlist, including a cached search result, requires all three permissions. |
+
+Settings apply to all local MCP connections on their next call. Disabling
+the main switch disconnects them; individual choices are remembered. These
+controls only govern MCP. A program with shell access can still use the
+separate terminal client.
 
 ## Add Mixyun to an assistant
 
@@ -89,8 +107,8 @@ change your settings, or read the paths of your music files.
 Each thing an assistant does shows a toast in Mixyun's window, such as
 "An AI assistant paused “Song” by Artist", or "An AI assistant played
 your liked songs". Reading what plays, the queue, a search or your
-playlists shows none. Settings › Desktop › AI assistants lists the
-assistants connected.
+playlists shows none. Settings › AI assistants lists the assistants
+connected.
 
 Turning the switch off ends every assistant's session at once: the
 assistant shows Mixyun's server as stopped. After you turn it on again,
@@ -120,5 +138,5 @@ Turn it off when you don't use it.
   configuration names the program the settings page shows, which moves
   when you install Mixyun elsewhere.
 
-[Settings](settings.md#desktop) lists the other rows of Settings ›
-Desktop.
+[Settings](settings.md#ai-assistants) describes the other controls on
+this page.

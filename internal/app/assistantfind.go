@@ -326,6 +326,14 @@ func (a *App) foundTracks(ctx context.Context, id string, f assistantFound) ([]m
 
 // playFound plays what a tool told of, now, next or last.
 func (a *App) playFound(ctx context.Context, id string, f assistantFound, when string, shuffle bool) (mcp.Result, error) {
+	// Cached playlists, including liked songs, can also arrive via play_result.
+	policy := "play_result"
+	if f.Kind == kindPlaylist {
+		policy = "play_playlist"
+	}
+	if err := a.assistantPermission(policy); err != nil {
+		return mcp.Result{}, err
+	}
 	if when == "" {
 		when = "now"
 	}
@@ -340,6 +348,12 @@ func (a *App) playFound(ctx context.Context, id string, f assistantFound, when s
 		return mcp.Result{}, err
 	}
 	tracks, what, err := a.foundTracks(ctx, id, f)
+	if denied := a.assistantPermission(policy); denied != nil {
+		return mcp.Result{}, denied
+	}
+	if ctx.Err() != nil {
+		return mcp.Result{}, ctx.Err()
+	}
 	if err != nil {
 		return mcp.Result{}, fmt.Errorf("%s didn't open: %w", what, err)
 	}
