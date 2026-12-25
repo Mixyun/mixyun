@@ -61,3 +61,62 @@
 
 - `cmd/mixyun` 仍为旧即时模式架构（约 4.7 万行 UI 代码、175 个文件含 `c *ui.Context`），需要逐模块改造为保留式 + Signals；当前分支不构建。
 - 迁移 PR 尚未创建；须在代码可构建、测试通过后再提交审阅。
+
+## 交接状态（上下文续接用）
+
+### 当前提交
+
+- `71acf4d9` build: upgrade MyGo to v1.0.0-beta.16
+- `2b9e4138` docs(migration): record MyGo 1.0 migration baseline and plan（含 internal/app 适配）
+- `ac1a685e` wip(migration): apply mygo migrate-ui mechanical rewrite（206 文件，自动迁移 + 遗留 TODO，当前不构建）
+
+### 已验证
+
+- `go build -o /tmp/opencode/baseline/mixyun-main ./cmd/mixyun`（基线 worktree `/home/taffy/coding/mix/wt/mygo-v1-baseline`）：通过。
+- `go build -o /tmp/opencode/baseline/mixyun-all-prs ./cmd/mixyun`（整合工作树 `/tmp/opencode/mixyun-all-prs` 0c841c94）：通过。
+- 迁移分支上 `go test ./internal/app/...`：通过（34.95s）。
+- `bun run typecheck`：通过；`bunx mygo i18n check .`：通过（en, zh-Hans 2408 条）。
+- 迁移分支 `go build -gcflags=-e ./cmd/mixyun`：失败，1171 行错误，集中 `cmd/mixyun`。
+- 基线全量 `go test ./...` 在后台运行，结果日志：`/tmp/opencode/baseline/test-all.log`（退出码文件 `test-all.exit`）。
+
+### 续接命令
+
+```sh
+cd /home/taffy/coding/mix/wt/mygo-v1-migration
+go build -gcflags=-e -o /tmp/opencode/migrate-test ./cmd/mixyun 2>&1 | tee /tmp/opencode/migrate-build-all.log
+bunx mygo vet .
+bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
+```
+
+参考文档：`/home/taffy/go/pkg/mod/github.com/egoist/mygo@v1.0.0-beta.16/docs-zh/ui/migration.md`；参考实现：`/tmp/opencode/mygo-music-src/internal/app/ui_*.go`。
+
+### 关键入口与设计约束
+
+- `cmd/mixyun/native.go`：`newShell`、`start`、`follow`、`update`、`refresh`、`restyle`、`fetch`、`attach`、`shell` 结构体（约 400 行，所有 UI 状态都在此或各页 struct 中）。
+- `cmd/mixyun/shell.go`：`view(c)` 每帧构建全窗（rail / topBar / mainPane / playerBar / overlay / dialogs，phoneShell）；迁移后必须改成只运行一次的保留式视图 + 信号绑定。
+- `cmd/mixyun/widgets.go`、`layout.go`、`theme.go`、`effects.go`、`dialog.go`：公共组件与样式系统（Phase 4 优先）。
+- 现有两次/每帧读取状态的模式：`s.update(fn)`（主线程写状态 + `win.Update`/`win.Invalidate`）、`fetch`（异步加载 + 计数保护）、`s.p.Subscribe/Watch`、`s.a.Watch`。迁移时保留并发保护和请求代际逻辑，只把 UI 读取改为信号/绑定。
+- 高频状态（播放进度、歌词行、频谱、波浪进度条、逐字进度）必须独立信号，不能放入整页/整窗重建的依赖；低频状态用 `ui.NewSignal` / `NewSignalFunc`，派生值用 `ui.NewMemo`。
+- 禁止全局 revision + `ui.Dynamic` 整窗/整页重建、禁止轮询定时器、禁止兼容层模拟即时模式。
+- 列表/队列/搜索结果/歌词/音乐库使用 `ui.List` / `ui.For` / 虚拟化组件，稳定唯一 key（重复歌曲按队列条目身份）。
+- 生命周期：`ui.Effect` / `ui.OnCleanup` 管理订阅、goroutine、取消、定时器、位图/纹理；移除 `ui.Handle`/`ui.ListState`/`ui.ScrollState` 旧用法。
+- `internal/app` 不依赖 UI 框架，保持 Signal 不侵入核心/插件/TUI/CLI/MCP；本次仅改 `secrets.go`、`video.go` 以适配 1.0。
+- 协议 handler 已用 `github.com/egoist/mygo/protocol.Handle`。
+
+### 编译错误主要类别（迁移分支首轮）
+
+1. 元素变量上的旧链式样式（`Background/Hovered/Pressed/Border/Margin/Padding/Gap/Width/Height/Radius/TextColor/InsetShadow/Clip` 等，约 400+）：改为 `.Style(s.X(…))`，动态值改 `s.Dynamic`/函数属性/状态样式 `s.Hover`/`s.Pressed`。
+2. 旧事件轮询（`Clicked/Changed/Submitted/Chosen/Dragged/Dragging/HandleInput/Shortcut`）：改 `OnClick/OnChange/OnSubmit/OnPointer/OnKey/ui.Shortcut` 回调。
+3. 输入控件指针（`TextInput(&field)` 等）：改 `*ui.Signal`。
+4. 列表/滚动废弃 API（`ListState`、`ScrollState`、`ui.Local`、`ui.Handle`）：改新 API 与 `Element`/`Scroll` 新签名。
+5. `c.Size()`/`c.WindowActive()`/`c.TitleBar()` 返回 Reader；`c.After(d)` 改 `c.After(d, fn)`；`w.Invalidate()` / `c.Invalidate()` / `c.AnimationFrame()` 改信号驱动+`Repaint`；`c.MeasureText` 等旧 API 替换。
+6. 动画/过渡/姿态（`AnimateTo/Animate/AnimateColor/AnimatePose/Translate/Scale/Loop/Jump/ElementTransition/Motion/Drop/DragOver`）：改 `ui.Animate/AnimateTo/Transition/Spring/Keyframes` + `s.Transform/s.Pose/s.Enter/s.Exit`/`ui.LivePose`、`OnDrop/OnDragOver`。
+7. 绘制 API（`InputScroll/DY/Momentum/Time/Draw` 等）与测试框架（`ui.NewTester`/`Tester` 签名变化，229 个测试文件待迁移）。
+8. 约 270 处只运行一次的 `if/for/switch` 依赖状态：改 `ui.Show/ui.For/ui.Dynamic` 或信号绑定。
+
+### 建议续接顺序
+
+1. Phase 3：先设计并落地 `shell` 的信号状态层（播放/队列/设置/路由/下载/媒体源快照/页面数据请求），保留现有 `update/fetch` 线程与代际保护；把 `s.view` 拆成只运行一次的外壳与各区域组件。
+2. Phase 4：`widgets.go/dialog.go/effects.go/theme.go` 公共组件与主题/样式 token 适配，确定统一 `s.Of` 包与 `s.Dynamic` 模式。
+3. Phase 5–7：按页面模块逐批迁移（可用子 Agent 分文件所有权并行，先约定核心 API 与 signal 接口，禁止并发改同文件）。
+4. Phase 8–10：测试框架、截图、性能、跨平台 CI；当前不要创建 PR，不要合并远端 PR。
