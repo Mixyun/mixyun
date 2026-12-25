@@ -274,8 +274,9 @@ type shell struct {
 	// frameSearchSources is the plugin sources captured once at the start
 	// of a frame, so scope indices, labels and result selection all use the
 	// same ordered list even if a plugin unregisters a source mid-frame.
-	frameSearchSources []searchSourceInfo
-	frameSourcesSet    bool
+	frameSearchSources   []searchSourceInfo
+	frameSourcesSet      bool
+	frameSourcesRevision uint64
 	// searchSort is the order chosen for the search results (searchsort.go).
 	searchSort        searchSorting
 	searchGroups      searchGroupState
@@ -466,8 +467,9 @@ type shell struct {
 	// plainKeys are the commands' keys without modifiers that a focused
 	// control takes, as the frame's runShortcuts found them;
 	// themeCommands choose the themes, made once for the add-ons.
-	plainKeys     []plainKey
-	themeCommands []command
+	plainKeys              []plainKey
+	themeCommands          []command
+	keyCommands, styleKeys []command
 	// offer is the new version the window offers, until the user answers;
 	// updating is set while it downloads, updated once it is installed.
 	offer                   *app.Release

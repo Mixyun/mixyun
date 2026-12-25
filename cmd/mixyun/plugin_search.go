@@ -25,7 +25,15 @@ type searchSourceInfo struct {
 func (s *shell) captureSearchSources() {
 	var sources []searchSourceInfo
 	if s != nil && s.a != nil {
-		for _, entry := range s.a.PluginSources().List() {
+		registry := s.a.PluginSources()
+		// Read before List: a concurrent edit can only cause a redundant refresh
+		// on the next frame, never an old list marked with a newer revision.
+		revision := registry.Revision()
+		if s.frameSourcesSet && s.frameSourcesRevision == revision {
+			return
+		}
+		s.frameSourcesRevision = revision
+		for _, entry := range registry.List() {
 			name := entry.Name
 			if name == "" {
 				name = entry.Source.Info().Name

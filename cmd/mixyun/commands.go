@@ -45,8 +45,22 @@ func commandGroup(group string) string {
 
 // commands are MixMusic's own commands, and those of plugins.
 func (s *shell) commands() []command {
-	cur, playing := s.st.Current()
-	cmds := []command{
+	cmds := s.builtinCommands()
+	cmds = append(cmds, s.themeCommands...)
+	cmds = append(cmds, s.lyricStyleCommands()...)
+	for _, pc := range s.plugins.Commands() {
+		cmds = append(cmds, command{pc.ID, pc.Title, pc.Shortcut, locales.CmdGroupPlugins(), pc.Run})
+	}
+	if onPhone {
+		cmds = slices.DeleteFunc(cmds, func(c command) bool { return computerCommands[c.id] })
+	}
+	return cmds
+}
+
+// Built-in actions read the current state when invoked so keyboard bindings
+// can keep their callbacks across track changes.
+func (s *shell) builtinCommands() []command {
+	return []command{
 		{"player.toggle", locales.CmdPlayerToggle(), "Space", locales.CmdGroupPlayback(), s.p.Toggle},
 		{"player.next", locales.CmdPlayerNext(), "Mod+ArrowRight", locales.CmdGroupPlayback(), s.p.Next},
 		{"player.previous", locales.CmdPlayerPrevious(), "Mod+ArrowLeft", locales.CmdGroupPlayback(), s.p.Previous},
@@ -64,17 +78,17 @@ func (s *shell) commands() []command {
 		{"player.shuffle", locales.PlayerShuffle(), "Mod+S", locales.CmdGroupPlayback(), s.p.ToggleShuffle},
 		{"player.repeat", locales.CmdPlayerRepeat(), "Mod+R", locales.CmdGroupPlayback(), s.p.CycleRepeat},
 		{"player.like", locales.CmdPlayerLike(), "Mod+L", locales.CmdGroupPlayback(), func() {
-			if playing {
+			if cur, playing := s.st.Current(); playing {
 				s.setLiked(cur.Track, !s.a.IsLiked(cur.Track.ID))
 			}
 		}},
 		{"player.dislike", locales.CmdPlayerDislike(), "Mod+D", locales.CmdGroupPlayback(), func() {
-			if playing {
+			if cur, playing := s.st.Current(); playing {
 				s.setDisliked(cur.Track, !s.a.IsDisliked(cur.Track.ID))
 			}
 		}},
 		{"player.radio", locales.CmdPlayerRadio(), "", locales.CmdGroupPlayback(), func() {
-			if playing {
+			if cur, playing := s.st.Current(); playing {
 				s.startRadio(cur.Track)
 			} else {
 				s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
@@ -116,15 +130,33 @@ func (s *shell) commands() []command {
 		{"backup.export", locales.BackupExportTitle(), "", locales.CmdGroupSettings(), s.exportBackup},
 		{"backup.import", locales.BackupImportTitle(), "", locales.CmdGroupSettings(), s.chooseBackup},
 	}
-	cmds = append(cmds, s.themeCommands...)
-	cmds = append(cmds, s.lyricStyleCommands()...)
+}
+
+// Only bindings use these cached actions. The palette still rebuilds its
+// localized titles, and plugins and theme choices can change at any time.
+func (s *shell) shortcutCommands(yield func(command) bool) {
+	if s.keyCommands == nil {
+		s.keyCommands = s.builtinCommands()
+		s.styleKeys = s.lyricStyleCommands()
+	}
+	for _, list := range [][]command{s.keyCommands, s.themeCommands, s.styleKeys} {
+		for _, cmd := range list {
+			if onPhone && computerCommands[cmd.id] {
+				continue
+			}
+			if !yield(cmd) {
+				return
+			}
+		}
+	}
 	for _, pc := range s.plugins.Commands() {
-		cmds = append(cmds, command{pc.ID, pc.Title, pc.Shortcut, locales.CmdGroupPlugins(), pc.Run})
+		if onPhone && computerCommands[pc.ID] {
+			continue
+		}
+		if !yield(command{id: pc.ID, shortcut: pc.Shortcut, run: pc.Run}) {
+			return
+		}
 	}
-	if onPhone {
-		cmds = slices.DeleteFunc(cmds, func(c command) bool { return computerCommands[c.id] })
-	}
-	return cmds
 }
 
 // computerCommands are the commands a phone leaves out (#63): the mini
@@ -212,9 +244,9 @@ func (s *shell) givenAway(id, keys string) bool {
 var alsoKeys = map[string][]string{"view.zoomIn": {"Mod+Shift+="}}
 
 // shortcutsOf are all the shortcuts of a command.
-func (s *shell) shortcutsOf(cmd command) []string {
+func (s *shell) shortcutsOf(cmd command, buf *[2]string) []string {
 	keys := s.shortcutOf(cmd)
-	all := []string{keys}
+	all := append(buf[:0], keys)
 	if _, custom := s.set.Shortcuts[cmd.id]; !custom && keys == cmd.shortcut {
 		for _, more := range alsoKeys[cmd.id] {
 			if !s.givenAway(cmd.id, more) {
@@ -295,14 +327,19 @@ func parseShortcut(s string) (ui.Modifiers, ui.Key, bool) {
 	if s == "" {
 		return 0, 0, false
 	}
-	parts := strings.Split(s, "+")
-	// "Mod++" ends in a plus key, which has no name of its own here.
-	key, ok := keyNames[parts[len(parts)-1]]
-	if !ok {
-		return 0, 0, false
-	}
+	// This runs for every binding on each page build. Walk the modifiers
+	// without allocating a slice of parts for each comparison.
 	var mods ui.Modifiers
-	for _, p := range parts[:len(parts)-1] {
+	for {
+		p, rest, more := strings.Cut(s, "+")
+		if !more {
+			key, ok := keyNames[p]
+			if !ok {
+				return 0, 0, false
+			}
+			return mods, key, true
+		}
+		s = rest
 		switch p {
 		case "Mod":
 			mods |= ui.Cmd
@@ -318,7 +355,6 @@ func parseShortcut(s string) (ui.Modifiers, ui.Key, bool) {
 			return 0, 0, false
 		}
 	}
-	return mods, key, true
 }
 
 // shortcutLabel writes a shortcut as the system does: ⌘K on macOS, Ctrl+K
@@ -349,8 +385,8 @@ func (s *shell) runShortcuts(c *ui.Context) {
 	if s.recording != "" {
 		return
 	}
-	for _, cmd := range s.commands() {
-		for _, keys := range s.shortcutsOf(cmd) {
+	for cmd := range s.shortcutCommands {
+		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
 			mods, key, ok := parseShortcut(keys)
 			if !ok {
 				continue
@@ -371,11 +407,11 @@ func (s *shell) runShortcuts(c *ui.Context) {
 // runZoomShortcuts runs the zoom's commands whose shortcuts were pressed,
 // the only shortcuts of the mini player.
 func (s *shell) runZoomShortcuts(c *ui.Context) {
-	for _, cmd := range s.commands() {
+	for cmd := range s.shortcutCommands {
 		if !isZoom(cmd.id) {
 			continue
 		}
-		for _, keys := range s.shortcutsOf(cmd) {
+		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
 			if mods, key, ok := parseShortcut(keys); ok && c.Shortcut(mods, key) {
 				cmd.run()
 			}
