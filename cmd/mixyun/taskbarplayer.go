@@ -64,7 +64,7 @@ func OpenTaskbarPlayer(a *app.App) *mygo.Window {
 // taskbarPlayerView builds the player above the taskbar.
 func (s *shell) taskbarPlayerView() {
 	c := ui.Current()
-	s.st = s.p.State()
+	s.usePlayback(c)
 	s.followArtwork()
 	c.SetTheme(&s.lk.theme)
 	ui.Shortcut(0, ui.KeyEscape, func() {

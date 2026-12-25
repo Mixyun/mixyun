@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/artwork"
@@ -111,10 +112,11 @@ func titleBarStyle(goos string) mygo.TitleBarStyle {
 // shell is the main window: its state, which belongs to the main thread
 // but where its methods say otherwise.
 type shell struct {
-	a   *app.App
-	svc app.Services
-	p   *player.Player
-	win *mygo.Window
+	a        *app.App
+	svc      app.Services
+	p        *player.Player
+	win      *mygo.Window
+	playback *playbackui.Model // this window's playback signals, made in its view
 
 	router *ui.Router
 	// phone is the phone's layout, while the window is narrow (#889).
@@ -578,10 +580,6 @@ func (s *shell) start() {
 // appearance change, until it closes, and runs stop then too.
 func (s *shell) follow(stop ...func()) {
 	s.stop = append(s.stop,
-		s.p.Subscribe(func(player.Event) {
-			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-			s.win.Invalidate()
-		}),
 		s.a.Watch(func() { s.update(s.refresh) }),
 		s.followLyricsTiming(),
 		s.svc.Downloads.Watch(func() { s.win.Invalidate() }),
@@ -592,6 +590,7 @@ func (s *shell) follow(stop ...func()) {
 	s.stop = append(s.stop, stop...)
 	s.win.OnClosed(func() {
 		s.cancelPluginQR()
+		s.closePlayback()
 		for _, fn := range s.stop {
 			fn()
 		}

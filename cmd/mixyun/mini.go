@@ -69,7 +69,7 @@ func OpenMini(a *app.App) *mygo.Window {
 // controls moves the window.
 func (s *shell) miniView() {
 	c := ui.Current()
-	s.st = s.p.State()
+	s.usePlayback(c)
 	s.applyMiniZoom()
 	// The mini player runs no shortcuts (#38) but the zoom's, and Escape,
 	// which closes its panel: pointerKeys leaves its controls no keys.

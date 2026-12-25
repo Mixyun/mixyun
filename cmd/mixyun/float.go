@@ -123,7 +123,7 @@ func floatLayoutOf(w, h float32) floatLayout {
 // while the pointer is over it.
 func (s *shell) floatView() {
 	c := ui.Current()
-	s.st = s.p.State()
+	s.usePlayback(c)
 	s.followArtwork()
 	k := &s.lk
 	t := k.theme

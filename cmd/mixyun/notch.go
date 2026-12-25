@@ -170,7 +170,7 @@ func (n *notch) openMixMusic(path string) {
 func (n *notch) view() {
 	c := ui.Current()
 	s := n.s
-	s.st = s.p.State()
+	s.usePlayback(c)
 	s.notes = s.notes[:0]
 	// Whatever the theme, the covers aren't tinted.
 	s.art.phosphor = false

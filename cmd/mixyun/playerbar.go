@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -133,93 +134,134 @@ func (k *look) barRoom() float32 {
 }
 
 func (s *shell) nowPlayingInfo(compact bool) {
-	c := ui.Current()
+	m := s.playback
 	k := &s.lk
-	cur, ok := s.st.Current()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !ok {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	if m == nil {
 		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		return
 	}
-	t := cur.Track
-	// The artwork fills a short bar, but its margins.
 	size := float32(62)
 	if k.player < 80 {
 		size = k.player - 16
 	}
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
-	art.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-	art.OnClick(func() {
-		s.navigate("/now-playing")
-	})
-	art.Children(func() { s.cover("player-cover", t.Artwork, size, false) })
-	if compact {
-		art.Tooltip(trackLine(t))
-	}
-	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if t.Album != nil && t.Album.ID != "" {
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-			link := s.buttonBase().Style(style.Justify(style.Start), style.MinWidth(0), style.Cursor(style.CursorPointer)).Label(t.Title)
+	sizeR := ui.Current().Size()
+	ui.Show(func() bool { return !m.Current.Get().Present }, func() {
+		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	}, func() {
+		// The artwork and its menu follow the current track; the title and
+		// artist line below are bound to the model signals in place.
+		ui.Dynamic(func() {
+			t := m.Track.Get()
+			if !t.Present {
+				return
+			}
+			tr := t.Track
+			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
+			art.ContextMenu(func(menu *ui.Menu) { s.trackMenu(menu, tr) })
+			art.OnClick(func() { s.navigate("/now-playing") })
+			art.Children(func() { s.cover("player-cover", tr.Artwork, size, false) })
+			if compact {
+				art.Tooltip(trackLine(tr))
+			}
+		})
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			link := s.buttonBase().Style(style.Justify(style.Start), style.MinWidth(0), style.Cursor(style.CursorPointer)).Label(func() string {
+				if cur, ok := m.CurrentTrack(); ok {
+					return cur.Title
+				}
+				return ""
+			})
 			link.OnClick(func() {
-				s.navigate(albumPath(t.Album.ID))
+				cur, ok := m.CurrentTrack()
+				if !ok {
+					return
+				}
+				if cur.Album != nil && cur.Album.ID != "" {
+					s.navigate(albumPath(cur.Album.ID))
+					return
+				}
+				s.navigate("/now-playing")
 			})
 			link.Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0)).Tooltip(t.Title)
+				title := playbackui.Title(m).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+				title.Tooltip(func() string {
+					if cur, ok := m.CurrentTrack(); ok {
+						return cur.Title
+					}
+					return ""
+				})
 			})
-		} else {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true)).Tooltip(t.Title)
-		}
-		ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
-			s.sourceMark(t.Source, false)
-			artists := s.artistsLine(t)
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(artists).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0)).Tooltip(artists)
+			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
+				ui.Dynamic(func() {
+					t := m.Track.Get()
+					if t.Present {
+						s.sourceMark(t.Track.Source, false)
+					}
+				})
+				artistsLine := func() string {
+					t := m.Track.Get()
+					if !t.Present {
+						return ""
+					}
+					return s.artistsLineFrom(t.Track, m.Source.Get())
+				}
+				artists := ui.Text(artistsLine).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
+				artists.Tooltip(artistsLine)
+			})
+			ui.Show(func() bool {
+				if s.panel == "queue" {
+					return false
+				}
+				next, ok := m.Queue.Get().UpNext()
+				cur, has := m.CurrentTrack()
+				if !ok || !has || next.Track.ID == cur.ID {
+					return false
+				}
+				return sizeR.Get().Width >= 1100
+			}, func() {
+				line := func() string {
+					next, ok := m.Queue.Get().UpNext()
+					if !ok {
+						return ""
+					}
+					return locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
+				}
+				up := ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+				up.Tooltip(line)
+			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if next, ok := s.st.UpNext(); ok && next.Track.ID != t.ID && s.panel != "queue" {
-			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-			if w, _ := c.Size(); w >= 1100 {
-				line := locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
-				// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true)).Tooltip(line)
-			}
+		if compact {
+			return
 		}
-	})
-	if compact {
-		return
-	}
-	ui.Row().Style(style.NoShrink(true)).Children(func() {
-		s.likeButton("player-like", t, 18)
-		s.dislikeButton("player-dislike", t, 18)
+		ui.Dynamic(func() {
+			t := m.Track.Get()
+			if !t.Present {
+				return
+			}
+			ui.Row().Style(style.NoShrink(true)).Children(func() {
+				s.likeButton("player-like", t.Track, 18)
+				s.dislikeButton("player-dislike", t.Track, 18)
+			})
+		})
 	})
 }
 
-// artistsLine is the line under the title of t, which plays: its
-// artists, and how it plays, where it plays from elsewhere, at another
-// speed, or waits.
-func (s *shell) artistsLine(t media.Track) string {
+// artistsLineFrom is artistsLine from the model's source snapshot, read in
+// a binding so the line follows track and playback changes.
+func (s *shell) artistsLineFrom(t media.Track, src playbackui.SourceState) string {
 	line := names(t.Artists)
-	if src := s.st.Source; src != nil {
+	if src.HasSource {
 		switch {
-		case src.Mode == player.ModeStream && src.Track.ID != t.ID:
-			line = locales.PlayerViaYouTube(line, sourceName(src.Track.Source))
+		case src.Mode == player.ModeStream && src.TrackID != t.ID:
+			line = locales.PlayerViaYouTube(line, sourceName(src.TrackSource))
 		case src.Mode == player.ModeConnect:
 			line = locales.PlayerOnSpotify(line)
 		}
 	}
-	// While MixMusic plays it at another speed than its own.
-	if sp := s.st.Speed; sp > 0 && sp != 1 && s.st.Source != nil {
+	if sp := src.Speed; sp > 0 && sp != 1 && src.HasSource {
 		line = locales.PlayerSpeed(line, speedLabel(sp))
 	}
-	if s.st.Waiting {
+	if src.Waiting {
 		line = locales.PlayerWaiting(line)
 	}
 	return line
@@ -354,8 +396,6 @@ func (s *shell) transport() {
 }
 
 func (s *shell) transportRow(deck bool) {
-	c := ui.Current()
-	_, hasTrack := s.st.Current()
 	row := ui.Row().Style(style.Gap(12))
 	button := s.roundButton
 	if deck {
@@ -377,21 +417,14 @@ func (s *shell) transportRow(deck bool) {
 			s.tick(feelLight)
 			s.prevTrack()
 		})
-		name, label := toggleOf(s.st)
-		main := button("toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
-		if pulses(s.st) {
-			opacity := float32(0.7)
-			if !c.Preferences().ReduceMotion {
-				// TODO(mygo 1.0): animations keyed on an element are gone: ui.Loop(period, ease), made once (see docs/ui/migration.md#animation)
-				opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
-			}
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			main.Style(ui.LiveOpacity(opacity))
+		if s.playback != nil {
+			playbackui.ToggleButton(s.playback, s.barOptions())
+		} else {
+			name, label := toggleOf(s.st)
+			button("toggle", name, label, true, true)
 		}
-		main.OnClick(func() {
-			s.tick(feelLight)
-			s.p.Toggle()
-		})
+		// TODO(Phase 6): restore the buffering pulse with a Show-scoped
+		// animation, so an idle button requests no frames.
 		button("next", "next", locales.PlayerNext(), false, false).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
@@ -473,11 +506,12 @@ func (s *shell) progressRow(deck bool) {
 		seek := s.seekSlider(&s.seekTo, max(dur.Seconds(), 1), true).Style(style.Width(style.Fill)).KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for _, stamp := range []string{elapsed, length} {
-				// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(stamp).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			if s.playback != nil {
+				playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			} else {
+				ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				ui.Text(length).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			}
 		})
 		return
@@ -497,13 +531,19 @@ func (s *shell) progressRow(deck bool) {
 	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640), style.Align(style.Center)).Children(func() {
 		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
+		if s.playback != nil {
+			playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
+		} else {
+			ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
+		}
 		seek := s.seekSlider(&s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
-		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(length).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
+		if s.playback != nil {
+			playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
+		} else {
+			ui.Text(length).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
+		}
 	})
 }
 

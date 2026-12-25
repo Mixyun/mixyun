@@ -17,6 +17,7 @@ import (
 // window as narrow as a phone's, the phone's layout (phoneShell).
 func (s *shell) view() {
 	c := ui.Current()
+	s.usePlayback(c)
 	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
 		s.stopSearch()
 	}
@@ -27,7 +28,6 @@ func (s *shell) view() {
 	s.art.startFrame()
 	s.followDarkModeSchedule()
 	s.moving.frameAt = s.moving.clock()
-	s.st = s.p.State()
 	s.startPage()
 	s.kept = s.svc.Downloads.Snapshot()
 	s.applyZoom()

@@ -92,13 +92,14 @@ type VolumeState struct {
 // SourceState is how the current track plays. HasSource is false until the
 // player has prepared a source.
 type SourceState struct {
-	HasSource bool
-	Mode      player.Mode
-	TrackID   string
-	Speed     float64
-	Live      bool
-	Waiting   bool
-	WillPlay  bool
+	HasSource   bool
+	Mode        player.Mode
+	TrackID     string
+	TrackSource media.Source
+	Speed       float64
+	Live        bool
+	Waiting     bool
+	WillPlay    bool
 }
 
 // Model is the UI-thread playback state. Its zero value is not ready; make
@@ -287,6 +288,7 @@ func (m *Model) publish(bits uint8, st player.State, initial bool) {
 			src.HasSource = true
 			src.Mode = st.Source.Mode
 			src.TrackID = st.Source.Track.ID
+			src.TrackSource = st.Source.Track.Source
 		}
 		m.Source.Set(src)
 	}
