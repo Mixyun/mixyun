@@ -186,11 +186,48 @@ func (s *shell) dialogs(c *ui.Context) {
 // mainPane shows the page of the router's path. Pages scroll themselves,
 // as pageScroll does, or as lists, which build only the rows in view.
 func (s *shell) mainPane(c *ui.Context) {
+	// The router may handle Back inside View. Keep the outgoing page mounted
+	// until the last frame of the crossfade, including keyboard navigation.
+	wasPlaying := s.move.path == "/now-playing"
 	s.followPage(c)
+	if !s.phone.on && !c.Preferences().ReduceMotion && (wasPlaying || s.move.leaving) {
+		previous, anim := s.router.Transition, s.router.Animation
+		// View handles keyboard Back before it builds the routes. Give that
+		// exit its timing now, but only switch to a matched crossfade once
+		// the destination changes. Otherwise a normal fade into the player
+		// would remount the previous page on the next build.
+		s.router.Animation = &stageExitAnim
+		if s.router.Path() != "/now-playing" {
+			s.router.Transition = ui.TransitionMatch
+		}
+		defer func() { s.router.Transition, s.router.Animation = previous, anim }()
+	}
+	s.move.leaving = false
+	if s.move.fromBar && !wasPlaying {
+		// Keep the artwork visible from the first frame instead of fading it in.
+		previous := s.router.Transition
+		s.router.Transition = ui.TransitionNone
+		defer func() { s.router.Transition = previous }()
+	}
 	s.router.View(c, func(r *ui.Route) {
 		// The page's own column, which its move poses.
 		page := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0)
-		s.movePage(c, page)
+		leaving := false
+		if r.Path() == "/now-playing" && !s.phone.on {
+			leaving = r.Path() != s.router.Path()
+			s.move.leaving = leaving
+			if dy := page.AnimateTo("exit", b2f(leaving), stageExitAnim); leaving {
+				w, h := c.Size()
+				// Keep lyrics at their full width as the rail and title bar return.
+				page.Absolute().Size(w, h).Translate(0, 80*dy)
+				if !s.nowControls.active && c.Preferences().Hover() {
+					page.Left(-s.railWidth()).Top(-max(48, c.TitleBar().Height))
+				}
+			}
+		}
+		if !leaving {
+			s.movePage(c, page)
+		}
 		page.Children(func() { s.page(c, r) })
 	}).Grow(1).MinWidth(0)
 }

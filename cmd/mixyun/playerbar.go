@@ -113,6 +113,13 @@ func (k *look) barRoom() float32 {
 	return k.player
 }
 
+func (k *look) playerArtSize() float32 {
+	if k.player < 80 {
+		return k.player - 16
+	}
+	return 62
+}
+
 func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 	k := &s.lk
 	cur, ok := s.st.Current()
@@ -122,13 +129,14 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 	}
 	t := cur.Track
 	// The artwork fills a short bar, but its margins.
-	size := float32(62)
-	if k.player < 80 {
-		size = k.player - 16
-	}
+	size := k.playerArtSize()
 	art := s.buttonBase(c.Key("player-art")).Size(size, size).Shrink(0).Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
+	art.Transition(coverFlight(t.ID, &stageExitAnim))
 	art.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 	if art.Clicked() {
+		if !c.Preferences().ReduceMotion {
+			s.move.fromBar = true
+		}
 		s.navigate("/now-playing")
 	}
 	art.Children(func() { s.cover(c, "player-cover", t.Artwork, size, false) })

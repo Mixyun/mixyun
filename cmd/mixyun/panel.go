@@ -767,7 +767,9 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 			pad = max(0, list.LayoutBounds().H/2-size)
 		}
 		list.Padding(pad, lyricsRailWidth, pad, 0).Scrollbars(false)
-		if following && !s.lyricPick.picking(t.ID) {
+		// A moving gradient mask is rasterized again on every translated frame.
+		// Let the page fade carry the lyrics until the list settles.
+		if following && !s.lyricPick.picking(t.ID) && !s.move.fromBar && !s.move.leaving {
 			list.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: lyricEdges})
 		}
 		if following {
