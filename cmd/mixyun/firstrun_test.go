@@ -36,19 +36,19 @@ func TestWelcomeFirstRun(t *testing.T) {
 	}
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/")
-	if !tt.HasText("Welcome to Mixyun") || !tt.HasText("Step 1 of 8") {
+	if !tt.HasText("Welcome to Mixyun") || !tt.HasText("Step 1 of 4") {
 		t.Fatalf("the guide shows %q", tt.Texts())
 	}
 	// Next has the focus, for Enter; Shift+Tab reaches Back before it.
 	tt.Key(0, ui.KeyEnter)
 	tt.Advance(time.Second)
-	if !tt.HasText("Step 2 of 8") || !tt.HasText("Paste both here, and connect.") {
+	if !tt.HasText("Step 2 of 4") || !tt.HasText(locales.SourcesGroup()) {
 		t.Fatalf("Next shows %q", tt.Texts())
 	}
 	tt.Key(ui.Shift, ui.KeyTab)
 	tt.Key(0, ui.KeyEnter)
 	tt.Advance(time.Second)
-	if !tt.HasText("Step 1 of 8") {
+	if !tt.HasText("Step 1 of 4") {
 		t.Fatalf("Back shows %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -65,12 +65,12 @@ func TestWelcomeFirstRun(t *testing.T) {
 	show(s, tt, "/settings/general")
 	click(t, s, tt, "show the guide")
 	tt.Advance(time.Second)
-	if !s.welcome.open || !tt.HasText("Step 1 of 8") {
+	if !s.welcome.open || !tt.HasText("Step 1 of 4") {
 		t.Errorf("Settings › General doesn't open the guide: %q", tt.Texts())
 	}
 }
 
-// TestWelcomeSync connects, in the guide's second step, a repository that
+// TestWelcomeSync connects, in the guide's first step, a repository that
 // holds another computer's library: the guide asks before merging, in the
 // step, rather than in a dialog the guide would cover, and the library is
 // there once it merged, before the steps that follow.
@@ -95,10 +95,13 @@ func TestWelcomeSync(t *testing.T) {
 	s.welcomeFirstRun()
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/")
-	tt.Key(0, ui.KeyEnter)
+	if tt.HasText("Paste both here, and connect.") {
+		t.Fatal("sync form already open")
+	}
+	click(t, s, tt, locales.SettingsTabSync())
 	tt.Advance(time.Second)
-	if !tt.HasText("Step 2 of 8") {
-		t.Fatalf("the second step shows %q", tt.Texts())
+	if !tt.HasText("Paste both here, and connect.") {
+		t.Fatalf("sync shows %q", tt.Texts())
 	}
 	fillSync(s)
 	tt.Frame()
@@ -142,6 +145,11 @@ func TestWelcomeAgent(t *testing.T) {
 	if copied != "" {
 		t.Fatal("opening the guide wrote to the clipboard")
 	}
+	if tt.HasText(locales.AgentSetupCopy()) {
+		t.Fatal("agent form already open")
+	}
+	click(t, s, tt, locales.AgentSetupTitle())
+	tt.Advance(time.Second)
 	click(t, s, tt, locales.AgentSetupCopy())
 	if !strings.HasPrefix(copied, locales.AgentSetupPrompt()+"\n\n---\nname: mixyun") || !strings.Contains(copied, "mixyun status --json") {
 		t.Fatal("expected setup prompt and embedded Skill")
