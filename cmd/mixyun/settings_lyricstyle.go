@@ -38,36 +38,41 @@ func (s *shell) lyricStyleSettings() {
 				options[i] = o
 			}
 		}
-		if s.choices("lyric-style", locales.LyricStyleSettingsGroup(), &stylev, options) {
-			s.set.LyricsStyle = settings.LyricStyles[stylev]
-			s.save()
-		}
+		s.settingsChoices("lyric-style", locales.LyricStyleSettingsGroup(), stylev, options, func(i int) {
+			if i >= 0 && i < len(settings.LyricStyles) {
+				s.set.LyricsStyle = settings.LyricStyles[i]
+				s.save()
+			}
+		})
 		previewDesc := locales.LyricStyleSettingsPreviewDesc()
 		if onPhone {
 			previewDesc = locales.LyricsFullScreen()
 		}
 		s.found(locales.LyricStyleSettingsPreview(), previewDesc, func() { s.lyricPreview() })
-		s.row(locales.LyricStyleSettingsSize(), locales.LyricStyleSettingsSizePercent(int(s.set.LyricsSize*100+0.5)), func() {
-			// The slider goes by whole percents: stepping from 0.6 to 1.8 by 0.1
-			// reaches 1.8000000000000003, past its end, which it steps back from.
-			pct := math.Round(s.set.LyricsSize * 100)
-			// TODO(mygo 1.0): ui.StepSlider takes a signal in 1.0, not a pointer: keep pct in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.StepSlider(&pct, settings.MinLyricsSize*100, settings.MaxLyricsSize*100, settings.LyricsSizeStep*100).Key("lyric-size").Style(style.Width(200)).Label(locales.LyricStyleSettingsSize()).Changed() {
-				s.set.LyricsSize = pct / 100
-				s.save()
-			}
-		}, "font")
-		if !onPhone {
-			s.row(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(&s.set.LyricsBall).Label(locales.LyricStyleSettingsBallShow()).Changed() {
+		pct := ui.NewSignal(math.Round(s.set.LyricsSize * 100))
+		s.rowLive(locales.LyricStyleSettingsSize(),
+			locales.LyricStyleSettingsSizePercent(int(s.set.LyricsSize*100+0.5)),
+			func() string {
+				return locales.LyricStyleSettingsSizePercent(int(pct.Get() + 0.5))
+			}, func() {
+				// The slider goes by whole percents: stepping from 0.6 to 1.8 by 0.1
+				// reaches 1.8000000000000003, past its end, which it steps back from.
+				el := ui.StepSlider(pct, settings.MinLyricsSize*100, settings.MaxLyricsSize*100, settings.LyricsSizeStep*100).Key("lyric-size").Style(style.Width(200)).Label(locales.LyricStyleSettingsSize())
+				el.OnChange(func() {
+					s.set.LyricsSize = pct.Peek() / 100
 					s.save()
-				}
+				})
+			}, "font")
+		if !onPhone {
+			ball := ui.NewSignal(s.set.LyricsBall)
+			s.row(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
+				el := s.pointerKeys(ui.Switch(ball, "").Label(locales.LyricStyleSettingsBallShow()))
+				el.OnChange(func() {
+					s.set.LyricsBall = ball.Peek()
+					s.save()
+				})
 			}, "karaoke")
-			if s.set.LyricsBall {
+			ui.Show(ball, func() {
 				// How the ball goes from a line to the next: one motion, or a
 				// different one for each line.
 				labels, chosen := make([]string, len(ballMotions)), ""
@@ -78,16 +83,14 @@ func (s *shell) lyricStyleSettings() {
 					}
 				}
 				s.row(locales.LyricStyleSettingsBallMotion(), ballMotionOf(s.set.LyricsBallMotion).about(), func() {
-					// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					if s.selectOf(&chosen, labels).Style(style.Width(200)).Label(locales.LyricStyleSettingsBallMotionLabel()).Changed() {
-						if i := slices.Index(labels, chosen); i >= 0 {
+					s.settingsSelect(chosen, labels, locales.LyricStyleSettingsBallMotionLabel(), func(v string) {
+						if i := slices.Index(labels, v); i >= 0 {
 							s.set.LyricsBallMotion = ballMotions[i].id
 							s.save()
 						}
-					}
+					}).Style(style.Width(200))
 				}, "boomerang", "loop", "motion", "animation")
-			}
+			})
 		}
 		s.row(locales.LyricsFullScreen(), locales.LyricStyleSettingsStageDesc(), func() {
 			s.button("lyric-stage-show", locales.LyricStyleSettingsStageShow(), false).OnClick(func() {

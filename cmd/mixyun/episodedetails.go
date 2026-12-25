@@ -68,8 +68,7 @@ func (s *shell) episodeDetails(t media.Track, large bool) {
 		s.emptyIn(l.err.Error())
 		// An episode without details stays so; a failure may pass.
 		if !errors.Is(l.err, app.ErrNoEpisodeDetails) {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			ui.Row().Padding(0, 24, 8).Children(func() {
+			ui.Row().Style(style.Padding(0, 24, 8)).Children(func() {
 				s.button("details-retry-"+where, locales.EpisodeTryAgain(), false).OnClick(func() {
 					s.forget(key)
 				})
@@ -87,12 +86,16 @@ func (s *shell) episodeDetails(t media.Track, large bool) {
 	// The transcript, from the episode's captions, follows the description.
 	tr, desc := s.transcriptOf(t), max(len(lines), 1)
 	box := ui.Column().Key("details-"+where+"-"+t.ID).Style(style.Grow(1), style.MinHeight(0))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	list := ui.Local(box, "list", func() ui.ListState { return ui.ListState{} })
+	n := 1 + desc + transcriptRows(tr)
+	if n < 0 {
+		n = 0
+	}
+	items := make([]int, n)
+	for i := range items {
+		items[i] = i
+	}
 	box.Children(func() {
-		ui.List(list, 1+desc+transcriptRows(tr), func(i int) {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 			switch {
 			case i > desc:
 				s.transcriptRow(i-1-desc, tr, limit)
@@ -150,11 +153,12 @@ func (s *shell) episodeFacts(t media.Track, d media.EpisodeDetails) {
 	ui.RichText(func() {
 		sep := ""
 		if show.Name != "" {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if show.ID == "" {
 				ui.Text(show.Name)
-			} else if s.linkOf(show.Name, "").Clicked() {
-				s.navigate(podcastPath(show.ID))
+			} else {
+				s.linkOf(show.Name, "").OnClick(func() {
+					s.navigate(podcastPath(show.ID))
+				})
 			}
 			sep = " · "
 		}
@@ -162,7 +166,7 @@ func (s *shell) episodeFacts(t media.Track, d media.EpisodeDetails) {
 			ui.Text(sep + f)
 			sep = " · "
 		}
-	}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Padding(4, 24, 12)
+	}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(4, 24, 12))
 }
 
 // descriptionLine is a line of a description: its links to web pages open
@@ -184,10 +188,11 @@ func (s *shell) descriptionLine(line []media.TextRun, ink style.Color, limit tim
 			case r.Seek && ms(r.AtMs) < limit:
 				// An episode that loads isn't moved, as the lyrics don't move a
 				// song that loads.
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if s.linkOf(r.Text, "").Label(locales.EpisodePlayFrom(r.Text)).Clicked() && !s.st.Loading {
-					s.p.Seek(ms(r.AtMs))
-				}
+				s.linkOf(r.Text, "").Label(locales.EpisodePlayFrom(r.Text)).OnClick(func() {
+					if !s.st.Loading {
+						s.p.Seek(ms(r.AtMs))
+					}
+				})
 			default:
 				ui.Text(r.Text)
 			}

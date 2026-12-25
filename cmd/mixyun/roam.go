@@ -75,36 +75,28 @@ func (s *shell) roamModeSlider() {
 	k := &s.lk
 	labels := []string{locales.RoamModeFamiliar(), locales.RoamModeBalanced(), locales.RoamModeExplore()}
 	selected := roamModeIndex(s.svc.Roam.Mode())
-	value := float64(selected)
+	value := ui.NewSignal(float64(selected))
+	mode := ui.NewMemo(func() int { return int(value.Get()) })
 	const radius = 14
 	tok := k.tokens()
-	// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Key("roam-control").Style(style.Align(style.Center), style.Wrap(true), style.Gap(tok.Space3)).Margin(0, 0, tok.Space5).Children(func() {
-		// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
-		// TODO(mygo 1.0): .Width(min(156, s.discoveryWidth())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		slider := ui.SliderBase(&value, 0, 2, ui.SliderOptions{Step: 1}).Key("roam-mode").Style(style.Width(min(156, s.discoveryWidth())), style.Height(36), style.Padding(0, radius, 0, radius), style.Cursor(style.CursorPointer)).Label(locales.RoamModeLabel())
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if slider.Changed() {
-			selected = int(value)
-			s.setRoamMode(roamModes[selected])
-		}
-		desc := roamModeDesc(roamModes[selected])
+	ui.Row().Key("roam-control").Style(style.Align(style.Center), style.Wrap(true), style.Gap(tok.Space3), style.Margin(0, 0, tok.Space5)).Children(func() {
+		slider := ui.SliderBase(value, 0, 2, ui.SliderOptions{Step: 1}).Key("roam-mode").Style(style.Width(min(156, s.discoveryWidth())), style.Height(36), style.Padding(0, radius, 0, radius), style.Cursor(style.CursorPointer)).Label(locales.RoamModeLabel())
+		slider.OnChange(func() {
+			s.setRoamMode(roamModes[mode.Peek()])
+		})
+		desc := func() string { return roamModeDesc(roamModes[mode.Get()]) }
 		slider.Tooltip(desc)
-		// TODO(mygo 1.0): .FontSize(tok.TypeBody) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(labels[selected]).Style(style.FontSize(tok.TypeBody), style.FontWeight(600), style.TextColor(k.accent))
-		// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(func() string { return labels[mode.Get()] }).Style(style.FontSize(tok.TypeBody), style.FontWeight(600), style.TextColor(k.accent))
 		ui.Text(desc).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MinWidth(0))
 		rtl := c.Direction() == ui.RightToLeft
 		slider.Draw(func(p *ui.Painter, r ui.Rect) {
+			cur := mode.Peek()
 			y := r.Y + r.H/2
 			track := ui.Rect{X: r.X + 2, Y: y - 12, W: r.W - 4, H: 24}
 			p.Fill(track, mixUI(k.bg, k.text, 0.22), 12)
 			step := (r.W - 2*radius) / 2
 			filled := track
-			filled.W = 24 + float32(selected)*step
+			filled.W = 24 + float32(cur)*step
 			if rtl {
 				filled.X += track.W - filled.W
 			}
@@ -115,18 +107,19 @@ func (s *shell) roamModeSlider() {
 					pos = 2 - i
 				}
 				x := r.X + radius + step*float32(pos)
-				if i == selected {
+				if i == cur {
 					p.Fill(ui.Rect{X: x - radius, Y: y - radius + 1, W: 28, H: 28}, style.RGBA(0, 0, 0, 0.14), radius)
 					p.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 28, H: 28}, style.RGB(255, 255, 255), radius)
 				} else {
 					ink := k.muted
-					if i < selected {
+					if i < cur {
 						ink = k.accentText
 					}
 					p.Fill(ui.Rect{X: x - 2, Y: y - 2, W: 4, H: 4}, ink, 2)
 				}
 			}
 		})
+		ui.Watch(mode.Get, func(_, _ int) { slider.Repaint() })
 	})
 }
 
@@ -144,9 +137,9 @@ func (s *shell) roamPage() {
 			s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(func() {
 				s.startPersonalRoam()
 			})
-			// TODO(mygo 1.0): this handler changes s.roamPrefsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): move this per-shell signal into shell.roamPrefsOpen in native.go.
 			s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(func() {
-				s.roamPrefsOpen = true
+				s.roamPrefsSignal().Set(true)
 			})
 		})
 		s.roamModeSlider()
@@ -155,8 +148,7 @@ func (s *shell) roamPage() {
 			if s.set.Autoplay {
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				ui.Text(locales.RoamNextBatch()).Style(style.TextColor(k.muted), style.FontSize(k.smallSize())).Margin(0, 0, 12)
+				ui.Text(locales.RoamNextBatch()).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.Margin(0, 0, 12))
 			}
 			s.roamNowCard()
 			s.roamUpcoming()
@@ -233,11 +225,7 @@ func (s *shell) roamSongRow(index int, t media.Track, reason string, queued bool
 	// TODO(mygo 1.0): .Padding(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Radius(tok.RadiusMd) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Key(key).Style(style.Padding(tok.Space2), style.Gap(tok.Space3), style.Align(style.Center), style.Radius(tok.RadiusMd))
-	if hovers(row) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.hover)
-	}
+	row := ui.Row().Key(key).Style(style.Padding(tok.Space2), style.Gap(tok.Space3), style.Align(style.Center), style.Radius(tok.RadiusMd), style.Hover(style.Background(k.hover)))
 	row.ContextMenu(func(m *ui.Menu) {
 		if queued {
 			s.trackMenuAt(m, t, index)
@@ -304,16 +292,11 @@ func (s *shell) roamNowCard() {
 	t := cur.Track
 	reason := s.roamReasonLabel(t.ID)
 	tok := k.tokens()
-	// TODO(mygo 1.0): .Padding(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Gap(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(tok.RadiusMd) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	card := ui.Row().Key("roam-now").Style(style.Align(style.Center), style.Wrap(true), style.Padding(tok.Space4), style.Gap(tok.Space4), style.Radius(tok.RadiusMd), style.Background(k.surface)).Margin(0, 0, tok.Space5)
+	cardAttrs := []style.Attr{style.Align(style.Center), style.Wrap(true), style.Padding(tok.Space4), style.Gap(tok.Space4), style.Radius(tok.RadiusMd), style.Background(k.surface), style.Margin(0, 0, tok.Space5)}
 	if !k.tonal {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		card.Border(1, k.border)
+		cardAttrs = append(cardAttrs, style.BorderWidth(1), style.BorderColor(k.border))
 	}
+	card := ui.Row().Key("roam-now").Style(cardAttrs...)
 	card.Children(func() {
 		width := s.discoveryWidth()
 		// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -357,56 +340,59 @@ func (s *shell) roamNowCard() {
 
 // roamPrefsDialog shows local taste profile management: toggle learning,
 // inspect summary entries, forget individual items, export JSON, and clear all.
-func (s *shell) roamPrefsDialog() {
-	if !s.roamPrefsOpen {
-		return
+// TODO(mygo 1.0): move this per-shell signal into shell.roamPrefsOpen in native.go.
+var roamPrefsOpenSignals = map[*shell]*ui.Signal[bool]{}
+
+func (s *shell) roamPrefsSignal() *ui.Signal[bool] {
+	sig := roamPrefsOpenSignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(false)
+		roamPrefsOpenSignals[s] = sig
 	}
+	return sig
+}
+
+func (s *shell) roamPrefsDialog() {
 	k := &s.lk
-	items, tracks, artists, genres := s.roamProfile()
-	s.dialog(&s.roamPrefsOpen, dialogOptions{key: "roam-prefs", title: locales.RoamPrefsTitle(), width: 560}, func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(locales.RoamLocalPrivacy()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
-			learning := s.st.Learning
-			label := locales.RoamLearn()
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&learning).Label(label).Changed() {
-				s.setRoamLearning(learning)
-			}
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(label).Style(style.Grow(1), style.MinWidth(0), style.TextColor(k.text))
-		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(items) == 0 {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.RoamPrefsEmpty()).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Padding(8, 0))
-			return
-		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(locales.RoamLocalSummary(tracks, artists, genres)).Style(style.FontSize(k.smallSize()), style.FontWeight(500), style.TextColor(k.text))
-		const maxShown = 50
-		limit := min(len(items), maxShown)
-		ui.Column().Style(style.Gap(6)).Children(func() {
-			for i := range limit {
-				it := items[i]
-				s.roamPrefRow(i, it)
-			}
-		})
-	}, func() {
-		s.dialogButton("roam-prefs-export", locales.RoamExport(), false).OnClick(func() {
-			s.exportRoamProfile()
-		})
-		clearBtn := s.dialogButton("roam-prefs-clear", locales.RoamClear(), false).Disabled(len(items) == 0 && s.st.LearnedPlays == 0)
-		clearBtn.OnClick(func() {
-			s.clearRoamProfile()
-		})
-		// TODO(mygo 1.0): this handler changes s.roamPrefsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("roam-prefs-close", locales.TrackInfoClose(), true).AutoFocus().OnClick(func() {
-			s.roamPrefsOpen = false
+	open := s.roamPrefsSignal()
+	ui.Show(open, func() {
+		items, tracks, artists, genres := s.roamProfile()
+		s.dialog(open, dialogOptions{key: "roam-prefs", title: locales.RoamPrefsTitle(), width: 560}, func() {
+			ui.Text(locales.RoamLocalPrivacy()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
+				learning := ui.NewSignal(s.st.Learning)
+				label := locales.RoamLearn()
+				sw := s.pointerKeys(ui.Switch(learning, label))
+				sw.OnChange(func() {
+					s.setRoamLearning(learning.Peek())
+				})
+				ui.Text(label).Style(style.Grow(1), style.MinWidth(0), style.TextColor(k.text))
+			})
+			ui.Show(func() bool { return len(items) == 0 }, func() {
+				ui.Text(locales.RoamPrefsEmpty()).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Padding(8, 0))
+			})
+			ui.Show(func() bool { return len(items) > 0 }, func() {
+				ui.Text(locales.RoamLocalSummary(tracks, artists, genres)).Style(style.FontSize(k.smallSize()), style.FontWeight(500), style.TextColor(k.text))
+				const maxShown = 50
+				limit := min(len(items), maxShown)
+				ui.Column().Style(style.Gap(6)).Children(func() {
+					for i := range limit {
+						it := items[i]
+						s.roamPrefRow(i, it)
+					}
+				})
+			})
+		}, func() {
+			s.dialogButton("roam-prefs-export", locales.RoamExport(), false).OnClick(func() {
+				s.exportRoamProfile()
+			})
+			clearBtn := s.dialogButton("roam-prefs-clear", locales.RoamClear(), false).Disabled(len(items) == 0 && s.st.LearnedPlays == 0)
+			clearBtn.OnClick(func() {
+				s.clearRoamProfile()
+			})
+			s.dialogButton("roam-prefs-close", locales.TrackInfoClose(), true).AutoFocus().OnClick(func() {
+				open.Set(false)
+			})
 		})
 	})
 }

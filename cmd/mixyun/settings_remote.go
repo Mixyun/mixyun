@@ -5,47 +5,86 @@ package main
 // control it, and the computers paired, each with Remove.
 
 import (
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
 func init() { addSettings("desktop", 15, (*shell).remoteSettings) }
 
+// remoteRevision wakes the remote control group as its state changes.
+func (s *shell) remoteRevision() *ui.Signal[int] {
+	f := &s.find
+	if f.remoteRev == nil {
+		f.remoteRev = ui.NewSignal(0)
+	}
+	return f.remoteRev
+}
+
+func (s *shell) remoteChanged() {
+	if rev := s.find.remoteRev; rev != nil {
+		rev.Set(rev.Peek() + 1)
+	}
+}
+
 // remoteSettings turn remote control on and off, and list the computers
 // paired, with Remove.
 func (s *shell) remoteSettings() {
 	rc := s.a.Remote()
+	rev := s.remoteRevision()
+	stop := s.a.OnRemote(func(string) {
+		s.update(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	fw := s.a.Firewall()
+	if fw != nil {
+		s.firewall.kick = func() { s.readFirewall(fw) }
+		fwrev := s.firewall.revision()
+		ui.Watch(fwrev.Get, func(v, prev int) {
+			if v == prev {
+				return
+			}
+			rev.Set(rev.Peek() + 1)
+		})
+	}
 	s.group(locales.RemoteTitle(), func() {
-		on := rc.On()
-		if s.remote.turning != nil {
-			on = *s.remote.turning
-		}
-		s.row(locales.RemoteSwitch(), locales.RemoteAbout(rc.Name()), func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			sw := s.switchOf(&on).Label(locales.RemoteSwitch()).Disabled(s.remote.turning != nil)
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if sw.Changed() {
-				s.setRemote(on)
+		ui.DynamicOn(rev.Get, func(_ int) {
+			on := rc.On()
+			turning := s.remote.turning != nil
+			if s.remote.turning != nil {
+				on = *s.remote.turning
 			}
-		}, "remote control another computer laptop desktop network pair")
-		if fw := s.a.Firewall(); on && fw != nil {
-			s.readFirewall(fw)
-			if s.firewallKeepsOut() {
-				s.hint(locales.RemoteFirewallHint())
-			}
-		}
-		paired := rc.Paired()
-		if len(paired) == 0 {
-			s.hint(locales.RemoteNoPaired())
-			return
-		}
-		for _, p := range paired {
-			s.row(p.Name, pairedAbout(p), func() {
-				s.button("remote-remove-"+p.ID, locales.RemoteRemove(), false).Label(locales.RemoteRemoveLabel(p.Name)).OnClick(func() {
-					s.forgetPaired(p)
+			s.row(locales.RemoteSwitch(), locales.RemoteAbout(rc.Name()), func() {
+				sig := ui.NewSignal(on)
+				sw := s.pointerKeys(ui.Switch(sig, "").Label(locales.RemoteSwitch()))
+				if turning {
+					sw.Disabled(true)
+				}
+				sw.OnChange(func() {
+					s.setRemote(sig.Peek())
 				})
-			}, "paired computer remove forget")
-		}
+			}, "remote control another computer laptop desktop network pair")
+			if fw != nil && on {
+				s.readFirewall(fw)
+				if s.firewallKeepsOut() {
+					s.hint(locales.RemoteFirewallHint())
+				}
+			}
+			paired := rc.Paired()
+			if len(paired) == 0 {
+				s.hint(locales.RemoteNoPaired())
+				return
+			}
+			for _, p := range paired {
+				p := p
+				s.row(p.Name, pairedAbout(p), func() {
+					s.button("remote-remove-"+p.ID, locales.RemoteRemove(), false).Label(locales.RemoteRemoveLabel(p.Name)).OnClick(func() {
+						s.forgetPaired(p)
+					})
+				}, "paired computer remove forget")
+			}
+		})
 	})
 }
 
@@ -71,6 +110,7 @@ func pairedAbout(p app.PairedComputer) string {
 // may be made, and the system asked to keep it, the first time.
 func (s *shell) setRemote(on bool) {
 	s.remote.turning = &on
+	s.remoteChanged()
 	go func() {
 		err := s.a.Remote().SetOn(on)
 		s.update(func() {
@@ -81,6 +121,7 @@ func (s *shell) setRemote(on bool) {
 			if err != nil {
 				s.notes = append(s.notes, noticeOf(err))
 			}
+			s.remoteChanged()
 		})
 	}()
 }
@@ -96,6 +137,7 @@ func (s *shell) forgetPaired(p app.PairedComputer) {
 				return
 			}
 			s.notes = append(s.notes, notice(locales.RemoteRemoved(p.Name)))
+			s.remoteChanged()
 		})
 	}()
 }

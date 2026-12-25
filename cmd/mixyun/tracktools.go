@@ -77,31 +77,29 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	view := tool.viewOf(tracks, s.svc.Collection)
 	row, pin := s.pinRow(key + "-tools")
 	query, sort := tool.query, tool.sort
+	rowStyle := []style.Attr{style.Gap(k.tokens().Space3)}
 	if !s.phone.on && s.catalogWidth() < 352+k.size(7) {
-		row.Wrap()
+		rowStyle = append(rowStyle, style.Wrap(true))
 	}
-	row.Gap(k.tokens().Space3).Children(func() {
+	row.Style(rowStyle...).Children(func() {
 		s.filterBox(key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, labels).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
+		sortSel := ui.NewSignal(chosen)
+		ui.Select(sortSel, labels).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+			if i := slices.Index(labels, sortSel.Peek()); i >= 0 {
 				tool.sort = trackSorts[i]
 			}
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		})
+		// TODO(mygo 1.0): trackTool query/sort are plain shell state; bind the tracks list to a shared signal so it re-sorts/searchs live.
 		if strings.TrimSpace(tool.query) != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.TrackToolsShown(len(view.tracks), len(tracks))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		}
 	})
 	if pin != nil && pin.pinned {
 		if tool.query != query || tool.sort != sort {
 			// The page builds again from there (pageScroll).
-			s.pageScrolled().Y = pin.at()
+			s.pageScrolled().ScrollTo(0, pin.at())
 		}
 		if strings.TrimSpace(tool.query) != "" {
 			s.here.room = max(s.here.room, pin.at()+s.here.view)
@@ -117,37 +115,36 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 // returns the box's input.
 func (s *shell) filterBox(key, placeholder, label string, query *string, focus bool, clear func()) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): .Radius(k.round(36)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Row().Style(style.Height(36), style.Width(320), style.Shrink(1), style.MinWidth(160), style.Gap(8), style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText))
+	boxStyle := []style.Attr{
+		style.Height(36), style.Width(320), style.Shrink(1), style.MinWidth(160), style.Gap(8),
+		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText),
+	}
+	if k.tonal {
+		boxStyle = append(boxStyle, style.Background(k.surface2))
+	} else {
+		boxStyle = append(boxStyle, style.BorderWidth(2), style.BorderColor(k.outline))
+	}
+	boxStyle = append(boxStyle, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent)))
+	box := ui.Row().Style(boxStyle...)
+	q := ui.NewSignal(*query)
 	var in ui.Element
 	box.Children(func() {
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon("search")).Style(style.FontSize(16), style.TextColor(k.muted))
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		in = keyboard(ui.TextInputBase(query).Key(key), fieldFind).Placeholder(k.sentence(placeholder)).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(label)
-		if *query != "" {
-			in.OnShortcut(0, ui.KeyEscape, clear)
-		}
+		in = keyboard(ui.TextInputBase(q), fieldFind).Key(key).Placeholder(k.sentence(placeholder)).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(label)
+		in.OnChange(func() {
+			*query = q.Peek()
+		})
+		in.OnShortcut(0, ui.KeyEscape, func() {
+			if q.Peek() != "" {
+				q.Set("")
+				*query = ""
+				clear()
+			}
+		})
 		if focus {
-			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-			in.Focus()
+			in.AutoFocus()
 		}
 	})
-	switch {
-	case in.Focused():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(2, k.accent)
-	case k.tonal:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(k.surface2)
-	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(2, k.outline)
-	}
-	if in.Focused() && k.tonal {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(k.surface2)
-	}
 	return in
 }
 

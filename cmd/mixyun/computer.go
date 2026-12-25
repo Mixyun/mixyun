@@ -68,8 +68,7 @@ func (s *shell) computerLibrary() {
 		ui.Text(k.words(title)).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Text(text).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640)).Margin(0, 0, 24)
+		ui.Text(text).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
 		ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 			s.button("computer-add", locales.ComputerSettingsAddFolder(), true).OnClick(func() {
 				s.addMusicFolder()
@@ -82,9 +81,14 @@ func (s *shell) computerLibrary() {
 	}
 	albums, artists := lf.Albums(), lf.Artists()
 	page := &s.computer
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center)).Margin(0, 0, 24).Children(func() {
-		s.chips(computerViews, []int{len(tracks), len(albums), len(artists)}, &page.view)
+	viewSig := ui.NewSignal(page.view)
+	ui.Watch(viewSig.Get, func(v, prev int) {
+		if v != prev && v >= 0 && v < len(computerViews) {
+			page.view = v
+		}
+	})
+	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
+		s.chips(computerViews, []int{len(tracks), len(albums), len(artists)}, viewSig)
 		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.RichText(func() {
@@ -97,41 +101,41 @@ func (s *shell) computerLibrary() {
 			s.linkOf(k.sentence(locales.ComputerManage()), "/settings/storage")
 		}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 	})
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	switch computerViews[page.view] {
-	case "songs":
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Style(style.Gap(8)).Margin(0, 0, 16).Children(func() {
-			s.button("computer-play", locales.LibraryPlay(), true).OnClick(func() {
-				s.playAll(tracks, false)
+	ui.Dynamic(func() {
+		switch computerViews[viewSig.Get()] {
+		case "songs":
+			ui.Row().Style(style.Gap(8), style.Margin(0, 0, 16)).Children(func() {
+				s.button("computer-play", locales.LibraryPlay(), true).OnClick(func() {
+					s.playAll(tracks, false)
+				})
+				s.button("computer-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
+					s.shuffled(tracks)
+				})
+				s.button("computer-open-files", locales.ComputerOpenFiles(), false).OnClick(func() {
+					s.openMusicFiles()
+				})
 			})
-			s.button("computer-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
-				s.shuffled(tracks)
+			view := s.trackTools("computer", "list", tracks)
+			s.trackList("computer", view.tracks, trackListOptions{art: true, album: true,
+				empty: locales.ComputerNoMatch(s.searching("computer"))})
+		case "albums":
+			page.tiles = max(page.tiles, computerTiles)
+			s.tileWrap(func() {
+				for i, a := range albums[:min(len(albums), page.tiles)] {
+					s.albumTile("computer-album-"+count(i), a)
+				}
 			})
-			s.button("computer-open-files", locales.ComputerOpenFiles(), false).OnClick(func() {
-				s.openMusicFiles()
+			s.moreTiles(len(albums))
+		case "artists":
+			page.tiles = max(page.tiles, computerTiles)
+			s.tileWrap(func() {
+				for i, a := range artists[:min(len(artists), page.tiles)] {
+					s.artistTile("computer-artist-"+count(i), a)
+				}
 			})
-		})
-		view := s.trackTools("computer", "list", tracks)
-		s.trackList("computer", view.tracks, trackListOptions{art: true, album: true,
-			empty: locales.ComputerNoMatch(s.searching("computer"))})
-	case "albums":
-		page.tiles = max(page.tiles, computerTiles)
-		s.tileWrap(func() {
-			for i, a := range albums[:min(len(albums), page.tiles)] {
-				s.albumTile("computer-album-"+count(i), a)
-			}
-		})
-		s.moreTiles(len(albums))
-	case "artists":
-		page.tiles = max(page.tiles, computerTiles)
-		s.tileWrap(func() {
-			for i, a := range artists[:min(len(artists), page.tiles)] {
-				s.artistTile("computer-artist-"+count(i), a)
-			}
-		})
-		s.moreTiles(len(artists))
-	}
+			s.moreTiles(len(artists))
+		}
+	})
 }
 
 // moreTiles shows more of n tiles, past those shown.
@@ -140,8 +144,7 @@ func (s *shell) moreTiles(n int) {
 	if n <= page.tiles {
 		return
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Margin(24, 0, 0).Children(func() {
+	ui.Row().Style(style.Margin(24, 0, 0, 0)).Children(func() {
 		// TODO(mygo 1.0): this handler changes page.tiles, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.button("computer-more", locales.ComputerShowMore(page.tiles, n), false).OnClick(func() {
 			page.tiles += computerTiles
@@ -165,8 +168,7 @@ func (s *shell) computerResults(q, pivot string) {
 			tracks = tracks[:min(len(tracks), 5)]
 		}
 		s.sectionTitle(onThisDevice())
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Column().Margin(0, 0, 48).Children(func() {
+		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 			s.trackList("computer-results", tracks, trackListOptions{art: true, album: true})
 		})
 	case "albums":
@@ -230,10 +232,11 @@ func (s *shell) computerSettings() {
 			s.button("computer-folder-add", locales.ComputerSettingsAddFolder(), false).Label(locales.ComputerSettingsAddFolderLabel()).OnClick(func() {
 				s.addMusicFolder()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if len(s.set.MusicFolders) > 0 && s.button("computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(st.Scanning).
-				Label(locales.ComputerSettingsRescanLabel()).Clicked() {
-				s.svc.LocalFiles.Rescan()
+			if len(s.set.MusicFolders) > 0 {
+				s.button("computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(func() bool { return st.Scanning }).
+					Label(locales.ComputerSettingsRescanLabel()).OnClick(func() {
+					s.svc.LocalFiles.Rescan()
+				})
 			}
 		}, "local", "files", "library", "music", "mp3", "flac", "nas", "fnos", "飞牛", "smb", "nfs", "网络驱动器")
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

@@ -16,25 +16,28 @@ func init() { addSettings(colorTypeRows, 80, (*shell).coverBackdropRows) }
 // coverBackdropRows turn the cover's backdrop of the now playing page on
 // and off, and set its veil, in Settings › Appearance › Colour and type.
 func (s *shell) coverBackdropRows() {
+	sig := ui.NewSignal(s.set.CoverBackdrop)
 	s.row(locales.CoverBackdropTitle(), locales.CoverBackdropDescription(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.CoverBackdrop).Label(locales.CoverBackdropTitle()).Changed() {
+		el := s.pointerKeys(ui.Switch(sig, "").Label(locales.CoverBackdropTitle()))
+		el.OnChange(func() {
+			s.set.CoverBackdrop = sig.Peek()
 			s.save()
-		}
+		})
 	}, "blur", "background", "apple music")
-	if !s.set.CoverBackdrop {
-		return
-	}
-	veil := fmt.Sprintf("%d%% · %s", int(s.set.CoverBackdropVeil*100+0.5), locales.CoverBackdropVeilDescription())
-	s.row(locales.CoverBackdropVeilTitle(), veil, func() {
-		// TODO(mygo 1.0): ui.StepSlider takes a signal in 1.0, not a pointer: keep s.set.CoverBackdropVeil in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.StepSlider(&s.set.CoverBackdropVeil, 0, 0.9, 0.05).Key("cover-backdrop-veil").Style(style.Width(200)).Label(locales.CoverBackdropVeilTitle()).Changed() {
-			s.save()
-		}
-	}, "opacity", "transparency", "blur")
+	ui.Show(sig, func() {
+		veil := ui.NewSignal(s.set.CoverBackdropVeil)
+		s.rowLive(locales.CoverBackdropVeilTitle(),
+			fmt.Sprintf("%d%% · %s", int(veil.Peek()*100+0.5), locales.CoverBackdropVeilDescription()),
+			func() string {
+				return fmt.Sprintf("%d%% · %s", int(veil.Get()*100+0.5), locales.CoverBackdropVeilDescription())
+			}, func() {
+				el := ui.StepSlider(veil, 0, 0.9, 0.05).Key("cover-backdrop-veil").Style(style.Width(200)).Label(locales.CoverBackdropVeilTitle())
+				el.OnChange(func() {
+					s.set.CoverBackdropVeil = veil.Peek()
+					s.save()
+				})
+			}, "opacity", "transparency", "blur")
+	})
 }
 
 func init() { addSettings("appearance", 45, (*shell).spectrumSettings) }
@@ -44,28 +47,26 @@ func (s *shell) spectrumSettings() {
 		return
 	}
 	s.group(locales.NowPlayingVisualizer(), func() {
+		sig := ui.NewSignal(s.set.ShowSpectrum)
 		s.row(locales.NowPlayingVisualizerShow(), "", func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&s.set.ShowSpectrum).Label(locales.NowPlayingVisualizerShow()).Changed() {
+			el := s.pointerKeys(ui.Switch(sig, "").Label(locales.NowPlayingVisualizerShow()))
+			el.OnChange(func() {
+				s.set.ShowSpectrum = sig.Peek()
 				s.save()
-			}
+			})
 		}, "spectrum", "visualizer", "频谱")
-		if !s.set.ShowSpectrum {
-			return
-		}
-		s.row(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
-			positions := []settings.SpectrumPosition{settings.SpectrumCoverBottom, settings.SpectrumCoverTop, settings.SpectrumPlayerBar}
-			labels := []string{locales.NowPlayingVisualizerBottom(), locales.NowPlayingVisualizerCoverTop(), locales.NowPlayingVisualizerPlayerBar()}
-			chosen := labels[max(0, slices.Index(positions, s.set.SpectrumPosition))]
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, labels).Style(style.Width(180)).Label(locales.NowPlayingVisualizerPosition()).Changed() {
-				if i := slices.Index(labels, chosen); i >= 0 {
-					s.set.SpectrumPosition = positions[i]
-					s.save()
-				}
-			}
-		}, "spectrum", "visualizer", "频谱")
+		ui.Show(sig, func() {
+			s.row(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
+				positions := []settings.SpectrumPosition{settings.SpectrumCoverBottom, settings.SpectrumCoverTop, settings.SpectrumPlayerBar}
+				labels := []string{locales.NowPlayingVisualizerBottom(), locales.NowPlayingVisualizerCoverTop(), locales.NowPlayingVisualizerPlayerBar()}
+				chosen := labels[max(0, slices.Index(positions, s.set.SpectrumPosition))]
+				s.settingsSelect(chosen, labels, locales.NowPlayingVisualizerPosition(), func(v string) {
+					if i := slices.Index(labels, v); i >= 0 {
+						s.set.SpectrumPosition = positions[i]
+						s.save()
+					}
+				}).Style(style.Width(180))
+			}, "spectrum", "visualizer", "频谱")
+		})
 	})
 }

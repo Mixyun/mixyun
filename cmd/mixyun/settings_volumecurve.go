@@ -15,10 +15,12 @@ func (s *shell) volumeSettings() {
 	s.group(locales.VolumeCurveGroup(), func() {
 		s.row(locales.VolumeCurveTitle(), volumeCurveDescription(), func() {
 			curve := max(slices.Index(volume.Curves, s.set.VolumeCurve), 0)
-			if s.segmented("volume-curve", locales.VolumeCurveTitle(), &curve, locales.VolumeCurveNatural(), locales.VolumeCurveLinear()) {
-				s.set.VolumeCurve = volume.Curves[curve]
-				s.save()
-			}
+			s.settingsSegmented(curve, locales.VolumeCurveTitle(), []string{locales.VolumeCurveNatural(), locales.VolumeCurveLinear()}, func(i int) {
+				if i >= 0 && i < len(volume.Curves) {
+					s.set.VolumeCurve = volume.Curves[i]
+					s.save()
+				}
+			})
 		}, "loudness", "decibel", "slider")
 	})
 }

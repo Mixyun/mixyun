@@ -21,14 +21,12 @@ func (s *shell) movingClipsRow() {
 	}
 	// The store's index is read for what it holds in every frame the row
 	// shows: the search finds the row by what it always says.
-	if s.findable(locales.MovingClipsTitle(), locales.MovingClipsKept(), "clips animated") {
+	s.row(locales.MovingClipsTitle(), locales.MovingClipsLine(s.svc.System.MovingCoverUsage().Clips, byteSize(s.svc.System.MovingCoverUsage().Bytes)), func() {
 		use := s.svc.System.MovingCoverUsage()
-		s.row(locales.MovingClipsTitle(), locales.MovingClipsLine(use.Clips, byteSize(use.Bytes)), func() {
-			s.button("clear-moving-covers", locales.CacheSettingsClear(), false).Label(locales.MovingClipsClearLabel()).Disabled(use.Clips == 0).OnClick(func() {
-				s.clearMovingClips()
-			})
-		}, "clips animated")
-	}
+		s.button("clear-moving-covers", locales.CacheSettingsClear(), false).Label(locales.MovingClipsClearLabel()).Disabled(use.Clips == 0).OnClick(func() {
+			s.clearMovingClips()
+		})
+	}, "clips animated")
 	sizes := movingClipSizes
 	if !slices.Contains(sizes, s.set.MovingCoversMB) {
 		sizes = append(slices.Clone(movingClipSizes), s.set.MovingCoversMB)
@@ -47,14 +45,12 @@ func (s *shell) movingClipsRow() {
 		what = locales.MovingClipsUnlimitedDesc()
 	}
 	s.row(locales.MovingClipsSize(), what, func() {
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, labels).Style(style.Width(160)).Label(locales.MovingClipsSize()).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
+		s.settingsSelect(chosen, labels, locales.MovingClipsSize(), func(v string) {
+			if i := slices.Index(labels, v); i >= 0 {
 				s.set.MovingCoversMB = sizes[i]
 				s.save()
 			}
-		}
+		}).Style(style.Width(160))
 	}, "storage disk clips")
 }
 

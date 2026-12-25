@@ -162,8 +162,8 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 		p.seq++
 	}
 	if s.picking(key) {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		list.Padding(0, 0, pickBar+pickGap)
+		// TODO(mygo 1.0): picking is plain shell state; expose it as a signal so list padding updates live.
+		list.Style(style.Padding(0, 0, pickBar+pickGap))
 	}
 }
 
@@ -172,21 +172,13 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 // but as the track that plays, which the accent floods.
 func (s *shell) pickRow(row ui.Element, key string, i int, t media.Track, tracks []media.Track, current bool) {
 	row.OnClick(func() {
-		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
-		s.pickClick(key, i, t, tracks, row.ClickModifiers())
+		s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
 	})
 	if current || !s.picking(key) || !s.picks.ids[t.ID] {
 		return
 	}
 	k := &s.lk
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.accent.Alpha(0.24))
-	} else {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.accent.Alpha(0.16))
-	}
+	row.Style(style.Background(k.accent.Alpha(0.16)), style.Hover(style.Background(k.accent.Alpha(0.24))))
 }
 
 // pickBox is the check box at the start of the row of t, at i of the list
@@ -199,37 +191,35 @@ func (s *shell) pickBox(key string, i int, t media.Track, tracks []media.Track) 
 	}
 	k := &s.lk
 	p := &s.picks
-	on := p.ids[t.ID]
-	// TODO(mygo 1.0): ui.CheckboxBase takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-	box := s.pointerKeys(ui.CheckboxBase(&on).Key(key+"-pick-"+count(i))).Label(locales.TrackSelectRow(t.Title)).
-		Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer))
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if box.Changed() {
-		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
-		if box.ClickModifiers()&ui.Shift != 0 {
+	on := ui.NewSignal(p.ids[t.ID])
+	box := s.pointerKeys(ui.CheckboxBase(on).Key(key+"-pick-"+count(i))).Label(locales.TrackSelectRow(t.Title)).
+		Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer),
+			style.FocusVisible(style.Shadow(style.BoxShadow{Spread: 2, Color: k.accent})))
+	box.OnChange(func() {
+		if ui.Current().Modifiers()&ui.Shift != 0 {
 			s.pickRange(tracks, i)
-		} else {
-			p.set(t, on)
-			p.anchor = t.ID
+			on.Set(p.ids[t.ID])
+			return
 		}
-	}
+		p.set(t, on.Peek())
+		p.anchor = t.ID
+	})
 	box.Children(func() {
-		face := ui.Box().Style(style.Width(18), style.Height(18), style.Radius(4), style.Align(style.Center), style.Justify(style.Center))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if p.ids[t.ID] {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			face.Background(k.accent).Children(func() {
-				// TODO(mygo 1.0): .TextColor(k.accentText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		face := ui.Box().Style(
+			style.Width(18), style.Height(18), style.Radius(4), style.Align(style.Center), style.Justify(style.Center),
+			style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Dynamic(func() style.Attr {
+				if on.Get() {
+					return style.Of(style.Background(k.accent), style.BorderWidth(0))
+				}
+				return style.Attr{}
+			}),
+		)
+		face.Children(func() {
+			ui.Show(on, func() {
 				ui.Icon(icon("check")).Style(style.FontSize(14), style.TextColor(k.accentText))
 			})
-		} else {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			face.Border(2, k.outline)
-		}
-		if box.FocusVisible() {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			face.Shadow(0, 0, 0, 2, k.accent)
-		}
+		})
 	})
 }
 
@@ -289,19 +279,16 @@ func (s *shell) clearPicks() { s.picks = trackPicks{seq: s.picks.seq + 1} }
 // many, Select all while the list shows more, the actions, and a button
 // that lets them go, as Escape does. Another page lets them go too.
 func (s *shell) picksBar() {
-	c := ui.Current()
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if len(s.picks.ids) > 0 {
+			s.clearPicks()
+		}
+	})
 	p := &s.picks
 	if len(p.ids) == 0 {
 		return
 	}
 	if p.page != s.router.Location() {
-		s.clearPicks()
-		return
-	}
-	// TODO(mygo 1.0):  (left as it is: the if has an init, an else, or leaves the function)
-	// TODO(mygo 1.0): c.Shortcut(mods, key) is gone: use ui.Shortcut(mods, key, func() { … })
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if c.Shortcut(0, ui.KeyEscape) {
 		s.clearPicks()
 		return
 	}
@@ -329,10 +316,13 @@ func (s *shell) picksBar() {
 		bar.Children(func() {
 			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.TrackSelectCount(len(tracks)))).Style(style.FontSize(k.bodySize()), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true), style.Margin(0, 8, 0, 0))
-			if p.inShown < len(p.shown) && s.link("picks-all", locales.TrackSelectAll()) {
-				for _, t := range p.shown {
-					p.set(t, true)
-				}
+			if p.inShown < len(p.shown) {
+				link := s.linkOf(k.sentence(locales.TrackSelectAll()), "").Style(style.FontSize(k.smallSize()))
+				link.OnClick(func() {
+					for _, t := range p.shown {
+						p.set(t, true)
+					}
+				})
 			}
 			for _, a := range pickActions {
 				a.build(s, tracks)
@@ -375,8 +365,9 @@ func (s *shell) downloadPicked(tracks []media.Track) {
 		})
 		p.todoAt, p.todoKept = p.seq, v
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if len(p.todo) > 0 && s.button("picks-download", locales.TrackSelectDownload(), false).Label(locales.TrackSelectDownloadLabel()).Clicked() {
-		s.download(p.todo)
+	if len(p.todo) > 0 {
+		s.button("picks-download", locales.TrackSelectDownload(), false).Label(locales.TrackSelectDownloadLabel()).OnClick(func() {
+			s.download(p.todo)
+		})
 	}
 }

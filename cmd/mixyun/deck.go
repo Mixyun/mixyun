@@ -28,45 +28,43 @@ func (s *shell) deckButton(key, name, label string, main, disabled bool) ui.Elem
 	if main {
 		size, glyph = 44, 22
 	}
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	b := s.buttonBase().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label).Disabled(disabled)
 	ink := k.text
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	attrs := []style.Attr{
+		style.Width(size), style.Height(size), style.Radius(size / 2), style.NoShrink(true),
+		style.Cursor(style.CursorPointer),
+	}
 	if main {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.text)
+		attrs = append(attrs, style.Background(k.text))
 		ink = k.bg
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover)
+	} else {
+		attrs = append(attrs, style.Hover(style.Background(k.hover)))
 	}
 	if disabled {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.55))
+		attrs = append(attrs, style.Disabled(style.Opacity(0.55)))
 	}
+	b := s.buttonBase().Key(key).Style(attrs...).Label(label).Tooltip(label).Disabled(disabled)
 	s.pressMotion(b, 0.92)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon(name)).Style(style.FontSize(glyph), style.TextColor(ink))
 	})
 	return b
 }
 
+// TODO(mygo 1.0): cross-file blocker: deckSeek takes a signal; its caller
+// seekSlider also waits on the shell's seekTo being a *ui.Signal[float64].
 // Give the fine progress line a full-height hit target. Keep the custom
 // waveform and chapter markers when the user has enabled them.
-func (s *shell) deckSeek(at *float64, most float64) ui.Element {
+func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {
 	c := ui.Current()
 	sl := ui.SliderBase(at, 0, most).Key("seek").Style(style.Height(20), style.Padding(0, 4, 0, 4))
-	frac := clamp01f(float32(*at / most))
 	rtl := c.Direction() == ui.RightToLeft
 	ink := s.lk.text
-	knob := float32(8)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if sl.Hovered() || sl.Pressed() || sl.FocusVisible() {
-		knob = 12
-	}
 	sl.Draw(func(p *ui.Painter, r ui.Rect) {
+		frac := clamp01f(float32(at.Peek() / most))
+		knob := float32(8)
+		if p.Hovered() || p.Pressed() || sl.FocusVisible() {
+			knob = 12
+		}
 		mid := r.Y + r.H/2
 		line := ui.Rect{X: r.X, Y: mid - 1.5, W: r.W, H: 3}
 		p.Fill(line, withAlpha(ink, 0.24), 1.5)

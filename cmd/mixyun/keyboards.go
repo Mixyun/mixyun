@@ -27,18 +27,36 @@ const (
 )
 
 // keyboard gives the text field in the keyboard of kind, and returns it.
-func keyboard(in ui.Element, kind fieldKind) ui.Element {
-	switch kind {
-	case fieldFind:
-		in.ReturnKey(ui.ReturnSearch).Autocorrect(false)
-	case fieldCode:
-		in.Capitalize(ui.CapitalizeNone).Autocorrect(false)
-	case fieldDigits:
-		in.Keyboard(ui.KeyboardNumber)
-	case fieldURL:
-		in.Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false)
-	case fieldName:
-		in.Capitalize(ui.CapitalizeSentences)
+// It keeps the concrete input or area type so callers can still set its
+// own options (Password, MaxLength) before .Key turns it into an Element.
+func keyboard[T *ui.TextInputElement | *ui.TextAreaElement](in T, kind fieldKind) T {
+	switch field := any(in).(type) {
+	case *ui.TextInputElement:
+		switch kind {
+		case fieldFind:
+			field.ReturnKey(ui.ReturnSearch).Autocorrect(false)
+		case fieldCode:
+			field.Capitalize(ui.CapitalizeNone).Autocorrect(false)
+		case fieldDigits:
+			field.Keyboard(ui.KeyboardNumber)
+		case fieldURL:
+			field.Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false)
+		case fieldName:
+			field.Capitalize(ui.CapitalizeSentences)
+		}
+	case *ui.TextAreaElement:
+		switch kind {
+		case fieldFind:
+			field.ReturnKey(ui.ReturnSearch).Autocorrect(false)
+		case fieldCode:
+			field.Capitalize(ui.CapitalizeNone).Autocorrect(false)
+		case fieldDigits:
+			field.Keyboard(ui.KeyboardNumber)
+		case fieldURL:
+			field.Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false)
+		case fieldName:
+			field.Capitalize(ui.CapitalizeSentences)
+		}
 	}
 	return in
 }

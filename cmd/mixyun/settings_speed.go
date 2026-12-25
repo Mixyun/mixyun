@@ -37,25 +37,32 @@ func (s *shell) songSpeedRow() {
 // search of the settings finds it by the words of a speed, at any, and by
 // words, its own.
 func (s *shell) speedRow(key, title, label string, v *float64, words string) {
-	desc := locales.SpeedOwn()
-	if *v != 1 {
-		desc = locales.SpeedAt(speedLabel(*v))
+	desc := func() string {
+		if *v != 1 {
+			return locales.SpeedAt(speedLabel(*v))
+		}
+		return locales.SpeedOwn()
 	}
-	s.row(title, desc, func() {
+	initial := locales.SpeedOwn()
+	if *v != 1 {
+		initial = locales.SpeedAt(speedLabel(*v))
+	}
+	s.rowLive(title, initial, desc, func() {
 		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
+			sig := ui.NewSignal(*v)
 			// Left of the slider, which stays where it is as it comes.
-			if *v != 1 && s.link(key+"-normal", locales.SpeedNormal()) {
+			normal := s.settingsLink(key+"-normal", locales.SpeedNormal(), func() {
 				*v = 1
+				sig.Set(1)
 				s.save()
-			}
-			x := *v
-			// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep x in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Slider(&x, settings.MinSpeed, settings.MaxSpeed).Key(key).Step(settings.SpeedStep).Style(style.Width(200)).Label(label).Changed() {
-				*v = settings.CleanSpeed(x)
+			})
+			normal.Hidden(func() bool { return sig.Get() == 1 })
+			sl := ui.StepSlider(sig, settings.MinSpeed, settings.MaxSpeed, settings.SpeedStep).Key(key).Style(style.Width(200)).Label(label)
+			sl.OnChange(func() {
+				*v = settings.CleanSpeed(sig.Peek())
+				sig.Set(*v)
 				s.save()
-			}
+			})
 		})
 	}, "faster slower tempo rate pitch", words)
 }

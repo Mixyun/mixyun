@@ -52,10 +52,7 @@ func (s *shell) gapLine(r *playlistRead, shown []media.Track, noun string) {
 		return
 	}
 	k := &s.lk
-	// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Text(text).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(640)).Margin(0, 0, 16)
+	ui.Text(text).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(640), style.Margin(0, 0, 16))
 }
 
 // shortReadAbove and shortReadShare tell when a YouTube Music playlist
@@ -83,10 +80,7 @@ func readShort(p media.Playlist) bool {
 func (s *shell) shortLine(r *playlistRead, noun string) {
 	k := &s.lk
 	text := locales.PlaylistGapShort(thousands(len(r.p.Tracks)), noun, thousands(r.p.TrackCount))
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.Gap(12)).Margin(0, 0, 16).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Gap(12), style.Margin(0, 0, 16)).Children(func() {
 		ui.Text(text).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(640))
 		s.button("retry", locales.WidgetsTryAgain(), false).OnClick(func() {
 			s.refetch(strings.TrimSuffix(r.key, " read"))

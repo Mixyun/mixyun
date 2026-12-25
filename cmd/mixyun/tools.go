@@ -92,7 +92,7 @@ func (s *shell) toolProblems() {
 			s.set.SkippedYTDLP = y.Latest
 			s.save()
 		})
-	}).Margin(0, 0, 32)
+	}).Style(style.Margin(0, 0, 32))
 }
 
 func init() { addSettings("storage", 40, (*shell).toolSettings) }
@@ -139,14 +139,15 @@ func (s *shell) toolSettings() {
 			}
 			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, labels).Style(style.Width(160)).Label(locales.ToolSettingsJSRuntime()).Changed() {
-				if i := slices.Index(labels, chosen); i >= 0 {
+			sel := ui.NewSignal(chosen)
+			s.selectOf(sel, labels).Style(style.Width(160)).Label(locales.ToolSettingsJSRuntime()).OnChange(func() {
+				if i := slices.Index(labels, sel.Peek()); i >= 0 {
 					s.set.JSRuntime = ids[i]
 					s.save()
 					// The tools stay shown until the answer comes.
 					s.refetch("tools")
 				}
-			}
+			})
 		}, "Deno Node.js Bun QuickJS")
 		s.row(locales.ToolSettingsOwn(), ownYTDLPHelp(flatpak), func() {
 			in, _ := s.settingInput("ytdlp-path", s.set.YTDLPPath, func(path string) {
@@ -154,7 +155,7 @@ func (s *shell) toolSettings() {
 				s.save()
 				s.refetch("tools")
 			})
-			in.Placeholder(locales.ToolSettingsOwnPath()).Width(260).Label(locales.ToolSettingsOwn())
+			in.Placeholder(locales.ToolSettingsOwnPath()).Label(locales.ToolSettingsOwn()).Style(style.Width(260))
 		}, "path to yt-dlp")
 		_ = k
 	})
@@ -254,14 +255,13 @@ func (s *shell) cacheSettings() {
 			what = locales.CacheSettingsLimit(chosen)
 		}
 		s.row(locales.CacheSettingsSize(), what, func() {
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, labels).Style(style.Width(160)).Label(locales.CacheSettingsSizeLabel()).Changed() {
-				if i := slices.Index(labels, chosen); i >= 0 {
+			sel := ui.NewSignal(chosen)
+			s.selectOf(sel, labels).Style(style.Width(160)).Label(locales.CacheSettingsSizeLabel()).OnChange(func() {
+				if i := slices.Index(labels, sel.Peek()); i >= 0 {
 					s.set.CacheSizeMB = sizes[i]
 					s.save()
 				}
-			}
+			})
 		}, "storage disk")
 	})
 	_ = k

@@ -58,13 +58,15 @@ func init() { addSettings("audio", 20, (*shell).equalizerSettings) }
 func (s *shell) equalizerSettings() {
 	k := &s.lk
 	eq := &s.set.Equalizer
+	rev := ui.NewSignal(0)
+	enabled := ui.NewSignal(eq.Enabled)
 	s.group(locales.EqualizerTitle(), func() {
 		s.row(locales.EqualizerTitle(), locales.EqualizerDesc(), func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&eq.Enabled).Label(locales.EqualizerTitle()).Changed() {
+			el := s.pointerKeys(ui.Switch(enabled, "").Label(locales.EqualizerTitle()))
+			el.OnChange(func() {
+				eq.Enabled = enabled.Peek()
 				s.save()
-			}
+			})
 		})
 		labels := make([]string, len(eqPresets))
 		// Bands of the user's own, as once a slider moved, show as Custom,
@@ -78,54 +80,57 @@ func (s *shell) equalizerSettings() {
 		}
 		// A preset's name finds it, as "bass".
 		s.row(locales.EqualizerPreset(), "", func() {
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, labels).Style(style.Width(200)).Label(locales.EqualizerPreset()).Changed() {
-				i := slices.Index(labels, chosen)
+			sig := ui.NewSignal(chosen)
+			sel := s.pointerKeys(ui.Select(sig, labels))
+			sel.Style(style.Width(200)).Label(locales.EqualizerPreset())
+			sel.OnChange(func() {
+				i := slices.Index(labels, sig.Peek())
 				if i >= 0 {
 					// Choosing how it sounds turns the equalizer on.
 					eq.Enabled, eq.Preset = true, eqPresets[i].id
 					eq.Gains = slices.Clone(eqPresets[i].gains[:])
+					enabled.Set(true)
+					rev.Set(rev.Peek() + 1)
 					s.save()
 				}
-			}
+			})
 		}, labels...)
-		s.found(locales.EqualizerBands(), locales.EqualizerBandsDesc(), func() {
-			ui.Row().Style(style.Gap(12), style.Padding(16, 0)).Children(func() {
-				band := func(key, label string, v *float64) {
-					ui.Column().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-						// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(eqGainLabel(*v)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
-						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-						if s.bandSlider(key, locales.EqualizerBandDB(label), v, -12, 12).Changed() {
-							if key != "eq-preamp" {
-								eq.Preset = "custom"
-							}
-							s.save()
-						}
-						// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(label).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
-					})
-				}
-				band("eq-preamp", locales.EqualizerPreamp(), &eq.Preamp)
-				for i := range eq.Gains {
-					hz := settings.Bands[i]
-					label := fmt.Sprint(hz)
-					if hz >= 1000 {
-						label = fmt.Sprintf("%dk", hz/1000)
+		s.showFoundAt(locales.EqualizerBands(), locales.EqualizerBandsDesc(), "", func() {
+			ui.DynamicOn(rev.Get, func(_ int) {
+				ui.Row().Style(style.Gap(12), style.Padding(16, 0)).Children(func() {
+					band := func(key, label string, v float64, set func(float64)) {
+						sig := ui.NewSignal(v)
+						ui.Column().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+							ui.Text(func() string { return eqGainLabel(sig.Get()) }).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
+							sl := s.bandSlider(key, locales.EqualizerBandDB(label), sig, -12, 12)
+							sl.OnChange(func() {
+								set(sig.Peek())
+								if key != "eq-preamp" {
+									eq.Preset = "custom"
+								}
+								s.save()
+							})
+							ui.Text(label).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
+						})
 					}
-					band("eq-"+count(i), label, &eq.Gains[i])
-				}
+					band("eq-preamp", locales.EqualizerPreamp(), eq.Preamp, func(v float64) { eq.Preamp = v })
+					for i := range eq.Gains {
+						i := i
+						hz := settings.Bands[i]
+						label := fmt.Sprint(hz)
+						if hz >= 1000 {
+							label = fmt.Sprintf("%dk", hz/1000)
+						}
+						gain := eq.Gains[i]
+						band("eq-"+count(i), label, gain, func(v float64) { eq.Gains[i] = v })
+					}
+				})
 			})
 		})
 		s.headphoneEQRows()
 		// Spotify's audio plays in Spotify's own player, which no app may
 		// change: only the system's equalizer reaches it.
 		s.found("", locales.EqualizerSpotifyNote(), func() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.RichText(func() {
 				ui.Text(locales.EqualizerSpotifyLead())
 				s.linkOf(locales.EqualizerSpotifyNotes(), spotifyEqualizer)
@@ -156,20 +161,18 @@ func eqGainLabel(v float64) string {
 // of itself: it is drawn as the theme draws its sliders across, standing
 // up, a track of the border's colour, the accent filling it from 0 dB to
 // the value, either way, and the theme's white knob.
-func (s *shell) bandSlider(key, label string, v *float64, lo, hi float64) ui.Element {
+func (s *shell) bandSlider(key, label string, v *ui.Signal[float64], lo, hi float64) ui.Element {
 	t := &s.lk.theme
 	kw, kh := t.Space(5), t.Space(4)
 	// Half the knob's height pads it, to keep the knob on the track.
-	// TODO(mygo 1.0): .PaddingY(kh / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	sl := ui.SliderBase(v, lo, hi, ui.SliderOptions{Step: 0.5, Orientation: ui.Vertical}).Key(key).Style(style.Height(140), style.Width(28), style.Padding(kh/2, 0, kh/2, 0)).Label(label)
-	focused := sl.FocusVisible()
 	sl.Draw(func(p *ui.Painter, r ui.Rect) {
 		at := func(x float64) float32 {
 			f := float32(max(0, min(1, (x-lo)/(hi-lo))))
 			return r.Y + kh/2 + (r.H-kh)*(1-f)
 		}
 		w, cx := t.Space(1.5), r.X+r.W/2
-		y, zero := at(*v), at(0)
+		y, zero := at(v.Peek()), at(0)
 		p.Fill(ui.Rect{X: cx - w/2, Y: r.Y, W: w, H: r.H}, t.Border, w/2)
 		p.Fill(ui.Rect{X: cx - w/2, Y: min(y, zero), W: w, H: max(y, zero) - min(y, zero)}, t.Accent, w/2)
 		knob, rad := ui.Rect{X: cx - kw/2, Y: y - kh/2, W: kw, H: kh}, kh/2
@@ -182,10 +185,14 @@ func (s *shell) bandSlider(key, label string, v *float64, lo, hi float64) ui.Ele
 		p.Shadow(knob, rad, 0, 0.5, 1, 0, style.RGBA(0, 0, 0, 0.08))
 		p.Shadow(knob, rad, 0, 1.5, 7, 0, style.RGBA(0, 0, 0, 0.1))
 		p.Fill(knob, face, rad)
-		if focused {
-			// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{rad, rad, rad, rad})
-			p.FocusRing(knob, [4]float32{rad, rad, rad, rad})
+		if sl.FocusVisible() {
+			p.FocusRing(knob, rad)
 		}
+	})
+	ui.Effect(func() {
+		v.Get()
+		sl.FocusVisible()
+		sl.Repaint()
 	})
 	return sl
 }

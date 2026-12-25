@@ -122,15 +122,13 @@ func (s *shell) ground(root ui.Element) {
 // around it does.
 func (s *shell) groundOn(e ui.Element) {
 	c := ui.Current()
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	e.Background(s.lk.bg)
+	e.Style(style.Background(s.lk.bg))
 	paint := s.groundPaint()
 	if paint == nil {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
-	window := ui.Rect{W: w, H: h}
+	sz := c.Size().Get()
+	window := ui.Rect{W: sz.Width, H: sz.Height}
 	e.Draw(func(p *ui.Painter, r ui.Rect) { p.Clip(r, 0, func() { paint(p, window) }) })
 }
 
@@ -184,7 +182,8 @@ func (s *shell) groundPaint() func(p *ui.Painter, r ui.Rect) {
 	case k.fx.sparkles:
 		// They rise while something plays, and hold still where they are
 		// otherwise, as while the computer asks for less motion.
-		s.rise.set(c.Now(), s.st.Playing && !c.Preferences().ReduceMotion)
+		playing := s.playback != nil && s.playback.Playing.Peek()
+		s.rise.set(c.Now(), playing && !c.Preferences().ReduceMotion)
 		inks, rise := sparkleInks(k), s.rise
 		return func(p *ui.Painter, r ui.Rect) { paintSparkles(p, r, inks, rise) }
 	}
@@ -203,8 +202,7 @@ func (s *shell) frosted(panel ui.Element) ui.Element {
 	case k.fx.blur > 0:
 		return panel.Material(glass.Blur{Radius: k.fx.blur})
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	return panel.Background(col(over(nrgba(k.surface), nrgba(k.bg))))
+	return panel.Style(style.Background(col(over(nrgba(k.surface), nrgba(k.bg)))))
 }
 
 // frost is frosted glass of a colour: what is under it blurred, under its

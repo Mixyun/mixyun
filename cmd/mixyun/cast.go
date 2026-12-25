@@ -47,10 +47,11 @@ func (s *shell) castButton() {
 	b := s.iconButton("cast", "cast", label, on, 18)
 	b.Menu(func(m *ui.Menu) {
 		starting, connecting := s.svc.Player.CastStarting()
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if m.Item(locales.CastThisComputer()).Radio(!on).Disabled(connecting).Chosen() && on {
-			go s.svc.Player.StopCasting()
-		}
+		m.Item(locales.CastThisComputer()).Radio(!on).Disabled(connecting).OnClick(func() {
+			if _, on := s.svc.Player.CastingTo(); on {
+				go s.svc.Player.StopCasting()
+			}
+		})
 		for _, d := range devices {
 			label := d.Name
 			if d.Model != "" {

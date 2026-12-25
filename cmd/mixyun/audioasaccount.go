@@ -29,8 +29,8 @@ func (s *shell) audioAsAccountOffer() {
 		}
 		s.save()
 	}
-	open := true
-	s.dialog(&open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
+	open := ui.NewSignal(true)
+	s.dialog(open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
 		message: audioAsAccountOfferText()}, func() {
 		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(audioAsAccountOfferText()).Style(style.FontSize(k.bodySize()))
@@ -42,15 +42,19 @@ func (s *shell) audioAsAccountOffer() {
 		// not now has it, so that a Space pressed for the music or typed
 		// in a search turns nothing on.
 		s.dialogButton("audio-as-account-not-now", locales.AudioAccount2NotNow(), false).AutoFocus().OnClick(func() {
+			open.Set(false)
 			answer(false)
 		})
 		s.dialogButton("audio-as-account-on", locales.AudioAccount2TurnOn(), true).OnClick(func() {
+			open.Set(false)
 			answer(true)
 		})
 	})
-	if !open && !s.set.AudioAsAccountOffered {
-		answer(false)
-	}
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && !s.set.AudioAsAccountOffered {
+			answer(false)
+		}
+	})
 }
 
 // audioAsAccountOfferText tells what playing audio as the account brings,

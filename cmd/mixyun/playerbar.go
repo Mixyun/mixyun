@@ -17,8 +17,7 @@ import (
 
 func (s *shell) playerWidth() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := c.Size().Get().Width
 	return w - s.railWidth() - 2*s.lk.gutter
 }
 
@@ -55,19 +54,13 @@ func (s *shell) playerBar() {
 		if k.dark {
 			shade = 0.4
 		}
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		bar.Margin(0, k.gutter, floatMargin).Radius(k.radius)
+		bar.Style(style.Margin(0, k.gutter, floatMargin), style.Radius(k.radius))
 		if !bare {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			bar.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).Shadow(0, 6, 20, -6, style.RGBA(0, 0, 0, float32(shade)))
+			bar.Style(style.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
+				style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, float32(shade))}))
 		}
 	} else if !bare {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		bar.Background(k.surface).BorderWidth(1, 0, 0, 0).BorderColor(k.border)
+		bar.Style(style.Background(k.surface), style.BorderWidth(1, 0, 0, 0), style.BorderColor(k.border))
 	}
 	// Give the two sides equal space around the transport whenever they fit.
 	// On narrow pages let the title trim before squeezing the controls.
@@ -79,8 +72,7 @@ func (s *shell) playerBar() {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if extra := s.playerExtra(); extra > 0 {
 		// Give the auxiliary controls their own row so the title stays readable.
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		bar.Height(k.player + extra).Children(func() {
+		bar.Style(style.Height(k.player + extra)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 				ui.Row().Style(style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8)).Children(func() { s.nowPlayingInfo(true) })
@@ -274,9 +266,9 @@ func (s *shell) likeButton(key string, t media.Track, size float32) {
 	if on {
 		label = locales.PlayerUnlike()
 	}
-	if s.ratingButton(key, "heart", label, on, size) {
+	s.ratingButton(key, "heart", label, on, size, func() {
 		s.setLiked(t, !on)
-	}
+	})
 }
 
 // dislikeButton dislikes a track, or no longer.
@@ -286,43 +278,30 @@ func (s *shell) dislikeButton(key string, t media.Track, size float32) {
 	if on {
 		label = locales.PlayerUndislike()
 	}
-	if s.ratingButton(key, "dislike", label, on, size) {
+	s.ratingButton(key, "dislike", label, on, size, func() {
 		s.setDisliked(t, !on)
-	}
+	})
 }
 
 // ratingButton is a 32px button of the icon name, which tells whether the
 // user rates the track so: muted, in ink under the pointer, and filled
-// with the accent when on. It reports whether it was clicked.
-func (s *shell) ratingButton(key, name, label string, on bool, size float32) bool {
+// with the accent when on. Its click runs onClick.
+func (s *shell) ratingButton(key, name, label string, on bool, size float32, onClick func()) {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := s.buttonBase().Style(style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
+	svg := icons[name]
 	ink := k.muted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
+	if on {
+		svg = solidIcons[name]
 		ink = k.accent
-	case b.Hovered():
-		ink = k.text
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover)
-	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	clicked := b.Clicked()
+	st := style.Of(
+		style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+	)
+	b := s.buttonBase().Key(key).Style(st).Label(label).Tooltip(label).OnClick(onClick)
 	b.Children(func() {
-		svg := icons[name]
-		if on {
-			svg = solidIcons[name]
-		}
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(svg).Style(style.FontSize(size), style.TextColor(ink))
 	})
-	return clicked
 }
 
 // setLiked likes a track or no longer, beside the main thread: liking a
@@ -399,15 +378,12 @@ func (s *shell) transportRow(deck bool) {
 	row := ui.Row().Style(style.Gap(12))
 	button := s.roundButton
 	if deck {
-		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		row.FillWidth().Gap(0).Justify(style.SpaceBetween)
+		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween))
 		button = s.deckButton
 	}
 	row.Children(func() {
 		if deck {
-			s.miniVolume()
+			s.miniVolume(s.playback)
 		}
 		s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
 			s.tick(feelSelection)
@@ -440,9 +416,10 @@ func (s *shell) transportRow(deck bool) {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if deck && s.iconButton("now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).Clicked() {
-			s.togglePanel("queue")
+		if deck {
+			s.iconButton("now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).OnClick(func() {
+				s.togglePanel("queue")
+			})
 		}
 	})
 }
@@ -476,7 +453,6 @@ func (s *shell) progress() {
 }
 
 func (s *shell) progressRow(deck bool) {
-	c := ui.Current()
 	k := &s.lk
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.st.Live {
@@ -485,9 +461,7 @@ func (s *shell) progressRow(deck bool) {
 			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.PlayerLive())).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.Width(44), style.TextAlign(style.End))
-			edge := 1.0
-			// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep edge in a *ui.Signal and pass it
-			ui.Slider(&edge, 0, 1).Key("seek").Style(style.Grow(1), style.MinWidth(0)).Label(locales.PlayerNoSeeking()).Disabled(true)
+			ui.Slider(ui.NewSignal(1.0), 0, 1).Key("seek").Style(style.Grow(1), style.MinWidth(0)).Label(locales.PlayerNoSeeking()).Disabled(true)
 			ui.Box().Style(style.Width(44))
 		})
 		return
@@ -497,13 +471,24 @@ func (s *shell) progressRow(deck bool) {
 	if dur <= 0 && ok {
 		dur = ms(cur.Track.DurationMs)
 	}
-	if !s.seeking {
-		s.seekTo = s.st.Position.Seconds()
+	if s.playback != nil && s.seekTo != nil {
+		ui.Watch(func() time.Duration { return s.playback.Position.Get() }, func(pos, _ time.Duration) {
+			if !s.seeking && s.seekTo.Peek() != pos.Seconds() {
+				s.seekTo.Set(pos.Seconds())
+			}
+		})
 	}
-	elapsed := clock(time.Duration(s.seekTo * float64(time.Second)))
+	pos := s.st.Position
+	if s.playback != nil {
+		pos = s.playback.Position.Peek()
+	}
+	if s.seekTo != nil {
+		pos = time.Duration(s.seekTo.Peek() * float64(time.Second))
+	}
+	elapsed := clock(pos)
 	length := clockLength(dur)
 	if deck {
-		seek := s.seekSlider(&s.seekTo, max(dur.Seconds(), 1), true).Style(style.Width(style.Fill)).KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
+		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), true).Style(style.Width(style.Fill)).KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween)).Children(func() {
 			if s.playback != nil {
@@ -524,9 +509,8 @@ func (s *shell) progressRow(deck bool) {
 	}
 	width := float32(44)
 	if len(widest) > len("00:00") || k.scale > 1 {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		measured, _ := c.MeasureText(0, ui.Span{Text: widest, Style: style.Of(style.Font(k.body), style.FontSize(k.captionSize()), style.FontFeatures("tnum"))})
-		width = max(width, measured+2)
+		layout := ui.ShapeText(widest, style.Of(style.Font(k.body), style.FontSize(k.captionSize()), style.FontFeatures("tnum")), 0)
+		width = max(width, layout.Width+2)
 	}
 	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640), style.Align(style.Center)).Children(func() {
 		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -536,7 +520,7 @@ func (s *shell) progressRow(deck bool) {
 		} else {
 			ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
 		}
-		seek := s.seekSlider(&s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
+		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
 		if s.playback != nil {
@@ -548,14 +532,30 @@ func (s *shell) progressRow(deck bool) {
 }
 
 func (s *shell) seekRelease(seek ui.Element, ok bool) {
-	pinAcross(seek, &s.seekPin)
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	_, _, held := seek.Dragged()
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if ok && !held && (s.seeking || seek.Changed()) {
-		s.p.Seek(time.Duration(s.seekTo * float64(time.Second)))
+	pinAcross(seek, s.seekPin)
+	if !ok || s.seekTo == nil {
+		s.seeking = false
+		return
 	}
-	s.seeking = held
+	seekNow := func() {
+		s.p.Seek(time.Duration(s.seekTo.Peek() * float64(time.Second)))
+	}
+	seek.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			s.seeking = true
+		case ui.PointerRelease:
+			s.seeking = false
+			seekNow()
+		case ui.PointerCancel:
+			s.seeking = false
+		}
+	})
+	seek.OnChange(func() {
+		if !s.seeking {
+			seekNow()
+		}
+	})
 }
 
 // pinAcross keeps a finger dragging slider sl across on it, on a phone or
@@ -565,12 +565,12 @@ func (s *shell) seekRelease(seek ui.Element, ok bool) {
 // pages took the finger from the seek bar and slid to the lyrics. As a
 // Draggable across that never moves, at pin, the slider is that
 // innermost one, and follows the finger as it does.
-func pinAcross(sl ui.Element, pin *ui.Point) {
-	if !onPhone {
+func pinAcross(sl ui.Element, pin *ui.Signal[ui.Point]) {
+	if !onPhone || pin == nil {
 		return
 	}
-	*pin = ui.Point{}
-	sl.Draggable(pin, ui.DraggableOptions{Axis: ui.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
+	pin.Set(ui.Point{})
+	sl.Draggable(pin, ui.DraggableOptions{Axis: style.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
 }
 
 func (s *shell) playerSide() {
@@ -602,8 +602,7 @@ func (s *shell) sideControls(deck bool) {
 	// after it keep what they hold as it comes and goes.
 	slot := ui.Row().Key("statuslyrics-slot").Style(style.NoShrink(true))
 	if !room.lyrics {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		slot.Margin(0, -4, 0, 0)
+		slot.Style(style.Margin(0, -4, 0, 0))
 	} else {
 		slot.Children(func() {
 			// TODO(mygo 1.0): this handler changes s.set.StatusBarLyrics, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -613,9 +612,10 @@ func (s *shell) sideControls(deck bool) {
 			})
 		})
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if !deck && s.iconButton("queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).Clicked() {
-		s.togglePanel("queue")
+	if !deck {
+		s.iconButton("queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).OnClick(func() {
+			s.togglePanel("queue")
+		})
 	}
 	s.castButton()
 	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
@@ -661,31 +661,17 @@ func (s *shell) surroundButton() {
 	if on {
 		label = locales.PlayerSurroundOn()
 	}
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := s.buttonBase().Style(style.Height(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
-
 	ink := k.muted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
+	if on {
 		ink = k.accent
-	case b.Hovered():
-		ink = k.text
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.press)
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover)
-	}
+	b := s.buttonBase().Key("surround").Style(
+		style.Height(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+		style.Pressed(style.Background(k.press)),
+	).Label(label).Tooltip(label)
 	s.pressMotion(b, 0.9)
 	b.Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("5.1").Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
 	})
 	// TODO(mygo 1.0): this handler changes s.set.Surround, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -732,13 +718,13 @@ func (s *shell) volumeControl() {
 		s.iconButton("mute", name, label, false, 18).OnClick(func() {
 			s.p.ToggleMute()
 		})
-		s.volume = v
-		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep s.volume in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Slider(&s.volume, 0, 1).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).Changed() {
-			s.p.SetVolume(s.volume)
+		vol := ui.NewSignal(v)
+		if s.playback != nil {
+			vol = s.playback.VolumeLevel
 		}
+		ui.Slider(vol, 0, 1).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
+			s.p.SetVolume(vol.Peek())
+		})
 	})
 }
 

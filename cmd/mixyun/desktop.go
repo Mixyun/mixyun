@@ -22,19 +22,23 @@ func (s *shell) desktopSettings() {
 	s.group(locales.DesktopSettingsGroup(), func() {
 		toggle := func(key, title, description string, v *bool, words ...string) {
 			s.row(title, description, func() {
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(v).Label(title).Changed() {
-					s.save()
-				}
+				el := s.settingsSwitch(v, title, s.save)
+				el.Key(key)
 			}, words...)
 		}
 		toggle("media-keys", locales.DesktopSettingsMediaKeysTitle(), locales.DesktopSettingsMediaKeysAbout(), &s.set.MediaKeys)
 		toggle("notifications", locales.DesktopSettingsNotificationsTitle(), locales.DesktopSettingsNotificationsAbout(), &s.set.Notifications)
 		toggle("title", locales.DesktopSettingsTitleTitle(), locales.DesktopSettingsTitleAbout(), &s.set.ShowInTitle)
-		toggle("discord", locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), &s.set.DiscordPresence)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if s.set.DiscordPresence {
+		discord := ui.NewSignal(s.set.DiscordPresence)
+		s.row(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
+			el := s.pointerKeys(ui.Switch(discord, "").Label(locales.DesktopSettingsDiscordTitle()))
+			el.Key("discord")
+			el.OnChange(func() {
+				s.set.DiscordPresence = discord.Peek()
+				s.save()
+			})
+		})
+		ui.Show(discord, func() {
 			describe := func() {
 				ui.Text(locales.DesktopSettingsDiscordBefore())
 				s.linkOf(locales.DesktopSettingsDiscordPortal(), "https://discord.com/developers/applications")
@@ -45,9 +49,10 @@ func (s *shell) desktopSettings() {
 					s.set.DiscordAppID = id
 					s.save()
 				})
-				in.Placeholder(locales.DesktopSettingsDiscordPlaceholder()).Width(260).Label(locales.DesktopSettingsDiscordAppID())
+				in.Placeholder(locales.DesktopSettingsDiscordPlaceholder())
+				in.Element.Style(style.Width(260)).Label(locales.DesktopSettingsDiscordAppID())
 			}, "Discord shows the name of Mixyun's application. To show another, create one in the developer portal and paste its application ID.")
-		}
+		})
 		s.settingsOf(desktopRows)
 	})
 }
@@ -62,30 +67,32 @@ func (s *shell) startSettings() {
 	}
 	s.group(locales.GeneralStartGroup(), func() {
 		s.row(locales.DesktopSettingsTrayTitle(), locales.DesktopSettingsTrayAbout(), func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&s.set.CloseToTray).Label(locales.DesktopSettingsTrayTitle()).Changed() {
-				s.save()
-			}
+			s.settingsSwitch(&s.set.CloseToTray, locales.DesktopSettingsTrayTitle(), s.save)
 		}, "minimize background")
 		s.row(locales.DesktopSettingsLogin(), "", func() {
 			// The system says, beside the main thread.
-			login := fetch(s, "openAtLogin", func(context.Context) (bool, error) { return s.svc.Preferences.OpenAtLogin(), nil })
-			on := login.value
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&on).Label(locales.DesktopSettingsLogin()).Disabled(!login.done).Changed() {
-				login.value = on
-				go func() {
-					err := s.svc.Preferences.SetOpenAtLogin(on)
-					s.update(func() {
-						if err != nil {
-							s.notes = append(s.notes, noticeOf(err))
-						}
-						s.forget("openAtLogin")
-					})
-				}()
-			}
+			login := ui.NewAsync[struct{}, bool](nil, func(context.Context, struct{}) (bool, error) {
+				return s.svc.Preferences.OpenAtLogin(), nil
+			})
+			ui.Loading(func() {
+				sw := s.pointerKeys(ui.Switch(ui.NewSignal(false), "").Label(locales.DesktopSettingsLogin()))
+				sw.Disabled(true)
+			}, func() {
+				on := ui.NewSignal(login.Peek())
+				sw := s.pointerKeys(ui.Switch(on, "").Label(locales.DesktopSettingsLogin()))
+				sw.OnChange(func() {
+					v := on.Peek()
+					go func() {
+						err := s.svc.Preferences.SetOpenAtLogin(v)
+						s.update(func() {
+							if err != nil {
+								s.notes = append(s.notes, noticeOf(err))
+								on.Set(!v)
+							}
+						})
+					}()
+				})
+			})
 		}, "startup launch")
 	})
 }
@@ -95,6 +102,8 @@ func init() { addSettings(advancedOf("general"), 10, (*shell).settingsFileSettin
 // settingsFileSettings open settings.json, and put the settings back as
 // they come.
 func (s *shell) settingsFileSettings() {
+	reset := s.settingsFlag("reset-settings", s.resetting)
+	ui.Watch(reset.Get, func(on, _ bool) { s.resetting = on })
 	s.group(locales.DesktopSettingsSettingsFile(), func() {
 		// A phone has no editor nor file manager to open it in (#63).
 		if opensFolders() {
@@ -108,17 +117,16 @@ func (s *shell) settingsFileSettings() {
 			}, "settings.json json config")
 		}
 		s.row(locales.DesktopSettingsReset(), locales.DesktopSettingsResetAbout(), func() {
-			// TODO(mygo 1.0): this handler changes s.resetting, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.button("reset", locales.DesktopSettingsResetButton(), false).OnClick(func() {
-				s.resetting = true
+				reset.Set(true)
 			})
 		}, "defaults")
 	})
-	if s.confirm("reset-settings", &s.resetting, locales.DesktopSettingsResetTitle(), locales.DesktopSettingsResetConfirm(), locales.DesktopSettingsResetButton()) {
+	s.confirm("reset-settings", reset, locales.DesktopSettingsResetTitle(), locales.DesktopSettingsResetConfirm(), locales.DesktopSettingsResetButton(), func() {
 		if _, err := s.svc.Preferences.Reset(); err != nil {
 			s.notes = append(s.notes, noticeOf(err))
 		}
-	}
+	})
 }
 
 func init() { addSettings("shortcuts", 10, (*shell).shortcutSettings) }
@@ -129,6 +137,8 @@ func init() { addSettings("shortcuts", 10, (*shell).shortcutSettings) }
 func (s *shell) shortcutSettings() {
 	c := ui.Current()
 	k := &s.lk
+	rec := s.settingsRecording()
+	rev := s.shortcutsRevision()
 	groups := []string{}
 	byGroup := map[string][]command{}
 	palette := locales.ShortcutsCommandPalette()
@@ -143,68 +153,106 @@ func (s *shell) shortcutSettings() {
 	}
 	// The search of the settings shows the commands it finds without the
 	// section's introduction.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !s.find.on() {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Style(style.Gap(24), style.Align(style.Center)).Margin(0, 0, 32).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.ShortcutsHint(palette)).
-				Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.MaxWidth(640))
-			if (len(s.set.Shortcuts) > 0 || len(s.set.GlobalShortcuts) > 0) && s.link("shortcuts-reset", locales.ShortcutsResetAll()) {
-				s.set.Shortcuts, s.set.GlobalShortcuts, s.recording = nil, nil, ""
-				s.save()
-			}
+	if pg := s.find.building; pg != nil {
+		ui.Show(func() bool { return !pg.searchingQ(pg.query.Get()) }, func() {
+			ui.Row().Style(style.Gap(24), style.Align(style.Center), style.Margin(0, 0, 32)).Children(func() {
+				ui.Text(locales.ShortcutsHint(palette)).
+					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.MaxWidth(640))
+				if len(s.set.Shortcuts) > 0 || len(s.set.GlobalShortcuts) > 0 {
+					s.settingsLink("shortcuts-reset", locales.ShortcutsResetAll(), func() {
+						s.set.Shortcuts, s.set.GlobalShortcuts = nil, nil
+						s.setSettingsRecording("")
+						s.shortcutsChanged()
+						s.save()
+					})
+				}
+			})
 		})
 	}
 	s.globalShortcutSettings()
 	for _, g := range groups {
+		group := g
 		s.group(commandGroup(g), func() {
-			for _, cmd := range byGroup[g] {
+			for _, cmd := range byGroup[group] {
+				cmd := cmd
 				current := s.shortcutOf(cmd)
-				recording := s.recording == cmd.id
-				// The search finds a command by its keys too.
 				var keys []string
-				if s.find.sifting() {
+				if current != "" {
 					keys = []string{shortcutWords(current)}
 				}
 				s.row(cmd.title, "", func() {
-					label, ink, action := shortcutLabel(current), k.muted, locales.ShortcutsChange()
-					switch {
-					case recording:
-						label, ink, action = locales.ShortcutsRecording(), k.accent, locales.ShortcutsCancel()
-					case label == "":
-						label, action = locales.ShortcutsNone(), locales.ShortcutsSet()
-					}
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MinWidth(120), style.TextAlign(style.End), style.AlignSelf(style.Center))
-					b := s.button("shortcut-edit-"+cmd.id, action, false).Label(locales.ShortcutsEditLabel(action, cmd.title))
-					if recording {
-						// The keys pressed name the shortcut rather than run
-						// commands, until the button loses the focus.
-						// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-						b.HandleInput(func(ev ui.InputEvent) bool { return s.recordKey(cmd, ev) })
-						if !b.Focused() && s.recordingFocused {
-							s.recording = ""
+					actionOf := func() string {
+						recVal := rec.Get()
+						curr := s.shortcutOf(cmd)
+						switch {
+						case recVal == cmd.id:
+							return locales.ShortcutsCancel()
+						case shortcutLabel(curr) == "":
+							return locales.ShortcutsSet()
 						}
-						s.recordingFocused = b.Focused()
+						return locales.ShortcutsChange()
 					}
-					// TODO(mygo 1.0): this handler changes s.recording, s.recordingFocused, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					label := func() string {
+						recVal := rec.Get()
+						curr := s.shortcutOf(cmd)
+						text := shortcutLabel(curr)
+						switch {
+						case recVal == cmd.id:
+							text = locales.ShortcutsRecording()
+						case text == "":
+							text = locales.ShortcutsNone()
+						}
+						return text
+					}
+					ink := func() style.Color {
+						if rec.Get() == cmd.id {
+							return k.accent
+						}
+						return k.muted
+					}
+					ui.Text(func() string { return label() }).Style(
+						style.FontSize(k.smallSize()), style.Dynamic(func() style.Attr { return style.TextColor(ink()) }),
+						style.MinWidth(120), style.TextAlign(style.End), style.AlignSelf(style.Center),
+					)
+					b := s.button("shortcut-edit-"+cmd.id, "", false).Label(func() string {
+						return locales.ShortcutsEditLabel(actionOf(), cmd.title)
+					})
+					b.Children(func() {
+						ui.Text(func() string { return k.sentence(actionOf()) }).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true))
+					})
 					b.OnClick(func() {
-						s.recording, s.recordingFocused = "", false
-						if !recording {
-							s.recording = cmd.id
-							c.Announce(locales.ShortcutsAnnounce(cmd.title))
+						if rec.Peek() == cmd.id {
+							s.setSettingsRecording("")
+							return
+						}
+						s.setSettingsRecording(cmd.id)
+						s.recordingFocused = false
+						c.Announce(locales.ShortcutsAnnounce(cmd.title))
+					})
+					b.OnKey(func(ev ui.KeyEvent) bool {
+						if rec.Peek() != cmd.id {
+							return false
+						}
+						return s.recordKey(cmd, ev)
+					})
+					b.OnFocus(func(focused bool) {
+						if focused {
+							return
+						}
+						if rec.Peek() == cmd.id {
+							s.setSettingsRecording("")
 						}
 					})
-					// Reset puts the command's own keys back, which a command
-					// the user gave them to gives up, as when they're recorded.
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if _, custom := s.set.Shortcuts[cmd.id]; custom && !recording &&
-						s.button("shortcut-reset-"+cmd.id, locales.ShortcutsReset(), false).Label(locales.ShortcutsResetLabel(cmd.title)).Clicked() {
+					reset := s.button("shortcut-reset-"+cmd.id, locales.ShortcutsReset(), false).Label(locales.ShortcutsResetLabel(cmd.title))
+					reset.Hidden(func() bool {
+						rev.Get()
+						recVal := rec.Get()
+						_, custom := s.set.Shortcuts[cmd.id]
+						return !custom || recVal == cmd.id
+					})
+					reset.OnClick(func() {
 						s.setShortcut(cmd, cmd.shortcut)
-					}
+					})
 				}, keys...)
 			}
 		})
@@ -213,14 +261,14 @@ func (s *shell) shortcutSettings() {
 
 // recordKey takes a key pressed as the user records cmd's shortcut; Tab
 // goes on, as the focus leaves.
-func (s *shell) recordKey(cmd command, ev ui.InputEvent) bool {
-	if ev.Kind != ui.InputKeyDown || ev.Key == ui.KeyTab {
+func (s *shell) recordKey(cmd command, ev ui.KeyEvent) bool {
+	if ev.Key == ui.KeyTab {
 		return false
 	}
 	switch {
 	case ev.Repeat:
 	case ev.Key == ui.KeyEscape:
-		s.recording = ""
+		s.setSettingsRecording("")
 	case ev.Key == ui.KeyBackspace || ev.Key == ui.KeyDelete:
 		s.setShortcut(cmd, "")
 	default:
@@ -235,7 +283,7 @@ func (s *shell) recordKey(cmd command, ev ui.InputEvent) bool {
 // setShortcut gives a command the keys of a shortcut, "" for none; a
 // command that had them gives them up.
 func (s *shell) setShortcut(cmd command, keys string) {
-	s.recording = ""
+	s.setSettingsRecording("")
 	if s.set.Shortcuts == nil {
 		s.set.Shortcuts = map[string]string{}
 	}
@@ -253,6 +301,7 @@ func (s *shell) setShortcut(cmd command, keys string) {
 	} else {
 		s.set.Shortcuts[cmd.id] = keys
 	}
+	s.shortcutsChanged()
 	s.save()
 }
 
@@ -276,20 +325,22 @@ func (s *shell) updateSettings() {
 				s.notes = append(s.notes, noticeOf(err))
 			}
 		}
+		checkSig := ui.NewSignal(checks)
 		s.row(locales.UpdatesCheckTitle(), locales.UpdatesCheckAbout(asks, last), func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&checks).Label(locales.UpdatesCheckTitle()).Changed() {
-				set(checks, u.AutomaticDownloads)
-			}
+			el := s.pointerKeys(ui.Switch(checkSig, "").Label(locales.UpdatesCheckTitle()))
+			el.OnChange(func() {
+				v := checkSig.Peek()
+				set(v, u.AutomaticDownloads)
+			})
 		})
 		if u.Enabled {
+			installSig := ui.NewSignal(downloads)
 			s.row(locales.UpdatesInstallTitle(), locales.UpdatesInstallAbout(), func() {
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(&downloads).Label(locales.UpdatesInstallTitle()).Changed() {
-					set(u.AutomaticChecks || downloads, downloads)
-				}
+				el := s.pointerKeys(ui.Switch(installSig, "").Label(locales.UpdatesInstallTitle()))
+				el.OnChange(func() {
+					v := installSig.Peek()
+					set(u.AutomaticChecks || v, v)
+				})
 			})
 		}
 	})
@@ -366,13 +417,16 @@ func (s *shell) releaseRow(u app.UpdateStatus) {
 	// The search of the settings finds the newest version by these words,
 	// without asking GitHub for it.
 	const words = "newest newer version update release"
-	if _, asked := s.loads["release"]; !asked && !s.findable("", words) {
+	pg := s.find.building
+	if _, asked := s.loads["release"]; !asked && pg != nil && !pg.matchesBuild("", words) {
 		return
 	}
 	r := fetch(s, "release", s.svc.System.LatestRelease)
 	again := func() {
-		if !s.updating && s.link("release-again", locales.UpdatesCheckAgain()) {
-			s.forget("release")
+		if !s.updating {
+			s.settingsLink("release-again", locales.UpdatesCheckAgain(), func() {
+				s.forget("release")
+			})
 		}
 	}
 	switch rel := r.value; {
@@ -398,9 +452,10 @@ func (s *shell) releaseRow(u app.UpdateStatus) {
 		}
 		s.row(locales.UpdatesOut(rel.Version), describe, func() {
 			again()
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if rel.Page != "" && s.button("release-notes", locales.UpdatesWhatsNew(), false).Clicked() {
-				go s.svc.System.OpenExternal(rel.Page)
+			if rel.Page != "" {
+				s.button("release-notes", locales.UpdatesWhatsNew(), false).OnClick(func() {
+					go s.svc.System.OpenExternal(rel.Page)
+				})
 			}
 			switch {
 			case canInstall:
@@ -460,27 +515,19 @@ func replacing(kind, file string) string {
 	case "rpm":
 		return locales.UpdatesReplaceRpm(file)
 	case "pacman":
-		// The AUR's mixmusic-bin updates with the system, as pacman's
-		// packages do: no download of the release replaces it.
 		return locales.UpdatesReplacePacman()
 	case "appimage":
 		return locales.UpdatesReplaceAppImage(file)
 	case "flatpak":
-		// A bundle's copy updates only from the next bundle: flatpak
-		// update doesn't know where it came from.
 		if file == "" {
 			return ""
 		}
 		return locales.UpdatesReplaceFlatpak(file)
 	case "flathub":
-		// Flathub builds each release, and the software center installs
-		// it with the updates of the other apps: no download replaces it.
 		return locales.UpdatesReplaceFlathub()
 	case "development":
 		return locales.UpdatesReplaceDevelopment()
 	case "android":
-		// The browser downloads the APK, and Android installs it over
-		// this copy, which the same key signs (#894, #906).
 		if file == "" {
 			return ""
 		}
@@ -526,14 +573,12 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 		return
 	}
 	canInstall := canInstallRelease(u, *offer)
-	open := true
+	open := ui.NewSignal(true)
 	body := func() {
 		if s.updated != "" {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.UpdateOfferInstalled(s.updated)).Style(style.FontSize(k.bodySize()))
 		} else {
 			if offer.Notes != "" {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(offer.Notes).Style(style.FontSize(k.bodySize()), style.MaxLines(8), style.MaxWidth(520))
 			}
 			var hint string
@@ -542,8 +587,6 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 			} else {
 				hint = locales.UpdateOfferHave(s.svc.System.Info().Version, replaceHint(u, *offer))
 			}
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(hint).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(520))
 		}
 		if s.updating {
@@ -552,19 +595,14 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 				v = float64(s.updateDone) / float64(s.updateTotal)
 			}
 			ui.ProgressBar(v).Style(style.Width(320))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.UpdateOfferDownloading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		}
 	}
-	// The offer comes unasked, and takes the focus from where it was:
-	// later has it, which only puts the offer off, so that a Space
-	// pressed for the music or typed in a search skips nothing.
 	actions := func() {
 		if s.updated != "" {
-			// TODO(mygo 1.0): this handler changes s.offer, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.dialogButton("offer-later", locales.UpdateOfferLater(), false).AutoFocus().OnClick(func() {
 				s.offer = nil
+				open.Set(false)
 			})
 			s.dialogButton("offer-restart", locales.UpdatesRestartNow(), true).OnClick(func() {
 				go s.svc.System.Restart()
@@ -572,13 +610,16 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 			return
 		}
 		s.dialogButton("offer-skip", locales.UpdateOfferSkip(), false).OnClick(func() {
+			open.Set(false)
 			s.dismissOffer(true)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if offer.Page != "" && s.dialogButton("offer-notes", locales.UpdatesWhatsNew(), false).Clicked() {
-			go s.svc.System.OpenExternal(offer.Page)
+		if offer.Page != "" {
+			s.dialogButton("offer-notes", locales.UpdatesWhatsNew(), false).OnClick(func() {
+				go s.svc.System.OpenExternal(offer.Page)
+			})
 		}
 		s.dialogButton("offer-later", locales.UpdateOfferLater(), false).AutoFocus().OnClick(func() {
+			open.Set(false)
 			s.dismissOffer(false)
 		})
 		switch {
@@ -595,10 +636,15 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 	if s.updating {
 		actions = nil
 	}
-	s.dialog(&open, dialogOptions{key: "offer", title: locales.UpdateOfferTitle(offer.Version), width: 560}, body, actions)
-	if !open && !s.updating {
-		s.dismissOffer(false)
-	}
+	ui.Watch(open.Get, func(on, prev bool) {
+		if on || !prev {
+			return
+		}
+		if !s.updating {
+			s.dismissOffer(false)
+		}
+	})
+	s.dialog(open, dialogOptions{key: "offer", title: locales.UpdateOfferTitle(offer.Version), width: 560}, body, actions)
 }
 
 func (s *shell) dismissOffer(skip bool) {

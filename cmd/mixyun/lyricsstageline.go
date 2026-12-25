@@ -83,9 +83,12 @@ func (s *shell) stageLine(a stageLine) {
 		col.ScrollIntoView(ui.ScrollIntoViewOptions{Align: mygostyle.Center, Animation: &stageGlide})
 		s.stage.glided = true
 	}
-	if a.synced && !s.st.Loading {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		col.Cursor(mygostyle.CursorPointer)
+	loading := s.st.Loading
+	if s.playback != nil {
+		loading = s.playback.Loading.Get()
+	}
+	if a.synced && !loading {
+		col.Style(mygostyle.Cursor(mygostyle.CursorPointer))
 		col.OnClick(func() {
 			s.seekLine(a.line, a.shift)
 		})
@@ -108,6 +111,9 @@ type stageLineView struct {
 	opacity, blur float32
 	// state is the state of a player to follow in place of the real one.
 	state *player.State
+	// stateFn gives the state of a player to follow reactively, as the
+	// preview's made-up song follows its clock.
+	stateFn func() player.State
 	// key, when set, keys the line, so that it keeps what it moves to (its
 	// fade and blur) while the lines around it change places.
 	key any
@@ -141,13 +147,11 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 	if v.ball {
 		top += 0.42 * size
 	}
-	cc := c
+	_ = c
+	col := ui.Column().Style(mygostyle.Padding(top, 28*v.scale, pad))
 	if v.key != nil {
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		cc = c.Key(v.key)
+		col = col.Key(v.key)
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	col := ui.Column(cc).Padding(top, 28*v.scale, pad)
 	if v.ball && v.active && v.rig != nil {
 		// The line gives the ball's rig where its words lie, and the box of its
 		// column tells where the next line begins.
@@ -157,29 +161,21 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 			hasNext: v.next.ok, nextText: v.next.text, nextWord: v.next.word,
 		}
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	opacity := col.Animate("opacity", v.opacity, stageFade)
-	blur := col.Animate("blur", v.blur*v.scale, stageFade)
+	opacity := ui.AnimateTo(func() float32 { return v.opacity }, ui.Animation{Duration: stageFade})
+	blur := ui.AnimateTo(func() float32 { return v.blur * v.scale }, ui.Animation{Duration: stageFade})
 	col.Children(func() {
-		// TODO(mygo 1.0): .Opacity(opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(opacity))
-		lyricLineBlur(line, blur, v.active, func(text ui.Element) {
-			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-			text.Gap(0.1 * size).Children(func() {
+		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), ui.LiveOpacity(opacity))
+		lyricLineBlurFunc(line, func() float64 { return float64(blur.Get()) }, v.active, func(text ui.Element) {
+			text.Style(mygostyle.Gap(0.1 * size)).Children(func() {
 				s.stageLineText(v, size)
 				if v.roman != "" {
 					font := ui.Font{Family: st.family, Size: 0.55 * size, Weight: 400}
-					// TODO(mygo 1.0): .Font(font.Family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontSize(font.Size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontWeight(font.Weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					e := ui.Text(v.roman).Style(mygostyle.Font(font.Family), mygostyle.FontSize(font.Size), mygostyle.FontWeight(mygostyle.Weight(font.Weight)), mygostyle.TextColor(stageDim))
 					if v.active && len(v.romanWords) > 0 {
-						s.sungTextWith(e, v.roman, font, stageInk, stageInk.Alpha(0.5), v.romanWords, 0, 0, sungOptions{state: v.state, shift: v.shift})
+						s.sungTextWith(e, v.roman, font, stageInk, stageInk.Alpha(0.5), v.romanWords, 0, 0, sungOptions{state: v.state, stateFn: v.stateFn, shift: v.shift})
 					}
 				}
 				if v.meaning != "" {
-					// TODO(mygo 1.0): .Font(st.family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontSize(0.5 * size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(v.meaning).Style(mygostyle.Font(st.family), mygostyle.FontSize(0.5*size), mygostyle.FontWeight(400), mygostyle.TextColor(stageDim))
 				}
 			})
@@ -192,7 +188,11 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 // MyGo applies Blur when it composites the source, so the outer Cache keeps
 // that result while opacity, scroll position or the words on another line change.
 func lyricLineBlur(line ui.Element, blur float32, active bool, draw func(ui.Element)) {
-	if blur <= 0.05 {
+	lyricLineBlurFunc(line, func() float64 { return float64(blur) }, active, draw)
+}
+
+func lyricLineBlurFunc(line ui.Element, blur func() float64, active bool, draw func(ui.Element)) {
+	if blur() <= 0.05 {
 		draw(line)
 		return
 	}
@@ -211,11 +211,8 @@ func lyricLineBlur(line ui.Element, blur float32, active bool, draw func(ui.Elem
 // words as they light. The ball is the crisp copy's alone.
 func (s *shell) stageLineText(v stageLineView, size float32) {
 	st := v.style
-	font := ui.Font{Family: st.family, Size: size, Weight: st.weight, LineHeight: st.leading}
+	font := ui.Font{Family: st.family, Size: size, Weight: st.weight}
 	plain := func(ink mygostyle.Color) ui.Element {
-		// TODO(mygo 1.0): .Font(st.family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .LineHeight(st.leading) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		return ui.Text(v.text).Style(mygostyle.Font(st.family), mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.leading), mygostyle.TextColor(ink))
 	}
 	if !v.active {
@@ -228,9 +225,8 @@ func (s *shell) stageLineText(v stageLineView, size float32) {
 		if len(v.words) == 0 {
 			return plain(lit)
 		}
-		// TODO(mygo 1.0): .LineHeight(st.leading) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		e := ui.Text(v.text).Style(mygostyle.FontSize(size), mygostyle.LineHeight(st.leading), mygostyle.TextColor(lit))
-		o := sungOptions{state: v.state, shift: v.shift}
+		o := sungOptions{state: v.state, stateFn: v.stateFn, shift: v.shift}
 		if ball && v.feed != nil {
 			o.ball = v.feed
 		}
@@ -240,7 +236,7 @@ func (s *shell) stageLineText(v stageLineView, size float32) {
 		if st.glow > 0 {
 			// The glow is the blur's Gaussian, of half the glow's reach, as a
 			// text-shadow's is.
-			draw(stageInk.Alpha(0.6), mygostyle.Color{}, false).Absolute().Top(0).Right(0).Left(0).Blur(st.glow * v.scale / 2).PassThrough()
+			draw(stageInk.Alpha(0.6), mygostyle.Color{}, false).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Right(0), mygostyle.Left(0)).Blur(st.glow * v.scale / 2).PassThrough(true)
 		}
 		draw(stageInk, stageInk.Alpha(0.5), true)
 	})

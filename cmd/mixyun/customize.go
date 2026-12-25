@@ -74,16 +74,16 @@ func (s *shell) sourceSettings() {
 			name := sourceLabel(key)
 			s.row(name, about, func() {
 				if !s.welcome.open && sourceAccount(key) {
-					if s.link("source-account-"+key, locales.SettingsTabAccounts()) {
+					s.link("source-account-"+key, locales.SettingsTabAccounts()).OnClick(func() {
 						s.navigate("/settings/accounts")
-					}
+					})
 				}
 				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(&on).Label(name).Disabled(last).Changed() {
+				onSig := ui.NewSignal(on)
+				s.switchOf(onSig).Key("source-switch-" + key).Label(name).Disabled(last).OnChange(func() {
+					on := onSig.Peek()
 					off := slices.DeleteFunc(slices.Clone(s.set.SourcesOff), func(k string) bool { return k == key })
 					if !on {
 						off = append(off, key)
@@ -93,7 +93,7 @@ func (s *shell) sourceSettings() {
 						s.stopNASRequests()
 					}
 					s.save()
-				}
+				})
 			}, "source", "service", "built in", "built-in", "accounts")
 		}
 		// shortcut: the sources keep a fixed order, in All and for the matcher; a drag order once users ask which comes first.
@@ -141,16 +141,16 @@ func (s *shell) sidebarSettings() {
 			shown := !slices.Contains(s.set.SidebarHidden, n.id)
 			name := n.label()
 			s.row(name, "", func() {
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(&shown).Label(name).Changed() {
+				shownSig := ui.NewSignal(shown)
+				s.switchOf(shownSig).Key("sidebar-" + n.id).Label(name).OnChange(func() {
+					shown := shownSig.Peek()
 					hidden := slices.DeleteFunc(slices.Clone(s.set.SidebarHidden), func(id string) bool { return id == n.id })
 					if !shown {
 						hidden = append(hidden, n.id)
 					}
 					s.set.SidebarHidden = hidden
 					s.save()
-				}
+				})
 			}, "sidebar", "rail", "page")
 		}
 		// shortcut: the pages show and hide but keep their order; a drag order with upstream's fzn0x/mixmusic#588.

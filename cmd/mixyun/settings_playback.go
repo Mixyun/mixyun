@@ -38,29 +38,28 @@ func (s *shell) spotifyTrackSettings() {
 			{k.words(locales.PlaybackFromYouTube()), locales.PlaybackFromYouTubeDesc(), false},
 		}
 		if onPhone {
-			// A phone plays Spotify in the Spotify app or on a Spotify Connect
-			// device (#899), never itself: a computer's reason, its webview,
-			// isn't a phone's, and named WebKitGTK on Android (#1048).
 			modes, choices = modes[1:], choices[1:]
 		}
 		mode := slices.Index(modes, s.set.SpotifyPlayback)
-		if s.choices("spotify-mode", locales.PlaybackHowSpotifyPlays(), &mode, choices) {
-			s.set.SpotifyPlayback = modes[mode]
-			s.save()
-		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case !signedIn:
+		modeSig := ui.NewSignal(mode)
+		s.settingsChoicesWith(modeSig, "spotify-mode", locales.PlaybackHowSpotifyPlays(), choices, func(i int) {
+			if i >= 0 && i < len(modes) {
+				s.set.SpotifyPlayback = modes[i]
+				s.save()
+			}
+		})
+		ui.Show(func() bool { return !signedIn }, func() {
 			s.found("", locales.PlaybackSignInSpotify(), func() {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.RichText(func() {
 					ui.Text(locales.PlaybackSignInSpotifyLead())
 					s.linkOf(locales.SettingsTabAccounts(), "/settings/accounts")
 					ui.Text(locales.PlaybackSignInSpotifyTail())
 				}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(12, 0))
 			})
-		case s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere && !sp.Streaming:
+		})
+		ui.Show(func() bool {
+			return signedIn && modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackHere) && spotifyPlaysHere && !sp.Streaming
+		}, func() {
 			busy := s.signingIn == "spotify"
 			label := locales.PlaybackSignInAgain()
 			if busy {
@@ -69,7 +68,6 @@ func (s *shell) spotifyTrackSettings() {
 			title, again := locales.PlaybackSignInAgainTitle(), locales.PlaybackSignInAgainBody()
 			s.found(title, again, func() {
 				s.alert(title, again, func() {
-					// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					s.button("spotify-again", label, true).Disabled(busy).OnClick(func() {
 						s.notes = append(s.notes, notice(locales.PlaybackFinishSignIn()))
 						s.account("spotify", locales.PlaybackSignedInSpotify(), func(ctx context.Context) error {
@@ -79,9 +77,12 @@ func (s *shell) spotifyTrackSettings() {
 					})
 				}).Style(style.Margin(12, 0))
 			})
-		case s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect:
+		})
+		ui.Show(func() bool {
+			return signedIn && modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackConnect)
+		}, func() {
 			s.deviceRow()
-		}
+		})
 		s.hint(spotifyLossless(s.set.SpotifyPlayback))
 	})
 }
@@ -108,13 +109,14 @@ func (s *shell) deviceRow() {
 		if i := slices.Index(ids, s.set.SpotifyDevice); i >= 0 {
 			chosen = labels[i]
 		}
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, labels).Style(style.Width(220)).Label(locales.PlaybackDevice()).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
+		sig := ui.NewSignal(chosen)
+		sel := s.pointerKeys(ui.Select(sig, labels))
+		sel.Style(style.Width(220)).Label(locales.PlaybackDevice())
+		sel.OnChange(func() {
+			if i := slices.Index(labels, sig.Peek()); i >= 0 {
 				s.setDevice(ids[i])
 			}
-		}
+		})
 		s.iconButton("devices-again", "refresh", locales.PlaybackLookAgain(), false, 16).OnClick(func() {
 			s.forget("devices")
 		})
@@ -141,13 +143,13 @@ func (s *shell) qualityRow() {
 		if s.set.Quality == settings.QualitySaver {
 			saver = 1
 		}
-		if s.segmented("quality", locales.PlaybackQuality(), &saver, locales.PlaybackQualityBest(), locales.PlaybackQualitySaver()) {
+		s.settingsSegmented(saver, locales.PlaybackQuality(), []string{locales.PlaybackQualityBest(), locales.PlaybackQualitySaver()}, func(i int) {
 			s.set.Quality = settings.QualityBest
-			if saver == 1 {
+			if i == 1 {
 				s.set.Quality = settings.QualitySaver
 			}
 			s.save()
-		}
+		})
 	}, "best bitrate")
 }
 
@@ -155,11 +157,7 @@ func init() { addSettings(soundRows, 11, (*shell).sourceFallbackRow) }
 
 func (s *shell) sourceFallbackRow() {
 	s.row(locales.PlaybackAutoSource(), locales.PlaybackAutoSourceDesc(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.AutoSourceFallback).Label(locales.PlaybackAutoSource()).Changed() {
-			s.save()
-		}
+		s.settingsSwitch(&s.set.AutoSourceFallback, locales.PlaybackAutoSource(), s.save)
 	})
 }
 
@@ -173,11 +171,7 @@ func (s *shell) saverOnMobileRow() {
 		return
 	}
 	s.row(locales.PlaybackSaverOnMobile(), locales.PlaybackSaverOnMobileDesc(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.SaverOnMetered).Label(locales.PlaybackSaverOnMobile()).Changed() {
-			s.save()
-		}
+		s.settingsSwitch(&s.set.SaverOnMetered, locales.PlaybackSaverOnMobile(), s.save)
 	}, "cellular metered")
 }
 
@@ -186,10 +180,6 @@ func init() { addSettings(soundRows, 60, (*shell).autoplayRow) }
 // autoplayRow carries on with a radio as the queue runs out.
 func (s *shell) autoplayRow() {
 	s.row(locales.PlaybackAutoplay(), locales.PlaybackAutoplayDesc(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.Autoplay).Label(locales.PlaybackAutoplay()).Changed() {
-			s.save()
-		}
+		s.settingsSwitch(&s.set.Autoplay, locales.PlaybackAutoplay(), s.save)
 	})
 }

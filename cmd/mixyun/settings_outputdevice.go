@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -46,13 +47,14 @@ func (s *shell) outputDeviceRow() {
 				chosen = titles[i]
 			}
 		}
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, titles).Style(style.Width(260)).Label(locales.OutputDevice()).Changed() {
-			if i := slices.Index(titles, chosen); i >= 0 {
+		sig := ui.NewSignal(chosen)
+		sel := s.pointerKeys(ui.Select(sig, titles))
+		sel.Style(style.Width(260)).Label(locales.OutputDevice())
+		sel.OnChange(func() {
+			if i := slices.Index(titles, sig.Peek()); i >= 0 {
 				s.chooseOutput(choices[i].Device)
 			}
-		}
+		})
 		s.iconButton("output-again", "refresh", locales.OutputLookAgain(), false, 16).OnClick(func() {
 			s.refetch(outputDevicesKey)
 		})
@@ -72,10 +74,6 @@ func (s *shell) nativeRateRow() {
 		return
 	}
 	s.row(locales.OutputNativeRateTitle(), locales.OutputNativeRateDescription(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.OutputDevice.NativeRate).Label(locales.OutputNativeRateTitle()).Changed() {
-			s.save()
-		}
+		s.settingsSwitch(&s.set.OutputDevice.NativeRate, locales.OutputNativeRateTitle(), s.save)
 	}, "sample rate", "44.1", "96", "hi-res", "dac")
 }

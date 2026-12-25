@@ -26,102 +26,161 @@ type nasBrowser struct {
 	page                   int
 	cancel                 context.CancelFunc
 	cancelToken            *int
+	expandedSig            *ui.Signal[bool]
+	fingerprintSig         *ui.Signal[string]
+}
+
+// ensureSignals makes the signals its retained controls read, starting from
+// the fields' current values.
+func (n *nasBrowser) ensureSignals() {
+	if n.expandedSig == nil {
+		n.expandedSig = ui.NewSignal(n.expanded)
+	}
+	if n.fingerprintSig == nil {
+		n.fingerprintSig = ui.NewSignal(n.fingerprint)
+	}
+}
+
+// replace resets the browser state, keeping the signals mounted controls
+// already hold.
+func (n *nasBrowser) replace(next nasBrowser) {
+	expanded, fingerprint := n.expandedSig, n.fingerprintSig
+	*n = next
+	n.expandedSig, n.fingerprintSig = expanded, fingerprint
+	if expanded != nil {
+		expanded.Set(next.expanded)
+	}
+	if fingerprint != nil {
+		fingerprint.Set(next.fingerprint)
+	}
 }
 
 func (s *shell) nasSettings() {
 	n := &s.nas
+	n.ensureSignals()
 	title := locales.AccountSettingsNasTitle()
 	s.group(title, func() {
 		s.found(title, locales.AccountSettingsNasHint()+" fnOS 飞牛", func() {
-			if !n.expanded {
+			ui.Show(func() bool { return n.expandedSig.Get() }, func() {
+				if n.cancel != nil {
+					s.row(locales.SyncChecking(), "", func() {
+						s.button("nas-cancel", locales.LibraryCancel(), false).OnClick(func() {
+							n.cancel()
+						})
+					})
+					return
+				}
+				saved := fetch(s, "nas-account", s.svc.Accounts.NASAccount)
+				switch {
+				case !saved.done:
+					s.loading()
+				case saved.err != nil:
+					s.problem(saved.err, func() { s.forget("nas-account") })
+				case saved.value.Folder == "":
+					s.nasForm()
+				default:
+					if n.account != saved.value {
+						n.replace(nasBrowser{expanded: true, account: saved.value})
+						if n.expandedSig != nil {
+							n.expandedSig.Set(true)
+						}
+						s.openNASDirectory("")
+						return
+					}
+					s.row(n.account.Username, n.account.Folder, func() {
+						s.button("nas-disconnect", locales.AccountSettingsDisconnect(), false).OnClick(func() {
+							s.nasAccountRequest(app.NASAccount{}, func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
+						})
+					})
+					s.nasDirectory()
+				}
+			}, func() {
 				s.row(locales.AccountSettingsNasBrowse(), locales.AccountSettingsNasHint(), func() {
-					// TODO(mygo 1.0): this handler changes n.expanded, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					s.button("nas-expand", locales.SettingsFileOpen(), false).OnClick(func() {
 						n.expanded = true
+						n.expandedSig.Set(true)
 						s.forget("nas-account")
 					})
 				})
-				return
-			}
-			if n.cancel != nil {
-				s.row(locales.SyncChecking(), "", func() {
-					s.button("nas-cancel", locales.LibraryCancel(), false).OnClick(func() {
-						n.cancel()
-					})
-				})
-				return
-			}
-			saved := fetch(s, "nas-account", s.svc.Accounts.NASAccount)
-			switch {
-			case !saved.done:
-				s.loading()
-			case saved.err != nil:
-				s.problem(saved.err, func() { s.forget("nas-account") })
-			case saved.value.Folder == "":
-				s.nasForm()
-			default:
-				if n.account != saved.value {
-					*n = nasBrowser{expanded: true, account: saved.value}
-					s.openNASDirectory("")
-					return
-				}
-				s.row(n.account.Username, n.account.Folder, func() {
-					s.button("nas-disconnect", locales.AccountSettingsDisconnect(), false).OnClick(func() {
-						s.nasAccountRequest(app.NASAccount{}, func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
-					})
-				})
-				s.nasDirectory()
-			}
+			})
 		})
 	})
 }
 
 func (s *shell) nasForm() {
 	n := &s.nas
-	field := func(key, label, hint string, value *string, kind fieldKind) {
-		s.row(label, "", func() {
-			input := keyboard(ui.TextInput(value).Key(key), kind).Placeholder(hint).Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(label)
-			if value == &n.password {
-				input.Password()
+	n.ensureSignals()
+	folder := ui.NewSignal(n.folder)
+	user := ui.NewSignal(n.user)
+	password := ui.NewSignal(n.password)
+	fp := n.fingerprintSig
+	clearCert := func() {
+		active := app.NASAccount{Folder: strings.TrimSpace(folder.Peek()), Username: strings.TrimSpace(user.Peek())}
+		if active != n.pending {
+			n.fingerprint = ""
+			fp.Set("")
+		}
+	}
+	s.row(locales.SyncDavFolder(), "", func() {
+		keyboard(ui.TextInput(folder), fieldURL).Key("nas-folder").Placeholder("https://nas.example/dav/Music/").Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(locales.SyncDavFolder()).OnChange(func() {
+			n.folder = folder.Peek()
+			clearCert()
+		})
+	})
+	s.row(locales.SyncDavUser(), "", func() {
+		keyboard(ui.TextInput(user), fieldCode).Key("nas-user").Placeholder("").Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(locales.SyncDavUser()).OnChange(func() {
+			n.user = user.Peek()
+			clearCert()
+		})
+	})
+	s.row(locales.SyncDavPassword(), "", func() {
+		keyboard(ui.TextInput(password), fieldCode).Password(true).Key("nas-password").Placeholder("").Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(locales.SyncDavPassword()).OnChange(func() {
+			n.password = password.Peek()
+		})
+	})
+	ui.Show(func() bool {
+		return strings.HasPrefix(strings.ToLower(strings.TrimSpace(folder.Get())), "http://")
+	}, func() {
+		ui.Text(locales.AccountSettingsNasHttp()).Style(style.MaxWidth(680))
+	})
+	ui.Show(func() bool { return fp.Get() != "" }, func() {
+		ui.Text(locales.AccountSettingsNasCertificate()).Style(style.MaxWidth(680))
+		ui.Dynamic(func() {
+			text := fp.Get()
+			for start := 0; start < len(text); start += 16 {
+				end := min(start+16, len(text))
+				ui.Text(text[start:end])
 			}
 		})
-	}
-	field("nas-folder", locales.SyncDavFolder(), "https://nas.example/dav/Music/", &n.folder, fieldURL)
-	field("nas-user", locales.SyncDavUser(), "", &n.user, fieldCode)
-	field("nas-password", locales.SyncDavPassword(), "", &n.password, fieldCode)
-	account := app.NASAccount{Folder: strings.TrimSpace(n.folder), Username: strings.TrimSpace(n.user)}
-	if account != n.pending {
-		n.fingerprint = ""
-	}
-	label := locales.SyncConnect()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if strings.HasPrefix(strings.ToLower(account.Folder), "http://") {
-		ui.Text(locales.AccountSettingsNasHttp()).Style(style.MaxWidth(680))
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if n.fingerprint != "" {
-		ui.Text(locales.AccountSettingsNasCertificate()).Style(style.MaxWidth(680))
-		for start := 0; start < len(n.fingerprint); start += 16 {
-			ui.Text(n.fingerprint[start : start+16])
-		}
-		label = locales.AccountSettingsNasTrust()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if s.button("nas-reject", locales.LibraryCancel(), false).Clicked() {
-			n.fingerprint = ""
-			n.password = ""
-			return
-		}
-	}
+	})
 	s.row(locales.AccountSettingsNasHint(), "", func() {
-		// TODO(mygo 1.0): this handler changes n.fingerprint, n.pending, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.button("nas-connect", label, true).Disabled(account.Folder == "" || account.Username == "" || n.password == "").OnClick(func() {
-			password, pin := n.password, n.fingerprint
-			n.fingerprint = ""
-			n.pending = account
-			s.nasAccountRequest(account, func(ctx context.Context) ([]app.NASEntry, error) {
-				return s.svc.Accounts.NASConnectPinned(ctx, account, password, pin)
+		ui.Show(func() bool { return fp.Get() != "" }, func() {
+			s.button("nas-reject", locales.LibraryCancel(), false).OnClick(func() {
+				n.fingerprint = ""
+				fp.Set("")
+				n.password = ""
+				password.Set("")
 			})
 		})
+		connect := func(trust bool) {
+			label := locales.SyncConnect()
+			if trust {
+				label = locales.AccountSettingsNasTrust()
+			}
+			s.button("nas-connect", label, true).Disabled(func() bool {
+				return strings.TrimSpace(folder.Get()) == "" || strings.TrimSpace(user.Get()) == "" || password.Get() == ""
+			}).OnClick(func() {
+				account := app.NASAccount{Folder: strings.TrimSpace(folder.Peek()), Username: strings.TrimSpace(user.Peek())}
+				passwordValue, pin := password.Peek(), fp.Peek()
+				n.fingerprint = ""
+				fp.Set("")
+				n.pending = account
+				s.nasAccountRequest(account, func(ctx context.Context) ([]app.NASEntry, error) {
+					return s.svc.Accounts.NASConnectPinned(ctx, account, passwordValue, pin)
+				})
+			})
+		}
+		ui.Show(func() bool { return fp.Get() != "" }, func() { connect(true) }, func() { connect(false) })
 	})
 }
 
@@ -164,6 +223,9 @@ func (s *shell) nasRequestKind(account app.NASAccount, directory string, mutates
 			var cert *app.NASCertificateError
 			if errors.As(err, &cert) && s.nas.account.Folder == "" {
 				s.nas.fingerprint = cert.Fingerprint
+				if s.nas.fingerprintSig != nil {
+					s.nas.fingerprintSig.Set(cert.Fingerprint)
+				}
 				return
 			}
 			s.nas.password = ""
@@ -186,7 +248,7 @@ func (s *shell) nasRequestKind(account app.NASAccount, directory string, mutates
 				s.forget("nas-index")
 				s.nasResults = nasSearchResults{}
 			}
-			s.nas = nasBrowser{expanded: true, account: account, directory: directory, entries: entries}
+			s.nas.replace(nasBrowser{expanded: true, account: account, directory: directory, entries: entries})
 		})
 	}()
 }
@@ -229,10 +291,11 @@ func (s *shell) nasDirectory() {
 		s.nasScanButton(n.account, index)
 	})
 	s.row("/"+n.directory, "", func() {
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if n.directory != "" && s.button("nas-up", locales.AccountSettingsNasUp(), false).Clicked() {
-			parent, _ := path.Split(n.directory)
-			s.openNASDirectory(strings.TrimSuffix(parent, "/"))
+		if n.directory != "" {
+			s.button("nas-up", locales.AccountSettingsNasUp(), false).OnClick(func() {
+				parent, _ := path.Split(n.directory)
+				s.openNASDirectory(strings.TrimSuffix(parent, "/"))
+			})
 		}
 		s.button("nas-read", locales.SuggestionsRefresh(), false).OnClick(func() {
 			s.openNASDirectory(n.directory)

@@ -97,9 +97,10 @@ func (s *shell) pluginAccount(entry pluginsources.Entry) {
 			return
 		}
 		s.row(locales.AccountSettingsPluginSignedOut(), "", func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if entry.QR && s.button(key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").Clicked() {
-				s.startPluginQR(entry)
+			if entry.QR {
+				s.button(key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").OnClick(func() {
+					s.startPluginQR(entry)
+				})
 			}
 		}, locales.AccountSettingsPluginQRSignIn())
 	})
@@ -111,6 +112,10 @@ type pluginQRDialog struct {
 	matrix [][]bool
 	result pluginsources.QRResult
 	err    error
+	// Signals mirror the dialog's data for its retained content.
+	matrixSig *ui.Signal[[][]bool]
+	resultSig *ui.Signal[pluginsources.QRResult]
+	errSig    *ui.Signal[error]
 }
 
 func (s *shell) cancelPluginQR() {
@@ -123,7 +128,13 @@ func (s *shell) cancelPluginQR() {
 func (s *shell) startPluginQR(entry pluginsources.Entry) {
 	s.cancelPluginQR()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	q := &pluginQRDialog{entry: entry, cancel: cancel}
+	var noErr error
+	q := &pluginQRDialog{
+		entry: entry, cancel: cancel,
+		matrixSig: ui.NewSignalFunc[[][]bool](nil, nil),
+		resultSig: ui.NewSignal(pluginsources.QRResult{}),
+		errSig:    ui.NewSignalFunc(noErr, nil),
+	}
 	s.pluginQR = q
 	go func() {
 		defer cancel()
@@ -138,6 +149,7 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 				s.update(func() {
 					if s.pluginQR == q {
 						q.matrix = matrix
+						q.matrixSig.Set(matrix)
 					}
 				})
 			}
@@ -159,6 +171,7 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 			s.update(func() {
 				if s.pluginQR == q {
 					q.result = update
+					q.resultSig.Set(update)
 				}
 			})
 			ticker.Reset(2 * time.Second)
@@ -176,11 +189,16 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 			if timedOut {
 				q.err, q.result = nil, pluginsources.QRResult{Status: pluginsources.QRExpired}
 			}
+			q.errSig.Set(q.err)
+			q.resultSig.Set(q.result)
 		})
 	}()
 }
 
 func (s *shell) pluginSignInDialog() {
+	// TODO(mygo 1.0): cross-file blocker: the shell calls dialogs once in its
+	// retained view; s.pluginQR needs a signal on the shell (or a Show
+	// around this dialog) so starting a QR sign-in from Settings opens it.
 	c := ui.Current()
 	q := s.pluginQR
 	if q == nil {
@@ -191,48 +209,62 @@ func (s *shell) pluginSignInDialog() {
 		s.cancelPluginQR()
 		return
 	}
-	open := true
-	ended := q.err != nil || q.result.Status == pluginsources.QRExpired
-	s.dialog(&open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
+	if q.matrixSig == nil {
+		q.matrixSig = ui.NewSignalFunc(q.matrix, nil)
+		q.resultSig = ui.NewSignal(q.result)
+		q.errSig = ui.NewSignalFunc(q.err, nil)
+	}
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on, _ bool) {
+		if !on {
+			s.cancelPluginQR()
+		}
+	})
+	ended := ui.NewMemo(func() bool {
+		return q.errSig.Get() != nil || q.resultSig.Get().Status == pluginsources.QRExpired
+	})
+	size := c.Size()
+	side := ui.NewMemo(func() float32 {
+		w := size.Get().Width
+		return min(max(w-120, 140), 242)
+	})
+	s.dialog(open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {
-			message := locales.AccountSettingsPluginQRWaiting()
-			switch {
-			case q.err != nil:
-				message = q.err.Error()
-			case q.result.Status == pluginsources.QRExpired:
-				message = locales.AccountSettingsPluginQRExpired()
-			case q.result.Status == pluginsources.QRConfirm:
-				message = locales.AccountSettingsPluginQRConfirm()
-			case len(q.matrix) == 0:
-				message = locales.AccountSettingsPluginQRLoading()
+			message := func() string {
+				err := q.errSig.Get()
+				res := q.resultSig.Get()
+				switch {
+				case err != nil:
+					return err.Error()
+				case res.Status == pluginsources.QRExpired:
+					return locales.AccountSettingsPluginQRExpired()
+				case res.Status == pluginsources.QRConfirm:
+					return locales.AccountSettingsPluginQRConfirm()
+				case len(q.matrixSig.Get()) == 0:
+					return locales.AccountSettingsPluginQRLoading()
+				case res.Message != "":
+					return res.Message
+				}
+				return locales.AccountSettingsPluginQRWaiting()
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if !ended && len(q.matrix) > 0 {
-				// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-				w, _ := c.Size()
-				side := min(max(w-120, 140), 242)
-				// TODO(mygo 1.0): .Size(side) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Show(func() bool { return !ended.Get() && len(q.matrixSig.Get()) > 0 }, func() {
 				ui.Box().Key("plugin-qr-matrix").Style(style.Width(side), style.Height(side)).Draw(func(p *ui.Painter, r ui.Rect) {
-					drawPluginQR(p, r, q.matrix)
+					drawPluginQR(p, r, q.matrixSig.Peek())
 				})
-			}
-			if q.result.Message != "" && q.err == nil {
-				message = q.result.Message
-			}
-			// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			})
 			ui.Text(message).Style(style.FontSize(s.lk.bodySize()), style.TextAlign(style.Center))
 		})
 	}, func() {
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if ended && s.dialogButton("plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).Clicked() {
-			s.startPluginQR(entry)
-		}
-		// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Show(ended, func() {
+			s.dialogButton("plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).OnClick(func() {
+				s.startPluginQR(entry)
+			})
+		})
 		s.dialogButton("plugin-qr-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
-			open = false
+			open.Set(false)
 		})
 	})
-	if !open {
+	if !open.Peek() {
 		s.cancelPluginQR()
 	}
 }

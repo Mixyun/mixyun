@@ -134,6 +134,7 @@ type Model struct {
 	SeekRevision *ui.Signal[uint64]
 	Duration     *ui.Signal[time.Duration]
 	Volume       *ui.Signal[VolumeState]
+	VolumeLevel  *ui.Signal[float64] // Volume, or 0 while muted
 	Source       *ui.Signal[SourceState]
 
 	lastPresent bool
@@ -174,6 +175,7 @@ func New(p *player.Player, dispatch Dispatch) *Model {
 		SeekRevision: ui.NewSignal(uint64(0)),
 		Duration:     ui.NewSignal(time.Duration(0)),
 		Volume:       ui.NewSignal(VolumeState{}),
+		VolumeLevel:  ui.NewSignal(float64(0)),
 		Source:       ui.NewSignal(SourceState{}),
 	}
 	// Subscribe before the first snapshot read. Events delivered after this
@@ -283,6 +285,11 @@ func (m *Model) publish(bits uint8, st player.State, initial bool) {
 		m.Waiting.Set(st.Waiting)
 		m.Error.Set(st.Error)
 		m.Volume.Set(VolumeState{Volume: st.Volume, Muted: st.Muted, Remote: st.Remote})
+		level := st.Volume
+		if st.Muted {
+			level = 0
+		}
+		m.VolumeLevel.Set(level)
 		src := SourceState{Speed: st.Speed, Live: st.Live, Waiting: st.Waiting, WillPlay: st.WillPlay}
 		if st.Source != nil {
 			src.HasSource = true

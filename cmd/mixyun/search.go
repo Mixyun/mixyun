@@ -171,7 +171,6 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 // searchPage searches both services at once, with the query as the page's
 // word; with nothing to search, it shows the recent searches.
 func (s *shell) searchPage(q string) {
-	c := ui.Current()
 	q = strings.TrimSpace(q)
 	k := &s.lk
 	s.pageScroll(func() {
@@ -207,7 +206,8 @@ func (s *shell) searchPage(q string) {
 			counts = []int{-1, songsCount + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
 		}
 		// YouTube's own search lists videos only, so it has no pivots.
-		pivots, pivotSel := searchPivotLabels(), &s.searchPivot
+		pivots := searchPivotLabels()
+		var pivotSel *ui.Signal[int]
 		if !s.set.SourceOn(settings.SourcePodcasts) {
 			// Podcasts, turned off, lose their pivot, the last.
 			pivots = pivots[:len(pivots)-1]
@@ -216,8 +216,15 @@ func (s *shell) searchPage(q string) {
 				counts = counts[:len(pivots)]
 			}
 		}
-		if s.searchScope == youtubeScope {
-			pivots, pivotSel = nil, nil
+		if s.searchScope != youtubeScope && len(pivots) > 0 {
+			pivotSel = ui.NewSignal(s.searchPivot)
+			ui.Watch(pivotSel.Get, func(v, prev int) {
+				if v >= 0 && v < len(pivots) {
+					s.searchPivot = v
+				}
+			})
+		} else {
+			pivots = nil
 		}
 		if !s.phone.on {
 			s.pageHeaderCounts(q, pivots, counts, pivotSel)
@@ -254,18 +261,16 @@ func (s *shell) searchPage(q string) {
 		if !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope) {
 			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.RichText(func() {
 				s.linkOf(locales.SearchSignInSpotify(), "/settings/accounts")
 				ui.Text(locales.SearchSignInTail())
-			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Margin(0, 0, 16)
+			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(found.Errors) > 0 && run == nil {
 			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Text(strings.Join(found.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger)).Margin(0, 0, 16)
+			ui.Text(strings.Join(found.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.Margin(0, 0, 16))
 		}
 		r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 		if run != nil && s.searchScope == allScope {
@@ -318,8 +323,7 @@ func (s *shell) searchPage(q string) {
 				}
 			}
 			o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Column().Key("search-songs-section").Margin(0, 0, sectionGap).Children(func() {
+			ui.Column().Key("search-songs-section").Style(style.Margin(0, 0, sectionGap)).Children(func() {
 				if useGroups {
 					s.searchGroupList("results", groups, tracks, order, o)
 				} else {
@@ -327,8 +331,7 @@ func (s *shell) searchPage(q string) {
 				}
 			})
 			if activePlay != nil && target.trackID != "" && target != *activePlay {
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
+				// TODO(mygo 1.0): active play position is plain search state; expose it as a signal from native.go/search_progress.go.
 			}
 		}
 		// Videos are YouTube's own, as DJ sets and live recordings, which
@@ -345,8 +348,7 @@ func (s *shell) searchPage(q string) {
 			if s.searchScope == spotifyScope {
 				empty = locales.SearchOnlyYouTubeVideos()
 			}
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Column().Key("search-videos-section").Margin(0, 0, sectionGap).Children(func() {
+			ui.Column().Key("search-videos-section").Style(style.Margin(0, 0, sectionGap)).Children(func() {
 				s.trackList("video-results", videos, trackListOptions{art: true, plays: true, empty: empty})
 			})
 		}
@@ -397,9 +399,8 @@ func (s *shell) searchPage(q string) {
 			if s.searchScope == spotifyScope && found.SpotifySignedIn {
 				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Text(locales.SearchSpotifyPlaylists()).
-					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Margin(0, 0, 16)
+					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
 			}
 			s.tileWrap(func() {
 				for i, p := range r.Playlists {
@@ -415,19 +416,14 @@ func (s *shell) searchPage(q string) {
 func (s *shell) searchFilters(q string, scopes []int, pivots []string) string {
 	c := ui.Current()
 	order := sortBestMatch
-	row := ui.Row().Key("search-filters").Style(style.Align(style.Center))
+	rowAttrs := []style.Attr{style.Align(style.Center)}
 	if s.phone.on {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		row.Gap(6).Margin(0, 0, 14)
+		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 14))
 	} else {
 		tok := s.lk.tokens()
-		// TODO(mygo 1.0): .GapY is an attribute now: put s.GapY(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .GapX is an attribute now: put s.GapX(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(true) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		row.Margin(0, 0, tok.Space4).Wrap().GapX(tok.Space4).GapY(tok.Space2)
+		rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
 	}
+	row := ui.Row().Key("search-filters").Style(rowAttrs...)
 	row.Children(func() {
 		if s.phone.on && len(pivots) > 0 {
 			label := pivots[s.searchPivot]
@@ -468,18 +464,22 @@ func (s *shell) searchFilters(q string, scopes []int, pivots []string) string {
 				// The segmented control clips its children; let long service lists wrap.
 				needed := float32(4)
 				for _, label := range labels {
-					// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-					w, _ := c.MeasureText(0, ui.Span{Text: s.lk.sentence(s.lk.words(label)), Style: style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize()))})
-					needed += w + 28
+					layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
+					needed += layout.Width + 28
+				}
+				atSig := ui.NewSignal(at)
+				onScope := func(v int) {
+					if v >= 0 && v < len(scopes) {
+						s.searchScope = scopes[v]
+					}
 				}
 				if needed > s.catalogWidth() {
 					for i, label := range labels {
 						labels[i] = s.lk.words(label)
 					}
-					// TODO(mygo 1.0): chips no longer takes a context: give the key to the element it makes with .Key
-					s.chips(labels, nil, &at)
+					s.chips(labels, nil, atSig)
 				} else {
-					s.segmented("scope", locales.SearchServices(), &at, labels...)
+					s.segmented("scope", locales.SearchServices(), atSig, onScope, labels...)
 				}
 				s.searchScope = scopes[at]
 			}
@@ -512,8 +512,7 @@ func (s *shell) youtubeResults(q, order string) {
 	if order == sortMostPlayed {
 		videos = sortTracks(videos)
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Margin(0, 0, 48).Children(func() {
+	ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 		s.trackList("youtube-results", videos, trackListOptions{art: true, plays: true, empty: locales.SearchNoVideos()})
 	})
 }
@@ -532,8 +531,7 @@ func (s *shell) recentSearches() {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !s.phone.on {
 		s.pageHeader(locales.SearchTitle(), nil, nil)
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Column().Style(style.Gap(16)).Margin(0, 0, 48).Children(func() {
+		ui.Column().Style(style.Gap(16), style.Margin(0, 0, 48)).Children(func() {
 			// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -557,29 +555,17 @@ func (s *shell) recentSearches() {
 	})
 	ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i, q := range searches {
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): .Radius(k.round(34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			chip := s.buttonBase().Style(style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(k.round(34)), style.Cursor(style.CursorPointer)).Label(q)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case k.tonal && chip.Hovered():
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(k.surface3)
-			case k.tonal:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(k.surface2)
-			case chip.Hovered():
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(k.hover).Border(2, k.outline)
-			default:
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				chip.Border(2, k.outline)
+		for _, q := range searches {
+			chipAttrs := []style.Attr{style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(k.round(34)), style.Cursor(style.CursorPointer)}
+			if k.tonal {
+				chipAttrs = append(chipAttrs, style.Background(k.surface2), style.Hover(style.Background(k.surface3)))
+			} else {
+				chipAttrs = append(chipAttrs, style.BorderWidth(2), style.BorderColor(k.outline), style.Hover(style.Background(k.hover), style.BorderColor(k.outline)))
 			}
-			// TODO(mygo 1.0): this handler changes s.query, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			chip := s.buttonBase().Style(chipAttrs...).Label(q)
 			chip.OnClick(func() {
 				s.query = q
+				s.searchQuerySignal().Set(q)
 				s.navigate(searchPath(q))
 			})
 			chip.Children(func() {
@@ -588,9 +574,7 @@ func (s *shell) recentSearches() {
 			})
 		}
 	})
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	clear := s.buttonBase().Margin(16, 0, 0).Style(style.AlignSelf(style.Start), style.Cursor(style.CursorPointer)).Label(locales.SearchClearRecent())
+	clear := s.buttonBase().Style(style.Margin(16, 0, 0, 0), style.AlignSelf(style.Start), style.Cursor(style.CursorPointer)).Label(locales.SearchClearRecent())
 	// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	clear.OnClick(func() {
 		if err := s.svc.Collection.ClearSearches(); err != nil {

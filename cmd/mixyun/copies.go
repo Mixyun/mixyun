@@ -30,14 +30,14 @@ import (
 // of the index's version; and while a link or an unlink is under way, and
 // why the last failed.
 type copiesView struct {
-	open    bool
+	open    ui.Signal[bool]
 	track   media.Track
-	query   string
+	query   ui.Signal[string]
 	shownQ  string
 	version uint64
 	found   []media.Track
-	busy    bool
-	problem string
+	busy    ui.Signal[bool]
+	problem ui.Signal[string]
 }
 
 // copyChoices is how many songs the dialog offers to link at once.
@@ -62,18 +62,20 @@ func (s *shell) copyItems(m *ui.Menu, t media.Track) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if s.mini.win == nil && m.Item(copiesLabel(len(song.Copies))).Chosen() {
-			s.openCopies(t)
+		if s.mini.win == nil {
+			m.Item(copiesLabel(len(song.Copies))).OnClick(func() {
+				s.openCopies(t)
+			})
 		}
 		return
 	}
 	if s.mini.win != nil || s.missingFile(t) {
 		return
 	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if _, file := localfiles.PathOf(t.ID); (file || ok) && m.Item(locales.CopiesLink()).Chosen() {
-		s.openCopies(t)
+	if _, file := localfiles.PathOf(t.ID); file || ok {
+		m.Item(locales.CopiesLink()).OnClick(func() {
+			s.openCopies(t)
+		})
 	}
 }
 
@@ -83,7 +85,13 @@ func copiesLabel(n int) string { return locales.CopiesCount(n) }
 
 // openCopies opens the dialog of the copies of t.
 func (s *shell) openCopies(t media.Track) {
-	s.copies = copiesView{open: true, track: t}
+	v := &s.copies
+	v.track = t
+	v.query.Set("")
+	v.shownQ, v.version, v.found = "", 0, nil
+	v.busy.Set(false)
+	v.problem.Set("")
+	v.open.Set(true)
 }
 
 // copyFormat tells what a copy's audio is: its kind, and of a lossless
@@ -147,7 +155,7 @@ func copyLabels(copies []localfiles.Copy) []string {
 // or the library changed, not in each frame.
 func (s *shell) copiesFound(v *copiesView, own []string) []media.Track {
 	ver := s.svc.LocalFiles.Version()
-	q := strings.TrimSpace(v.query)
+	q := strings.TrimSpace(v.query.Get())
 	if v.found != nil && v.shownQ == q && v.version == ver {
 		return v.found
 	}
@@ -172,61 +180,48 @@ func (s *shell) copiesFound(v *copiesView, own []string) []media.Track {
 // songs of this computer to link another.
 func (s *shell) copiesDialog() {
 	v := &s.copies
-	if !v.open {
-		return
-	}
 	k := &s.lk
-	song, isSong := s.svc.LocalFiles.Song(v.track.ID)
-	copies := song.Copies
-	title, own := v.track.Title, []string{v.track.ID}
-	if isSong {
-		title = song.Track.Title
-		own = append(own, song.Track.ID)
-		for _, cp := range copies {
-			own = append(own, cp.Track.ID)
-		}
-	} else if p, ok := localfiles.PathOf(v.track.ID); ok {
-		copies = []localfiles.Copy{{Track: v.track, Path: p, Best: true}}
-	}
-	s.dialog(&v.open, dialogOptions{key: "copies", title: locales.CopiesTitle(title), width: 600}, func() {
-		about := locales.CopiesAbout()
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		ui.Column().Style(style.Gap(8)).Children(func() {
-			for i, cp := range copies {
-				s.copyRow(i, cp, len(copies) > 1)
+	ui.Show(&v.open, func() {
+		song, isSong := s.svc.LocalFiles.Song(v.track.ID)
+		copies := song.Copies
+		title, own := v.track.Title, []string{v.track.ID}
+		if isSong {
+			title = song.Track.Title
+			own = append(own, song.Track.ID)
+			for _, cp := range copies {
+				own = append(own, cp.Track.ID)
 			}
-		})
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Text(k.sentence(locales.CopiesLinkAnother())).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Margin(8, 0, 0)
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v.query in a *ui.Signal and pass it
-		keyboard(ui.TextInput(&v.query).Key("copies-find"), fieldFind).Label(locales.CopiesFindLabel()).
-			Placeholder(k.sentence(locales.CopiesFindPlaceholder())).Style(style.Width(400))
-		found := s.copiesFound(v, own)
-		ui.Column().Style(style.Gap(4)).Children(func() {
-			for i, t := range found {
-				s.copyChoice(i, t)
-			}
-		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(found) == 0 && strings.TrimSpace(v.query) != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.CopiesNoMatch()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+		} else if p, ok := localfiles.PathOf(v.track.ID); ok {
+			copies = []localfiles.Copy{{Track: v.track, Path: p, Best: true}}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if v.problem != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(v.problem).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
-		}
-	}, func() {
-		// TODO(mygo 1.0): this handler changes v.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("copies-close", locales.CopiesClose(), true).AutoFocus().OnClick(func() {
-			v.open = false
+		s.dialog(&v.open, dialogOptions{key: "copies", title: locales.CopiesTitle(title), width: 600}, func() {
+			about := locales.CopiesAbout()
+			ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			ui.Column().Style(style.Gap(8)).Children(func() {
+				for i, cp := range copies {
+					s.copyRow(i, cp, len(copies) > 1)
+				}
+			})
+			ui.Text(k.sentence(locales.CopiesLinkAnother())).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
+			q := &v.query
+			keyboard(ui.TextInputBase(&v.query), fieldFind).Key("copies-find").Label(locales.CopiesFindLabel()).
+				Placeholder(k.sentence(locales.CopiesFindPlaceholder())).Style(style.Width(400))
+			found := ui.NewMemoFunc(func() []media.Track { return s.copiesFound(v, own) }, nil)
+			ui.Column().Style(style.Gap(4)).Children(func() {
+				ui.For(found, func(t media.Track) string { return t.ID }, func(t media.Track) {
+					s.copyChoice(t)
+				})
+			})
+			ui.Show(func() bool { return len(found.Get()) == 0 && strings.TrimSpace(q.Get()) != "" }, func() {
+				ui.Text(locales.CopiesNoMatch()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			})
+			ui.Show(func() bool { return v.problem.Get() != "" }, func() {
+				ui.Text(func() string { return v.problem.Get() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+			})
+		}, func() {
+			s.dialogButton("copies-close", locales.CopiesClose(), true).AutoFocus().OnClick(func() {
+				v.open.Set(false)
+			})
 		})
 	})
 }
@@ -267,34 +262,34 @@ func (s *shell) copyRow(i int, cp localfiles.Copy, unlink bool) {
 		s.button("copy-play-"+count(i), locales.CopiesPlayButton(), false).Label(locales.CopiesPlayThis()).OnClick(func() {
 			s.playTracks([]media.Track{cp.Track}, 0)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if unlink && s.button("copy-unlink-"+count(i), locales.CopiesUnlinkButton(), false).Disabled(v.busy).
-			Label(locales.CopiesUnlinkThis()).Clicked() && !v.busy {
-			s.copyChange(func() error { return s.svc.LocalFiles.Unlink(cp.Track.ID) }, locales.CopiesUnlinked(copyPlace(cp)))
+		if unlink {
+			s.button("copy-unlink-"+count(i), locales.CopiesUnlinkButton(), false).Disabled(func() bool { return v.busy.Get() }).
+				Label(locales.CopiesUnlinkThis()).OnClick(func() {
+				if !v.busy.Peek() {
+					s.copyChange(func() error { return s.svc.LocalFiles.Unlink(cp.Track.ID) }, locales.CopiesUnlinked(copyPlace(cp)))
+				}
+			})
 		}
 	})
 }
 
 // copyChoice is a song the search found to link as a copy.
-func (s *shell) copyChoice(i int, t media.Track) {
+func (s *shell) copyChoice(t media.Track) {
 	k := &s.lk
 	v := &s.copies
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := s.buttonBase().Style(style.Radius(k.radiusSm), style.Padding(8, 12), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Label(locales.CopiesLinkLabel(t.Title, names(t.Artists))).Disabled(v.busy)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.surface2)
-	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && !v.busy {
-		from := v.track.ID
-		s.copyChange(func() error { return s.svc.LocalFiles.Link([]string{from, t.ID}) }, locales.CopiesLinked(t.Title))
-	}
+	b := s.buttonBase().Style(
+		style.Radius(k.radiusSm), style.Padding(8, 12), style.Justify(style.Start), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.surface2)),
+	).Label(locales.CopiesLinkLabel(t.Title, names(t.Artists))).Disabled(func() bool { return v.busy.Get() })
+	b.OnClick(func() {
+		if !v.busy.Peek() {
+			from := v.track.ID
+			s.copyChange(func() error { return s.svc.LocalFiles.Link([]string{from, t.ID}) }, locales.CopiesLinked(t.Title))
+		}
+	})
 	b.Children(func() {
 		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-			s.cover("copy-link-art-"+count(i), t.Artwork, 40, false)
+			s.cover("copy-link-art-"+t.ID, t.Artwork, 40, false)
 			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.MaxLines(1))
@@ -315,17 +310,19 @@ func (s *shell) copyChoice(i int, t media.Track) {
 // the dialog why it failed.
 func (s *shell) copyChange(change func() error, done string) {
 	v := &s.copies
-	v.busy, v.problem = true, ""
+	v.busy.Set(true)
+	v.problem.Set("")
 	go func() {
 		err := change()
 		s.update(func() {
 			v := &s.copies
-			v.busy = false
+			v.busy.Set(false)
 			if err != nil {
-				v.problem = sentenceOf(err.Error())
+				v.problem.Set(sentenceOf(err.Error()))
 				return
 			}
-			v.query, v.found = "", nil
+			v.query.Set("")
+			v.found = nil
 			s.notes = append(s.notes, notice(done))
 		})
 	}()
@@ -344,8 +341,7 @@ func (s *shell) trackCopies(t media.Track, _ app.TrackInfo) {
 	k := &s.lk
 	// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Text(k.sentence(locales.CopiesInfoTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight()))).Margin(8, 0, 0)
+	ui.Text(k.sentence(locales.CopiesInfoTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0, 0))
 	rows := make([]infoRow, len(song.Copies))
 	for i, cp := range song.Copies {
 		label := locales.CopiesCopyLabel()

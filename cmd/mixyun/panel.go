@@ -20,33 +20,25 @@ import (
 func (s *shell) sidePanel(open float32) {
 	k := &s.lk
 	w := s.panelWidth()
-	// TODO(mygo 1.0): .Width(w * open) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	panel := ui.Column().Style(mygostyle.Width(w*open), mygostyle.NoShrink(true), mygostyle.Background(k.surface))
+	panelAttrs := []mygostyle.Attr{mygostyle.Width(w * open), mygostyle.NoShrink(true), mygostyle.Background(k.surface)}
 	if k.floating || open < 1 {
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		panel.Clip()
+		panelAttrs = append(panelAttrs, mygostyle.Overflow(mygostyle.Clip))
 	}
 	if k.floating {
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		panel.Margin(0, floatMargin, floatMargin, 0).Radius(k.radius)
+		panelAttrs = append(panelAttrs, mygostyle.Margin(0, floatMargin, floatMargin, 0), mygostyle.Radius(k.radius))
 	} else {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-		panel.BorderWidth(0, 0, 0, 1).BorderColor(k.border)
+		panelAttrs = append(panelAttrs, mygostyle.BorderWidth(0, 0, 0, 1), mygostyle.BorderColor(k.border))
 	}
+	panel := ui.Column().Style(panelAttrs...)
 	panel.Children(func() {
-		shown := ui.Column().Key("queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
+		shownAttrs := []mygostyle.Attr{mygostyle.Grow(1), mygostyle.MinHeight(0)}
 		if open < 1 {
 			// shortcut: the panel closing still takes clicks and the focus
 			// for its few frames, as mygo makes no element inert; mark it
 			// so once it does.
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			shown.Width(w).Shrink(0).Style(ui.LiveOpacity(max(open, 0)))
+			shownAttrs = append(shownAttrs, mygostyle.Width(w), mygostyle.Shrink(0), ui.LiveOpacity(max(open, 0)))
 		}
+		shown := ui.Column().Key("queue").Style(shownAttrs...)
 		shown.Children(func() { s.queuePanel() })
 	})
 }
@@ -83,14 +75,12 @@ func (s *shell) queuePanel() {
 func (s *shell) playbackQueue(stacked bool) {
 	c := ui.Current()
 	k := &s.lk
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := c.Size().Peek().Width
 	top := float32(0)
 	if !stacked && s.nowControls.active {
-		top = max(48, c.TitleBar().Height)
+		top = max(48, c.TitleBar().Peek().Height)
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	panel := ui.Column().Key("now-queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Padding(top, 0, 0)
+	panel := ui.Column().Key("now-queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Padding(top, 0, 0, 0))
 	panel.Children(func() {
 		title := k.words(locales.PanelUpNext())
 		ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
@@ -132,22 +122,16 @@ func (s *shell) clearQueueButton() {
 		return
 	}
 	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	clear := s.buttonBase().Label(locales.PanelClearQueue()).Style(mygostyle.Cursor(mygostyle.CursorPointer))
-	clear.OnClick(func() {
-		s.p.ClearUpcoming()
-	})
 	ink := k.accent
 	if s.desktopPlaying() {
 		ink = withAlpha(k.text, 0.8)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if clear.Hovered() {
-			ink = k.text
-		}
 	}
+	clear := s.buttonBase().Label(locales.PanelClearQueue()).Style(mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.TextColor(ink), mygostyle.Hover(mygostyle.TextColor(k.text)))
+	clear.OnClick(func() {
+		s.p.ClearUpcoming()
+	})
 	clear.Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(k.words(locales.PanelClear())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(ink))
+		ui.Text(k.words(locales.PanelClear())).Style(mygostyle.FontSize(k.smallSize()))
 	})
 }
 
@@ -161,19 +145,15 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	k := &s.lk
 	q, at := s.st.Queue, s.st.Index
 	upcoming := s.upcoming()
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	scroll := ui.ScrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Padding(0, 12, 24)
+	scrollAttrs := []mygostyle.Attr{mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Padding(0, 12, 24, 12)}
 	if upcomingOnly {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		scroll.Padding(0, 0, 16)
+		scrollAttrs = append(scrollAttrs, mygostyle.Padding(0, 0, 16, 0))
 	}
+	scroll := ui.ScrollView().Style(scrollAttrs...)
 	scroll.Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cur, ok := s.st.Current(); ok && !upcomingOnly {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent)).Padding(0, 8, 6)
+			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
 			s.queueRow(at, cur, true)
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -193,15 +173,13 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 			at++
 			s.queueRow(at, q[at], false)
 			upcoming--
-			// TODO(mygo 1.0): .Background(withAlpha(k.text, 0.19)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Box().Style(mygostyle.Height(1), mygostyle.Background(withAlpha(k.text, 0.19))).Margin(4, 8, 8)
+			ui.Box().Style(mygostyle.Height(1), mygostyle.Background(withAlpha(k.text, 0.19)), mygostyle.Margin(4, 8, 8, 8))
 		}
-		list := ui.Column().Key("queue-upcoming")
+		listAttrs := []mygostyle.Attr{}
 		if !upcomingOnly {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			list.Margin(12, 0, 0)
+			listAttrs = append(listAttrs, mygostyle.Margin(12, 0, 0, 0))
 		}
+		list := ui.Column().Key("queue-upcoming").Style(listAttrs...)
 		from, to := s.nearRows("queue-upcoming", list, upcoming, queueRowHeight)
 		list.Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -232,28 +210,20 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	t := it.Track
 	playback := s.desktopPlaying()
 	lead := playback && i == s.st.Index+1
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := c.Size().Peek().Width
 	narrow := playback && w < 760
 	artSize := float32(40)
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Key("q-"+it.UID).Style(mygostyle.Height(queueRowHeight), mygostyle.Padding(0, 8), mygostyle.Gap(10), mygostyle.Radius(k.radiusSm), mygostyle.Cursor(mygostyle.CursorDefault))
+	rowAttrs := []mygostyle.Attr{mygostyle.Height(queueRowHeight), mygostyle.Padding(0, 8), mygostyle.Gap(10), mygostyle.Radius(k.radiusSm), mygostyle.Cursor(mygostyle.CursorDefault)}
 	if playback {
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		row.Radius(7).Gap(12).AlignItems(mygostyle.Center)
+		rowAttrs = append(rowAttrs, mygostyle.Radius(7), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center))
 		artSize = 36
 		if narrow {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-			row.Gap(6).Padding(0, 4)
+			rowAttrs = append(rowAttrs, mygostyle.Gap(6), mygostyle.Padding(0, 4))
 			artSize = 28
 		}
 		if lead {
 			artSize = min(84, max(44, (w-500)*0.14))
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			row.Height(artSize + 28)
+			rowAttrs = append(rowAttrs, mygostyle.Height(artSize+28))
 		}
 	}
 	ink, sub := k.text, k.muted
@@ -262,30 +232,28 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	if skipped || missing {
 		ink = k.muted
 	}
+	hovered := ui.NewSignal(false)
 	switch {
 	case playback:
 		sub = withAlpha(k.text, 0.65)
-		if hovers(row) {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(withAlpha(k.text, 0.07))
-		}
+		rowAttrs = append(rowAttrs, mygostyle.Hover(mygostyle.Background(withAlpha(k.text, 0.07))))
 	case current:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.selected)
+		rowAttrs = append(rowAttrs, mygostyle.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
-	case hovers(row):
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.hover)
+	default:
+		rowAttrs = append(rowAttrs, mygostyle.Hover(mygostyle.Background(k.hover)))
 	}
+	row := ui.Row().Key("q-" + it.UID).Style(rowAttrs...)
+	row.OnHover(hovered.Set)
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if row.DoubleClicked() && !current {
-		s.playAt(i)
-	}
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 && !current {
+			s.playAt(i)
+		}
+	})
 	if !current {
 		s.reorderable(row, it.UID, i)
 	}
-	hovered := hovers(row)
 	row.Children(func() {
 		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 		art := s.buttonBase().Style(mygostyle.Width(artSize), mygostyle.Height(artSize), mygostyle.NoShrink(true), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PanelPlayTrack(t.Title))
@@ -300,18 +268,15 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if playback && !lead {
 				ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-					if hovered || art.FocusVisible() {
-						// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Show(func() bool { return hovered.Get() || art.FocusVisible() }, func() {
 						ui.Icon(icon("play")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.text))
-					} else {
+					}, func() {
 						n := strconv.Itoa(i - s.st.Index)
 						if len(n) < 2 {
 							n = "0" + n
 						}
-						// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(n).Style(mygostyle.FontFeatures("tnum"), mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(sub), mygostyle.SingleLine(true))
-					}
+					})
 				})
 				return
 			}
@@ -325,15 +290,11 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			} else {
 				s.cover("q-cover-"+it.UID, t.Artwork, artSize, false)
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if hovered && !current {
-				// TODO(mygo 1.0): .Background(k.scrim) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Radius(k.scrimRadius()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Show(func() bool { return hovered.Get() && !current }, func() {
 				ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Width(artSize), mygostyle.Height(artSize), mygostyle.Background(k.scrim), mygostyle.Radius(k.scrimRadius()), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(icon("play")).Style(mygostyle.FontSize(14), mygostyle.TextColor(k.text))
 				})
-			}
+			})
 		})
 		ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -345,17 +306,13 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 				if lead {
 					size, weight = k.size(min(1.5, max(1.05, artSize/52))), k.titleWeight()
 				}
-				// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .FontWeight(weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				text := ui.Text(t.Title).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(ink)).Tooltip(t.Title)
+				textAttrs := []mygostyle.Attr{mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(ink)}
 				if lead {
-					// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
-					text.MaxLines(2)
+					textAttrs = append(textAttrs, mygostyle.MaxLines(2))
 				} else {
-					// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(true) in the element's Style, given a signal or a function of the state
-					text.SingleLine()
+					textAttrs = append(textAttrs, mygostyle.SingleLine(true))
 				}
+				ui.Text(t.Title).Style(textAttrs...).Tooltip(t.Title)
 			} else {
 				s.queueTitle(t, skipped && it.Skip == player.SkipExplicit, ink, sub)
 			}
@@ -389,27 +346,24 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 				ui.Text(line).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(sub), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if playback {
 			ui.Row().Style(mygostyle.Width(40), mygostyle.NoShrink(true), mygostyle.Justify(mygostyle.End)).Children(func() {
-				if !current && hovered {
+				ui.Show(func() bool { return !current && hovered.Get() }, func() {
 					s.removeQueueButton(it, i)
-				} else if t.DurationMs > 0 {
-					// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
-				}
+				}, func() {
+					if t.DurationMs > 0 {
+						ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
+					}
+				})
 			})
 			return
 		}
 		if t.DurationMs > 0 {
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
 		}
-		if !current && hovered {
+		ui.Show(func() bool { return !current && hovered.Get() }, func() {
 			s.removeQueueButton(it, i)
-		}
+		})
 	})
 }
 
@@ -427,25 +381,29 @@ type queueDrag struct{ uid string }
 // another, which takes it in its place, as the web interface's queue does:
 // a line of the accent over an entry shows where it would go.
 func (s *shell) reorderable(row ui.Element, uid string, i int) {
+	dragging := ui.NewSignal(false)
+	over := ui.NewSignal(false)
 	row.Drag(queueDrag{uid})
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if row.Dragging() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		row.Style(ui.LiveOpacity(0.4))
-	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if _, over := ui.DragOver[queueDrag](row); over {
-		// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color, Inset: true}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		row.InsetShadow(0, 2, 0, 0, s.lk.accent)
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if d, ok := ui.Drop[queueDrag](row); ok {
+	row.OnDragging(dragging.Set)
+	row.OnDragOver(func(d queueDrag, in bool) {
+		over.Set(in && d.uid != uid)
+	})
+	row.OnDrop(func(d queueDrag, _ ui.Point) {
 		from := slices.IndexFunc(s.st.Queue, func(it player.Item) bool { return it.UID == d.uid })
 		if from >= 0 && from != i {
 			s.p.Move(from, i)
 			s.tick(feelSelection)
 		}
-	}
+	})
+	row.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+		if dragging.Get() {
+			return mygostyle.Opacity(0.4)
+		}
+		if over.Get() {
+			return mygostyle.Shadow(mygostyle.BoxShadow{Y: 2, Color: s.lk.accent, Inset: true})
+		}
+		return mygostyle.Attr{}
+	}))
 }
 
 // Each lyrics view keeps its own scroll position.
@@ -485,10 +443,23 @@ type lyricPageLayout struct {
 // to, and when the user last scrolled it (lyricsNow).
 type lyricsScroll struct {
 	track        string
-	list         ui.ListState
+	list         *ui.ListElement[int, int]
 	scrolled     int
 	userAt       time.Time
 	seekRevision uint64
+}
+
+func (v *lyricsScroll) scrollTo(i int, align mygostyle.Alignment) {
+	if v.list != nil {
+		v.list.ScrollTo(i, align)
+	}
+}
+
+func (v *lyricsScroll) visible() (first, last int) {
+	if v.list == nil {
+		return 0, -1
+	}
+	return v.list.Visible()
 }
 
 // lyricsNow is the clock of the user's scrolling of lyrics; tests set the
@@ -536,21 +507,16 @@ func lineRank(line ui.Element, on bool, i, active int, padX float32) {
 			opacity = restOpacity
 		}
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	scale = line.Animate("rank-scale", scale, rankMotion)
-	opacity = line.Animate("rank-opacity", opacity, rankMotion)
+	// TODO(mygo 1.0): the active lyric line is plain playback state; animate rank/pose from a shared signal with ui.Animate.
 	if scale != 1 {
 		x, dx := float32(0), padX*(1-scale)
 		if c.Direction() == ui.RightToLeft {
 			x, dx = 1, -dx
 		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		line.TransformOrigin(x, 0.5).Scale(scale, scale).Translate(dx, 0)
+		line.Style(mygostyle.Pose(mygostyle.Transform{X: dx, Scale: scale, OriginX: mygostyle.Frac(x), OriginY: mygostyle.Frac(0.5)}))
 	}
 	if opacity != 1 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		line.Style(ui.LiveOpacity(opacity))
+		line.Style(mygostyle.Opacity(opacity))
 	}
 }
 
@@ -614,8 +580,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// A track without lyrics stays so; a failure may pass. The
 		// full-screen lyrics refresh with the page (F5) instead.
 		if !errors.Is(l.err, lyrics.ErrNotFound) && o.stage == nil {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			ui.Row().Padding(0, 24, 8).Children(func() {
+			ui.Row().Style(mygostyle.Padding(0, 24, 8, 24)).Children(func() {
 				s.button("lyrics-retry-"+where, locales.WidgetsTryAgain(), false).OnClick(func() {
 					s.forget("lyrics:" + t.ID)
 				})
@@ -632,7 +597,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	view.seekRevision = s.st.SeekRevision
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
-		view.list.ScrollTo(0, mygostyle.Start)
+		view.scrollTo(0, mygostyle.Start)
 	}
 	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil})
 	if o.stage == nil {
@@ -667,17 +632,17 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// row the list has built glides there, one far off shows at once, as
 	// do a new track's. The full-screen lyrics glide their own way, below.
 	if synced && active < 0 && !readingLyrics(view) {
-		view.list.ScrollTo(0, mygostyle.Start)
+		view.scrollTo(0, mygostyle.Start)
 		view.scrolled = -1
 	}
 	following := synced && active >= 0 && !readingLyrics(view)
 	glideTo := -1
 	if o.stage == nil && following && active != view.scrolled {
-		first, last := view.list.Visible()
+		first, last := view.visible()
 		if view.scrolled >= 0 && active >= first && active <= last {
 			glideTo = active
 		} else {
-			view.list.ScrollTo(active, mygostyle.Center)
+			view.scrollTo(active, mygostyle.Center)
 		}
 		view.scrolled = active
 	}
@@ -696,8 +661,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// words timed: the others have no ball to keep room for.
 	ball := o.stage != nil && s.lyricsBallOn() && synced && slices.ContainsFunc(ly.Lines, func(l lyrics.Line) bool { return len(l.Words) > 0 })
 	n := len(ly.Lines) + 1
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	list := ui.List(&view.list, n, func(i int) {
+	items := make([]int, n)
+	for i := range items {
+		items[i] = i
+	}
+	list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == len(ly.Lines) {
 			if o.stage != nil {
 				s.stageCredit(ly)
@@ -758,23 +726,21 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
 		p := ui.Column()
+		pAttrs := []mygostyle.Attr{}
 		if largePage {
 			vertical := size * 0.34
 			if plain && synced {
 				vertical = max(vertical, min(0.65*size, ls.room*0.045-size*0.6))
 			}
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			p.Padding(vertical, padX)
+			pAttrs = append(pAttrs, mygostyle.Padding(vertical, padX))
 		} else if !plain {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			p.Padding(4, padX)
+			pAttrs = append(pAttrs, mygostyle.Padding(4, padX))
 		}
 		// Lines fade between their colours, the line sung now grows a
 		// little, and on the now playing page and phone sheet the lines
 		// around it blur the farther they are, while the lyrics follow the
 		// song.
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		ink = p.AnimateColor("ink", ink, lyricsFade)
+		// TODO(mygo 1.0): active lyric changes are plain playback state; drive these ink/pose/blur transitions from a shared signal.
 		blur := float32(0)
 		if o.sheet {
 			// In the phone's now playing sheet, the line sung stands out by its
@@ -789,17 +755,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					blur = sheetLyricsBlur * float32(min(dist, 4))
 				}
 			}
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			blur = p.AnimateTo("blur", blur, lyricsFade)
 		} else if synced {
 			scale := float32(lyricsAside)
 			if i == active {
 				scale = 1
 			}
-			scale = p.AnimateTo("scale", scale, lyricsSpring)
-			// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			p.Scale(scale, scale).TransformOrigin(origin, 0.5)
 			opacity := float32(1)
 			if largePage && following && i != active {
 				distance := min(max(i-active, active-i), 5)
@@ -809,16 +769,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					opacity = min(1, opacity*1.25)
 				}
 			}
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			p.Style(ui.LiveOpacity(p.AnimateTo("distance", opacity, lyricsFade)))
-			blur = p.AnimateTo("blur", blur, lyricsFade)
+			pAttrs = append(pAttrs, mygostyle.Pose(mygostyle.Transform{Scale: scale, OriginX: mygostyle.Frac(origin), OriginY: mygostyle.Frac(0.5)}), mygostyle.Opacity(opacity))
 		}
+		p.Style(pAttrs...)
 		if i == glideTo {
 			p.ScrollIntoView(ui.ScrollIntoViewOptions{Align: mygostyle.Center, Animation: &lyricsSpring})
 		}
 		drawLine := func(line ui.Element) {
-			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-			line.Gap(gap).Children(func() {
+			line.Style(mygostyle.Gap(gap)).Children(func() {
 				if plain && !largePage {
 					s.lyricsText(text, size, weight, ink, words, shift, 24, 4)
 					return
@@ -828,23 +786,21 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					s.lyricsRoman(roman, sub, romanWords, shift)
 				}
 				if meaning != "" {
-					// TODO(mygo 1.0): .FontSize(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					translation := ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(k.muted))
+					translationInk := k.muted
 					if largePage && i == active {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						translation.TextColor(k.text)
+						translationInk = k.text
 					}
+					ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(translationInk))
 				}
 			})
 		}
 		if o.large {
 			p.Children(func() {
-				line := ui.Column()
+				lineAttrs := []mygostyle.Attr{}
 				if largePage {
-					// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-					line.AlignSelf(mygostyle.Start)
+					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start))
 				}
+				line := ui.Column().Style(lineAttrs...)
 				lyricLineBlur(line, blur, i == active, drawLine)
 			})
 		} else {
@@ -855,22 +811,20 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if s.lyricPick.picking(t.ID) {
 			s.pickLine(p, i, text)
 		} else if synced && !s.st.Loading {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			p.Cursor(mygostyle.CursorPointer)
+			p.Style(mygostyle.Cursor(mygostyle.CursorPointer))
 			p.OnClick(func() {
 				s.tick(feelSelection)
 				s.seekLine(line, shift)
 			})
 		}
-	}).Key("lyrics-"+where+"-"+t.ID).
-		Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
+	})
+	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
+	view.list = list
 	if o.stage != nil {
 		// Room above the first line and below the last, so that the line sung
 		// can sit in the middle of the window even at the song's ends.
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		_, wh := c.Size()
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		list.Padding(0.38*wh, 0)
+		wh := c.Size().Peek().Height
+		list.Style(mygostyle.Padding(0.38*wh, 0))
 	}
 	if where == "page" {
 		// Clear of the choices at their side (lyricsRail), which leave no room
@@ -879,11 +833,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if synced && !s.lyricPick.picking(t.ID) {
 			pad = max(0, list.LayoutBounds().H/2-size)
 		}
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		list.Padding(pad, lyricsRailWidth, pad, 0).Scrollbars(false)
+		list.Style(mygostyle.Padding(pad, lyricsRailWidth, pad, 0)).Scrollbars(false)
 		if following && !s.lyricPick.picking(t.ID) {
-			// TODO(mygo 1.0): masks are el.Mask(ui.Mask{Image: ui.LinearGradient{…}}) in 1.0
-			list.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: lyricEdges})
+			list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: lyricEdges}})
 		}
 		if following {
 			bounds := list.LayoutBounds()
@@ -892,27 +844,29 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			// Recenter the same line on resize or when extra lines arrive.
 			// A new line already has its own scroll animation above.
 			if ls.pageLayout.index == active && ls.pageLayout != layout {
-				view.list.ScrollTo(active, mygostyle.Center)
+				view.scrollTo(active, mygostyle.Center)
 			}
 			ls.pageLayout = layout
 		}
 	}
 	// Lyrics the user scrolls, to read back say, stop following the song
 	// for a while, and never pull the page they're on.
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	list.HandleInput(func(ev ui.InputEvent) bool {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		if ev.Kind == ui.InputScroll && (!o.sheet || ev.DY != 0) || !o.sheet && ev.Kind == ui.InputPointerMove && ev.Button >= 0 {
+	list.OnScroll(func(ev ui.ScrollEvent) bool {
+		if !o.sheet || ev.DY != 0 {
 			view.userAt = lyricsNow()
 		}
 		return s.scrollsInside(ev)
+	}).OnPointer(func(ev ui.PointerEvent) {
+		if !o.sheet && ev.Kind == ui.PointerMove {
+			view.userAt = lyricsNow()
+		}
 	})
 	if o.stage != nil && synced && active >= 0 && active != view.scrolled && !readingLyrics(view) {
 		view.scrolled = active
 		// The line sung asked the full-screen lyrics to glide to it: they
 		// don't jump there too.
 		if !s.stage.glided {
-			view.list.ScrollTo(active, mygostyle.Center)
+			view.scrollTo(active, mygostyle.Center)
 		}
 	}
 	s.stage.glided = false
@@ -1005,14 +959,14 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		m.Item(locales.PlayerPlay()).OnClick(func() {
 			s.playAt(queued)
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if queued != s.st.Index && m.Item(locales.PanelPlayNext()).Chosen() {
-			s.p.PlayNextAt(queued)
-			s.notes = append(s.notes, notice(locales.PanelPlaysNext(t.Title)))
-		}
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if queued != s.st.Index && m.Item(locales.PanelRemoveFromQueue()).Chosen() {
-			s.p.RemoveAt(queued)
+		if queued != s.st.Index {
+			m.Item(locales.PanelPlayNext()).OnClick(func() {
+				s.p.PlayNextAt(queued)
+				s.notes = append(s.notes, notice(locales.PanelPlaysNext(t.Title)))
+			})
+			m.Item(locales.PanelRemoveFromQueue()).OnClick(func() {
+				s.p.RemoveAt(queued)
+			})
 		}
 	default:
 		m.Item(locales.PlayerPlay()).OnClick(func() {
@@ -1025,9 +979,10 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 			s.queueTrack(t)
 		})
 	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if t.CanStartRadio() && m.Item(locales.PanelStartRadio()).Chosen() {
-		s.startRadio(t)
+	if t.CanStartRadio() {
+		m.Item(locales.PanelStartRadio()).OnClick(func() {
+			s.startRadio(t)
+		})
 	}
 	m.Separator()
 	liked := s.a.IsLiked(t.ID)
@@ -1106,10 +1061,11 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 // rawURL: it copies that link, which anyone can open. Without a link, the
 // menu has no such item.
 func (s *shell) copyLinkItem(m *ui.Menu, rawURL string) {
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if rawURL != "" && m.Item(locales.PanelCopyLink()).Chosen() {
-		copyText(rawURL)
-		s.notes = append(s.notes, notice(locales.PanelLinkCopied()))
+	if rawURL != "" {
+		m.Item(locales.PanelCopyLink()).OnClick(func() {
+			copyText(rawURL)
+			s.notes = append(s.notes, notice(locales.PanelLinkCopied()))
+		})
 	}
 }
 

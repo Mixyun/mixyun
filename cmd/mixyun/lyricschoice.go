@@ -20,9 +20,16 @@ import (
 // and timing dialog: whether it is open, the track it opened for, and any
 // matched recordings rejected during this session.
 type lyricsChoiceView struct {
-	open     bool
+	open     *ui.Signal[bool]
 	track    media.Track
 	rejected map[string]map[string]bool
+}
+
+func (v *lyricsChoiceView) openSignal() *ui.Signal[bool] {
+	if v.open == nil {
+		v.open = ui.NewSignal(false)
+	}
+	return v.open
 }
 
 func lyricsCandidatesKey(t media.Track) string { return "lyrics-candidates:" + t.ID }
@@ -33,21 +40,21 @@ func (s *shell) openLyricsChoice(t media.Track) {
 		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
 		return
 	}
-	s.lyricsChoice.open = true
+	s.lyricsChoice.openSignal().Set(true)
 	s.lyricsChoice.track = t
 }
 
 // openCurrentLyricsChoice opens the lyrics choice dialog for the track
 // currently playing, or notifies the user why there are none.
 func (s *shell) openCurrentLyricsChoice() {
-	cur, ok := s.st.Current()
+	cur, ok := s.currentTrack()
 	switch {
 	case !ok:
 		s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
-	case cur.Track.IsEpisode():
+	case cur.IsEpisode():
 		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
 	default:
-		s.openLyricsChoice(cur.Track)
+		s.openLyricsChoice(cur)
 	}
 }
 
@@ -79,9 +86,15 @@ func (s *shell) lyricsChoiceButton(t media.Track, where string, size float32) {
 // timing offset, picking a translation source, and resetting to default.
 func (s *shell) lyricsChoiceDialog() {
 	v := &s.lyricsChoice
-	if !v.open {
-		return
-	}
+	s.dialog(v.openSignal(), dialogOptions{key: "lyrics-choice", title: locales.LyricsChoiceTitle(), width: 640}, func() {
+		s.lyricsChoiceBody()
+	}, func() {
+		s.lyricsChoiceActions()
+	})
+}
+
+func (s *shell) lyricsChoiceBody() {
+	v := &s.lyricsChoice
 	t := v.track
 	k := &s.lk
 	candsKey := lyricsCandidatesKey(t)
@@ -97,86 +110,74 @@ func (s *shell) lyricsChoiceDialog() {
 		ly := lyLoad.value
 		activeLY = &ly
 	}
-	activeOffset := s.trackOffset(t, activeLY)
-	hasRejected := len(v.rejected[t.ID]) > 0
-	canReset := !pref.Empty() || activeOffset != 0 || hasRejected
+	ui.Column().Style(style.Gap(4)).Children(func() {
+		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
+		if by := trackByline(t); by != "" {
+			ui.Text(by).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
+		}
+		ui.Text(locales.LyricsChoiceAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(4, 0, 0))
+		ui.Text(s.activeLyricsSummary(pref, activeLY)).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent), style.Margin(4, 0, 0))
+	})
 
-	s.dialog(&v.open, dialogOptions{key: "lyrics-choice", title: locales.LyricsChoiceTitle(), width: 640}, func() {
-		ui.Column().Style(style.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if by := trackByline(t); by != "" {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(by).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceCandidates())
+	// TODO(mygo 1.0): fetch loads are not reactive; migrate this switch to
+	// ui.Async/ui.Show once lyrics data loads are signals.
+	switch {
+	case !candsLoad.done:
+		ui.Text(locales.LyricsChoiceLoading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	case candsLoad.err != nil:
+		ui.Text(candsLoad.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+	case len(candsLoad.value) == 0:
+		ui.Text(locales.LyricsChoiceEmpty()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	default:
+		ui.Column().Style(style.Gap(8)).Children(func() {
+			for i, cand := range candsLoad.value {
+				s.lyricsCandidateRow(t, i, cand, candsLoad.value, pref, activeLY)
 			}
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Text(locales.LyricsChoiceAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Margin(4, 0, 0)
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Text(s.activeLyricsSummary(pref, activeLY)).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent)).Margin(4, 0, 0)
 		})
+	}
 
-		s.lyricsChoiceSectionLabel(locales.LyricsChoiceCandidates())
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case !candsLoad.done:
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.LyricsChoiceLoading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		case candsLoad.err != nil:
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(candsLoad.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
-		case len(candsLoad.value) == 0:
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.LyricsChoiceEmpty()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		default:
-			ui.Column().Style(style.Gap(8)).Children(func() {
-				for i, cand := range candsLoad.value {
-					s.lyricsCandidateRow(t, i, cand, candsLoad.value, pref, activeLY)
-				}
-			})
-		}
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceTiming())
+	if activeLY != nil && activeLY.Synced {
+		s.songTimingOf(t, *activeLY, "dialog")
+	} else {
+		ui.Text(locales.LyricsChoiceTimingUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	}
 
-		s.lyricsChoiceSectionLabel(locales.LyricsChoiceTiming())
-		if activeLY != nil && activeLY.Synced {
-			s.songTimingOf(t, *activeLY, "dialog")
-		} else {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.LyricsChoiceTimingUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		}
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceTranslation())
+	s.lyricsTranslationSelect(t, pref)
+}
 
-		s.lyricsChoiceSectionLabel(locales.LyricsChoiceTranslation())
-		s.lyricsTranslationSelect(t, pref)
-	}, func() {
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if s.dialogButton("lyrics-choice-reset", locales.LyricsChoiceReset(), false).Disabled(!canReset).Clicked() && canReset {
+func (s *shell) lyricsChoiceActions() {
+	v := &s.lyricsChoice
+	t := v.track
+	lyLoad := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) {
+		return s.svc.Catalog.Lyrics(ctx, t)
+	})
+	var activeLY *lyrics.Lyrics
+	if lyLoad.done && lyLoad.err == nil {
+		ly := lyLoad.value
+		activeLY = &ly
+	}
+	pref := s.svc.Catalog.LyricsPreference(t)
+	canReset := !pref.Empty() || s.trackOffset(t, activeLY) != 0 || len(v.rejected[t.ID]) > 0
+	reset := s.dialogButton("lyrics-choice-reset", locales.LyricsChoiceReset(), false).Disabled(!canReset)
+	reset.OnClick(func() {
+		if canReset {
 			s.resetLyricsChoice(t, activeLY)
 		}
-		s.dialogButton("lyrics-choice-refresh", locales.LyricsChoiceRefresh(), false).OnClick(func() {
-			s.forget(candsKey)
-		})
-		// TODO(mygo 1.0): this handler changes v.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("lyrics-choice-close", locales.LyricsChoiceClose(), true).AutoFocus().OnClick(func() {
-			v.open = false
-		})
+	})
+	s.dialogButton("lyrics-choice-refresh", locales.LyricsChoiceRefresh(), false).OnClick(func() {
+		s.forget(lyricsCandidatesKey(t))
+	})
+	s.dialogButton("lyrics-choice-close", locales.LyricsChoiceClose(), true).AutoFocus().OnClick(func() {
+		v.openSignal().Set(false)
 	})
 }
 
 func (s *shell) lyricsChoiceSectionLabel(text string) {
 	k := &s.lk
-	// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Text(k.sentence(text)).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight()))).Margin(6, 0, 0)
+	ui.Text(k.sentence(text)).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(6, 0, 0))
 }
 
 func (s *shell) activeLyricsSummary(pref app.LyricsPreference, activeLY *lyrics.Lyrics) string {
@@ -206,21 +207,15 @@ func (s *shell) lyricsCandidateRow(t media.Track, idx int, cand lyricssources.Ca
 	confirmed := candIsConfirmed(cand, pref)
 	rejected := s.isLyricsRejected(t.ID, cand)
 
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.surface2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Row().Key("lyrics-cand-"+count(idx)).Style(style.Gap(12), style.Padding(10, 12), style.Radius(k.radiusSm), style.Background(k.surface2), style.Align(style.Center))
 	if active {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		row.Border(1.5, k.accent)
+		row.Style(style.BorderWidth(1.5), style.BorderColor(k.accent))
 	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		row.Border(1, k.border)
+		row.Style(style.BorderWidth(1), style.BorderColor(k.border))
 	}
 	row.Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(candDisplaySource(cand)).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight())), style.SingleLine(true))
 				if picked {
 					s.lyricsChoicePill(locales.LyricsChoiceChosen(), true)
@@ -252,18 +247,13 @@ func (s *shell) lyricsCandidateRow(t media.Track, idx int, cand lyricssources.Ca
 			})
 
 			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(matchVerdictColor(k, cand.Match)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(matchConfidenceText(cand)).Style(style.FontSize(k.captionSize()), style.TextColor(matchVerdictColor(k, cand.Match)))
 				if cand.Version != "" {
 					s.lyricsChoiceMetaText(locales.LyricsChoiceVersion(versionLabel(cand.Version)))
 				}
 			})
 
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if info := matchedRecordingInfo(cand); info != "" {
-				// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(info).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted)).Selectable()
 			}
 		})
@@ -273,22 +263,28 @@ func (s *shell) lyricsCandidateRow(t media.Track, idx int, cand lyricssources.Ca
 			if picked {
 				useLabel = locales.LyricsChoiceUsing()
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if s.button("lyrics-cand-use-"+count(idx), useLabel, false).
+			use := s.button("lyrics-cand-use-"+count(idx), useLabel, false).
 				Label(locales.LyricsChoiceUseLabel(candDisplaySource(cand))).
-				Disabled(picked).Clicked() && !picked {
-				s.pickLyricsCandidate(t, cand)
-			}
-			if candHasMatchInfo(cand) {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if !confirmed && s.button("lyrics-cand-confirm-"+count(idx), locales.LyricsChoiceConfirm(), false).
-					Label(locales.LyricsChoiceConfirmLabel(candDisplaySource(cand))).Clicked() {
-					s.confirmLyricsCandidate(t, cand)
+				Disabled(picked)
+			use.OnClick(func() {
+				if !picked {
+					s.pickLyricsCandidate(t, cand)
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if !rejected && s.button("lyrics-cand-reject-"+count(idx), locales.LyricsChoiceReject(), false).
-					Label(locales.LyricsChoiceRejectLabel(candDisplaySource(cand))).Clicked() {
-					s.rejectLyricsCandidate(t, cand, cands, activeLY)
+			})
+			if candHasMatchInfo(cand) {
+				if !confirmed {
+					confirm := s.button("lyrics-cand-confirm-"+count(idx), locales.LyricsChoiceConfirm(), false).
+						Label(locales.LyricsChoiceConfirmLabel(candDisplaySource(cand)))
+					confirm.OnClick(func() {
+						s.confirmLyricsCandidate(t, cand)
+					})
+				}
+				if !rejected {
+					reject := s.button("lyrics-cand-reject-"+count(idx), locales.LyricsChoiceReject(), false).
+						Label(locales.LyricsChoiceRejectLabel(candDisplaySource(cand)))
+					reject.OnClick(func() {
+						s.rejectLyricsCandidate(t, cand, cands, activeLY)
+					})
 				}
 			}
 		})
@@ -301,19 +297,11 @@ func (s *shell) lyricsChoicePill(text string, accent bool) {
 	if accent {
 		ink, border = k.accent, k.accent
 	}
-	// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(k.sentence(text)).Style(style.FontSize(k.captionSize()), style.TextColor(ink), style.Padding(1, 6), style.BorderWidth(1), style.BorderColor(border), style.Radius(k.radiusSm), style.NoShrink(true))
 }
 
 func (s *shell) lyricsChoiceMetaText(text string) {
 	k := &s.lk
-	// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.surface3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(text).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.Padding(1, 5), style.Background(k.surface3), style.Radius(k.radiusSm), style.NoShrink(true))
 }
 
@@ -339,13 +327,12 @@ func (s *shell) lyricsTranslationSelect(t media.Track, pref app.LyricsPreference
 			chosen = o.label
 		}
 	}
-	// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if s.selectOf(&chosen, labels).Style(style.Width(220)).Label(locales.LyricsChoiceTranslation()).Changed() {
-		if idx := slices.Index(labels, chosen); idx >= 0 {
+	chosenSig := ui.NewSignal(chosen)
+	s.pointerKeys(ui.Select(chosenSig, labels)).Style(style.Width(220)).Label(locales.LyricsChoiceTranslation()).OnChange(func() {
+		if idx := slices.Index(labels, chosenSig.Peek()); idx >= 0 {
 			s.setLyricsTranslationSource(t, opts[idx].code)
 		}
-	}
+	})
 }
 
 func candDisplaySource(c lyricssources.Candidate) string {
@@ -520,7 +507,7 @@ func (s *shell) invalidateTrackLyrics(t media.Track) {
 	s.lyricsView.page.scrolled = -1
 	s.lyricsView.stage.scrolled = -1
 	if s.lyricPick.picking(t.ID) {
-		s.lyricPick = lyricsPick{}
+		s.lyricPick.reset()
 	}
 }
 

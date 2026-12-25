@@ -51,11 +51,9 @@ func (s *shell) nasScanButton(account app.NASAccount, index *app.NASLibrary) {
 		})
 		return
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if !s.button("nas-scan", locales.ComputerSettingsRescan(), false).Clicked() {
-		return
-	}
-	s.startNASScan(account, s.svc.Accounts.ScanNAS)
+	s.button("nas-scan", locales.ComputerSettingsRescan(), false).OnClick(func() {
+		s.startNASScan(account, s.svc.Accounts.ScanNAS)
+	})
 }
 
 // startNASScan starts one scan with a token of its own, so a late

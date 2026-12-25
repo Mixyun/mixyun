@@ -37,14 +37,15 @@ const (
 	pullBar, pullStretch = 56, 16
 )
 
-// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
 // pullState is a pull of the page shown, and the gesture it's of.
 type pullState struct {
 	// by is how far the page at is pulled, 0 while it isn't, and was how
 	// far it was in the last frame it was, which the strip shows as it
 	// closes: 0 for a pull that went back without refreshing.
 	by, was float32
-	at      string
+	// byS and wasS publish by/was to the retained pull strip.
+	byS, wasS *ui.Signal[float32]
+	at        string
 	// last is when the gesture's last scrolling came, and momentum whether
 	// it was momentum.
 	last     time.Time
@@ -57,18 +58,50 @@ type pullState struct {
 	// scrolling over it, which the page takes next (scrollsInside).
 	inside bool
 	// touch is a phone's pull, which MyGo draws (touchPull).
-	touch ui.RefreshState
+	touch *ui.Signal[bool]
+	// restCancel cancels the pending rest timer of the current pull.
+	restCancel func()
 	// shown is how tall the strip opened in the frame before.
 	shown float32
 }
 
-// take takes ev, scrolling over the page, at rest at its top or not, which
-// can't refresh while off, and reports whether it took ev, which the page
-// doesn't scroll by, and whether letting go refreshes the page.
-func (p *pullState) take(ev ui.InputEvent, top, off bool) (taken, refresh bool) {
+func (p *pullState) ensure() {
+	if p.byS == nil {
+		p.byS = ui.NewSignal(p.by)
+		p.wasS = ui.NewSignal(p.was)
+	}
+	if p.touch == nil {
+		p.touch = ui.NewSignal(false)
+	}
+}
+
+func (p *pullState) setBy(v float32) {
+	p.by = v
+	if v > 0 {
+		p.was = v
+		if p.wasS != nil {
+			p.wasS.Set(v)
+		}
+	}
+	if p.byS != nil {
+		p.byS.Set(v)
+	}
+}
+
+func (p *pullState) setWas(v float32) {
+	p.was = v
+	if p.wasS != nil {
+		p.wasS.Set(v)
+	}
+}
+
+// take takes ev, scrolling over the page at at, at rest at its top or
+// not, which can't refresh while off, and reports whether it took ev, which
+// the page doesn't scroll by, and whether letting go refreshes the page.
+func (p *pullState) take(ev ui.ScrollEvent, at time.Time, top, off bool) (taken, refresh bool) {
 	inside := p.inside
 	p.inside = false
-	if p.by > 0 && ev.Time.Sub(p.last) >= pullRest {
+	if p.by > 0 && at.Sub(p.last) >= pullRest {
 		// Its gesture ended before the frame after came.
 		refresh = p.letGo()
 	}
@@ -79,11 +112,11 @@ func (p *pullState) take(ev ui.InputEvent, top, off bool) (taken, refresh bool) 
 		}
 		return taken, refresh && !off
 	}
-	if ev.Time.Sub(p.last) >= pullRest || p.momentum && !ev.Momentum {
+	if at.Sub(p.last) >= pullRest || p.momentum && !ev.Momentum {
 		// A gesture starts, as the fingers come back on macOS.
 		p.held = false
 	}
-	p.last, p.momentum = ev.Time, ev.Momentum
+	p.last, p.momentum = at, ev.Momentum
 	pulled := p.by > 0
 	switch {
 	case ev.Momentum && pulled:
@@ -92,12 +125,16 @@ func (p *pullState) take(ev ui.InputEvent, top, off bool) (taken, refresh bool) 
 	case ev.Momentum, inside, off, ev.Mods != 0, !pulled && abs32(ev.DX) > abs32(ev.DY):
 		// No pull, as Shift+wheel scrolls sideways; one before goes back
 		// without refreshing.
-		p.by, p.was, p.held = 0, 0, true
+		p.setBy(0)
+		p.setWas(0)
+		p.held = true
 	case pulled:
 		// Scrolled down, a pull goes back first.
-		p.by, taken = max(0, p.by+pullOf(ev)), true
+		p.setBy(max(0, p.by+pullOf(ev)))
+		taken = true
 	case ev.DY < 0 && top && !p.held:
-		p.by, taken = pullOf(ev), true
+		p.setBy(pullOf(ev))
+		taken = true
 	default:
 		// It scrolls the page.
 		p.held = true
@@ -115,13 +152,14 @@ func (p *pullState) rest(now time.Time) bool {
 // whether it went far enough to refresh the page.
 func (p *pullState) letGo() bool {
 	far := p.by >= pullFar
-	p.by, p.held = 0, true
+	p.setBy(0)
+	p.held = true
 	return far
 }
 
 // pullOf is how far ev pulls the page, back as it scrolls down: a
 // touchpad's or a touchscreen's distance, a wheel's notch pullNotch.
-func pullOf(ev ui.InputEvent) float32 {
+func pullOf(ev ui.ScrollEvent) float32 {
 	switch {
 	case ev.Precise:
 		return -ev.DY
@@ -150,56 +188,50 @@ func pullHeight(by float32) float32 {
 // spins until what the page asked again for came.
 func (s *shell) touchPull(page ui.Element) {
 	s.pullAt()
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	page.HandleInput(s.phoneScroll)
+	page.OnScroll(s.phoneScroll)
 	pull := &s.pull
-	r := &pull.touch
-	if pullToRefresh(page, r) {
+	pull.ensure()
+	r := pull.touch
+	pullToRefresh(page, r, func() {
 		if !pull.held && s.pageY() == 0 && !s.nothingToRefresh() && !s.refreshing() {
 			s.refreshPage()
 		} else {
-			r.Refreshing = false
+			r.Set(false)
 		}
 		pull.last = time.Time{}
 		pull.held = false
-	}
-	if r.Refreshing && !s.refreshing() {
-		r.Refreshing = false
+	})
+	if r.Peek() && !s.refreshing() {
+		r.Set(false)
 	}
 }
 
-func (s *shell) phoneScroll(event ui.InputEvent) bool {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if event.Kind != ui.InputScroll {
-		return false
-	}
+func (s *shell) phoneScroll(event ui.ScrollEvent) bool {
+	now := ui.Current().Now()
 	pull := &s.pull
-	if pull.last.IsZero() || event.Time.Sub(pull.last) >= pullRest || pull.momentum && !event.Momentum {
+	if pull.last.IsZero() || now.Sub(pull.last) >= pullRest || pull.momentum && !event.Momentum {
 		pull.held = false
 	}
-	pull.last, pull.momentum = event.Time, event.Momentum
+	pull.last, pull.momentum = now, event.Momentum
 	pull.held = pull.held || pull.inside || event.Momentum || s.pageY() > 0 || s.pageScrolled().Scrolling()
 	pull.inside = false
 	return false
 }
 
-// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
-// pullToRefresh is MyGo's pull to refresh of page. Tests pull with it: a
-// desktop's scrolling, which tests run on, has no overscroll to pull.
-var pullToRefresh = func(page ui.Element, r *ui.RefreshState) bool { return page.PullToRefresh(r) }
+// pullToRefresh is MyGo's pull to refresh of page. Tests may replace it to
+// drive pulls without platform overscroll.
+var pullToRefresh = func(page ui.Element, refreshing *ui.Signal[bool], fn func()) {
+	page.PullToRefresh(refreshing, fn)
+}
 
 // pullInput is the input handler of the page shown: the scrolling over it
 // may pull it. What a pull takes, the page doesn't scroll by, which it
 // couldn't anyway, at its top.
-func (s *shell) pullInput(ev ui.InputEvent) bool {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if ev.Kind != ui.InputScroll {
-		return false
-	}
+func (s *shell) pullInput(ev ui.ScrollEvent) bool {
 	p := &s.pull
 	s.pullAt()
 	sc := s.pageScrolled()
-	taken, refresh := p.take(ev, sc.Y <= 0 && !sc.Scrolling(), s.nothingToRefresh() || s.refreshing())
+	taken, refresh := p.take(ev, ui.Current().Now(), sc.Y() <= 0 && !sc.Scrolling(), s.nothingToRefresh() || s.refreshing())
 	if refresh {
 		s.refreshPage()
 	}
@@ -209,11 +241,8 @@ func (s *shell) pullInput(ev ui.InputEvent) bool {
 // scrollsInside is the input handler of a scroller inside a page, as the
 // lyrics of the now playing page: the scrolling over it goes on to the
 // page's handler, and never pulls the page.
-func (s *shell) scrollsInside(ev ui.InputEvent) bool {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if ev.Kind == ui.InputScroll {
-		s.pull.inside = true
-	}
+func (s *shell) scrollsInside(ev ui.ScrollEvent) bool {
+	s.pull.inside = true
 	return false
 }
 
@@ -221,7 +250,9 @@ func (s *shell) scrollsInside(ev ui.InputEvent) bool {
 func (s *shell) pullAt() {
 	p := &s.pull
 	if loc := s.router.Location(); p.at != loc {
-		p.by, p.was, p.shown, p.at = 0, 0, 0, loc
+		p.setBy(0)
+		p.setWas(0)
+		p.shown, p.at = 0, loc
 		p.held, p.inside, p.momentum, p.last = false, false, false, time.Time{}
 	}
 }
@@ -237,68 +268,109 @@ func (s *shell) pullAt() {
 func (s *shell) pullStrip() {
 	c := ui.Current()
 	p := &s.pull
+	p.ensure()
 	s.pullAt()
 	p.inside = false
 	if p.rest(c.Now()) && !s.nothingToRefresh() && !s.refreshing() {
 		s.refreshPage()
 	}
 	if p.by > 0 {
-		p.was = p.by
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(pullRest - c.Now().Sub(p.last))
-	} else if p.shown == 0 {
-		return
+		p.setWas(p.by)
 	}
+	ui.Watch(p.byS.Get, func(by, _ float32) {
+		if p.restCancel != nil {
+			p.restCancel()
+			p.restCancel = nil
+		}
+		if by <= 0 {
+			return
+		}
+		p.restCancel = c.After(pullRest, func() {
+			p.restCancel = nil
+			if p.rest(ui.Current().Now()) && !s.nothingToRefresh() && !s.refreshing() {
+				s.refreshPage()
+			}
+		})
+	})
+	ui.OnCleanup(func() {
+		if p.restCancel != nil {
+			p.restCancel()
+			p.restCancel = nil
+		}
+	})
 	k := &s.lk
 	still := c.Preferences().ReduceMotion
-	strip := ui.Column().Key("pull-strip").Style(style.NoShrink(true), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center))
-	var h float32
-	switch {
-	case p.by > 0 && still:
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		h = strip.Jump("open", pullBar)
-	case p.by > 0:
-		h = strip.Jump("open", pullHeight(p.by))
-	default:
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		h = strip.AnimateTo("open", 0, k.spring(true))
-	}
-	if h < 0.5 {
-		h = 0
-	}
-	p.shown = h
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	strip.Height(h).Style(ui.LiveOpacity(min(1, h/(pullBar*0.75))))
-	far, gone := p.was >= pullFar, min(p.was/pullFar, 1)
-	label, ink := locales.PullRefreshPull(), k.muted
-	switch {
-	case far && p.by > 0:
-		label, ink = locales.PullRefreshRelease(), k.accentText
-	case far:
-		label, ink = locales.PullRefreshRefreshing(), k.accentText
-	}
-	strip.Children(func() {
-		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			badge := ui.Box().Style(style.Width(28), style.Height(28), style.NoShrink(true), style.Radius(14), style.Align(style.Center), style.Justify(style.Center))
-			if far {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				badge.Background(k.accent)
+	open := ui.NewAnimated(0, k.spring(true))
+	ui.Watch(p.byS.Get, func(by, _ float32) {
+		if by > 0 {
+			if ui.Current().Preferences().ReduceMotion {
+				open.Jump(pullBar)
 			} else {
-				track, fill := k.border, k.accent
-				badge.Draw(func(pt *ui.Painter, r ui.Rect) { pullRing(pt, r, gone, track, fill) })
+				open.Jump(pullHeight(by))
 			}
-			badge.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				arrow := ui.Icon(icon("refresh")).Style(style.FontSize(16), style.TextColor(ink))
-				if !still {
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					arrow.Rotate(gone * 270)
-				}
+		} else {
+			open.Set(0)
+		}
+	})
+	height := ui.NewMemo(func() float32 {
+		h := open.Get()
+		if h < 0.5 {
+			return 0
+		}
+		return h
+	})
+	ui.Watch(height.Get, func(h, _ float32) { p.shown = h })
+	by := p.byS
+	was := p.wasS
+	far := ui.NewMemo(func() bool { return was.Get() >= pullFar })
+	gone := ui.NewMemo(func() float32 { return min(was.Get()/pullFar, 1) })
+	ui.Show(func() bool { return by.Get() > 0 || height.Get() > 0 }, func() {
+		strip := ui.Column().Key("pull-strip").Style(
+			style.NoShrink(true), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center),
+			style.Height(height), ui.LiveOpacity(func() float32 { return min(1, height.Get()/(pullBar*0.75)) }),
+		)
+		strip.Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				var badge ui.Element
+				badge = ui.Box().Style(
+					style.Width(28), style.Height(28), style.NoShrink(true), style.Radius(14), style.Align(style.Center), style.Justify(style.Center),
+					style.Dynamic(func() style.Attr {
+						if far.Get() {
+							return style.Background(k.accent)
+						}
+						return style.Attr{}
+					}),
+				).Draw(func(pt *ui.Painter, r ui.Rect) {
+					if far.Peek() {
+						return
+					}
+					pullRing(pt, r, gone.Peek(), k.border, k.accent)
+				})
+				ui.Watch(gone.Get, func(_, _ float32) { badge.Repaint() })
+				badge.Children(func() {
+					ui.Icon(icon("refresh")).Style(
+						style.FontSize(16),
+						style.Dynamic(func() style.Attr {
+							if far.Get() {
+								return style.Of(style.TextColor(k.accentText), style.Rotate(gone.Get()*270))
+							}
+							if !still {
+								return style.Rotate(gone.Get() * 270)
+							}
+							return style.Attr{}
+						}),
+					)
+				})
+				ui.Text(func() string {
+					switch {
+					case far.Get() && by.Get() > 0:
+						return k.sentence(locales.PullRefreshRelease())
+					case far.Get():
+						return k.sentence(locales.PullRefreshRefreshing())
+					}
+					return k.sentence(locales.PullRefreshPull())
+				}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			})
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(k.sentence(label)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		})
 	})
 }

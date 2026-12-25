@@ -269,8 +269,7 @@ func (k *look) pivotSize() float32    { return k.size(1.75) }
 func (k *look) tile(i int) style.Color { return k.tiles[((i%4)+4)%4] }
 
 func col(c color.NRGBA) style.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return style.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // cssLength reads a length in pixels, as "12px", "0.75rem" or "0", a rem

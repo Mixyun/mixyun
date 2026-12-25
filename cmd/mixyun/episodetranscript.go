@@ -44,8 +44,7 @@ func transcriptRows(tr lyrics.Lyrics) int {
 func (s *shell) transcriptRow(i int, tr lyrics.Lyrics, limit time.Duration) {
 	k := &s.lk
 	if i == 0 {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.Column().Padding(16, 24, 4).Children(func() {
+		ui.Column().Style(style.Padding(16, 24, 4)).Children(func() {
 			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.EpisodeTranscriptTitle()).Style(style.FontSize(k.bodySize()), style.FontWeight(600))
 			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -74,12 +73,12 @@ func (s *shell) transcriptRow(i int, tr lyrics.Lyrics, limit time.Duration) {
 	row := ui.Row().Key("transcript-"+strconv.Itoa(at)).Style(style.Gap(12), style.Padding(2, 24))
 	seeks := tr.Synced && ms(line.TimeMs) < limit
 	if seeks {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		row.Label(locales.EpisodePlayFrom(when + ", " + line.Text)).Cursor(style.CursorPointer).Focusable()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if row.Clicked() && !s.st.Loading {
-			s.p.Seek(ms(line.TimeMs))
-		}
+		row.Style(style.Cursor(style.CursorPointer)).Label(locales.EpisodePlayFrom(when + ", " + line.Text)).Focusable()
+		row.OnClick(func() {
+			if !s.st.Loading {
+				s.p.Seek(ms(line.TimeMs))
+			}
+		})
 	}
 	row.Children(func() {
 		if tr.Synced {

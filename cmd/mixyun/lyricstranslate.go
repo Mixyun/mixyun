@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -198,22 +199,21 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	if x.translate {
 		waiting, failed = locales.LyricsTranslationWaiting(), locales.LyricsTranslationFailed()
 	}
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	// TODO(mygo 1.0): cross-file blocker: fetch loads are plain loads map
+	// state, not signals; move this to Show/Dynamic when lyrics loads are
+	// reactive (panel.go fetch).
 	switch {
 	case !tr.done && (x.translate || x.roman == nil):
 		s.lyricsNote(waiting)
 	case tr.err != nil && (x.translate || x.local == ""):
 		// One quiet line; the lyrics show all the same.
 		k := &s.lk
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Padding(0, 24, 8).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
 			ui.Text(failed).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-			if s.link("lyrics-translate-again-"+where, locales.WidgetsTryAgain()) {
+			s.linkButton("lyrics-translate-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.TranslateAgain()
 				s.forget(s.translationKey(t, translationInto(ly, to, x.translate)))
-			}
+			})
 		})
 	}
 	return x
@@ -223,44 +223,50 @@ func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, transla
 	if s.phone.timingTrack != track.ID || s.set.LyricsPlain || !lines.Synced {
 		s.phone.timingTrack = ""
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.NoShrink(true), style.Justify(style.End)).Padding(0, 12, 4).Children(func() {
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if translate && s.iconButton("lyrics-translate-sheet", "translate", locales.LyricsTranslateLyrics(), extra.translate, 18).Style(style.Width(44), style.Height(44)).Clicked() {
-			s.setTranslate(extra, lines.Language, !extra.translate)
+	timing := ui.NewSignal(s.phone.timingTrack != "")
+	ui.Row().Style(style.NoShrink(true), style.Justify(style.End), style.Padding(0, 12, 4)).Children(func() {
+		if translate {
+			btn := s.iconButton("lyrics-translate-sheet", "translate", locales.LyricsTranslateLyrics(), extra.translate, 18).Style(style.Width(44), style.Height(44))
+			btn.OnClick(func() {
+				s.setTranslate(extra, lines.Language, !extra.translate)
+			})
 		}
 		s.sheetStageButton()
 		more := s.iconButton("lyrics-more-sheet", "more", locales.CompactHeadMore(s.lyricsTitle()), false, 18).Style(style.Width(44), style.Height(44))
 		more.PopoverMenuButton(func(menu *ui.Menu) {
 			if lines.Synced {
-				// TODO(mygo 1.0): this handler changes s.set.LyricsPlain, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				menu.Item(locales.LyricsPlainText()).Checked(s.set.LyricsPlain).OnClick(func() {
 					s.set.LyricsPlain = !s.set.LyricsPlain
 					s.save()
 				})
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if !s.set.LyricsPlain && menu.Item(locales.LyricsTimingTitle()).Checked(s.phone.timingTrack != "").Chosen() {
-					s.phone.timingTrack = pick(s.phone.timingTrack == "", track.ID, "")
-				}
+				menu.Item(locales.LyricsTimingTitle()).Checked(s.phone.timingTrack != "").OnClick(func() {
+					on := s.phone.timingTrack == ""
+					s.phone.timingTrack = pick(on, track.ID, "")
+					timing.Set(on)
+				})
 			}
 			if romanize {
 				language, _ := romanizeAs(extra, lines.Language)
 				names := romanizeNames(language == "ja")
 				for index, mode := range []string{settings.RomanizeUnder, settings.RomanizeOnly} {
+					mode := mode
 					menu.Item(names[index+1]).Checked(extra.romanize == mode).OnClick(func() {
 						s.romanizeLyrics(extra, language, extra.romanize != mode, mode)
 					})
 				}
 			}
-			// TODO(mygo 1.0): this handler changes s.lyricPick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			menu.Item(locales.LyricsShareLines()).Checked(s.lyricPick.picking(track.ID)).OnClick(func() {
-				s.lyricPick = lyricsPick{on: !s.lyricPick.picking(track.ID), track: track.ID}
+				if s.lyricPick.picking(track.ID) {
+					s.lyricPick.reset()
+				} else {
+					s.lyricPick.start(track.ID)
+				}
 			})
 		}, s.phoneMenuOptions(more))
 	})
-	if s.phone.timingTrack != "" {
+	ui.Show(func() bool { return timing.Get() }, func() {
 		s.songTiming(lines, "sheet")
-	}
+	})
 }
 
 // translation fetches the translation of a track's lyrics into the
@@ -308,25 +314,25 @@ func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTran
 	c := ui.Current()
 	rail := ui.Column().Key("lyrics-rail").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(lyricsRailWidth), style.Gap(8), style.Justify(style.Center), style.Align(style.Center))
 	if s.nowControls.active {
-		visible := s.nowControls.visible || rail.FocusWithin() || s.lyricPick.picking(t.ID)
-		opacity := b2f(visible)
-		if !c.Preferences().ReduceMotion {
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			opacity = rail.Animate("tools", opacity, 160*time.Millisecond)
-		}
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		opacity := ui.AnimateTo(func() float32 {
+			visible := s.nowControls.visible || rail.FocusWithin() || s.lyricPick.picking(t.ID)
+			return b2f(visible)
+		}, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut})
+		_ = c
 		rail.Style(ui.LiveOpacity(opacity))
 	}
 	rail.Children(func() {
 		if ly.Synced {
-			plain := s.set.LyricsPlain
-			shown := locales.LyricsSynced()
-			if plain {
-				shown = locales.LyricsPlainText()
-			}
-			// TODO(mygo 1.0): this handler changes s.set.LyricsPlain, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			s.untippedIconButton("lyrics-mode-page", "clock", locales.LyricsShowAs(), !plain, 18).Tooltip(shown).OnClick(func() {
-				s.set.LyricsPlain = !plain
+			plain := ui.NewSignal(s.set.LyricsPlain)
+			s.untippedIconButton("lyrics-mode-page", "clock", locales.LyricsShowAs(), !plain.Peek(), 18).
+				Tooltip(func() string {
+					if plain.Get() {
+						return locales.LyricsPlainText()
+					}
+					return locales.LyricsSynced()
+				}).OnClick(func() {
+				s.set.LyricsPlain = !s.set.LyricsPlain
+				plain.Set(s.set.LyricsPlain)
 				s.save()
 			})
 		}
@@ -351,12 +357,11 @@ func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTran
 				s.romanizeLyrics(x, as, x.romanize == "", settings.RomanizeUnder)
 			})
 		}
-		picking := s.lyricPick.picking(t.ID)
-		// TODO(mygo 1.0): this handler changes s.lyricPick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.iconButton("lyrics-share-start-page", "share", locales.LyricsShareLines(), picking, 18).OnClick(func() {
-			s.lyricPick = lyricsPick{}
-			if !picking {
-				s.lyricPick = lyricsPick{on: true, track: t.ID}
+		s.iconButton("lyrics-share-start-page", "share", locales.LyricsShareLines(), s.lyricPick.picking(t.ID), 18).OnClick(func() {
+			if s.lyricPick.picking(t.ID) {
+				s.lyricPick.reset()
+			} else {
+				s.lyricPick.start(t.ID)
 			}
 		})
 		s.lyricsChoiceButton(t, "page", 18)
@@ -417,10 +422,7 @@ func (s *shell) setRomanize(lang, how string) {
 }
 
 func (s *shell) lyricsNote(text string) {
-	// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true)).Padding(0, 24, 8)
+	ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), style.Padding(0, 24, 8))
 }
 
 // translateOptions are the choices of "Translate lyrics to", the system's
@@ -467,6 +469,8 @@ func init() { addSettings("lyrics", 10, (*shell).lyricsSettings) }
 func (s *shell) lyricsSettings() {
 	s.group(locales.LyricsSettingsGroup(), func() {
 		s.translateToRow()
+		customShown := ui.NewSignal(s.set.LyricsLLMURL != "" || s.llmCustom)
+		var urlText, modelText, keyText *ui.Signal[string]
 		s.row(locales.LyricsSettingsTranslateWith(), locales.LyricsSettingsLLMDesc(), func() {
 			custom := locales.LyricsSettingsLLMCustom()
 			options := []string{"Unison"}
@@ -482,60 +486,110 @@ func (s *shell) lyricsSettings() {
 				}
 			}
 			options = append(options, custom)
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, options).Style(style.Width(220)).Label(locales.LyricsSettingsTranslateWith()).Changed() {
+			chosenSig := ui.NewSignal(chosen)
+			s.pointerKeys(ui.Select(chosenSig, options)).Style(style.Width(220)).Label(locales.LyricsSettingsTranslateWith()).OnChange(func() {
+				chosen := chosenSig.Peek()
 				// Custom starts from an empty server, which Unison translates for until it's typed.
 				s.llmCustom = chosen == custom
 				s.set.LyricsLLMURL = ""
 				if i := slices.Index(options, chosen); i > 0 && i <= len(llmPresets) {
 					s.set.LyricsLLMURL = llmPresets[i-1].url
 				}
-				delete(s.drafts, "lyrics-llm-url")
+				if urlText != nil {
+					urlText.Set(s.set.LyricsLLMURL)
+				}
+				customShown.Set(s.set.LyricsLLMURL != "" || s.llmCustom)
 				s.save()
-			}
+			})
 		}, "AI", "LLM", "language model", "OpenAI", "Ollama")
-		if s.set.LyricsLLMURL == "" && !s.llmCustom {
-			s.settingsOf(lyricsRows)
-			return
-		}
-		s.row(locales.LyricsSettingsLLMURL(), "", func() {
-			in, _ := s.settingInput("lyrics-llm-url", s.set.LyricsLLMURL, func(v string) {
-				if v != "" && !settings.LLMURL(v) {
-					// Kept, it would be dropped unseen, and Unison would translate.
-					s.notes = append(s.notes, noticeOf(errors.New(locales.LyricsSettingsLLMURLInvalid())))
-					return
+		ui.Show(customShown, func() {
+			s.row(locales.LyricsSettingsLLMURL(), "", func() {
+				urlText = ui.NewSignal(s.set.LyricsLLMURL)
+				commit := func(resetIfSame bool) {
+					v := strings.TrimSpace(urlText.Peek())
+					if v != s.set.LyricsLLMURL {
+						if v != "" && !settings.LLMURL(v) {
+							// Kept, it would be dropped unseen, and Unison would translate.
+							s.notes = append(s.notes, noticeOf(errors.New(locales.LyricsSettingsLLMURLInvalid())))
+							return
+						}
+						s.set.LyricsLLMURL = v
+						s.save()
+					} else if resetIfSame {
+						urlText.Set(s.set.LyricsLLMURL)
+					}
 				}
-				s.set.LyricsLLMURL = v
-				s.save()
+				in := ui.TextInput(urlText)
+				in.Key("lyrics-llm-url").Placeholder("https://api.openai.com/v1").Label(locales.LyricsSettingsLLMURL()).Style(style.Width(260))
+				in.OnSubmit(func() { commit(false) })
+				in.OnFocus(func(on bool) {
+					if !on {
+						commit(false)
+						urlText.Set(s.set.LyricsLLMURL)
+					}
+				})
 			})
-			in.Placeholder("https://api.openai.com/v1").Width(260).Label(locales.LyricsSettingsLLMURL())
-		})
-		s.row(locales.LyricsSettingsLLMModel(), "", func() {
-			in, _ := s.settingInput("lyrics-llm-model", s.set.LyricsLLMModel, func(v string) {
-				s.set.LyricsLLMModel = v
-				s.save()
-			})
-			in.Placeholder("gpt-4o-mini").Width(260).Label(locales.LyricsSettingsLLMModel())
-		})
-		s.row(locales.AccountSettingsAPIKey(), "", func() {
-			// The key never shows: the input stays empty, and says whether one is kept.
-			placeholder := locales.LyricsSettingsLLMKeyNone()
-			if s.svc.System.HasLyricsLLMKey() {
-				placeholder = locales.LyricsSettingsLLMKeyKept()
-			}
-			in, d := s.settingInput("lyrics-llm-key", "", func(v string) {
-				if err := s.svc.System.SetLyricsLLMKey(v); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+			s.row(locales.LyricsSettingsLLMModel(), "", func() {
+				modelText = ui.NewSignal(s.set.LyricsLLMModel)
+				commit := func() {
+					v := strings.TrimSpace(modelText.Peek())
+					if v != s.set.LyricsLLMModel {
+						s.set.LyricsLLMModel = v
+						s.save()
+					}
 				}
+				in := ui.TextInput(modelText)
+				in.Key("lyrics-llm-model").Placeholder("gpt-4o-mini").Label(locales.LyricsSettingsLLMModel()).Style(style.Width(260))
+				in.OnSubmit(func() { commit() })
+				in.OnFocus(func(on bool) {
+					if !on {
+						commit()
+						modelText.Set(s.set.LyricsLLMModel)
+					}
+				})
 			})
-			in.Password().Placeholder(placeholder).Width(260).Label(locales.AccountSettingsAPIKey())
-			if s.svc.System.HasLyricsLLMKey() && s.link("lyrics-llm-key-forget", locales.LyricsSettingsLLMKeyForget()) {
-				d.text = ""
-				if err := s.svc.System.SetLyricsLLMKey(""); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+			s.row(locales.AccountSettingsAPIKey(), "", func() {
+				// The key never shows: the input stays empty, and says whether one is kept.
+				hasKey := ui.NewSignal(s.svc.System.HasLyricsLLMKey())
+				placeholder := func() string {
+					if hasKey.Get() {
+						return locales.LyricsSettingsLLMKeyKept()
+					}
+					return locales.LyricsSettingsLLMKeyNone()
 				}
-			}
+				keyText = ui.NewSignal("")
+				commit := func() {
+					v := strings.TrimSpace(keyText.Peek())
+					if v == "" {
+						return
+					}
+					if err := s.svc.System.SetLyricsLLMKey(v); err != nil {
+						s.notes = append(s.notes, noticeOf(err))
+						return
+					}
+					keyText.Set("")
+					hasKey.Set(s.svc.System.HasLyricsLLMKey())
+				}
+				in := ui.TextInput(keyText)
+				in.Password(true).Placeholder(placeholder)
+				in.Key("lyrics-llm-key").Label(locales.AccountSettingsAPIKey()).Style(style.Width(260))
+				in.OnSubmit(func() { commit() })
+				in.OnFocus(func(on bool) {
+					if !on {
+						commit()
+						keyText.Set("")
+					}
+				})
+				ui.Show(func() bool { return hasKey.Get() }, func() {
+					s.linkButton("lyrics-llm-key-forget", locales.LyricsSettingsLLMKeyForget(), func() {
+						keyText.Set("")
+						if err := s.svc.System.SetLyricsLLMKey(""); err != nil {
+							s.notes = append(s.notes, noticeOf(err))
+						}
+						hasKey.Set(s.svc.System.HasLyricsLLMKey())
+					})
+				})
+			})
 		})
 		s.settingsOf(lyricsRows)
 	})
@@ -552,14 +606,13 @@ func (s *shell) translateToRow() {
 				chosen = options[i+1]
 			}
 		}
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, options).Style(style.Width(220)).Label(locales.LyricsSettingsTranslate()).Changed() {
+		chosenSig := ui.NewSignal(chosen)
+		s.pointerKeys(ui.Select(chosenSig, options)).Style(style.Width(220)).Label(locales.LyricsSettingsTranslate()).OnChange(func() {
 			s.set.LyricsTranslateTo = ""
-			if i := slices.Index(options, chosen); i > 0 {
+			if i := slices.Index(options, chosenSig.Peek()); i > 0 {
 				s.set.LyricsTranslateTo = translateLanguages[i-1].code
 			}
 			s.save()
-		}
+		})
 	})
 }

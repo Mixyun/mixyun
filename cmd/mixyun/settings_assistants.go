@@ -32,7 +32,6 @@ var mixyunSkill string
 func (s *shell) agentSetup() {
 	s.group(locales.AgentSetupTitle(), func() {
 		s.row(locales.AgentSetupSkill(), locales.AgentSetupAbout(), func() {
-			// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.button("agent-copy", locales.AgentSetupCopy(), true).OnClick(func() {
 				copyText(locales.AgentSetupPrompt() + "\n\n" + mixyunSkill)
 				s.notes = append(s.notes, notice(locales.AgentSetupCopied()))
@@ -48,52 +47,48 @@ func (s *shell) assistantSettings() {
 	s.agentSetup()
 	k := &s.lk
 	s.group(locales.AssistantsTitle(), func() {
+		enabled := ui.NewSignal(s.set.AssistantControl)
 		s.row(locales.AssistantsSwitch(), locales.AssistantsAbout(), func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&s.set.AssistantControl).Label(locales.AssistantsSwitch()).Changed() {
+			el := s.pointerKeys(ui.Switch(enabled, "").Label(locales.AssistantsSwitch()))
+			el.OnChange(func() {
+				s.set.AssistantControl = enabled.Peek()
 				s.save()
+			})
+		}, assistantWords)
+		// The switch's new value follows the settings value; rebuild what
+		// shows below it with Show.
+		ui.Show(enabled, func() {
+			st := s.svc.System.AssistantStatus()
+			if st.Problem != "" {
+				s.rowWith(locales.AssistantsProblemTitle(), func() {
+					ui.Text(locales.AssistantsProblem(st.Problem)).Style(style.TextColor(k.danger))
+				}, func() {}, assistantWords)
+				return
 			}
-		}, assistantWords)
-		if !s.set.AssistantControl {
-			return
-		}
-		st := s.svc.System.AssistantStatus()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if st.Problem != "" {
-			s.rowWith(locales.AssistantsProblemTitle(), func() {
-				// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(locales.AssistantsProblem(st.Problem)).Style(style.TextColor(k.danger))
-			}, func() {}, assistantWords)
-			return
-		}
-		s.rowWith(locales.AssistantsCommand(), func() {
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(st.Command).Style(style.TextColor(k.text))
-			ui.Text(locales.AssistantsCommandNote())
-		}, func() {
-			s.button("assistant-command", locales.AssistantsCopy(), false).Label(locales.AssistantsCopyCommand()).OnClick(func() {
-				copyText(st.Command)
+			s.rowWith(locales.AssistantsCommand(), func() {
+				ui.Text(st.Command).Style(style.TextColor(k.text))
+				ui.Text(locales.AssistantsCommandNote())
+			}, func() {
+				s.button("assistant-command", locales.AssistantsCopy(), false).Label(locales.AssistantsCopyCommand()).OnClick(func() {
+					copyText(st.Command)
+				})
+			}, assistantWords)
+			s.rowWith(locales.AssistantsConfiguration(), func() {
+				ui.Text(locales.AssistantsConfigNote())
+				s.linkOf(locales.AssistantsHowTo(), assistantHelp)
+			}, func() {
+				s.button("assistant-config", locales.AssistantsCopy(), false).Label(locales.AssistantsCopyConfig()).OnClick(func() {
+					copyText(st.Config)
+				})
+			}, assistantWords)
+			s.found("", st.Config, func() {
+				ui.Text(st.Config).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted), style.Padding(0, 0, 12, 0)).Selectable()
 			})
-		}, assistantWords)
-		s.rowWith(locales.AssistantsConfiguration(), func() {
-			ui.Text(locales.AssistantsConfigNote())
-			s.linkOf(locales.AssistantsHowTo(), assistantHelp)
-		}, func() {
-			s.button("assistant-config", locales.AssistantsCopy(), false).Label(locales.AssistantsCopyConfig()).OnClick(func() {
-				copyText(st.Config)
-			})
-		}, assistantWords)
-		s.found("", st.Config, func() {
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			ui.Text(st.Config).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted)).Padding(0, 0, 12).Selectable()
+			connected := locales.AssistantsNone()
+			if len(st.Connected) > 0 {
+				connected = locales.AssistantsConnected(strings.Join(st.Connected, locales.AssistantsNameSeparator()))
+			}
+			s.row(locales.AssistantsConnectedTitle(), connected, func() {}, assistantWords)
 		})
-		connected := locales.AssistantsNone()
-		if len(st.Connected) > 0 {
-			connected = locales.AssistantsConnected(strings.Join(st.Connected, locales.AssistantsNameSeparator()))
-		}
-		s.row(locales.AssistantsConnectedTitle(), connected, func() {}, assistantWords)
 	})
 }

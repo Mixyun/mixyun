@@ -50,22 +50,35 @@ func (s *phoneSearchScroll) follow(y float32, focused bool) {
 // user edits the query.
 func (s *shell) phoneSearchBar(newSearch bool) {
 	state := &s.phone.search
-	bar := ui.Row().Key("phone-search").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(phoneSearchHeight), style.Padding(phoneSearchPadding, phoneGutter)).PassThrough(true)
 	focused := s.searchBox.Focused()
+	sc := s.pageScrolled()
 	target := float32(0)
 	if newSearch || strings.TrimSpace(s.router.Query("q")) == "" {
 		state.reveal(s.pageY())
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		bar.Jump("slide", 0)
 	} else if s.here.built && s.here.path == s.router.Path() {
-		sc := s.pageScrolled()
-		state.follow(min(s.pageY(), sc.MaxY), focused)
+		state.follow(min(s.pageY(), sc.MaxY()), focused)
 		if state.hidden {
 			target = -phoneSearchHeight
 		}
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	offset := bar.AnimateTo("slide", target, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut})
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	bar.Translate(0, offset).Hidden(offset <= -phoneSearchHeight).Children(func() { s.searchField() })
+	slide := ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}
+	offset := ui.NewAnimated(target, slide)
+	// TODO(mygo 1.0): follow focus changes from the search field through a
+	// signal once topbar.go keeps its element; the scroll itself follows
+	// the page's ScrollState here.
+	ui.Watch(func() [2]float32 { return [2]float32{sc.Y(), sc.MaxY()} }, func(v, _ [2]float32) {
+		state.follow(min(s.pageY(), v[1]), focused)
+		next := float32(0)
+		if state.hidden {
+			next = -phoneSearchHeight
+		}
+		offset.Set(next)
+	})
+	bar := ui.Row().Key("phone-search").Style(
+		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0),
+		style.Height(phoneSearchHeight), style.Padding(phoneSearchPadding, phoneGutter),
+	).PassThrough(true).Style(ui.LivePose(ui.AnimatedPose{Y: offset})).Hidden(func() bool {
+		return offset.Get() <= -phoneSearchHeight
+	}).Children(func() { s.searchField() })
+	_ = bar
 }

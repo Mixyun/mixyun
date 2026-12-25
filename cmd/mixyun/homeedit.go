@@ -22,7 +22,7 @@ import (
 // whether Reset asks, and the items of the shelves made of the library
 // and the downloads (homeshelves.go).
 type homeArrange struct {
-	editing, resetting bool
+	editing, resetting ui.Signal[bool]
 	focus              string
 	memos              map[string]*homeMemo
 }
@@ -115,25 +115,18 @@ func (s *shell) homeEditor() {
 			shown = append(shown, e)
 		}
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.Gap(8), style.Wrap(true)).Margin(0, 0, 16).Children(func() {
-		// TODO(mygo 1.0): this handler changes s.home.editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16)).Children(func() {
 		s.button("home-done", locales.HomeEditDone(), true).OnClick(func() {
-			s.home.editing = false
+			s.home.editing.Set(false)
 		})
 		s.button("home-add", locales.HomeEditAddShelf(), false).Menu(func(m *ui.Menu) { s.addShelfMenu(m, full) })
-		// TODO(mygo 1.0): this handler changes s.home.resetting, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.button("home-reset", locales.HomeEditReset(), false).Disabled(len(layout) == 0).OnClick(func() {
-			s.home.resetting = true
+			s.home.resetting.Set(true)
 		})
 	})
-	// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Text(locales.HomeEditHint()).
-		Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MaxWidth(640)).Margin(0, 0, 24)
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Key("home-shelves").Style(style.Gap(4)).Margin(0, 0, k.sections()).Children(func() {
+		Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MaxWidth(640), style.Margin(0, 0, 24))
+	ui.Column().Key("home-shelves").Style(style.Gap(4), style.Margin(0, 0, k.sections())).Children(func() {
 		for i, e := range shown {
 			s.homeEditRow(i, e, shown, full)
 		}
@@ -152,10 +145,10 @@ func (s *shell) homeEditor() {
 			}
 		})
 	}
-	if s.confirm("home-reset", &s.home.resetting, locales.HomeEditReset(),
-		locales.HomeEditResetBody(), locales.HomeEditResetButton()) {
-		s.setHomeShelves(nil)
-	}
+	s.confirm("home-reset", &s.home.resetting, locales.HomeEditReset(),
+		locales.HomeEditResetBody(), locales.HomeEditResetButton(), func() {
+			s.setHomeShelves(nil)
+		})
 }
 
 // homeEditRow is the row of the shelf e, at i of the shelves shown, which
@@ -164,33 +157,41 @@ func (s *shell) homeEditor() {
 func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.HomeShelf) {
 	k := &s.lk
 	from := homeSourceLabel(keySource(e.Key))
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.surface2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Key("home-row-"+e.Key).Style(style.Height(56), style.Padding(0, 8, 0, 0), style.Gap(0), style.Radius(k.radiusSm), style.Background(k.surface2)).Label(locales.HomeEditRowLabel(e.Title, from)).Focusable()
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(k.surface2.Mix(k.text, 0.06))
-	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d, over := ui.DragOver[homeShelfDrag](row); over && d.key != e.Key {
-		// The accent's line shows where it goes: below, from above, and
-		// above, from below.
-		if shelfAt(shown, d.key) < i {
-			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color, Inset: true}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			row.InsetShadow(0, -2, 0, 0, k.accent)
-		} else {
-			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color, Inset: true}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			row.InsetShadow(0, 2, 0, 0, k.accent)
+	dragging := ui.NewSignal(false)
+	over := ui.NewSignal(homeShelfDrag{})
+	row := ui.Row().Key("home-row-"+e.Key).Style(
+		style.Height(56), style.Padding(0, 8, 0, 0), style.Gap(0), style.Radius(k.radiusSm), style.Background(k.surface2),
+		style.Hover(style.Background(k.surface2.Mix(k.text, 0.06))),
+		style.Dynamic(func() style.Attr {
+			if dragging.Get() {
+				return style.Opacity(0.4)
+			}
+			if d := over.Get(); d.key != "" && d.key != e.Key {
+				// The accent's line shows where it goes: below, from above,
+				// and above, from below.
+				if shelfAt(shown, d.key) < i {
+					return style.Shadow(style.BoxShadow{Y: -2, Color: k.accent, Inset: true})
+				}
+				return style.Shadow(style.BoxShadow{Y: 2, Color: k.accent, Inset: true})
+			}
+			return style.Attr{}
+		}),
+	).Label(locales.HomeEditRowLabel(e.Title, from)).Focusable()
+	row.OnDragOver(func(d homeShelfDrag, in bool) {
+		if in && d.key != e.Key {
+			over.Set(d)
+			return
 		}
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d, ok := ui.Drop[homeShelfDrag](row); ok && d.key != e.Key {
-		s.tick(feelSelection)
-		s.setHomeShelves(movedOnto(full, d.key, e.Key))
-	}
+		if !in && over.Peek().key == d.key {
+			over.Set(homeShelfDrag{})
+		}
+	})
+	row.OnDrop(func(d homeShelfDrag, _ ui.Point) {
+		if d.key != e.Key {
+			s.tick(feelSelection)
+			s.setHomeShelves(movedOnto(full, d.key, e.Key))
+		}
+	})
 	step := func(to int) {
 		if to >= 0 && to < len(shown) {
 			s.setHomeShelves(movedOnto(full, e.Key, shown[to].Key))
@@ -201,13 +202,14 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 	row.OnShortcut(ui.Alt, ui.KeyDown, func() { step(i + 1) })
 	if s.home.focus == e.Key {
 		s.home.focus = ""
-		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-		row.Focus().ScrollIntoView()
+		// TODO(mygo 1.0): s.home.focus is plain shell state; use a signal so the moved row focuses itself after rebuild.
+		row.Focus()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
 	var grip ui.Element
 	row.Children(func() {
 		grip = s.gripDrag("home-grip-"+e.Key, homeShelfDrag{e.Key})
+		grip.OnDragging(dragging.Set)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 12, 0, 2), style.Gap(2)).IgnoreInput(true).Children(func() {
 			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
@@ -215,20 +217,17 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(from).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if addedKind(e.Key) {
 			s.iconButton("home-remove-"+e.Key, "trash", locales.HomeEditRemove(e.Title), false, 16).OnClick(func() {
 				s.setHomeShelves(withoutShelf(full, e.Key))
 			})
-		} else if s.iconButton("home-hide-"+e.Key, "close", locales.HomeEditHide(e.Title), false, 16).Clicked() {
-			s.setHomeShelves(withHidden(full, e.Key, true))
+		} else {
+			s.iconButton("home-hide-"+e.Key, "close", locales.HomeEditHide(e.Title), false, 16).OnClick(func() {
+				s.setHomeShelves(withHidden(full, e.Key, true))
+			})
 		}
 	})
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if grip.Dragging() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		row.Style(ui.LiveOpacity(0.4))
-	}
+	_ = grip
 }
 
 // homeHiddenRow is the row of the shelf e the user hid, which Show brings
@@ -295,18 +294,16 @@ func (s *shell) addShelfMenu(m *ui.Menu, full []settings.HomeShelf) {
 	item := func(m *ui.Menu, key, title string) {
 		i := shelfAt(full, key)
 		on := i >= 0 && !full[i].Hidden
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if !m.Item(title).Checked(on).Chosen() {
-			return
-		}
-		switch {
-		case !on:
-			s.setHomeShelves(withAdded(full, key, title))
-		case addedKind(key):
-			s.setHomeShelves(withoutShelf(full, key))
-		default:
-			s.setHomeShelves(withHidden(full, key, true))
-		}
+		m.Item(title).Checked(on).OnClick(func() {
+			switch {
+			case !on:
+				s.setHomeShelves(withAdded(full, key, title))
+			case addedKind(key):
+				s.setHomeShelves(withoutShelf(full, key))
+			default:
+				s.setHomeShelves(withHidden(full, key, true))
+			}
+		})
 	}
 	m.Submenu(locales.HomeEditOneMix(), func(m *ui.Menu) {
 		mixes := s.svc.Collection.Playlists()

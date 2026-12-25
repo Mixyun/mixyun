@@ -30,11 +30,12 @@ func init() { addSettings(partRows, 10, (*shell).skipPartsRow) }
 // skipPartsRow turns the skipping on.
 func (s *shell) skipPartsRow() {
 	s.row(locales.SkipPartsTitle(), locales.SkipPartsAbout(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.SkipParts.On).Label(locales.SkipPartsSwitchLabel()).Changed() {
+		sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
+		el := s.pointerKeys(ui.Switch(sig, "").Label(locales.SkipPartsSwitchLabel()))
+		el.OnChange(func() {
+			s.set.SkipParts.On = sig.Peek()
 			s.save()
-		}
+		})
 	}, "sponsorblock sponsor intro outro segments")
 }
 
@@ -68,25 +69,25 @@ func init() { addSettings(partRows, 20, (*shell).partKindRows) }
 // partKindRows tick the kinds of parts skipped, each in a row of its own,
 // while parts are skipped.
 func (s *shell) partKindRows() {
-	if !s.set.SkipParts.On {
-		return
-	}
-	for _, kind := range sponsorblock.Kinds {
-		on := s.set.SkipParts.Skips(kind)
-		s.row(partKindName(kind), partKindAbout(kind), func() {
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			box := s.pointerKeys(ui.Checkbox(&on, "").Key("skip-part-" + string(kind))).Label(locales.SkipPartsKindSkip(partKindName(kind)))
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if box.Changed() {
-				kinds := slices.DeleteFunc(slices.Clone(s.set.SkipParts.Kinds), func(k sponsorblock.Kind) bool { return k == kind })
-				if on {
-					kinds = append(kinds, kind)
-				}
-				s.set.SkipParts.Kinds = kinds
-				s.save()
-			}
-		}, "sponsorblock skip part")
-	}
+	sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
+	ui.Show(sig, func() {
+		for _, kind := range sponsorblock.Kinds {
+			kind := kind
+			on := s.set.SkipParts.Skips(kind)
+			s.row(partKindName(kind), partKindAbout(kind), func() {
+				csig := ui.NewSignal(on)
+				box := s.pointerKeys(ui.Checkbox(csig, "").Key("skip-part-" + string(kind))).Label(locales.SkipPartsKindSkip(partKindName(kind)))
+				box.OnChange(func() {
+					kinds := slices.DeleteFunc(slices.Clone(s.set.SkipParts.Kinds), func(k sponsorblock.Kind) bool { return k == kind })
+					if csig.Peek() {
+						kinds = append(kinds, kind)
+					}
+					s.set.SkipParts.Kinds = kinds
+					s.save()
+				})
+			}, "sponsorblock skip part")
+		}
+	})
 }
 
 func init() { addSettings(partRows, 30, (*shell).highlightRow) }
@@ -94,19 +95,18 @@ func init() { addSettings(partRows, 30, (*shell).highlightRow) }
 // highlightRow marks the highlight SponsorBlock tells of a video, while
 // parts are skipped.
 func (s *shell) highlightRow() {
-	if !s.set.SkipParts.On {
-		return
-	}
-	s.row(locales.SkipPartsHighlightTitle(), locales.SkipPartsHighlightAbout(), func() {
-		on := s.set.SkipParts.Highlight
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		box := s.pointerKeys(ui.Checkbox(&on, "").Key("part-highlight")).Label(locales.SkipPartsHighlightMark())
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if box.Changed() {
-			s.set.SkipParts.Highlight = on
-			s.save()
-		}
-	}, "sponsorblock highlight jump")
+	sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
+	ui.Show(sig, func() {
+		s.row(locales.SkipPartsHighlightTitle(), locales.SkipPartsHighlightAbout(), func() {
+			on := s.set.SkipParts.Highlight
+			csig := ui.NewSignal(on)
+			box := s.pointerKeys(ui.Checkbox(csig, "").Key("part-highlight")).Label(locales.SkipPartsHighlightMark())
+			box.OnChange(func() {
+				s.set.SkipParts.Highlight = csig.Peek()
+				s.save()
+			})
+		}, "sponsorblock highlight jump")
+	})
 }
 
 func init() { addSettings(partRows, 40, (*shell).partServerRow) }
@@ -114,21 +114,21 @@ func init() { addSettings(partRows, 40, (*shell).partServerRow) }
 // partServerRow names the mirror of SponsorBlock to ask in its place,
 // while parts are skipped.
 func (s *shell) partServerRow() {
-	if !s.set.SkipParts.On {
-		return
-	}
-	s.row(locales.SkipPartsServerTitle(), locales.SkipPartsServerAbout(), func() {
-		in, _ := s.settingInput("part-server", s.set.SkipParts.Server, func(address string) {
-			server := sponsorblock.Server(address)
-			if address != "" && server == "" {
-				s.notes = append(s.notes, notice(locales.SkipPartsServerUse(sponsorblock.ServerURL)))
-				return
-			}
-			s.set.SkipParts.Server = server
-			s.save()
-		})
-		in.Placeholder(sponsorblock.ServerURL).Width(260).Label(locales.SkipPartsServerLabel())
-	}, "sponsorblock mirror address")
+	sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
+	ui.Show(sig, func() {
+		s.row(locales.SkipPartsServerTitle(), locales.SkipPartsServerAbout(), func() {
+			in, _ := s.settingInput("part-server", s.set.SkipParts.Server, func(address string) {
+				server := sponsorblock.Server(address)
+				if address != "" && server == "" {
+					s.notes = append(s.notes, notice(locales.SkipPartsServerUse(sponsorblock.ServerURL)))
+					return
+				}
+				s.set.SkipParts.Server = server
+				s.save()
+			})
+			in.Placeholder(sponsorblock.ServerURL).Style(style.Width(260)).Label(locales.SkipPartsServerLabel())
+		}, "sponsorblock mirror address")
+	})
 }
 
 func init() { addSettings(partRows, 50, (*shell).partCredit) }
@@ -137,8 +137,6 @@ func init() { addSettings(partRows, 50, (*shell).partCredit) }
 func (s *shell) partCredit() {
 	k := &s.lk
 	s.found("", sponsorblock.Credit, func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.RichText(func() {
 			ui.Text(locales.SkipPartsCreditBefore())
 			s.linkOf("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/")

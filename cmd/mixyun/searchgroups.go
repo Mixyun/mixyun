@@ -752,8 +752,7 @@ func (s *shell) nearVariableRows(key string, e ui.Element, heights []float32) (f
 	for _, h := range heights {
 		total += h
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, winH := c.Size()
+	winH := c.Size().Peek().Height
 	previous, known := s.listTops[key]
 	top := s.followMoves(key, e)
 	margin := winH
@@ -797,42 +796,29 @@ func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSong
 	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Radius(k.round(height)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	btn := s.buttonBase().
-		Style(style.Height(height), style.Padding(0, 8), style.Gap(5), style.Radius(k.round(height)), style.Cursor(style.CursorPointer), style.NoShrink(true)).Tooltip(label).
-		Label(label).Expanded(expanded)
+	btnAttrs := []style.Attr{
+		style.Height(height), style.Padding(0, 8), style.Gap(5), style.Radius(k.round(height)),
+		style.Cursor(style.CursorPointer), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(k.border),
+		style.Background(k.surface2), style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+	}
 	ink := k.muted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case current && k.tonal:
 		ink = k.selectedText
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		btn.Background(k.selectedSub.Alpha(0.18)).Border(1, k.selectedSub.Alpha(0.4))
+		btnAttrs = append(btnAttrs, style.Background(k.selectedSub.Alpha(0.18)), style.BorderColor(k.selectedSub.Alpha(0.4)))
 	case current:
 		ink = k.accentText
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		btn.Background(k.accentText.Alpha(0.16)).Border(1, k.accentText.Alpha(0.35))
+		btnAttrs = append(btnAttrs, style.Background(k.accentText.Alpha(0.16)), style.BorderColor(k.accentText.Alpha(0.35)))
 	case expanded:
 		ink = k.accent
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		btn.Background(k.accent.Alpha(0.14)).Border(1, k.accent.Alpha(0.45))
-	case btn.Hovered():
-		ink = k.text
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		btn.Background(k.hover).Border(1, k.outline)
-	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		btn.Background(k.surface2).Border(1, k.border)
+		btnAttrs = append(btnAttrs, style.Background(k.accent.Alpha(0.14)), style.BorderColor(k.accent.Alpha(0.45)))
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if activePlay != nil && (btn.Pressed() || btn.FocusVisible()) {
-		*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
-	}
+	btnAttrs = append(btnAttrs, style.TextColor(ink))
+	btn := s.buttonBase().Style(btnAttrs...).Tooltip(label).Label(label).Expanded(expanded)
 	btn.OnClick(func() {
+		if activePlay != nil {
+			*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		}
 		s.toggleSearchGroup(g)
 	})
 	btn.Children(func() {
@@ -848,15 +834,12 @@ func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSong
 				text = count(len(g.platforms))
 			}
 		}
-		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(text).Style(style.FontSize(k.captionSize()), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
+		ui.Text(text).Style(style.FontSize(k.captionSize()), style.SingleLine(true), style.NoShrink(true))
 		chevron := "chevronRight"
 		if expanded {
 			chevron = "chevronDown"
 		}
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon(chevron)).Style(style.FontSize(13), style.TextColor(ink), style.NoShrink(true))
+		ui.Icon(icon(chevron)).Style(style.FontSize(13), style.NoShrink(true))
 	})
 }
 
@@ -906,21 +889,20 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 				if s.a.IsDisliked(t.ID) || s.missingFile(t) || s.hides(t) {
 					ink = k.muted
 				}
-				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				row := ui.Row().Key(key+"-variant-"+variantKey).Style(style.Padding(2, 4), style.Gap(6), style.Radius(k.radiusSm), style.Align(style.Center))
+				rowAttrs := []style.Attr{style.Padding(2, 4), style.Gap(6), style.Radius(k.radiusSm), style.Align(style.Center)}
 				if !s.phone.on {
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-					row.Height(s.searchVariantHeight())
+					rowAttrs = append(rowAttrs, style.Height(s.searchVariantHeight()))
 				}
 				switch {
 				case isPlaying:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					row.Background(k.selected)
+					rowAttrs = append(rowAttrs, style.Background(k.selected))
 					ink, sub = k.selectedText, k.selectedSub
 				case isSelected:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					row.Background(k.accent.Alpha(0.12))
+					rowAttrs = append(rowAttrs, style.Background(k.accent.Alpha(0.12)))
 				}
+				row := ui.Row().Key(key + "-variant-" + variantKey).Style(rowAttrs...)
+				hovered := ui.NewSignal(false)
+				row.OnHover(hovered.Set)
 				menu := func(m *ui.Menu) {
 					s.recordingMenu(m, g, t)
 					s.trackMenu(m, t)
@@ -929,22 +911,13 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 					}
 				}
 				row.ContextMenu(menu)
-				hovered := hovers(row)
 				row.Children(func() {
-					// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-					// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					pickBtn := s.buttonBase().
-						Style(style.Grow(1), style.MinWidth(0), style.Padding(6, 8), style.Gap(10), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(locales.SearchGroupPickLabel(srcLabel, t.Title))
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if !isPlaying && pickBtn.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						pickBtn.Background(k.hover)
-					}
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					if o.activePlay != nil && (pickBtn.Pressed() || pickBtn.FocusVisible()) {
-						*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
-					}
+						Style(style.Grow(1), style.MinWidth(0), style.Padding(6, 8), style.Gap(10), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(k.hover))).Label(locales.SearchGroupPickLabel(srcLabel, t.Title))
 					pickBtn.OnClick(func() {
+						if o.activePlay != nil {
+							*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+						}
 						s.pickSearchTrack(g, t)
 						if isPlaying {
 							s.p.Toggle()
@@ -1043,16 +1016,22 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 						})
 					}
 					s.downloadMark(key+"-variant-dl-"+variantKey, t, isPlaying)
-					switch {
-					case s.a.IsDisliked(t.ID):
+					liked := s.a.IsLiked(t.ID)
+					if s.a.IsDisliked(t.ID) {
 						s.dislikeButton(key+"-variant-dislike-"+variantKey, t, 14)
-					case hovered || s.a.IsLiked(t.ID):
-						s.likeButton(key+"-variant-like-"+variantKey, t, 14)
+					} else {
+						ui.Show(func() bool { return hovered.Get() || liked }, func() {
+							s.likeButton(key+"-variant-like-"+variantKey, t, 14)
+						})
 					}
 					more := s.iconButton(key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
-					if !hovered && !more.FocusVisible() && !onPhone {
-						// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-						more.Style(ui.LiveOpacity(0))
+					if !onPhone {
+						more.Style(style.Opacity(func() float32 {
+							if hovered.Get() {
+								return 1
+							}
+							return 0
+						}), style.FocusVisible(style.Opacity(1)))
 					}
 				})
 			}

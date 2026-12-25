@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -134,10 +135,9 @@ func (s *shell) settingsFileProblem() {
 	if p == "" {
 		return
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	s.alert(locales.SettingsFileMistake(), locales.SettingsFileGoesOn(sentence(p)), func() {
 		s.button("settings-file-fix", locales.SettingsFileOpenJSON(), true).OnClick(func() {
 			s.openSettingsFile()
 		})
-	}).Margin(0, 0, 32)
+	}).Style(style.Margin(0, 0, 32))
 }

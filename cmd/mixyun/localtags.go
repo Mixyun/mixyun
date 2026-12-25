@@ -46,19 +46,19 @@ type tagForm struct {
 // coverSet once the user chose another or took it away; and while it
 // writes, how many songs it wrote, and why the last save failed.
 type tagEditor struct {
-	open     bool
+	open     ui.Signal[bool]
 	album    bool
 	ids      []string
 	name     string
 	from     string
 	form     tagForm
 	was      tagForm
-	cover    *tagwrite.Picture
-	coverURL string
+	cover    ui.Signal[*tagwrite.Picture]
+	coverURL ui.Signal[string]
 	coverSet bool
-	saving   bool
-	done     int
-	problem  string
+	saving   ui.Signal[bool]
+	done     ui.Signal[int]
+	problem  ui.Signal[string]
 	seq      int
 }
 
@@ -67,16 +67,16 @@ type tagEditor struct {
 // one chosen, "" while the search names a new one, what moving there
 // writes besides, and while it writes, why the last move failed.
 type albumMover struct {
-	open    bool
+	open    ui.Signal[bool]
 	track   media.Track
-	query   string
+	query   ui.Signal[string]
 	shownQ  string
 	version uint64
 	found   []media.Album
-	chosen  string
-	note    string
-	saving  bool
-	problem string
+	chosen  ui.Signal[string]
+	note    ui.Signal[string]
+	saving  ui.Signal[bool]
+	problem ui.Signal[string]
 	seq     int
 }
 
@@ -128,13 +128,20 @@ func (s *shell) editInfo(t media.Track) {
 				return
 			}
 			s.tagDialogs.seq++
+			e := &s.tagDialogs.edit
 			form := formOf(ft.Tags)
 			from := ""
 			if t.Album != nil {
 				from = t.Album.ID
 			}
-			s.tagDialogs.edit = tagEditor{open: true, ids: []string{t.ID}, name: t.Title, from: from, form: form, was: form,
-				cover: ft.Tags.Cover, coverURL: ft.CoverURL, seq: s.tagDialogs.seq}
+			e.album, e.ids, e.name, e.from = false, []string{t.ID}, t.Title, from
+			e.form, e.was, e.coverSet, e.seq = form, form, false, s.tagDialogs.seq
+			e.cover.Set(ft.Tags.Cover)
+			e.coverURL.Set(ft.CoverURL)
+			e.saving.Set(false)
+			e.done.Set(0)
+			e.problem.Set("")
+			e.open.Set(true)
 		})
 	}()
 }
@@ -169,9 +176,16 @@ func (s *shell) editAlbum(id string) {
 				return
 			}
 			s.tagDialogs.seq++
+			e := &s.tagDialogs.edit
 			form := formOf(tags)
-			s.tagDialogs.edit = tagEditor{open: true, album: true, ids: ids, name: a.Title, from: id, form: form, was: form,
-				cover: tags.Cover, coverURL: url, seq: s.tagDialogs.seq}
+			e.album, e.ids, e.name, e.from = true, ids, a.Title, id
+			e.form, e.was, e.coverSet, e.seq = form, form, false, s.tagDialogs.seq
+			e.cover.Set(tags.Cover)
+			e.coverURL.Set(url)
+			e.saving.Set(false)
+			e.done.Set(0)
+			e.problem.Set("")
+			e.open.Set(true)
 		})
 	}()
 }
@@ -257,78 +271,70 @@ func splitNames(s string) []string {
 // tagDialog shows Edit info… or Edit album…, over the window.
 func (s *shell) tagDialog() {
 	e := &s.tagDialogs.edit
-	if !e.open {
-		return
-	}
 	k := &s.lk
-	title := locales.LocalTagsEditInfoTitle()
-	if e.album {
-		title = locales.LocalTagsEditAlbumTitle()
-	}
-	submitted := false
-	s.dialog(&e.open, dialogOptions{key: "tags", title: title, width: 560, alert: e.saving}, func() {
-		about := locales.LocalTagsAboutSong(e.name)
+	ui.Show(&e.open, func() {
+		title := locales.LocalTagsEditInfoTitle()
 		if e.album {
-			about = locales.LocalTagsAboutAlbum(len(e.ids), e.name)
+			title = locales.LocalTagsEditAlbumTitle()
 		}
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(about).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted))
-		ui.Column().Style(style.Gap(12)).Children(func() {
-			field := func(key, label string, value *string, width float32, focus bool) {
-				ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
-					in := ui.TextInput(value).Key("tags-" + key).Label(label).Style(style.Width(width))
-					if focus {
-						in.AutoFocus()
-					}
-					// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-					submitted = submitted || in.Submitted()
-				})
+		save := func() {
+			if !e.saving.Peek() {
+				s.saveTags()
 			}
-			if !e.album {
-				field("title", locales.LocalTagsTitle(), &e.form.title, 360, true)
-				field("artists", locales.LocalTagsArtists(), &e.form.artists, 360, false)
+		}
+		s.dialog(&e.open, dialogOptions{key: "tags", title: title, width: 560, alert: e.saving.Get()}, func() {
+			about := locales.LocalTagsAboutSong(e.name)
+			if e.album {
+				about = locales.LocalTagsAboutAlbum(len(e.ids), e.name)
 			}
-			field("album", locales.LocalTagsAlbum(), &e.form.album, 360, e.album)
-			field("album-artists", locales.LocalTagsAlbumArtist(), &e.form.albumArtists, 360, false)
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.LocalTagsSeparate()).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.Margin(0, 0, 0, 128))
-			if !e.album {
-				field("track", locales.LocalTagsTrack(), &e.form.track, 96, false)
-				field("disc", locales.LocalTagsDisc(), &e.form.disc, 96, false)
+			ui.Text(about).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted))
+			ui.Column().Style(style.Gap(12)).Children(func() {
+				field := func(key, label string, value *string, width float32, focus bool) {
+					ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
+						ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
+						sig := ui.NewSignal(*value)
+						input := keyboard(ui.TextInputBase(sig), fieldFind).OnChange(func() {
+							*value = sig.Peek()
+						}).OnSubmit(save)
+						in := input.Key("tags-" + key).Label(label).Style(style.Width(width))
+						if focus {
+							in.AutoFocus()
+						}
+					})
+				}
+				if !e.album {
+					field("title", locales.LocalTagsTitle(), &e.form.title, 360, true)
+					field("artists", locales.LocalTagsArtists(), &e.form.artists, 360, false)
+				}
+				field("album", locales.LocalTagsAlbum(), &e.form.album, 360, e.album)
+				field("album-artists", locales.LocalTagsAlbumArtist(), &e.form.albumArtists, 360, false)
+				ui.Text(locales.LocalTagsSeparate()).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.Margin(0, 0, 0, 128))
+				if !e.album {
+					field("track", locales.LocalTagsTrack(), &e.form.track, 96, false)
+					field("disc", locales.LocalTagsDisc(), &e.form.disc, 96, false)
+				}
+				field("year", locales.LocalTagsYear(), &e.form.year, 96, false)
+				if !e.album {
+					field("genre", locales.LocalTagsGenre(), &e.form.genre, 360, false)
+				}
+				s.tagCover(e)
+			})
+			ui.Show(func() bool { return e.problem.Get() != "" }, func() {
+				ui.Text(func() string { return e.problem.Get() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+			})
+		}, func() {
+			s.dialogButton("tags-cancel", locales.LibraryCancel(), false).Disabled(func() bool { return e.saving.Get() }).OnClick(func() {
+				e.open.Set(false)
+			})
+			label := locales.LibrarySave()
+			if e.saving.Get() {
+				label = locales.LocalTagsSaving()
+				if len(e.ids) > 1 {
+					label = locales.LocalTagsSavingCount(e.done.Get()+1, len(e.ids))
+				}
 			}
-			field("year", locales.LocalTagsYear(), &e.form.year, 96, false)
-			if !e.album {
-				field("genre", locales.LocalTagsGenre(), &e.form.genre, 360, false)
-			}
-			s.tagCover(e)
+			s.dialogButton("tags-save", label, true).Disabled(func() bool { return e.saving.Get() }).OnClick(save)
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if e.problem != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(e.problem).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
-		}
-	}, func() {
-		// TODO(mygo 1.0): this handler changes e.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("tags-cancel", locales.LibraryCancel(), false).Disabled(e.saving).OnClick(func() {
-			e.open = false
-		})
-		label := locales.LibrarySave()
-		if e.saving {
-			label = locales.LocalTagsSaving()
-			if len(e.ids) > 1 {
-				label = locales.LocalTagsSavingCount(e.done+1, len(e.ids))
-			}
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if (s.dialogButton("tags-save", label, true).Disabled(e.saving).Clicked() || submitted) && !e.saving {
-			s.saveTags()
-		}
 	})
 }
 
@@ -337,25 +343,23 @@ func (s *shell) tagDialog() {
 func (s *shell) tagCover(e *tagEditor) {
 	k := &s.lk
 	ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.LocalTagsCover()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if e.cover != nil {
-			s.cover("tags-cover-art", []media.Image{{URL: e.coverURL}}, 72, false)
-		} else {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Show(func() bool { return e.cover.Get() != nil }, func() {
+			s.cover("tags-cover-art", []media.Image{{URL: e.coverURL.Get()}}, 72, false)
+		}, func() {
 			ui.Text(locales.LocalTagsNone()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		}
+		})
 		ui.Column().Style(style.Gap(8)).Children(func() {
-			s.dialogButton("tags-cover-choose", locales.LocalTagsChooseImage(), false).Disabled(e.saving).OnClick(func() {
+			s.dialogButton("tags-cover-choose", locales.LocalTagsChooseImage(), false).Disabled(func() bool { return e.saving.Get() }).OnClick(func() {
 				s.chooseTagCover(e.seq)
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if e.cover != nil && s.dialogButton("tags-cover-remove", locales.LocalTagsRemoveCover(), false).Disabled(e.saving).Clicked() {
-				e.cover, e.coverURL, e.coverSet = nil, "", true
-			}
+			ui.Show(func() bool { return e.cover.Get() != nil }, func() {
+				s.dialogButton("tags-cover-remove", locales.LocalTagsRemoveCover(), false).Disabled(func() bool { return e.saving.Get() }).OnClick(func() {
+					e.cover.Set(nil)
+					e.coverURL.Set("")
+					e.coverSet = true
+				})
+			})
 		})
 	})
 }
@@ -378,14 +382,17 @@ func (s *shell) chooseTagCover(seq int) {
 		}
 		s.update(func() {
 			e := &s.tagDialogs.edit
-			if !e.open || e.seq != seq {
+			if !e.open.Peek() || e.seq != seq {
 				return
 			}
 			if err != nil {
-				e.problem = locales.LocalTagsBadImage(err.Error())
+				e.problem.Set(locales.LocalTagsBadImage(err.Error()))
 				return
 			}
-			e.cover, e.coverURL, e.coverSet, e.problem = &pic, url, true, ""
+			e.cover.Set(&pic)
+			e.coverURL.Set(url)
+			e.coverSet = true
+			e.problem.Set("")
 		})
 	}()
 }
@@ -396,51 +403,54 @@ func (s *shell) saveTags() {
 	e := &s.tagDialogs.edit
 	t, fields, err := e.form.tags(e.was)
 	if err != nil {
-		e.problem = err.Error()
+		e.problem.Set(err.Error())
 		return
 	}
 	if e.coverSet {
-		t.Cover, fields = e.cover, fields|tagwrite.Cover
+		t.Cover, fields = e.cover.Peek(), fields|tagwrite.Cover
 	}
 	if fields == 0 {
-		e.open = false
+		e.open.Set(false)
 		return
 	}
-	e.saving, e.done, e.problem = true, 0, ""
+	e.saving.Set(true)
+	e.done.Set(0)
+	e.problem.Set("")
 	seq, ids, name, album, from := e.seq, slices.Clone(e.ids), e.name, e.album, e.from
 	go func() {
 		n, err := s.svc.LocalFiles.EditTags(ids, t, fields, func(done int) {
 			s.update(func() {
 				if e := &s.tagDialogs.edit; e.seq == seq {
-					e.done = done
+					e.done.Set(done)
 				}
 			})
 		})
 		s.update(func() {
 			e := &s.tagDialogs.edit
-			mine := e.open && e.seq == seq
+			mine := e.open.Peek() && e.seq == seq
 			if mine {
-				e.saving = false
+				e.saving.Set(false)
 			}
 			if n > 0 {
 				s.retagged(ids, from)
 			}
 			switch {
 			case err != nil && mine:
-				e.problem = sentenceOf(err.Error())
+				msg := sentenceOf(err.Error())
 				if n > 0 {
-					e.problem = locales.LocalTagsSavedSome(n, len(ids), e.problem)
+					msg = locales.LocalTagsSavedSome(n, len(ids), msg)
 				}
+				e.problem.Set(msg)
 			case err != nil:
 				s.notes = append(s.notes, noticeOf(err))
 			case album:
 				if mine {
-					e.open = false
+					e.open.Set(false)
 				}
 				s.notes = append(s.notes, notice(locales.LocalTagsSavedAlbum(name, n)))
 			default:
 				if mine {
-					e.open = false
+					e.open.Set(false)
 				}
 				s.notes = append(s.notes, notice(locales.LocalTagsSavedTags(name)))
 			}
@@ -496,7 +506,14 @@ func (s *shell) moveToAlbum(t media.Track) {
 				return
 			}
 			s.tagDialogs.seq++
-			s.tagDialogs.move = albumMover{open: true, track: t, seq: s.tagDialogs.seq}
+			mv := &s.tagDialogs.move
+			mv.track, mv.seq, mv.shownQ, mv.version, mv.found = t, s.tagDialogs.seq, "", 0, nil
+			mv.query.Set("")
+			mv.chosen.Set("")
+			mv.note.Set("")
+			mv.saving.Set(false)
+			mv.problem.Set("")
+			mv.open.Set(true)
 		})
 	}()
 }
@@ -506,11 +523,12 @@ func (s *shell) moveToAlbum(t media.Track) {
 // changed, not in each frame.
 func (s *shell) moveFound(mv *albumMover) []media.Album {
 	v := s.svc.LocalFiles.Version()
-	if mv.found != nil && mv.shownQ == mv.query && mv.version == v {
+	q := mv.query.Get()
+	if mv.found != nil && mv.shownQ == q && mv.version == v {
 		return mv.found
 	}
-	mv.shownQ, mv.version, mv.found = mv.query, v, []media.Album{}
-	words := strings.Fields(fold(mv.query))
+	mv.shownQ, mv.version, mv.found = q, v, []media.Album{}
+	words := strings.Fields(fold(q))
 	for _, a := range s.svc.LocalFiles.Albums() {
 		if mv.track.Album != nil && a.ID == mv.track.Album.ID {
 			continue
@@ -523,9 +541,6 @@ func (s *shell) moveFound(mv *albumMover) []media.Album {
 			}
 		}
 	}
-	if mv.chosen != "" && !slices.ContainsFunc(mv.found, func(a media.Album) bool { return a.ID == mv.chosen }) {
-		mv.chosen, mv.note = "", ""
-	}
 	return mv.found
 }
 
@@ -534,91 +549,79 @@ func (s *shell) moveFound(mv *albumMover) []media.Album {
 // names.
 func (s *shell) moveDialog() {
 	mv := &s.tagDialogs.move
-	if !mv.open {
-		return
-	}
 	k := &s.lk
-	var in ui.Element
-	query := strings.TrimSpace(mv.query)
-	s.dialog(&mv.open, dialogOptions{key: "move-album", title: locales.LocalTagsMoveTitle(), width: 520, alert: mv.saving}, func() {
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(locales.LocalTagsMoveAbout(mv.track.Title)).
-			Style(style.FontSize(k.bodySize()), style.TextColor(k.muted))
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep mv.query in a *ui.Signal and pass it
-		in = keyboard(ui.TextInput(&mv.query).Key("move-album-find"), fieldFind).AutoFocus().Label(locales.LocalTagsAlbum()).
-			Placeholder(k.sentence(locales.LocalTagsFindAlbum())).Style(style.Width(400))
-		found := s.moveFound(mv)
-		ui.Column().Style(style.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for i, a := range found {
-				// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				b := s.buttonBase().Style(style.Radius(k.radiusSm), style.Padding(8, 12), style.Justify(style.Start), style.Cursor(style.CursorPointer), style.BorderWidth(2), style.BorderColor(style.Transparent)).Label(a.Title + ", " + names(a.Artists))
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				switch {
-				case a.ID == mv.chosen:
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Background(k.surface2).Border(2, k.accent)
-				case b.Hovered():
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Background(k.surface2)
+	ui.Show(&mv.open, func() {
+		ready := func() bool {
+			return !mv.saving.Get() && (mv.chosen.Get() != "" || strings.TrimSpace(mv.query.Get()) != "")
+		}
+		move := func() {
+			if ready() {
+				s.moveSong()
+			}
+		}
+		s.dialog(&mv.open, dialogOptions{key: "move-album", title: locales.LocalTagsMoveTitle(), width: 520, alert: mv.saving.Get()}, func() {
+			ui.Text(locales.LocalTagsMoveAbout(mv.track.Title)).
+				Style(style.FontSize(k.bodySize()), style.TextColor(k.muted))
+			input := keyboard(ui.TextInputBase(&mv.query), fieldFind).OnChange(func() {
+				found := s.moveFound(mv)
+				if chosen := mv.chosen.Peek(); chosen != "" && !slices.ContainsFunc(found, func(a media.Album) bool { return a.ID == chosen }) {
+					mv.chosen.Set("")
+					mv.note.Set("")
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if b.Clicked() && !mv.saving {
-					mv.chosen, mv.note = a.ID, s.moveNote(mv.track, a)
-				}
-				b.Children(func() {
-					ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-						s.cover("move-album-art-"+count(i), a.Artwork, 40, false)
-						ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-							// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(a.Title).Style(style.FontSize(k.bodySize()), style.MaxLines(1))
-							// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Text(names(a.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(1))
+			}).OnSubmit(move)
+			input.Key("move-album-find").AutoFocus().Label(locales.LocalTagsAlbum()).
+				Placeholder(k.sentence(locales.LocalTagsFindAlbum())).Style(style.Width(400))
+			found := ui.NewMemoFunc(func() []media.Album { return s.moveFound(mv) }, nil)
+			ui.Column().Style(style.Gap(4)).Children(func() {
+				ui.For(found, func(a media.Album) string { return a.ID }, func(a media.Album) {
+					b := s.buttonBase().Style(
+						style.Radius(k.radiusSm), style.Padding(8, 12), style.Justify(style.Start), style.Cursor(style.CursorPointer),
+						style.BorderWidth(2), style.BorderColor(style.Transparent),
+						style.Hover(style.Background(k.surface2)),
+						style.When(func() bool { return mv.chosen.Get() == a.ID }, style.Background(k.surface2), style.BorderColor(k.accent)),
+					).Label(a.Title + ", " + names(a.Artists))
+					b.OnClick(func() {
+						if !mv.saving.Peek() {
+							mv.chosen.Set(a.ID)
+							mv.note.Set(s.moveNote(mv.track, a))
+						}
+					})
+					b.Children(func() {
+						ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+							s.cover("move-album-art-"+a.ID, a.Artwork, 40, false)
+							ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+								ui.Text(a.Title).Style(style.FontSize(k.bodySize()), style.MaxLines(1))
+								ui.Text(names(a.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(1))
+							})
 						})
 					})
 				})
+			})
+			ui.Show(func() bool {
+				q := strings.TrimSpace(mv.query.Get())
+				return len(found.Get()) == 0 && q != ""
+			}, func() {
+				ui.Text(locales.LocalTagsNoAlbum()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			})
+			ui.Show(func() bool { return mv.note.Get() != "" }, func() {
+				ui.Text(func() string { return mv.note.Get() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			})
+			ui.Show(func() bool { return mv.problem.Get() != "" }, func() {
+				ui.Text(func() string { return mv.problem.Get() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+			})
+		}, func() {
+			s.dialogButton("move-album-cancel", locales.LibraryCancel(), false).Disabled(func() bool { return mv.saving.Get() }).OnClick(func() {
+				mv.open.Set(false)
+			})
+			label := locales.LocalTagsMoveNew()
+			if mv.chosen.Get() != "" {
+				label = locales.LocalTagsMove()
 			}
+			if mv.saving.Get() {
+				label = locales.LocalTagsMoving()
+			}
+			s.dialogButton("move-album-ok", label, true).Disabled(func() bool { return !ready() }).OnClick(move)
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(found) == 0 && query != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.LocalTagsNoAlbum()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if mv.note != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(mv.note).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if mv.problem != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(mv.problem).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
-		}
-	}, func() {
-		// TODO(mygo 1.0): this handler changes mv.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("move-album-cancel", locales.LibraryCancel(), false).Disabled(mv.saving).OnClick(func() {
-			mv.open = false
-		})
-		label := locales.LocalTagsMove()
-		if mv.chosen == "" {
-			label = locales.LocalTagsMoveNew()
-		}
-		if mv.saving {
-			label = locales.LocalTagsMoving()
-		}
-		ready := !mv.saving && (mv.chosen != "" || query != "")
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if (s.dialogButton("move-album-ok", label, true).Disabled(!ready).Clicked() || in.Submitted()) && ready {
-			s.moveSong()
-		}
 	})
 }
 
@@ -637,8 +640,12 @@ func (s *shell) moveNote(t media.Track, a media.Album) string {
 // album chosen, or to a new one of the search's name.
 func (s *shell) moveSong() {
 	mv := &s.tagDialogs.move
-	mv.saving, mv.problem = true, ""
-	seq, t, chosen, title := mv.seq, mv.track, mv.chosen, strings.TrimSpace(mv.query)
+	mv.saving.Set(true)
+	mv.problem.Set("")
+	if mv.chosen.Get() == "" {
+		mv.note.Set("")
+	}
+	seq, t, chosen, title := mv.seq, mv.track, mv.chosen.Get(), strings.TrimSpace(mv.query.Get())
 	for _, a := range mv.found {
 		if a.ID == chosen {
 			title = a.Title
@@ -657,18 +664,18 @@ func (s *shell) moveSong() {
 		}
 		s.update(func() {
 			mv := &s.tagDialogs.move
-			mine := mv.open && mv.seq == seq
+			mine := mv.open.Peek() && mv.seq == seq
 			if mine {
-				mv.saving = false
+				mv.saving.Set(false)
 			}
 			switch {
 			case err != nil && mine:
-				mv.problem = sentenceOf(err.Error())
+				mv.problem.Set(sentenceOf(err.Error()))
 			case err != nil:
 				s.notes = append(s.notes, noticeOf(err))
 			default:
 				if mine {
-					mv.open = false
+					mv.open.Set(false)
 				}
 				s.retagged([]string{t.ID}, from)
 				s.notes = append(s.notes, notice(locales.LocalTagsMoved(t.Title, title)))

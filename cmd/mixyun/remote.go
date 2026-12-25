@@ -30,13 +30,33 @@ type remoteView struct {
 	seekAt, volumeAt time.Time
 	// codeOpen is whether the dialog of the code this computer shows is
 	// open, for the code codeOf: closing it refuses the pairing.
-	codeOpen bool
+	codeOpen *ui.Signal[bool]
 	codeOf   string
 	// turning is the switch of Settings › Remote control while it turns
 	// remote control on or off.
 	turning *bool
 	// handing is set while what plays here moves to another computer.
 	handing bool
+	// Signals mirror the fields for the retained page's bindings.
+	codeSig    *ui.Signal[string]
+	seekSig    *ui.Signal[float64]
+	volumeSig  *ui.Signal[float64]
+	handingSig *ui.Signal[bool]
+}
+
+func (r *remoteView) ensureSignals() {
+	if r.codeSig == nil {
+		r.codeSig = ui.NewSignal(r.code)
+	}
+	if r.seekSig == nil {
+		r.seekSig = ui.NewSignal(r.seekTo)
+	}
+	if r.volumeSig == nil {
+		r.volumeSig = ui.NewSignal(r.volume)
+	}
+	if r.handingSig == nil {
+		r.handingSig = ui.NewSignal(r.handing)
+	}
 }
 
 // remotePath is the page of the computer id.

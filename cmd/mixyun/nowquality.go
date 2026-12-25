@@ -61,9 +61,9 @@ func fitQualityLine(line string, available float32, font string, size float32) s
 		if last < 0 {
 			break
 		}
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		width, _ := c.MeasureText(0, ui.Span{Text: line, Style: style.Of(style.Font(font), style.FontSize(size))})
-		if width+2 <= available {
+		_ = c
+		layout := ui.ShapeText(line, style.Of(style.Font(font), style.FontSize(size)), 0)
+		if layout.Width+2 <= available {
 			break
 		}
 		line = line[:last]

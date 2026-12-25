@@ -268,10 +268,8 @@ func (s *shell) withDownload(menu func(m *ui.Menu), d *downloadHead) func(m *ui.
 			return
 		}
 		m.Separator()
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if a := s.downloadOf(d); m.Item(a.item).Chosen() {
-			a.run()
-		}
+		a := s.downloadOf(d)
+		m.Item(a.item).OnClick(func() { a.run() })
 	}
 }
 
@@ -418,8 +416,7 @@ func (s *shell) downloadsLibrary() {
 	}
 	problem := func() {
 		if st.Problem != "" {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			s.alert(locales.DownloadsProblemTitle(), locales.DownloadsProblemMessage(st.Problem), nil).Margin(0, 0, 32)
+			s.alert(locales.DownloadsProblemTitle(), locales.DownloadsProblemMessage(st.Problem), nil).Style(style.Margin(0, 0, 32))
 		}
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -433,9 +430,8 @@ func (s *shell) downloadsLibrary() {
 			ui.Text(k.words(locales.DownloadsEmptyTitle())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 			// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(locales.DownloadsEmptyLine()).
-				Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640)).Margin(0, 0, 24)
+				Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
 		}
 		s.downloadsFolderLine(st)
 		problem()
@@ -473,14 +469,16 @@ func (s *shell) downloadsLibrary() {
 		title = shownTitle(col.ID, col.Title)
 	}
 	s.sectionHead(title, func() {
-		if s.downloadsOf != "" && s.link("downloads-all", locales.DownloadsShowAll()) {
-			s.downloadsOf = ""
+		if s.downloadsOf != "" {
+			link := s.linkOf(k.sentence(locales.DownloadsShowAll()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() {
+				s.downloadsOf = ""
+			})
 		}
 	})
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(tracks) > 0 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Style(style.Gap(8)).Margin(0, 0, 16).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Margin(0, 0, 16)).Children(func() {
 			s.button("downloads-play", locales.LibraryPlay(), true).OnClick(func() {
 				s.playAll(tracks, false)
 			})
@@ -497,8 +495,7 @@ func (s *shell) downloadsLibrary() {
 	s.trackList("downloads", view.tracks, trackListOptions{art: true, album: true, empty: empty})
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if st.Tracks > 0 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Margin(32, 0, 0).Children(func() {
+		ui.Row().Style(style.Margin(32, 0, 0, 0)).Children(func() {
 			s.button("downloads-remove-all", locales.DownloadsRemoveAll(), false).OnClick(func() {
 				s.ask(locales.DownloadsRemoveAll(), locales.DownloadsRemoveAllQuestion(st.Tracks, byteSize(st.Bytes)),
 					locales.LibraryRemove(), func() {
@@ -514,17 +511,16 @@ func (s *shell) downloadsLibrary() {
 // to their folder and their settings.
 func (s *shell) downloadsFolderLine(st downloads.Status) {
 	k := &s.lk
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center)).Margin(0, 0, 24).Children(func() {
+	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
 		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.DownloadsFolderLine(st.Tracks, byteSize(st.Bytes), st.Folder)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MinWidth(0))
-		if opensFolders() && s.link("downloads-open", locales.DownloadsOpenFolder()) {
-			s.openDownloads()
+		if opensFolders() {
+			link := s.linkOf(k.sentence(locales.DownloadsOpenFolder()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() { s.openDownloads() })
 		}
-		if s.link("downloads-settings", locales.DownloadsSettings()) {
-			s.navigate("/settings/storage")
-		}
+		settingsLink := s.linkOf(k.sentence(locales.DownloadsSettings()), "").Style(style.FontSize(k.smallSize()))
+		settingsLink.OnClick(func() { s.navigate("/settings/storage") })
 	})
 }
 
@@ -541,29 +537,28 @@ func (s *shell) openDownloads() {
 // next with a way to stop it, and those that failed, with why.
 func (s *shell) downloadQueue(st downloads.Status) {
 	k := &s.lk
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Margin(0, 0, 48).Children(func() {
+	ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 		s.sectionHead(locales.DownloadsDownloading(), func() {
 			if st.Waiting > 0 {
 				label := locales.DownloadsPause()
 				if st.Paused {
 					label = locales.DownloadsResume()
 				}
-				if s.link("downloads-pause", label) {
-					s.svc.Downloads.SetPaused(!st.Paused)
-				}
-				if s.link("downloads-cancel", locales.DownloadsCancelAll()) {
+				pauseLink := s.linkOf(k.sentence(label), "").Style(style.FontSize(k.smallSize()))
+				pauseLink.OnClick(func() { s.svc.Downloads.SetPaused(!st.Paused) })
+				cancelLink := s.linkOf(k.sentence(locales.DownloadsCancelAll()), "").Style(style.FontSize(k.smallSize()))
+				cancelLink.OnClick(func() {
 					s.ask(locales.DownloadsCancelAllTitle(), locales.DownloadsCancelAllQuestion(), locales.DownloadsStop(), s.svc.Downloads.CancelAll)
-				}
+				})
 			}
-			if st.Failed > 0 && s.link("downloads-retry", locales.DownloadsRetryFailed()) {
-				s.svc.Downloads.RetryFailed()
+			if st.Failed > 0 {
+				retryLink := s.linkOf(k.sentence(locales.DownloadsRetryFailed()), "").Style(style.FontSize(k.smallSize()))
+				retryLink.OnClick(func() { s.svc.Downloads.RetryFailed() })
 			}
 		})
 		if st.Waiting > 0 {
 			total := st.BatchDone + st.Waiting
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Margin(0, 0, 12).Children(func() {
+			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Margin(0, 0, 12)).Children(func() {
 				ui.ProgressBar(float64(st.BatchDone) / float64(total)).Style(style.Width(240)).Label(locales.DownloadsProgressLabel())
 				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -573,8 +568,7 @@ func (s *shell) downloadQueue(st downloads.Status) {
 		if st.Hold != "" {
 			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Text(st.Hold).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720)).Margin(0, 0, 12)
+			ui.Text(st.Hold).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720), style.Margin(0, 0, 12))
 		}
 		for _, j := range st.Jobs {
 			s.jobRow(j)
@@ -619,8 +613,9 @@ func (s *shell) jobRow(j downloads.Job) {
 		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.sentence(status)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MaxWidth(360), style.MaxLines(2), style.Shrink(1))
-		if st.Kind == downloads.Failed && s.link("job-retry-"+t.ID, locales.DownloadsRetry()) {
-			s.svc.Downloads.Retry(t.ID)
+		if st.Kind == downloads.Failed {
+			retryLink := s.linkOf(k.sentence(locales.DownloadsRetry()), "").Style(style.FontSize(k.smallSize()))
+			retryLink.OnClick(func() { s.svc.Downloads.Retry(t.ID) })
 		}
 		s.iconButton("job-cancel-"+t.ID, "close", locales.DownloadsCancelOne(t.Title), false, 14).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
@@ -643,8 +638,7 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 		sub = locales.DownloadsTileTracks(len(v.Tracks))
 	}
 	art := v.Artwork
-	open, play := s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
-		// TODO(mygo 1.0): this handler changes s.downloadsOf, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
 		m.Item(locales.DownloadsMenuShowTracks()).OnClick(func() {
 			s.downloadsOf = v.ID
 		})
@@ -652,9 +646,13 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 			s.ask(locales.DownloadsRemoveTitle(), locales.DownloadsRemoveQuestion(shownTitle(v.ID, v.Title)),
 				locales.LibraryRemove(), func() { s.svc.Downloads.RemoveCollection(v.ID) })
 		})
-	})
-	switch {
-	case play:
+	}, func() {
+		if s.downloadsOf == v.ID {
+			s.downloadsOf = ""
+		} else {
+			s.downloadsOf = v.ID
+		}
+	}, func() {
 		var tracks []media.Track
 		for _, id := range v.Tracks {
 			if t, ok := s.kept.Track(id); ok {
@@ -664,11 +662,7 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 		if len(tracks) > 0 {
 			s.playAll(tracks, false)
 		}
-	case open && s.downloadsOf == v.ID:
-		s.downloadsOf = ""
-	case open:
-		s.downloadsOf = v.ID
-	}
+	})
 }
 
 func init() { addSettings("storage", 10, (*shell).downloadSettings) }
@@ -679,9 +673,10 @@ func (s *shell) downloadSettings() {
 	s.group(locales.DownloadSettingsTitle(), func() {
 		st := s.kept.Status()
 		s.row(locales.DownloadSettingsTitle(), locales.DownloadSettingsLine(st.Tracks, byteSize(st.Bytes)), func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !onPhone && s.button("show-downloads", locales.DownloadSettingsShow(), false).Label(locales.DownloadSettingsShowLabel()).Clicked() {
-				s.navigate("/library/downloads")
+			if !onPhone {
+				s.button("show-downloads", locales.DownloadSettingsShow(), false).Label(locales.DownloadSettingsShowLabel()).OnClick(func() {
+					s.navigate("/library/downloads")
+				})
 			}
 		}, "offline")
 		folder, def := st.Folder, s.svc.Downloads.Default()
@@ -697,11 +692,11 @@ func (s *shell) downloadSettings() {
 			metered, meteredDesc = locales.DownloadSettingsMobileData(), locales.DownloadSettingsMobileDataDesc()
 		}
 		s.row(metered, meteredDesc, func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&s.set.DownloadOnMetered).Label(metered).Changed() {
+			sig := ui.NewSignal(s.set.DownloadOnMetered)
+			s.switchOf(sig).Key("download-metered").Label(metered).OnChange(func() {
+				s.set.DownloadOnMetered = sig.Peek()
 				s.save()
-			}
+			})
 		})
 		s.settingsOf(downloadRows)
 	})
@@ -739,8 +734,9 @@ func (s *shell) downloadFolderRow(folder, def string, st downloads.Status) {
 		s.button("downloads-folder-change", locales.DownloadSettingsChange(), false).Label(locales.DownloadSettingsChangeLabel()).OnClick(func() {
 			s.chooseDownloadsFolder(st)
 		})
-		if !samePath(folder, def) && s.link("downloads-folder-default", locales.DownloadSettingsUseDefault()) {
-			s.askMoveDownloads(def, st)
+		if !samePath(folder, def) {
+			link := s.linkOf(k.sentence(locales.DownloadSettingsUseDefault()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() { s.askMoveDownloads(def, st) })
 		}
 	}, folder, st.Problem)
 }

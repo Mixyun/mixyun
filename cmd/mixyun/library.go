@@ -110,7 +110,6 @@ func (s *shell) libraryPage(tab string) {
 			}
 			s.phoneLibraryHeading(labels[selected])
 		} else {
-			before := selected
 			counts := make([]int, len(ids))
 			for i, id := range ids {
 				switch id {
@@ -140,10 +139,13 @@ func (s *shell) libraryPage(tab string) {
 					counts[i] = -1
 				}
 			}
-			s.pageHeaderCounts(locales.RailLibrary(), labels, counts, &selected)
-			if selected != before {
-				s.router.Replace(libraryPath(ids[selected]))
-			}
+			sel := ui.NewSignal(selected)
+			ui.Watch(sel.Get, func(v, prev int) {
+				if v != prev && v >= 0 && v < len(ids) {
+					s.router.Replace(libraryPath(ids[v]))
+				}
+			})
+			s.pageHeaderCounts(locales.RailLibrary(), labels, counts, sel)
 		}
 		if selected >= firstPlugin {
 			s.pluginLibrary(plugins[selected-firstPlugin])
@@ -201,10 +203,7 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 		if len(visible) == 0 {
 			continue
 		}
-		// TODO(mygo 1.0): .GapX(k.gap / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapX(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .GapY(k.gap / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapY(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(k.gap/2), style.GapY(k.gap/2)).Margin(0, 0, 2*k.gap).Children(func() {
+		ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(k.gap/2), style.GapY(k.gap/2), style.Margin(0, 0, 2*k.gap)).Children(func() {
 			for _, at := range visible {
 				section, label := ids[at], labels[at]
 				glyph := libraryIcons[section]
@@ -214,12 +213,7 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 				// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 				// TODO(mygo 1.0): .Radius(k.radiusSm + max(8, 0.75*k.gap)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				tile := s.buttonBase().Style(style.Height(88), style.Padding(14), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Background(k.surface), style.Cursor(style.CursorPointer)).Label(k.words(label))
-				// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-				if tile.Pressed() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					tile.Background(k.press)
-				}
+				tile := s.buttonBase().Style(style.Height(88), style.Padding(14), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Background(k.surface), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(k.words(label))
 				tile.OnClick(func() {
 					s.navigate(libraryPath(section))
 				})
@@ -242,8 +236,7 @@ func (s *shell) phoneLibraryHeading(title string) {
 		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .FontSize(k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Text(k.words(title)).Style(style.Font(k.display), style.FontSize(k.titleSize()), style.FontWeight(style.Weight(k.titleWeight()))).Margin(8, 0, 16)
+		ui.Text(k.words(title)).Style(style.Font(k.display), style.FontSize(k.titleSize()), style.FontWeight(style.Weight(k.titleWeight())), style.Margin(8, 0, 16, 0))
 	}
 }
 
@@ -334,8 +327,7 @@ func (s *shell) likedHead(liked []media.Track) {
 		play:    func() { s.playAll(liked, false) },
 		shuffle: func() { s.shuffled(liked) },
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	row := ui.Row().Style(style.Gap(8), style.Wrap(true)).Margin(0, 0, 16)
+	row := ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16))
 	s.headed(row, h)
 	row.Children(func() {
 		s.button("liked-play", locales.LibraryPlay(), true).OnClick(func() {
@@ -366,9 +358,7 @@ func (s *shell) mixTiles(entries []pluginsources.Entry) {
 		}
 	}
 	s.tileWrap(func() {
-		if s.newMixTile() {
-			s.newMix()
-		}
+		s.newMixTile()
 		for _, list := range lists {
 			for _, p := range list {
 				s.playlistTile("mix-"+p.ID, p)
@@ -379,63 +369,45 @@ func (s *shell) mixTiles(entries []pluginsources.Entry) {
 
 // newMixTile makes a new mix when clicked: a flat tile in the Tiles
 // layout, and in the layouts of cards a card as the mixes' beside it, a
-// plus where their covers are. It returns whether it was clicked.
-func (s *shell) newMixTile() bool {
+// plus where their covers are.
+func (s *shell) newMixTile() {
 	k := &s.lk
 	about := k.sentence(locales.LibraryNewMixAbout())
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Width(k.tileWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	t := s.buttonBase().Style(style.Width(k.tileWidth()), style.NoShrink(true), style.Direction(style.Vertical), style.Align(style.Start), style.Cursor(style.CursorPointer)).Label(locales.RailNewMix())
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	attrs := []style.Attr{style.Width(k.tileWidth()), style.NoShrink(true), style.Direction(style.Vertical), style.Align(style.Start), style.Cursor(style.CursorPointer)}
 	if !k.cards {
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		t.Height(k.tileWidth()).Justify(style.SpaceBetween).Padding(16).Background(k.tile(2)).Radius(k.radius).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.size(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		attrs = append(attrs, style.Height(k.tileWidth()), style.Justify(style.SpaceBetween), style.Padding(16), style.Background(k.tile(2)), style.Radius(k.radius))
+	} else {
+		pad := k.cardPad()
+		attrs = append(attrs, style.Gap(8), style.Padding(pad, pad, pad+4), style.Radius(k.radiusSm+pad), style.Background(k.surface), style.Hover(style.Background(k.surface2)))
+	}
+	t := s.buttonBase().Style(attrs...).Label(locales.RailNewMix())
+	t.OnClick(func() { s.newMix() })
+	t.Children(func() {
+		if !k.cards {
 			ui.Text(k.words(locales.RailNewMix())).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.TextColor(k.tileText))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.tileText))
-		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		return t.Clicked()
-	}
-	fill := k.surface
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if t.Hovered() {
-		fill = k.surface2
-	}
-	pad := k.cardPad()
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	t.Gap(8).Padding(pad, pad, pad+4).Radius(k.radiusSm + pad).Background(fill).Children(func() {
-		// TODO(mygo 1.0): .Size(k.cover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(k.tile(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			return
+		}
 		ui.Box().Style(style.Width(k.cover), style.Height(k.cover), style.Radius(k.radiusSm), style.Background(k.tile(2)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.cover / 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon("plus")).Style(style.FontSize(k.cover/4), style.TextColor(k.tileText))
 		})
-		// TODO(mygo 1.0): .Width(k.cover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(k.cover), style.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			k.labelWeight(ui.Text(locales.RailNewMix()).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return t.Clicked()
+}
+
+// TODO(mygo 1.0): move this per-shell signal into shell.clearingHistory in native.go.
+var clearingHistorySignals = map[*shell]*ui.Signal[bool]{}
+
+func (s *shell) clearingHistorySignal() *ui.Signal[bool] {
+	sig := clearingHistorySignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(false)
+		clearingHistorySignals[s] = sig
+	}
+	return sig
 }
 
 func (s *shell) history() {
@@ -457,18 +429,17 @@ func (s *shell) history() {
 	for i, p := range plays {
 		tracks[i] = p.Track
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Margin(0, 0, 16).Children(func() {
-		// TODO(mygo 1.0): this handler changes s.clearingHistory, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	ui.Row().Style(style.Margin(0, 0, 16)).Children(func() {
+		// TODO(mygo 1.0): move this per-shell signal into shell.clearingHistory in native.go.
 		s.button("clear-history", locales.LibraryClearHistory(), false).OnClick(func() {
-			s.clearingHistory = true
+			s.clearingHistorySignal().Set(true)
 		})
 	})
-	if s.confirm("clear-history", &s.clearingHistory, locales.LibraryClearHistory(), locales.LibraryClearHistoryQuestion(), locales.LibraryClear()) {
+	s.confirm("clear-history", s.clearingHistorySignal(), locales.LibraryClearHistory(), locales.LibraryClearHistoryQuestion(), locales.LibraryClear(), func() {
 		if err := s.svc.Collection.ClearHistory(); err != nil {
 			s.notes = append(s.notes, noticeOf(err))
 		}
-	}
+	})
 	s.trackList("history", tracks, trackListOptions{art: true, album: true})
 }
 
@@ -500,11 +471,12 @@ func (s *shell) serviceLibrary(key string,
 	var links func()
 	if key == "youtube" && playlists.done && listCame(playlists.err) {
 		links = func() {
-			if s.link("new-youtube-playlist", locales.LibraryNewPlaylist()) {
+			link := s.linkOf(s.lk.sentence(locales.LibraryNewPlaylist()), "").Style(style.FontSize(s.lk.smallSize()))
+			link.OnClick(func() {
 				s.promptName(locales.LibraryNewYouTubePlaylist(), locales.RailName(), "", locales.RailCreate(), func(name string) {
 					s.createYouTubePlaylist(name, nil, func(p media.Playlist) { s.navigate(playlistPath(p.ID)) })
 				})
-			}
+			})
 		}
 	}
 	// The tiles of YouTube Music's playlists delete those the user made,

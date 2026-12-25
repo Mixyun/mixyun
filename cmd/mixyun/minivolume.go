@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -31,79 +32,130 @@ type miniVolumeState struct {
 // slider shows while the pointer is over the button or it, while it is
 // dragged, and while the keyboard's focus is on either, which Tab moves
 // from the button to it; it goes a moment after.
-func (s *shell) miniVolume() {
+func (s *shell) miniVolume(m *playbackui.Model) {
 	c := ui.Current()
 	k := &s.lk
-	name, label := muteOf(s.st)
-	b := s.wheelVolume(s.untippedIconButton("mini-mute", name, label, false, 16))
-	b.OnClick(func() {
-		s.p.ToggleMute()
+	hover := ui.NewSignal(false)
+	buttonFocus := ui.NewSignal(false)
+	panelHover := ui.NewSignal(false)
+	held := ui.NewSignal(false)
+	sliderFocus := ui.NewSignal(false)
+	sliderFocused := ui.NewSignal(false)
+	open := ui.NewSignal(false)
+	hush := ui.NewSignal(false)
+	hold := ui.NewMemo(func() bool {
+		return hover.Get() || buttonFocus.Get() || panelHover.Get() || held.Get() || sliderFocus.Get()
 	})
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	st := ui.Local(b, "slider", func() miniVolumeState { return miniVolumeState{} })
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hold := b.Hovered() || b.FocusVisible() || st.inSlider
-	switch {
-	case !hold:
-		st.hush = false
-		if !st.open {
-			break
+	muteName := func() string { n, _ := playbackMute(m); return n }
+	muteLabel := func() string { _, l := playbackMute(m); return l }
+	b := s.buttonBase().Key("mini-mute").Style(
+		style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover)),
+		style.Pressed(style.Background(k.press)),
+	).Label(muteLabel).Tooltip(muteLabel)
+	// TODO(mygo 1.0): wheelVolume in volume.go still handles old HandleInput
+	// and reads s.p.State(); it needs the OnScroll migration in that file.
+	b = s.wheelVolume(b)
+	b.OnHover(func(in bool) { hover.Set(in) })
+	b.OnClick(func() { m.ToggleMute() })
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return icon(muteName()) }).Style(
+			style.FontSize(16),
+			style.TextColor(func() style.Color {
+				if hover.Get() {
+					return k.text
+				}
+				return k.muted
+			}),
+		)
+	})
+	ui.Watch(func() bool { return b.FocusVisible() }, func(v, _ bool) { buttonFocus.Set(v) })
+	var cancelLinger func()
+	ui.OnCleanup(func() {
+		if cancelLinger != nil {
+			cancelLinger()
+			cancelLinger = nil
 		}
-		now := c.Now()
-		if st.until.IsZero() {
-			st.until = now.Add(miniVolumeLinger)
+	})
+	// A dismissal (Escape or a press outside) keeps the popover closed
+	// until the pointer and focus leave the volume button.
+	ui.Watch(open.Get, func(isOpen, prev bool) {
+		if prev && !isOpen {
+			if hover.Peek() || buttonFocus.Peek() || panelHover.Peek() || held.Peek() ||
+				sliderFocus.Peek() || sliderFocused.Peek() {
+				hush.Set(true)
+				if sliderFocused.Peek() {
+					b.Focus()
+				}
+			}
 		}
-		if left := st.until.Sub(now); left > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(left)
-		} else {
-			st.open = false
+	})
+	ui.Watch(hold.Get, func(on, _ bool) {
+		if on {
+			if cancelLinger != nil {
+				cancelLinger()
+				cancelLinger = nil
+			}
+			if !hush.Peek() {
+				open.Set(true)
+			}
+			return
 		}
-	case !st.hush:
-		st.open, st.until = true, time.Time{}
-	}
-	open, focused := st.open, false
-	st.inSlider = false
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep st.open in a *ui.Signal and pass it
-	ui.PopoverBase(b, &st.open, func(panel ui.Element) {
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MarginY is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
-		panel.AttachTo(b, style.AnchorTopEnd, style.AnchorBottomEnd).MarginY(4).Padding(4, 10).Radius(k.radiusSm).
-			Background(k.raised).Border(1, k.border).Shadow(0, 8, 24, -8, style.RGBA(0, 0, 0, 0.45))
+		hush.Set(false)
+		if open.Peek() && cancelLinger == nil {
+			cancelLinger = c.After(miniVolumeLinger, func() {
+				cancelLinger = nil
+				if !hold.Peek() {
+					open.Set(false)
+				}
+			})
+		}
+	})
+	ui.PopoverBase(b, open, func(panel ui.Element) {
+		panelHover.Set(false)
+		held.Set(false)
+		sliderFocus.Set(false)
+		sliderFocused.Set(false)
+		ui.OnCleanup(func() {
+			panelHover.Set(false)
+			held.Set(false)
+			sliderFocus.Set(false)
+		})
+		panel.Style(
+			style.Padding(4, 10), style.Radius(k.radiusSm), style.Background(k.raised),
+			style.BorderWidth(1), style.BorderColor(k.border),
+			style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.45)}),
+		)
+		panel.OnHover(func(in bool) { panelHover.Set(in) })
+		// TODO(mygo 1.0): wheelVolume in volume.go still needs migration.
 		s.wheelVolume(panel)
 		panel.Children(func() {
-			v := s.st.Volume
-			if s.st.Muted {
-				v = 0
-			}
+			sliderVal := ui.NewSignal(m.VolumeLevel.Peek())
+			ui.Watch(func() float64 { return m.VolumeLevel.Get() }, func(v, _ float64) {
+				if !held.Peek() {
+					sliderVal.Set(v)
+				}
+			})
 			// A click leaves the focus where it was, as the player bar's
 			// does: the slider closes once the pointer leaves it.
-			// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-			slider := ui.Slider(&v, 0, 1).Key("mini-volume").Style(style.Width(112)).KeepFocus().Label(locales.VolumeCurveGroup())
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if slider.Changed() {
-				s.p.SetVolume(v)
-			}
-			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-			_, _, held := slider.Dragged()
-			focused = slider.Focused()
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			st.inSlider = panel.Hovered() || held || slider.FocusVisible()
+			slider := ui.Slider(sliderVal, 0, 1).Key("mini-volume").Style(style.Width(112)).
+				KeepFocus().Label(locales.VolumeCurveGroup())
+			slider.OnChange(func() {
+				m.SetVolume(sliderVal.Peek())
+			})
+			slider.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					held.Set(true)
+				case ui.PointerRelease, ui.PointerCancel:
+					if held.Peek() {
+						held.Set(false)
+						m.SetVolume(sliderVal.Peek())
+					}
+				}
+			})
+			ui.Watch(func() bool { return slider.FocusVisible() }, func(v, _ bool) { sliderFocus.Set(v) })
+			ui.Watch(func() bool { return slider.Focused() }, func(v, _ bool) { sliderFocused.Set(v) })
 		})
-	})
-	if open && !st.open {
-		st.hush = true
-		// Escape gives the focus back to the button. MyGo would give it to
-		// what had it as the overlay opened, which it may take from a tip
-		// that showed in the overlay's place before, as Tab passed by.
-		if focused {
-			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-			b.Focus()
-		}
-	}
+	}, ui.Placement{Side: ui.SideTop, Align: style.End, Offset: 4})
 }

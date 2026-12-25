@@ -14,11 +14,7 @@ func init() { addSettings(skipRows, 20, (*shell).skipDislikedRow) }
 func (s *shell) skipDislikedRow() {
 	k := &s.lk
 	s.row(locales.DislikeSkip(), locales.DislikeSkipDesc(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.SkipDisliked).Label(locales.DislikeSkip()).Changed() {
-			s.save()
-		}
+		s.settingsSwitch(&s.set.SkipDisliked, locales.DislikeSkip(), s.save)
 	})
 	// Where dislikes go, and, once there are any, a link to them.
 	note, see := dislikesNote(), len(s.svc.Collection.Disliked()) > 0
@@ -26,11 +22,8 @@ func (s *shell) skipDislikedRow() {
 		note = locales.DislikeNoteSee()
 	}
 	s.found("", note, func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.RichText(func() {
 			ui.Text(dislikesNote())
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if see {
 				ui.Text(" ")
 				s.linkOf(locales.DislikeSee(), "/library/disliked")

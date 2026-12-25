@@ -20,8 +20,15 @@ import (
 // failureView is the dialog of a failure's details: whether it shows, and
 // the failure's ID, as the player keeps it.
 type failureView struct {
-	open bool
+	open *ui.Signal[bool]
 	id   int
+}
+
+func (v *failureView) openSignal() *ui.Signal[bool] {
+	if v.open == nil {
+		v.open = ui.NewSignal(false)
+	}
+	return v.open
 }
 
 // failureToastTime is how long the toast of a failure shows, for its
@@ -38,25 +45,25 @@ func (s *shell) failureToast(n player.Notice) {
 }
 
 // showFailure shows the details of the failure id.
-func (s *shell) showFailure(id int) { s.failure = failureView{open: true, id: id} }
+func (s *shell) showFailure(id int) { s.failure.id = id; s.failure.openSignal().Set(true) }
 
 // failureDialog shows the details of the failure the window shows, over
 // it, with Copy, which has the focus as it opens.
 func (s *shell) failureDialog() {
-	if !s.failure.open {
+	open := s.failure.openSignal()
+	if !open.Peek() {
 		return
 	}
 	f, ok := s.p.FailureOf(s.failure.id)
 	if !ok {
-		s.failure.open = false
+		open.Set(false)
 		return
 	}
-	s.dialog(&s.failure.open, dialogOptions{key: "failure", title: locales.FailureTitle(), width: 560}, func() {
+	s.dialog(open, dialogOptions{key: "failure", title: locales.FailureTitle(), width: 560}, func() {
 		s.failureDetails(f).AutoFocus()
 	}, func() {
-		// TODO(mygo 1.0): this handler changes s.failure.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.dialogButton("failure-close", locales.FailureClose(), false).OnClick(func() {
-			s.failure.open = false
+			open.Set(false)
 		})
 	})
 }

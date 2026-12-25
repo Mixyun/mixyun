@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
@@ -61,6 +62,22 @@ func OpenMini(a *app.App) *mygo.Window {
 	return s.win
 }
 
+// miniLayout is the geometry of the mini player at a window size.
+type miniLayout struct {
+	w, h, part, room, side float32
+}
+
+// miniFrameOf computes the mini player's layout from its content size and
+// its panel state.
+func (s *shell) miniFrameOf(w, h float32) miniLayout {
+	part, room := h, float32(0)
+	if s.mini.shownSig.Get() != "" && s.mini.part > 0 {
+		part = min(s.mini.part, h)
+		room = h - part
+	}
+	return miniLayout{w: w, h: h, part: part, room: room, side: min(part, max(w-miniRoom, 0))}
+}
+
 // miniView builds the mini player: the artwork the height of the player,
 // what plays with the buttons of the panels and the transport beside it,
 // buttons that open MixMusic or close the window, and the progress along
@@ -69,53 +86,78 @@ func OpenMini(a *app.App) *mygo.Window {
 // controls moves the window.
 func (s *shell) miniView() {
 	c := ui.Current()
-	s.usePlayback(c)
+	m := s.usePlayback(c)
 	s.applyMiniZoom()
 	// The mini player runs no shortcuts (#38) but the zoom's, and Escape,
 	// which closes its panel: pointerKeys leaves its controls no keys.
 	s.plainKeys = s.plainKeys[:0]
 	s.runZoomShortcuts()
+	// TODO(mygo 1.0): followArtwork still reads s.st.Current; it needs the
+	// shell's artwork accent state to follow playbackui signals.
 	s.followArtwork()
 	c.SetTheme(&s.lk.theme)
 	s.toasts()
 	s.beginMini()
+	type failureKey struct {
+		uid     string
+		err     string
+		loading bool
+	}
+	ui.Watch(func() failureKey {
+		return failureKey{uid: m.Current.Get().UID, err: m.Error.Get(), loading: m.Loading.Get()}
+	}, func(_, _ failureKey) {
+		s.mini.failureRev.Update(func(n uint64) uint64 { return n + 1 })
+	})
 	k := &s.lk
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
-	part, room := s.miniHeights(h)
-	// The artwork is square, but narrower in a narrow window, which it
-	// leaves the transport.
-	side := min(part, max(w-miniRoom, 0))
-	_, ok := s.st.Current()
+	layout := ui.NewMemo(func() miniLayout {
+		sz := c.Size().Get()
+		return s.miniFrameOf(sz.Width, sz.Height)
+	})
+	below := func() bool {
+		_ = layout.Get()
+		return s.mini.below
+	}
+	row := ui.NewMemo(func() miniRow {
+		l := layout.Get()
+		return miniRowOf(l.w-l.side-16, m.Current.Get().Present)
+	})
+	ui.Watch(row.Get, func(r, _ miniRow) {
+		s.mini.hidden = r.hidden
+		s.mini.hiddenSig.Set(r.hidden)
+	})
 	// A click in it leaves the focus where it was: the mini player runs no
 	// shortcuts (#38), and Space would press the button clicked last again.
-	// TODO(mygo 1.0): .Background(k.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Font(k.body) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.bg), style.TextColor(k.text), style.Font(k.body)).DragWindow().KeepFocus().DrawOver(s.notePixels)
-	// The panel above the player comes after it, for Tab, as below it.
-	if !s.mini.below {
-		// TODO(mygo 1.0): .Reverse is an attribute now: put s.Reverse(true) in the element's Style, given a signal or a function of the state
-		root.Reverse()
-	}
+	root := ui.Column().Style(
+		style.Width(style.Fill), style.Height(style.Fill), style.Background(k.bg),
+		style.TextColor(k.text), style.Font(k.body),
+		style.Reverse(func() bool { return !below() }),
+	).DragWindow().KeepFocus().DrawOver(s.notePixels)
 	// Its menu, on a right click, holds the buttons the window has no
 	// room for, and sets the speed of what plays.
-	root.ContextMenu(s.miniMenu)
+	root.ContextMenu(func(menu *ui.Menu) { s.miniMenuState(menu, m) })
 	s.ground(root)
 	root.Children(func() {
-		// TODO(mygo 1.0): .Height(part) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Key("mini-player").Style(style.Height(part), style.NoShrink(true)).Children(func() {
-			s.miniArtwork(side, part)
-			s.miniBody(w - side)
-			if ok && !s.st.Live {
-				s.miniSeek(w)
-			}
+		ui.Row().Key("mini-player").Style(style.Height(func() float32 { return layout.Get().part }), style.NoShrink(true)).Children(func() {
+			s.miniArtwork(m, layout)
+			s.miniBody(m, layout, row)
+			ui.Show(func() bool {
+				return m.Current.Get().Present && !m.Source.Get().Live
+			}, func() {
+				s.miniSeek(func() float32 { return layout.Get().w }, m)
+			})
 		})
-		if room > 0 {
-			s.miniPanel(w, room)
-		}
+		ui.Show(func() bool { return layout.Get().room > 0 }, func() {
+			s.miniPanel(m,
+				func() float32 { return layout.Get().w },
+				func() float32 { return layout.Get().room },
+				below,
+			)
+		})
 	})
 	s.miniEscape()
+	// TODO(mygo 1.0): miniwindow.go's moveMini still drives the window per
+	// immediate-mode frame with c.AnimationFrame/c.Invalidate and plain
+	// fields; it needs a signal/animation migration in that file.
 	s.moveMini()
 	s.miniPages()
 	if s.mini.win != nil {
@@ -128,142 +170,331 @@ func (s *shell) miniView() {
 	s.overlay()
 }
 
+// miniArtBitmap is the artwork of what plays for the mini player.
+func (s *shell) miniArtBitmap(m *playbackui.Model) *ui.Bitmap {
+	t := m.Track.Get()
+	if !t.Present {
+		return nil
+	}
+	return s.art.get(s.artAt(t.Track.Artwork, miniArt), s.artPixels(miniArt))
+}
+
 // miniArtwork is the artwork of what plays, side wide and as tall as the
 // player.
-func (s *shell) miniArtwork(side, h float32) {
-	art := ui.Box().Key("mini-art").Style(style.Width(side), style.Height(h), style.NoShrink(true), style.Overflow(style.Clip))
-	var b *ui.Bitmap
-	if cur, ok := s.st.Current(); ok {
-		b = s.art.get(s.artAt(cur.Track.Artwork, miniArt), s.artPixels(miniArt))
-	}
-	if b == nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		art.Background(s.lk.surface3)
-	}
+func (s *shell) miniArtwork(m *playbackui.Model, layout *ui.Memo[miniLayout]) {
+	w := func() float32 { return layout.Get().side }
+	h := func() float32 { return layout.Get().part }
+	art := ui.Box().Key("mini-art").Style(
+		style.Width(w), style.Height(h), style.NoShrink(true), style.Overflow(style.Clip),
+		style.Dynamic(func() style.Attr {
+			if s.miniArtBitmap(m) == nil {
+				return style.Background(s.lk.surface3)
+			}
+			return style.Attr{}
+		}),
+	)
 	art.Children(func() {
-		if b != nil {
-			ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(h))
-		}
+		// TODO(mygo 1.0): artwork loads are not signals yet; a cover that
+		// arrives after the track changed needs the shared artwork cache to
+		// notify.
+		ui.Dynamic(func() {
+			b := s.miniArtBitmap(m)
+			if b != nil {
+				ui.Image(b).Fit(ui.Cover).Style(style.Width(w), style.Height(h))
+			}
+		})
 	})
 }
 
-// miniBody is what the mini player shows beside its artwork, w wide: the
-// title with the window's buttons, the artists and the time with the
-// panels' buttons, and the transport.
-func (s *shell) miniBody(w float32) {
+// miniBody is what the mini player shows beside its artwork: the title
+// with the window's buttons, the artists and the time with the panels'
+// buttons, and the transport.
+func (s *shell) miniBody(m *playbackui.Model, layout *ui.Memo[miniLayout], row *ui.Memo[miniRow]) {
 	k := &s.lk
-	cur, ok := s.st.Current()
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.PaddingStart(12), style.PaddingEnd(4), style.Gap(4), style.Justify(style.Center)).Padding(2, 0, miniSeekRoom-4).
-		Children(func() {
-			title, line := k.words(locales.MiniRowNothingPlaying()), locales.MiniRowPlaySomething()
-			if ok {
-				title, line = cur.Track.Title, names(cur.Track.Artists)
-			}
-			if ok && s.st.Waiting {
-				line = locales.PlayerWaiting(line)
-			}
-			ui.Column().Style(style.MinWidth(0)).Children(func() {
-				ui.Row().Style(style.Gap(2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-					// TODO(mygo 1.0): .FontSize(k.size(1.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, k.size(1.25))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(title).Style(style.FontSize(k.size(1.25)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, k.size(1.25))), style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.PaddingEnd(6))
-					// Both close this window once this frame is drawn: on Linux
-					// the frame draws in the window's GL area, and GTK crashed
-					// finishing it once the window was gone (#37).
-					s.miniButton("mini-open", "mini", locales.MiniRowOpen(), false, 26, 15).OnClick(func() {
-						go s.svc.System.ShowMainWindow()
-					})
-					s.miniButton("mini-close", "close", locales.MiniRowClose(), false, 26, 15).OnClick(func() {
-						go s.win.Close()
-					})
+	title := func() string {
+		if t := m.Track.Get(); t.Present {
+			return t.Track.Title
+		}
+		return k.words(locales.MiniRowNothingPlaying())
+	}
+	line := func() string {
+		t := m.Track.Get()
+		if !t.Present {
+			return locales.MiniRowPlaySomething()
+		}
+		s := names(t.Track.Artists)
+		if m.Waiting.Get() {
+			return locales.PlayerWaiting(s)
+		}
+		return s
+	}
+	ui.Column().Style(
+		style.Grow(1), style.MinWidth(0), style.Gap(4), style.Justify(style.Center),
+		style.Padding(2, 0, miniSeekRoom-4), style.PaddingStart(12), style.PaddingEnd(4),
+	).Children(func() {
+		ui.Column().Style(style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Gap(2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				ui.Text(title).Style(
+					style.FontSize(k.size(1.25)), style.FontWeight(style.Weight(k.titleWeight())),
+					style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, k.size(1.25))),
+					style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.PaddingEnd(6),
+				)
+				// Both close this window once this frame is drawn: on Linux
+				// the frame draws in the window's GL area, and GTK crashed
+				// finishing it once the window was gone (#37).
+				s.miniButton("mini-open", "mini", locales.MiniRowOpen(), false, 26, 15).OnClick(func() {
+					go s.svc.System.ShowMainWindow()
 				})
-				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-					if ok {
-						s.sourceMark(cur.Track.Source, false)
-					}
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-					// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					switch {
-					case ok && s.st.Live:
-						// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(k.sentence(locales.PlayerLive())).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.NoShrink(true), style.SingleLine(true))
-					case ok:
-						// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(clock(s.st.Position)+" / "+clockLength(s.miniDuration())).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.NoShrink(true), style.SingleLine(true))
-					}
-					s.miniPanelButtons()
+				s.miniButton("mini-close", "close", locales.MiniRowClose(), false, 26, 15).OnClick(func() {
+					go s.win.Close()
 				})
 			})
-			s.miniControls(w - 16)
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				ui.Dynamic(func() {
+					if t := m.Track.Get(); t.Present {
+						s.sourceMark(t.Track.Source, false)
+					}
+				})
+				ui.Text(line).Style(
+					style.FontSize(k.smallSize()), style.TextColor(k.muted),
+					style.SingleLine(true), style.Grow(1), style.MinWidth(0),
+				)
+				ui.Show(func() bool {
+					t := m.Track.Get()
+					return t.Present && m.Source.Get().Live
+				}, func() {
+					ui.Text(func() string { return k.sentence(locales.PlayerLive()) }).Style(
+						style.FontSize(k.captionSize()), style.TextColor(k.accent),
+						style.NoShrink(true), style.SingleLine(true),
+					)
+				}, func() {
+					ui.Show(func() bool { return m.Current.Get().Present }, func() {
+						ui.Text(func() string {
+							return clock(m.Position.Get()) + " / " + clockLength(playbackDuration(m))
+						}).Style(
+							style.FontSize(k.captionSize()), style.TextColor(k.muted),
+							style.FontFeatures("tnum"), style.NoShrink(true), style.SingleLine(true),
+						)
+					})
+				})
+				s.miniPanelButtons(m)
+			})
 		})
+		s.miniControls(m, layout, row)
+	})
 }
 
 // miniControls are the mini player's transport, with shuffle and repeat,
-// its like and dislike buttons, and its volume, in a row w wide, which
-// leaves out the buttons it has no room for (miniRowOf): the mini player's
-// menu holds them then.
-func (s *shell) miniControls(w float32) {
-	cur, ok := s.st.Current()
-	r := miniRowOf(w, ok)
-	s.mini.hidden = r.hidden
-	// TODO(mygo 1.0): .Gap(r.groupGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Gap(r.groupGap), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): .Gap(r.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Gap(r.gap), style.Align(style.Center)).Children(func() {
-			if r.shows(miniShuffle) {
-				shuffle := s.miniButton("mini-shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 28, 16)
-				// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-				shuffle.Role(ui.RoleToggleButton).Checked(s.st.Shuffle).Size(28, 32).OnClick(func() {
-					s.p.ToggleShuffle()
-				})
-			}
-			s.miniButton("mini-previous", "previous", locales.PlayerPrevious(), false, 30, 18).Style(style.Width(30), style.Height(32)).OnClick(func() {
-				s.prevTrack()
+// its like and dislike buttons, and its volume, in a row, which leaves
+// out the buttons it has no room for (miniRowOf): the mini player's menu
+// holds them then.
+func (s *shell) miniControls(m *playbackui.Model, layout *ui.Memo[miniLayout], row *ui.Memo[miniRow]) {
+	ui.Row().Style(
+		style.Gap(func() float32 { return row.Get().groupGap }),
+		style.Align(style.Center),
+	).Children(func() {
+		ui.Row().Style(
+			style.Gap(func() float32 { return row.Get().gap }),
+			style.Align(style.Center),
+		).Children(func() {
+			ui.Show(func() bool { return row.Get().shows(miniShuffle) }, func() {
+				shuffle := s.miniButtonOf("mini-shuffle",
+					func() string { return "shuffle" },
+					func() string { return locales.PlayerShuffle() },
+					func() bool { return m.Queue.Get().Shuffle }, 28, 16)
+				shuffle.Role(ui.RoleToggleButton).
+					Checked(func() bool { return m.Queue.Get().Shuffle }).
+					Style(style.Width(28), style.Height(32)).
+					OnClick(func() { m.ToggleShuffle() })
 			})
-			name, label := toggleOf(s.st)
-			toggle := s.round("mini-toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0, 40, 18)
-			if pulses(s.st) {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): animations keyed on an element are gone: ui.Loop(period, ease), made once (see docs/ui/migration.md#animation)
-				toggle.Style(ui.LiveOpacity(0.55 + 0.45*toggle.Loop("busy", 900*time.Millisecond, ui.EaseInOut)))
-			}
-			toggle.OnClick(func() {
-				s.p.Toggle()
+			s.miniButtonOf("mini-previous",
+				func() string { return "previous" },
+				func() string { return locales.PlayerPrevious() },
+				func() bool { return false }, 30, 18).
+				Style(style.Width(30), style.Height(32)).
+				OnClick(func() { s.prevTrack() })
+			pulse := playbackPulse(func() bool { return playbackPulses(m) })
+			toggle := s.playbackToggleButton("mini-toggle", m, 40, 18, func() bool { return playbackToggleDisabled(m) })
+			toggle.Style(ui.LiveOpacity(pulse))
+			s.miniButtonOf("mini-next",
+				func() string { return "next" },
+				func() string { return locales.PlayerNext() },
+				func() bool { return false }, 30, 18).
+				Style(style.Width(30), style.Height(32)).
+				OnClick(func() { s.nextTrack() })
+			ui.Show(func() bool { return row.Get().shows(miniRepeat) }, func() {
+				s.miniButtonOf("mini-repeat",
+					func() string { name, _ := repeatOf(m.Queue.Get().Repeat); return name },
+					func() string { _, label := repeatOf(m.Queue.Get().Repeat); return label },
+					func() bool { return m.Queue.Get().Repeat != player.RepeatOff }, 28, 16).
+					Style(style.Width(28), style.Height(32)).
+					OnClick(func() { m.CycleRepeat() })
 			})
-			s.miniButton("mini-next", "next", locales.PlayerNext(), false, 30, 18).Style(style.Width(30), style.Height(32)).OnClick(func() {
-				s.nextTrack()
-			})
-			if r.shows(miniRepeat) {
-				name, label := repeatOf(s.st.Repeat)
-				s.miniButton("mini-repeat", name, label, s.st.Repeat != player.RepeatOff, 28, 16).Style(style.Width(28), style.Height(32)).OnClick(func() {
-					s.p.CycleRepeat()
-				})
-			}
 		})
 		ui.Row().Children(func() {
-			if r.shows(miniLike) {
-				s.likeButton("mini-like", cur.Track, 16)
-			}
-			if r.shows(miniDislike) {
-				s.dislikeButton("mini-dislike", cur.Track, 16)
-			}
-			s.miniVolume()
+			ui.Show(func() bool { return row.Get().shows(miniLike) }, func() {
+				ui.Dynamic(func() {
+					if t := m.Track.Get(); t.Present {
+						s.likeButton("mini-like", t.Track, 16)
+					}
+				})
+			})
+			ui.Show(func() bool { return row.Get().shows(miniDislike) }, func() {
+				ui.Dynamic(func() {
+					if t := m.Track.Get(); t.Present {
+						s.dislikeButton("mini-dislike", t.Track, 16)
+					}
+				})
+			})
+			s.miniVolume(m)
 		})
 	})
+}
+
+// miniButtonOf is an iconButton of the mini player whose icon, label and
+// on state may follow signals; miniButton is its constant form.
+func (s *shell) miniButtonOf(key string, name, label func() string, on func() bool, size, glyph float32) ui.Element {
+	k := &s.lk
+	b := s.buttonBase().Key(key).Style(
+		style.Width(size), style.Height(size), style.Radius(k.round(size)),
+		style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover)),
+		style.Pressed(style.Background(k.press)),
+	).Label(label).Tooltip(label)
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return icon(name()) }).Style(
+			style.FontSize(glyph),
+			style.TextColor(func() style.Color {
+				if on() {
+					return k.accent
+				}
+				return k.muted
+			}),
+		)
+	})
+	return b
 }
 
 // miniButton is an iconButton of the mini player, size wide and high, its
 // icon glyph high.
 func (s *shell) miniButton(key, name, label string, on bool, size, glyph float32) ui.Element {
-	// TODO(mygo 1.0): .Radius(s.lk.round(size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	return s.iconButton(key, name, label, on, glyph).Style(style.Width(size), style.Height(size), style.Radius(s.lk.round(size)))
+	return s.miniButtonOf(key,
+		func() string { return name },
+		func() string { return label },
+		func() bool { return on }, size, glyph)
+}
+
+// playbackToggleButton is a round play/pause button whose icon, label and
+// disabled state follow the playback model.
+func (s *shell) playbackToggleButton(key string, m *playbackui.Model, size, glyph float32, disabled func() bool) ui.Element {
+	k := &s.lk
+	hover := ui.NewSignal(false)
+	pressed := ui.NewSignal(false)
+	label := func() string { return playbackui.ToggleLabel(m) }
+	b := s.buttonBase().Key(key).Style(
+		style.Width(size), style.Height(size), style.Radius(size/2),
+		style.Cursor(style.CursorPointer),
+		style.Dynamic(func() style.Attr {
+			off := disabled()
+			moving := k.moves()
+			var bg style.Color
+			switch {
+			case off:
+				if k.tonal {
+					bg = k.accent
+				} else {
+					bg = k.text
+				}
+			case pressed.Get() && moving:
+				if k.tonal {
+					bg = k.accent.Mix(k.bg, 0.14)
+				} else {
+					bg = k.hover
+				}
+			case hover.Get():
+				if k.tonal {
+					bg = k.accent.Mix(k.text, 0.14)
+				} else {
+					bg = k.accent
+				}
+			case k.tonal:
+				bg = k.accent
+			default:
+				bg = k.text
+			}
+			return style.Of(style.Background(bg), style.When(off, style.Opacity(0.45)))
+		}),
+		style.When(k.moves(), style.Pressed(style.Scale(0.94)), ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true})),
+	).Label(label).Tooltip(label).Disabled(disabled).DimDisabled(false)
+	b.OnHover(func(in bool) { hover.Set(in) })
+	b.OnPress(func(down bool) { pressed.Set(down) })
+	b.OnClick(func() {
+		s.tick(feelLight)
+		m.Toggle()
+	})
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return icon(playbackui.ToggleIcon(m)) }).Style(
+			style.FontSize(glyph),
+			style.TextColor(func() style.Color {
+				switch {
+				case disabled():
+					if k.tonal {
+						return k.accentText
+					}
+					return k.bg
+				case hover.Get() || pressed.Get():
+					return k.accentText
+				case k.tonal:
+					return k.accentText
+				default:
+					return k.bg
+				}
+			}),
+		)
+	})
+	return b
+}
+
+// miniMenuState is the mini player's context menu, reading the playback
+// model when it opens: the buttons its window has no room for, and the
+// speed of what plays.
+func (s *shell) miniMenuState(menu *ui.Menu, m *playbackui.Model) {
+	r := miniRow{hidden: s.mini.hiddenSig.Peek()}
+	q := m.Queue.Peek()
+	hid := false
+	if !r.shows(miniShuffle) {
+		hid = true
+		menu.Item(locales.PlayerShuffle()).Checked(q.Shuffle).OnClick(func() {
+			m.ToggleShuffle()
+		})
+	}
+	if !r.shows(miniRepeat) {
+		hid = true
+		_, label := repeatOf(q.Repeat)
+		menu.Item(label).OnClick(func() {
+			m.CycleRepeat()
+		})
+	}
+	if cur, ok := q.Current(); ok && !r.shows(miniLike) {
+		hid = true
+		liked := s.a.IsLiked(cur.Track.ID)
+		menu.Item(locales.PlayerLike()).Checked(liked).OnClick(func() {
+			s.setLiked(cur.Track, !liked)
+		})
+	}
+	if cur, ok := q.Current(); ok && !r.shows(miniDislike) {
+		hid = true
+		disliked := s.a.IsDisliked(cur.Track.ID)
+		menu.Item(locales.PlayerDislike()).Checked(disliked).OnClick(func() {
+			s.setDisliked(cur.Track, !disliked)
+		})
+	}
+	if hid {
+		menu.Separator()
+	}
+	// TODO(mygo 1.0): speedItems in speed.go still reads s.st; it needs to
+	// read playbackui signals before the menu is fully reactive.
+	s.speedItems(menu)
 }
 
 // repeatOf is the icon and the label of the repeat button, which tell
@@ -281,10 +512,14 @@ func repeatOf(r player.Repeat) (name, label string) {
 // miniDuration is the length of the track playing: the engine's, or the
 // catalog's until the engine knows.
 func (s *shell) miniDuration() time.Duration {
-	if s.st.Duration > 0 {
-		return s.st.Duration
+	if m := s.playback; m != nil {
+		return playbackDuration(m)
 	}
-	if cur, ok := s.st.Current(); ok {
+	st := s.p.State()
+	if st.Duration > 0 {
+		return st.Duration
+	}
+	if cur, ok := st.Current(); ok {
 		return ms(cur.Track.DurationMs)
 	}
 	return 0

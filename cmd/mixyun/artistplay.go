@@ -62,9 +62,9 @@ func (s *shell) topSongsTitle(a media.Artist) {
 		return
 	}
 	s.sectionHead(locales.CollectionTopSongs(), func() {
-		if s.link("artist-songs", locales.DownloadsShowAll()) {
+		s.link("artist-songs", locales.DownloadsShowAll()).OnClick(func() {
 			s.navigate(playlistPath(a.SongsID))
-		}
+		})
 	})
 }
 

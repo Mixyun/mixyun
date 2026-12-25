@@ -281,7 +281,8 @@ type videoView struct {
 	families []string
 	making   bool
 	// status is what the page told last.
-	status videoStatus
+	status    videoStatus
+	statusSig *ui.Signal[videoStatus]
 	// broken holds the tracks whose picture couldn't play, which keep
 	// their cover, and played those whose picture the user asked for while
 	// the system asks for less motion.
@@ -352,15 +353,20 @@ func (s *shell) sleeve(t media.Track, size float32) {
 	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(min(14, size/12)), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 	reduce := c.Preferences().ReduceMotion
 	if !reduce && len(t.Artwork) > 0 {
-		target := float32(1)
-		if !s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay) {
-			target = 0.94
+		target := func() float32 {
+			playing := false
+			if s.playback != nil {
+				playing = s.playback.Playing.Get() && !s.playback.Loading.Get() && !s.playback.Buffering.Get() && !s.playback.Waiting.Get()
+			} else {
+				playing = s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay)
+			}
+			if playing {
+				return 1
+			}
+			return 0.94
 		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		scale := frame.AnimateTo("playback", target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		frame.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+		scale := ui.AnimateTo(target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
+		frame.Style(style.Origin(0.5, 0.5), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 	}
 	playing := s.st.Playing && !s.st.Buffering
 	frame.Children(func() {
@@ -377,6 +383,10 @@ func (s *shell) sleeve(t media.Track, size float32) {
 // and the picture then. A box over it keeps the pointer and the keyboard
 // from the page, and opens the track's menu.
 func (s *shell) videoSleeve(t, rec media.Track, size float32) {
+	// TODO(mygo 1.0): cross-file blocker: the video source loaded through
+	// fetch and the made web view are plain fields here; signals for them
+	// are needed so the retained sleeve swaps its cover/play button for the
+	// web view when they arrive.
 	c := ui.Current()
 	k := &s.lk
 	v := &s.video
@@ -428,17 +438,19 @@ func (s *shell) videoSleeve(t, rec media.Track, size float32) {
 			}
 			return
 		}
-		shown := v.status.Src == src.Src && v.status.Shown
-		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		web := ui.WebView(v.view).Key("video "+src.Src).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(w), style.Height(h)).Label(locales.VideoMusicVideo(t.Title))
-		target := float32(0)
-		if shown {
-			target = 1
+		if v.statusSig == nil {
+			v.statusSig = ui.NewSignal(v.status)
 		}
 		// Until its first frame, the page shows nothing over the cover.
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		web.Style(ui.LiveOpacity(web.Animate("fade", target, videoFade)))
+		fade := ui.AnimateTo(func() float32 {
+			st := v.statusSig.Get()
+			if st.Src == src.Src && st.Shown {
+				return 1
+			}
+			return 0
+		}, ui.Animation{Duration: videoFade})
+		web := ui.WebView(v.view).Key("video "+src.Src).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(w), style.Height(h)).Label(locales.VideoMusicVideo(t.Title))
+		web.Style(ui.LiveOpacity(fade))
 		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Key("sleeve-video-over").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(w), style.Height(h)).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 		filter := ""
@@ -481,8 +493,7 @@ func (s *shell) videoCover(images []media.Image, w, h float32) {
 		b = s.art.get(s.artAt(images, w), s.artPixels(w))
 	}
 	if b == nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		frame.Background(s.lk.surface3)
+		frame.Style(style.Background(s.lk.surface3))
 	}
 	frame.Children(func() {
 		if b != nil {
@@ -599,6 +610,9 @@ func openVideoPage(win *mygo.Window) (*mygo.WebView, []string, error) {
 func (s *shell) videoTold(st videoStatus) {
 	v := &s.video
 	v.status = st
+	if v.statusSig != nil {
+		v.statusSig.Set(st)
+	}
 	if st.Failed == "" || s.clipTold(st) {
 		return
 	}

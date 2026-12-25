@@ -75,14 +75,12 @@ func (s *shell) collectionHead(h headProps) {
 	tok := k.tokens()
 	width := s.catalogWidth()
 	compact := !s.phone.on && width < k.size(40)
-	// TODO(mygo 1.0): .Gap(tok.Space5) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	head := ui.Row().Style(style.Gap(tok.Space5), style.Align(style.Center)).Margin(0, 0, tok.Space5)
+	headAttrs := []style.Attr{style.Gap(tok.Space5), style.Align(style.Center), style.Margin(0, 0, tok.Space5)}
 	if compact {
 		size = min(size, width*0.18)
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		head.Gap(tok.Space4)
+		headAttrs = append(headAttrs, style.Gap(tok.Space4))
 	}
+	head := ui.Row().Style(headAttrs...)
 	if h.title != "" {
 		s.headed(head, barHead{title: h.title, art: h.art, round: h.round, play: h.play, shuffle: h.shuffle,
 			download: h.download, menu: h.menu})
@@ -141,9 +139,10 @@ func (s *shell) collectionHead(h headProps) {
 						h.play()
 					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if h.shuffle != nil && s.button("head-shuffle", locales.LibraryShuffle(), false).Clicked() {
-					h.shuffle()
+				if h.shuffle != nil {
+					s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
+						h.shuffle()
+					})
 				}
 				if h.keep != nil {
 					label := h.keepLabel
@@ -154,9 +153,10 @@ func (s *shell) collectionHead(h headProps) {
 						h.onKeep(!*h.keep)
 					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if h.action != nil && s.button("head-action", h.actionLabel, false).Clicked() {
-					h.action()
+				if h.action != nil {
+					s.button("head-action", h.actionLabel, false).OnClick(func() {
+						h.action()
+					})
 				}
 				if h.download != nil && s.anyDownloadable(h.download.tracks) {
 					s.downloadButton(h.download)
@@ -361,14 +361,17 @@ func (s *shell) playlistPage(id string) {
 			menu = func(m *ui.Menu) {
 				base(m)
 				m.Separator()
-				// TODO(mygo 1.0): this handler changes s.renaming, s.renameTo, s.renameID, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item(locales.LibraryRenameItem()).OnClick(func() {
-					s.renaming, s.renameTo, s.renameID = true, p.Title, p.ID
+					st := s.mixDialogState()
+					st.renameID = p.ID
+					st.renameTo.Set(p.Title)
+					st.renaming.Set(true)
 				})
 				s.changeCoverItem(m, p)
-				// TODO(mygo 1.0): this handler changes s.deleting, s.deleteID, s.deleteTitle, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item(locales.LibraryDeleteItem()).OnClick(func() {
-					s.deleting, s.deleteID, s.deleteTitle = true, p.ID, p.Title
+					st := s.mixDialogState()
+					st.deleteID, st.deleteTitle = p.ID, p.Title
+					st.deleting.Set(true)
 				})
 			}
 		}
@@ -458,37 +461,55 @@ func (s *shell) playlistPage(id string) {
 	s.mixDialogs(key)
 }
 
+// TODO(mygo 1.0): move this per-shell signal state into native.go's renaming/deleting fields.
+type mixDialogState struct {
+	renaming, deleting    ui.Signal[bool]
+	renameTo              ui.Signal[string]
+	renameID              string
+	deleteID, deleteTitle string
+}
+
+var mixDialogStates = map[*shell]*mixDialogState{}
+
+func (s *shell) mixDialogState() *mixDialogState {
+	st := mixDialogStates[s]
+	if st == nil {
+		st = &mixDialogState{}
+		mixDialogStates[s] = st
+	}
+	return st
+}
+
 // mixDialogs rename and delete mixes.
 func (s *shell) mixDialogs(key string) {
-	var in ui.Element
-	s.dialog(&s.renaming, dialogOptions{key: "rename", title: locales.CollectionRenameMix()}, func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.renameTo in a *ui.Signal and pass it
-		in = keyboard(ui.TextInput(&s.renameTo).Key("rename"), fieldName).AutoFocus().Label(locales.RailName()).Style(style.Width(360))
-	}, func() {
-		// TODO(mygo 1.0): this handler changes s.renaming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("rename-cancel", locales.LibraryCancel(), false).OnClick(func() {
-			s.renaming = false
-		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if s.dialogButton("rename-ok", locales.LibraryRename(), true).Clicked() || in.Submitted() {
-			if t := strings.TrimSpace(s.renameTo); t != "" {
-				if err := s.svc.Collection.UpdatePlaylist(s.renameID, t, ""); err != nil {
+	st := s.mixDialogState()
+	ui.Show(&st.renaming, func() {
+		rename := func() {
+			if t := strings.TrimSpace(st.renameTo.Peek()); t != "" {
+				if err := s.svc.Collection.UpdatePlaylist(st.renameID, t, ""); err != nil {
 					s.notes = append(s.notes, noticeOf(err))
 				}
 				s.forget(key)
 			}
-			s.renaming = false
+			st.renaming.Set(false)
 		}
+		s.dialog(&st.renaming, dialogOptions{key: "rename", title: locales.CollectionRenameMix()}, func() {
+			keyboard(ui.TextInputBase(&st.renameTo), fieldName).OnSubmit(rename).Key("rename").AutoFocus().Label(locales.RailName()).Style(style.Width(360))
+		}, func() {
+			s.dialogButton("rename-cancel", locales.LibraryCancel(), false).OnClick(func() {
+				st.renaming.Set(false)
+			})
+			s.dialogButton("rename-ok", locales.LibraryRename(), true).OnClick(rename)
+		})
 	})
-	if s.confirm("delete-mix", &s.deleting, locales.CollectionDeleteMix(), locales.CollectionDeleteMixQuestion(s.deleteTitle), locales.LibraryDelete()) {
-		if err := s.svc.Collection.DeletePlaylist(s.deleteID); err != nil {
+	s.confirm("delete-mix", &st.deleting, locales.CollectionDeleteMix(), locales.CollectionDeleteMixQuestion(st.deleteTitle), locales.LibraryDelete(), func() {
+		if err := s.svc.Collection.DeletePlaylist(st.deleteID); err != nil {
 			s.notes = append(s.notes, noticeOf(err))
 		} else {
-			s.notes = append(s.notes, player.Notice{Message: locales.LibraryDeleted(s.deleteTitle)})
+			s.notes = append(s.notes, player.Notice{Message: locales.LibraryDeleted(st.deleteTitle)})
 			s.navigate("/library/mixes")
 		}
-	}
+	})
 }
 
 // deleteOnYouTube and unsaveOnYouTube delete a playlist of the user's on
@@ -634,9 +655,10 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 				s.p.Enqueue(tracks)
 				s.notes = append(s.notes, player.Notice{Message: locales.LibraryAddedToQueue(title)})
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if tracks[0].CanStartRadio() && m.Item(locales.LibraryStartRadio()).Chosen() {
-				s.startRadio(tracks[0])
+			if tracks[0].CanStartRadio() {
+				m.Item(locales.LibraryStartRadio()).OnClick(func() {
+					s.startRadio(tracks[0])
+				})
 			}
 			m.Item(locales.CollectionSaveAsMix()).OnClick(func() {
 				s.promptName(locales.RailNewMix(), locales.RailName(), title, locales.RailCreate(), func(name string) {
@@ -648,17 +670,19 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 					s.notes = append(s.notes, notice(locales.LibraryCreated(p.Title)))
 				})
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if s.accounts().YouTube.SignedIn && source != media.SourceFile && m.Item(locales.CollectionSaveAsYouTube()).Chosen() {
-				s.promptName(locales.LibraryNewYouTubePlaylist(), locales.RailName(), title, locales.RailCreate(), func(name string) {
-					s.createYouTubePlaylist(name, tracks, func(p media.Playlist) { s.navigate(playlistPath(p.ID)) })
+			if s.accounts().YouTube.SignedIn && source != media.SourceFile {
+				m.Item(locales.CollectionSaveAsYouTube()).OnClick(func() {
+					s.promptName(locales.LibraryNewYouTubePlaylist(), locales.RailName(), title, locales.RailCreate(), func(name string) {
+						s.createYouTubePlaylist(name, tracks, func(p media.Playlist) { s.navigate(playlistPath(p.ID)) })
+					})
 				})
 			}
 			s.editAlbumOf(m, source, tracks)
 		}
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if importID != "" && m.Item(locales.CollectionCopyIntoMix()).Chosen() {
-			s.importPlaylist(importID)
+		if importID != "" {
+			m.Item(locales.CollectionCopyIntoMix()).OnClick(func() {
+				s.importPlaylist(importID)
+			})
 		}
 		if rawURL != "" {
 			m.Item(locales.LibraryOpenOn(sourceName(source))).OnClick(func() {
@@ -716,34 +740,33 @@ func (s *shell) artistPage(id string) {
 		for i, name := range sections {
 			pivots[i] = artistPivotLabel(name)
 		}
-		before := s.artistPivot
+		pivot := ui.NewSignal(s.artistPivot)
+		ui.Watch(pivot.Get, func(v, _ int) {
+			if v >= 0 && v < len(sections) {
+				s.artistPivot = v
+			}
+		})
 		labels := make([]string, len(pivots))
 		for i, p := range pivots {
 			labels[i] = artistPivotLabel(p)
 		}
-		s.pageHeader(a.Name, labels, &s.artistPivot)
-		// A pivot goes to its section, in the frame it is chosen.
-		jump := ""
-		if s.artistPivot != before {
-			jump = sections[s.artistPivot]
-		}
+		s.pageHeader(a.Name, labels, pivot)
 		section := func(name string, content func()) {
-			if el := ui.Column().Key("artist-" + name).Children(content); name == jump {
-				// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-				el.ScrollIntoView()
-			}
+			ui.Column().Key("artist-" + name).Children(content)
 		}
 		h := headProps{title: a.Name, art: a.Artwork, round: true, source: a.Source, facts: texts(a.Subtitle), description: a.Description,
 			playLabel: locales.CollectionPlayTopSongs(),
 			menu: func(m *ui.Menu) {
 				s.followItem(m, a)
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if len(a.TopTracks) > 0 && a.TopTracks[0].CanStartRadio() && m.Item(locales.LibraryStartRadio()).Chosen() {
-					s.startRadio(a.TopTracks[0])
+				if len(a.TopTracks) > 0 && a.TopTracks[0].CanStartRadio() {
+					m.Item(locales.LibraryStartRadio()).OnClick(func() {
+						s.startRadio(a.TopTracks[0])
+					})
 				}
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if a.URL != "" && m.Item(locales.LibraryOpenOn(sourceName(a.Source))).Chosen() {
-					go s.svc.System.OpenExternal(a.URL)
+				if a.URL != "" {
+					m.Item(locales.LibraryOpenOn(sourceName(a.Source))).OnClick(func() {
+						go s.svc.System.OpenExternal(a.URL)
+					})
 				}
 				s.copyLinkItem(m, a.URL)
 			},
@@ -762,8 +785,7 @@ func (s *shell) artistPage(id string) {
 		s.collectionHead(h)
 		section("songs", func() {
 			s.topSongsTitle(a)
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Column().Margin(0, 0, 48).Children(func() {
+			ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 				s.trackList("top", a.TopTracks, trackListOptions{art: true, album: true, empty: locales.CollectionNoArtistSongs()})
 			})
 		})
@@ -800,29 +822,17 @@ func artistPivotLabel(section string) string {
 func (s *shell) relatedArtists(related []media.Ref) {
 	s.sectionTitle(locales.CollectionFansAlsoLike())
 	ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
-		for i, r := range related {
+		for _, r := range related {
 			if r.ID == "" {
 				continue
 			}
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): .Radius(s.lk.round(34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			chip := s.buttonBase().Style(style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(s.lk.round(34)), style.Cursor(style.CursorPointer)).Label(r.Name)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case s.lk.tonal && chip.Hovered():
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(s.lk.surface3)
-			case s.lk.tonal:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(s.lk.surface2)
-			case chip.Hovered():
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				chip.Background(s.lk.hover).Border(2, s.lk.outline)
-			default:
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				chip.Border(2, s.lk.outline)
+			chipAttrs := []style.Attr{style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(s.lk.round(34)), style.Cursor(style.CursorPointer)}
+			if s.lk.tonal {
+				chipAttrs = append(chipAttrs, style.Background(s.lk.surface2), style.Hover(style.Background(s.lk.surface3)))
+			} else {
+				chipAttrs = append(chipAttrs, style.BorderWidth(2), style.BorderColor(s.lk.outline), style.Hover(style.Background(s.lk.hover), style.BorderColor(s.lk.outline)))
 			}
+			chip := s.buttonBase().Style(chipAttrs...).Label(r.Name)
 			chip.OnClick(func() {
 				s.navigate(artistPath(r.ID))
 			})

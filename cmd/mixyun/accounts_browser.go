@@ -59,8 +59,10 @@ func (s *shell) youtubeBrowserSignIn(busy bool) {
 			return
 		}
 		s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			s.selectOf(&yb.chosen, yb.names).Style(style.Width(200)).Label(locales.YoutubeBrowserChoose())
+			chosen := ui.NewSignal(yb.chosen)
+			s.pointerKeys(ui.Select(chosen, yb.names)).Style(style.Width(200)).Label(locales.YoutubeBrowserChoose()).OnChange(func() {
+				yb.chosen = chosen.Peek()
+			})
 		})
 		ui.Row().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 			waiting := s.signingIn == "youtube-browser"
@@ -71,9 +73,12 @@ func (s *shell) youtubeBrowserSignIn(busy bool) {
 			s.button("youtube-browser-in", label, false).Disabled(busy).OnClick(func() {
 				s.signInWithBrowser()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if waiting && yb.cancel != nil && s.button("youtube-browser-cancel", locales.LibraryCancel(), false).Clicked() {
-				yb.cancel()
+			if waiting && yb.cancel != nil {
+				s.button("youtube-browser-cancel", locales.LibraryCancel(), false).OnClick(func() {
+					if yb.cancel != nil {
+						yb.cancel()
+					}
+				})
 			}
 		})
 		s.hint(locales.YoutubeBrowserHint())

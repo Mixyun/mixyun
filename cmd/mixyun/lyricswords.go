@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -64,6 +64,9 @@ type sungOptions struct {
 	// state is the state of a player the line follows, in place of the real
 	// one: the preview in Settings plays a made-up song.
 	state *player.State
+	// stateFn gives the state of a player the line follows, reactively:
+	// the preview's made-up song follows its clock signal.
+	stateFn func() player.State
 	// shift is how far the lyrics show moved from the song's time, earlier
 	// above 0 (lyricsShift).
 	shift time.Duration
@@ -72,23 +75,34 @@ type sungOptions struct {
 // sungTextWith is sungText for the options o.
 func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
 	c := ui.Current()
-	st := s.st
-	if o.state != nil {
-		st = *o.state
-	}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	l := ui.Local(e, "sung", func() sungLine { return sungLine{} })
-	clock := l.follow(st, c.Now())
-	// The words light at the lyrics' time: the song's, moved by their
-	// timing, with no lead.
-	clock.pos += o.shift
+	l := &sungLine{}
 	dir, still := c.Direction(), c.Preferences().ReduceMotion
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
-	return e.Font(font.Family).FontWeight(font.Weight).TextColor(lit.Alpha(0)).Draw(func(p *ui.Painter, r ui.Rect) {
+	state := func() player.State {
+		switch {
+		case o.stateFn != nil:
+			return o.stateFn()
+		case o.state != nil:
+			return *o.state
+		case s.playback != nil:
+			return player.State{
+				Playing:   s.playback.Playing.Get(),
+				Buffering: s.playback.Buffering.Get(),
+				Loading:   s.playback.Loading.Get(),
+				Waiting:   s.playback.Waiting.Get(),
+				Position:  s.playback.Position.Get(),
+				Speed:     s.playback.Source.Get().Speed,
+			}
+		default:
+			return s.st
+		}
+	}
+	ui.Effect(func() {
+		l.follow(state(), ui.Current().Now())
+		e.Repaint()
+	})
+	return e.Style(style.Font(font.Family), style.FontWeight(style.Weight(font.Weight)), style.TextColor(lit.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
 		g := l.layout(sungKey{text, font, r.W - 2*padX, dir}, words)
-		at := clock.at(p.Now())
+		at := l.clock.at(p.Now())
 		fill, next := l.light(words, at, still)
 		g.paint(p, r.X+padX, r.Y+padY, fill, lit, dim, &l.buf)
 		wake := next
@@ -98,12 +112,12 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 			// Where the line lies is read from the frame before, in the window's
 			// DIPs: what it paints is in its layer's own while it fades.
 			if box := e.Bounds(); box.W > 0 {
-				if b := l.publishBall(p, g, box.X+padX, box.Y+padY, font, dir, words, clock, o.ball, still); b >= 0 && (wake < 0 || b < wake) {
+				if b := l.publishBall(p, g, box.X+padX, box.Y+padY, font, dir, words, l.clock, o.ball, still); b >= 0 && (wake < 0 || b < wake) {
 					wake = b
 				}
 			}
 		}
-		clock.repaint(p, wake)
+		l.clock.repaint(p, wake)
 	})
 }
 
@@ -239,7 +253,6 @@ type sungKey struct {
 	dir   ui.Direction
 }
 
-// TODO(mygo 1.0): a *ui.TextLayout is made by ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and painted with p.Text(l, x, y, color); its Width, Height and Lines are fields, Caret and CaretAt return (x, y, h), IndexAt and PositionAt take (x, y), and its offsets count runes, not UTF-16 units
 // sungLayout is the layout of a line sung word by word, as its text lays
 // it out, and where its words are on its rows.
 type sungLayout struct {
@@ -278,22 +291,33 @@ func shapeSung(key sungKey, words []lyrics.Word) *sungLayout {
 		g.parts[i] = w.Text
 		g.rise[i] = glyphRise(w.Text)
 	}
-	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, key.font, ui.TextShape{Width: key.width, Direction: key.dir})
-	for _, line := range g.tl.Lines() {
-		g.rows = append(g.rows, sungRow{box: line.Rect, baseline: line.Baseline, rtl: line.RTL})
+	fontStyle := style.Of(
+		style.Font(key.font.Family),
+		style.FontSize(key.font.Size),
+		style.FontWeight(style.Weight(key.font.Weight)),
+		style.Italic(key.font.Italic),
+		style.FontFeatures(key.font.Features),
+	)
+	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, fontStyle, ui.TextShape{Width: key.width, RTL: key.dir == ui.RightToLeft})
+	for _, line := range g.tl.Lines {
+		g.rows = append(g.rows, sungRow{
+			box:      ui.Rect{X: line.X, Y: line.Y, W: line.Width, H: line.Height},
+			baseline: line.Baseline,
+			rtl:      line.RTL,
+		})
 	}
-	// The layout counts in UTF-16.
-	from, units := 0, 0
+	// The layout counts in runes.
+	from, runes := 0, 0
 	for i, w := range words {
 		at := strings.Index(key.text[from:], w.Text)
 		if at < 0 {
 			break
 		}
-		start := units + utf16Len(key.text[from:from+at])
-		end := start + utf16Len(w.Text)
-		from, units = from+at+len(w.Text), end
-		for _, r := range g.tl.SelectionRects(ui.TextInputRange{Start: start, End: end}) {
+		start := runes + utf8.RuneCountInString(key.text[from:from+at])
+		end := start + utf8.RuneCountInString(w.Text)
+		from += at + len(w.Text)
+		runes = end
+		for _, r := range g.tl.Selection(start, end) {
 			if row := g.rowAt(r.Y + r.H/2); row >= 0 {
 				g.rows[row].cells = append(g.rows[row].cells, sungCell{word: i, x0: r.X, x1: r.X + r.W, before: g.width[i]})
 				g.width[i] += r.W
@@ -322,14 +346,6 @@ func (g *sungLayout) rowAt(y float32) int {
 	return -1
 }
 
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
-
 // paint draws the line from (x, y), each word as much lit as fill says:
 // the part lit in lit, the rest in dim. buf holds the stretches of its
 // rows.
@@ -348,7 +364,7 @@ func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim
 		g.stretchesOf(i, fill, reach, buf)
 		for _, st := range buf.out {
 			ink := dim.Mix(lit, st.lit)
-			p.Clip(ui.Rect{X: x + st.x0, Y: y + top, W: st.x1 - st.x0, H: bottom - top}, 0, func() { p.TextLayout(g.tl, x, y, ink) })
+			p.Clip(ui.Rect{X: x + st.x0, Y: y + top, W: st.x1 - st.x0, H: bottom - top}, 0, func() { p.Text(g.tl, x, y, ink) })
 		}
 	}
 }

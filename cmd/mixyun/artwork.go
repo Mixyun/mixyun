@@ -119,8 +119,10 @@ func (a *artworks) bitmap(k artKey) *ui.Bitmap {
 	case e.bmp != nil, e.loading:
 	case now.Before(e.retryAt):
 		if c != nil {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(e.retryAt.Sub(now))
+			// TODO(mygo 1.0): artwork loading is a shared cache read while
+			// views build; when its entries are signals, this retry updates
+			// the signal that shows them instead of only starting the load.
+			c.After(e.retryAt.Sub(now), func() { a.bitmap(k) })
 		}
 	default:
 		e.loading = true

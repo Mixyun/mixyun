@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -188,14 +189,16 @@ func (s *shell) versionSwitch(id, shown string) {
 	}
 	at := slices.IndexFunc(g, func(a media.Album) bool { return a.ID == shown })
 	labels := media.VersionLabels(versions)
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Margin(0, 0, 24).Children(func() {
-		if s.segmented("versions", locales.VersionsSwitch(), &at, labels...) && at >= 0 {
-			if s.versions.shown == nil {
-				s.versions.shown = map[string]string{}
+	atSig := ui.NewSignal(at)
+	ui.Row().Style(style.Margin(0, 0, 24)).Children(func() {
+		s.segmented("versions", locales.VersionsSwitch(), atSig, func(v int) {
+			if v >= 0 {
+				if s.versions.shown == nil {
+					s.versions.shown = map[string]string{}
+				}
+				s.versions.shown[id] = g[v].ID
 			}
-			s.versions.shown[id] = g[at].ID
-		}
+		}, labels...)
 	})
 }
 

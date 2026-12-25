@@ -30,34 +30,31 @@ const (
 
 // discordStatusRows choose what the Discord status shows, while it shows.
 func (s *shell) discordStatusRows() {
-	c := ui.Current()
 	if !s.set.DiscordPresence {
 		return
 	}
-	shown := s.discordLook()
-	s.found(locales.DiscordPreview(), discordPreviewWords, func() { s.discordPreview(shown) })
-	s.discordLineRow(discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine)
-	s.discordLineRow(discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine)
-	toggle := func(key, title, label, description string, v *bool) {
+	live := ui.NewSignal(s.discordLook())
+	s.found(locales.DiscordPreview(), discordPreviewWords, func() {
+		ui.Dynamic(func() { s.discordPreview(live.Get()) })
+	})
+	s.discordLineRow(live, discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine, func(d settings.Desktop) string { return d.DiscordFirstLine }, func(d *settings.Desktop, v string) { d.DiscordFirstLine = v })
+	s.discordLineRow(live, discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine, func(d settings.Desktop) string { return d.DiscordSecondLine }, func(d *settings.Desktop, v string) { d.DiscordSecondLine = v })
+	toggle := func(key, title, label, description string, v *bool, set func(*settings.Desktop, bool)) {
 		s.row(title, description, func() {
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(v).Label(label).Changed() {
+			on := ui.NewSignal(*v)
+			s.pointerKeys(ui.Switch(on, label)).OnChange(func() {
+				value := on.Peek()
+				*v = value
+				setDiscordDesktop(live, func(d *settings.Desktop) { set(d, value) })
 				s.save()
-			}
+			})
 		}, "discord status rich presence")
 	}
-	toggle("discord-cover", locales.DiscordCover(), locales.DiscordCoverLabel(), locales.DiscordCoverDescription(), &s.set.DiscordCover)
-	toggle("discord-badge", locales.DiscordServiceBadge(), locales.DiscordServiceBadgeLabel(), locales.DiscordServiceBadgeDescription(), &s.set.DiscordServiceBadge)
-	toggle("discord-time", locales.DiscordTimeLeft(), locales.DiscordTimeLeftLabel(), locales.DiscordTimeLeftDescription(), &s.set.DiscordTimeLeft)
-	toggle("discord-listen", locales.DiscordListenButton(), locales.DiscordListenButtonLabel(), locales.DiscordListenButtonDescription(), &s.set.DiscordListenButton)
-	toggle("discord-paused", locales.DiscordKeepWhilePaused(), locales.DiscordKeepWhilePausedLabel(), locales.DiscordKeepWhilePausedDescription(), &s.set.DiscordKeepWhilePaused)
-	// The preview came before the lines: what was typed since shows in
-	// the next frame.
-	if typed := s.discordLook(); typed.DiscordFirstLine != shown.DiscordFirstLine || typed.DiscordSecondLine != shown.DiscordSecondLine {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
+	toggle("discord-cover", locales.DiscordCover(), locales.DiscordCoverLabel(), locales.DiscordCoverDescription(), &s.set.DiscordCover, func(d *settings.Desktop, v bool) { d.DiscordCover = v })
+	toggle("discord-badge", locales.DiscordServiceBadge(), locales.DiscordServiceBadgeLabel(), locales.DiscordServiceBadgeDescription(), &s.set.DiscordServiceBadge, func(d *settings.Desktop, v bool) { d.DiscordServiceBadge = v })
+	toggle("discord-time", locales.DiscordTimeLeft(), locales.DiscordTimeLeftLabel(), locales.DiscordTimeLeftDescription(), &s.set.DiscordTimeLeft, func(d *settings.Desktop, v bool) { d.DiscordTimeLeft = v })
+	toggle("discord-listen", locales.DiscordListenButton(), locales.DiscordListenButtonLabel(), locales.DiscordListenButtonDescription(), &s.set.DiscordListenButton, func(d *settings.Desktop, v bool) { d.DiscordListenButton = v })
+	toggle("discord-paused", locales.DiscordKeepWhilePaused(), locales.DiscordKeepWhilePausedLabel(), locales.DiscordKeepWhilePausedDescription(), &s.set.DiscordKeepWhilePaused, func(d *settings.Desktop, v bool) { d.DiscordKeepWhilePaused = v })
 }
 
 // discordPreviewWords find the preview in the search of the settings.
@@ -78,7 +75,7 @@ func (s *shell) discordLook() settings.Desktop {
 
 // discordLineRow is the row of a line of the status: a template, which
 // tells the placeholders, and those typed that aren't any.
-func (s *shell) discordLineRow(key, title string, line *string, def string) {
+func (s *shell) discordLineRow(live *ui.Signal[settings.Desktop], key, title string, line *string, def string, get func(settings.Desktop) string, set func(*settings.Desktop, string)) {
 	k := &s.lk
 	text := *line
 	if dr := s.drafts[key]; dr != nil && dr.focused {
@@ -90,27 +87,62 @@ func (s *shell) discordLineRow(key, title string, line *string, def string) {
 			if i > 0 {
 				ui.Text(", ")
 			}
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("{" + name + "}").Style(style.TextColor(k.text))
 		}
 		ui.Text(locales.DiscordPlaceholdersEmpty())
-		if unknown := app.UnknownDiscordPlaceholders(text); len(unknown) > 0 {
-			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(" " + discordUnknownNote(unknown)).Style(style.TextColor(k.danger))
+		ui.Show(func() bool { return len(app.UnknownDiscordPlaceholders(get(live.Get()))) > 0 }, func() {
+			ui.Text(func() string {
+				unknown := app.UnknownDiscordPlaceholders(get(live.Get()))
+				if len(unknown) == 0 {
+					return ""
+				}
+				return " " + discordUnknownNote(unknown)
+			}).Style(style.TextColor(k.danger))
+		})
+	}
+	lineSig := ui.NewSignal(text)
+	saved := *line
+	commit := func() {
+		v := strings.TrimSpace(lineSig.Peek())
+		lineSig.Set(v)
+		if v == saved {
+			return
 		}
+		saved = v
+		*line = v
+		setDiscordDesktop(live, func(d *settings.Desktop) { set(d, v) })
+		s.save()
+	}
+	reset := func() {
+		*line = def
+		saved = def
+		lineSig.Set(def)
+		delete(s.drafts, key)
+		setDiscordDesktop(live, func(d *settings.Desktop) { set(d, def) })
+		s.save()
 	}
 	s.rowWith(title, describe, func() {
-		if *line != def && s.link(key+"-reset", locales.DiscordLineReset()) {
-			*line = def
-			delete(s.drafts, key)
-			s.save()
-		}
-		in, _ := s.settingInput(key, *line, func(v string) {
-			*line = v
-			s.save()
+		ui.Show(func() bool { return get(live.Get()) != def }, func() {
+			s.linkOf(k.sentence(locales.DiscordLineReset()), "").Key(key + "-reset").Style(style.FontSize(k.smallSize())).OnClick(reset)
 		})
-		in.Placeholder(locales.DiscordLinePlaceholder()).Width(260).MaxLength(settings.DiscordLineMax).Label(locales.DiscordLineLabel(title))
+		ui.TextInput(lineSig).MaxLength(settings.DiscordLineMax).Placeholder(locales.DiscordLinePlaceholder()).OnChange(func() {
+			v := lineSig.Peek()
+			setDiscordDesktop(live, func(d *settings.Desktop) { set(d, v) })
+		}).OnSubmit(commit).OnFocus(func(in bool) {
+			if !in {
+				commit()
+			}
+		}).Key(key).Style(style.Width(260)).Label(locales.DiscordLineLabel(title))
 	}, "discord status rich presence template placeholders title artist album service")
+}
+
+// setDiscordDesktop edits the preview's settings copy without rebuilding
+// the whole signal value in each handler.
+func setDiscordDesktop(live *ui.Signal[settings.Desktop], fn func(*settings.Desktop)) {
+	live.Update(func(d settings.Desktop) settings.Desktop {
+		fn(&d)
+		return d
+	})
 }
 
 // discordUnknownNote tells that names in braces are no placeholders.
@@ -311,7 +343,7 @@ func (s *shell) discordTimes(a *discord.Activity, now time.Time) {
 		f = float32(max(0, min(1, played.Seconds()/length.Seconds())))
 	}
 	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Margin(4, 0, 0).Children(func() {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(4, 0, 0)).Children(func() {
 		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(clock(played)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))

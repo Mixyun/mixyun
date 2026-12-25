@@ -23,30 +23,24 @@ func (s *shell) iconButton(key, name, label string, on bool, size float32) ui.El
 // hover shows something else above it, as the mini player's volume does.
 func (s *shell) untippedIconButton(key, name, label string, on bool, size float32) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := s.buttonBase().Style(style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(label)
 	ink := k.muted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
+	if on {
 		ink = k.accent
-	case b.Hovered():
-		ink = k.text
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.press)
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover)
+	attrs := []style.Attr{
+		style.Width(32), style.Height(32), style.Radius(k.round(32)),
+		style.Cursor(style.CursorPointer), style.TextColor(ink),
+		style.Pressed(style.Background(k.press)),
 	}
+	if on {
+		attrs = append(attrs, style.Hover(style.Background(k.hover)))
+	} else {
+		attrs = append(attrs, style.Hover(style.Background(k.hover), style.TextColor(k.text)))
+	}
+	b := s.buttonBase().Key(key).Style(attrs...).Label(label)
 	s.pressMotion(b, 0.9)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon(name)).Style(style.FontSize(size), style.TextColor(ink))
+		ui.Icon(icon(name)).Style(style.FontSize(size))
 	})
 	return b
 }
@@ -65,115 +59,70 @@ func (s *shell) roundButton(key, name, label string, main, disabled bool) ui.Ele
 // round is a round button of size, with a glyph of the size given.
 func (s *shell) round(key, name, label string, main, disabled bool, size, glyph float32) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	b := s.buttonBase().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label).
-		Disabled(disabled)
-	ink := k.text
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	switch {
-	case k.tonal:
-		ink = s.tonalRound(b, main, disabled)
-	case disabled:
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.45))
-		if main {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(k.text)
-			ink = k.bg
-		} else {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			b.Border(2, k.outline)
-		}
-	case main && b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent)
-		ink = k.accentText
-	case main:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.text)
-		ink = k.bg
-	case b.Pressed():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.text).Border(2, k.text)
-		ink = k.bg
-	case b.Hovered():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover).Border(2, k.outline)
-	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		b.Border(2, k.outline)
+	attrs := []style.Attr{
+		style.Width(size), style.Height(size), style.Cursor(style.CursorPointer),
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	ink := k.text
+	switch {
+	case k.tonal && main:
+		ink = k.accentText
+		attrs = append(attrs,
+			style.Background(k.accent), style.TextColor(ink),
+			style.Hover(style.Background(k.accent.Mix(k.text, 0.14))),
+			style.Pressed(style.Background(k.accent.Mix(k.bg, 0.14))),
+		)
+	case k.tonal:
+		attrs = append(attrs,
+			style.TextColor(ink),
+			style.Hover(style.Background(k.hover)),
+			style.Pressed(style.Background(k.press)),
+		)
+	case disabled && main:
+		ink = k.bg
+		attrs = append(attrs, style.Background(k.text), style.TextColor(ink), style.Opacity(0.45))
+	case disabled:
+		attrs = append(attrs, style.TextColor(ink), style.BorderWidth(2), style.BorderColor(k.outline), style.Opacity(0.45))
+	case main:
+		ink = k.bg
+		attrs = append(attrs,
+			style.Background(k.text), style.TextColor(ink),
+			style.Hover(style.Background(k.accent), style.TextColor(k.accentText)),
+		)
+	default:
+		attrs = append(attrs,
+			style.TextColor(ink),
+			style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
+		)
+	}
+	r := size / 2
+	if k.motion == motionExpressive && main && name == "pause" {
+		r = 0.3 * size
+	}
+	attrs = append(attrs, style.Radius(r))
 	switch {
 	case k.motion == motionExpressive:
-		// The shape follows what the button does: the play button, round
-		// while paused, squares off while it plays, as Material's toggles
-		// do once on, and squeezes as it is pressed.
-		r := size / 2
-		if main && name == "pause" {
-			r = 0.3 * size
+		if !disabled {
+			attrs = append(attrs, style.Pressed(style.Radius(r*0.6), style.Scale(0.92)))
 		}
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if !disabled && b.Pressed() {
-			r *= 0.6
-		}
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		b.Radius(b.AnimateTo("shape", r, k.spring(true)))
-		s.pressMotion(b, 0.92)
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Radius: true, Pose: true}))
 	case k.moves():
-		s.pressMotion(b, 0.94)
-	case !disabled && b.Pressed():
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		b.Scale(0.97, 0.97)
+		if !disabled {
+			attrs = append(attrs, style.Pressed(style.Scale(0.94)))
+		}
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
+	case !disabled:
+		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
+	if disabled {
+		attrs = append(attrs, style.Opacity(0.45))
+	}
+	b := s.buttonBase().Key(key).Style(attrs...).Label(label).Tooltip(label).Disabled(disabled)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon(name)).Style(style.FontSize(glyph), style.TextColor(ink))
+		ui.Icon(icon(name)).Style(style.FontSize(glyph))
 	})
 	return b
-}
-
-// tonalRound fills a transport button b as tonal controls do, and
-// returns its ink.
-func (s *shell) tonalRound(b ui.Element, main, disabled bool) style.Color {
-	k := &s.lk
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case main && disabled:
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent).Style(ui.LiveOpacity(0.45))
-	case main && b.Pressed():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent.Mix(k.bg, 0.14))
-	case main && b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent.Mix(k.text, 0.14))
-	case main:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent)
-	case disabled:
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(0.45))
-		return k.text
-	case b.Pressed():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.press)
-	case b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover)
-	default:
-		return k.text
-	}
-	if main {
-		return k.accentText
-	}
-	return k.text
 }
 
 // pressMotion squeezes b to scale while pressed, on the theme's spring,
@@ -181,22 +130,13 @@ func (s *shell) tonalRound(b ui.Element, main, disabled bool) style.Color {
 // where the button does.
 func (s *shell) pressMotion(b ui.Element, scale float32) {
 	k := &s.lk
-	if !k.moves() {
+	if !k.moves() || scale >= 1 {
 		return
 	}
-	target := float32(1)
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		target = scale
-	}
-	// A button at rest, and one that never moved, keeps no spring going.
-	// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-	if target != 1 || !b.Settled("press") {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		v := b.AnimateTo("press", target, k.spring(true))
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		b.Scale(v, v)
-	}
+	b.Style(
+		style.Pressed(style.Scale(scale)),
+		ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}),
+	)
 }
 
 // pointerKeys leaves the keys without modifiers that run commands, as
@@ -204,49 +144,38 @@ func (s *shell) pressMotion(b ui.Element, scale float32) {
 // no ring for it, as after a click: MyGo gives a focused control Space and
 // Enter before the window's shortcuts, and the control would act again. A
 // focus that shows its ring keeps them, as one that Tab gave, for Space and
-// Enter to press what Tab reached; so does one whose ring a press of Space
-// or Enter showed. It does nothing while a shortcut is being recorded.
+// Enter to press what Tab reached. It does nothing while a shortcut is
+// being recorded.
 func (s *shell) pointerKeys(e ui.Element) ui.Element {
-	if len(s.plainKeys) == 0 || !e.Focused() || e.FocusVisible() {
-		return e
-	}
-	for _, k := range s.plainKeys {
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		if e.Shortcut(0, k.key) {
-			k.run()
+	e.OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 || len(s.plainKeys) == 0 || !e.Focused() || e.FocusVisible() {
+			return false
 		}
-	}
+		for _, k := range s.plainKeys {
+			if k.key == ev.Key {
+				k.run()
+				return true
+			}
+		}
+		return false
+	})
 	return e
-}
-
-// hovers tells whether the pointer is over e, a row or a tile of a list
-// that scrolls, for its look and the buttons it shows then: never on a
-// phone or a tablet, whose pointer is a finger, over what it scrolls too.
-// The rows under a finger scrolling a list lit up, one after another, and
-// showed their buttons (#1040). MyGo's phones don't tell that their
-// pointer can't hover (Preferences.NoHover), which a computer's touch
-// screen does.
-func hovers(e ui.Element) bool {
-	c := ui.Current()
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	return !onPhone && !c.Preferences().NoHover && e.Hovered()
 }
 
 // buttonBase, switchOf, selectOf, linkOf and colorWellOf are MyGo's
 // controls, whose focus after a click leaves Space to play or pause
 // (pointerKeys).
 func (s *shell) buttonBase() ui.Element { return s.pointerKeys(ui.ButtonBase()) }
-func (s *shell) switchOf(on *bool) ui.Element {
-	// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-	return s.pointerKeys(ui.Switch(on))
+func (s *shell) switchOf(on *ui.Signal[bool]) ui.Element {
+	return s.pointerKeys(ui.Switch(on, ""))
 }
-func (s *shell) selectOf(chosen *string, options []string) ui.Element {
+func (s *shell) selectOf(chosen *ui.Signal[string], options []string) ui.Element {
 	return s.pointerKeys(ui.Select(chosen, options))
 }
 func (s *shell) linkOf(label, url string) ui.Element {
 	return s.pointerKeys(ui.Link(label, url))
 }
-func (s *shell) colorWellOf(color *style.Color) ui.Element {
+func (s *shell) colorWellOf(color *ui.Signal[style.Color]) ui.Element {
 	return s.pointerKeys(ui.ColorWell(color))
 }
 
@@ -261,69 +190,49 @@ func (s *shell) dialogButton(key, label string, primary bool) ui.Element {
 // primary, else a 2px outline that inverts to solid ink when pressed, or,
 // with tonal controls, a tonal fill.
 func (s *shell) button(key, label string, primary bool) ui.Element {
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 	return s.styledButton(s.buttonBase(), label, primary)
 }
 
 // styledButton gives b, a button's base, the look of button.
 func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	b.Height(40).PaddingX(24).Radius(k.round(40)).Label(label).Cursor(style.CursorPointer).AlignSelf(style.Start)
+	attrs := []style.Attr{
+		style.Height(40), style.Padding(0, 24, 0, 24), style.Radius(k.round(40)),
+		style.Cursor(style.CursorPointer), style.AlignSelf(style.Start),
+	}
 	ink := k.text
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
-	case k.tonal && !primary && b.Pressed():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.tonalFill.Mix(k.tonalInk, 0.18))
-		ink = k.tonalInk
-	case k.tonal && !primary && b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.tonalFill.Mix(k.tonalInk, 0.1))
-		ink = k.tonalInk
 	case k.tonal && !primary:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.tonalFill)
 		ink = k.tonalInk
-	case primary && b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent.Mix(k.text, 0.14))
-		ink = k.accentText
+		attrs = append(attrs,
+			style.Background(k.tonalFill), style.TextColor(ink),
+			style.Hover(style.Background(k.tonalFill.Mix(k.tonalInk, 0.1))),
+			style.Pressed(style.Background(k.tonalFill.Mix(k.tonalInk, 0.18))),
+		)
 	case primary:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.accent)
 		ink = k.accentText
-	case b.Pressed():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.text).Border(2, k.text)
-		ink = k.bg
-	case b.Hovered():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(k.hover).Border(2, k.outline)
+		attrs = append(attrs,
+			style.Background(k.accent), style.TextColor(ink),
+			style.Hover(style.Background(k.accent.Mix(k.text, 0.14))),
+		)
 	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		b.Border(2, k.outline)
+		attrs = append(attrs,
+			style.TextColor(ink), style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
+		)
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if k.moves() {
-		s.pressMotion(b, 0.94)
-	} else if b.Pressed() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		b.Scale(0.97, 0.97)
+		attrs = append(attrs,
+			style.Pressed(style.Scale(0.94)),
+			ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}),
+		)
+	} else {
+		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
-	// The label keeps its width: the button's, made of it, may round a
-	// fraction of a pixel short of it, and cut its last letter.
+	b.Style(attrs...).Label(label)
 	b.Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
+		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(true))
 		k.labelWeight(t)
 	})
 	return b
@@ -334,7 +243,7 @@ func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Elemen
 // never cut. Pivots under it switch the page's sections; selected is the
 // current one's index. Themes of other headings name it as written, at
 // their sizes, over chips (plainHeader).
-func (s *shell) pageHeader(title string, pivots []string, selected *int) {
+func (s *shell) pageHeader(title string, pivots []string, selected *ui.Signal[int]) {
 	s.pageHeaderCounts(title, pivots, nil, selected)
 }
 
@@ -346,7 +255,7 @@ var tabBarNames = func(s *shell) bool { return false }
 // pageHeaderCounts is a page's header whose pivots count what they show:
 // counts[i], or nothing where it's below 0. On a tab's first page, which
 // the tabs name, it shows only the pivots (#1032).
-func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, selected *int) {
+func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
 	if s.headTitle == "" {
 		s.headTitle = title
 	}
@@ -390,31 +299,28 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 				// TODO(mygo 1.0): .FontSize(size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .LetterSpacing(-0.045 * size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				t := ui.Text(s).Style(style.FontSize(size*fit), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.045*size*fit), style.LineHeight(0.86), style.TextColor(ink))
+				attrs := []style.Attr{style.FontSize(size * fit), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.045 * size * fit), style.LineHeight(0.86), style.TextColor(ink)}
 				if glow {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(withAlpha(k.accent, 0.45))
+					attrs = append(attrs, style.TextColor(withAlpha(k.accent, 0.45)))
 				}
 				if k.fx.italic {
-					// TODO(mygo 1.0): .Italic is an attribute now: put s.Italic(true) in the element's Style, given a signal or a function of the state
-					t.Italic()
+					attrs = append(attrs, style.Italic(true))
 				}
-				return t
+				return ui.Text(s).Style(attrs...)
 			}
 			if prompt != "" {
-				text(strings.TrimSpace(prompt), k.accent).SingleLine().Shrink(0)
+				text(strings.TrimSpace(prompt), k.accent).Style(style.SingleLine(true), style.NoShrink(true))
 			}
-			t := text(word, k.text).MinWidth(0)
+			t := text(word, k.text).Style(style.MinWidth(0))
 			if wrap {
-				t.LineHeight(0.95)
+				t.Style(style.LineHeight(0.95))
 			} else {
-				t.SingleLine()
+				t.Style(style.SingleLine(true))
 			}
 		})
 		return row
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Padding(8, 0, 32).Style(style.Gap(12)).Children(func() {
+	ui.Column().Style(style.Padding(8, 0, 32), style.Gap(12)).Children(func() {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case title == "":
@@ -422,7 +328,7 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 			// The phosphor's glow: text-shadow 0 0 glow, whose blur is
 			// twice its Gaussian's sigma.
 			ui.Box().Children(func() {
-				heading(true).Absolute().Top(0).Right(0).Left(0).Blur(k.fx.glow / 2).PassThrough()
+				heading(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Left(0), style.Blur(k.fx.glow/2)).PassThrough(true)
 				heading(false)
 			})
 		default:
@@ -434,29 +340,18 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 			ui.Row().Style(style.Gap(0.66*k.pivotSize()), style.Wrap(true)).Children(func() {
 				for i, p := range pivots {
 					p := k.words(p)
-					// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-					b := s.buttonBase().Label(p).Style(style.Cursor(style.CursorPointer))
-					ink := k.text.Alpha(0.38)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					switch {
-					case i == *selected:
-						ink = k.text
-					case b.Hovered():
-						ink = k.text.Alpha(0.7)
+					i := i
+					ink := func() style.Color {
+						if selected.Get() == i {
+							return k.text
+						}
+						return k.text.Alpha(0.38)
 					}
-					// TODO(mygo 1.0): this handler changes *selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					b.OnClick(func() {
-						*selected = i
-					})
+					b := s.buttonBase().Key("pivot-"+p).Label(p).Style(style.Cursor(style.CursorPointer), style.TextColor(ink), style.Hover(style.TextColor(k.text.Alpha(0.7))))
+					b.OnClick(func() { selected.Set(i) })
 					b.Children(func() {
-						// TODO(mygo 1.0): .FontSize(k.pivotSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .LetterSpacing(-0.02 * k.pivotSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(p).Style(style.FontSize(k.pivotSize()), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.02*k.pivotSize()), style.TextColor(ink), style.SingleLine(true))
 						if i < len(counts) && counts[i] >= 0 {
-							// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(count(counts[i])).Style(style.FontSize(k.captionSize()), style.TextColor(ink), style.FontFeatures("tnum"), style.AlignSelf(style.Start), style.Margin(6, 0, 0, 3))
 						}
 					})
@@ -471,7 +366,7 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 // ones, as the pane widens. It shrinks to fit the pane on one line, down
 // to 60% of its size, and wraps under that. Chips under it switch the
 // page's sections.
-func (s *shell) plainHeader(title string, pivots []string, counts []int, selected *int) {
+func (s *shell) plainHeader(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
 	pane := s.paneWidth() - 2*k.gutter
 	window := pane + 2*k.gutter
@@ -489,15 +384,12 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 	if wrap {
 		fit = 0.6
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	header := ui.Column().Padding(16, 0, 28).Style(style.Gap(20))
+	header := ui.Column().Style(style.Padding(16, 0, 28), style.Gap(20))
 	path := s.router.Path()
 	if !s.phone.on && (path == "/search" || path == "/library" || strings.HasPrefix(path, "/library/") ||
 		strings.HasPrefix(path, "/album/") || strings.HasPrefix(path, "/playlist/")) {
 		tok := k.tokens()
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		header.Padding(tok.Space4, 0).Gap(tok.Space3)
+		header.Style(style.Padding(tok.Space4, 0), style.Gap(tok.Space3))
 		if pane < k.size(43) {
 			size = min(size*fit, tok.TypeTitle)
 			fit, wrap = 1, true
@@ -512,8 +404,7 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			t := ui.Text(title).Style(style.FontSize(size*fit), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, size*fit)), style.LineHeight(leading), style.TextColor(k.text), style.MinWidth(0))
 			if !wrap {
-				// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(true) in the element's Style, given a signal or a function of the state
-				t.SingleLine()
+				t.Style(style.SingleLine(true))
 			}
 		}
 		if len(pivots) > 0 && selected != nil {
@@ -525,40 +416,45 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 // chips switch a page's sections: filled pills, or boxes, the chosen one
 // in the fill of what is chosen; counts[i] counts what one shows, unless
 // it's below 0.
-func (s *shell) chips(pivots []string, counts []int, selected *int) {
+func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
 	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 		for i, p := range pivots {
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			b := s.buttonBase().Style(style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(p)
-			fill, ink := k.surface2, k.text
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case i == *selected:
-				fill, ink = k.selected, k.selectedText
-			case b.Pressed():
-				fill = k.surface3
-			case b.Hovered():
-				fill = k.surface2.Mix(k.text, 0.08)
+			i := i
+			fill := func() style.Color {
+				if selected.Get() == i {
+					return k.selected
+				}
+				return k.surface2
 			}
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(fill)
-			// TODO(mygo 1.0): this handler changes *selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ink := func() style.Color {
+				if selected.Get() == i {
+					return k.selectedText
+				}
+				return k.text
+			}
+			hoverFill := func() style.Color {
+				if selected.Get() == i {
+					return k.selected
+				}
+				return k.surface2.Mix(k.text, 0.08)
+			}
+			attrs := []style.Attr{
+				style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(k.round(32)),
+				style.Cursor(style.CursorPointer), style.Background(fill), style.TextColor(ink),
+				style.Pressed(style.Background(k.surface3)),
+				style.Hover(style.Background(hoverFill)),
+			}
+			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
 			b.OnClick(func() {
-				*selected = i
+				selected.Set(i)
 			})
 			s.pressMotion(b, 0.95)
 			b.Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				t := ui.Text(k.sentence(p)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true))
+				t := ui.Text(k.sentence(p)).Style(style.FontSize(k.smallSize()), style.SingleLine(true))
 				k.labelWeight(t)
 				if i < len(counts) && counts[i] >= 0 {
-					// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(ink.Alpha(0.8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(count(counts[i])).Style(style.FontSize(k.captionSize()), style.TextColor(ink.Alpha(0.8)), style.FontFeatures("tnum"))
+					ui.Text(count(counts[i])).Style(style.FontSize(k.captionSize()), style.TextColor(func() style.Color { return ink().Alpha(0.8) }), style.FontFeatures("tnum"))
 				}
 			})
 		}
@@ -579,8 +475,7 @@ func (s *shell) sectionHead(title string, links func()) {
 		if k.headings == headingsBold {
 			size = 24 * k.scale
 		}
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Margin(0, 0, 12).Style(style.Gap(16)).Children(func() {
+		ui.Row().Style(style.Margin(0, 0, 12), style.Gap(16)).Children(func() {
 			// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -593,10 +488,7 @@ func (s *shell) sectionHead(title string, links func()) {
 		})
 		return
 	}
-	// TODO(mygo 1.0): .BorderColor(k.rule) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Margin(0, 0, 16).Padding(0, 0, 8).Style(style.Gap(16), style.Align(style.End), style.BorderColor(k.rule), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Margin(0, 0, 16), style.Padding(0, 0, 8), style.Gap(16), style.Align(style.End), style.BorderColor(k.rule), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): .FontSize(k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .LetterSpacing(-0.02 * k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -604,18 +496,14 @@ func (s *shell) sectionHead(title string, links func()) {
 		ui.Text(k.words(title)).Style(style.FontSize(k.titleSize()), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.02*k.titleSize()), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if links != nil {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			ui.Row().Style(style.Gap(16), style.NoShrink(true)).Padding(0, 0, 4).Children(links)
+			ui.Row().Style(style.Gap(16), style.NoShrink(true), style.Padding(0, 0, 4)).Children(links)
 		}
 	})
 }
 
 // link is a small text in the accent that does something when clicked.
-func (s *shell) link(key, label string) bool {
-	// TODO(mygo 1.0): linkOf no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return s.linkOf(s.lk.sentence(label), "").Style(style.FontSize(s.lk.smallSize())).Clicked()
+func (s *shell) link(key, label string) ui.Element {
+	return s.linkOf(s.lk.sentence(label), "").Key(key).Style(style.FontSize(s.lk.smallSize()))
 }
 
 // alert tells of a problem in a coral panel, with what to do about it.
@@ -695,18 +583,14 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 		b = s.art.get(s.artAt(images, size), s.artPixels(size))
 	}
 	if b == nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		frame.Background(k.surface3)
+		frame.Style(style.Background(k.surface3))
 	}
 	frame.Children(func() {
 		if b != nil {
 			// TODO(mygo 1.0): .Radius(r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
 		} else if key == "sleeve" {
-			// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Gradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
-			frame.Gradient(k.surface3.Mix(k.accent, 0.18), k.surface3, 145).AlignItems(style.Center).Justify(style.Center)
+			frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
 			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))
 		}
@@ -718,21 +602,16 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 // an element new to the window, it asks for another frame to tell.
 func (s *shell) inView(e ui.Element) bool {
 	c := ui.Current()
-	// TODO(mygo 1.0): .InView takes ui.InViewOptions{Amount, Margin} and returns a ui.Reader[bool] in 1.0: read it with Get in a binding
-	if e.InView() {
+	_ = c
+	if e.InView(ui.InViewOptions{}).Get() {
 		return true
-	}
-	if e.Bounds() == (ui.Rect{}) {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
 	}
 	return false
 }
 
 func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	h := c.Size().Get().Height
 	previous, known := s.listTops[key]
 	top := s.followMoves(key, e)
 	margin := h
@@ -751,8 +630,7 @@ func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to
 // from where e was, as followMoves says.
 func (s *shell) farFromView(key string, e ui.Element) (height float32, far bool) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	h := c.Size().Get().Height
 	s.followMoves(key, e)
 	b := e.Bounds()
 	if b == (ui.Rect{}) {
@@ -775,10 +653,7 @@ func (s *shell) followMoves(key string, e ui.Element) float32 {
 // when it moved since the frame before.
 func (s *shell) moved(key string, at float32) {
 	c := ui.Current()
-	if was, ok := s.listTops[key]; ok && was != at {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
+	_ = c
 	s.listTops[key] = at
 }
 
@@ -834,9 +709,8 @@ func (s *shell) problem(err error, retry func()) {
 		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(err.Error()).Style(style.FontSize(k.bodySize()), style.TextColor(k.text))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if retry != nil && s.button("retry", locales.WidgetsTryAgain(), false).Clicked() {
-			retry()
+		if retry != nil {
+			s.button("retry", locales.WidgetsTryAgain(), false).OnClick(retry)
 		}
 	})
 }
@@ -857,8 +731,7 @@ func (s *shell) catalogWidth() float32 {
 // and the side panel's, which the phone's layout has none of.
 func (s *shell) paneWidth() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := c.Size().Get().Width
 	w -= s.railWidth()
 	if s.panel != "" && !s.phone.on {
 		w -= s.panelWidth()
@@ -872,8 +745,7 @@ func (s *shell) paneWidth() float32 {
 // panelWidth is the side panel's width, narrower in narrow windows.
 func (s *shell) panelWidth() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	if w, _ := c.Size(); w < 1100 {
+	if w := c.Size().Get().Width; w < 1100 {
 		return 300
 	}
 	return s.lk.panel
@@ -888,137 +760,107 @@ type choice struct {
 
 // choices chooses one of a few ways, each with its title and what it does:
 // a radio button each, the chosen one filled with the accent; -1 chooses
-// none. It tells whether the user changed the choice. The search of the
-// settings finds the choices by their label, and their options' titles
-// and descriptions.
-func (s *shell) choices(key, label string, selected *int, options []choice) bool {
+// none. onChange runs with the chosen index. The search of the settings
+// finds the choices by their label, and their options' titles and
+// descriptions.
+func (s *shell) choices(key, label string, selected *ui.Signal[int], options []choice, onChange func(int)) ui.Element {
 	if s.find.sifting() {
 		var text strings.Builder
 		for _, o := range options {
 			text.WriteString(o.title + " " + o.description + " ")
 		}
 		if !s.findable(label, text.String()) {
-			return false
+			return ui.Box().Key(key)
 		}
 	}
-	changed := false
-	s.show(func() { changed = s.choicesOf(key, label, selected, options) })
-	return changed
+	var out ui.Element
+	s.show(func() { out = s.choicesOf(key, label, selected, options, onChange) })
+	return out
 }
 
 // choicesOf builds choices.
-func (s *shell) choicesOf(key, label string, selected *int, options []choice) bool {
+func (s *shell) choicesOf(key, label string, selected *ui.Signal[int], options []choice, onChange func(int)) ui.Element {
 	k := &s.lk
-	changed := false
-	ui.Column().Key(key).Style(style.Gap(4), style.Padding(14, 0)).Label(label).Children(func() {
+	box := ui.Column().Key(key)
+	box.Style(style.Gap(4), style.Padding(14, 0)).Label(label).Children(func() {
 		for i, o := range options {
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			b := s.buttonBase().Style(style.Gap(14), style.Padding(10, 12), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Start), style.Cursor(style.CursorPointer)).Label(o.title).Disabled(o.disabled)
-			on := i == *selected
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+			i, o := i, o
+			attrs := []style.Attr{
+				style.Gap(14), style.Padding(10, 12), style.Radius(k.radiusSm),
+				style.Justify(style.Start), style.Align(style.Start), style.Cursor(style.CursorPointer),
+				style.Hover(style.Background(k.hover)),
+			}
 			if o.disabled {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				b.Style(ui.LiveOpacity(0.5))
-			} else if b.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				b.Background(k.hover)
+				attrs = append(attrs, style.Opacity(0.5))
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if b.Clicked() && !o.disabled && !on {
-				*selected, changed = i, true
-			}
+			b := s.buttonBase().Key(key + "-" + o.title).Style(attrs...).Label(o.title).Disabled(o.disabled)
+			b.OnClick(func() {
+				if o.disabled || selected.Peek() == i {
+					return
+				}
+				selected.Set(i)
+				if onChange != nil {
+					onChange(i)
+				}
+			})
 			b.Children(func() {
-				// TODO(mygo 1.0): .Border(k.outline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				ui.Box().Style(style.Width(18), style.Height(18), style.NoShrink(true), style.Radius(9), style.BorderWidth(2), style.BorderColor(k.outline), style.Align(style.Center), style.Justify(style.Center)).Margin(2, 0, 0).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if on {
-						// TODO(mygo 1.0): .Background(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				radio := ui.Box().Style(style.Width(18), style.Height(18), style.NoShrink(true), style.Radius(9), style.BorderWidth(2), style.BorderColor(k.outline), style.Align(style.Center), style.Justify(style.Center), style.Margin(2, 0, 0, 0))
+				radio.Children(func() {
+					ui.Show(func() bool { return selected.Get() == i }, func() {
 						ui.Box().Style(style.Width(10), style.Height(10), style.Radius(5), style.Background(k.accent))
-					}
+					})
 				})
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(o.title).Style(style.FontSize(k.bodySize()))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if !k.phone {
-						// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(o.description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 					}
 				})
 			})
 		}
 	})
-	return changed
+	return box
 }
 
-// segmented chooses one of a few options: segments in a 2px outline, the
-// chosen one flooded with the accent; -1 chooses none. It tells whether
-// the user changed the choice.
-func (s *shell) segmented(key, label string, selected *int, labels ...string) bool {
+// segmented chooses one of a few options in a segmented control, the
+// chosen one flooded with the accent; -1 chooses none. onChange runs with
+// the chosen index.
+func (s *shell) segmented(key, label string, selected *ui.Signal[int], onChange func(int), labels ...string) ui.Element {
 	k := &s.lk
-	before := *selected
-	clicked := false
-	seg := ui.SegmentedBase(selected).Key(key)
-	// The track clips its segments, so that the chosen one's flood keeps
-	// to its rounded corners.
-	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	seg.Group.Height(34).Radius(k.round(34)).Clip().Label(label).Shrink(0)
+	seg := ui.SegmentedBase(selected)
+	attrs := []style.Attr{
+		style.Height(34), style.Radius(k.round(34)), style.Overflow(style.Clip), style.NoShrink(true),
+	}
 	if k.tonal {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		seg.Group.Background(k.surface2)
+		attrs = append(attrs, style.Background(k.surface2))
 	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		seg.Group.Border(2, k.outline)
+		attrs = append(attrs, style.BorderWidth(2), style.BorderColor(k.outline))
 	}
 	if k.tonal && s.onBackdrop() {
-		// Over the cover's backdrop, the track is a shade of it, as the search field.
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		seg.Group.Background(withAlpha(k.bg, 0.3))
+		attrs = append(attrs, style.Background(withAlpha(k.bg, 0.3)))
 	}
+	seg.Group.Key(key).Style(attrs...).Label(label)
 	seg.Group.Children(func() {
-		for i, l := range labels {
+		for _, l := range labels {
 			l := k.words(l)
-			// TODO(mygo 1.0): .Segment() takes no index in 1.0: the first call makes segment 0, the next segment 1, so call it in their order (it was i)
-			part := s.pointerKeys(seg.Segment()).Style(style.Padding(0, 14, 0, 14), style.Height(style.Fill), style.Cursor(style.CursorPointer)).Label(l)
-			ink := k.text
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case i == *selected:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				part.Background(k.selected)
-				ink = k.selectedText
-			case part.Hovered():
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				part.Background(k.hover)
-			}
+			part := s.pointerKeys(seg.Segment()).Style(
+				style.Padding(0, 14, 0, 14), style.Height(style.Fill), style.Cursor(style.CursorPointer),
+				style.TextColor(k.text),
+				style.Checked(style.Background(k.selected), style.TextColor(k.selectedText)),
+				style.Hover(style.Background(k.hover)),
+			).Label(l)
 			if k.pill {
-				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-				part.Radius(17)
+				part.Style(style.Radius(17))
 			}
-			// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			part.OnClick(func() {
-				clicked = true
-			})
-			// A label stays whole, without an ellipsis: a single line of
-			// some faces lays out a hair wider than the box measured for
-			// it, as Quicksand cut "best" to "be…".
 			part.Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(k.sentence(l)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.NoWrap(true))
+				ui.Text(k.sentence(l)).Style(style.FontSize(k.smallSize()), style.NoWrap(true))
 			})
 		}
 	})
-	// With none chosen, MyGo's segmented control takes the first of its
-	// own: only a click chooses then.
-	if before < 0 && !clicked {
-		*selected = before
-	}
-	return *selected != before
+	seg.Group.OnChange(func() {
+		if onChange != nil {
+			onChange(selected.Peek())
+		}
+	})
+	return seg.Group
 }

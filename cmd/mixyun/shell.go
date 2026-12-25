@@ -36,14 +36,12 @@ func (s *shell) view() {
 		s.nowControls = playbackEdges{}
 	}
 	if s.svc.System.RecordingPerformance() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
-		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(), w, h, s.pixelsOf())
+		sz := c.Size().Get()
+		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
 	}
 	// A window that turns narrow or wide drops the fold the user gave
 	// its rail.
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	if w, _ := c.Size(); (w <= narrowWidth) != s.narrow {
+	if w := c.Size().Get().Width; (w <= narrowWidth) != s.narrow {
 		s.narrow, s.narrowFold = w <= narrowWidth, nil
 	}
 	if s.narrow && !s.canExpandRail() {
@@ -101,7 +99,7 @@ func (s *shell) windowContent() {
 		s.nowQueue = false
 	}
 	edges := &s.nowControls
-	if playing && c.Preferences().Hover() && !s.stage.open {
+	if playing && c.Preferences().Hover() && !s.stageOpenSignal().Peek() {
 		edges.track(body)
 	} else {
 		*edges = playbackEdges{active: playing && c.Preferences().Hover()}
@@ -143,33 +141,38 @@ type playbackEdges struct {
 
 func (p *playbackEdges) track(body ui.Element) {
 	c := ui.Current()
-	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-	x, y, over := body.PointerPosition()
-	now := c.Now()
-	if over && (!p.over || x != p.x || y != p.y) {
-		p.until = now.Add(playbackIdle)
+	showUntil := func(now time.Time, d time.Duration) {
+		if d <= 0 {
+			return
+		}
+		c.After(d, func() {
+			if !c.Now().Before(p.until) {
+				p.visible = false
+			}
+		})
 	}
-	p.active, p.over, p.x, p.y = true, over, x, y
-	p.visible = over && now.Before(p.until)
-	if p.visible {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(p.until.Sub(now))
-	}
+	body.OnPointerMove(func(x, y float32) {
+		now := c.Now()
+		if !p.over || x != p.x || y != p.y {
+			p.until = now.Add(playbackIdle)
+		}
+		p.active, p.over, p.visible, p.x, p.y = true, true, true, x, y
+		showUntil(now, p.until.Sub(now))
+	})
+	body.OnHover(func(over bool) {
+		p.active, p.over = true, over
+		if !over {
+			p.visible = false
+		}
+	})
 }
 
 func (p playbackEdges) slide(bar ui.Element, dx, dy float32) {
-	c := ui.Current()
 	if !p.active {
 		return
 	}
-	shown := b2f(p.visible || bar.FocusWithin())
-	if !c.Preferences().ReduceMotion {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		shown = bar.Animate("edge", shown, 180*time.Millisecond)
-	}
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	bar.Translate(dx*(shown-1), dy*(shown-1)).Style(ui.LiveOpacity(shown))
+	shown := b2f(p.visible)
+	bar.Style(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
 }
 
 // dialogs are the window's palette and dialogs, and what follows the
@@ -207,7 +210,7 @@ func (s *shell) mainPane() {
 		page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
 		s.movePage(page)
 		page.Children(func() { s.page(r) })
-	}).Grow(1).MinWidth(0)
+	}).Style(style.Grow(1), style.MinWidth(0))
 }
 
 // titleByHead names the page of r, which is named by what it shows, as an
@@ -327,7 +330,7 @@ func (s *shell) lost(why string) {
 		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Text(why).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight()))).Margin(0, 0, 24)
+		ui.Text(why).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(0, 0, 24))
 		s.button("go-home", locales.ShellGoHome(), true).OnClick(func() {
 			s.navigate("/")
 		})

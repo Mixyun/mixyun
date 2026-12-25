@@ -81,10 +81,10 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 		label := locales.TrackToolsSortBy() + " · " + sortLabel(*chosen)
 		b := s.iconButton("sort", "sort", label, *chosen != sortBestMatch, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
 		opts := s.phoneMenuOptions(b)
-		opts.At, opts.Self = style.AnchorBottomEnd, style.AnchorTopEnd
+		opts.Placement.Side, opts.Placement.Align = ui.SideBottom, style.End
 		b.PopoverMenuButton(func(m *ui.Menu) {
 			for _, option := range options {
-				// TODO(mygo 1.0): this handler changes *chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): s.searchSort is plain shell state; expose a signal in native.go for the results to update live.
 				m.Item(sortLabel(option)).Checked(option == *chosen).OnClick(func() {
 					*chosen = option
 				})
@@ -97,13 +97,12 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 		labels[i] = sortLabel(o)
 	}
 	shown := sortLabel(*chosen)
-	// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if s.selectOf(&shown, labels).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).Changed() {
-		if i := slices.Index(labels, shown); i >= 0 {
+	sig := ui.NewSignal(shown)
+	ui.Select(sig, labels).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+		if i := slices.Index(labels, sig.Peek()); i >= 0 {
 			*chosen = options[i]
 		}
-	}
+	})
 	return *chosen
 }
 
@@ -205,9 +204,6 @@ func (s *shell) newestAlbumTiles(key string, albums []media.Album) {
 // sortNote tells, while Most played orders the results of all services,
 // where those with no counts go.
 func (s *shell) sortNote() {
-	// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Text(locales.SearchSortSpotifyNote()).
-		Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted)).Margin(0, 0, 16)
+		Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Margin(0, 0, 16))
 }

@@ -80,9 +80,10 @@ func (s *shell) withCollab(menu func(m *ui.Menu), p *media.Playlist) func(m *ui.
 			m.Item(locales.CollabInviteItem()).Disabled(busy).OnClick(func() {
 				s.inviteCollaborators(p)
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if p.Collaborative && m.Item(locales.CollabStopItem()).Disabled(busy).Chosen() {
-				s.stopCollaboration(p)
+			if p.Collaborative {
+				m.Item(locales.CollabStopItem()).Disabled(busy).OnClick(func() {
+					s.stopCollaboration(p)
+				})
 			}
 		case media.SourceSpotify:
 			label := locales.CollabMakeItem()

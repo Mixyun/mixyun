@@ -15,7 +15,6 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // shownPage is what the window knows of the page it shows, for the top
 // bar, which builds before the page, and for the rows pinned under it.
 type shownPage struct {
@@ -23,7 +22,7 @@ type shownPage struct {
 	path string
 	// scroll is where the page scrolled: its scroll container keeps it,
 	// and as the view builds, it holds where the frame shows the page.
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	// content is the page's content, while the page builds, which what the
 	// page measures is down from; view is how tall the page shows, as
 	// laid out last.
@@ -52,21 +51,17 @@ func (s *shell) startPage() {
 	sp.was, sp.built, sp.content = sp.built, false, ui.Element{}
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // showPage takes the scroll container page of the page shown as it
 // builds, and returns where it keeps where it scrolled. A page new to the
 // window starts without a head or pins, until it was laid out.
 func (s *shell) showPage(page ui.Element) *ui.ScrollState {
 	sp := &s.here
 	if !sp.was || sp.path != s.pagePath {
-		// The window keeps each handle bound for good: one does for
-		// every page.
-		handle := sp.scroll.Handle
-		*sp = shownPage{path: s.pagePath, pins: map[string]*pin{}, fresh: true}
-		sp.scroll.Handle = handle
+		path := s.pagePath
+		*sp = shownPage{path: path, scroll: ui.NewScrollState(), pins: map[string]*pin{}, fresh: true}
 	}
 	sp.built, sp.bar, sp.room = true, nil, 0
-	if h := page.LayoutBounds().H; h > 0 {
+	if h := page.Size().Peek().Height; h > 0 {
 		sp.view = h
 	}
 	return s.pageScrolled()
@@ -86,20 +81,23 @@ func (s *shell) takeContent(page, col ui.Element) {
 	if s.capScroll != nil {
 		return // capture mode scrolls it
 	}
-	sp.scroll.Y = 0
+	sc := sp.scroll
+	sc.ScrollTo(0, 0)
 	if b, in := page.LayoutBounds(), col.LayoutBounds(); b != (ui.Rect{}) && in != (ui.Rect{}) {
-		sp.scroll.Y = max(b.Y-in.Y, 0)
+		sc.ScrollTo(0, max(b.Y-in.Y, 0))
 	}
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // pageScrolled is where the page shown scrolled: capture mode scrolls it
 // itself.
 func (s *shell) pageScrolled() *ui.ScrollState {
 	if s.capScroll != nil {
 		return s.capScroll
 	}
-	return &s.here.scroll
+	if s.here.scroll == nil {
+		s.here.scroll = ui.NewScrollState()
+	}
+	return s.here.scroll
 }
 
 // pageY is how far the page shown scrolled, as the frame shows it: as far
@@ -107,10 +105,11 @@ func (s *shell) pageScrolled() *ui.ScrollState {
 // for.
 func (s *shell) pageY() float32 {
 	sc := s.pageScrolled()
-	if sc.Y >= math.MaxFloat32/2 {
-		return sc.MaxY
+	y, maxY := sc.Y(), sc.MaxY()
+	if y >= math.MaxFloat32/2 {
+		return maxY
 	}
-	return max(sc.Y, 0)
+	return max(y, 0)
 }
 
 // downPage returns how far down the page shown e's top and bottom were, as
@@ -179,70 +178,64 @@ const barRoom = 300
 func (s *shell) topBarHead() {
 	k := &s.lk
 	row := ui.Row().Key("bar-head").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(4), style.Padding(0, 4, 0, 4), style.Align(style.Center), style.Overflow(style.Clip))
-	h, away := s.shownHead()
+	h, _ := s.shownHead()
 	if h == nil {
 		// Another page's head never fades out over this one.
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		row.Jump("fade", 0)
 		return
 	}
-	target := float32(0)
-	if away {
-		target = 1
+	fadeTarget := func() float32 {
+		if _, away := s.shownHead(); away {
+			return 1
+		}
+		return 0
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	fade := row.AnimateTo("fade", target, k.spring(false))
-	if fade <= 0 {
-		return
-	}
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	row.Style(ui.LiveOpacity(fade))
-	wide := row.Bounds().W >= barRoom
-	download := h.download != nil && s.anyDownloadable(h.download.tracks)
-	menu := h.menu
-	if menu == nil && download && !wide {
-		// The download alone, in the menu.
-		menu = func(m *ui.Menu) {
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if a := s.downloadOf(h.download); m.Item(a.item).Chosen() {
-				a.run()
+	// TODO(mygo 1.0): page head metadata in shell.here is plain state; rebuild/fade reactively once it is signalled from compacthead.go/native.go.
+	fade := ui.AnimateTo(fadeTarget, k.spring(false))
+	ui.Show(func() bool { return fade.Target() > 0 || fade.Get() > 0 }, func() {
+		row.Style(ui.LiveOpacity(fade))
+		wide := row.Bounds().W >= barRoom
+		download := h.download != nil && s.anyDownloadable(h.download.tracks)
+		menu := h.menu
+		if menu == nil && download && !wide {
+			// The download alone, in the menu.
+			menu = func(m *ui.Menu) {
+				a := s.downloadOf(h.download)
+				m.Item(a.item).OnClick(func() { a.run() })
 			}
 		}
-	}
-	row.Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case h.glyph != nil:
-			// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(k.tile(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(32), style.Height(32), style.NoShrink(true), style.Radius(k.radiusSm), style.Background(k.tile(1)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(h.glyph).Style(style.FontSize(16), style.TextColor(k.tileText))
-			})
-		default:
-			s.cover("bar-cover", h.art, 32, h.round)
-		}
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		name := ui.Text(k.words(h.title)).Style(style.FontSize(k.bodySize()), style.Font(k.display), style.SingleLine(true), style.MinWidth(0), style.Margin(0, 8, 0, 6))
-		k.labelWeight(name)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if h.play != nil && s.round("bar-play", "play", locales.CompactHeadPlay(h.title), true, false, 32, 16).Style(style.NoShrink(true)).Clicked() {
-			h.play()
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if h.shuffle != nil && s.iconButton("bar-shuffle", "shuffle", locales.CompactHeadShuffle(h.title), false, 18).Style(style.NoShrink(true)).Clicked() {
-			h.shuffle()
-		}
-		if download && wide {
-			a := s.downloadOf(h.download)
-			s.iconButton("bar-download", "download", k.sentence(a.label), a.done, 18).Style(style.NoShrink(true)).OnClick(func() {
-				a.run()
-			})
-		}
-		if menu != nil {
-			s.iconButton("bar-more", "more", locales.CompactHeadMore(h.title), false, 18).Style(style.NoShrink(true)).Menu(menu)
-		}
+		row.Children(func() {
+			switch {
+			case h.glyph != nil:
+				ui.Box().Style(style.Width(32), style.Height(32), style.NoShrink(true), style.Radius(k.radiusSm), style.Background(k.tile(1)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(h.glyph).Style(style.FontSize(16), style.TextColor(k.tileText))
+				})
+			default:
+				s.cover("bar-cover", h.art, 32, h.round)
+			}
+			name := ui.Text(k.words(h.title)).Style(style.FontSize(k.bodySize()), style.Font(k.display), style.SingleLine(true), style.MinWidth(0), style.Margin(0, 8, 0, 6))
+			k.labelWeight(name)
+			if h.play != nil {
+				playHead := h.play
+				s.round("bar-play", "play", locales.CompactHeadPlay(h.title), true, false, 32, 16).Style(style.NoShrink(true)).OnClick(func() {
+					playHead()
+				})
+			}
+			if h.shuffle != nil {
+				shuffleHead := h.shuffle
+				s.iconButton("bar-shuffle", "shuffle", locales.CompactHeadShuffle(h.title), false, 18).Style(style.NoShrink(true)).OnClick(func() {
+					shuffleHead()
+				})
+			}
+			if download && wide {
+				a := s.downloadOf(h.download)
+				s.iconButton("bar-download", "download", k.sentence(a.label), a.done, 18).Style(style.NoShrink(true)).OnClick(func() {
+					a.run()
+				})
+			}
+			if menu != nil {
+				s.iconButton("bar-more", "more", locales.CompactHeadMore(h.title), false, 18).Style(style.NoShrink(true)).Menu(menu)
+			}
+		})
 	})
 }
 
@@ -267,8 +260,7 @@ func (s *shell) pinRow(key string) (ui.Element, *pin) {
 	sp := &s.here
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !sp.built || s.pagePath != sp.path {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		return ui.Row().Key(key).Margin(0, 0, 16), nil
+		return ui.Row().Key(key).Style(style.Margin(0, 0, 16)), nil
 	}
 	p := sp.pins[key]
 	fresh := p == nil
@@ -283,8 +275,7 @@ func (s *shell) pinRow(key string) (ui.Element, *pin) {
 	// pinned: in its place, the same.
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if p.h == 0 || y < p.at()-0.5 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		row := ui.Row().Key(key).Margin(0, 0, 16)
+		row := ui.Row().Key(key).Style(style.Margin(0, 0, 16))
 		// Pinned when it was laid out last, as on a page shown again, it
 		// was elsewhere.
 		if top, bottom, ok := s.downPage(row); ok && !fresh && !p.pinned {
@@ -293,16 +284,11 @@ func (s *shell) pinRow(key string) (ui.Element, *pin) {
 		p.pinned = false
 		return row, p
 	}
-	// TODO(mygo 1.0): .Height(p.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	room := ui.Box().Key(key+"-room").Style(style.Height(p.h), style.NoShrink(true)).Margin(0, 0, 16)
+	room := ui.Box().Key(key+"-room").Style(style.Height(p.h), style.NoShrink(true), style.Margin(0, 0, 16))
 	if top, _, ok := s.downPage(room); ok && p.pinned {
 		p.top = top
 	}
 	p.pinned = true
-	// TODO(mygo 1.0): .Top(y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(k.gutter) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Row().Key(key).Style(style.Position(style.Absolute), style.Top(y), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
 	s.groundOn(row)
 	return row, p

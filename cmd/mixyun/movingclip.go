@@ -91,7 +91,8 @@ func (s *shell) clipSleeve(t media.Track, size float32) bool {
 		// Until its first frame, the page shows nothing over the cover.
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		web.Style(ui.LiveOpacity(web.Animate("fade", target, videoFade)))
+		targetFade := ui.AnimateTo(func() float32 { return target }, ui.Animation{Duration: videoFade})
+		web.Style(ui.LiveOpacity(targetFade))
 		ui.Box().Key("sleeve-clip-over").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(size), style.Height(size)).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 		filter := ""
 		if k.fx.phosphor {

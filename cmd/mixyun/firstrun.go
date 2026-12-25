@@ -1,8 +1,6 @@
 package main
 
 import (
-	"strconv"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -38,10 +36,20 @@ var welcomeSteps = []func(*shell){
 	(*shell).agentSetup,
 }
 
+// welcomeSignals are the guide's open and step signals, made from the
+// shell's guide the first time.
+func (s *shell) welcomeSignals() (*ui.Signal[bool], *ui.Signal[int]) {
+	f := &s.find
+	if f.welcomeOpen == nil {
+		f.welcomeOpen = ui.NewSignal(s.welcome.open)
+		f.welcomeStep = ui.NewSignal(s.welcome.step)
+	}
+	return f.welcomeOpen, f.welcomeStep
+}
+
 // welcomeSync is the guide's step of the sync between computers: what
 // it's for, then Settings › Sync’s own group, which Next skips.
 func (s *shell) welcomeSync() {
-	// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(locales.WelcomeSync()).Style(style.FontSize(s.lk.bodySize()), style.Padding(12, 0, 0, 0))
 	s.syncSettings()
 }
@@ -51,59 +59,86 @@ func (s *shell) welcomeSync() {
 // or skipped it. Installs that had one never see it.
 func (s *shell) welcomeFirstRun() {
 	s.welcome.open = !onPhone && s.svc.Preferences.FirstRun() && !s.set.FirstRunDone
+	if sig := s.find.welcomeOpen; sig != nil {
+		sig.Set(s.welcome.open)
+	}
 }
 
 // openWelcome opens the guide of the first launch again, at its first step.
-func (s *shell) openWelcome() { s.welcome = welcomeGuide{open: true} }
+func (s *shell) openWelcome() {
+	s.welcome = welcomeGuide{open: true}
+	open, step := s.welcomeSignals()
+	step.Set(0)
+	open.Set(true)
+}
 
 // welcomeDialog shows the guide of the first launch while it's open: a
 // step, with Skip, Back and Next. Finishing it, Skip, Escape or a click
 // outside it close it, keeping what the user chose, and save that it was
 // done.
 func (s *shell) welcomeDialog() {
-	g := &s.welcome
-	if !g.open {
-		return
-	}
+	open, step := s.welcomeSignals()
 	steps := welcomeSteps
-	last := g.step == len(steps)-1
-	// A key of each step's own starts its body at the top.
-	key := "welcome-" + strconv.Itoa(g.step)
-	s.dialog(&g.open, dialogOptions{key: key, title: locales.WelcomeTitle(), width: 640}, func() {
-		// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(locales.WelcomeStep(g.step+1, len(steps))).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
-		// TODO(mygo 1.0): steps reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		steps[g.step]()
-	}, func() {
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !last && s.dialogButton("welcome-skip", locales.WelcomeSkip(), false).Clicked() {
-			g.open = false
+	ui.Watch(step.Get, func(v, _ int) { s.welcome.step = v })
+	ui.Watch(open.Get, func(on, prev bool) {
+		s.welcome.open = on
+		if on || !prev {
+			return
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if g.step > 0 && s.dialogButton("welcome-back", locales.WelcomeBack(), false).Clicked() {
-			g.step--
+		// Closed: the next opening starts at the first step.
+		s.welcome = welcomeGuide{}
+		if step.Peek() != 0 {
+			step.Set(0)
 		}
-		next := locales.WelcomeNext()
-		if last {
-			next = locales.WelcomeDone()
-		}
-		// TODO(mygo 1.0): this handler changes g.open, g.step, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.dialogButton("welcome-next", next, true).AutoFocus().OnClick(func() {
-			if last {
-				g.open = false
-			} else {
-				g.step++
-			}
-		})
-	})
-	if !g.open {
-		*g = welcomeGuide{}
 		if !s.set.FirstRunDone {
 			s.set.FirstRunDone = true
 			s.save()
 		}
-	}
+	})
+	s.dialog(open, dialogOptions{key: "welcome", title: locales.WelcomeTitle(), width: 640}, func() {
+		ui.DynamicOn(step.Get, func(i int) {
+			ui.Column().Key("welcome-step-" + count(i)).Children(func() {
+				ui.Text(locales.WelcomeStep(i+1, len(steps))).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
+				if i >= 0 && i < len(steps) {
+					steps[i](s)
+				}
+			})
+		})
+	}, func() {
+		last := func() bool { return step.Get() == len(steps)-1 }
+		skip := s.dialogButton("welcome-skip", locales.WelcomeSkip(), false)
+		skip.Hidden(last)
+		skip.OnClick(func() { open.Set(false) })
+		back := s.dialogButton("welcome-back", locales.WelcomeBack(), false)
+		back.Hidden(func() bool { return step.Get() == 0 })
+		back.OnClick(func() {
+			if cur := step.Peek(); cur > 0 {
+				step.Set(cur - 1)
+			}
+		})
+		next := s.dialogButton("welcome-next", "", true).AutoFocus()
+		next.Label(func() string {
+			if last() {
+				return locales.WelcomeDone()
+			}
+			return locales.WelcomeNext()
+		})
+		next.Children(func() {
+			ui.Text(func() string {
+				if last() {
+					return locales.WelcomeDone()
+				}
+				return locales.WelcomeNext()
+			}).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.text), style.SingleLine(true))
+		})
+		next.OnClick(func() {
+			if last() {
+				open.Set(false)
+				return
+			}
+			step.Set(step.Peek() + 1)
+		})
+	})
 }
 
 func init() { addSettings("general", 50, (*shell).welcomeSettings) }

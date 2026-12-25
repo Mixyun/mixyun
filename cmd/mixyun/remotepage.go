@@ -18,6 +18,9 @@ import (
 // with play, pause, next, previous, seeking, the volume and the tracks
 // after it.
 func (s *shell) remotePage(id string) {
+	// TODO(mygo 1.0): cross-file blocker: remote control's view and its
+	// state come from internal/app's OnRemote updates; their signals are
+	// needed to follow pairing, connection and playback changes here.
 	k := &s.lk
 	rc := s.a.Remote()
 	v := rc.View(id)
@@ -65,35 +68,40 @@ func (s *shell) remotePage(id string) {
 
 // remoteCancel is the button that ends a pairing under way.
 func (s *shell) remoteCancel(id string) {
-	// TODO(mygo 1.0): this handler changes s.remote.code, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	s.button("remote-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 		s.a.Remote().CancelPairing(id)
 		s.remote.code = ""
+		if s.remote.codeSig != nil {
+			s.remote.codeSig.Set("")
+		}
 	})
 }
 
 // remoteCodeEntry asks for the code the computer named name shows.
 func (s *shell) remoteCodeEntry(id, name string) {
 	k := &s.lk
-	// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(locales.RemotePageTypeCode(name)).Style(style.FontSize(k.bodySize()))
 	v := &s.remote
-	var pair bool
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v.code in a *ui.Signal and pass it
-		in := keyboard(ui.TextInput(&v.code).Key("remote-code"), fieldDigits).Style(style.Width(160)).Label(locales.RemotePageCode()).Placeholder("000 000").AutoFocus()
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		pair = in.Submitted()
-		_, ok := remote.CodeValue(v.code)
-		// TODO(mygo 1.0): this handler changes pair, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.button("remote-code-pair", locales.RemotePagePair(), true).Disabled(!ok).OnClick(func() {
-			pair = true
-		})
-		s.remoteCancel(id)
-		if pair && ok {
-			s.a.Remote().EnterCode(id, v.code)
-			v.code = ""
+	if v.codeSig == nil {
+		v.codeSig = ui.NewSignal(v.code)
+	}
+	code := v.codeSig
+	submit := func() {
+		value := code.Peek()
+		if _, ok := remote.CodeValue(value); !ok {
+			return
 		}
+		s.a.Remote().EnterCode(id, value)
+		v.code = ""
+		code.Set("")
+	}
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		keyboard(ui.TextInput(code), fieldDigits).OnSubmit(submit).Key("remote-code").Style(style.Width(160)).Label(locales.RemotePageCode()).Placeholder("000 000").AutoFocus()
+		s.button("remote-code-pair", locales.RemotePagePair(), true).Disabled(func() bool {
+			_, ok := remote.CodeValue(code.Get())
+			return !ok
+		}).OnClick(submit)
+		s.remoteCancel(id)
 	})
 }
 
@@ -180,36 +188,87 @@ func (s *shell) remoteProgress(id string, v app.RemoteView) {
 	r := &s.remote
 	now := c.Now()
 	dur := time.Duration(st.DurationMs) * time.Millisecond
+	initial := r.seekTo
 	// A seek shows where it went until the state of it comes.
 	if !r.seeking && now.Sub(r.seekAt) > remoteHold {
-		r.seekTo = remotePosition(st, v.At, now).Seconds()
+		initial = remotePosition(st, v.At, now).Seconds()
 	}
-	if st.Playing && !r.seeking {
-		// The next whole second of the track.
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Second - time.Duration(r.seekTo*float64(time.Second))%time.Second)
+	if initial < 0 {
+		initial = 0
+	}
+	r.seekTo = initial
+	seekSig := ui.NewSignal(initial)
+	r.seekSig = seekSig
+	seeking := ui.NewSignal(r.seeking)
+	var cancel func()
+	var schedule func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	schedule = func() {
+		if cancel != nil {
+			cancel()
+			cancel = nil
+		}
+		if !st.Playing || r.seeking {
+			return
+		}
+		delay := time.Second - time.Duration(seekSig.Peek()*float64(time.Second))%time.Second
+		cancel = c.After(delay, func() {
+			cancel = nil
+			if r.seeking {
+				return
+			}
+			at := c.Now()
+			if at.Sub(r.seekAt) > remoteHold {
+				pos := remotePosition(st, v.At, at).Seconds()
+				r.seekTo = pos
+				seekSig.Set(pos)
+			}
+			schedule()
+		})
+	}
+	schedule()
+	send := func() {
+		if st.Track == nil || st.Live || dur <= 0 {
+			return
+		}
+		pos := seekSig.Peek()
+		r.seekTo = pos
+		r.seekAt = c.Now()
+		s.remoteDo(id, remote.Command{Op: remote.OpSeek, PositionMs: int64(pos * 1000)})
 	}
 	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(clock(time.Duration(r.seekTo*float64(time.Second)))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(44), style.TextAlign(style.End))
+		ui.Text(func() string {
+			return clock(time.Duration(seekSig.Get() * float64(time.Second)))
+		}).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(44), style.TextAlign(style.End))
 		label := locales.PlayerSeek()
 		if st.Live {
 			label = locales.PlayerNoSeeking()
 		}
-		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep r.seekTo in a *ui.Signal and pass it
-		seek := ui.Slider(&r.seekTo, 0, max(dur.Seconds(), 1)).Key("remote-seek").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
-			Label(label).Disabled(st.Track == nil || st.Live || dur <= 0)
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		_, _, held := seek.Dragged()
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if st.Track != nil && !held && (r.seeking || seek.Changed()) {
-			s.remoteDo(id, remote.Command{Op: remote.OpSeek, PositionMs: int64(r.seekTo * 1000)})
-			r.seekAt = now
-		}
-		r.seeking = held
-		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Slider(seekSig, 0, max(dur.Seconds(), 1)).Key("remote-seek").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
+			Label(label).Disabled(st.Track == nil || st.Live || dur <= 0).
+			OnChange(func() {
+				r.seekTo = seekSig.Peek()
+				if !seeking.Peek() {
+					send()
+				}
+			}).
+			OnPress(func(down bool) {
+				r.seeking = down
+				seeking.Set(down)
+				if down {
+					if cancel != nil {
+						cancel()
+						cancel = nil
+					}
+					return
+				}
+				send()
+				schedule()
+			})
 		ui.Text(clockLength(dur)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(44))
 	})
 }
@@ -218,28 +277,46 @@ func (s *shell) remoteProgress(id string, v app.RemoteView) {
 func (s *shell) remoteVolume(id string, st remote.State) {
 	c := ui.Current()
 	r := &s.remote
+	initial := r.volume
+	// The volume the user sets shows until the state of it comes.
+	if now := c.Now(); now.Sub(r.volumeAt) > remoteHold {
+		initial = st.Volume
+		if st.Muted {
+			initial = 0
+		}
+	}
+	r.volume = initial
+	volumeSig := ui.NewSignal(initial)
+	r.volumeSig = volumeSig
+	var cancelHold func()
+	ui.OnCleanup(func() {
+		if cancelHold != nil {
+			cancelHold()
+		}
+	})
 	ui.Row().Style(style.Gap(4), style.Width(180), style.Align(style.Center)).Children(func() {
 		name := "volume"
 		if st.Muted || st.Volume == 0 {
 			name = "volumeMute"
 		}
-		// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon(name)).Style(style.FontSize(18), style.TextColor(s.lk.muted))
-		// The volume the user sets shows until the state of it comes.
-		if now := c.Now(); now.Sub(r.volumeAt) > remoteHold {
-			r.volume = st.Volume
-			if st.Muted {
-				r.volume = 0
-			}
-		}
-		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep r.volume in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Slider(&r.volume, 0, 1).Key("remote-volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).Changed() {
-			s.remoteDo(id, remote.Command{Op: remote.OpVolume, Volume: r.volume})
+		ui.Slider(volumeSig, 0, 1).Key("remote-volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
+			value := volumeSig.Peek()
+			r.volume = value
+			s.remoteDo(id, remote.Command{Op: remote.OpVolume, Volume: value})
 			r.volumeAt = c.Now()
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(remoteHold)
-		}
+			if cancelHold != nil {
+				cancelHold()
+			}
+			cancelHold = c.After(remoteHold, func() {
+				cancelHold = nil
+				next := st.Volume
+				if st.Muted {
+					next = 0
+				}
+				r.volume = next
+				volumeSig.Set(next)
+			})
+		})
 	})
 }

@@ -216,13 +216,12 @@ type shell struct {
 	// showSuggestions, set by capture mode, opens the box's suggestions
 	// once it has the focus, or, set false, closes them.
 	showSuggestions *bool
-	searchBox       ui.Handle
-	queueList       ui.ListState
+	searchBox       ui.Element
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool
-	seekTo  float64
-	seekPin ui.Point
+	seekTo  *ui.Signal[float64]
+	seekPin *ui.Signal[ui.Point]
 	volume  float64
 	// fl is the floating window's lock, in its shell.
 	fl floatLock
@@ -293,7 +292,7 @@ type shell struct {
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay   dayTip
 	statsTable bool
-	statsRows  ui.ListState
+	statsRows  *ui.Set[int]
 	// recapPick is the year of the recap on the stats, by its place in
 	// the years it lists, the latest first.
 	recapPick int
@@ -516,7 +515,7 @@ type shell struct {
 
 func newShell(a *app.App, p *player.Player) *shell {
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{},
+	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}),
 		wells: map[string]*colorWell{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
 		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
@@ -524,8 +523,6 @@ func newShell(a *app.App, p *player.Player) *shell {
 	// Pages fade, whichever they are: how deep a page is, the app says
 	// (pageEntry), not the shape of its path.
 	s.router.Transition = ui.PageFade
-	s.queueList.Selected = new(int)
-	*s.queueList.Selected = -1
 	// The covers the downloads keep show without the network, as those of
 	// the music on this computer do.
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
@@ -815,18 +812,22 @@ func (s *shell) questionDialog() {
 	if q == nil {
 		return
 	}
-	open := true
-	if s.confirm("question", &open, q.title, q.message, q.ok) {
-		s.asking = nil
-		q.run()
-		return
-	}
-	if !open {
+	open := ui.NewSignal(true)
+	s.confirm("question", open, q.title, q.message, q.ok, func() {
+		if s.asking == q {
+			s.asking = nil
+			q.run()
+		}
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if on || !prev || s.asking != q {
+			return
+		}
 		s.asking = nil
 		if q.cancel != nil {
 			q.cancel()
 		}
-	}
+	})
 }
 
 // namePrompt asks for a name, as a new mix's: what the dialog says, the
@@ -848,27 +849,39 @@ func (s *shell) promptDialog() {
 	if p == nil {
 		return
 	}
-	open := true
-	var in ui.Element
-	s.dialog(&open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
-		in = keyboard(ui.TextInput(&p.value).Key("prompt"), fieldName).AutoFocus().Label(p.label).Style(style.Width(360))
+	open := ui.NewSignal(true)
+	value := ui.NewSignal(p.value)
+	submit := func() {
+		name := strings.TrimSpace(value.Peek())
+		if name == "" {
+			return
+		}
+		s.naming = nil
+		p.value = name
+		p.done(name)
+	}
+	s.dialog(open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
+		input := ui.TextInput(value)
+		input.OnSubmit(submit)
+		keyboard(input, fieldName).Key("prompt").AutoFocus().Label(p.label).Style(style.Width(360))
 	}, func() {
-		name := strings.TrimSpace(p.value)
-		// TODO(mygo 1.0): this handler changes s.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.dialogButton("prompt-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+			open.Set(false)
 			s.naming = nil
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if (s.dialogButton("prompt-ok", p.confirm, true).Disabled(name == "").Clicked() || in.Submitted()) && name != "" {
+		ok := s.dialogButton("prompt-ok", p.confirm, true).Disabled(func() bool {
+			return strings.TrimSpace(value.Get()) == ""
+		})
+		ok.OnClick(func() {
+			open.Set(false)
+			submit()
+		})
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && s.naming == p {
 			s.naming = nil
-			p.done(name)
 		}
 	})
-	if !open {
-		s.naming = nil
-	}
 }
 
 // offerCrashReport asks, when MixMusic crashed the time before, to report

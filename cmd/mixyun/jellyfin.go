@@ -64,13 +64,17 @@ func (s *shell) jellyfinAccount(jf app.JellyfinAccount) {
 		}
 		// The form shows whole, as its button needs its fields.
 		s.found(locales.AccountSettingsJellyfinConnect(), locales.AccountSettingsJellyfinForm(), func() {
+			server := ui.NewSignal(s.jellyfinServer)
+			token := ui.NewSignal(s.jellyfinToken)
 			s.row(locales.AccountSettingsJellyfinServer(), "", func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.jellyfinServer in a *ui.Signal and pass it
-				keyboard(ui.TextInput(&s.jellyfinServer).Key("jellyfin-server"), fieldURL).Placeholder("https://media.example.com").Style(style.Width(260)).Label(locales.AccountSettingsJellyfinServer())
+				keyboard(ui.TextInput(server), fieldURL).Key("jellyfin-server").Placeholder("https://media.example.com").Style(style.Width(260)).Label(locales.AccountSettingsJellyfinServer()).OnChange(func() {
+					s.jellyfinServer = server.Peek()
+				})
 			})
 			s.row(locales.AccountSettingsJellyfinToken(), "", func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.jellyfinToken in a *ui.Signal and pass it
-				keyboard(ui.TextInput(&s.jellyfinToken).Key("jellyfin-token"), fieldCode).Password(true).Style(style.Width(260)).Label(locales.AccountSettingsJellyfinToken())
+				keyboard(ui.TextInput(token), fieldCode).Password(true).Key("jellyfin-token").Style(style.Width(260)).Label(locales.AccountSettingsJellyfinToken()).OnChange(func() {
+					s.jellyfinToken = token.Peek()
+				})
 			})
 			busy := s.signingIn == "jellyfin"
 			label := locales.AccountSettingsJellyfinConnect()
@@ -78,10 +82,12 @@ func (s *shell) jellyfinAccount(jf app.JellyfinAccount) {
 				label = locales.AccountSettingsJellyfinWaiting()
 			}
 			ui.Row().Style(style.Padding(12, 0)).Children(func() {
-				server, token := strings.TrimSpace(s.jellyfinServer), strings.TrimSpace(s.jellyfinToken)
-				s.button("jellyfin-in", label, true).Disabled(busy || server == "" || token == "").OnClick(func() {
+				s.button("jellyfin-in", label, true).Disabled(func() bool {
+					return busy || strings.TrimSpace(server.Get()) == "" || strings.TrimSpace(token.Get()) == ""
+				}).OnClick(func() {
+					serverValue, tokenValue := strings.TrimSpace(server.Peek()), strings.TrimSpace(token.Peek())
 					s.account("jellyfin", locales.AccountSettingsJellyfinConnected(), func(ctx context.Context) error {
-						_, err := s.svc.Accounts.JellyfinConnect(ctx, server, token)
+						_, err := s.svc.Accounts.JellyfinConnect(ctx, serverValue, tokenValue)
 						return err
 					})
 				})

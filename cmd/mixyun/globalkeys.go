@@ -75,97 +75,126 @@ func (s *shell) globalShortcutSettings() {
 // globalShortcutRow is a command's global shortcut: its keys, and why
 // they didn't register, with try again.
 func (s *shell) globalShortcutRow(gc app.GlobalCommand) {
-	keys := s.set.GlobalShortcuts[gc.ID]
-	recording := s.recording == globalRecording+gc.ID
-	problem := ""
-	if keys != "" && !recording {
-		problem = s.svc.Preferences.GlobalShortcutProblem(gc.ID)
-	}
-	// The search of the settings finds the row by its command, its keys
-	// and why they didn't register, as it finds the window's shortcuts.
-	var words []string
-	if s.find.sifting() {
-		words = []string{"global", shortcutWords(keys)}
-	}
-	if !s.findable(globalCommandTitle(gc), problem, words...) {
-		return
-	}
-	s.show(func() { s.globalShortcutRowOf(gc, keys, problem, recording) })
-}
-
-// globalShortcutRowOf builds the row of a command's global shortcut.
-func (s *shell) globalShortcutRowOf(gc app.GlobalCommand, keys, problem string, recording bool) {
-	c := ui.Current()
 	k := &s.lk
-	s.settingRow(func(text ui.Element) {
+	rec := s.settingsRecording()
+	rev := s.shortcutsRevision()
+	title := globalCommandTitle(gc)
+	keys := s.set.GlobalShortcuts[gc.ID]
+	var words []string
+	if keys != "" {
+		words = []string{"global", shortcutWords(keys)}
+	} else {
+		words = []string{"global"}
+	}
+	row := s.settingRow(func(text ui.Element) {
 		text.Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(globalCommandTitle(gc)).Style(style.FontSize(k.bodySize()))
-			switch {
-			case recording:
+			ui.Text(title).Style(style.FontSize(k.bodySize()))
+			ui.Show(func() bool { return rec.Get() == globalRecording+gc.ID }, func() {
 				// Keys in use elsewhere never reach the window.
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.GlobalKeysInUse()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-			case problem != "":
+			})
+			ui.Show(func() bool {
+				if rec.Get() == globalRecording+gc.ID {
+					return false
+				}
+				rev.Get()
+				cur := s.set.GlobalShortcuts[gc.ID]
+				return cur != "" && s.svc.Preferences.GlobalShortcutProblem(gc.ID) != ""
+			}, func() {
 				ui.Row().Style(style.Wrap(true), style.Gap(12), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(problem).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.MinWidth(0))
-					if s.link("global-retry-"+gc.ID, locales.EpisodeTryAgain()) {
+					ui.Text(func() string {
+						rev.Get()
+						return s.svc.Preferences.GlobalShortcutProblem(gc.ID)
+					}).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.MinWidth(0))
+					s.settingsLink("global-retry-"+gc.ID, locales.EpisodeTryAgain(), func() {
 						s.svc.Preferences.RetryGlobalShortcuts()
-					}
+						s.shortcutsChanged()
+					})
 				})
-			}
+			})
 		})
 	}, func() {
-		label, ink, action := shortcutLabel(keys), k.muted, locales.ShortcutsChange()
-		switch {
-		case recording:
-			label, ink, action = locales.GlobalKeysRecording(), k.accent, locales.ShortcutsCancel()
-		case label == "":
-			label, action = locales.ShortcutsNone(), locales.ShortcutsSet()
-		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MinWidth(120), style.TextAlign(style.End), style.AlignSelf(style.Center))
-		b := s.button("global-edit-"+gc.ID, action, false).Label(locales.GlobalKeysEditLabel(action, globalCommandTitle(gc)))
-		if recording {
-			// The keys pressed name the shortcut, until the button
-			// loses the focus, as the window does.
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			b.HandleInput(func(ev ui.InputEvent) bool { return s.recordGlobalKey(gc, ev) })
-			if !b.Focused() && s.recordingFocused {
-				s.recording = ""
+		state := func() (label, action string, ink style.Color) {
+			rev.Get()
+			cur := s.set.GlobalShortcuts[gc.ID]
+			label, ink, action = shortcutLabel(cur), k.muted, locales.ShortcutsChange()
+			switch {
+			case rec.Get() == globalRecording+gc.ID:
+				label, ink, action = locales.GlobalKeysRecording(), k.accent, locales.ShortcutsCancel()
+			case label == "":
+				label, action = locales.ShortcutsNone(), locales.ShortcutsSet()
 			}
-			s.recordingFocused = b.Focused()
+			return
 		}
-		// TODO(mygo 1.0): this handler changes s.recording, s.recordingFocused, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Text(func() string {
+			label, _, _ := state()
+			return label
+		}).Style(style.FontSize(k.smallSize()), style.Dynamic(func() style.Attr {
+			_, _, ink := state()
+			return style.TextColor(ink)
+		}), style.MinWidth(120), style.TextAlign(style.End), style.AlignSelf(style.Center))
+		b := s.button("global-edit-"+gc.ID, "", false).Label(func() string {
+			_, action, _ := state()
+			return locales.GlobalKeysEditLabel(action, title)
+		})
+		b.Children(func() {
+			ui.Text(func() string {
+				_, action, _ := state()
+				return k.sentence(action)
+			}).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true))
+		})
 		b.OnClick(func() {
-			s.recording, s.recordingFocused = "", false
-			if !recording {
-				s.recording = globalRecording + gc.ID
-				c.Announce(locales.GlobalKeysAnnounce(globalCommandTitle(gc)))
+			c := ui.Current()
+			if rec.Peek() == globalRecording+gc.ID {
+				s.setSettingsRecording("")
+				s.recordingFocused = false
+				return
+			}
+			s.setSettingsRecording(globalRecording + gc.ID)
+			s.recordingFocused = false
+			c.Announce(locales.GlobalKeysAnnounce(title))
+		})
+		b.OnKey(func(ev ui.KeyEvent) bool {
+			if rec.Peek() != globalRecording+gc.ID {
+				return false
+			}
+			return s.recordGlobalKey(gc, ev)
+		})
+		b.OnFocus(func(focused bool) {
+			if focused {
+				return
+			}
+			if rec.Peek() == globalRecording+gc.ID {
+				s.setSettingsRecording("")
+				s.recordingFocused = false
 			}
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if keys != "" && !recording &&
-			s.button("global-remove-"+gc.ID, locales.ComputerSettingsRemove(), false).Label(locales.GlobalKeysRemoveLabel(globalCommandTitle(gc))).Clicked() {
+		remove := s.button("global-remove-"+gc.ID, locales.ComputerSettingsRemove(), false).Label(locales.GlobalKeysRemoveLabel(title))
+		remove.Hidden(func() bool {
+			rev.Get()
+			cur := s.set.GlobalShortcuts[gc.ID]
+			return cur == "" || rec.Get() == globalRecording+gc.ID
+		})
+		remove.OnClick(func() {
 			s.setGlobalShortcut(gc, "")
-		}
+		})
 	})
+	if pg := s.find.building; pg != nil && pg.inside == 0 {
+		s.find.pending = nil
+		pg.registerItem(row, title, "", strings.Join(words, " "))
+	}
 }
 
 // recordGlobalKey takes a key pressed as the user records the keys of a
 // command's global shortcut; Tab goes on, as the focus leaves.
-func (s *shell) recordGlobalKey(gc app.GlobalCommand, ev ui.InputEvent) bool {
-	if ev.Kind != ui.InputKeyDown || ev.Key == ui.KeyTab {
+func (s *shell) recordGlobalKey(gc app.GlobalCommand, ev ui.KeyEvent) bool {
+	if ev.Key == ui.KeyTab {
 		return false
 	}
 	switch {
 	case ev.Repeat:
 	case ev.Key == ui.KeyEscape:
-		s.recording = ""
+		s.setSettingsRecording("")
 	case ev.Key == ui.KeyBackspace || ev.Key == ui.KeyDelete:
 		s.setGlobalShortcut(gc, "")
 	default:
@@ -191,12 +220,13 @@ func (s *shell) takeGlobalKeys(gc app.GlobalCommand, keys string) {
 // none. Another command that had them gives them up, a command of the
 // window too: the global shortcut takes them in MixMusic's window as well.
 func (s *shell) setGlobalShortcut(gc app.GlobalCommand, keys string) {
-	s.recording = ""
+	s.setSettingsRecording("")
 	if s.set.GlobalShortcuts == nil {
 		s.set.GlobalShortcuts = map[string]string{}
 	}
 	if keys == "" {
 		delete(s.set.GlobalShortcuts, gc.ID)
+		s.shortcutsChanged()
 		s.save()
 		return
 	}
@@ -211,6 +241,7 @@ func (s *shell) setGlobalShortcut(gc app.GlobalCommand, keys string) {
 		}
 	}
 	s.set.GlobalShortcuts[gc.ID] = keys
+	s.shortcutsChanged()
 	s.save()
 	// The system may refuse them: the row says so too.
 	if problem := s.svc.Preferences.GlobalShortcutProblem(gc.ID); problem != "" {
@@ -244,7 +275,7 @@ func (s *shell) globalPress(id, keys string) bool {
 	}
 	if !s.showsShortcuts() {
 		// The page went without a frame that ended the recording.
-		s.recording = ""
+		s.setSettingsRecording("")
 		return false
 	}
 	took := false
@@ -266,10 +297,7 @@ func (s *shell) globalPress(id, keys string) bool {
 	}
 	if !took {
 		// A plugin's command that went meanwhile.
-		s.recording = ""
-	}
-	if s.win != nil {
-		s.win.Invalidate()
+		s.setSettingsRecording("")
 	}
 	return took
 }
@@ -285,9 +313,6 @@ func (s *shell) globalHere(id string) bool {
 	for _, cmd := range s.commands() {
 		if cmd.id == id {
 			cmd.run()
-			if s.win != nil {
-				s.win.Invalidate()
-			}
 			return true
 		}
 	}

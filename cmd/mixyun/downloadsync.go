@@ -5,6 +5,8 @@ package main
 // shows them, unless Settings › Playback › Downloads says not to.
 
 import (
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -70,11 +72,11 @@ func init() { addSettings(downloadRows, 10, (*shell).downloadAddedRow) }
 // downloaded download on their own, in Settings › Playback › Downloads.
 func (s *shell) downloadAddedRow() {
 	s.row(locales.DownloadAddedRowTitle(), downloadAddedAbout(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.DownloadAdded).Label(locales.DownloadAddedRowTitle()).Changed() {
+		sig := ui.NewSignal(s.set.DownloadAdded)
+		s.switchOf(sig).Key("download-added").Label(locales.DownloadAddedRowTitle()).OnChange(func() {
+			s.set.DownloadAdded = sig.Peek()
 			s.save()
-		}
+		})
 	}, "sync", "new", "automatically")
 }
 

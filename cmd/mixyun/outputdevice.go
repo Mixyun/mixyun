@@ -104,7 +104,20 @@ func (s *shell) outputAside() string {
 	if d, on := s.svc.Player.CastingTo(); on {
 		return locales.OutputChoiceAsideCast(d.Name)
 	}
-	if src := s.st.Source; src != nil && src.Mode != player.ModeStream {
+	src := s.st.Source
+	if s.playback != nil {
+		if st := s.playback.Source.Peek(); st.HasSource {
+			mode := st.Mode
+			if mode != player.ModeStream {
+				if mode == player.ModeConnect {
+					return locales.OutputChoiceAsideConnect()
+				}
+				return locales.OutputChoiceAsideSystem()
+			}
+			return ""
+		}
+	}
+	if src != nil && src.Mode != player.ModeStream {
 		if src.Mode == player.ModeConnect {
 			return locales.OutputChoiceAsideConnect()
 		}
@@ -126,9 +139,10 @@ func (s *shell) outputMenu(m *ui.Menu) {
 		if o.Detail != "" {
 			item.Subtitle(o.Detail)
 		}
-		if item.Chosen() {
-			s.chooseOutput(o.Device)
-		}
+		device := o.Device
+		item.OnClick(func() {
+			s.chooseOutput(device)
+		})
 	}
 	switch {
 	case !devices.done:
@@ -162,9 +176,14 @@ const roomOutput = 36
 // of the side.
 func (s *shell) outputRoom() *outputSlot {
 	room := ui.Box().Key("output-room").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Margin(0, -4, 0, 0))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	slot := ui.Local(room, "slot", func() outputSlot { return outputSlot{} })
-	slot.free = room.Bounds().W
+	slot := &outputSlot{}
+	// TODO(mygo 1.0): playerbar calls place once in the view body; when it
+	// reads the room through a signal, hiding the device button can follow
+	// slot.free reactively.
+	size := room.Size()
+	ui.Watch(func() float32 { return size.Get().Width }, func(w, _ float32) {
+		slot.free = w
+	})
 	return slot
 }
 
@@ -218,8 +237,7 @@ func (s *shell) outputButton(room *outputSlot) {
 	slot := ui.Row().Key("output-slot").Style(style.NoShrink(true))
 	if !room.shown {
 		// Without the gap before it.
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		slot.Margin(0, -4, 0, 0)
+		slot.Style(style.Margin(0, -4, 0, 0))
 		return
 	}
 	slot.Children(func() {

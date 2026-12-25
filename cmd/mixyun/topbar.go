@@ -20,21 +20,14 @@ import (
 func (s *shell) topBar(edges playbackEdges) {
 	c := ui.Current()
 	k := &s.lk
-	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
-	bar := c.TitleBar()
+	// TODO(mygo 1.0): TitleBar changes with window style; read it through a binding once native.go exposes it reactively.
+	bar := c.TitleBar().Peek()
 	height := max(bar.Height, 48)
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(bar.Right + 16) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(style.Height(height), style.NoShrink(true), style.Padding(0, bar.Right+16, 0, k.gutter), style.Gap(16))
+	rowAttrs := []style.Attr{style.Height(height), style.NoShrink(true), style.Padding(0, bar.Right+16, 0, k.gutter), style.Gap(16)}
 	if edges.active {
-		// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).ZIndex(1)
+		rowAttrs = append(rowAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16), style.ZIndex(1))
 	}
+	row := ui.Row().Style(rowAttrs...)
 	edges.slide(row, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
@@ -56,22 +49,17 @@ func (s *shell) topBar(edges playbackEdges) {
 		}
 		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 		// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		palette := s.buttonBase().Style(style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(locales.TopbarPalette())
-		ink := k.muted
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if palette.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			palette.Background(k.hover)
-			ink = k.text
-		}
-		// TODO(mygo 1.0): this handler changes s.paletteOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		palette := s.buttonBase().Style(
+			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+			style.TextColor(k.muted),
+			style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+		).Label(locales.TopbarPalette())
+		// TODO(mygo 1.0): paletteOpen is plain shell state in native.go; expose it as a signal for the command palette dialog.
 		palette.OnClick(func() {
 			s.paletteOpen = true
 		})
 		palette.Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(shortcutLabel("Mod+K")).Style(style.FontSize(k.captionSize()), style.TextColor(ink))
+			ui.Text(shortcutLabel("Mod+K")).Style(style.FontSize(k.captionSize()))
 		})
 	})
 }
@@ -79,6 +67,18 @@ func (s *shell) topBar(edges playbackEdges) {
 // suggestPause is how long the typing pauses before the search box asks
 // for suggestions.
 const suggestPause = 180 * time.Millisecond
+
+// TODO(mygo 1.0): move this per-shell signal into shell.query in native.go.
+var searchQuerySignals = map[*shell]*ui.Signal[string]{}
+
+func (s *shell) searchQuerySignal() *ui.Signal[string] {
+	sig := searchQuerySignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(s.query)
+		searchQuerySignals[s] = sig
+	}
+	return sig
+}
 
 // searchField is the 36px outlined box that searches both services, or,
 // with tonal controls, a filled one, outlined in the accent while focused.
@@ -92,136 +92,88 @@ func (s *shell) searchField() {
 	c := ui.Current()
 	k := &s.lk
 	phone := s.phone.on
-	// TODO(mygo 1.0): .Radius(k.round(36)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Row().Style(style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160), style.Gap(8), style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText))
-	if s.nowControls.active {
-		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-		box.MinWidth(64)
+	boxAttrs := []style.Attr{
+		style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160), style.Gap(8),
+		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText),
+		style.TextColor(k.muted),
 	}
+	if s.nowControls.active {
+		boxAttrs = append(boxAttrs, style.MinWidth(64), style.Background(style.Transparent))
+	} else if !phone && k.tonal {
+		boxAttrs = append(boxAttrs, style.Background(k.surface2))
+	} else if !phone {
+		boxAttrs = append(boxAttrs, style.BorderWidth(2), style.BorderColor(k.outline))
+	}
+	if k.pill {
+		boxAttrs = append(boxAttrs, style.Padding(0, 16, 0, 16))
+	}
+	if s.onBackdrop() && !phone && !s.nowControls.active {
+		boxAttrs = append(boxAttrs, style.Background(withAlpha(k.bg, 0.3)))
+	}
+	boxAttrs = append(boxAttrs, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent), style.TextColor(k.text)))
+	box := ui.Row().Style(boxAttrs...)
 	if phone {
 		s.floatingPill(box, phoneSearchFieldHeight)
 	}
-	if k.pill {
-		// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		box.PaddingX(16)
-	}
+	query := s.searchQuerySignal()
+	var input ui.Element
 	box.OnClick(func() {
-		s.searchBox.Focus()
+		if input.Valid() {
+			input.Focus()
+		}
 	})
-	focused := s.searchBox.Focused()
-	ink := k.muted
-	switch {
-	case focused:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(2, k.accent)
-		ink = k.text
-	case s.nowControls.active:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(style.Transparent)
-	case phone:
-		// The pill's ground, which the blur shows the page through.
-	case k.tonal:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(k.surface2)
-	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(2, k.outline)
-	}
-	if focused && k.tonal && !phone {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(k.surface2)
-	}
-	if s.onBackdrop() && !phone && (!s.nowControls.active || focused) {
-		// Over the cover's backdrop, the field is a shade of it, as the player bar.
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(withAlpha(k.bg, 0.3))
-	}
 	search := func(q string) {
 		if q = strings.TrimSpace(q); q != "" {
+			query.Set(q)
 			s.query = q
 			s.forget("suggest:")
 			s.phone.searchSubmitted = s.phone.on && onPhone
 			s.navigate(searchPath(q))
-			if s.phone.searchSubmitted {
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
-			}
 		}
 	}
 	box.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon("search")).Style(style.FontSize(18), style.TextColor(ink))
-		// TODO(mygo 1.0): ui.ComboboxBase takes a signal in 1.0, not a pointer: keep s.query in a *ui.Signal and pass it
-		cb := ui.ComboboxBase(&s.query).Key("search")
-		if show := s.showSuggestions; show != nil && (focused || !*show) {
+		ui.Icon(icon("search")).Style(style.FontSize(18))
+		cb := ui.ComboboxBase(query)
+		if show := s.showSuggestions; show != nil && (s.searchBox.Focused() || !*show) {
 			cb.SetOpen(*show)
 			s.showSuggestions = nil
 		}
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		in := keyboard(cb.Input, fieldFind).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Bind(&s.searchBox).
-			Label(locales.TopbarSearch())
-		if !s.phone.on { // a phone's box is the magnifier alone
-			in.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
-		}
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		changed := in.Changed()
-		if changed {
+		in := keyboard(cb.Input, fieldFind).OnChange(func() {
+			s.query = query.Peek()
 			s.queryAt = c.Now()
+		}).OnSubmit(func() {
+			search(query.Peek())
+		})
+		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(locales.TopbarSearch()).Key("search")
+		if !s.phone.on { // a phone's box is the magnifier alone
+			input = input.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
 		}
-		var (
-			options []string
-			items   []media.Item
-		)
-		if cb.Open() {
-			options, items = s.suggestions()
-		}
+		s.searchBox = input
 		cb.Popup(func(panel ui.Element) {
-			// A menu, below the box and as wide, rather than below the text:
-			// a long title ends in an ellipsis rather than widen it, but in a
-			// box too narrow to read one.
-			b := box.Bounds()
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MarginY is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
-			panel.AttachTo(box, style.AnchorBottomStart, style.AnchorTopStart).MarginY(6).MinWidth(b.W).MaxWidth(max(b.W, 360)).Padding(4).
-				Radius(k.radiusSm).Background(k.raised).Border(1, k.border).Shadow(0, 12, 32, -8, style.RGBA(0, 0, 0, 0.55))
-			// In a window too short for them all, the rows scroll, and the
-			// one the arrows reach comes into view.
-			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-			_, h := c.Size()
-			// TODO(mygo 1.0): .MaxHeight(max(h-b.Y-b.H-6-8-12, 120)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.ScrollView().Key("search-suggestions").Style(style.MaxHeight(max(h-b.Y-b.H-6-8-12, 120))).Children(func() {
-				for _, q := range options {
-					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-					item := cb.Item(q).Height(36).PaddingX(12).Gap(12).AlignItems(style.Center).Radius(k.radiusSm).Cursor(style.CursorPointer)
-					ink, mark := k.text, k.muted
-					if item.Highlighted() {
-						item.Background(k.accent)
-						ink, mark = k.accentText, k.accentText
-					}
-					item.Children(func() {
-						// TODO(mygo 1.0): .TextColor(mark) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(icon("search")).Style(style.FontSize(14), style.TextColor(mark))
-						// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Text(q).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
+			panel.Style(
+				style.MinWidth(func() float32 { return box.Size().Get().Width }),
+				style.MaxWidth(func() float32 { return max(box.Size().Get().Width, 360) }),
+				style.Padding(4), style.Radius(k.radiusSm), style.Background(k.raised),
+				style.BorderWidth(1), style.BorderColor(k.border),
+				style.Shadow(style.BoxShadow{Y: 12, Blur: 32, Spread: -8, Color: style.RGBA(0, 0, 0, 0.55)}),
+			)
+			options, items := s.suggestions()
+			h := c.Size().Peek().Height
+			ui.ScrollView().Key("search-suggestions").Style(style.MaxHeight(max(h-160, 120))).Children(func() {
+				ui.For(options, func(q string) string { return q }, func(q string) {
+					item := cb.Item(q).Style(
+						style.Height(36), style.Padding(0, 12, 0, 12), style.Gap(12), style.Align(style.Center),
+						style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
+						style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
+					).OnClick(func() {
+						search(q)
 					})
-				}
+					item.Children(func() {
+						ui.Icon(icon("search")).Style(style.FontSize(14))
+						ui.Text(q).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+					})
+				})
 				if len(options) > 0 && len(items) > 0 {
-					// TODO(mygo 1.0): .Background(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Divider().Style(style.Margin(4, 0, 4, 0), style.Background(k.border))
 				}
 				for _, it := range items {
@@ -229,19 +181,6 @@ func (s *shell) searchField() {
 				}
 			})
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if v, ok := cb.Chosen(); ok {
-			v = typedChoice(v, s.query, changed)
-			// The choice comes as the popup closes, which then built no rows.
-			if it, ok := suggestedOf(s.suggested.Items, v); ok {
-				s.openSuggested(it)
-			} else {
-				search(v)
-			}
-		} else if in.Submitted() {
-			search(s.query)
-		}
 	})
 }
 
@@ -272,8 +211,8 @@ func (s *shell) suggestions() (searches []string, items []media.Item) {
 	}
 	sources := s.suggestContext
 	if wait := suggestPause - c.Now().Sub(s.queryAt); wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(wait)
+		// TODO(mygo 1.0): suggestions state is plain shell state; drive its pause with a signal/timer in native.go.
+		c.After(wait, func() {})
 	} else if l := fetch(s, "suggest:"+q, func(ctx context.Context) (media.Suggestions, error) {
 		if sources.Err() != nil {
 			return media.Suggestions{}, sources.Err()
@@ -356,26 +295,22 @@ func suggestedOf(items []media.Item, value string) (media.Item, bool) {
 // suggestedItem is the 48px row of a song, album, artist or playlist the
 // box suggests: its artwork, round for an artist, then its title over
 // what it is and by whom.
-func (s *shell) suggestedItem(cb ui.ComboboxParts, it media.Item) {
+func (s *shell) suggestedItem(cb *ui.ComboboxParts, it media.Item) {
 	k := &s.lk
 	key := suggestedKey(it)
 	title, _, line, art := s.suggestedLine(it)
-	item := cb.Item(key).Height(48).PaddingX(8).Gap(12).AlignItems(style.Center).Radius(k.radiusSm).Cursor(style.CursorPointer).
-		Label(locales.TopbarSuggestedLabel(title, line))
-	ink, mark := k.text, k.muted
-	if item.Highlighted() {
-		item.Background(k.accent)
-		ink, mark = k.accentText, k.accentText
-	}
+	item := cb.Item(key).Style(
+		style.Height(48), style.Padding(0, 8, 0, 8), style.Gap(12), style.Align(style.Center),
+		style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
+		style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
+	).Label(locales.TopbarSuggestedLabel(title, line)).OnClick(func() {
+		s.openSuggested(it)
+	})
 	item.Children(func() {
 		s.cover("suggested-art"+key, art, 32, it.Artist != nil)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(mark) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(mark), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 }
@@ -456,6 +391,7 @@ func suggestedKindName(kind string) string {
 func (s *shell) typeSearch(text string) {
 	show := true
 	s.query, s.queryAt, s.showSuggestions = text, time.Now(), &show
+	s.searchQuerySignal().Set(text)
 	s.phone.search.reveal(s.pageY())
 	s.searchBox.Focus()
 }

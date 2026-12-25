@@ -9,6 +9,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/firewall"
 	"github.com/fzn0x/mixmusic/locales"
@@ -38,6 +40,12 @@ type firewallView struct {
 	// reading is set while it's read, and allowing while Allow waits for
 	// the administrator's approval and the change.
 	reading, allowing bool
+
+	// view and rev tell the settings rows what changed; kick asks for
+	// another read from reread.
+	view *ui.Signal[firewallView]
+	rev  *ui.Signal[int]
+	kick func()
 }
 
 // known reports whether the firewall was read, without an error.
@@ -45,12 +53,44 @@ func (v *firewallView) known() bool { return !v.read.IsZero() && v.err == nil }
 
 // reread has the firewall read again at the next frame, as something may
 // have changed it.
-func (v *firewallView) reread() { v.asked++ }
+func (v *firewallView) reread() {
+	v.asked++
+	v.changed()
+	if v.kick != nil {
+		v.kick()
+	}
+}
 
 // fresh reports whether the firewall was read lately, since the last
 // reread.
 func (v *firewallView) fresh() bool {
 	return !v.read.IsZero() && v.answered == v.asked && time.Since(v.read) < firewallStale
+}
+
+// signal is the signal of the firewall's state.
+func (v *firewallView) signal() *ui.Signal[firewallView] {
+	if v.view == nil {
+		v.view = ui.NewSignalFunc(*v, nil)
+	}
+	return v.view
+}
+
+// revision wakes what follows the firewall's state.
+func (v *firewallView) revision() *ui.Signal[int] {
+	if v.rev == nil {
+		v.rev = ui.NewSignal(0)
+	}
+	return v.rev
+}
+
+// changed tells the rows the firewall's state changed.
+func (v *firewallView) changed() {
+	if v.view != nil {
+		v.view.Set(*v)
+	}
+	if v.rev != nil {
+		v.rev.Set(v.rev.Peek() + 1)
+	}
 }
 
 // readFirewall reads what the firewall fw does to MixMusic beside the
@@ -66,6 +106,7 @@ func (s *shell) readFirewall(fw *app.Firewall) {
 		st, err := fw.Check()
 		s.update(func() {
 			v.state, v.err, v.read, v.reading, v.answered = st, err, time.Now(), false, asked
+			v.changed()
 		})
 	}()
 }
@@ -78,26 +119,32 @@ func (s *shell) firewallSettings() {
 	if fw == nil {
 		return
 	}
-	s.readFirewall(fw)
 	v := &s.firewall
+	v.kick = func() { s.readFirewall(fw) }
+	rev := v.revision()
 	s.group(locales.FirewallTitle(), func() {
-		s.row(locales.FirewallRow(), firewallAbout(v), func() {
-			switch st := v.state; {
-			case !v.known():
-			case st.CanAllow() || v.allowing:
-				label := locales.FirewallAllow()
-				if v.allowing {
-					label = locales.FirewallAllowing()
+		ui.DynamicOn(rev.Get, func(_ int) {
+			s.readFirewall(fw)
+			snapshot := v.signal().Peek()
+			vv := snapshot
+			s.row(locales.FirewallRow(), firewallAbout(&vv), func() {
+				switch st := vv.state; {
+				case !vv.known():
+				case st.CanAllow() || vv.allowing:
+					label := locales.FirewallAllow()
+					if vv.allowing {
+						label = locales.FirewallAllowing()
+					}
+					s.button("firewall-allow", label, true).Label(locales.FirewallAllowLabel()).OnClick(func() {
+						if !v.allowing {
+							s.allowFirewall(fw)
+						}
+					})
+				case st.Public && !st.LetsIn() && !st.Managed && !st.Shielded:
+					s.linkOf(locales.FirewallNetworkSettings(), networkSettings)
 				}
-				b := s.button("firewall-allow", label, true).Label(locales.FirewallAllowLabel())
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if b.Clicked() && !v.allowing {
-					s.allowFirewall(fw)
-				}
-			case st.Public && !st.LetsIn() && !st.Managed && !st.Shielded:
-				s.linkOf(locales.FirewallNetworkSettings(), networkSettings)
-			}
-		}, "windows firewall network connections allow blocked incoming remote control cast public private administrator")
+			}, "windows firewall network connections allow blocked incoming remote control cast public private administrator")
+		})
 	})
 }
 
@@ -139,6 +186,7 @@ func (s *shell) firewallKeepsOut() bool {
 func (s *shell) allowFirewall(fw *app.Firewall) {
 	v := &s.firewall
 	v.allowing = true
+	v.changed()
 	go func() {
 		err := fw.Allow()
 		s.update(func() {

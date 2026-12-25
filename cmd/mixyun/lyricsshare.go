@@ -25,44 +25,76 @@ import (
 // to fit, and past this the words would be too small to read.
 const lyricsPickMax = 12
 
-// lyricsPick is the lines being chosen: of which track, by their index,
-// and the words each shows.
-type lyricsPick struct {
+// TODO(mygo 1.0): tests still read lyricsPick.on/lines as fields; update
+// share_test.go and nowsheet_test.go to inspect state or the UI.
+// lyricsPickState is the snapshot a lyricsPick holds in its signal.
+type lyricsPickState struct {
 	on    bool
 	track string
 	lines map[int]string
 }
 
+// lyricsPick is the lines being chosen: of which track, by their index,
+// and the words each shows.
+type lyricsPick struct {
+	state ui.Signal[lyricsPickState]
+}
+
+func (p *lyricsPick) snapshot() lyricsPickState { return p.state.Get() }
+
 // picking reports whether lines of the lyrics of track are being chosen.
-func (p *lyricsPick) picking(track string) bool { return p.on && p.track == track }
+func (p *lyricsPick) picking(track string) bool {
+	st := p.state.Get()
+	return st.on && st.track == track
+}
+
+func (p *lyricsPick) on() bool { return p.state.Get().on }
+
+func (p *lyricsPick) count() int { return len(p.state.Get().lines) }
+
+func (p *lyricsPick) has(i int) bool {
+	_, ok := p.state.Get().lines[i]
+	return ok
+}
 
 // toggle chooses line i, which shows text, or lets it go, and says
 // whether the line is chosen now. A card holds only so many lines.
 func (p *lyricsPick) toggle(i int, text string) bool {
-	if _, ok := p.lines[i]; ok {
-		delete(p.lines, i)
+	st := p.state.Peek()
+	lines := make(map[int]string, len(st.lines)+1)
+	for k, v := range st.lines {
+		lines[k] = v
+	}
+	if _, ok := lines[i]; ok {
+		delete(lines, i)
+		p.state.Set(lyricsPickState{on: st.on, track: st.track, lines: lines})
 		return false
 	}
-	if len(p.lines) >= lyricsPickMax {
+	if len(lines) >= lyricsPickMax {
 		return false
 	}
-	if p.lines == nil {
-		p.lines = map[int]string{}
-	}
-	p.lines[i] = text
+	lines[i] = text
+	p.state.Set(lyricsPickState{on: st.on, track: st.track, lines: lines})
 	return true
+}
+
+func (p *lyricsPick) reset() { p.state.Set(lyricsPickState{}) }
+
+func (p *lyricsPick) start(track string) {
+	p.state.Set(lyricsPickState{on: true, track: track, lines: nil})
 }
 
 // chosen are the words of the lines chosen, in the order of the lyrics.
 func (p *lyricsPick) chosen() []string {
-	keys := make([]int, 0, len(p.lines))
-	for i := range p.lines {
+	lines := p.state.Peek().lines
+	keys := make([]int, 0, len(lines))
+	for i := range lines {
 		keys = append(keys, i)
 	}
 	slices.Sort(keys)
 	out := make([]string, len(keys))
 	for n, i := range keys {
-		out[n] = p.lines[i]
+		out[n] = lines[i]
 	}
 	return out
 }
@@ -72,37 +104,34 @@ func (p *lyricsPick) chosen() []string {
 func (s *shell) lyricsShareBar(t media.Track, ly lyrics.Lyrics, where string) {
 	k := &s.lk
 	pick := &s.lyricPick
-	if pick.on && pick.track != t.ID {
-		*pick = lyricsPick{}
-	}
-	if !pick.picking(t.ID) {
-		return
-	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Padding(0, 24, 8).Children(func() {
-		n := len(pick.lines)
-		hint := locales.LyricsShareHint()
-		save, story := locales.LyricsShareSave(), locales.LyricsShareStory()
-		if onPhone {
-			hint, save, story = locales.LyricsShareHintTap(), locales.LyricsShareSend(), locales.LyricsShareSendStory()
-		}
-		if n > 0 {
-			hint = locales.LyricsShareChosen(n)
-		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(hint).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		if n > 0 {
-			s.button("lyrics-share-save-"+where, save, true).OnClick(func() {
-				s.saveLyricsCard(t, ly, sharecard.Square)
+	ui.Show(func() bool { return pick.picking(t.ID) }, func() {
+		ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Padding(0, 24, 8)).Children(func() {
+			hint := func() string {
+				n := pick.count()
+				if n > 0 {
+					return locales.LyricsShareChosen(n)
+				}
+				if onPhone {
+					return locales.LyricsShareHintTap()
+				}
+				return locales.LyricsShareHint()
+			}
+			ui.Text(hint).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			ui.Show(func() bool { return pick.count() > 0 }, func() {
+				save, story := locales.LyricsShareSave(), locales.LyricsShareStory()
+				if onPhone {
+					save, story = locales.LyricsShareSend(), locales.LyricsShareSendStory()
+				}
+				s.button("lyrics-share-save-"+where, save, true).OnClick(func() {
+					s.saveLyricsCard(t, ly, sharecard.Square)
+				})
+				s.button("lyrics-share-story-"+where, story, false).OnClick(func() {
+					s.saveLyricsCard(t, ly, sharecard.Story)
+				})
 			})
-			s.button("lyrics-share-story-"+where, story, false).OnClick(func() {
-				s.saveLyricsCard(t, ly, sharecard.Story)
+			s.button("lyrics-share-cancel-"+where, locales.LyricsShareDone(), false).OnClick(func() {
+				pick.reset()
 			})
-		}
-		// TODO(mygo 1.0): this handler changes *pick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		s.button("lyrics-share-cancel-"+where, locales.LyricsShareDone(), false).OnClick(func() {
-			*pick = lyricsPick{}
 		})
 	})
 }
@@ -112,16 +141,18 @@ func (s *shell) lyricsShareBar(t media.Track, ly lyrics.Lyrics, where string) {
 func (s *shell) pickLine(p ui.Element, i int, text string) {
 	k := &s.lk
 	pick := &s.lyricPick
-	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-	p.Cursor(style.CursorPointer)
-	if _, ok := pick.lines[i]; ok {
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		p.Background(k.accent.Alpha(0.2)).Radius(k.radiusSm)
-	}
 	p.OnClick(func() {
 		pick.toggle(i, text)
 	})
+	p.Style(
+		style.Cursor(style.CursorPointer),
+		style.Dynamic(func() style.Attr {
+			if pick.has(i) {
+				return style.Of(style.Background(k.accent.Alpha(0.2)), style.Radius(k.radiusSm))
+			}
+			return style.Attr{}
+		}),
+	)
 }
 
 // saveLyricsCard saves the lines chosen of the lyrics ly of t as a card.

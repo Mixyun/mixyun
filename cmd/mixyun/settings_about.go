@@ -31,13 +31,9 @@ func (s *shell) mixmusicSettings() {
 		about := locales.AboutDescription(info.DataDir)
 		s.found("Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
 			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("Mixyun").Style(style.FontSize(k.bodySize()))
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				ui.Row().Style(style.Gap(8), style.Wrap(true)).Margin(12, 0, 0).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(12, 0, 0, 0)).Children(func() {
 					// Mixyun's, and MixMusic, which it comes from and credits.
 					const repo, upstream = "https://github.com/Mixyun/mixyun", "https://github.com/fzn0x/mixmusic"
 					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {
@@ -52,11 +48,12 @@ func (s *shell) mixmusicSettings() {
 					s.button("report", locales.AboutReport(), false).OnClick(func() {
 						go func() { _ = s.svc.System.OpenExternal(s.svc.System.ReportURL(context.Background())) }()
 					})
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if opensFolders() && s.button("logs", locales.AboutOpenLogs(), false).Clicked() {
-						if err := s.svc.System.OpenLogsFolder(); err != nil {
-							s.notes = append(s.notes, noticeOf(err))
-						}
+					if opensFolders() {
+						s.button("logs", locales.AboutOpenLogs(), false).OnClick(func() {
+							if err := s.svc.System.OpenLogsFolder(); err != nil {
+								s.notes = append(s.notes, noticeOf(err))
+							}
+						})
 					}
 				})
 			})
@@ -70,47 +67,69 @@ func init() { addSettings("about", 30, (*shell).licenseSettings) }
 // phone, under a row that unfolds them, unless the search looks in them.
 func (s *shell) licenseSettings() {
 	k := &s.lk
+	pg := s.find.building
+	shown := ui.NewSignal(s.licensesShown)
+	open := ui.NewSignal(s.licenseOpen)
+	searching := func() bool {
+		if pg == nil {
+			return false
+		}
+		return pg.searchingQ(pg.query.Get())
+	}
 	s.group(locales.AboutLicenses(), func() {
-		if onPhone && !s.find.on() {
-			label := locales.AboutShow()
-			if s.licensesShown {
-				label = locales.AboutHide()
-			}
+		if onPhone {
 			s.row(locales.AboutLicenses(), "", func() {
-				// TODO(mygo 1.0): this handler changes s.licensesShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				s.button("licenses", label, false).OnClick(func() {
-					s.licensesShown = !s.licensesShown
+				label := func() string {
+					if shown.Get() {
+						return locales.AboutHide()
+					}
+					return locales.AboutShow()
+				}
+				s.button("licenses", "", false).OnClick(func() {
+					next := !shown.Peek()
+					shown.Set(next)
+					s.licensesShown = next
+				}).Children(func() {
+					ui.Text(label()).Style(style.FontSize(k.bodySize()))
 				})
 			})
-			if !s.licensesShown {
-				return
-			}
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i, n := range append(s.svc.System.Notices(), fontNotices()...) {
-			open := s.licenseOpen == i
-			// A license's text shows with its row.
-			s.found(noticeName(n), "", func() {
-				s.row(noticeName(n), "", func() {
-					label := locales.AboutShow()
-					if open {
-						label = locales.AboutHide()
-					}
-					// TODO(mygo 1.0): this handler changes s.licenseOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					s.button("license-"+count(i), label, false).OnClick(func() {
-						if open {
-							s.licenseOpen = -1
-						} else {
-							s.licenseOpen = i
+		list := ui.Column()
+		list.Children(func() {
+			for i, n := range append(s.svc.System.Notices(), fontNotices()...) {
+				i, n := i, n
+				name := noticeName(n)
+				s.found(name, "", func() {
+					s.row(name, "", func() {
+						label := func() string {
+							if open.Get() == i {
+								return locales.AboutHide()
+							}
+							return locales.AboutShow()
 						}
+						s.button("license-"+count(i), "", false).OnClick(func() {
+							if open.Peek() == i {
+								open.Set(-1)
+								s.licenseOpen = -1
+							} else {
+								open.Set(i)
+								s.licenseOpen = i
+							}
+						}).Children(func() {
+							ui.Text(label()).Style(style.FontSize(k.bodySize()))
+						})
+					})
+					ui.Show(func() bool { return open.Get() == i }, func() {
+						ui.Text(n.Text).Style(
+							style.FontSize(k.captionSize()), style.Font(monospace()),
+							style.TextColor(k.muted), style.Padding(8, 0, 8, 0),
+						).Selectable()
 					})
 				})
-				if open {
-					// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(n.Text).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted), style.Padding(8, 0)).Selectable()
-				}
-			})
+			}
+		})
+		if onPhone {
+			list.Hidden(func() bool { return !shown.Get() && !searching() })
 		}
 	})
 }

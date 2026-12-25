@@ -38,14 +38,20 @@ func (s *shell) remoteHandOver(id string, v app.RemoteView) {
 			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(line).Style(style.FontSize(k.smallSize()), style.SingleLine(true), style.MinWidth(0))
 		})
-		label := locales.HandoverMove(name)
-		if s.remote.handing {
-			label = locales.HandoverMoving(name)
+		s.remote.ensureSignals()
+		handing := s.remote.handingSig
+		button := func(moving bool) {
+			label := locales.HandoverMove(name)
+			if moving {
+				label = locales.HandoverMoving(name)
+			}
+			s.button("remote-hand-over", label, false).Disabled(moving).OnClick(func() {
+				if !handing.Peek() {
+					s.handOver(id, name)
+				}
+			})
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if s.button("remote-hand-over", label, false).Disabled(s.remote.handing).Clicked() && !s.remote.handing {
-			s.handOver(id, name)
-		}
+		ui.Show(handing.Get, func() { button(true) }, func() { button(false) })
 	})
 }
 
@@ -53,10 +59,16 @@ func (s *shell) remoteHandOver(id string, v app.RemoteView) {
 // the main thread, and tells how it went.
 func (s *shell) handOver(id, name string) {
 	s.remote.handing = true
+	if s.remote.handingSig != nil {
+		s.remote.handingSig.Set(true)
+	}
 	go func() {
 		got, err := s.a.Remote().HandOver(id)
 		s.update(func() {
 			s.remote.handing = false
+			if s.remote.handingSig != nil {
+				s.remote.handingSig.Set(false)
+			}
 			if err != nil {
 				s.notes = append(s.notes, noticeOf(err))
 				return

@@ -62,8 +62,11 @@ func percent(z float64) string { return fmt.Sprintf("%d%%", int(math.Floor(z*100
 // which then builds at the new size.
 func (s *shell) applyZoom() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	// TODO(mygo 1.0): applyZoom runs once with the shell's view; follow the
+	// window size and the zoom setting through signals when the shell wires
+	// them, so the window re-applies its zoom on resize and setting changes.
+	sz := c.Size().Peek()
+	w, h := sz.Width, sz.Height
 	z := c.Zoom()
 	if z <= 0 {
 		z = 1
@@ -222,15 +225,15 @@ func (s *shell) zoomRow() {
 				chosen = labels[i]
 			}
 		}
-		// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.selectOf(&chosen, labels).Style(style.Width(120)).Label(locales.MenuZoomLabel()).Changed() {
+		choice := ui.NewSignal(chosen)
+		s.pointerKeys(ui.Select(choice, labels)).Style(style.Width(120)).Label(locales.MenuZoomLabel()).OnChange(func() {
+			picked := choice.Peek()
 			for i, l := range labels {
-				if l == chosen {
+				if l == picked {
 					s.setZoom(settings.ZoomSteps[i])
 				}
 			}
-		}
+		})
 	}, "scale")
 }
 

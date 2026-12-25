@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -22,11 +23,14 @@ func keepOnTopDescription() string { return locales.KeepOnTopDescription() }
 // keepOnTopRow turns keeping the main window on top on and off.
 func (s *shell) keepOnTopRow() {
 	s.row(keepOnTopTitle(), keepOnTopDescription(), func() {
-		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if s.switchOf(&s.set.KeepOnTop).Label(keepOnTopTitle()).Changed() {
+		// TODO(mygo 1.0): s.set.KeepOnTop is a plain shell settings field;
+		// keep the row's signal in sync when the shell turns settings into
+		// signals, so changes from the command palette and menu update it.
+		on := ui.NewSignal(s.set.KeepOnTop)
+		s.pointerKeys(ui.Switch(on, keepOnTopTitle())).OnChange(func() {
+			s.set.KeepOnTop = on.Peek()
 			s.save()
-		}
+		})
 	}, "always on top float pin above other windows")
 }
 

@@ -138,15 +138,32 @@ func blurBackdrop(src image.Image) image.Image {
 // track change cross-fades from the previous cover unless the desktop
 // asks for less motion.
 func (s *shell) coverBackdrop() {
+	ui.Show(func() bool {
+		_, ok := s.currentTrack()
+		return ok && s.onBackdrop()
+	}, func() {
+		ui.DynamicOn(func() string {
+			cur, ok := s.currentTrack()
+			if !ok {
+				return ""
+			}
+			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels)
+		}, func(string) {
+			s.coverBackdropView()
+		})
+	})
+}
+
+func (s *shell) coverBackdropView() {
 	c := ui.Current()
-	cur, ok := s.st.Current()
+	cur, ok := s.currentTrackPeek()
 	if !ok || !s.onBackdrop() {
 		return
 	}
 	tok := s.lk.tokens()
-	url := artworkURL(cur.Track.Artwork, backdropPixels)
+	url := artworkURL(cur.Artwork, backdropPixels)
 	reduce := c.Preferences().ReduceMotion
-	amb := s.ambientOf(cur.Track.Artwork)
+	amb := s.ambientOf(cur.Artwork)
 	key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
 	bitmap := s.art.bitmap(key)
 	// Only a cover actually drawn can become the outgoing image. A skipped
@@ -190,32 +207,38 @@ func (s *shell) coverBackdrop() {
 func (s *shell) backdropLight(amb ambient) {
 	c := ui.Current()
 	glow := ui.Box().Key("backdrop-light").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Left(0), style.Right(0)).PassThrough(true)
-	accent := amb.Accent
-	if !c.Preferences().ReduceMotion {
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		accent = glow.AnimateColor("color", accent, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
-	}
-	phase := float64(0)
-	if !c.Preferences().ReduceMotion {
-		phase = s.st.Position.Seconds() * 2 * math.Pi / 36
-	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	accent := ui.AnimateColorTo(func() style.Color { return amb.Accent }, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	intensity := 0.18 * (1 - s.set.CoverBackdropVeil)
-	// TODO(mygo 1.0): .RadialGradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
-	glow.RadialGradient(ui.RadialGradient{
-		Center: ui.Point{X: 0.23 + 0.09*float32(math.Sin(phase)), Y: 0.32 + 0.12*float32(math.Cos(phase))},
-		Radius: min(w*0.68, h*0.92),
-		Stops:  []ui.GradientStop{{Color: withAlpha(accent, intensity)}, {Color: withAlpha(accent, 0), At: 1}},
-	})
+	glow.Style(style.Dynamic(func() style.Attr {
+		reduce := c.Preferences().ReduceMotion
+		phase := float64(0)
+		if !reduce {
+			phase = s.playbackPosition().Seconds() * 2 * math.Pi / 36
+		}
+		size := c.Size().Get()
+		col := accent.Get()
+		return ui.GradientFill(ui.RadialGradient{
+			Center: ui.Point{
+				X: 0.23 + 0.09*float32(math.Sin(phase)),
+				Y: 0.32 + 0.12*float32(math.Cos(phase)),
+			},
+			Radius: min(size.Width*0.68, size.Height*0.92),
+			Stops:  []ui.GradientStop{{Color: withAlpha(col, intensity)}, {Color: withAlpha(col, 0), At: 1}},
+		})
+	}))
 }
 
 // backdropGround paints the opaque fallback ground for a track without a
 // cover: the ambient background washing down into the theme's ground.
 func (s *shell) backdropGround(amb ambient) {
-	// TODO(mygo 1.0): .Gradient(backdropFallback(amb, s.lk.bg, 0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Key("backdrop-fallback").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), ui.GradientFill(ui.LinearGradient{From: backdropFallback(amb, s.lk.bg, 0), To: backdropFallback(amb, s.lk.bg, 1), Angle: 180})).PassThrough(true)
-
+	ui.Box().Key("backdrop-fallback").Style(
+		style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0),
+		ui.GradientFill(ui.LinearGradient{
+			From:  backdropFallback(amb, s.lk.bg, 0),
+			To:    backdropFallback(amb, s.lk.bg, 1),
+			Angle: 180,
+		}),
+	).PassThrough(true)
 }
 
 // backdropWash paints the veil over the cover backdrop (or the fallback
@@ -227,20 +250,21 @@ func (s *shell) backdropWash(amb ambient) {
 	wash := ui.Box().Key("backdrop-wash").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true)
 	// The palette can arrive after the image. Ease the tint on the existing
 	// gradient without generating another blurred bitmap.
-	top := backdropWash(amb, s.lk.bg, veil, 0)
-	if !c.Preferences().ReduceMotion {
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		top = wash.AnimateColor("tint", top, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
-	}
-	// TODO(mygo 1.0): .Gradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
-	wash.Gradient(top, backdropWash(amb, s.lk.bg, veil, 1), 180)
+	top := ui.AnimateColorTo(func() style.Color { return backdropWash(amb, s.lk.bg, veil, 0) }, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
+	bottom := backdropWash(amb, s.lk.bg, veil, 1)
+	isReduce := c.Preferences().ReduceMotion
+	wash.Style(style.Dynamic(func() style.Attr {
+		from := top.Get()
+		if isReduce {
+			from = backdropWash(amb, s.lk.bg, veil, 0)
+		}
+		return ui.GradientFill(ui.LinearGradient{From: from, To: bottom, Angle: 180})
+	}))
 }
 
-// fadeBackdrop fades the previous cover out over the new one. The first
-// frame opens the fade at full opacity and the next frame heads it for
-// zero: AnimateTo starts a new channel at its first target, so heading for
-// zero at once would jump there instead of fading. Once settled it clears
-// itself, and while the desktop asks for less motion it clears at once.
+// fadeBackdrop fades the previous cover out over the new one. Once settled
+// it clears itself, and while the desktop asks for less motion it clears at
+// once.
 func (s *shell) fadeBackdrop(prevURL string, tok designTokens) float32 {
 	c := ui.Current()
 	if c.Preferences().ReduceMotion {
@@ -252,28 +276,19 @@ func (s *shell) fadeBackdrop(prevURL string, tok designTokens) float32 {
 		s.backdrop.prevURL = ""
 		return 0
 	}
-	// TODO(mygo 1.0): backdropImage no longer takes a context: give the key to the element it makes with .Key
 	el := backdropImage(pb)
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	started := ui.Local(el, "fade", func() bool { return false })
 	anim := ui.Animation{Duration: tok.MotionSlow, Ease: ui.EaseOut}
-	op := float32(1)
-	if *started {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		op = el.AnimateTo("out", 0, anim)
-	} else {
-		*started = true
-		op = el.AnimateTo("out", 1, anim)
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+	op := ui.NewAnimated(1, anim)
 	el.Style(ui.LiveOpacity(op))
-	if *started && op <= 0.001 {
-		s.backdrop.prevURL = ""
-		c.Invalidate()
-	}
-	return op
+	// The first frame opens the fade at full opacity and the next heads it
+	// for zero.
+	ui.AfterFrame(func() { op.Set(0) })
+	ui.Watch(op.Settled, func(done, _ bool) {
+		if done && s.backdrop.prevURL == prevURL {
+			s.backdrop.prevURL = ""
+		}
+	})
+	return op.Peek()
 }
 
 // ambientOf resolves the immersive colours for the artwork images: the

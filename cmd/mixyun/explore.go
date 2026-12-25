@@ -35,12 +35,14 @@ func (s *shell) explorePage(tab string) {
 			selected = i
 		}
 	}
-	s.pageScroll(func() {
-		before := selected
-		s.pageHeader(locales.ExploreTitle(), exploreTabLabels(), &selected)
-		if selected != before {
-			s.router.Replace("/explore/" + exploreTabs[selected])
+	sel := ui.NewSignal(selected)
+	ui.Watch(sel.Get, func(v, prev int) {
+		if v != prev && v >= 0 && v < len(exploreTabs) {
+			s.router.Replace("/explore/" + exploreTabs[v])
 		}
+	})
+	s.pageScroll(func() {
+		s.pageHeader(locales.ExploreTitle(), exploreTabLabels(), sel)
 		switch exploreTabs[selected] {
 		case "new":
 			s.shelvesOf("explore", "what is new", s.svc.Catalog.Explore)
@@ -83,15 +85,14 @@ func (s *shell) moods() {
 	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for gi, g := range res.value {
 		s.sectionTitle(g.Title)
-		// TODO(mygo 1.0): .Columns(s.moodColumns()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		ui.Box().Key("moods-"+count(gi)).Style(style.Columns(style.Repeat(s.moodColumns(), style.Fr(1))), style.GapX(8), style.GapY(8)).Margin(0, 0, 48).Children(func() {
+		ui.Box().Key("moods-"+count(gi)).Style(style.Columns(style.Repeat(s.moodColumns(), style.Fr(1))), style.GapX(8), style.GapY(8), style.Margin(0, 0, 48)).Children(func() {
 			for mi, m := range g.Moods {
 				tone := n % 4
 				n++
-				if s.moodTile("mood-"+count(gi)+"-"+count(mi), tone, m.Title, locales.ExploreMoodPlaylists(m.Title)) {
-					s.navigate(moodPath(m.Params))
-				}
+				params := m.Params
+				s.moodTile("mood-"+count(gi)+"-"+count(mi), tone, m.Title, locales.ExploreMoodPlaylists(m.Title), func() {
+					s.navigate(moodPath(params))
+				})
 			}
 		})
 	}
@@ -102,28 +103,21 @@ func (s *shell) moodColumns() int {
 }
 
 // moodTile is a flat tile of title, label telling what it opens.
-func (s *shell) moodTile(key string, tone int, title, label string) bool {
+func (s *shell) moodTile(key string, tone int, title, label string, open func()) {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Background(k.tile(tone)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	t := s.buttonBase().Style(style.Height(96), style.Padding(12), style.Align(style.Start), style.Justify(style.Start), style.Background(k.tile(tone)), style.Radius(k.radius), style.Cursor(style.CursorPointer)).Label(label)
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if k.moves() {
-		s.pressMotion(t, 0.97)
-	} else if t.Pressed() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		t.Scale(0.97, 0.97)
+	attrs := []style.Attr{
+		style.Height(96), style.Padding(12), style.Align(style.Start), style.Justify(style.Start),
+		style.Background(k.tile(tone)), style.Radius(k.radius), style.Cursor(style.CursorPointer),
+		style.Pressed(style.Scale(0.97)),
 	}
+	if k.moves() {
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
+	}
+	t := s.buttonBase().Style(attrs...).Label(label)
+	t.OnClick(open)
 	t.Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.size(1.375)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(title)).Style(style.FontSize(k.size(1.375)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.TextColor(k.tileText), style.MaxLines(2))
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return t.Clicked()
 }
 
 // moodPage shows the playlists of a mood or a genre.

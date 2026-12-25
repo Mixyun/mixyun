@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/locales"
@@ -36,9 +37,16 @@ func (s *shell) backupSettings() {
 	if onPhone {
 		message, button = locales.BackupImportPhoneConfirm(), locales.BackupImportButton()
 	}
-	if s.confirm("import-backup", &s.importing, locales.BackupImportTitle(), message, button) {
+	open := ui.NewSignal(s.importing)
+	s.confirm("import-backup", open, locales.BackupImportTitle(), message, button, func() {
+		s.importing = false
 		s.importBackup(s.importPath)
-	}
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev {
+			s.importing = false
+		}
+	})
 }
 
 // backupFilters are the files a backup is.

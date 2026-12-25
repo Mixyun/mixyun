@@ -39,9 +39,10 @@ type exportMemo struct {
 // exportItem is Export… in the menu of a track downloaded or on this
 // computer.
 func (s *shell) exportItem(m *ui.Menu, t media.Track) {
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if s.svc.Downloads.Exportable(t) && m.Item(locales.ExportMenu()).Chosen() {
-		s.exportTracks([]media.Track{t})
+	if s.svc.Downloads.Exportable(t) {
+		m.Item(locales.ExportMenu()).OnClick(func() {
+			s.exportTracks([]media.Track{t})
+		})
 	}
 }
 
@@ -61,9 +62,11 @@ func (s *shell) exportPicked(tracks []media.Track) {
 		}
 		e.seq, e.kept, e.local, e.known = s.picks.seq, kept, local, true
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if e.any && s.button("picks-export", locales.ExportButton(), false).Label(locales.ExportSelected()).Clicked() {
-		s.exportTracks(tracks)
+	// TODO(mygo 1.0): s.picks and s.exports are plain shell state; react to pick changes via shared signals in native.go/trackselect.go.
+	if e.any {
+		s.button("picks-export", locales.ExportButton(), false).Label(locales.ExportSelected()).OnClick(func() {
+			s.exportTracks(tracks)
+		})
 	}
 }
 

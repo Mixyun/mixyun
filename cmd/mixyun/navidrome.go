@@ -26,17 +26,23 @@ func (s *shell) navidromeAccount(nd app.NavidromeAccount) {
 		}
 		// The form shows whole, as its button needs its fields.
 		s.found(locales.AccountSettingsNavidromeConnect(), locales.AccountSettingsNavidromeForm(), func() {
+			server := ui.NewSignal(s.navidromeServer)
+			user := ui.NewSignal(s.navidromeUser)
+			password := ui.NewSignal(s.navidromePassword)
 			s.row(locales.AccountSettingsNavidromeServer(), "", func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.navidromeServer in a *ui.Signal and pass it
-				keyboard(ui.TextInput(&s.navidromeServer).Key("navidrome-server"), fieldURL).Placeholder("https://music.example.com").Style(style.Width(260)).Label(locales.AccountSettingsNavidromeServer())
+				keyboard(ui.TextInput(server), fieldURL).Key("navidrome-server").Placeholder("https://music.example.com").Style(style.Width(260)).Label(locales.AccountSettingsNavidromeServer()).OnChange(func() {
+					s.navidromeServer = server.Peek()
+				})
 			})
 			s.row(locales.AccountSettingsNavidromeUser(), "", func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.navidromeUser in a *ui.Signal and pass it
-				keyboard(ui.TextInput(&s.navidromeUser).Key("navidrome-user"), fieldCode).Style(style.Width(260)).Label(locales.AccountSettingsNavidromeUser())
+				keyboard(ui.TextInput(user), fieldCode).Key("navidrome-user").Style(style.Width(260)).Label(locales.AccountSettingsNavidromeUser()).OnChange(func() {
+					s.navidromeUser = user.Peek()
+				})
 			})
 			s.row(locales.AccountSettingsNavidromePassword(), "", func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.navidromePassword in a *ui.Signal and pass it
-				keyboard(ui.TextInput(&s.navidromePassword).Key("navidrome-password"), fieldCode).Password(true).Style(style.Width(260)).Label(locales.AccountSettingsNavidromePassword())
+				keyboard(ui.TextInput(password), fieldCode).Password(true).Key("navidrome-password").Style(style.Width(260)).Label(locales.AccountSettingsNavidromePassword()).OnChange(func() {
+					s.navidromePassword = password.Peek()
+				})
 			})
 			busy := s.signingIn == "navidrome"
 			label := locales.AccountSettingsNavidromeConnectButton()
@@ -44,10 +50,12 @@ func (s *shell) navidromeAccount(nd app.NavidromeAccount) {
 				label = locales.AccountSettingsNavidromeWaiting()
 			}
 			ui.Row().Style(style.Padding(12, 0)).Children(func() {
-				server, user, password := strings.TrimSpace(s.navidromeServer), strings.TrimSpace(s.navidromeUser), s.navidromePassword
-				s.button("navidrome-in", label, true).Disabled(busy || server == "" || user == "" || password == "").OnClick(func() {
+				s.button("navidrome-in", label, true).Disabled(func() bool {
+					return busy || strings.TrimSpace(server.Get()) == "" || strings.TrimSpace(user.Get()) == "" || password.Get() == ""
+				}).OnClick(func() {
+					serverValue, userValue, passwordValue := strings.TrimSpace(server.Peek()), strings.TrimSpace(user.Peek()), password.Peek()
 					s.account("navidrome", locales.AccountSettingsNavidromeConnected(), func(ctx context.Context) error {
-						_, err := s.svc.Accounts.NavidromeLogin(ctx, server, user, password)
+						_, err := s.svc.Accounts.NavidromeLogin(ctx, serverValue, userValue, passwordValue)
 						return err
 					})
 				})

@@ -57,7 +57,9 @@ func (n nativeMini) limit(minW, minH, maxH int) {
 }
 func (n nativeMini) place(r mygo.Rectangle) { n.win.SetContentBounds(r) }
 func (n nativeMini) invalidate() {
-	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
+	// TODO(mygo 1.0): Invalidate repaints only in 1.0 and runs no view again;
+	// the mini player's panel size needs a signal in mini.go's view so the
+	// window layout follows it.
 	n.win.Invalidate()
 }
 
@@ -196,37 +198,48 @@ func (s *shell) shrinkMini() {
 // move once it's there: an opened panel's limits are set, and a closed
 // panel goes. Under Reduce Motion, the window takes its size at once.
 func (s *shell) moveMini() {
-	c := ui.Current()
 	m := &s.mini
-	mv := m.move
-	if mv == nil {
+	if m.move == nil {
 		return
 	}
-	if mv.start.IsZero() {
-		mv.start = c.Now()
-	}
-	t := 1.0
-	if !c.Preferences().ReduceMotion {
-		t = min(float64(c.Now().Sub(mv.start))/float64(miniGrow), 1)
-	}
-	r := between(mv.from, mv.to, float64(ui.EaseOut(float32(t))))
-	if r != mv.placed {
-		mv.placed = r
-		m.win.later(func() { m.win.place(r) })
-	}
-	if t < 1 {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
-		return
-	}
-	m.move = nil
-	if !mv.opening && m.panel == "" {
-		// Unless a panel opened as it shrank: it grows again next.
-		m.shown = ""
-	}
-	m.win.later(s.limitMini)
-	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-	c.Invalidate()
+	c := ui.Current()
+	reduce := c.Preferences().ReduceMotion
+	// Drive the window's move on the window's frame clock while it runs.
+	// moveMini starts the loop once for the move in progress.
+	ui.OnFrame(func(f ui.Frame) bool {
+		mv := m.move
+		if mv == nil {
+			return false
+		}
+		now := f.Now
+		if mv.start.IsZero() {
+			mv.start = now
+		}
+		t := 1.0
+		if !reduce {
+			t = min(float64(now.Sub(mv.start))/float64(miniGrow), 1)
+		}
+		r := between(mv.from, mv.to, float64(ui.EaseOut(float32(t))))
+		if r != mv.placed {
+			mv.placed = r
+			if m.win != nil {
+				m.win.later(func() { m.win.place(r) })
+			}
+		}
+		if t < 1 {
+			return true
+		}
+		m.move = nil
+		if !mv.opening && m.panel == "" {
+			// Unless a panel opened as it shrank: it grows again next.
+			m.shown = ""
+		}
+		if m.win != nil {
+			m.win.later(s.limitMini)
+		}
+		c.Root().Repaint()
+		return false
+	})
 }
 
 // compactMini takes the panel out of the window at once, as it closes: the

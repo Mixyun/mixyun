@@ -29,16 +29,17 @@ func (s *shell) registryDraft() *draft {
 // without touching installed add-ons or their data.
 func (s *shell) marketplaceSourceSettings() {
 	st := s.svc.Addons.Marketplace()
+	busy := ui.NewSignal(s.registryBusy)
+	d := s.registryDraft()
+	text := ui.NewSignal(d.text)
 	s.group(locales.MarketplaceSourceGroup(), func() {
 		s.row(locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
-			on := !s.set.RegistryOff
-			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.switchOf(&on).Label(locales.MarketplaceRemote()).Disabled(s.registryBusy).Changed() {
-				s.set.RegistryOff = !on
+			on := ui.NewSignal(!s.set.RegistryOff)
+			s.pointerKeys(ui.Switch(on, locales.MarketplaceRemote())).Disabled(busy).OnChange(func() {
+				s.set.RegistryOff = !on.Peek()
 				s.save()
 				s.forget("registry")
-			}
+			})
 		}, "remote marketplace registry off disable")
 		current := st.URL
 		if st.Off {
@@ -47,30 +48,38 @@ func (s *shell) marketplaceSourceSettings() {
 			current = locales.MarketplaceRegistryCurrent(st.URL)
 		}
 		s.row(locales.MarketplaceRegistryURL(), current, func() {
-			d := s.registryDraft()
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.text in a *ui.Signal and pass it
-			keyboard(ui.TextInput(&d.text).Key(registryURLKey), fieldURL).Placeholder("https://example.com/registry.json").Style(style.Width(320)).Label(locales.MarketplaceRegistryURL())
+			keyboard(ui.TextInput(text), fieldURL).Key(registryURLKey).Placeholder("https://example.com/registry.json").Style(style.Width(320)).Label(locales.MarketplaceRegistryURL()).OnChange(func() {
+				d.text = text.Peek()
+			})
 		}, "registry url directory https source")
 		if !st.Off && st.URL == settings.LegacyRegistryURL {
 			s.hint(locales.MarketplaceLegacyRegistry())
 		}
 		s.found("", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
-			ui.Row().Style(style.Padding(12, 0), style.Gap(8)).Children(func() {
-				addr := strings.TrimSpace(s.registryDraft().text)
-				busy := s.registryBusy
-				s.button("registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").OnClick(func() {
-					s.checkRegistry(addr, false)
-				})
-				s.button("registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").OnClick(func() {
-					s.checkRegistry(addr, true)
-				})
-			})
+			s.marketplaceRegistryButtons(text, busy, d)
 		})
 	})
 }
 
-func (s *shell) checkRegistry(addr string, use bool) {
+func (s *shell) marketplaceRegistryButtons(text *ui.Signal[string], busy *ui.Signal[bool], d *draft) {
+	ui.Row().Style(style.Padding(12, 0), style.Gap(8)).Children(func() {
+		disabled := func() bool {
+			return busy.Get() || strings.TrimSpace(text.Get()) == ""
+		}
+		s.button("registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(disabled).OnClick(func() {
+			d.text = strings.TrimSpace(text.Peek())
+			s.checkRegistry(d.text, false, busy, text)
+		})
+		s.button("registry-use", locales.MarketplaceRegistryUse(), true).Disabled(disabled).OnClick(func() {
+			d.text = strings.TrimSpace(text.Peek())
+			s.checkRegistry(d.text, true, busy, text)
+		})
+	})
+}
+
+func (s *shell) checkRegistry(addr string, use bool, busy *ui.Signal[bool], text *ui.Signal[string]) {
 	s.registryBusy = true
+	busy.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -83,12 +92,14 @@ func (s *shell) checkRegistry(addr string, use bool) {
 		}
 		s.update(func() {
 			s.registryBusy = false
+			busy.Set(false)
 			if err != nil {
 				s.notes = append(s.notes, noticeOf(err))
 				return
 			}
 			if use {
 				s.registryDraft().text = addr
+				text.Set(addr)
 				s.forget("registry")
 				s.refresh()
 				s.notes = append(s.notes, notice(locales.MarketplaceRegistrySwitched()))

@@ -39,16 +39,21 @@ func (s *shell) marketplacePage(tab string) {
 		}
 		return reg
 	}
+	confirming := ui.NewSignal(false)
+	pending := ui.NewSignalFunc(addons.Entry{}, nil)
+	pendingSource := ui.NewSignal("")
+	sel := ui.NewSignal(selected)
+	ui.Watch(sel.Get, func(v, prev int) {
+		if v != prev && v >= 0 && v < len(marketTabs) {
+			s.router.Replace("/marketplace/" + marketTabs[v])
+		}
+	})
 	s.pageScroll(func() {
-		before := selected
 		counts := []int{-1, -1, len(settings.MusicSources)}
 		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
 			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
 		}
-		s.pageHeaderCounts(locales.MarketplaceTitle(), marketTabLabels(), counts, &selected)
-		if selected != before {
-			s.router.Replace("/marketplace/" + marketTabs[selected])
-		}
+		s.pageHeaderCounts(locales.MarketplaceTitle(), marketTabLabels(), counts, sel)
 		// Sources are built into Mixyun: they stay manageable offline and
 		// while the remote marketplace is off.
 		if selected == marketSourcesTab {
@@ -60,16 +65,13 @@ func (s *shell) marketplacePage(tab string) {
 		if selected == 1 {
 			kind = addons.KindPlugin
 		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.RichText(func() {
 			ui.Text(locales.MarketplaceCommunity())
 			if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
 				s.linkOf(locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
 			}
 			ui.Text(locales.MarketplaceShareEnd())
-		}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Margin(0, 0, 24)
+		}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 24))
 		switch {
 		case !reg.done:
 			s.loading()
@@ -77,9 +79,10 @@ func (s *shell) marketplacePage(tab string) {
 		case errors.Is(reg.err, app.ErrMarketplaceOff):
 			s.emptyLine(locales.MarketplaceOff())
 			ui.Row().Style(style.Padding(12, 0)).Children(func() {
-				if s.link("marketplace-source", locales.MarketplaceManageSource()) {
+				link := s.linkOf(k.sentence(locales.MarketplaceManageSource()), "").Style(style.FontSize(k.smallSize()))
+				link.OnClick(func() {
 					s.navigate("/settings/plugins")
-				}
+				})
 			})
 			return
 		case reg.err != nil:
@@ -96,15 +99,25 @@ func (s *shell) marketplacePage(tab string) {
 		}
 		ui.Row().Style(style.Wrap(true), style.Gap(10), style.Align(style.Start)).Children(func() {
 			for _, e := range entries {
-				s.marketCard(kind, e, reg.value.BaseURL, reg.value.SourceURL)
+				s.marketCard(kind, e, reg.value.BaseURL, reg.value.SourceURL, confirming, pending, pendingSource)
 			}
 		})
 	})
-	if s.confirm("install-plugin", &s.confirmingPlugin, locales.MarketplaceInstallTitle(s.pluginToInstall.Name),
-		warningOf(s.pluginToInstall),
-		locales.MarketplaceInstall()) {
-		s.install(addons.KindPlugin, s.pluginToInstall, s.pluginSource)
-	}
+	ui.Show(confirming, func() {
+		s.dialog(confirming, dialogOptions{key: "install-plugin", title: locales.MarketplaceInstallTitle(pending.Peek().Name), width: 480, alert: true}, func() {
+			ui.Text(func() string { return locales.MarketplaceInstallTitle(pending.Get().Name) }).Style(style.FontWeight(style.Bold))
+			ui.Text(func() string { return warningOf(pending.Get()) }).Style(style.FontSize(s.lk.bodySize()))
+		}, func() {
+			s.dialogButton("install-plugin-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+				confirming.Set(false)
+			})
+			s.dialogButton("install-plugin-ok", locales.MarketplaceInstall(), true).AutoFocus().OnClick(func() {
+				confirming.Set(false)
+				e, src := pending.Peek(), pendingSource.Peek()
+				s.install(addons.KindPlugin, e, src)
+			})
+		})
+	})
 }
 
 // warningOf is what installing a plugin asks, with what it asks for.
@@ -135,60 +148,60 @@ func (s *shell) installed(kind addons.Kind, id string) (version string, builtin,
 }
 
 // marketCard shows an add-on of the registry, a theme in its own colours.
-func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL string) {
+func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL string, confirming *ui.Signal[bool], pending *ui.Signal[addons.Entry], pendingSource *ui.Signal[string]) {
 	k := &s.lk
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
 	// TODO(mygo 1.0): .Border(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Radius(k.radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(300), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
-		preview := ui.Box().Key("preview").Style(style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center))
-		shows := s.inView(preview)
+		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
 			if bg, ok := parseColor(e.Colors["bg"]); ok {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				preview.Background(col(bg))
+				previewAttrs = append(previewAttrs, style.Background(col(bg)))
 			}
 		} else {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			preview.Background(k.surface2)
+			previewAttrs = append(previewAttrs, style.Background(k.surface2))
 		}
+		preview := ui.Box().Key("preview").Style(previewAttrs...)
+		shows := preview.InView(ui.InViewOptions{})
 		preview.Children(func() {
 			switch {
 			case kind == addons.KindPlugin:
-				brand := marketSourceIcon(e.Source)
-				if shows && e.Icon != "" {
-					key := e.Checksums[e.Icon]
-					if key == "" {
-						key = e.Version
-					}
-					iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
-					if image := s.art.get(iconURL, s.artPixels(52)); image != nil {
-						brand = image
+				brandFallback := func() {
+					if src := marketSourceIcon(e.Source); src != nil {
+						ui.Image(func() ui.ImageSource { return src }).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
+					} else {
+						ui.Icon(icon("puzzle")).Style(style.FontSize(40), style.TextColor(k.muted))
 					}
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if brand != nil {
-					// TODO(mygo 1.0): ClipInset is an attribute now: s.ClipInset(s.Inset{Top, Right, Bottom, Left})
-					ui.Image(brand).Style(style.Width(52), style.Height(52)).ClipInset(0, 0, 0, 0, 11)
+				if e.Icon != "" {
+					ui.Show(func() bool { return shows.Get() }, func() {
+						key := e.Checksums[e.Icon]
+						if key == "" {
+							key = e.Version
+						}
+						iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
+						if image := s.art.get(iconURL, s.artPixels(52)); image != nil {
+							ui.Image(image).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
+							return
+						}
+						brandFallback()
+					}, brandFallback)
 				} else {
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(icon("puzzle")).Style(style.FontSize(40), style.TextColor(k.muted))
+					brandFallback()
 				}
 			case e.Preview != "":
 				// Only a preview in view downloads, and tries again.
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if shows {
+				ui.Show(func() bool { return shows.Get() }, func() {
 					if b := s.art.get(baseURL+e.Path+"/"+e.Preview, 600); b != nil {
 						ui.Image(b).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
 					}
-				}
+				})
 			default:
 				ui.Row().Style(style.Gap(4)).Children(func() {
 					for i := 1; i <= 4; i++ {
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if t, ok := parseColor(e.Colors["tile-"+count(i)]); ok {
-							// TODO(mygo 1.0): .Background(col(t)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Width(22), style.Height(22), style.Background(col(t)))
 						}
 					}
@@ -212,9 +225,8 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.Row().Style(style.Gap(8)).Margin(8, 0, 0).Children(func() {
-				busy := s.installingAddon == e.ID
+			busy := s.installingAddon == e.ID
+			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
 				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case builtin:
@@ -222,7 +234,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				case has && !outdated:
-					s.button("remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(busy).OnClick(func() {
+					s.button("remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(func() bool { return busy }).OnClick(func() {
 						s.uninstall(kind, e)
 					})
 				case kind == addons.KindPlugin && !e.APICompatible(addons.PluginAPI):
@@ -238,9 +250,11 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 						label = locales.MarketplaceUpdateTo(e.Version)
 					}
 					// TODO(mygo 1.0): this handler changes s.pluginToInstall, s.pluginSource, s.confirmingPlugin, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					s.button("install-"+e.ID, label, true).Disabled(busy).OnClick(func() {
+					s.button("install-"+e.ID, label, true).Disabled(func() bool { return busy }).OnClick(func() {
 						if kind == addons.KindPlugin && !outdated {
-							s.pluginToInstall, s.pluginSource, s.confirmingPlugin = e, sourceURL, true
+							pending.Set(e)
+							pendingSource.Set(sourceURL)
+							confirming.Set(true)
 						} else {
 							s.install(kind, e, sourceURL)
 						}

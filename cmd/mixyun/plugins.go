@@ -4,6 +4,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -13,41 +16,48 @@ func init() { addSettings("plugins", 10, (*shell).pluginSettings) }
 // pluginSettings list the plugins installed, which the user enables or
 // removes. The web interface runs them, for now.
 func (s *shell) pluginSettings() {
+	k := &s.lk
+	link := func(key, label string, fn func()) {
+		s.linkOf(k.sentence(label), "").Key(key).Style(style.FontSize(k.smallSize())).OnClick(fn)
+	}
+	plugins := ui.NewSignalFunc(slices.Clone(s.inv.Plugins), nil)
 	s.groupWith(locales.PluginSettingsGroup(), func() {
-		if s.link("get-plugins", locales.PluginSettingsGetPlugins()) {
+		link("get-plugins", locales.PluginSettingsGetPlugins(), func() {
 			s.navigate("/marketplace/plugins")
+		})
+		if opensFolders() {
+			link("plugins-folder", locales.PluginSettingsOpenFolder(), func() {
+				s.openFolder(addons.KindPlugin)
+			})
 		}
-		if opensFolders() && s.link("plugins-folder", locales.PluginSettingsOpenFolder()) {
-			s.openFolder(addons.KindPlugin)
-		}
-		if s.link("reload-plugins", locales.PluginSettingsReload()) {
+		link("reload-plugins", locales.PluginSettingsReload(), func() {
 			s.plugins.Retry()
 			s.inv = s.svc.Addons.Reload()
-		}
+			plugins.Set(slices.Clone(s.inv.Plugins))
+		})
 	}, func() {
-		if len(s.inv.Plugins) == 0 {
+		ui.Show(func() bool { return len(plugins.Get()) == 0 }, func() {
 			s.hint(locales.PluginSettingsNone())
-		}
-		for _, p := range s.inv.Plugins {
+		})
+		ui.For(plugins, func(p addons.Plugin) string { return p.ID }, func(p addons.Plugin) {
 			desc := strings.TrimSpace(locales.PluginSettingsDescribed(p.Description, p.Author))
 			if f := s.plugins.Failure(p.ID); f != "" {
 				desc = locales.PluginSettingsFailed(desc, f)
 			}
 			s.row(p.Name+" "+p.Version, desc, func() {
-				on := slices.Contains(s.set.EnabledPlugins, p.ID)
-				// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if s.switchOf(&on).Label(locales.PluginSettingsEnable(p.Name)).Changed() {
-					s.enablePlugin(p, on)
-				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if !p.Builtin && s.iconButton("remove-plugin-"+p.ID, "trash", locales.PluginSettingsRemoveLabel(p.Name), false, 16).Clicked() {
-					s.ask(locales.PluginSettingsRemoveTitle(p.Name), locales.PluginSettingsRemoveBody(), locales.PluginSettingsRemove(), func() {
-						s.uninstall(addons.KindPlugin, addons.Entry{ID: p.ID, Name: p.Name})
+				on := ui.NewSignal(slices.Contains(s.set.EnabledPlugins, p.ID))
+				s.pointerKeys(ui.Switch(on, locales.PluginSettingsEnable(p.Name))).OnChange(func() {
+					s.enablePlugin(p, on.Peek())
+				})
+				if !p.Builtin {
+					s.iconButton("remove-plugin-"+p.ID, "trash", locales.PluginSettingsRemoveLabel(p.Name), false, 16).OnClick(func() {
+						s.ask(locales.PluginSettingsRemoveTitle(p.Name), locales.PluginSettingsRemoveBody(), locales.PluginSettingsRemove(), func() {
+							s.uninstall(addons.KindPlugin, addons.Entry{ID: p.ID, Name: p.Name})
+						})
 					})
 				}
 			})
-		}
+		})
 		s.problems(addons.KindPlugin)
 	})
 	s.sourceSettings()

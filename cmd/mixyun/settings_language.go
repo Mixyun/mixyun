@@ -34,13 +34,11 @@ func (s *shell) languageSettings() {
 			if i := slices.Index(tags, c.Locale()); i > 0 && tags[i] != system {
 				chosen = names[i]
 			}
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if s.selectOf(&chosen, names).Style(style.Width(220)).Label(locales.LanguageTitle()).Changed() {
-				if i := slices.Index(names, chosen); i >= 0 {
+			s.settingsSelect(chosen, names, locales.LanguageTitle(), func(v string) {
+				if i := slices.Index(names, v); i >= 0 && i < len(tags) {
 					mygo.App.SetLocale(tags[i])
 				}
-			}
+			}).Style(style.Width(220))
 		}, "language", "english", "chinese", "语言", "中文", "简体中文")
 	})
 }

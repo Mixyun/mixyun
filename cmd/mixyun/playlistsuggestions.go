@@ -104,19 +104,18 @@ func (s *shell) playlistSuggestions(key string, p media.Playlist) {
 		return
 	}
 	k := &s.lk
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	ui.Column().Key("suggestions").Margin(48, 0, 0).Children(func() {
+	ui.Column().Key("suggestions").Style(style.Margin(48, 0, 0)).Children(func() {
 		s.sectionHead(locales.SuggestionsTitle(), func() {
-			// TODO(mygo 1.0): linkOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			// TODO(mygo 1.0): the suggested load state is updated in shell.loads without a signal; make it reactive when native.go moves loads to signals.
 			switch {
 			case st.asking:
 				ui.Spinner().Style(style.Width(16), style.Height(16)).Label(locales.SuggestionsLoading())
-			case st.err == nil && st.refresh != "" && s.linkOf(k.sentence(locales.SuggestionsRefresh()), "").
-				Style(style.FontSize(k.smallSize())).Label(locales.SuggestionsRefreshLabel()).Clicked():
-				s.askSuggestions(st, st.refresh)
+			case st.err == nil && st.refresh != "":
+				refresh := s.linkOf(k.sentence(locales.SuggestionsRefresh()), "").
+					Style(style.FontSize(k.smallSize())).Label(locales.SuggestionsRefreshLabel())
+				refresh.OnClick(func() {
+					s.askSuggestions(st, st.refresh)
+				})
 			}
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -125,8 +124,11 @@ func (s *shell) playlistSuggestions(key string, p media.Playlist) {
 				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.SuggestionsLoadFailed(st.err.Error())).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Shrink(1), style.MinWidth(0))
-				if !st.asking && s.link("suggestions-retry", locales.SuggestionsTryAgain()) {
-					s.askSuggestions(st, p.Suggest)
+				if !st.asking {
+					link := s.linkOf(k.sentence(locales.SuggestionsTryAgain()), "").Style(style.FontSize(k.smallSize()))
+					link.OnClick(func() {
+						s.askSuggestions(st, p.Suggest)
+					})
 				}
 			})
 			return
