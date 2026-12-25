@@ -140,10 +140,21 @@ func TestStageControls(t *testing.T) {
 		s.drain()
 		tt.Frame()
 	}
+	// Playback changes arrive through posted UI work; wait until the
+	// rebuilt stage has laid its controls out.
+	waitStage := func() {
+		t.Helper()
+		until(t, s, tt, "the stage controls", func() bool {
+			r, ok := tt.Find("Player controls")
+			return ok && r.W > 0
+		})
+	}
 	press("Next track")
 	s.settle(t, func(st player.State) bool { return st.Index == 2 })
+	waitStage()
 	press("Previous track")
 	s.settle(t, func(st player.State) bool { return st.Index == 1 })
+	waitStage()
 
 	// The button between them plays and pauses. The window behind the stage
 	// has one labeled the same, so it is clicked where it lies: the middle of
