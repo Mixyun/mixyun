@@ -136,7 +136,7 @@ func (s *shell) settingsLink(key, label string, fn func()) ui.Element {
 // colour the user picked.
 func (s *shell) settingsColorWell(initial style.Color, label string, commit func(style.Color)) ui.Element {
 	sig := ui.NewSignal(initial)
-	el := ui.ColorWell(sig).Label(label)
+	el := s.colorWellOf(sig).Label(label)
 	el.OnChange(func() {
 		if commit != nil {
 			commit(sig.Peek())

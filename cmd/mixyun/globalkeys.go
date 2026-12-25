@@ -210,7 +210,7 @@ func (s *shell) recordGlobalKey(gc app.GlobalCommand, ev ui.KeyEvent) bool {
 // unless they can't be one: a toast tells why, and the recording goes on.
 func (s *shell) takeGlobalKeys(gc app.GlobalCommand, keys string) {
 	if problem := app.GlobalKeysProblem(keys, runtime.GOOS); problem != "" {
-		s.notes = append(s.notes, player.Notice{Message: problem, Error: true})
+		s.pushNote(player.Notice{Message: problem, Error: true})
 		return
 	}
 	s.setGlobalShortcut(gc, keys)
@@ -237,7 +237,7 @@ func (s *shell) setGlobalShortcut(gc app.GlobalCommand, keys string) {
 	for _, other := range s.commands() {
 		if other.id != gc.ID && sameShortcut(s.shortcutOf(other), keys) {
 			s.set.Shortcuts[other.id] = ""
-			s.notes = append(s.notes, notice(locales.ShortcutsDisplaced(other.title)))
+			s.pushNote(notice(locales.ShortcutsDisplaced(other.title)))
 		}
 	}
 	s.set.GlobalShortcuts[gc.ID] = keys
@@ -245,7 +245,7 @@ func (s *shell) setGlobalShortcut(gc app.GlobalCommand, keys string) {
 	s.save()
 	// The system may refuse them: the row says so too.
 	if problem := s.svc.Preferences.GlobalShortcutProblem(gc.ID); problem != "" {
-		s.notes = append(s.notes, player.Notice{Message: problem, Error: true})
+		s.pushNote(player.Notice{Message: problem, Error: true})
 	}
 }
 
@@ -255,7 +255,7 @@ func (s *shell) giveUpGlobal(id, keys string) {
 	for _, gc := range app.GlobalCommands {
 		if gc.ID != id && sameShortcut(s.set.GlobalShortcuts[gc.ID], keys) {
 			delete(s.set.GlobalShortcuts, gc.ID)
-			s.notes = append(s.notes, notice(locales.GlobalKeysNoGlobal(globalCommandTitle(gc))))
+			s.pushNote(notice(locales.GlobalKeysNoGlobal(globalCommandTitle(gc))))
 		}
 	}
 }

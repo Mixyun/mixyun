@@ -323,7 +323,7 @@ func (s *shell) setLiked(t media.Track, on bool) {
 		err := s.svc.Collection.SetLiked(ctx, t, on)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()
@@ -345,7 +345,7 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 			if err != nil {
 				// The library keeps what it had: the player too.
 				s.p.Disliked(t.ID, !on)
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()
@@ -359,7 +359,7 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 		playing := s.st.Playing || s.st.Loading || s.st.Waiting && s.st.WillPlay
 		back = func() { s.p.Return(uid, at, playing) }
 	}
-	s.actionToasts = append(s.actionToasts, actionToast{locales.PlayerDisliked(t.Title), locales.PlayerUndo(), func() {
+	s.pushActionToast(actionToast{locales.PlayerDisliked(t.Title), locales.PlayerUndo(), func() {
 		s.p.Disliked(t.ID, false)
 		if liked {
 			s.setLiked(t, true)
@@ -763,6 +763,6 @@ func (s *shell) devicesButton() {
 
 func (s *shell) setDevice(id string) {
 	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SpotifyDevice = id }); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }

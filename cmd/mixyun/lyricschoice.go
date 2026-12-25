@@ -37,7 +37,7 @@ func lyricsCandidatesKey(t media.Track) string { return "lyrics-candidates:" + t
 // openLyricsChoice opens the lyrics source & timing dialog for t.
 func (s *shell) openLyricsChoice(t media.Track) {
 	if t.IsEpisode() {
-		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
+		s.pushNote(notice(locales.LyricsStagePodcast()))
 		return
 	}
 	s.lyricsChoice.openSignal().Set(true)
@@ -50,9 +50,9 @@ func (s *shell) openCurrentLyricsChoice() {
 	cur, ok := s.currentTrack()
 	switch {
 	case !ok:
-		s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
+		s.pushNote(notice(locales.CmdPlayFirst()))
 	case cur.IsEpisode():
-		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
+		s.pushNote(notice(locales.LyricsStagePodcast()))
 	default:
 		s.openLyricsChoice(cur)
 	}
@@ -497,7 +497,7 @@ func (s *shell) setLyricsRejected(trackID string, c lyricssources.Candidate, rej
 
 func (s *shell) saveLyricsPreference(t media.Track, pref app.LyricsPreference) {
 	if err := s.svc.Catalog.SetLyricsPreference(t, pref); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
@@ -615,7 +615,7 @@ func (s *shell) rejectLyricsCandidate(t media.Track, cand lyricssources.Candidat
 		pref.RecordingID = ""
 		if pref.Empty() {
 			if err := s.svc.Catalog.ClearLyricsPreference(t); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		} else {
 			s.saveLyricsPreference(t, pref)
@@ -637,7 +637,7 @@ func (s *shell) resetLyricsChoice(t media.Track, activeLY *lyrics.Lyrics) {
 		s.svc.Catalog.SetLyricsOffset(t, *activeLY, 0)
 	}
 	if err := s.svc.Catalog.ClearLyricsPreference(t); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 	s.invalidateTrackLyrics(t)
 }

@@ -79,7 +79,7 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 					// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					s.linkOf(locales.AccountSettingsCopy(), "").OnClick(func() {
 						c.WriteClipboard(sp.RedirectURI)
-						s.notes = append(s.notes, notice(locales.AccountSettingsCopiedRedirect()))
+						s.pushNote(notice(locales.AccountSettingsCopiedRedirect()))
 					})
 				},
 				func() {
@@ -117,7 +117,7 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 						s.set.SpotifyClientID = id
 						s.save()
 					}
-					s.notes = append(s.notes, notice(locales.AccountSettingsFinishSpotify()))
+					s.pushNote(notice(locales.AccountSettingsFinishSpotify()))
 					s.account("spotify", locales.AccountSettingsSignedInSpotify(), func(ctx context.Context) error {
 						_, err := s.svc.Accounts.SpotifyLogin(ctx)
 						return err
@@ -311,7 +311,7 @@ func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
 				return
 			}
 			s.youtubePick = true
-			s.notes = append(s.notes, notice(locales.AccountSettingsYouTubeSignedIn()))
+			s.pushNote(notice(locales.AccountSettingsYouTubeSignedIn()))
 			clear(s.loads)
 		})
 	}()
@@ -368,7 +368,7 @@ func (s *shell) youtubeChannels() {
 			case i < 0:
 			case list[i].Unswitchable:
 				// It stays listed, and the one used stays chosen.
-				s.notes = append(s.notes, noticeOf(errors.New(locales.AccountSettingsYouTubeSwitchNamed(list[i].Name))))
+				s.pushNote(noticeOf(errors.New(locales.AccountSettingsYouTubeSwitchNamed(list[i].Name))))
 			default:
 				ch := list[i]
 				s.youtubePick = false
@@ -443,7 +443,7 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 						}
 						// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						s.button("lastfm-again", label, true).Disabled(busy).OnClick(func() {
-							s.notes = append(s.notes, notice(locales.AccountSettingsApproveLastfm()))
+							s.pushNote(notice(locales.AccountSettingsApproveLastfm()))
 							s.account("lastfm", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error { return s.svc.Accounts.LastfmReconnect(ctx) })
 						})
 					}).Style(style.Margin(12, 0))
@@ -510,7 +510,7 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 					return busy || strings.TrimSpace(key.Get()) == "" || strings.TrimSpace(secret.Get()) == ""
 				}).OnClick(func() {
 					apiKey, sharedSecret := strings.TrimSpace(key.Peek()), strings.TrimSpace(secret.Peek())
-					s.notes = append(s.notes, notice(locales.AccountSettingsApproveLastfm()))
+					s.pushNote(notice(locales.AccountSettingsApproveLastfm()))
 					s.account("lastfm", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error {
 						_, err := s.svc.Accounts.LastfmLogin(ctx, apiKey, sharedSecret)
 						return err
@@ -553,12 +553,12 @@ func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 				s.signingIn = ""
 			}
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				s.forget("accounts")
 				return
 			}
 			if done != "" {
-				s.notes = append(s.notes, notice(done))
+				s.pushNote(notice(done))
 			}
 			if kind == "lastfm" {
 				s.lastfmSecret = ""

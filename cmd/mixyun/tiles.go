@@ -542,9 +542,9 @@ func (s *shell) playCollection(load func(ctx context.Context) ([]media.Track, er
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(tracks) == 0:
-				s.notes = append(s.notes, player.Notice{Message: locales.TilesNothingToPlay()})
+				s.pushNote(player.Notice{Message: locales.TilesNothingToPlay()})
 			default:
 				s.playAll(tracks, false)
 			}

@@ -23,7 +23,7 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 			ids[i] = p.Track.ID
 		}
 		if err := s.a.PreferRecording(ids, preferred); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		} else {
 			delete(s.searchGroups.picked, g.key)
 			for _, p := range g.platforms {
@@ -41,13 +41,13 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 
 func (s *shell) separateRecording(id string, separate bool) {
 	if err := s.a.SeparateRecording(id, separate); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
 	// Former members shared one row key. Reusing it after a split would give
 	// two independent controls the same identity.
 	s.searchGroups.rowKey = nil
 	if separate {
-		s.notes = append(s.notes, player.Notice{Message: locales.SearchGroupSeparated(), Undo: func() { s.separateRecording(id, false) }})
+		s.pushNote(player.Notice{Message: locales.SearchGroupSeparated(), Undo: func() { s.separateRecording(id, false) }})
 	}
 }

@@ -118,7 +118,7 @@ func (u pluginUI) Toast(message, tone string) {
 	u.s.update(func() {
 		n := notice(message)
 		n.Error = tone == "error"
-		u.s.notes = append(u.s.notes, n)
+		u.s.pushNote(n)
 	})
 }
 

@@ -77,7 +77,7 @@ func (s *shell) commands() []command {
 			if cur, ok := s.p.State().Current(); ok {
 				s.startRadio(cur.Track)
 			} else {
-				s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
+				s.pushNote(notice(locales.CmdPlayFirst()))
 			}
 		}},
 		{"player.openFiles", locales.CmdPlayerOpenFiles(), "Mod+O", locales.CmdGroupPlayback(), s.openMusicFiles},
@@ -109,7 +109,7 @@ func (s *shell) commands() []command {
 		{"addons.reload", locales.CmdAddonsReload(), "", locales.CmdGroupAddons(), func() {
 			s.plugins.Retry()
 			s.svc.Addons.Reload()
-			s.notes = append(s.notes, notice(locales.CmdAddonsReloaded()))
+			s.pushNote(notice(locales.CmdAddonsReloaded()))
 		}},
 		{"settings.welcome", locales.CmdSettingsWelcome(), "", locales.CmdGroupSettings(), s.openWelcome},
 		{"settings.openFile", locales.CmdSettingsOpenFile(), "", locales.CmdGroupSettings(), s.openSettingsFile},
@@ -172,7 +172,7 @@ func (s *shell) changeSpeed(v float64) {
 	default:
 		msg = locales.CmdSpeedAtWhy(kind, speedLabel(*speed), why)
 	}
-	s.notes = append(s.notes, notice(msg))
+	s.pushNote(notice(msg))
 }
 
 // shortcutOf is a command's shortcut: the user's, or its own, unless
@@ -385,17 +385,26 @@ func (s *shell) runShortcuts() {
 // runZoomShortcuts runs the zoom's commands whose shortcuts were pressed,
 // the only shortcuts of the mini player.
 func (s *shell) runZoomShortcuts() {
-	for _, cmd := range s.commands() {
-		if !isZoom(cmd.id) {
-			continue
+	rev := s.shortcutsRevision()
+	rec := s.settingsRecording()
+	ui.DynamicOn(func() shortcutBinding {
+		return shortcutBinding{rec.Get(), rev.Get()}
+	}, func(b shortcutBinding) {
+		if b.recording != "" {
+			return
 		}
-		cmd := cmd
-		for _, keys := range s.shortcutsOf(cmd) {
-			if mods, key, ok := parseShortcut(keys); ok {
-				ui.Shortcut(mods, key, func() { cmd.run() })
+		for _, cmd := range s.commands() {
+			if !isZoom(cmd.id) {
+				continue
+			}
+			cmd := cmd
+			for _, keys := range s.shortcutsOf(cmd) {
+				if mods, key, ok := parseShortcut(keys); ok {
+					ui.Shortcut(mods, key, func() { cmd.run() })
+				}
 			}
 		}
-	}
+	})
 }
 
 // plainKey is a key without modifiers that runs a command, as Space plays
@@ -427,16 +436,17 @@ func (s *shell) setPaletteOpen(on bool) {
 
 func (s *shell) paletteFound(q string) []command {
 	var found []command
-	q = strings.ToLower(strings.TrimSpace(q))
+	raw := strings.TrimSpace(q)
+	q = strings.ToLower(raw)
 	for _, cmd := range s.commands() {
 		if cmd.id == "view.palette" {
 			continue
 		}
-		if q == "" || strings.Contains(strings.ToLower(cmd.title), q) || strings.Contains(commandGroup(cmd.group), q) {
+		if q == "" || strings.Contains(strings.ToLower(cmd.title), q) || strings.Contains(strings.ToLower(commandGroup(cmd.group)), q) {
 			found = append(found, cmd)
 		}
 	}
-	if query := strings.TrimSpace(q); query != "" {
+	if query := raw; query != "" {
 		// Enter searches what was typed; the arrows reach the commands.
 		search := command{"search", locales.CmdSearchFor(query), "", locales.CmdGroupSearch(), func() { s.navigate(searchPath(query)) }}
 		// Last, the search of the settings: with no command found, Down

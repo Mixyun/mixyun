@@ -34,7 +34,7 @@ func (s *shell) agentSetup() {
 		s.row(locales.AgentSetupSkill(), locales.AgentSetupAbout(), func() {
 			s.button("agent-copy", locales.AgentSetupCopy(), true).OnClick(func() {
 				copyText(locales.AgentSetupPrompt() + "\n\n" + mixyunSkill)
-				s.notes = append(s.notes, notice(locales.AgentSetupCopied()))
+				s.pushNote(notice(locales.AgentSetupCopied()))
 			})
 		}, "agent", "skill", "cli")
 	})

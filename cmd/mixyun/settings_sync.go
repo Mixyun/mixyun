@@ -59,12 +59,10 @@ const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?na
 // private GitHub repository of the user's (#62): set up, while nothing
 // syncs; how it stands, and its choices, while it does.
 func (s *shell) syncSettings() {
-	c := ui.Current()
 	rev := s.syncRevision()
 	stop := s.a.Watch(func() {
 		s.update(func() { rev.Set(rev.Peek() + 1) })
 	})
-	_ = c
 	ui.OnCleanup(stop)
 	ui.DynamicOn(rev.Get, func(_ int) {
 		st := s.svc.Sync.Status()
@@ -81,8 +79,6 @@ func (s *shell) syncSettings() {
 				ui.Row().Style(style.Padding(12, 0)).Children(func() {
 					labels := []string{"GitHub", "WebDAV"}
 					sig := ui.NewSignal(max(0, min(s.syncProvider, 1)))
-					seg := ui.NewSignal(s.syncProvider)
-					_ = seg
 					el := ui.Segmented(sig, labels...).Label(locales.SyncProvider())
 					el.OnChange(func() {
 						choice := sig.Peek()
@@ -134,10 +130,11 @@ func (s *shell) webDAVSetup() {
 		user := field("webdav-user", locales.SyncDavUser(), "", fieldCode)
 		password := field(davPasswordKey, locales.SyncDavPassword(), "", fieldCode)
 		ui.Row().Style(style.Padding(12, 0)).Children(func() {
-			s.button("webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(func() bool {
-				return s.syncBusy || strings.TrimSpace(folder.Get()) == "" || strings.TrimSpace(user.Get()) == "" || strings.TrimSpace(password.Get()) == ""
-			}).OnClick(func() {
+			s.button("webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(s.syncBusy).OnClick(func() {
 				f, u, p := strings.TrimSpace(folder.Peek()), strings.TrimSpace(user.Peek()), password.Peek()
+				if f == "" || u == "" || p == "" {
+					return
+				}
 				s.syncConnect(f, u, p)
 			})
 		})
@@ -189,10 +186,17 @@ func (s *shell) syncSetup() {
 			label = locales.SyncChecking()
 		}
 		ui.Row().Style(style.Padding(12, 0)).Children(func() {
-			s.button("sync-connect", label, true).Disabled(func() bool {
-				return s.syncBusy || strings.TrimSpace(rsig.Get()) == "" || strings.TrimSpace(tsig.Get()) == ""
-			}).OnClick(func() {
+			s.button("sync-connect", label, true).Disabled(s.syncBusy).OnClick(func() {
 				r, tok := strings.TrimSpace(rsig.Peek()), strings.TrimSpace(tsig.Peek())
+				if r == "" {
+					r = strings.TrimSpace(repo.text)
+				}
+				if tok == "" {
+					tok = strings.TrimSpace(token.text)
+				}
+				if r == "" || tok == "" {
+					return
+				}
 				s.syncConnect(r, "", tok)
 			})
 		})
@@ -219,7 +223,7 @@ func (s *shell) syncConnect(repo, user, token string) {
 		s.update(func() {
 			if err != nil {
 				s.syncBusy = false
-				s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, user != ""))))
+				s.pushNote(noticeOf(errors.New(syncProviderError(err, user != ""))))
 				s.syncChanged()
 				return
 			}
@@ -278,9 +282,9 @@ func (s *shell) syncBegin(repo, user, token string) {
 				d.text = ""
 			}
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, user != ""))))
+				s.pushNote(noticeOf(errors.New(syncProviderError(err, user != ""))))
 			} else {
-				s.notes = append(s.notes, notice(locales.SyncStarted(s.svc.Sync.Status().Repo)))
+				s.pushNote(notice(locales.SyncStarted(s.svc.Sync.Status().Repo)))
 			}
 			s.syncChanged()
 		})
@@ -297,10 +301,10 @@ func (s *shell) syncStatus(st app.SyncStatus) {
 				err := s.svc.Sync.Now(ctx)
 				s.update(func() {
 					if err != nil {
-						s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, st.WebDAV))))
+						s.pushNote(noticeOf(errors.New(syncProviderError(err, st.WebDAV))))
 						return
 					}
-					s.notes = append(s.notes, notice(locales.SyncDone()))
+					s.pushNote(notice(locales.SyncDone()))
 					s.syncChanged()
 				})
 			}()
@@ -326,7 +330,7 @@ func (s *shell) syncStatus(st app.SyncStatus) {
 		el := s.pointerKeys(ui.Switch(queue, "").Label(locales.SyncQueueTitle()))
 		el.OnChange(func() {
 			if err := s.svc.Sync.SetQueue(queue.Peek()); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}, "github sync queue")
@@ -334,7 +338,7 @@ func (s *shell) syncStatus(st app.SyncStatus) {
 		s.button("sync-stop", locales.SyncStopButton(), false).OnClick(func() {
 			s.ask(locales.SyncStopTitle(), locales.SyncStopAsk(st.Repo), locales.SyncStopButton(), func() {
 				if err := s.svc.Sync.Stop(); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+					s.pushNote(noticeOf(err))
 					return
 				}
 				s.syncChanged()

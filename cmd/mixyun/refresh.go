@@ -88,7 +88,7 @@ func (s *shell) refreshFailed(err error) {
 		return
 	}
 	s.refreshTold = true
-	s.notes = append(s.notes, player.Notice{Message: locales.RefreshFailed(err.Error()), Error: true})
+	s.pushNote(player.Notice{Message: locales.RefreshFailed(err.Error()), Error: true})
 }
 
 // nothingToRefresh tells whether the page shows only what is always

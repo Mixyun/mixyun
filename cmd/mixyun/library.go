@@ -437,7 +437,7 @@ func (s *shell) history() {
 	})
 	s.confirm("clear-history", s.clearingHistorySignal(), locales.LibraryClearHistory(), locales.LibraryClearHistoryQuestion(), locales.LibraryClear(), func() {
 		if err := s.svc.Collection.ClearHistory(); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		}
 	})
 	s.trackList("history", tracks, trackListOptions{art: true, album: true})
@@ -572,7 +572,7 @@ func (s *shell) tookSpotifyLiked(first *loaded[app.TrackPage], at int, page app.
 	s.loadingMore = false
 	switch {
 	case err != nil:
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	case s.spotifyLikedOf == first && s.spotifyLikedAt == at:
 		s.spotifyLiked = append(s.spotifyLiked, page.Tracks...)
 	}

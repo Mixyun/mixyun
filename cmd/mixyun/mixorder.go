@@ -125,7 +125,7 @@ func (s *shell) moveInMix(r *playlistRead, id string, from, to int) {
 		return
 	}
 	if err := s.svc.Collection.MoveInPlaylist(id, from, to); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
 	r.p.Tracks = movedTo(r.p.Tracks, from, to)
@@ -163,7 +163,7 @@ func (s *shell) moveOnYouTubePlaylist(key string, r *playlistRead, p media.Playl
 		defer cancel()
 		if err := moveOnYouTube(s, ctx, p.ID, t, before); err != nil {
 			s.update(func() {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				s.refetch(key)
 			})
 		}

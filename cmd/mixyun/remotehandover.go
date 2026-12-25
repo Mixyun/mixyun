@@ -70,10 +70,10 @@ func (s *shell) handOver(id, name string) {
 				s.remote.handingSig.Set(false)
 			}
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(handedOverNote(name, got)))
+			s.pushNote(notice(handedOverNote(name, got)))
 		})
 	}()
 }

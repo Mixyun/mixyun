@@ -217,7 +217,7 @@ func (s *shell) edit(key string, do func(ctx context.Context) error) {
 		err := do(ctx)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 			s.forget(key)
 		})
@@ -238,14 +238,14 @@ func (s *shell) keep(key, list, what string, kept *bool, on bool, do func(ctx co
 			delete(s.keeping, key)
 			if err != nil {
 				*kept = !on
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.forget(list)
 			if on {
-				s.notes = append(s.notes, notice(locales.LibrarySavedNotice(what)))
+				s.pushNote(notice(locales.LibrarySavedNotice(what)))
 			} else {
-				s.notes = append(s.notes, notice(locales.LibraryUnsavedNotice(what)))
+				s.pushNote(notice(locales.LibraryUnsavedNotice(what)))
 			}
 		})
 	}()
@@ -427,7 +427,7 @@ func (s *shell) playlistPage(id string) {
 					// The list shown may be sorted or searched: the mix's own
 					// place of the track is what goes.
 					if err := s.svc.Collection.RemoveFromPlaylist(p.ID, view.indices[i]); err != nil {
-						s.notes = append(s.notes, noticeOf(err))
+						s.pushNote(noticeOf(err))
 					}
 					s.forget(key)
 				})
@@ -444,7 +444,7 @@ func (s *shell) playlistPage(id string) {
 						if err := s.svc.Collection.RemoveFromYouTubePlaylist(ctx, p.ID, t); err != nil {
 							return err
 						}
-						s.update(func() { s.notes = append(s.notes, notice(locales.CollectionRemovedFrom(t.Title, p.Title))) })
+						s.update(func() { s.pushNote(notice(locales.CollectionRemovedFrom(t.Title, p.Title))) })
 						return nil
 					})
 				})
@@ -487,7 +487,7 @@ func (s *shell) mixDialogs(key string) {
 		rename := func() {
 			if t := strings.TrimSpace(st.renameTo.Peek()); t != "" {
 				if err := s.svc.Collection.UpdatePlaylist(st.renameID, t, ""); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+					s.pushNote(noticeOf(err))
 				}
 				s.forget(key)
 			}
@@ -504,9 +504,9 @@ func (s *shell) mixDialogs(key string) {
 	})
 	s.confirm("delete-mix", &st.deleting, locales.CollectionDeleteMix(), locales.CollectionDeleteMixQuestion(st.deleteTitle), locales.LibraryDelete(), func() {
 		if err := s.svc.Collection.DeletePlaylist(st.deleteID); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		} else {
-			s.notes = append(s.notes, player.Notice{Message: locales.LibraryDeleted(st.deleteTitle)})
+			s.pushNote(player.Notice{Message: locales.LibraryDeleted(st.deleteTitle)})
 			s.navigate("/library/mixes")
 		}
 	})
@@ -569,13 +569,13 @@ func (s *shell) deleteYouTubePlaylist(p media.Playlist) {
 			s.update(func() {
 				delete(s.keeping, key)
 				if err != nil {
-					s.notes = append(s.notes, player.Notice{Message: locales.CollectionDeleteFailed(p.Title, err.Error()), Error: true})
+					s.pushNote(player.Notice{Message: locales.CollectionDeleteFailed(p.Title, err.Error()), Error: true})
 					s.refetch("youtube:playlists")
 					return
 				}
 				s.dropPlaylist("youtube:playlists", p.ID)
 				s.forget("playlist:" + p.ID)
-				s.notes = append(s.notes, notice(locales.CollectionDeletedYouTube(p.Title)))
+				s.pushNote(notice(locales.CollectionDeletedYouTube(p.Title)))
 				if s.router.Path() == playlistPath(p.ID) {
 					s.router.Replace("/library/youtube")
 				}
@@ -596,12 +596,12 @@ func (s *shell) removeYouTubePlaylist(p media.Playlist) {
 		s.update(func() {
 			delete(s.keeping, key)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.dropPlaylist("youtube:playlists", p.ID)
 			s.forget("playlist:" + p.ID)
-			s.notes = append(s.notes, notice(locales.LibraryUnsavedNotice(p.Title)))
+			s.pushNote(notice(locales.LibraryUnsavedNotice(p.Title)))
 		})
 	}()
 }
@@ -649,11 +649,11 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 			// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.LibraryPlayNext()).OnClick(func() {
 				s.p.PlayNext(tracks)
-				s.notes = append(s.notes, player.Notice{Message: locales.LibraryPlaysNext(title)})
+				s.pushNote(player.Notice{Message: locales.LibraryPlaysNext(title)})
 			})
 			m.Item(locales.LibraryAddToQueue()).OnClick(func() {
 				s.p.Enqueue(tracks)
-				s.notes = append(s.notes, player.Notice{Message: locales.LibraryAddedToQueue(title)})
+				s.pushNote(player.Notice{Message: locales.LibraryAddedToQueue(title)})
 			})
 			if tracks[0].CanStartRadio() {
 				m.Item(locales.LibraryStartRadio()).OnClick(func() {
@@ -664,10 +664,10 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 				s.promptName(locales.RailNewMix(), locales.RailName(), title, locales.RailCreate(), func(name string) {
 					p, err := s.svc.Collection.CreatePlaylist(name, "", tracks)
 					if err != nil {
-						s.notes = append(s.notes, noticeOf(err))
+						s.pushNote(noticeOf(err))
 						return
 					}
-					s.notes = append(s.notes, notice(locales.LibraryCreated(p.Title)))
+					s.pushNote(notice(locales.LibraryCreated(p.Title)))
 				})
 			})
 			if s.accounts().YouTube.SignedIn && source != media.SourceFile {
@@ -702,10 +702,10 @@ func (s *shell) importPlaylist(id string) {
 		p, err := s.svc.Collection.ImportPlaylist(ctx, id)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.LibraryCopiedInto(p.Title)))
+			s.pushNote(notice(locales.LibraryCopiedInto(p.Title)))
 			s.navigate(playlistPath(p.ID))
 		})
 	}()

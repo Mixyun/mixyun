@@ -94,7 +94,7 @@ func (s *shell) toggleRail() {
 		return
 	}
 	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SidebarCollapsed = folded }); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
@@ -512,10 +512,10 @@ func (s *shell) newMix() {
 	s.promptName(locales.RailNewMix(), locales.RailName(), "", locales.RailCreate(), func(name string) {
 		p, err := s.svc.Collection.CreatePlaylist(name, "", nil)
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, player.Notice{Message: locales.RailMixCreated(p.Title)})
+		s.pushNote(player.Notice{Message: locales.RailMixCreated(p.Title)})
 		s.navigate(playlistPath(p.ID))
 	})
 }

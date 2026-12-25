@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
@@ -37,20 +38,38 @@ func (s *shell) movingClipsRow() {
 		labels[i] = movingClipSizeLabel(mb)
 	}
 	chosen := movingClipSizeLabel(s.set.MovingCoversMB)
-	what := locales.MovingClipsAtMost(chosen)
-	switch s.set.MovingCoversMB {
-	case 0:
-		what = locales.MovingClipsOff()
-	case settings.UnlimitedMovingCovers:
-		what = locales.MovingClipsUnlimitedDesc()
+	what := func(mb int) string {
+		switch mb {
+		case 0:
+			return locales.MovingClipsOff()
+		case settings.UnlimitedMovingCovers:
+			return locales.MovingClipsUnlimitedDesc()
+		}
+		return locales.MovingClipsAtMost(movingClipSizeLabel(mb))
 	}
-	s.row(locales.MovingClipsSize(), what, func() {
-		s.settingsSelect(chosen, labels, locales.MovingClipsSize(), func(v string) {
-			if i := slices.Index(labels, v); i >= 0 {
-				s.set.MovingCoversMB = sizes[i]
+	chosenSig := ui.NewSignal(chosen)
+	sizeAt := func(label string) (int, bool) {
+		i := slices.Index(labels, label)
+		if i < 0 || i >= len(sizes) {
+			return 0, false
+		}
+		return sizes[i], true
+	}
+	s.rowLive(locales.MovingClipsSize(), what(s.set.MovingCoversMB), func() string {
+		if mb, ok := sizeAt(chosenSig.Get()); ok {
+			return what(mb)
+		}
+		return what(s.set.MovingCoversMB)
+	}, func() {
+		sel := s.pointerKeys(ui.Select(chosenSig, labels))
+		sel.Label(locales.MovingClipsSize())
+		sel.Style(style.Width(160))
+		sel.OnChange(func() {
+			if mb, ok := sizeAt(chosenSig.Peek()); ok {
+				s.set.MovingCoversMB = mb
 				s.save()
 			}
-		}).Style(style.Width(160))
+		})
 	}, "storage disk clips")
 }
 
@@ -81,7 +100,7 @@ func (s *shell) clearMovingClips() {
 		err := s.svc.System.ClearMovingCovers()
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			for key := range s.loads {
@@ -89,7 +108,7 @@ func (s *shell) clearMovingClips() {
 					s.forget(key)
 				}
 			}
-			s.notes = append(s.notes, notice(locales.MovingClipsCleared()))
+			s.pushNote(notice(locales.MovingClipsCleared()))
 		})
 	}()
 }

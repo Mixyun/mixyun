@@ -18,25 +18,25 @@ func (s *shell) copySongItems(m *ui.Menu, t media.Track) {
 		if t.URL != "" {
 			m.Item(locales.CopySongLink()).OnClick(func() {
 				copyText(t.URL)
-				s.notes = append(s.notes, notice(locales.CopySongLinkCopied()))
+				s.pushNote(notice(locales.CopySongLinkCopied()))
 			})
 		}
 		if t.Title != "" {
 			m.Item(locales.CopySongTitle()).OnClick(func() {
 				copyText(t.Title)
-				s.notes = append(s.notes, notice(locales.CopySongTitleCopied()))
+				s.pushNote(notice(locales.CopySongTitleCopied()))
 			})
 		}
 		if artists != "" {
 			m.Item(locales.CopySongArtist()).OnClick(func() {
 				copyText(artists)
-				s.notes = append(s.notes, notice(locales.CopySongArtistCopied()))
+				s.pushNote(notice(locales.CopySongArtistCopied()))
 			})
 		}
 		if t.Title != "" && artists != "" {
 			m.Item(locales.CopySongArtistTitle()).OnClick(func() {
 				copyText(artists + " - " + t.Title)
-				s.notes = append(s.notes, notice(locales.CopySongArtistTitleCopied()))
+				s.pushNote(notice(locales.CopySongArtistTitleCopied()))
 			})
 		}
 	})

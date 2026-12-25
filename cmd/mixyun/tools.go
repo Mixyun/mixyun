@@ -53,7 +53,7 @@ func (s *shell) installButton(key, label string) {
 				s.installing = false
 				s.forget("tools")
 				if err != nil {
-					s.notes = append(s.notes, noticeOf(errors.New(locales.ToolsInstallFailed(err.Error()))))
+					s.pushNote(noticeOf(errors.New(locales.ToolsInstallFailed(err.Error()))))
 					return
 				}
 				if s.set.YTDLPPath != "" {
@@ -61,7 +61,7 @@ func (s *shell) installButton(key, label string) {
 					s.set.YTDLPPath = ""
 					s.save()
 				}
-				s.notes = append(s.notes, notice(locales.ToolsReady(st.YTDLP.Version)))
+				s.pushNote(notice(locales.ToolsReady(st.YTDLP.Version)))
 			})
 		}()
 	})
@@ -212,9 +212,9 @@ func (s *shell) cacheSettings() {
 				// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				s.button("clear-cache", locales.CacheSettingsClear(), false).Label(locales.CacheSettingsClearTracks()).Disabled(use.Tracks == 0).OnClick(func() {
 					if err := s.svc.System.ClearCache(); err != nil {
-						s.notes = append(s.notes, noticeOf(err))
+						s.pushNote(noticeOf(err))
 					} else {
-						s.notes = append(s.notes, notice(locales.CacheSettingsCleared()))
+						s.pushNote(notice(locales.CacheSettingsCleared()))
 					}
 				})
 			})
@@ -230,9 +230,9 @@ func (s *shell) cacheSettings() {
 					s.update(func() {
 						s.clearingCovers = false
 						if err != nil {
-							s.notes = append(s.notes, noticeOf(err))
+							s.pushNote(noticeOf(err))
 						} else {
-							s.notes = append(s.notes, notice(locales.CacheSettingsCoversCleared()))
+							s.pushNote(notice(locales.CacheSettingsCoversCleared()))
 						}
 					})
 				}()

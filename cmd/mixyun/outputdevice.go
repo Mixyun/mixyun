@@ -256,7 +256,7 @@ func (s *shell) followOutput() func() {
 	return s.a.OnOutputDevice(func(note string) {
 		s.update(func() {
 			s.refetch(outputDevicesKey)
-			s.notes = append(s.notes, player.Notice{Message: note})
+			s.pushNote(player.Notice{Message: note})
 		})
 	})
 }

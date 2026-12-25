@@ -94,7 +94,7 @@ func (s *shell) checkRegistry(addr string, use bool, busy *ui.Signal[bool], text
 			s.registryBusy = false
 			busy.Set(false)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			if use {
@@ -102,9 +102,9 @@ func (s *shell) checkRegistry(addr string, use bool, busy *ui.Signal[bool], text
 				text.Set(addr)
 				s.forget("registry")
 				s.refresh()
-				s.notes = append(s.notes, notice(locales.MarketplaceRegistrySwitched()))
+				s.pushNote(notice(locales.MarketplaceRegistrySwitched()))
 			} else {
-				s.notes = append(s.notes, notice(locales.MarketplaceRegistryVerified(count(len(r.Themes)), count(len(r.Plugins)))))
+				s.pushNote(notice(locales.MarketplaceRegistryVerified(count(len(r.Themes)), count(len(r.Plugins)))))
 			}
 		})
 	}()

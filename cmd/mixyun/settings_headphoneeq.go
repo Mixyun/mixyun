@@ -111,16 +111,16 @@ func (s *shell) headphoneEQRows() {
 			kk := &s.lk
 			ui.Column().Style(style.Gap(6), style.MaxWidth(720), style.Padding(0, 0, 14, 0)).Children(func() {
 				ui.Text(summary+" "+bands).Style(style.FontSize(kk.smallSize()), style.TextColor(kk.muted))
-				ui.Show(func() bool { return en }, func() {
+				if en {
 					s.responseCurve(chain)
 					ink := kk.muted
 					if clips {
 						ink = kk.danger
 					}
 					ui.Text(headroom).Style(style.FontSize(kk.smallSize()), style.TextColor(ink))
-				})
+				}
 				ui.Row().Style(style.Gap(16)).Children(func() {
-					ui.Show(func() bool { return en && clips }, func() {
+					if en && clips {
 						// Half a dB over the estimate: the curve is sampled.
 						by := math.Ceil(peak*2) / 2
 						s.settingsLink("peq-attenuate", locales.HeadphoneEQAttenuate(signedDB(-by)), func() {
@@ -128,15 +128,15 @@ func (s *shell) headphoneEQRows() {
 							attenuation.Set(h.Attenuation)
 							s.save()
 						})
-					})
-					ui.Show(func() bool { return k.attenuation < 0 }, func() {
+					}
+					if k.attenuation < 0 {
 						ui.Text(locales.HeadphoneEQAttenuation(signedDB(k.attenuation))).Style(style.FontSize(kk.smallSize()), style.TextColor(kk.muted))
 						s.settingsLink("peq-unattenuate", locales.HeadphoneEQRemoveAttenuation(), func() {
 							h.Attenuation = 0
 							attenuation.Set(0)
 							s.save()
 						})
-					})
+					}
 				})
 			})
 		})

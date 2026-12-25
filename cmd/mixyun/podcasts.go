@@ -93,7 +93,7 @@ func (s *shell) loadMoreEpisodes(e *episodePages, show media.Ref) {
 			e.loading = false
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case e.more == more:
 				e.episodes = append(e.episodes, page.Episodes...)
 				e.more = page.More
@@ -197,13 +197,13 @@ func (s *shell) followPodcast(key string, p media.Podcast, saved *bool, on bool)
 		s.update(func() {
 			delete(s.keeping, key)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			if on {
-				s.notes = append(s.notes, notice(locales.PodcastsFollowed(p.Title)))
+				s.pushNote(notice(locales.PodcastsFollowed(p.Title)))
 			} else {
-				s.notes = append(s.notes, notice(locales.PodcastsUnfollowed(p.Title)))
+				s.pushNote(notice(locales.PodcastsUnfollowed(p.Title)))
 			}
 			if s.signedIn(p.Source) {
 				*saved = on
@@ -461,9 +461,9 @@ func (s *shell) playPodcast(id string) {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(p.Episodes) == 0:
-				s.notes = append(s.notes, notice(locales.PodcastsNothingToPlay()))
+				s.pushNote(notice(locales.PodcastsNothingToPlay()))
 			default:
 				s.playTracks(p.Episodes, max(s.resumable(p.Episodes), 0))
 			}

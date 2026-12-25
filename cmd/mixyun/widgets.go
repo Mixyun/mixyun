@@ -433,17 +433,11 @@ func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 				}
 				return k.text
 			}
-			hoverFill := func() style.Color {
-				if selected.Get() == i {
-					return k.selected
-				}
-				return k.surface2.Mix(k.text, 0.08)
-			}
 			attrs := []style.Attr{
 				style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(k.round(32)),
 				style.Cursor(style.CursorPointer), style.Background(fill), style.TextColor(ink),
 				style.Pressed(style.Background(k.surface3)),
-				style.Hover(style.Background(hoverFill)),
+				style.Hover(style.Background(k.surface2.Mix(k.text, 0.08))),
 			}
 			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
 			b.OnClick(func() {

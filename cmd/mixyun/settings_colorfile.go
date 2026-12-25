@@ -54,43 +54,47 @@ func (s *shell) colorFileSettings() {
 			chosen = cs.label
 		}
 	}
-	sourceSig := ui.NewSignal(s.set.ColorSource)
+	rev := ui.NewSignal(0)
+	stop := s.a.Watch(func() {
+		s.update(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
 	s.row(locales.ColorFileSourceTitle(), locales.ColorFileSourceDescription(), func() {
-		var picked ui.Element
 		sig := ui.NewSignal(chosen)
-		picked = s.pointerKeys(ui.Select(sig, labels))
+		picked := s.pointerKeys(ui.Select(sig, labels))
 		picked.Label(locales.ColorFileSourceTitle())
 		picked.Style(style.Width(200))
 		picked.OnChange(func() {
 			if i := slices.Index(labels, sig.Peek()); i >= 0 && sources[i].source != s.set.ColorSource {
 				s.set.ColorSource = sources[i].source
-				sourceSig.Set(sources[i].source)
 				s.save()
+				rev.Set(rev.Peek() + 1)
 			}
 		})
 	}, "wallpaper", "a file of your own")
-	ui.DynamicOn(sourceSig.Get, func(source settings.ColorSource) {
-		if source == settings.ColorsTheme {
-			return
-		}
-		note, bad := colorFileNote(s.colorFile, s.set, time.Now())
-		// The search finds the file's row by what it shows: the file, what
-		// MixMusic read of it, and its links and button.
-		shown := ""
-		if s.colorFile.Source == source {
-			shown = s.colorFile.Path
-		}
-		words := []string{string(source), shown, "how to set it up"}
-		switch source {
-		case settings.ColorsMatugen:
-			words = append(words, "copy the template")
-		case settings.ColorsFile:
-			words = append(words, s.set.ColorFile, "choose")
-		}
-		s.showFoundAt(locales.ColorFileTitle(), note, strings.Join(words, " "), func() {
-			s.colorFileRow(source, shown, note, bad)
+	const searchWords = "colour file color file wallpaper pywal matugen template copy the template how to set it up choose a file of your own"
+	s.showFoundFull(locales.ColorFileTitle(), "", searchWords,
+		func() bool {
+			rev.Get()
+			return s.set.ColorSource == settings.ColorsTheme
+		},
+		func() string {
+			return s.set.ColorFile + " " + s.colorFile.Path + " " + string(s.colorFile.Source)
+		},
+		func() {
+			ui.DynamicOn(rev.Get, func(_ int) {
+				source := s.set.ColorSource
+				if source == settings.ColorsTheme {
+					return
+				}
+				note, bad := colorFileNote(s.colorFile, s.set, time.Now())
+				shown := ""
+				if s.colorFile.Source == source {
+					shown = s.colorFile.Path
+				}
+				s.colorFileRow(source, shown, note, bad)
+			})
 		})
-	})
 }
 
 // colorFileRow shows the colour file of source, shown where it is, note
@@ -115,7 +119,7 @@ func (s *shell) colorFileRow(source settings.ColorSource, shown, note string, ba
 				if source == settings.ColorsMatugen {
 					s.settingsLink("copy-template", locales.ColorFileCopyTemplate(), func() {
 						copyText(colorfile.MatugenTemplate)
-						s.notes = append(s.notes, notice(locales.ColorFileTemplateCopied()))
+						s.pushNote(notice(locales.ColorFileTemplateCopied()))
 					})
 				}
 			})
@@ -180,7 +184,7 @@ func (s *shell) chooseColorFile() {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(paths) > 0 && paths[0] != s.set.ColorFile:
 				s.set.ColorFile = paths[0]
 				s.save()

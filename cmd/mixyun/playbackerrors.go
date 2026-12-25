@@ -112,7 +112,7 @@ func (s *shell) failureDetails(f player.Failure) ui.Element {
 		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		copied.OnClick(func() {
 			copyText(failureReport(f, s.svc.System.Info(), pr))
-			s.notes = append(s.notes, notice(locales.FailureCopied()))
+			s.pushNote(notice(locales.FailureCopied()))
 		})
 	})
 	return copied

@@ -86,7 +86,7 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
 		sortSel := ui.NewSignal(chosen)
-		ui.Select(sortSel, labels).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+		s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
 			if i := slices.Index(labels, sortSel.Peek()); i >= 0 {
 				tool.sort = trackSorts[i]
 			}

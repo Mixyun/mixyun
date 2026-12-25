@@ -294,17 +294,17 @@ func (s *shell) addMusicFolder() {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case dir != "":
 				for _, f := range s.set.MusicFolders {
 					if settings.SamePath(f, dir) {
-						s.notes = append(s.notes, notice(locales.ComputerInLibrary(filepath.Base(dir))))
+						s.pushNote(notice(locales.ComputerInLibrary(filepath.Base(dir))))
 						return
 					}
 				}
 				s.set.MusicFolders = append(append([]string{}, s.set.MusicFolders...), dir)
 				s.save()
-				s.notes = append(s.notes, notice(locales.ComputerReadingFolder(filepath.Base(dir))))
+				s.pushNote(notice(locales.ComputerReadingFolder(filepath.Base(dir))))
 			}
 		})
 	}()
@@ -331,7 +331,7 @@ func (s *shell) openMusicFiles() {
 	go func() {
 		paths, err := s.svc.LocalFiles.ChooseFiles(s.win)
 		if err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 			return
 		}
 		s.playFiles(paths)
@@ -358,7 +358,7 @@ func (s *shell) playFiles(paths []string) {
 // playOpened plays what opening files found.
 func (s *shell) playOpened(o app.Opened) {
 	if o.Cue != nil {
-		s.notes = append(s.notes, noticeOf(errors.New(cueMessage(o.Cue))))
+		s.pushNote(noticeOf(errors.New(cueMessage(o.Cue))))
 		if len(o.Tracks) == 0 {
 			return
 		}
@@ -366,10 +366,10 @@ func (s *shell) playOpened(o app.Opened) {
 	}
 	switch {
 	case len(o.Tracks) == 0 && o.Skipped == 1:
-		s.notes = append(s.notes, noticeOf(errors.New(locales.ComputerCantPlayFile())))
+		s.pushNote(noticeOf(errors.New(locales.ComputerCantPlayFile())))
 		return
 	case len(o.Tracks) == 0 && o.Skipped > 1:
-		s.notes = append(s.notes, noticeOf(errors.New(locales.ComputerCantPlayFiles())))
+		s.pushNote(noticeOf(errors.New(locales.ComputerCantPlayFiles())))
 		return
 	case len(o.Tracks) == 0:
 		return
@@ -386,7 +386,7 @@ func (s *shell) playOpened(o app.Opened) {
 	default:
 		msg = locales.ComputerPlaying(o.Tracks[0].Title)
 	}
-	s.notes = append(s.notes, notice(msg))
+	s.pushNote(notice(msg))
 }
 
 // cueMessage tells why a CUE sheet opened doesn't play.

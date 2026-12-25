@@ -76,6 +76,11 @@ type settingsFind struct {
 	paletteQuerySig *ui.Signal[string]
 	paletteAtSig    *ui.Signal[int]
 	paletteMovedSig *ui.Signal[bool]
+	// The update installer's state.
+	updateUpdating *ui.Signal[bool]
+	updateDone     *ui.Signal[int64]
+	updateTotal    *ui.Signal[int64]
+	updatedSig     *ui.Signal[string]
 }
 
 // settingsPending is what findable was asked about, for the show that
@@ -128,6 +133,11 @@ type settingsItem struct {
 	title string
 	text  string
 	more  string
+	// gate hides the item while it returns true, whatever the query.
+	gate func() bool
+	// extra adds words from state that changes after the build, as a file
+	// path, when the search looks it up.
+	extra func() string
 }
 
 // findKey is what a search looks through, for a query: a thing's section,
@@ -305,7 +315,13 @@ func (pg *settingsPageSearch) itemHolds(item *settingsItem, q string) bool {
 	if item.group != nil {
 		group = item.group.title
 	}
-	return pg.f.holdsAt(q, pg.sectionOf(item), group, item.title, item.text, item.more)
+	more := item.more
+	if item.extra != nil {
+		if e := item.extra(); e != "" {
+			more += " " + e
+		}
+	}
+	return pg.f.holdsAt(q, pg.sectionOf(item), group, item.title, item.text, more)
 }
 
 // sectionOf is the section item belongs to.
@@ -324,6 +340,9 @@ func (pg *settingsPageSearch) groupWhole(g *settingsGroupSearch, q string) bool 
 
 // itemVisible tells whether item shows while searching q.
 func (pg *settingsPageSearch) itemVisible(item *settingsItem, q string, _ []string) bool {
+	if item.gate != nil && item.gate() {
+		return false
+	}
 	if !pg.searchingQ(q) {
 		return true
 	}
@@ -339,10 +358,15 @@ func (pg *settingsPageSearch) groupVisible(g *settingsGroupSearch, q string) boo
 		return false
 	}
 	if pg.groupWhole(g, q) {
-		return true
+		for _, item := range g.items {
+			if item.gate == nil || !item.gate() {
+				return true
+			}
+		}
+		return false
 	}
 	for _, item := range g.items {
-		if pg.itemHolds(item, q) {
+		if pg.itemVisible(item, q, nil) {
 			return true
 		}
 	}
@@ -362,6 +386,9 @@ func (pg *settingsPageSearch) sectionVisible(section, q string) bool {
 
 // itemHidden is the Hidden binding of a registered item.
 func (pg *settingsPageSearch) itemHidden(item *settingsItem) bool {
+	if item.gate != nil && item.gate() {
+		return true
+	}
 	q := pg.query.Get()
 	if !pg.searchingQ(q) {
 		return false
@@ -372,10 +399,16 @@ func (pg *settingsPageSearch) itemHidden(item *settingsItem) bool {
 // registerItem puts el in the search with what it shows, hiding it as the
 // query leaves it out.
 func (pg *settingsPageSearch) registerItem(el ui.Element, title, text, more string) {
+	pg.registerItemFull(el, title, text, more, nil, nil)
+}
+
+// registerItemFull puts el in the search with a gate that hides it in
+// some states, and extra words read when the search looks.
+func (pg *settingsPageSearch) registerItemFull(el ui.Element, title, text, more string, gate func() bool, extra func() string) {
 	if pg.inside > 0 || !el.Valid() {
 		return
 	}
-	item := &settingsItem{page: pg, group: pg.group, title: title, text: text, more: more}
+	item := &settingsItem{page: pg, group: pg.group, title: title, text: text, more: more, gate: gate, extra: extra}
 	if pg.group != nil {
 		pg.group.items = append(pg.group.items, item)
 	}
@@ -487,6 +520,12 @@ func (s *shell) found(title, text string, build func()) {
 // showFoundAt builds a searchable block under its metadata, whole when it
 // shows.
 func (s *shell) showFoundAt(title, text, more string, build func()) {
+	s.showFoundFull(title, text, more, nil, nil, build)
+}
+
+// showFoundFull is showFoundAt with a gate hiding it in some states and
+// extra search words from state that changes later.
+func (s *shell) showFoundFull(title, text, more string, gate func() bool, extra func() string, build func()) {
 	f := &s.find
 	pg := f.building
 	if pg == nil || pg.inside > 0 {
@@ -506,7 +545,7 @@ func (s *shell) showFoundAt(title, text, more string, build func()) {
 		build()
 		pg.inside--
 	})
-	pg.registerItem(item, title, text, more)
+	pg.registerItemFull(item, title, text, more, gate, extra)
 }
 
 // show builds a thing the search found, using the metadata its findable

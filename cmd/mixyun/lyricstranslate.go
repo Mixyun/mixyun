@@ -510,7 +510,7 @@ func (s *shell) lyricsSettings() {
 					if v != s.set.LyricsLLMURL {
 						if v != "" && !settings.LLMURL(v) {
 							// Kept, it would be dropped unseen, and Unison would translate.
-							s.notes = append(s.notes, noticeOf(errors.New(locales.LyricsSettingsLLMURLInvalid())))
+							s.pushNote(noticeOf(errors.New(locales.LyricsSettingsLLMURLInvalid())))
 							return
 						}
 						s.set.LyricsLLMURL = v
@@ -564,7 +564,7 @@ func (s *shell) lyricsSettings() {
 						return
 					}
 					if err := s.svc.System.SetLyricsLLMKey(v); err != nil {
-						s.notes = append(s.notes, noticeOf(err))
+						s.pushNote(noticeOf(err))
 						return
 					}
 					keyText.Set("")
@@ -584,7 +584,7 @@ func (s *shell) lyricsSettings() {
 					s.linkButton("lyrics-llm-key-forget", locales.LyricsSettingsLLMKeyForget(), func() {
 						keyText.Set("")
 						if err := s.svc.System.SetLyricsLLMKey(""); err != nil {
-							s.notes = append(s.notes, noticeOf(err))
+							s.pushNote(noticeOf(err))
 						}
 						hasKey.Set(s.svc.System.HasLyricsLLMKey())
 					})

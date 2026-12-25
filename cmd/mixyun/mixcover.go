@@ -146,11 +146,11 @@ func (s *shell) coverOfTrack(id, title string, t media.Track) {
 // useSongsCovers gives the mix of cv its tracks' covers again.
 func (s *shell) useSongsCovers(id, title string) {
 	if err := s.svc.Collection.UseSongsCovers(id); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
 	s.refetch("playlist:" + id)
-	s.notes = append(s.notes, notice(locales.MixCoverSongsAgain(title)))
+	s.pushNote(notice(locales.MixCoverSongsAgain(title)))
 }
 
 // coverChanged tells how changing the cover of the mix of cv went, from
@@ -161,14 +161,14 @@ func (s *shell) coverChanged(id, title string, err error) {
 			if title == "" {
 				title = id
 			}
-			s.notes = append(s.notes, player.Notice{Message: locales.MixCoverFailed(title, err.Error()), Error: true})
+			s.pushNote(player.Notice{Message: locales.MixCoverFailed(title, err.Error()), Error: true})
 			return
 		}
 		s.refetch("playlist:" + id)
 		if title == "" {
 			title = id
 		}
-		s.notes = append(s.notes, notice(locales.MixCoverChanged(title)))
+		s.pushNote(notice(locales.MixCoverChanged(title)))
 	})
 }
 

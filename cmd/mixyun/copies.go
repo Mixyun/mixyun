@@ -323,7 +323,7 @@ func (s *shell) copyChange(change func() error, done string) {
 			}
 			v.query.Set("")
 			v.found = nil
-			s.notes = append(s.notes, notice(done))
+			s.pushNote(notice(done))
 		})
 	}()
 }

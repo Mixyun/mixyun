@@ -94,7 +94,7 @@ func (s *shell) download(tracks []media.Track) {
 				msg = locales.DownloadsStartingTrackSpotify(tracks[0].Title)
 			}
 		}
-		s.notes = append(s.notes, notice(msg))
+		s.pushNote(notice(msg))
 	})
 }
 
@@ -109,7 +109,7 @@ func (s *shell) downloadItems(m *ui.Menu, t media.Track) {
 		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.DownloadsMenuRemove()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
-			s.notes = append(s.notes, notice(locales.DownloadsRemoved(t.Title)))
+			s.pushNote(notice(locales.DownloadsRemoved(t.Title)))
 		})
 	case downloads.Waiting, downloads.Downloading:
 		m.Item(locales.DownloadsMenuCancel()).OnClick(func() {
@@ -180,7 +180,7 @@ func (s *shell) downloadOf(d *downloadHead) downloadAction {
 		return func() {
 			s.ask(locales.DownloadsRemoveTitle(), question, locales.LibraryRemove(), func() {
 				s.svc.Downloads.RemoveCollection(d.c.ID)
-				s.notes = append(s.notes, notice(locales.DownloadsRemoved(title)))
+				s.pushNote(notice(locales.DownloadsRemoved(title)))
 			})
 		}
 	}
@@ -236,7 +236,7 @@ func (s *shell) missing(d *downloadHead) int {
 func (s *shell) downloadCollection(d *downloadHead) {
 	tracks := s.downloadableOf(d.tracks)
 	if len(tracks) == 0 {
-		s.notes = append(s.notes, notice(locales.DownloadsNothing()))
+		s.pushNote(notice(locales.DownloadsNothing()))
 		return
 	}
 	s.confirmDownload(tracks, func() {
@@ -245,7 +245,7 @@ func (s *shell) downloadCollection(d *downloadHead) {
 		if d.c.Total > len(d.tracks) {
 			msg = locales.DownloadsCollectionPartial(shownTitle(d.c.ID, d.c.Title), len(d.tracks), d.c.Total)
 		}
-		s.notes = append(s.notes, notice(msg))
+		s.pushNote(notice(msg))
 	})
 }
 
@@ -282,7 +282,7 @@ func (s *shell) downloadAlbum(id string) {
 		a, err := s.svc.Catalog.Album(ctx, id)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.downloadCollection(albumDownload(a))
@@ -297,7 +297,7 @@ func (s *shell) downloadPlaylist(id string) {
 		p, err := s.svc.Catalog.Playlist(ctx, id)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.downloadCollection(playlistDownload(p))
@@ -500,7 +500,7 @@ func (s *shell) downloadsLibrary() {
 				s.ask(locales.DownloadsRemoveAll(), locales.DownloadsRemoveAllQuestion(st.Tracks, byteSize(st.Bytes)),
 					locales.LibraryRemove(), func() {
 						s.svc.Downloads.RemoveAll()
-						s.notes = append(s.notes, notice(locales.DownloadsRemovedAll()))
+						s.pushNote(notice(locales.DownloadsRemovedAll()))
 					})
 			})
 		})
@@ -528,7 +528,7 @@ func (s *shell) downloadsFolderLine(st downloads.Status) {
 func (s *shell) openDownloads() {
 	go func() {
 		if err := s.svc.Downloads.OpenFolder(); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -762,7 +762,7 @@ func (s *shell) chooseDownloadsFolder(st downloads.Status) {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case dir != "":
 				s.askMoveDownloads(dir, st)
 			}
@@ -793,12 +793,12 @@ func (s *shell) moveDownloads(dir string) {
 		s.update(func() {
 			s.movingDownloads = false
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(errors.New(locales.DownloadsMoveFailed(err.Error()))))
+				s.pushNote(noticeOf(errors.New(locales.DownloadsMoveFailed(err.Error()))))
 				return
 			}
 			s.set.DownloadsFolder = got
 			s.save()
-			s.notes = append(s.notes, notice(locales.DownloadsMovedTo(s.svc.Downloads.Folder())))
+			s.pushNote(notice(locales.DownloadsMovedTo(s.svc.Downloads.Folder())))
 		})
 	}()
 }
@@ -829,6 +829,6 @@ func (s *shell) followNetwork(online bool) {
 	if online || s.svc.Downloads.Snapshot().Status().Tracks == 0 {
 		return
 	}
-	s.actionToasts = append(s.actionToasts, actionToast{locales.DownloadsOffline(), locales.DownloadsOfflineAction(),
+	s.pushActionToast(actionToast{locales.DownloadsOffline(), locales.DownloadsOfflineAction(),
 		func() { s.navigate("/library/downloads") }})
 }

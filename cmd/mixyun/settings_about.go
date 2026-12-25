@@ -51,7 +51,7 @@ func (s *shell) mixmusicSettings() {
 					if opensFolders() {
 						s.button("logs", locales.AboutOpenLogs(), false).OnClick(func() {
 							if err := s.svc.System.OpenLogsFolder(); err != nil {
-								s.notes = append(s.notes, noticeOf(err))
+								s.pushNote(noticeOf(err))
 							}
 						})
 					}
@@ -85,7 +85,7 @@ func (s *shell) licenseSettings() {
 					}
 					return locales.AboutShow()
 				}
-				s.button("licenses", "", false).OnClick(func() {
+				s.button("licenses", "", false).Label(func() string { return label() }).OnClick(func() {
 					next := !shown.Peek()
 					shown.Set(next)
 					s.licensesShown = next
@@ -107,7 +107,7 @@ func (s *shell) licenseSettings() {
 							}
 							return locales.AboutShow()
 						}
-						s.button("license-"+count(i), "", false).OnClick(func() {
+						s.button("license-"+count(i), "", false).Label(func() string { return label() }).OnClick(func() {
 							if open.Peek() == i {
 								open.Set(-1)
 								s.licenseOpen = -1

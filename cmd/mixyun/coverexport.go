@@ -56,10 +56,10 @@ func (s *shell) exportCover(t media.Track) {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.ShareSaved(filepath.Base(path))))
+			s.pushNote(notice(locales.ShareSaved(filepath.Base(path))))
 		})
 	}()
 }
@@ -86,10 +86,10 @@ func (s *shell) exportCoverPhone(name, u, fallback string) {
 	}
 	s.update(func() {
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, notice(locales.ShareSaved(name)))
+		s.pushNote(notice(locales.ShareSaved(name)))
 	})
 }
 

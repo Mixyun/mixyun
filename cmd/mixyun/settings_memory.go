@@ -22,7 +22,7 @@ func (s *shell) memorySettings() {
 			el := s.pointerKeys(ui.Switch(on, "").Label(locales.MemoryRecordTitle()))
 			el.OnChange(func() {
 				if err := sys.RecordMemory(on.Peek()); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+					s.pushNote(noticeOf(err))
 					on.Set(sys.RecordingMemory())
 					return
 				}
@@ -37,7 +37,7 @@ func (s *shell) memorySettings() {
 				if opensFolders() {
 					s.button("memory-logs", locales.MemoryOpenLogs(), false).OnClick(func() {
 						if err := sys.OpenLogsFolder(); err != nil {
-							s.notes = append(s.notes, noticeOf(err))
+							s.pushNote(noticeOf(err))
 						}
 					})
 				}
@@ -53,10 +53,10 @@ func (s *shell) saveHeapProfile() {
 		name, err := s.svc.System.SaveHeapProfile()
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.MemorySaved(name)))
+			s.pushNote(notice(locales.MemorySaved(name)))
 		})
 	}()
 }

@@ -83,7 +83,7 @@ func (s *shell) remoteItems(m *ui.Menu) {
 func (s *shell) remoteDo(id string, cmd remote.Command) {
 	go func() {
 		if err := s.a.Remote().Do(id, cmd); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -94,7 +94,7 @@ func (s *shell) followRemote() func() {
 	return s.a.OnRemote(func(note string) {
 		s.update(func() {
 			if note != "" {
-				s.notes = append(s.notes, notice(note))
+				s.pushNote(notice(note))
 			}
 		})
 	})

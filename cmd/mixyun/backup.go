@@ -77,10 +77,10 @@ func (s *shell) exportBackup() {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.BackupSaved(filepath.Base(path))))
+			s.pushNote(notice(locales.BackupSaved(filepath.Base(path))))
 		})
 	}()
 }
@@ -111,7 +111,7 @@ func (s *shell) chooseBackup() {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(paths) > 0:
 				// The question is asked in Settings › Cloud sync, also of the
 				// command palette.
@@ -129,11 +129,11 @@ func (s *shell) importBackup(path string) {
 	phone := onPhone
 	go func() {
 		if _, err := s.svc.System.ImportBackup(path); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 			return
 		}
 		if phone {
-			s.update(func() { s.notes = append(s.notes, notice(locales.BackupImportPending())) })
+			s.update(func() { s.pushNote(notice(locales.BackupImportPending())) })
 		} else {
 			restartApp(s.svc.System)
 		}

@@ -3,6 +3,8 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -12,11 +14,23 @@ func init() { addSettings(audioRows, 20, (*shell).loudnessRow) }
 // loudnessRow turns loud tracks down to one level, in Settings › Audio
 // › Sound.
 func (s *shell) loudnessRow() {
-	even := locales.LoudnessEvenDesc()
-	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
-		even = locales.LoudnessEvenDescSpotify()
+	rev := ui.NewSignal(0)
+	stop := s.a.Watch(func() {
+		s.update(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	desc := func() string {
+		rev.Get()
+		if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
+			return locales.LoudnessEvenDescSpotify()
+		}
+		return locales.LoudnessEvenDesc()
 	}
-	s.row(locales.LoudnessEven(), even, func() {
+	initial := locales.LoudnessEvenDesc()
+	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
+		initial = locales.LoudnessEvenDescSpotify()
+	}
+	s.rowLive(locales.LoudnessEven(), initial, desc, func() {
 		s.settingsSwitch(&s.set.Loudness, locales.LoudnessEven(), s.save)
 	})
 }

@@ -140,6 +140,8 @@ type shell struct {
 	lyricsProviders uint64
 	notes           []player.Notice
 	actionToasts    []actionToast
+	notesRev        *ui.Signal[uint64]
+	actionsRev      *ui.Signal[uint64]
 	stop            []func()
 	// clearingCovers is set while the covers kept on disk are removed.
 	clearingCovers bool
@@ -515,7 +517,7 @@ type shell struct {
 
 func newShell(a *app.App, p *player.Player) *shell {
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}),
+	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)),
 		wells: map[string]*colorWell{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
 		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
@@ -554,7 +556,7 @@ func shownPanel(panel string) string {
 // MixMusic quits, as Windows ending the session doesn't close it.
 func (s *shell) start() {
 	s.follow(
-		s.p.Notices(func(n player.Notice) { s.update(func() { s.notes = append(s.notes, n) }) }),
+		s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }),
 		s.a.OnNavigate(func(target string) { s.update(func() { s.open(target) }) }),
 		s.followCast(),
 		s.followRemote(),

@@ -422,7 +422,7 @@ func (s *shell) colorControl(key, label string, current style.Color, set func(he
 		w.color = current
 	}
 	sig := ui.NewSignal(w.color)
-	el := ui.ColorWell(sig).Label(label)
+	el := s.colorWellOf(sig).Label(label)
 	el.OnChange(func() {
 		w.color = sig.Peek()
 		set(hexColor(w.color))

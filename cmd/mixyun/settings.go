@@ -219,7 +219,7 @@ func (s *shell) settingsPage(tab, q string) {
 			s.settingsHeading(func() string { return locales.SettingsTitle() })
 			choice := names[selected]
 			sig := ui.NewSignal(choice)
-			sel := ui.Select(sig, names).Label(locales.SettingsTitle()).Style(style.Width(style.Fill), style.Margin(0, 0, 12))
+			sel := s.pointerKeys(ui.Select(sig, names)).Label(locales.SettingsTitle()).Style(style.Width(style.Fill), style.Margin(0, 0, 12))
 			sel.OnChange(func() {
 				if i := slices.Index(names, sig.Peek()); i >= 0 && i < len(tabs) {
 					s.router.Replace(settingsPath(tabs[i], ""))
@@ -397,7 +397,7 @@ func (s *shell) sectionSettings(sections ...string) {
 	var btn ui.Element
 	groups := ui.Column()
 	wrap.Children(func() {
-		btn = s.buttonBase().Key("settings-advanced").Label(locales.SettingsAdvanced()).Expanded(func() bool { return open.Get() }).
+		btn = s.buttonBase().Key("settings-advanced-"+sections[0]).Label(locales.SettingsAdvanced()).Expanded(func() bool { return open.Get() }).
 			Style(style.Gap(8), style.Height(36), style.AlignSelf(style.Start), style.Cursor(style.CursorPointer),
 				style.Margin(0, 0, 16), style.Hover(style.TextColor(k.text)))
 		btn.OnClick(func() {
@@ -473,7 +473,7 @@ func (s *shell) settingsOf(place string) {
 func (s *shell) save() {
 	next := s.set.Clean()
 	if _, err := s.svc.Preferences.Change(s.base, next); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
 	s.resetSuggestionSources(s.base, next)
@@ -519,18 +519,16 @@ func (s *shell) groupWith(title string, links, rows func()) {
 		})
 		return
 	}
-	outer := ui.Column().Style(
-		style.Margin(0, 0, k.sections()),
-		style.Dynamic(func() style.Attr {
-			if pg.searchingQ(pg.query.Get()) {
-				return style.Margin(0, 0, 48)
-			}
-			return style.Attr{}
-		}),
-	)
+	outer := ui.Column().Style(style.Margin(0, 0, k.sections()))
 	if !k.phone {
 		outer.Style(style.Margin(0, 0, k.tokens().Space5))
 	}
+	outer.Style(style.Dynamic(func() style.Attr {
+		if pg.searchingQ(pg.query.Get()) {
+			return style.Margin(0, 0, 48)
+		}
+		return style.Attr{}
+	}))
 	gstate := &settingsGroupSearch{page: pg, section: pg.section, title: title, advanced: pg.buildingAdvanced}
 	pg.groups = append(pg.groups, gstate)
 	if gstate.section != "" {
@@ -571,9 +569,6 @@ func (s *shell) groupWith(title string, links, rows func()) {
 					f.revealSignal().Set(group)
 					s.navigate(settingsPath(section, ""))
 				})
-				if links != nil {
-					links()
-				}
 			})
 		})
 		bodyGroup = ui.Column().Dividers(style.Rule{Width: 1, Color: k.border})
@@ -795,6 +790,6 @@ func (s *shell) problems(kind addons.Kind) {
 // openFolder opens the folder of the add-ons of a kind.
 func (s *shell) openFolder(kind addons.Kind) {
 	if err := s.svc.Addons.OpenFolder(kind); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }

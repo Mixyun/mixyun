@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -337,8 +338,35 @@ func (s *shell) lost(why string) {
 	})
 }
 
+func (s *shell) pushNote(n player.Notice) {
+	s.notes = append(s.notes, n)
+	if s.notesRev != nil {
+		s.notesRev.Set(s.notesRev.Peek() + 1)
+	}
+}
+
+func (s *shell) pushActionToast(a actionToast) {
+	s.actionToasts = append(s.actionToasts, a)
+	if s.actionsRev != nil {
+		s.actionsRev.Set(s.actionsRev.Peek() + 1)
+	}
+}
+
 // toasts shows what the player told, as toasts above the player bar.
 func (s *shell) toasts() {
+	ui.Watch(func() uint64 {
+		n := uint64(0)
+		if s.notesRev != nil {
+			n = s.notesRev.Get()
+		}
+		if s.actionsRev != nil {
+			n += s.actionsRev.Get()
+		}
+		return n
+	}, func(_, _ uint64) { s.flushToasts() })
+}
+
+func (s *shell) flushToasts() {
 	c := ui.Current()
 	for _, n := range s.notes {
 		switch {

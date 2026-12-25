@@ -341,7 +341,7 @@ func (s *shell) queuePicked(tracks []media.Track) {
 	// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	s.button("picks-queue", locales.TrackSelectAddQueue(), false).Label(locales.TrackSelectAddQueueLabel()).OnClick(func() {
 		s.p.Enqueue(tracks)
-		s.notes = append(s.notes, notice(locales.TrackSelectQueued(len(tracks))))
+		s.pushNote(notice(locales.TrackSelectQueued(len(tracks))))
 	})
 }
 

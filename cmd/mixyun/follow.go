@@ -64,15 +64,15 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 	there := sourceSyncsLibrary(a.Source) && s.signedIn(a.Source) && (on || s.followsOn(a))
 	if here := s.svc.Collection.FollowsArtist(a.ID); on && !there || !on && here {
 		if err := s.svc.Collection.SetArtistFollowed(a, on); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
 		s.releasesFollowed(a, on)
 		if !there {
 			if on {
-				s.notes = append(s.notes, notice(locales.FollowInMixMusic(a.Name)))
+				s.pushNote(notice(locales.FollowInMixMusic(a.Name)))
 			} else {
-				s.notes = append(s.notes, notice(locales.FollowNoLonger(a.Name)))
+				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
 			return
 		}
@@ -96,15 +96,15 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 				if cur, _ := s.loads[key].(*loaded[media.Artist]); cur == page && page != nil && page.done {
 					page.value.Following = !on
 				}
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.followedOn(a, on)
 			s.releasesFollowed(a, on)
 			if on {
-				s.notes = append(s.notes, notice(locales.FollowOnService(a.Name, sourceName(a.Source))))
+				s.pushNote(notice(locales.FollowOnService(a.Name, sourceName(a.Source))))
 			} else {
-				s.notes = append(s.notes, notice(locales.FollowNoLonger(a.Name)))
+				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
 		})
 	}()

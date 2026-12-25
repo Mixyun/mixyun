@@ -74,7 +74,7 @@ func (s *shell) startNASScan(account app.NASAccount, scan func(context.Context, 
 			s.nasScanToken = nil
 			if err != nil {
 				if !errors.Is(err, context.Canceled) {
-					s.notes = append(s.notes, notice(locales.AccountSettingsNasFailure()))
+					s.pushNote(notice(locales.AccountSettingsNasFailure()))
 				}
 				return
 			}

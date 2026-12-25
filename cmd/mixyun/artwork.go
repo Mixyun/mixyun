@@ -101,7 +101,6 @@ func (a *artworks) get(rawURL string, px int) *ui.Bitmap {
 
 // bitmap looks up a rendition in the shared artwork cache, or starts loading it.
 func (a *artworks) bitmap(k artKey) *ui.Bitmap {
-	c := ui.Current()
 	if k.url == "" {
 		return nil
 	}
@@ -118,12 +117,8 @@ func (a *artworks) bitmap(k artKey) *ui.Bitmap {
 	switch now := a.now(); {
 	case e.bmp != nil, e.loading:
 	case now.Before(e.retryAt):
-		if c != nil {
-			// TODO(mygo 1.0): artwork loading is a shared cache read while
-			// views build; when its entries are signals, this retry updates
-			// the signal that shows them instead of only starting the load.
-			c.After(e.retryAt.Sub(now), func() { a.bitmap(k) })
-		}
+		// The entry tries again when a render asks for it after retryAt;
+		// its reactive revision wakes the covers meanwhile.
 	default:
 		e.loading = true
 		go a.fetch(k, e)

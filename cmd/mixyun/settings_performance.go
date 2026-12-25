@@ -25,9 +25,11 @@ func (s *shell) performanceSettings() {
 	}
 	s.group(locales.PerformanceTitle(), func() {
 		about := locales.PerformanceAbout()
+		logSig := ui.NewSignal(s.set.PerformanceLog)
 		status := func() string {
+			on := logSig.Get()
 			switch {
-			case sys.RecordingPerformance() != s.set.PerformanceLog:
+			case sys.RecordingPerformance() != on:
 				return locales.PerformanceRestart()
 			case sys.RecordingPerformance():
 				return locales.PerformanceRecording()
@@ -41,7 +43,11 @@ func (s *shell) performanceSettings() {
 			}
 			ui.Text(func() string { return status() })
 		}, func() {
-			s.settingsSwitch(&s.set.PerformanceLog, locales.PerformanceRecord(), s.save)
+			el := s.pointerKeys(ui.Switch(logSig, "").Label(locales.PerformanceRecord()))
+			el.OnChange(func() {
+				s.set.PerformanceLog = logSig.Peek()
+				s.save()
+			})
 		}, "log diagnostics slow frames stutter jank 日志 卡顿 帧率", about)
 		s.row(locales.PerformanceLog(), "", func() {
 			s.button("copy-performance", locales.PerformanceCopy(), false).OnClick(func() {
@@ -56,14 +62,14 @@ func (s *shell) copyPerformance(dir string) {
 	s.update(func() {
 		switch {
 		case errors.Is(err, os.ErrNotExist):
-			s.notes = append(s.notes, notice(locales.PerformanceEmpty()))
+			s.pushNote(notice(locales.PerformanceEmpty()))
 		case err != nil:
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		case report == "":
-			s.notes = append(s.notes, notice(locales.PerformanceEmpty()))
+			s.pushNote(notice(locales.PerformanceEmpty()))
 		default:
 			copyText(report)
-			s.notes = append(s.notes, notice(locales.PerformanceCopied()))
+			s.pushNote(notice(locales.PerformanceCopied()))
 		}
 	})
 }

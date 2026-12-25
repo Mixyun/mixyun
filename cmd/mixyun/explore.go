@@ -245,7 +245,7 @@ func (s *shell) addToMix(p media.Playlist, tracks []media.Track) {
 // title, and runs done with it, if any.
 func (s *shell) createYouTubePlaylist(title string, tracks []media.Track, done func(media.Playlist)) {
 	if slices.ContainsFunc(tracks, func(t media.Track) bool { return t.Source != media.SourceYouTube }) {
-		s.notes = append(s.notes, notice(locales.ExploreFinding()))
+		s.pushNote(notice(locales.ExploreFinding()))
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -253,11 +253,11 @@ func (s *shell) createYouTubePlaylist(title string, tracks []media.Track, done f
 		p, err := s.svc.Collection.CreateYouTubePlaylist(ctx, title, tracks)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, player.Notice{Message: locales.ExploreCouldntCreate(title, err.Error()), Error: true})
+				s.pushNote(player.Notice{Message: locales.ExploreCouldntCreate(title, err.Error()), Error: true})
 				return
 			}
 			s.keepPlaylist("youtube:playlists", p)
-			s.notes = append(s.notes, notice(locales.ExploreCreatedOnYouTube(p.Title)))
+			s.pushNote(notice(locales.ExploreCreatedOnYouTube(p.Title)))
 			if done != nil {
 				done(p)
 			}
@@ -275,9 +275,9 @@ func (s *shell) newMixOf(tracks []media.Track) {
 	s.promptName(locales.RailNewMix(), locales.RailName(), value, locales.RailCreate(), func(name string) {
 		p, err := s.svc.Collection.CreatePlaylist(name, "", tracks)
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, notice(locales.ExploreCreated(p.Title)))
+		s.pushNote(notice(locales.ExploreCreated(p.Title)))
 	})
 }

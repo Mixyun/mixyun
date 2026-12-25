@@ -42,13 +42,27 @@ func (s *shell) spotifyTrackSettings() {
 		}
 		mode := slices.Index(modes, s.set.SpotifyPlayback)
 		modeSig := ui.NewSignal(mode)
+		modeAt := func(i int) settings.SpotifyPlayback {
+			if i >= 0 && i < len(modes) {
+				return modes[i]
+			}
+			return s.set.SpotifyPlayback
+		}
+		stop := s.a.Watch(func() {
+			s.update(func() {
+				if i := slices.Index(modes, s.set.SpotifyPlayback); i >= 0 && modeSig.Peek() != i {
+					modeSig.Set(i)
+				}
+			})
+		})
+		ui.OnCleanup(stop)
 		s.settingsChoicesWith(modeSig, "spotify-mode", locales.PlaybackHowSpotifyPlays(), choices, func(i int) {
 			if i >= 0 && i < len(modes) {
 				s.set.SpotifyPlayback = modes[i]
 				s.save()
 			}
 		})
-		ui.Show(func() bool { return !signedIn }, func() {
+		if !signedIn {
 			s.found("", locales.PlaybackSignInSpotify(), func() {
 				ui.RichText(func() {
 					ui.Text(locales.PlaybackSignInSpotifyLead())
@@ -56,9 +70,9 @@ func (s *shell) spotifyTrackSettings() {
 					ui.Text(locales.PlaybackSignInSpotifyTail())
 				}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(12, 0))
 			})
-		})
+		}
 		ui.Show(func() bool {
-			return signedIn && modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackHere) && spotifyPlaysHere && !sp.Streaming
+			return modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackHere) && signedIn && spotifyPlaysHere && !sp.Streaming
 		}, func() {
 			busy := s.signingIn == "spotify"
 			label := locales.PlaybackSignInAgain()
@@ -69,7 +83,7 @@ func (s *shell) spotifyTrackSettings() {
 			s.found(title, again, func() {
 				s.alert(title, again, func() {
 					s.button("spotify-again", label, true).Disabled(busy).OnClick(func() {
-						s.notes = append(s.notes, notice(locales.PlaybackFinishSignIn()))
+						s.pushNote(notice(locales.PlaybackFinishSignIn()))
 						s.account("spotify", locales.PlaybackSignedInSpotify(), func(ctx context.Context) error {
 							_, err := s.svc.Accounts.SpotifyLogin(ctx)
 							return err
@@ -79,11 +93,15 @@ func (s *shell) spotifyTrackSettings() {
 			})
 		})
 		ui.Show(func() bool {
-			return signedIn && modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackConnect)
+			return modeSig.Get() == slices.Index(modes, settings.SpotifyPlaybackConnect) && signedIn
 		}, func() {
 			s.deviceRow()
 		})
-		s.hint(spotifyLossless(s.set.SpotifyPlayback))
+		s.found("", spotifyLossless(modeAt(mode)), func() {
+			ui.Text(func() string {
+				return spotifyLossless(modeAt(modeSig.Get()))
+			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(12, 0), style.MaxWidth(720))
+		})
 	})
 }
 

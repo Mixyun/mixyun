@@ -194,11 +194,11 @@ func (s *shell) allowFirewall(fw *app.Firewall) {
 			v.reread()
 			switch {
 			case err == nil:
-				s.notes = append(s.notes, notice(locales.FirewallAllowed()))
+				s.pushNote(notice(locales.FirewallAllowed()))
 			case errors.Is(err, firewall.ErrDeclined):
-				s.notes = append(s.notes, notice(locales.FirewallNotChanged(firewall.ErrDeclined.Error())))
+				s.pushNote(notice(locales.FirewallNotChanged(firewall.ErrDeclined.Error())))
 			default:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()

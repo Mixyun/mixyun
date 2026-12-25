@@ -67,9 +67,12 @@ func (s *shell) lyricsSourcesRow() {
 					ui.Text(lyricsSourcesAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				})
 				ui.Row().Style(style.NoShrink(true)).Children(func() {
-					s.button("lyrics-sources-reset", locales.LyricsSourcesReset(), false).Disabled(defaultSources(order)).OnClick(func() {
-						setOrder(settings.Default().SourceOrder())
-					})
+					s.button("lyrics-sources-reset", locales.LyricsSourcesReset(), false).
+						Disabled(func() bool { return defaultSources(orderSig.Get()) }).
+						OnClick(func() {
+							orderSig.Set(settings.Default().SourceOrder())
+							s.setLyricsSources(nil)
+						})
 				})
 			})
 			onSig := ui.NewMemo(func() int {
@@ -236,7 +239,7 @@ func (s *shell) setLyricsSources(order []settings.LyricsSource) {
 // lyricsAgain has the lyrics of the track that plays, and the transcript
 // of an episode, looked up again, as the sources of lyrics changed.
 func (s *shell) lyricsAgain() {
-	if cur, ok := s.st.Current(); ok {
+	if cur, ok := s.p.State().Current(); ok {
 		s.invalidateTrackLyrics(cur.Track)
 		s.forget(lyricsCandidatesKey(cur.Track))
 		s.forget("transcript:" + cur.Track.ID)

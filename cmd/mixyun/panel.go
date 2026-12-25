@@ -962,7 +962,7 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		if queued != s.st.Index {
 			m.Item(locales.PanelPlayNext()).OnClick(func() {
 				s.p.PlayNextAt(queued)
-				s.notes = append(s.notes, notice(locales.PanelPlaysNext(t.Title)))
+				s.pushNote(notice(locales.PanelPlaysNext(t.Title)))
 			})
 			m.Item(locales.PanelRemoveFromQueue()).OnClick(func() {
 				s.p.RemoveAt(queued)
@@ -1039,9 +1039,9 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.PanelFindMatch()).OnClick(func() {
 			if err := s.svc.Player.ForgetMatch(t.ID); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			} else {
-				s.notes = append(s.notes, notice(locales.PanelMatchForgotten()))
+				s.pushNote(notice(locales.PanelMatchForgotten()))
 			}
 		})
 	}
@@ -1064,7 +1064,7 @@ func (s *shell) copyLinkItem(m *ui.Menu, rawURL string) {
 	if rawURL != "" {
 		m.Item(locales.PanelCopyLink()).OnClick(func() {
 			copyText(rawURL)
-			s.notes = append(s.notes, notice(locales.PanelLinkCopied()))
+			s.pushNote(notice(locales.PanelLinkCopied()))
 		})
 	}
 }
@@ -1072,17 +1072,17 @@ func (s *shell) copyLinkItem(m *ui.Menu, rawURL string) {
 // startRadio plays track, then tracks like it.
 func (s *shell) startRadio(t media.Track) {
 	if t.Source == media.SourceFile {
-		s.notes = append(s.notes, notice(locales.PanelRadioSources()))
+		s.pushNote(notice(locales.PanelRadioSources()))
 		return
 	}
-	s.notes = append(s.notes, notice(locales.PanelStartingRadio(t.Title)))
+	s.pushNote(notice(locales.PanelStartingRadio(t.Title)))
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		found, err := s.svc.Catalog.Radio(ctx, t)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.playTracks(append([]media.Track{t}, player.RadioTracks(found, []media.Track{t})...), 0)
@@ -1094,12 +1094,12 @@ func (s *shell) startRadio(t media.Track) {
 // swipe of its row.
 func (s *shell) playNextTrack(t media.Track) {
 	s.p.PlayNext([]media.Track{t})
-	s.notes = append(s.notes, notice(locales.PanelPlaysNext(t.Title)))
+	s.pushNote(notice(locales.PanelPlaysNext(t.Title)))
 }
 
 // queueTrack is a track's Add to queue: its menu's item, and a phone's
 // swipe of its row.
 func (s *shell) queueTrack(t media.Track) {
 	s.p.Enqueue([]media.Track{t})
-	s.notes = append(s.notes, notice(locales.PanelAddedToQueue(t.Title)))
+	s.pushNote(notice(locales.PanelAddedToQueue(t.Title)))
 }

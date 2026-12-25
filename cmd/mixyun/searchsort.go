@@ -98,7 +98,7 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 	}
 	shown := sortLabel(*chosen)
 	sig := ui.NewSignal(shown)
-	ui.Select(sig, labels).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+	s.pointerKeys(ui.Select(sig, labels)).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).OnChange(func() {
 		if i := slices.Index(labels, sig.Peek()); i >= 0 {
 			*chosen = options[i]
 		}

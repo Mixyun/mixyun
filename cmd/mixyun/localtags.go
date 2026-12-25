@@ -124,7 +124,7 @@ func (s *shell) editInfo(t media.Track) {
 		ft, err := s.svc.LocalFiles.EditableTags(t.ID)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.tagDialogs.seq++
@@ -172,7 +172,7 @@ func (s *shell) editAlbum(id string) {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.tagDialogs.seq++
@@ -442,17 +442,17 @@ func (s *shell) saveTags() {
 				}
 				e.problem.Set(msg)
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case album:
 				if mine {
 					e.open.Set(false)
 				}
-				s.notes = append(s.notes, notice(locales.LocalTagsSavedAlbum(name, n)))
+				s.pushNote(notice(locales.LocalTagsSavedAlbum(name, n)))
 			default:
 				if mine {
 					e.open.Set(false)
 				}
-				s.notes = append(s.notes, notice(locales.LocalTagsSavedTags(name)))
+				s.pushNote(notice(locales.LocalTagsSavedTags(name)))
 			}
 		})
 	}()
@@ -502,7 +502,7 @@ func (s *shell) moveToAlbum(t media.Track) {
 		err := s.svc.LocalFiles.Editable([]string{t.ID})
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.tagDialogs.seq++
@@ -672,13 +672,13 @@ func (s *shell) moveSong() {
 			case err != nil && mine:
 				mv.problem.Set(sentenceOf(err.Error()))
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			default:
 				if mine {
 					mv.open.Set(false)
 				}
 				s.retagged([]string{t.ID}, from)
-				s.notes = append(s.notes, notice(locales.LocalTagsMoved(t.Title, title)))
+				s.pushNote(notice(locales.LocalTagsMoved(t.Title, title)))
 			}
 		})
 	}()

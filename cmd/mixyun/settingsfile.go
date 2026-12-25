@@ -26,7 +26,7 @@ var (
 func (s *shell) openSettingsFile() {
 	go func() {
 		if err := openSettings(s.svc.System); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -36,7 +36,7 @@ func (s *shell) openSettingsFile() {
 func (s *shell) showSettingsFile() {
 	go func() {
 		if err := showSettings(s.svc.System); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -131,13 +131,19 @@ func sentence(text string) string {
 // settingsFileProblem is the problem panel at the top of the settings,
 // while settings.json has a mistake.
 func (s *shell) settingsFileProblem() {
-	p := s.file.Problem
-	if p == "" {
-		return
-	}
-	s.alert(locales.SettingsFileMistake(), locales.SettingsFileGoesOn(sentence(p)), func() {
-		s.button("settings-file-fix", locales.SettingsFileOpenJSON(), true).OnClick(func() {
-			s.openSettingsFile()
-		})
-	}).Style(style.Margin(0, 0, 32))
+	problem := ui.NewSignal(s.file.Problem)
+	stop := s.a.Watch(func() {
+		s.update(func() { problem.Set(s.file.Problem) })
+	})
+	ui.OnCleanup(stop)
+	ui.DynamicOn(problem.Get, func(p string) {
+		if p == "" {
+			return
+		}
+		s.alert(locales.SettingsFileMistake(), locales.SettingsFileGoesOn(sentence(p)), func() {
+			s.button("settings-file-fix", locales.SettingsFileOpenJSON(), true).OnClick(func() {
+				s.openSettingsFile()
+			})
+		}).Style(style.Margin(0, 0, 32))
+	})
 }

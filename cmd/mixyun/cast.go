@@ -80,7 +80,7 @@ func (s *shell) castTo(d app.CastDevice) {
 	}
 	go func() {
 		if err := s.svc.Player.Cast(context.Background(), d.ID); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -91,7 +91,7 @@ func (s *shell) followCast() func() {
 	return s.a.OnCast(func(why string) {
 		s.update(func() {
 			if why != "" {
-				s.notes = append(s.notes, player.Notice{Message: why, Error: true})
+				s.pushNote(player.Notice{Message: why, Error: true})
 			}
 		})
 	})

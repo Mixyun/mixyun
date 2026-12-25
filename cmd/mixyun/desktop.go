@@ -86,7 +86,7 @@ func (s *shell) startSettings() {
 						err := s.svc.Preferences.SetOpenAtLogin(v)
 						s.update(func() {
 							if err != nil {
-								s.notes = append(s.notes, noticeOf(err))
+								s.pushNote(noticeOf(err))
 								on.Set(!v)
 							}
 						})
@@ -124,7 +124,7 @@ func (s *shell) settingsFileSettings() {
 	})
 	s.confirm("reset-settings", reset, locales.DesktopSettingsResetTitle(), locales.DesktopSettingsResetConfirm(), locales.DesktopSettingsResetButton(), func() {
 		if _, err := s.svc.Preferences.Reset(); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		}
 	})
 }
@@ -292,7 +292,7 @@ func (s *shell) setShortcut(cmd command, keys string) {
 		for _, other := range s.commands() {
 			if other.id != cmd.id && sameShortcut(s.shortcutOf(other), keys) {
 				s.set.Shortcuts[other.id] = ""
-				s.notes = append(s.notes, notice(locales.ShortcutsDisplaced(other.title)))
+				s.pushNote(notice(locales.ShortcutsDisplaced(other.title)))
 			}
 		}
 	}
@@ -303,6 +303,17 @@ func (s *shell) setShortcut(cmd command, keys string) {
 	}
 	s.shortcutsChanged()
 	s.save()
+}
+
+func (s *shell) updateSignals() (*ui.Signal[bool], *ui.Signal[int64], *ui.Signal[int64], *ui.Signal[string]) {
+	f := &s.find
+	if f.updateUpdating == nil {
+		f.updateUpdating = ui.NewSignal(s.updating)
+		f.updateDone = ui.NewSignal(s.updateDone)
+		f.updateTotal = ui.NewSignal(s.updateTotal)
+		f.updatedSig = ui.NewSignal(s.updated)
+	}
+	return f.updateUpdating, f.updateDone, f.updateTotal, f.updatedSig
 }
 
 func init() { addSettings("general", 30, (*shell).updateSettings) }
@@ -322,7 +333,7 @@ func (s *shell) updateSettings() {
 		checks, downloads := u.AutomaticChecks, u.AutomaticChecks && u.AutomaticDownloads
 		set := func(checks, downloads bool) {
 			if _, err := s.svc.System.SetUpdates(checks, downloads); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		}
 		checkSig := ui.NewSignal(checks)
@@ -574,10 +585,18 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 	}
 	canInstall := canInstallRelease(u, *offer)
 	open := ui.NewSignal(true)
+	updating, done, total, updated := s.updateSignals()
+	handled := false
 	body := func() {
-		if s.updated != "" {
-			ui.Text(locales.UpdateOfferInstalled(s.updated)).Style(style.FontSize(k.bodySize()))
-		} else {
+		ui.Text(func() string {
+			v := updated.Get()
+			if v == "" {
+				return ""
+			}
+			return locales.UpdateOfferInstalled(v)
+		}).Style(style.FontSize(k.bodySize())).Hidden(func() bool { return updated.Get() == "" })
+		info := ui.Column()
+		info.Children(func() {
 			if offer.Notes != "" {
 				ui.Text(offer.Notes).Style(style.FontSize(k.bodySize()), style.MaxLines(8), style.MaxWidth(520))
 			}
@@ -588,59 +607,72 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 				hint = locales.UpdateOfferHave(s.svc.System.Info().Version, replaceHint(u, *offer))
 			}
 			ui.Text(hint).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(520))
-		}
-		if s.updating {
-			v := -1.0
-			if s.updateTotal > 0 {
-				v = float64(s.updateDone) / float64(s.updateTotal)
-			}
-			ui.ProgressBar(v).Style(style.Width(320))
+		})
+		info.Hidden(func() bool { return updated.Get() != "" })
+		progress := ui.Column()
+		progress.Children(func() {
+			ui.ProgressBar(func() float64 {
+				if !updating.Get() {
+					return -1
+				}
+				if t := total.Get(); t > 0 {
+					return float64(done.Get()) / float64(t)
+				}
+				return -1
+			}).Style(style.Width(320))
 			ui.Text(locales.UpdateOfferDownloading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-		}
+		})
+		progress.Hidden(func() bool { return !updating.Get() })
 	}
 	actions := func() {
-		if s.updated != "" {
+		ui.Show(func() bool { return updated.Get() != "" }, func() {
 			s.dialogButton("offer-later", locales.UpdateOfferLater(), false).AutoFocus().OnClick(func() {
+				handled = true
 				s.offer = nil
 				open.Set(false)
 			})
 			s.dialogButton("offer-restart", locales.UpdatesRestartNow(), true).OnClick(func() {
 				go s.svc.System.Restart()
 			})
-			return
-		}
-		s.dialogButton("offer-skip", locales.UpdateOfferSkip(), false).OnClick(func() {
-			open.Set(false)
-			s.dismissOffer(true)
+		}, func() {
+			row := ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				s.dialogButton("offer-skip", locales.UpdateOfferSkip(), false).OnClick(func() {
+					handled = true
+					open.Set(false)
+					s.dismissOffer(true)
+				})
+				if offer.Page != "" {
+					s.dialogButton("offer-notes", locales.UpdatesWhatsNew(), false).OnClick(func() {
+						go s.svc.System.OpenExternal(offer.Page)
+					})
+				}
+				s.dialogButton("offer-later", locales.UpdateOfferLater(), false).AutoFocus().OnClick(func() {
+					handled = true
+					open.Set(false)
+					s.dismissOffer(false)
+				})
+				switch {
+				case canInstall:
+					s.dialogButton("offer-install", locales.UpdateOfferInstall(offer.Version), true).OnClick(func() {
+						s.installUpdate()
+					})
+				case offer.Download != "":
+					s.dialogButton("offer-download", downloadLabel(u.Kind), true).OnClick(func() {
+						go s.svc.System.OpenExternal(offer.Download)
+					})
+				}
+			})
+			row.Hidden(func() bool { return updating.Get() })
 		})
-		if offer.Page != "" {
-			s.dialogButton("offer-notes", locales.UpdatesWhatsNew(), false).OnClick(func() {
-				go s.svc.System.OpenExternal(offer.Page)
-			})
-		}
-		s.dialogButton("offer-later", locales.UpdateOfferLater(), false).AutoFocus().OnClick(func() {
-			open.Set(false)
-			s.dismissOffer(false)
-		})
-		switch {
-		case canInstall:
-			s.dialogButton("offer-install", locales.UpdateOfferInstall(offer.Version), true).OnClick(func() {
-				s.installUpdate()
-			})
-		case offer.Download != "":
-			s.dialogButton("offer-download", downloadLabel(u.Kind), true).OnClick(func() {
-				go s.svc.System.OpenExternal(offer.Download)
-			})
-		}
-	}
-	if s.updating {
-		actions = nil
 	}
 	ui.Watch(open.Get, func(on, prev bool) {
 		if on || !prev {
 			return
 		}
-		if !s.updating {
+		if handled {
+			return
+		}
+		if !updating.Peek() {
 			s.dismissOffer(false)
 		}
 	})
@@ -650,25 +682,35 @@ func (s *shell) updateOfferWith(u app.UpdateStatus) {
 func (s *shell) dismissOffer(skip bool) {
 	s.offer = nil
 	if err := s.svc.System.DismissUpdate(skip); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
 func (s *shell) installUpdate() {
+	updating, done, total, updated := s.updateSignals()
 	s.updating, s.updateDone, s.updateTotal = true, 0, 0
+	updating.Set(true)
+	done.Set(0)
+	total.Set(0)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
-		version, err := s.a.InstallUpdate(ctx, func(done, total int64) {
-			s.update(func() { s.updateDone, s.updateTotal = done, total })
+		version, err := s.a.InstallUpdate(ctx, func(d, t int64) {
+			s.update(func() {
+				s.updateDone, s.updateTotal = d, t
+				done.Set(d)
+				total.Set(t)
+			})
 		})
 		s.update(func() {
 			s.updating = false
+			updating.Set(false)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.updated = version
+			updated.Set(version)
 		})
 	}()
 }

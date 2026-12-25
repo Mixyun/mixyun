@@ -100,7 +100,7 @@ func (s *shell) signInWithBrowser() {
 	s.signingIn = "youtube-browser"
 	yb.waiting, yb.cancel, yb.problem = b.Name, cancel, ""
 	s.youtubeCookies.problem, s.youtubePick = "", false
-	s.notes = append(s.notes, notice(locales.YoutubeBrowserSignInNotice(b.Name)))
+	s.pushNote(notice(locales.YoutubeBrowserSignInNotice(b.Name)))
 	go func() {
 		defer cancel()
 		_, err := s.svc.Accounts.YouTubeBrowserLogin(ctx, b.ID)
@@ -121,7 +121,7 @@ func (s *shell) signInWithBrowser() {
 				s.forget("accounts")
 			default:
 				s.youtubePick = true
-				s.notes = append(s.notes, notice(locales.YoutubeBrowserSignedIn()))
+				s.pushNote(notice(locales.YoutubeBrowserSignedIn()))
 				clear(s.loads)
 			}
 		})

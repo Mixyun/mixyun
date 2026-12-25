@@ -163,6 +163,6 @@ func (s *shell) movingCoverItem(m *ui.Menu, t media.Track) {
 		delete(c.failed, t.ID)
 		delete(c.broken, t.ID)
 		s.forget(clipKey(t.ID))
-		s.notes = append(s.notes, notice(locales.MovingClipLooking(t.Title)))
+		s.pushNote(notice(locales.MovingClipLooking(t.Title)))
 	})
 }

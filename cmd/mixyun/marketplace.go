@@ -290,7 +290,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 		s.update(func() {
 			s.installingAddon = ""
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			message := locales.MarketplaceInstalled(e.Name)
@@ -308,7 +308,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 					}
 				}
 			}
-			s.actionToasts = append(s.actionToasts, use)
+			s.pushActionToast(use)
 		})
 	}()
 }
@@ -326,8 +326,8 @@ func (s *shell) uninstall(kind addons.Kind, e addons.Entry) {
 		s.save()
 	}
 	if _, err := s.svc.Addons.Uninstall(kind, e.ID); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
-	s.notes = append(s.notes, notice(locales.MarketplaceRemoved(e.Name)))
+	s.pushNote(notice(locales.MarketplaceRemoved(e.Name)))
 }

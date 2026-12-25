@@ -240,7 +240,7 @@ func (s *shell) nasRequestKind(account app.NASAccount, directory string, mutates
 				case errors.Is(err, app.ErrNASListing), errors.Is(err, context.DeadlineExceeded):
 					err = errors.New(locales.AccountSettingsNasFailure())
 				}
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			if account != s.nas.account {

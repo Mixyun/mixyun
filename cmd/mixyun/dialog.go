@@ -158,12 +158,12 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 		b.Children(func() {
 			ui.Column().Style(
 				style.Gap(16),
-				style.Padding(func() float32 {
+				style.Dynamic(func() style.Attr {
 					if pinned.Get() {
-						return 0
+						return style.Padding(0, 28, bottom)
 					}
-					return 32
-				}, 28, bottom),
+					return style.Padding(32, 28, bottom)
+				}),
 			).Children(func() {
 				ui.Show(func() bool { return !pinned.Get() }, title)
 				body()

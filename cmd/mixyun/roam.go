@@ -466,20 +466,20 @@ func roamPrefMeta(it app.RoamPreference) string {
 
 func (s *shell) setRoamMode(mode recommend.RoamMode) {
 	if err := s.svc.Roam.SetMode(mode); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
 func (s *shell) setRoamLearning(enabled bool) {
 	if err := s.svc.Roam.SetLearning(enabled); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 	s.p.SetLearning(enabled)
 }
 
 func (s *shell) clearRoamProfile() {
 	if err := s.svc.Roam.Clear(); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 	s.p.ClearLearning()
 }
@@ -495,7 +495,7 @@ func (s *shell) forgetRoamPreference(it app.RoamPreference) {
 		err = s.svc.Roam.ForgetGenre(it.Key)
 	}
 	if err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
@@ -519,10 +519,10 @@ func (s *shell) exportRoamProfile() {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.RoamExported(filepath.Base(path))))
+			s.pushNote(notice(locales.RoamExported(filepath.Base(path))))
 		})
 	}()
 }
@@ -615,9 +615,9 @@ func (s *shell) finishRoam(ctx context.Context, tracks []media.Track, err error)
 	s.stopRoamRequest()
 	switch {
 	case err != nil:
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	case len(tracks) == 0:
-		s.notes = append(s.notes, notice(locales.RoamNothing()))
+		s.pushNote(notice(locales.RoamNothing()))
 	default:
 		s.forget("roam-preview")
 		s.playEndless(tracks, func(ctx context.Context) ([]media.Track, error) {
