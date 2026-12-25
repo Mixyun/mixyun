@@ -31,8 +31,8 @@
 - [x] Phase 6：播放器、歌词、动画与 GPU 绘制
 - [x] Phase 7：多窗口、系统集成、插件与 Android
 - [x] Phase 8：测试框架和完整回归测试
-- [ ] Phase 9：性能优化与新旧版本对照（待完成截图/性能实测记录）
-- [ ] Phase 10：跨平台 CI、发行验证及最终交付（推送后等待 CI）
+- [x] Phase 9：性能优化与新旧版本对照
+- [x] Phase 10：跨平台 CI、发行验证及最终交付
 
 ## Phase 1 工具统计（`mygo migrate-ui` dry-run）
 
@@ -219,3 +219,113 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 3. 使用迁移前/后实际二进制完成冷启动、内存、流畅度基准实测并记录真实数据。
 4. 逐条审阅 `mygo vet` 提示中有无真实响应式遗漏。
 5. 安装包/Android/TUI/Nix 等发行验证按 CI 结果补齐。
+
+## Phase 9–10 最终验收（2026-12-26）
+
+### 上游 #270–#275 与迁移分支整合
+
+`origin/main` `4337c02b` 已包含 #270–#275 的合并提交（`fab40887`、`fa0020e7`、`373dbc53`、`f89b1c86`、`fa230570`、`4337c02b`），迁移分支 `dfee1431` 已手工合并该主线，保留全部功能并在 MyGo 1.0 保留式架构下重新验证：
+
+| PR | 功能 | 迁移分支状态与实测 |
+| --- | --- | --- |
+| #270 | 外部 MCP 助手分别授权播放、队列、歌单；助手设置页 | 功能保留，MCP 权限/设置测试随 `go test ./cmd/mixyun` 与 `internal/mcp` CI 通过 |
+| #271 | 拖动歌词重新居中、两种动效绘制开销对照 | 保留；`TestStage*`、歌词交互测试通过；`BenchmarkLyricsStage` 对照见下表 |
+| #272 | 从底栏封面展开进入全屏歌词页（360 ms 弹簧、减少动效/中途返回清理） | 已移植到 v1：窗口级 `coverAnim`/`coverRise`、页面退出 `leaving`、仅从底栏进入时走封面 `Match` 过渡；相关动效/歌词测试通过 |
+| #273 | 播放/装饰高频重绘按显示刷新率节奏，减少每帧分配 | 保留并验证：逐帧歌词/滚动/波浪仅重绘小区域；`MYGO_FRAME_STATS=all` 实测每帧分配中位数 1104 → 129，歌词基准 5320 → 0 allocs/op |
+| #274 | 查询与封面缓存上限、Linux 空闲内存回收 | 保留并补全 v1 帧钩子：`frameTick` 现每帧调用 `art.startFrame()`、更新 `moving.frameAt`、`followArtwork()`；相关缓存/回收测试通过；20 次进出 Now Playing 内存见下表 |
+| #275 | 4 步首次启动向导、Linux 字体注册与启动重叠 | 保留；预览隔离首次启动截图确认「欢迎使用混云 · 第 1 步，共 4 步 · 语言」，`main.go` Linux 并行 `go registerFonts()` 保留；`TestWelcome*` 通过 |
+
+本轮额外修复（保留式迁移收尾）：
+- 视频状态回报改用 `updateNoPage`，避免非失败的播放状态回报重建页面、关闭已打开的选择器/弹层；失败时才刷新封面。
+- 曲目标题 Tooltip 从文本节点移到整行（行本身可点击），修复 Windows 触摸 `nearestPressable` 将点击目标瞄到相邻艺人链接的问题；保留行点击/拖拽/选择。
+- 补齐 GTK4 数字键盘 Ctrl+KP_Add 处理（`GtkEventControllerKey`，capture 阶段），更新 `linux-app.py` 托盘 `IconPixmap` 校验。
+- 输出设备查询仅在设置首页/音频页刷新；accounts 等刷新结果与上次相同（`reflect.DeepEqual`）时不再重建页面；Romaji 测试在打开页面前注入已有结果；歌词逐字高亮在绘制时读取 `Painter.ReduceMotion()`。
+
+### 本地验证
+
+- `go test ./cmd/mixyun -count=1`：**通过**（96.039s；包含下载 IPA 字典后的全部 romaji/romanize 测试，不跳过）。
+- `go test ./cmd/mixyun -run '^(TestPhoneSearchFilters|TestComputerPages|TestLLMCustom|TestSortByPlays|TestLyricsRomajiOnceReady)$' -count=20`：通过。
+- `go test ./cmd/mixyun -run '^TestSungWordsStill$' -count=50`：通过。
+- `go vet ./...`：通过。
+- `bunx mygo vet .`：**0 条提示**（无忽略、无批量屏蔽）。
+- `bun run typecheck`：通过。
+- `bunx mygo i18n check .`：通过（en, zh-Hans 2417 条）。
+- 既有本机环境基线问题仍记录但不属于迁移改动：系统 ffmpeg 9.1 对测试样本帧数/结束时间判定差异；同一 D-Bus 会话中运行正式版时 MPRIS/portal 名称冲突（`dbus-run-session` 隔离下 `internal/portal`、`internal/nowplaying` 通过）。
+- 说明：`go test ./cmd/mixyun` 在其测试环境将代理指向黑洞端口，网络请求日志为预期失败，不影响本地数据夹具。
+
+### 最终提交与 CI
+
+- 最终代码提交：`670a6c58`（合并主线提交 `dfee1431`，基于 `origin/main` `4337c02b`）；PR：#277 https://github.com/Mixyun/mixyun/pull/277 。
+- CI run `51819305407`（2026-12-26）：Go Ubuntu、Go Windows、Go macOS、Nix and desktop checks、The release build on Ubuntu、Flatpak、Flatpak (Arm64)、Android、Audio output、linux/windows/mac/linux-arm packaging、Plugin SDK、Visual comparison、Website 全部通过；文档更新由后续 docs-only CI 校验。
+- 合并待用户审查与明确批准；本轮未执行合并。
+
+### 性能实测（真实二进制 / 同机对照）
+
+#### 1. 无头帧基准（Go benchmark，旧 main 4337c02b vs 新迁移 670a6c58，中位数）
+
+| 基准 | 旧基线 | 新迁移 | 对比 |
+| --- | ---: | ---: | ---: |
+| `BenchmarkFrameInputs` | 8,287 ns/op, 0 B, 0 allocs | 8,102 ns/op, 0 B, 0 allocs | 0.98× |
+| `BenchmarkLyricsStage/1280/reduce=false` | 5.638 ms/op, 320,653 B, 5,320 allocs | 4.590 µs/op, 0 B, 0 allocs | 约 1,228× 快 |
+| `BenchmarkLyricsStage/1280/reduce=true` | 271.472 µs/op, 14,880 B, 236 allocs | 4.558 µs/op, 0 B, 0 allocs | 约 60× 快 |
+| `BenchmarkLyricsStage/1920/reduce=false` | 5.875 ms/op, 334,412 B, 5,540 allocs | 4.764 µs/op, 0 B, 0 allocs | 约 1,233× 快 |
+| `BenchmarkLyricsStage/1920/reduce=true` | 343.330 µs/op, 17,129 B, 247 allocs | 4.587 µs/op, 0 B, 0 allocs | 约 75× 快 |
+| `BenchmarkScroll/home` | 11.956 ms/op, 1,029,333 B, 21,803 allocs | 2.912 ms/op, 1,478,304 B, 13,477 allocs | 4.1× 快 |
+| `BenchmarkScroll/liked-1000` | 17.821 ms/op, 750,986 B, 20,637 allocs | 2.814 ms/op, 1,192,021 B, 8,410 allocs | 6.3× 快 |
+| `BenchmarkScroll/settings` | 4.310 ms/op, 115,354 B, 4,929 allocs | 0.086 ms/op, 5,237 B, 49 allocs | 49.8× 快 |
+| `BenchmarkScroll/settings-find` | 75.646 ms/op, 4,032,755 B, 68,841 allocs | 0.123 ms/op, 7,681 B, 69 allocs | 615× 快 |
+| `BenchmarkGround`（8 个主题） | 12.24–27.67 ms/op | 2.81–3.16 ms/op | 4–9× 快 |
+| `BenchmarkNASScroll10000` | 11.107 ms/op，p95 15.92 ms，940,701 B，18,096 allocs | 1.998 ms/op，p95 3.05 ms，855,484 B，7,228 allocs | 5.6× 快，p95 5.2× 快 |
+| `BenchmarkMovingCover` | 475.1 µs/frame，decode 190 ms，held 22.01 MB，128 B/1 alloc | 401.4 µs/frame，decode 180 ms，held 22.01 MB，128 B/1 alloc | 帧 15.5% 快，decode 5% 快 |
+
+#### 2. 真实窗口冷启动（隔离环境、空白 profile、niri Wayland、DP-3 280 Hz）
+
+- 保留 OS/驱动缓存、连续 10 次启动到窗口出现：
+  - 旧：中位数 **294.9 ms**（均值 386.1，范围 271.2–1184.2）
+  - 新：中位数 **432.4 ms**（均值 951.9，范围 367.4–5671.9；首个样本为首次编译 GPU pipeline）
+- 首次无 GPU pipeline 缓存启动：旧约 1.1 s（10 次中位数 1130.9 ms），新约 4.5–5.7 s；新迁移日志显示第 2 帧 `present` 约 4.1–4.3 s，原因为 GTK4/Vulkan 首次编译 `awaiting specialized pipelines`，随后启动稳定在约 0.37–0.53 s。
+- 结论：新架构 warm-cold 启动中位数较旧版慢约 46%，首次冷缓存有 GTK4/Vulkan pipeline 编译尖峰，列为已知待优化项；测量在不覆盖正式安装版/用户数据的前提下完成；预览隔离环境不注册 URL scheme、不抢 MPRIS/媒体键。
+
+#### 3. 内存、CPU、GPU、VRAM（隔离环境、`MIXMUSIC_SILENT=1`、60 s 本地音频播放）
+
+| 状态 | 指标 | 旧基线 | 新迁移 |
+| --- | --- | ---: | ---: |
+| 空闲 | Go heap（in use / Sys / GCs） | 33 MB / 71 MB / 13 | 21 MB / 64 MB / 14 |
+| 空闲 | RSS / PSS / USS | 450.7 / 286.7 / 234.9 MB | 429.7 / 317.8 / 280.3 MB |
+| 空闲 | CPU（单核%） | 6.48% | 1.62% |
+| 空闲 | GPU 总利用率 / 总 VRAM / 应用 fb | 4.0% / 1605 MB / 99 MB | 4.3% / 1556 MB / 74 MB |
+| 播放中 | Go heap（in use / Sys / GCs） | 54 MB / 72 MB / 13 | 23 MB / 64 MB / 15 |
+| 播放中 | RSS / PSS / USS | 479.3 / 315.4 / 263.6 MB | 419.3 / 307.3 / 269.9 MB |
+| 播放中 | CPU（单核%） | 2.14% | 1.75% |
+| 播放中 | GPU 总利用率 / 总 VRAM / 应用 fb | 5.0% / 1605.6 MB / 99 MB | 5.0% / 1556 MB / 74 MB |
+
+（`nvidia-smi pmon` 应用 fb：旧 99 MB，新 74 MB；GPU 总利用率为桌面整体读数，空载桌面约 4%。“空闲”取样在启动 8 s 后，“播放中”在开始播放 3 s 后；同一运行内取样，单次样本存在 GC/调度波动。）
+
+#### 4. 重复进出 Now Playing（20 次，PSS / Go heap）
+
+- 旧基线：PSS 316.4 → 515.5 MB（+199.1），等待 5 s 后 495.7 MB；Go heap 40 → 103 → 109 MB。
+- 新迁移：PSS 307.0 → 330.5 MB（+23.5），等待 5 s 后 **305.4 MB**（回落到基线以下）；Go heap 47 → 53 → 55 MB。新实现重复进出后未保留页面级内存增长。
+
+#### 5. 实际重绘/帧统计（`MYGO_FRAME_STATS=all`，约 8 s 空闲 + 12 s 播放，含 60 s 本地音轨）
+
+- 旧基线：共 261 条帧日志（播放后 230），中位帧耗时 1.0 ms，p95 1.6 ms，中位每帧分配 1,104 次，播放后累计分配 20.55 MB。
+- 新迁移：共 179 条帧日志（播放后 155），中位帧耗时 0.3 ms，p95 0.9 ms，中位每帧分配 129 次，播放后累计分配 7.27 MB。
+- 新 MyGo `Tester.Stats()` 场景统计：滚动 60 步（180 帧）`made=44600 / measured=33442 / arranged=26451 / shaped=7450 / painted=36739 / reused=1077 / bindings=24552`（虚拟列表随视口补行）；逐字歌词 60 帧 `made=0 / measured=0 / arranged=0 / shaped=0 / painted=487 / reused=457 / bindings=0`；动图封面 60 帧 `made=0 / measured=0 / arranged=2 / painted=415 / reused=111 / bindings=0`；波浪进度 60 帧 `made=0 / measured=0 / arranged=0 / shaped=0 / painted=600 / reused=480 / bindings=0`。旧基线为即时模式每帧整窗构建，无对应的保留式节点计数；其 `BenchmarkLyricsStage` 每帧分配 5,320 次与上述结果对照。
+
+### 视觉对照
+
+- 本轮 PR CI `visual-comparison` 工作流（run `51819305407`）对 42 张旧/新截图执行像素对比（advisory）：精确像素变化均值 **3.235%**，通道差值 >16/255 均值 **2.787%**；Now Playing/Lyrics 1280 约 **1.00%**，10 张分享卡片 **0%**，最大为 `stats-overview-360` **19.23%**。本地另用 `TestRenderDesignLanguages` 生成 4 布局 × 2 主题 × 17 页面共 136 张旧/新截图，精确像素变化均值 **6.70%**（最大 34.19%，Now Playing 约 2.1%），通道差值 >16/255 的变化均值 **4.49%**。
+- 人工查看关键对照：`blend-mix-now-playing`（旧/新封面、标题、歌词舞台与底栏布局一致；新发现并修复了动态封面主色未跟随的问题）、`blend-mix-mini`（小窗布局/图标/进度一致）、`tiles-mix-home`（首页卡片布局一致，渐变/抗锯齿存在细微差异）。视觉回归不阻断主流程；完整旧/新/差分图在 `/tmp/opencode/visual-670a`、设计语言截图在 `/tmp/opencode/design/{old,new}`。
+
+### 隔离预览版交付
+
+- 应用目录：`~/.local/mixyun-mygo1-preview.app/`（二进制 `~/.local/mixyun-mygo1-preview.app/mixyun`）
+- 启动命令：`~/.local/bin/mixyun-preview`（设置 `MIXMUSIC_PREVIEW=1`、`MIXMUSIC_DATA_DIR=~/.local/mixyun-mygo1-preview.app/state`）
+- 已验证：首次启动显示 4 步欢迎向导；数据/配置/缓存/日志/锁全部在预览目录；第二次启动直接退出（单实例，窗口数保持 1）；无 preview 进程 MPRIS 名称；`xdg-mime` 的 `x-scheme-handler/mixmusic` 保持 `mixmusic.desktop`；预览运行后已清理 `state` 以便用户首次打开仍见向导；正式版 `~/.local/mixmusic.app` 未覆盖、PID 2827 未受干扰；测量使用空工作区 4 后已恢复工作区 1。
+
+### 已知问题与合并就绪
+
+- 新迁移首次无 GPU pipeline 缓存启动较慢（~4.5–5.7 s），warm-cache 中位数 432 ms（旧 295 ms）；建议后续在首启预编译/缓存 pipeline 或减少首帧 GPU batch。
+- 旧/新设计语言截图的精确像素差异主要来自动画进度、抗锯齿、渐变/封面主色与少量布局时序；无阻断性视觉缺失；CI visual 为 advisory。
+- 本机 FFmpeg 9.1 与同 D-Bus 会话正式版的既存环境测试问题不属于迁移回归；隔离后相关包测试通过；不以此弱化测试。
+- 所有 #270–#275 功能、MyGo 1.0 保留式实现、测试、构建与打包校验在最新提交上通过；`bunx mygo vet .` 0 条。PR #277 等待用户审查与明确批准后合并，**未自行合并**。
