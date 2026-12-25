@@ -545,25 +545,27 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 		style.NoShrink(true), style.Overflow(style.Clip),
 		style.Background(k.surface3),
 	)
-	ui.Dynamic(func() {
-		if !frame.InView(ui.InViewOptions{}).Get() {
-			return
-		}
-		b := s.art.get(s.artAt(images, size), s.artPixels(size))
-		// Hold the bar thumbnail while the full-size sleeve loads.
-		if b == nil && key == "sleeve" {
-			small := k.playerArtSize()
-			k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
-			if cached := s.art.m[k]; cached != nil {
-				b = cached.bmp
+	frame.Children(func() {
+		ui.Dynamic(func() {
+			if !frame.InView(ui.InViewOptions{}).Get() {
+				return
 			}
-		}
-		if b != nil {
-			ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
-		} else if key == "sleeve" {
-			frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
-			ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))
-		}
+			b := s.art.get(s.artAt(images, size), s.artPixels(size))
+			// Hold the bar thumbnail while the full-size sleeve loads.
+			if b == nil && key == "sleeve" {
+				small := k.playerArtSize()
+				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
+				if cached := s.art.m[k]; cached != nil {
+					b = cached.bmp
+				}
+			}
+			if b != nil {
+				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
+			} else if key == "sleeve" {
+				frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
+				ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))
+			}
+		})
 	})
 	return frame
 }

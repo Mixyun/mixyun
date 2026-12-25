@@ -626,7 +626,7 @@ func (s *shell) makeVideoView() {
 			v.web, v.view, v.families = web, web, families
 			s.a.SetVideoPage(web.Page())
 			v.link = newVideoLink(pageCall(web.Page()), s.svc.Player.Clock, func(st videoStatus) {
-				s.update(func() { s.videoTold(st) })
+				s.updateNoPage(func() { s.videoTold(st) })
 			})
 		})
 	}()
@@ -671,12 +671,19 @@ func (s *shell) videoTold(st videoStatus) {
 	} else {
 		v.statusSig.Set(st)
 	}
-	if st.Failed == "" || s.clipTold(st) {
+	if st.Failed == "" {
+		return
+	}
+	// A failure takes the picture away for the cover: remake the page so
+	// the sleeve that showed it builds its cover again.
+	if s.clipTold(st) {
+		s.refreshPageView()
 		return
 	}
 	if cur, ok := s.currentTrackPeek(); ok {
-		if res := s.videoSource(cur); res != nil && res.done && res.err == nil && res.value.Src == st.Src {
+		if res := s.videoSource(cur); res != nil && res.done && res.err == nil && res.value.Src == st.Src && !v.broken[cur.ID] {
 			s.videoFailed(cur, st.Failed)
+			s.refreshPageView()
 		}
 	}
 }

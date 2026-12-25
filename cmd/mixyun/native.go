@@ -1137,7 +1137,9 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 					if s.outputDevicesRev != nil {
 						s.outputDevicesRev.Set(s.outputDevicesRev.Peek() + 1)
 					}
-					if strings.HasPrefix(s.pagePath, "/settings") {
+					// Only the settings pages that show the output device's row need
+					// remaking: a fetch finishing elsewhere must not close a popup.
+					if s.pagePath == "/settings" || s.pagePath == "/settings/audio" {
 						s.refreshPageView()
 					}
 				}

@@ -234,7 +234,7 @@ func videoShell(t *testing.T, track media.Track) (*shell, *ui.Tester, *fakePage,
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
 	s.video.link = newVideoLink(page.call, func() time.Duration { return 0 }, func(st videoStatus) {
-		s.update(func() { s.videoTold(st) })
+		s.updateNoPage(func() { s.videoTold(st) })
 	})
 	t.Cleanup(s.video.link.close)
 	src := &app.VideoSource{Src: "stream://localhost/video/x?itag=243", MimeType: `video/webm; codecs="vp9"`, Width: 640, Height: 360, Init: 220}

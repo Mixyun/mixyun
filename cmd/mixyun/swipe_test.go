@@ -59,10 +59,9 @@ func TestPhoneTrackSwipes(t *testing.T) {
 	if !s.a.IsLiked(tr.ID) {
 		t.Fatal("Like didn't like the track")
 	}
-	// Let the window take in the library change before the row's actions
-	// are built again.
-	s.drain()
-	tt.Frame()
+	// Wait for the window to take in the library change, which remakes the
+	// row and its actions.
+	until(t, s, tt, "the row liked", func() bool { return tt.HasText(locales.PlayerUnlike()) })
 	settle(tt)
 	fingerSwipe(tt, 60, y, 300, y)
 	if _, ok := tt.Find(locales.SwipeUnlike()); !ok {

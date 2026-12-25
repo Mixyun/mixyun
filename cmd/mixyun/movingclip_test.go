@@ -60,7 +60,7 @@ func clipShell(t *testing.T) (*shell, *ui.Tester, *fakePage, *testClips) {
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
 	s.video.link = newVideoLink(page.call, func() time.Duration { return 0 }, func(st videoStatus) {
-		s.update(func() { s.videoTold(st) })
+		s.updateNoPage(func() { s.videoTold(st) })
 	})
 	t.Cleanup(s.video.link.close)
 	s.p.PlayTracks([]media.Track{testTracks[0]}, 0)
