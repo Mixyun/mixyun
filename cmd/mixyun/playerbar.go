@@ -118,6 +118,13 @@ func (k *look) barRoom() float32 {
 	return k.player
 }
 
+func (k *look) playerArtSize() float32 {
+	if k.player < 80 {
+		return k.player - 16
+	}
+	return 62
+}
+
 func (s *shell) nowPlayingInfo(compact bool) {
 	m := s.playback
 	k := &s.lk
@@ -125,11 +132,9 @@ func (s *shell) nowPlayingInfo(compact bool) {
 		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		return
 	}
-	size := float32(62)
-	if k.player < 80 {
-		size = k.player - 16
-	}
-	sizeR := ui.Current().Size()
+	size := k.playerArtSize()
+	c := ui.Current()
+	sizeR := c.Size()
 	ui.Show(func() bool { return !m.Current.Get().Present }, func() {
 		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 	}, func() {
@@ -141,9 +146,19 @@ func (s *shell) nowPlayingInfo(compact bool) {
 				return
 			}
 			tr := t.Track
-			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
+			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer), coverFlight(tr.ID, stageExitAnim)).Label(locales.PlayerOpenNowPlaying())
 			art.ContextMenu(func(menu *ui.Menu) { s.trackMenu(menu, tr) })
-			art.OnClick(func() { s.navigate("/now-playing") })
+			art.OnClick(func() {
+				if !c.Preferences().ReduceMotion {
+					if s.move.coverAnim != nil {
+						s.move.coverAnim.Jump(0)
+					}
+					s.move.coverRise = nil
+					s.move.coverArmed = false
+					s.setFromBar(true)
+				}
+				s.navigate("/now-playing")
+			})
 			art.Children(func() { s.cover("player-cover", tr.Artwork, size, false) })
 			if compact {
 				art.Tooltip(trackLine(tr))

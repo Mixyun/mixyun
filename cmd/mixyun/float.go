@@ -617,6 +617,7 @@ func (s *shell) floatProgress(m *playbackui.Model, layout *ui.Memo[floatLayout],
 		})
 		ui.Watch(func() bool { return seek.FocusVisible() }, func(v, _ bool) { focus.Set(v) })
 		rtl := ui.NewMemo(func() bool { return c.Direction() == ui.RightToLeft })
+		active := c.WindowActive()
 		rise := ui.AnimateTo(func() float32 {
 			if s.chromeRev != nil {
 				_ = s.chromeRev.Get()
@@ -669,7 +670,8 @@ func (s *shell) floatProgress(m *playbackui.Model, layout *ui.Memo[floatLayout],
 					rest.X = mirror(track.X + track.W)
 				}
 				p.Fill(rest, style.Palette.Border, h/2)
-				strokeWave(p, &points, track.X+h/2, x-h/2, cy, h, riseV*waveHeight, still, mirror, style.Palette.Accent)
+				activeNow := active.Peek() || hover.Peek() || seeking.Peek()
+				strokeWave(p, &points, track.X+h/2, x-h/2, cy, h, riseV*waveHeight, still, activeNow, mirror, style.Palette.Accent)
 			}
 			s.paintMarks(p, ui.Rect{X: r.X + kw/2, Y: track.Y, W: r.W - kw, H: h}, d, rightToLeft)
 			floatKnobStyle(t, knob, held, focus.Peek())(p)

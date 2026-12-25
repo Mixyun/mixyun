@@ -13,7 +13,7 @@ import (
 
 // pseudoPages are the pages TestPseudoLocale reads under en-XA.
 var pseudoPages = []string{"/", "/library", "/library/liked", "/now-playing", "/search?q=midnight", "/explore", "/stats", "/marketplace",
-	"/settings/appearance", "/settings/playback", "/settings/accounts", "/settings/plugins", "/settings/desktop", "/settings/shortcuts", "/settings/about"}
+	"/settings/appearance", "/settings/playback", "/settings/accounts", "/settings/plugins", "/settings/desktop", "/settings/assistants", "/settings/shortcuts", "/settings/about"}
 
 // english is a text of two English words or more: the pseudo locale accents
 // and brackets every message of the catalogs, so one without brackets is

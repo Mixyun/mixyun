@@ -19,6 +19,20 @@ import (
 func (s *shell) view() {
 	c := ui.Current()
 	s.usePlayback(c)
+	// The artwork and controls rise into Now Playing from the player bar on
+	// one window-long animated value, so rebuilding the page does not
+	// restart it.
+	anim := ui.NewAnimated(0, stageEnterAnim)
+	s.move.coverAnim = anim
+	s.move.coverRise = nil
+	s.move.coverArmed = false
+	ui.Watch(anim.Settled, func(settled, _ bool) {
+		if settled && s.move.coverArmed && s.move.fromBar {
+			s.setFromBar(false)
+			s.move.coverRise = nil
+			s.move.coverArmed = false
+		}
+	})
 	s.post = c.Post
 	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
 		s.stopSearch()
@@ -260,6 +274,9 @@ func (s *shell) dialogs() {
 // as pageScroll does, or as lists, which build only the rows in view.
 func (s *shell) mainPane() {
 	s.followPage()
+	if s.move.fromBar && s.move.coverRise == nil && s.move.coverAnim != nil {
+		s.move.coverRise = s.move.coverAnim
+	}
 	s.router.View(func(r *ui.Route) {
 		// The page's own column, which its move poses.
 		page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))

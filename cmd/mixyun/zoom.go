@@ -302,7 +302,7 @@ func (s *shell) setMenuBar() {
 func (s *shell) plusKeys() bool {
 	for _, cmd := range s.commands() {
 		if cmd.id == "view.zoomIn" {
-			return slices.Contains(s.shortcutsOf(cmd), "Mod+Shift+=")
+			return slices.Contains(s.shortcutsOf(cmd, &[2]string{}), "Mod+Shift+=")
 		}
 	}
 	return false

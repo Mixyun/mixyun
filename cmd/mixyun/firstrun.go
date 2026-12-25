@@ -12,6 +12,8 @@ import (
 type welcomeGuide struct {
 	open bool
 	step int
+
+	syncOpen, accountsOpen, lyricsOpen, agentOpen bool
 }
 
 // welcomeSteps are the steps of the guide of the first launch: each builds
@@ -19,21 +21,64 @@ type welcomeGuide struct {
 // them, so that Next straight through is a working setup. The steps change
 // at once, without sliding, for the desktop that asks for less motion too.
 var welcomeSteps = []func(*shell){
-	(*shell).languageSettings,
-	// A computer that joins the others first takes their settings in,
-	// which the steps after show.
-	(*shell).welcomeSync,
+	func(s *shell) {
+		s.languageSettings()
+		// Import settings before customizing this computer.
+		s.welcomeOption("sync", locales.SettingsTabSync(), &s.welcome.syncOpen, s.welcomeSync)
+	},
+	func(s *shell) {
+		s.sourceSettings()
+		s.welcomeOption("accounts", locales.SettingsTabAccounts(), &s.welcome.accountsOpen, s.accountSettings)
+	},
 	func(s *shell) {
 		s.themeSettings()
 		s.layoutSettings()
 	},
-	(*shell).sourceSettings,
-	(*shell).accountSettings,
 	func(s *shell) {
-		s.group(locales.LyricsSettingsGroup(), func() { s.translateToRow() })
+		s.startSettings()
+		s.welcomeOption("lyrics", locales.LyricsSettingsGroup(), &s.welcome.lyricsOpen, func() { s.translateToRow() })
+		s.welcomeOption("agent", locales.AgentSetupTitle(), &s.welcome.agentOpen, s.agentSetup)
 	},
-	(*shell).startSettings,
-	(*shell).agentSetup,
+}
+
+// Keep optional forms closed until requested. Back preserves open sections.
+func (s *shell) welcomeOption(key, label string, open *bool, show func()) {
+	f := &s.find
+	if f.welcomeOptions == nil {
+		f.welcomeOptions = map[string]*ui.Signal[bool]{}
+	}
+	sig := f.welcomeOptions[key]
+	if sig == nil {
+		sig = ui.NewSignal(*open)
+		f.welcomeOptions[key] = sig
+	} else if sig.Peek() != *open {
+		sig.Set(*open)
+	}
+	k := &s.lk
+	b := s.buttonBase().Key("welcome-"+key).Label(label).Expanded(func() bool { return sig.Get() }).
+		Style(style.Gap(8), style.Height(40), style.AlignSelf(style.Start), style.Cursor(style.CursorPointer)).
+		Group()
+	b.OnClick(func() {
+		*open = !*open
+		sig.Set(*open)
+	})
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if sig.Get() {
+				return icon("chevronDown")
+			}
+			return icon("chevronRight")
+		}).Style(style.FontSize(16), style.TextColor(k.text), style.GroupHover(style.TextColor(k.accent)))
+		ui.Text(label).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.GroupHover(style.TextColor(k.accent)))
+	})
+	ui.Show(sig.Get, show)
+}
+
+// resetWelcomeOptions closes the guide's optional forms on a fresh opening.
+func (s *shell) resetWelcomeOptions() {
+	for _, sig := range s.find.welcomeOptions {
+		sig.Set(false)
+	}
 }
 
 // welcomeSignals are the guide's open and step signals, made from the
@@ -67,6 +112,7 @@ func (s *shell) welcomeFirstRun() {
 // openWelcome opens the guide of the first launch again, at its first step.
 func (s *shell) openWelcome() {
 	s.welcome = welcomeGuide{open: true}
+	s.resetWelcomeOptions()
 	open, step := s.welcomeSignals()
 	step.Set(0)
 	open.Set(true)
@@ -87,6 +133,7 @@ func (s *shell) welcomeDialog() {
 		}
 		// Closed: the next opening starts at the first step.
 		s.welcome = welcomeGuide{}
+		s.resetWelcomeOptions()
 		if step.Peek() != 0 {
 			step.Set(0)
 		}

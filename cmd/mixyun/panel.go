@@ -1013,10 +1013,15 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		})
 		mask := ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: lyricEdges}}
 		ui.Effect(func() {
+			// A moving gradient mask is rasterized again on every translated
+			// frame, so let the page motion carry the lyrics until it settles.
+			if s.move.moveRev != nil {
+				s.move.moveRev.Get()
+			}
 			a := active.Get()
 			rd := reading.Get()
 			pick := s.lyricPick.picking(t.ID)
-			if synced && a >= 0 && !rd && !pick {
+			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving {
 				list.Mask(mask)
 			} else {
 				list.Mask()

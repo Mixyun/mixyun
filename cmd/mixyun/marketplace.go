@@ -5,12 +5,14 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -24,6 +26,15 @@ var marketTabs = []string{"themes", "plugins", "sources"}
 
 // marketSourcesTab is the index of the built-in music sources in marketTabs.
 const marketSourcesTab = 2
+
+// marketSourceQRLogin names the community music-source plugins known to
+// offer QR sign-in, so their card can offer install and sign in before the
+// plugin runs. Once a plugin is loaded, its registered source decides.
+var marketSourceQRLogin = map[string]bool{
+	"netease":  true,
+	"qqmusic":  true,
+	"bilibili": true,
+}
 
 // marketplacePage shows the themes and plugins of the community registry.
 func (s *shell) marketplacePage(tab string) {
@@ -66,13 +77,23 @@ func (s *shell) marketplacePage(tab string) {
 		if selected == 1 {
 			kind = addons.KindPlugin
 		}
-		ui.RichText(func() {
-			ui.Text(locales.MarketplaceCommunity())
-			if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
-				s.linkOf(locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
+		ui.Row().Style(style.Align(style.Center), style.Margin(0, 0, 24, 0), style.Gap(12)).Children(func() {
+			ui.RichText(func() {
+				ui.Text(locales.MarketplaceCommunity())
+				if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
+					s.linkOf(locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
+				}
+				ui.Text(locales.MarketplaceShareEnd())
+			}).Style(style.Grow(1), style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			if kind == addons.KindPlugin {
+				refresh := s.button("marketplace-refresh", locales.MarketplaceRefresh(), false).Disabled(func() bool { return !reg.done || reg.refreshing })
+				refresh.OnClick(func() {
+					if reg.refresh() {
+						s.syncRefreshState()
+					}
+				})
 			}
-			ui.Text(locales.MarketplaceShareEnd())
-		}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 24))
+		})
 		switch {
 		case !reg.done:
 			s.loading()
@@ -183,6 +204,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 	k := &s.lk
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
+	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
 	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(300), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
 		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
@@ -259,6 +281,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 					ui.Text(k.sentence(locales.MarketplaceOlder())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				default:
 					label := locales.MarketplaceInstall()
+					if login && !has {
+						label = locales.MarketplaceInstallAndSignIn()
+					}
 					switch {
 					case busy:
 						label = locales.MarketplaceInstalling()
@@ -274,6 +299,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 							s.install(kind, e, sourceURL)
 						}
 					})
+				}
+				if login && has && !builtin {
+					s.marketLoginButton(e)
 				}
 				// The theme shown, which, while the themes follow the system,
 				// is the light or the dark one.
@@ -297,7 +325,25 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 	s.installingAddon = e.ID
 	_, _, had := s.installed(kind, e.ID)
 	go func() {
-		_, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e.ID)
+		inv, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e.ID)
+		autoSignIn := false
+		sourceID := e.Source
+		if err == nil && kind == addons.KindPlugin && !had {
+			if p, ok := pluginOfInventory(inv, e.ID); ok {
+				if p.Source != "" {
+					sourceID = p.Source
+				}
+				if sourceID != "" {
+					if _, err := s.svc.Preferences.Update(func(st *settings.Settings) {
+						if !slices.Contains(st.EnabledPlugins, e.ID) {
+							st.EnabledPlugins = append(slices.Clone(st.EnabledPlugins), e.ID)
+						}
+					}); err == nil {
+						autoSignIn = true
+					}
+				}
+			}
+		}
 		s.update(func() {
 			s.installingAddon = ""
 			if err != nil {
@@ -307,6 +353,12 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 			message := locales.MarketplaceInstalled(e.Name)
 			if had {
 				message = locales.MarketplaceUpdated(e.Name)
+			}
+			if autoSignIn {
+				// The plugin is enabled and its sign-in dialog opens on its own.
+				s.refresh()
+				s.pushNote(notice(message))
+				return
 			}
 			// What was installed is one click away from use.
 			id := e.ID
@@ -321,6 +373,153 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 			}
 			s.pushActionToast(use)
 		})
+		if autoSignIn {
+			s.waitForPluginQR(e.ID, sourceID)
+		}
+	}()
+}
+
+// pluginOfInventory returns the installed manifest of id.
+func pluginOfInventory(inv addons.Inventory, id string) (addons.Plugin, bool) {
+	for _, p := range inv.Plugins {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return addons.Plugin{}, false
+}
+
+// pluginLoginSource returns the loaded music source of a marketplace plugin
+// that supports QR sign-in.
+func (s *shell) pluginLoginSource(e addons.Entry) (pluginsources.Entry, bool) {
+	for _, src := range s.a.PluginSources().List() {
+		if src.Plugin != e.ID {
+			continue
+		}
+		if e.Source != "" && src.ID != e.Source {
+			continue
+		}
+		if src.Auth && src.QR {
+			return src, true
+		}
+	}
+	return pluginsources.Entry{}, false
+}
+
+// pluginLoaded reports whether a source of the marketplace plugin is loaded.
+func (s *shell) pluginLoaded(e addons.Entry) bool {
+	for _, src := range s.a.PluginSources().List() {
+		if src.Plugin == e.ID && (e.Source == "" || src.ID == e.Source) {
+			return true
+		}
+	}
+	return false
+}
+
+// pluginSupportsQRLogin reports whether a marketplace plugin offers QR
+// sign-in. A loaded source's declared capability is authoritative; before a
+// plugin runs, the known community login sources are recognized.
+func (s *shell) pluginSupportsQRLogin(e addons.Entry) bool {
+	if _, ok := s.pluginLoginSource(e); ok {
+		return true
+	}
+	if s.pluginLoaded(e) {
+		return false
+	}
+	source := e.Source
+	if source == "" {
+		source = e.ID
+	}
+	return marketSourceQRLogin[source]
+}
+
+// installedPlugin returns the installed manifest of a marketplace plugin.
+func (s *shell) installedPlugin(e addons.Entry) (addons.Plugin, bool) {
+	return pluginOfInventory(addons.Inventory{Plugins: s.inv.Plugins}, e.ID)
+}
+
+// marketLoginButton shows the account state or sign-in button beside an
+// installed login plugin's card action.
+func (s *shell) marketLoginButton(e addons.Entry) {
+	k := &s.lk
+	if src, ok := s.pluginLoginSource(e); ok {
+		res := s.pluginAccountStatus(src.Source)
+		if res.done && res.err == nil && res.value.SignedIn {
+			who := locales.AccountSettingsSignedIn()
+			if res.value.Name != "" {
+				who = locales.AccountSettingsSignedInAs(res.value.Name)
+			}
+			ui.Text(who).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+			return
+		}
+		b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return !res.done || s.signingIn != "" })
+		b.OnClick(func() {
+			s.startPluginQR(src)
+		})
+		return
+	}
+	b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return s.signingIn != "" })
+	b.OnClick(func() {
+		s.marketPluginSignIn(e)
+	})
+}
+
+// marketPluginSignIn enables an installed login plugin and opens its QR
+// sign-in once its source registers.
+func (s *shell) marketPluginSignIn(e addons.Entry) {
+	p, ok := s.installedPlugin(e)
+	if !ok {
+		return
+	}
+	source := p.Source
+	if source == "" {
+		source = e.Source
+	}
+	if slices.Contains(s.set.EnabledPlugins, p.ID) {
+		s.waitForPluginQR(p.ID, source)
+		return
+	}
+	s.enablePluginThen(p, true, func() { s.waitForPluginQR(p.ID, source) })
+}
+
+// waitForPluginQR waits for an enabled plugin to register its source, then
+// opens QR sign-in unless its account is already signed in.
+func (s *shell) waitForPluginQR(pluginID, sourceID string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for {
+			reg := s.a.PluginSources()
+			found := false
+			var entry pluginsources.Entry
+			for _, src := range reg.List() {
+				if src.Plugin != pluginID {
+					continue
+				}
+				if sourceID != "" && src.ID != sourceID {
+					continue
+				}
+				entry, found = src, true
+				if src.Auth && src.QR {
+					break
+				}
+			}
+			if found {
+				if !entry.Auth || !entry.QR {
+					return
+				}
+				if st, err := reg.Account(ctx, entry.Source); err == nil && st.SignedIn {
+					return
+				}
+				s.update(func() { s.startPluginQR(entry) })
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(25 * time.Millisecond):
+			}
+		}
 	}()
 }
 

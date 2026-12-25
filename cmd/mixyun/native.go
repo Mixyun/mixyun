@@ -133,6 +133,11 @@ type shell struct {
 	oneMode   bool
 	art       *artworks
 	loads     map[string]any
+	loadClock uint64
+	// Player dwell time and last desktop heap reclamation.
+	playerSince, lastRelease time.Time
+	playerTrimmed            bool
+	playerCancel             func()
 	// lyricsProviders is the provider revision the lyrics loads in loads
 	// were fetched with; a change drops them so each window asks again.
 	lyricsProviders   uint64
@@ -294,8 +299,9 @@ type shell struct {
 	// frameSearchSources is the plugin sources captured once at the start
 	// of a frame, so scope indices, labels and result selection all use the
 	// same ordered list even if a plugin unregisters a source mid-frame.
-	frameSearchSources []searchSourceInfo
-	frameSourcesSet    bool
+	frameSearchSources   []searchSourceInfo
+	frameSourcesSet      bool
+	frameSourcesRevision uint64
 	// searchSort is the order chosen for the search results (searchsort.go).
 	searchSort        searchSorting
 	searchGroups      searchGroupState
@@ -498,8 +504,9 @@ type shell struct {
 	// plainKeys are the commands' keys without modifiers that a focused
 	// control takes, as the frame's runShortcuts found them;
 	// themeCommands choose the themes, made once for the add-ons.
-	plainKeys     []plainKey
-	themeCommands []command
+	plainKeys              []plainKey
+	themeCommands          []command
+	keyCommands, styleKeys []command
 	// offer is the new version the window offers, until the user answers;
 	// updating is set while it downloads, updated once it is installed.
 	offer                   *app.Release
@@ -570,6 +577,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
 		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, used: map[string]bool{}, missingMemos: map[string]missingMemo{}}
 	s.lyricsTimingRev = ui.NewSignal(uint64(0))
+	s.move.moveRev = ui.NewSignal(0)
 	s.nowControls.vis = ui.NewSignal(false)
 	s.outputDevicesRev = ui.NewSignal(uint64(0))
 	s.stop = append(s.stop, a.OnLyricsOffset(s.bumpLyricsTiming), a.OnLyricsProvider(s.lyricsProviderChanged))
@@ -617,8 +625,8 @@ func (s *shell) start() {
 		s.keepColors,
 		// No frame comes while the window is hidden, as in the tray, or
 		// minimized, to stop the picture of a music video.
-		s.win.OnHide(func() { s.update(s.idleVideo) }),
-		s.win.OnMinimize(func() { s.update(s.idleVideo) }),
+		s.win.OnHide(func() { s.update(s.idleWindow) }),
+		s.win.OnMinimize(func() { s.update(s.idleWindow) }),
 		// Music files dropped on the window play.
 		s.win.OnFileDrop(s.dropFiles),
 		s.closeVideo,
@@ -641,6 +649,12 @@ func (s *shell) follow(stop ...func()) {
 	s.win.OnClosed(func() {
 		s.cancelPluginQR()
 		s.closePlayback()
+		if s.move.leaveCancel != nil {
+			s.move.leaveCancel()
+		}
+		if s.playerCancel != nil {
+			s.playerCancel()
+		}
 		for _, fn := range s.stop {
 			fn()
 		}
@@ -1025,9 +1039,11 @@ func (s *shell) open(target string) {
 
 // loaded is what a page shows that comes from the network.
 type loaded[T any] struct {
-	value T
-	err   error
-	done  bool
+	used    uint64
+	pending bool
+	value   T
+	err     error
+	done    bool
 	// again has fetch ask once more; asks counts the times it asked, and
 	// answers the answers it took.
 	again   bool
@@ -1076,6 +1092,8 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 		l = &loaded[T]{}
 		s.loads[key] = l
 	}
+	s.loadClock++
+	l.used = s.loadClock
 	l.start = func() {
 		l.asks++
 		l.askedAt = time.Now().Round(0)
@@ -1092,6 +1110,10 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 				// Ignore answers superseded by another ask or an invalidation.
 				if l.asks != ask || s.loads[key] != l {
 					return
+				}
+				l.pending = false
+				if prefix, limit := queryBudget(key); limit > 0 {
+					defer s.pruneQueries(prefix, limit)
 				}
 				l.refreshing, l.quiet = false, false
 				if (refreshing || quiet) && err != nil && l.done && l.err == nil {
@@ -1121,6 +1143,7 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 	if ok && !l.again {
 		return l
 	}
+	l.pending = true
 	l.again = false
 	l.start()
 	return l

@@ -37,6 +37,7 @@ func (l *loaded[T]) refresh() bool {
 		return false
 	}
 	l.refreshing = true
+	l.pending = true
 	l.start()
 	return true
 }
@@ -120,6 +121,7 @@ func (s *shell) keepShown() {
 		clear(s.showing)
 		s.shownGen = s.collectGen
 	}
+	s.playbackMemory(c)
 	s.syncRefreshState()
 	if s.refreshAt == "" || s.refreshing() {
 		return

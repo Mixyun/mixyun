@@ -80,6 +80,7 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 
 	rtl := ui.NewMemo(func() bool { return c.Direction() == ui.RightToLeft })
 	still := ui.NewMemo(func() bool { return c.Preferences().ReduceMotion })
+	windowActive := c.WindowActive()
 	rise := ui.AnimateTo(func() float32 {
 		if s.chromeRev != nil {
 			_ = s.chromeRev.Get()
@@ -123,7 +124,8 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 			if active {
 				p.Fill(ui.Rect{X: rx, Y: y, W: r.W - part + line/2, H: line}, thick, 2)
 			}
-			strokeWave(p, &points, r.X+line/2, r.X+part-line/2, y+line/2-amp, line, riseV*amp, still.Peek(), mirror, rest)
+			animate := active || windowActive.Peek()
+			strokeWave(p, &points, r.X+line/2, r.X+part-line/2, y+line/2-amp, line, riseV*amp, still.Peek(), animate, mirror, rest)
 		}
 		if !active {
 			if !waving {

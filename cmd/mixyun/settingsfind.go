@@ -71,6 +71,8 @@ type settingsFind struct {
 	// welcomeOpen and welcomeStep are the guide of the first launch.
 	welcomeOpen *ui.Signal[bool]
 	welcomeStep *ui.Signal[int]
+	// welcomeOptions are the guide's optional forms, open or closed.
+	welcomeOptions map[string]*ui.Signal[bool]
 	// The command palette's state.
 	paletteOpenSig  *ui.Signal[bool]
 	paletteQuerySig *ui.Signal[string]

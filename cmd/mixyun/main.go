@@ -137,6 +137,11 @@ func main() {
 	} else {
 		defer stop()
 	}
+	// Overlap font registration with Linux toolkit startup. Open still
+	// waits on fontsOnce before building the first view.
+	if runtime.GOOS == "linux" {
+		go registerFonts()
+	}
 	a.Bind()
 	mygo.App.OnSecondInstance(a.SecondInstance)
 	mygo.App.OnActivate(a.Activate)

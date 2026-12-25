@@ -1,9 +1,9 @@
 package main
 
-// Settings › Desktop › AI assistants (#477): whether the AI assistants of
-// this computer that speak MCP may control MixMusic, how to add MixMusic
-// to one, and those connected. It is off at first; internal/app's
-// assistant*.go serves them, through internal/mcp.
+// Settings › AI assistants (#477): whether external MCP assistants may
+// query or control MixMusic, their permissions, how to connect one, and
+// those connected. It is off at first; internal/app's assistant*.go serves
+// them, through internal/mcp.
 
 import (
 	_ "embed"
@@ -15,7 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-func init() { addSettings("desktop", 20, (*shell).assistantSettings) }
+func init() { addSettings("assistants", 10, (*shell).assistantSettings) }
 
 // The words of the settings' search, and where the docs tell how to add
 // MixMusic to an assistant.
@@ -46,7 +46,7 @@ func (s *shell) agentSetup() {
 func (s *shell) assistantSettings() {
 	s.agentSetup()
 	k := &s.lk
-	s.group(locales.AssistantsTitle(), func() {
+	s.group(locales.AssistantsAccess(), func() {
 		enabled := ui.NewSignal(s.set.AssistantControl)
 		s.row(locales.AssistantsSwitch(), locales.AssistantsAbout(), func() {
 			el := s.pointerKeys(ui.Switch(enabled, "").Label(locales.AssistantsSwitch()))
@@ -58,6 +58,19 @@ func (s *shell) assistantSettings() {
 		// The switch's new value follows the settings value; rebuild what
 		// shows below it with Show.
 		ui.Show(enabled, func() {
+			grant := func(key, title, note string, setting *bool) {
+				sig := ui.NewSignal(*setting)
+				s.row(title, note, func() {
+					el := s.pointerKeys(ui.Switch(sig, "").Label(title))
+					el.OnChange(func() {
+						*setting = sig.Peek()
+						s.save()
+					})
+				}, assistantWords)
+			}
+			grant("assistant-playback", locales.AssistantsPlayback(), locales.AssistantsPlaybackNote(), &s.set.AssistantPlayback)
+			grant("assistant-queue", locales.AssistantsQueue(), locales.AssistantsQueueNote(), &s.set.AssistantQueue)
+			grant("assistant-playlists", locales.AssistantsPlaylists(), locales.AssistantsPlaylistsNote(), &s.set.AssistantPlaylists)
 			st := s.svc.System.AssistantStatus()
 			if st.Problem != "" {
 				s.rowWith(locales.AssistantsProblemTitle(), func() {

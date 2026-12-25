@@ -22,10 +22,6 @@ const (
 	waveHeight = 2.5
 	// wavePeriod is how long the wave takes to move its length along.
 	wavePeriod = 2 * time.Second
-	// waveRate is how many frames a second the wave moves at: it moves
-	// half a DIP a frame, which more frames, each painting the window again,
-	// would show no more smoothly.
-	waveRate = 30
 	// waveEase is how long the wave takes to lie flat as the track pauses,
 	// and to rise again as it plays.
 	waveEase = 400 * time.Millisecond
@@ -89,7 +85,10 @@ func wavySliderView(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, ma
 	sl := ui.SliderBase(v, lo, hi).Style(style.Height(t.Space(5)), style.MinWidth(t.Space(20)), style.Padding(0, kw/2, 0, kw/2)).FocusRing(false)
 	rtl := c.Direction() == ui.RightToLeft
 	pressed := ui.NewSignal(false)
+	hover := ui.NewSignal(false)
+	active := c.WindowActive()
 	sl.OnPress(func(down bool) { pressed.Set(down) })
+	sl.OnHover(func(in bool) { hover.Set(in) })
 	held := ui.AnimateTo(func() float32 {
 		if pressed.Get() {
 			return 1
@@ -134,7 +133,8 @@ func wavySliderView(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, ma
 				rest.X = mirror(track.X + track.W)
 			}
 			p.Fill(rest, style.Palette.Border, h/2)
-			strokeWave(p, &points, track.X+h/2, x-h/2, cy, h, riseNow*waveHeight, still, mirror, style.Palette.Accent)
+			activeNow := active.Peek() || hover.Peek() || pressed.Peek()
+			strokeWave(p, &points, track.X+h/2, x-h/2, cy, h, riseNow*waveHeight, still, activeNow, mirror, style.Palette.Accent)
 		}
 		if marks != nil {
 			marks(p, ui.Rect{X: r.X + kw/2, Y: track.Y, W: r.W - kw, H: h}, rtl)
@@ -153,12 +153,11 @@ func wavySliderView(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, ma
 // height above cy and falling as far below it, in col, reusing *points. It
 // moves along from the frame's time unless still is set, and mirror maps
 // the x of a point, to run it right to left.
-func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height float32, still bool, mirror func(float32) float32, col style.Color) {
+func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height float32, still, active bool, mirror func(float32) float32, col style.Color) {
 	phase := float32(0)
 	if !still {
 		phase = wavePhase(p.Now())
-		p.AnimationFrameRate(waveRate)
-		p.AnimationFrame()
+		decorationFrame(p, active, 30)
 	}
 	*points = wavePoints((*points)[:0], x0, x1, cy, height, phase)
 	for i := range *points {
@@ -225,5 +224,35 @@ func paintKnob(p *ui.Painter, t *ui.Theme, k ui.Rect, held float32, focus bool) 
 	}
 	if focus {
 		p.FocusRing(k, rad)
+	}
+}
+
+// playbackFrame follows the display during active playback drawings. Keep
+// the cheaper cadence on phones and software renderers. Callers handle
+// silent, idle and reduced-motion states before requesting a repaint.
+func playbackFrame(p *ui.Painter, fallback float32) {
+	if !onPhone && p.Accelerated() {
+		p.AnimationFrame()
+		return
+	}
+	p.AnimationFrameRate(fallback)
+	// Software and headless renderers pace on their timer alone; keep the
+	// window asking for frames so the motion still advances.
+	if !p.Accelerated() {
+		p.AnimationFrame()
+	}
+}
+
+// Unfocused desktop windows may still be visible beside another app.
+// Keep decorative motion at its fallback rate until focus or interaction
+// returns. Lyrics have their own display-paced clock.
+func decorationFrame(p *ui.Painter, active bool, fallback float32) {
+	if active {
+		playbackFrame(p, fallback)
+		return
+	}
+	p.AnimationFrameRate(fallback)
+	if !p.Accelerated() {
+		p.AnimationFrame()
 	}
 }

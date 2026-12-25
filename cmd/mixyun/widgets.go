@@ -550,6 +550,14 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 			return
 		}
 		b := s.art.get(s.artAt(images, size), s.artPixels(size))
+		// Hold the bar thumbnail while the full-size sleeve loads.
+		if b == nil && key == "sleeve" {
+			small := k.playerArtSize()
+			k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
+			if cached := s.art.m[k]; cached != nil {
+				b = cached.bmp
+			}
+		}
 		if b != nil {
 			ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
 		} else if key == "sleeve" {

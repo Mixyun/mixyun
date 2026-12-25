@@ -12,10 +12,41 @@ import (
 // from where it starts (from), in the first frame of it (starting), until
 // it stops (posing).
 type pageMove struct {
+	leaving          bool
+	fromBar          bool
 	path             string // the path shown last
 	from             style.Transform
 	posing, starting bool
 	frames           int
+	// coverRise is the progress of the artwork and controls rising into
+	// Now Playing from the player bar; moveRev wakes bindings that follow
+	// fromBar and leaving.
+	coverAnim   *ui.Animated
+	coverRise   *ui.Animated
+	coverArmed  bool
+	moveRev     *ui.Signal[int]
+	leaveCancel func()
+}
+
+// markMove wakes the bindings that follow the page's move to or from Now Playing.
+func (s *shell) markMove() {
+	if s.move.moveRev != nil {
+		s.move.moveRev.Set(s.move.moveRev.Peek() + 1)
+	}
+}
+
+func (s *shell) setFromBar(on bool) {
+	if s.move.fromBar != on {
+		s.move.fromBar = on
+		s.markMove()
+	}
+}
+
+func (s *shell) setLeaving(on bool) {
+	if s.move.leaving != on {
+		s.move.leaving = on
+		s.markMove()
+	}
 }
 
 // detailPages are the first parts of the paths of pages one level deeper
@@ -56,11 +87,39 @@ func (s *shell) followPage() {
 	c := ui.Current()
 	m := &s.move
 	path := s.router.Path()
+
+	if !s.desktopPlaying() || c.Preferences().ReduceMotion || s.phone.on {
+		s.setFromBar(false)
+	}
+	if m.fromBar {
+		// The cover flies in from the bar, and the page's controls rise in
+		// place; it is not posed a second time as a page entry.
+		s.setLeaving(false)
+		m.path, m.posing = path, false
+		return
+	}
 	if path == m.path {
 		return
 	}
 	old := m.path
 	m.path = path
+	if path == "/now-playing" {
+		s.setLeaving(false)
+		if m.leaveCancel != nil {
+			m.leaveCancel()
+			m.leaveCancel = nil
+		}
+	}
+	if old == "/now-playing" && path != "/now-playing" && !s.phone.on && !c.Preferences().ReduceMotion {
+		s.setLeaving(true)
+		if m.leaveCancel != nil {
+			m.leaveCancel()
+		}
+		m.leaveCancel = c.After(stageExitAnim.Spring.SettleTime(), func() {
+			m.leaveCancel = nil
+			s.setLeaving(false)
+		})
+	}
 	if old == "" || !s.lk.moves() {
 		return
 	}
@@ -103,4 +162,11 @@ func stageHiddenPose(w float32) style.Transform {
 		return style.Transform{YPercent: 10, Scale: 0.95}
 	}
 	return style.Transform{Y: 20, Scale: 0.96}
+}
+
+// Match only the same track so that a skip cannot carry the previous sleeve back.
+type playingCoverID string
+
+func coverFlight(id string, anim ui.Animation) style.Attr {
+	return ui.Animate(&ui.Transition{Match: playingCoverID(id), Fly: true, ScaleContent: true, Animation: anim, Colors: true})
 }

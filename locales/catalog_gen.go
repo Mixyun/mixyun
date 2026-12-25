@@ -2828,16 +2828,28 @@ func (msgs Messages) AppearanceUseTheme() string {
 	return Catalog.Format(msgs.locale, "appearanceUseTheme", nil)
 }
 
-// AssistantsAbout says "AI assistants on this computer that speak MCP, the Model Context Protocol, can tell what plays, play, pause, skip, se…"
+// AssistantsAbout says "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for mu…"
 // in the language the app shows.
 func AssistantsAbout() string {
 	return Catalog.Say("assistantsAbout", nil)
 }
 
-// AssistantsAbout says "AI assistants on this computer that speak MCP, the Model Context Protocol, can tell what plays, play, pause, skip, se…"
+// AssistantsAbout says "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for mu…"
 // in the language of msgs.
 func (msgs Messages) AssistantsAbout() string {
 	return Catalog.Format(msgs.locale, "assistantsAbout", nil)
+}
+
+// AssistantsAccess says "MCP access"
+// in the language the app shows.
+func AssistantsAccess() string {
+	return Catalog.Say("assistantsAccess", nil)
+}
+
+// AssistantsAccess says "MCP access"
+// in the language of msgs.
+func (msgs Messages) AssistantsAccess() string {
+	return Catalog.Format(msgs.locale, "assistantsAccess", nil)
 }
 
 // AssistantsCommand says "Command"
@@ -2984,6 +2996,54 @@ func (msgs Messages) AssistantsNone() string {
 	return Catalog.Format(msgs.locale, "assistantsNone", nil)
 }
 
+// AssistantsPlayback says "Control playback"
+// in the language the app shows.
+func AssistantsPlayback() string {
+	return Catalog.Say("assistantsPlayback", nil)
+}
+
+// AssistantsPlayback says "Control playback"
+// in the language of msgs.
+func (msgs Messages) AssistantsPlayback() string {
+	return Catalog.Format(msgs.locale, "assistantsPlayback", nil)
+}
+
+// AssistantsPlaybackNote says "Play, pause, skip, seek and adjust volume."
+// in the language the app shows.
+func AssistantsPlaybackNote() string {
+	return Catalog.Say("assistantsPlaybackNote", nil)
+}
+
+// AssistantsPlaybackNote says "Play, pause, skip, seek and adjust volume."
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaybackNote() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaybackNote", nil)
+}
+
+// AssistantsPlaylists says "Access playlists"
+// in the language the app shows.
+func AssistantsPlaylists() string {
+	return Catalog.Say("assistantsPlaylists", nil)
+}
+
+// AssistantsPlaylists says "Access playlists"
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaylists() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaylists", nil)
+}
+
+// AssistantsPlaylistsNote says "List personal playlists and liked songs. Playing any playlist also requires playback and queue control."
+// in the language the app shows.
+func AssistantsPlaylistsNote() string {
+	return Catalog.Say("assistantsPlaylistsNote", nil)
+}
+
+// AssistantsPlaylistsNote says "List personal playlists and liked songs. Playing any playlist also requires playback and queue control."
+// in the language of msgs.
+func (msgs Messages) AssistantsPlaylistsNote() string {
+	return Catalog.Format(msgs.locale, "assistantsPlaylistsNote", nil)
+}
+
 // AssistantsProblem says "{problem}."
 // in the language the app shows.
 func AssistantsProblem(problem string) string {
@@ -3006,6 +3066,30 @@ func AssistantsProblemTitle() string {
 // in the language of msgs.
 func (msgs Messages) AssistantsProblemTitle() string {
 	return Catalog.Format(msgs.locale, "assistantsProblemTitle", nil)
+}
+
+// AssistantsQueue says "Edit the queue"
+// in the language the app shows.
+func AssistantsQueue() string {
+	return Catalog.Say("assistantsQueue", nil)
+}
+
+// AssistantsQueue says "Edit the queue"
+// in the language of msgs.
+func (msgs Messages) AssistantsQueue() string {
+	return Catalog.Format(msgs.locale, "assistantsQueue", nil)
+}
+
+// AssistantsQueueNote says "Play search results, insert tracks or replace the queue. Requires playback control."
+// in the language the app shows.
+func AssistantsQueueNote() string {
+	return Catalog.Say("assistantsQueueNote", nil)
+}
+
+// AssistantsQueueNote says "Play search results, insert tracks or replace the queue. Requires playback control."
+// in the language of msgs.
+func (msgs Messages) AssistantsQueueNote() string {
+	return Catalog.Format(msgs.locale, "assistantsQueueNote", nil)
 }
 
 // AssistantsSwitch says "Let AI assistants control Mixyun"
@@ -16488,6 +16572,18 @@ func (msgs Messages) MarketplaceCommunity() string {
 	return Catalog.Format(msgs.locale, "marketplaceCommunity", nil)
 }
 
+// MarketplaceRefresh says "refresh plugins"
+// in the language the app shows.
+func MarketplaceRefresh() string {
+	return Catalog.Say("marketplaceRefresh", nil)
+}
+
+// MarketplaceRefresh says "refresh plugins"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRefresh() string {
+	return Catalog.Format(msgs.locale, "marketplaceRefresh", nil)
+}
+
 // MarketplaceEnable says "enable"
 // in the language the app shows.
 func MarketplaceEnable() string {
@@ -16510,6 +16606,18 @@ func MarketplaceInstall() string {
 // in the language of msgs.
 func (msgs Messages) MarketplaceInstall() string {
 	return Catalog.Format(msgs.locale, "marketplaceInstall", nil)
+}
+
+// MarketplaceInstallAndSignIn says "install and sign in"
+// in the language the app shows.
+func MarketplaceInstallAndSignIn() string {
+	return Catalog.Say("marketplaceInstallAndSignIn", nil)
+}
+
+// MarketplaceInstallAndSignIn says "install and sign in"
+// in the language of msgs.
+func (msgs Messages) MarketplaceInstallAndSignIn() string {
+	return Catalog.Format(msgs.locale, "marketplaceInstallAndSignIn", nil)
 }
 
 // MarketplaceInstallTitle says "install {name}"

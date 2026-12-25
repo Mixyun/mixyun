@@ -210,6 +210,12 @@ func renderTo(t *testing.T, s *shell, tt *ui.Tester, dir, name string) {
 	s.drain()
 	tt.Frame()
 	tt.Advance(2 * time.Second)
+	saveRenderFrame(t, tt, dir, name)
+}
+
+// saveRenderFrame preserves the current frame without advancing the clock.
+func saveRenderFrame(t *testing.T, tt *ui.Tester, dir, name string) {
+	t.Helper()
 	img := tt.Image()
 	f, err := os.Create(filepath.Join(dir, name+".png"))
 	if err != nil {

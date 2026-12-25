@@ -81,6 +81,8 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 		return cached, nil
 	}
 	if cached != nil && !cached.again {
+		s.loadClock++
+		cached.used = s.loadClock
 		s.showing[key] = true
 		if s.searchRun != nil && s.searchRun.result == cached {
 			return cached, s.searchRun

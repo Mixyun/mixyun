@@ -69,6 +69,13 @@ func (s *shell) nowPlayingContent() {
 		}
 		return ck
 	}
+	// Coming from the player bar, the artwork flies to its place while the
+	// controls and lyrics rise in from below. Only the paint transform
+	// changes, so the lyrics keep their full width throughout.
+	var riseAnim *ui.Animated
+	if s.collecting && s.move.fromBar {
+		riseAnim = s.move.coverRise
+	}
 	ui.DynamicOn(key, func(ck nowPageKey) {
 		if ck.uid == "" {
 			return
@@ -96,6 +103,14 @@ func (s *shell) nowPlayingContent() {
 			gridAttrs = append(gridAttrs, style.Direction(style.Vertical), style.Align(style.Stretch))
 		}
 		sleeve := float32(int(lay.Sleeve))
+		rise := func() float32 {
+			if riseAnim == nil {
+				return 0
+			}
+			return 1 - riseAnim.Get()
+		}
+		liftBase := ui.NewSignal(float32(0))
+		var deckEl ui.Element
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
 			grid := ui.Row().Key("now-grid").Style(gridAttrs...)
 			// Lyrics spacing follows the page's height, which is the grid's.
@@ -107,7 +122,11 @@ func (s *shell) nowPlayingContent() {
 				if !lay.Stack {
 					deckAttrs = append(deckAttrs, style.Width(max(244, sleeve)))
 				}
+				if riseAnim != nil {
+					deckAttrs = append(deckAttrs, style.Y(func() float32 { return liftBase.Get() * rise() }))
+				}
 				deck := ui.Column().Key("now-deck").Style(deckAttrs...)
+				deckEl = deck
 				deck.Children(func() {
 					infoAttrs := []style.Attr{style.NoShrink(true), style.Gap(lay.CreditGap)}
 					if lay.Stack {
@@ -115,15 +134,28 @@ func (s *shell) nowPlayingContent() {
 					}
 					info := ui.Column().Style(infoAttrs...)
 					info.Children(func() {
-						ui.Box().Key("now-art").Style(
+						artAttrs := []style.Attr{
 							style.Width(sleeve), style.Height(sleeve), style.Align(style.Center), style.Justify(style.Center),
 							style.AlignSelf(style.Center), style.NoShrink(true),
-						).Children(func() {
+						}
+						if riseAnim != nil {
+							artAttrs = append(artAttrs, style.Y(func() float32 { return -liftBase.Get() * rise() }))
+						}
+						if desktop && s.move.fromBar {
+							// Only a page entering from the player bar (or one built
+							// while it arrived) carries the match, so an ordinary
+							// retained rebuild does not re-fly the same artwork.
+							artAttrs = append(artAttrs, coverFlight(t.ID, stageEnterAnim))
+						}
+						ui.Box().Key("now-art").Style(artAttrs...).Children(func() {
 							s.sleeve(t, sleeve)
 						})
 						creditAttrs := []style.Attr{style.Gap(tok.Space1), style.MinWidth(0)}
 						if lay.Stack {
 							creditAttrs = append(creditAttrs, style.Grow(1))
+						}
+						if riseAnim != nil {
+							creditAttrs = append(creditAttrs, style.Opacity(func() float32 { return 1 - rise() }))
 						}
 						credits := ui.Column().Style(creditAttrs...)
 						credits.Children(func() {
@@ -194,9 +226,24 @@ func (s *shell) nowPlayingContent() {
 						s.transportRow(true)
 					}
 				})
+				if riseAnim != nil {
+					prog := riseAnim
+					ui.AfterFrame(func() {
+						if deckEl.Valid() {
+							liftBase.Set(h - deckEl.LayoutBounds().Y - sleeve)
+						}
+						if !s.move.coverArmed {
+							s.move.coverArmed = true
+							prog.Set(1)
+						}
+					})
+				}
 				rightAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.AlignSelf(style.Stretch), style.Gap(tok.Space5)}
 				if !lay.Stack {
 					rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))
+				}
+				if riseAnim != nil {
+					rightAttrs = append(rightAttrs, style.Y(func() float32 { return 80 * rise() }), style.Opacity(func() float32 { return 1 - rise() }))
 				}
 				right := ui.Column().Style(rightAttrs...)
 				right.Children(func() {
@@ -243,6 +290,8 @@ func (s *shell) visualizer(height float32) {
 	if !s.set.ShowSpectrum {
 		return
 	}
+	c := ui.Current()
+	windowActive := c.WindowActive()
 	ui.Show(func() bool { return s.spectrumVisible() }, func() {
 		position := s.set.SpectrumPosition
 		top := position == settings.SpectrumCoverTop
@@ -293,7 +342,7 @@ func (s *shell) visualizer(height float32) {
 				p.Fill(ui.Rect{X: r.X + float32(i)*w + 1, Y: y, W: w - 2, H: h}, ink, (w-2)/2)
 			}
 			if visible {
-				p.AnimationFrameRate(60)
+				decorationFrame(p, windowActive.Peek(), 60)
 			} else {
 				// Silent tracks still return a full array of zeroes.
 				p.RepaintAfter(100 * time.Millisecond)
