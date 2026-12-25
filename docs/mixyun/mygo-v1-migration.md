@@ -1,6 +1,6 @@
 # MyGo 1.0 迁移进度
 
-跟踪 Issue：#276 · 关联 #110。
+跟踪 Issue：#276 · 关联 #110 · 迁移 PR：#277。
 
 ## 版本
 
@@ -214,7 +214,7 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 
 ### 待完成 / 下一步
 
-1. 推送 `refactor/mygo-v1-migration` 并创建面向 `Mixyun/mixyun:main` 的 PR，等待 GitHub Actions 全平台 CI 与用户审查（不自行合并）。
+1. 分支已推送并创建 PR #277：https://github.com/Mixyun/mixyun/pull/277 ，等待 GitHub Actions 全平台 CI 与用户审查（不自行合并）。
 2. 隔离预览环境下完成视觉截图对照（亮/暗色、宽/窄窗口、130% 字号）并记录差异。
 3. 使用迁移前/后实际二进制完成冷启动、内存、流畅度基准实测并记录真实数据。
 4. 逐条审阅 `mygo vet` 提示中有无真实响应式遗漏。
