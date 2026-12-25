@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/brand"
@@ -48,7 +49,9 @@ func section(path string) string {
 const narrowWidth = 1180
 
 // Keep enough space for the transport and song when the sidebar unfolds.
-func (s *shell) canExpandRail(c *ui.Context) bool {
+func (s *shell) canExpandRail() bool {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	return w-s.lk.rail-2*s.lk.gutter >= 440
 }
@@ -107,7 +110,8 @@ const (
 )
 
 // rail is the sidebar with navigation and the user's mixes.
-func (s *shell) rail(c *ui.Context, edges playbackEdges) {
+func (s *shell) rail(edges playbackEdges) {
+	c := ui.Current()
 	k := &s.lk
 	collapsed := s.railFolded()
 	path := s.router.Path()
@@ -126,17 +130,26 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 		// The expanded playlist labels overlap the artwork.
 		railGround = withAlpha(k.bg, 0.96)
 	} else if edges.active || s.onBackdrop() {
-		railGround = ui.Color{} // the cover's backdrop shows through
+		railGround = style.Color{} // the cover's backdrop shows through
 	}
-	extra := s.playerExtra(c)
-	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, k.barRoom()-k.player).Background(railGround).Clip()
+	extra := s.playerExtra()
+	// TODO(mygo 1.0): .Width(s.railWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(railGround) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	rail := ui.Column().Style(style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Overflow(style.Clip)).Padding(0, pad, k.barRoom()-k.player)
 	if edges.active {
+		// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		rail.Absolute().Top(0).Left(0).Bottom(0).ZIndex(2)
 	}
-	edges.slide(c, rail, s.railWidth(), 0)
+	edges.slide(rail, s.railWidth(), 0)
 	rail.Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
-			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(railGap)).Children(func() {
+			least := s.brand(collapsed, s.railWidth()-2*pad) + railGap + navLeast
+			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 			_, h := c.Size()
 			if !collapsed {
 				least += railGap + mixesLeast
@@ -149,33 +162,37 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 					if n.id == "settings" {
 						continue
 					}
-					s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
+					s.navEntry("nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
 				}
 				for _, it := range items {
-					s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
+					s.navEntry("plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
 				}
 			}
 			// Keep the brand fixed and the mixes reachable even with extra plugin
 			// entries. Only introduce a scroll area when the minimum heights overflow.
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h-k.barRoom()-extra < least {
-				scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
+				scroll := ui.ScrollView().Key("rail-pages").Style(style.Grow(1), style.MinHeight(0))
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				last := ui.Local(scroll, "path", func() string { return "" })
 				reveal, *last = *last != path, path
 				scroll.Children(func() {
-					ui.Column(c).Gap(4).Children(buildEntries)
+					ui.Column().Style(style.Gap(4)).Children(buildEntries)
 				})
 				if !collapsed {
-					ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+					ui.Column().Style(style.Height(mixesLeast), style.NoShrink(true)).Children(func() { s.mixes(path) })
 				}
 				return
 			}
-			ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
+			// TODO(mygo 1.0): .MinHeight(navLeast) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Gap(4), style.MinHeight(navLeast)).Children(buildEntries)
 			if !collapsed {
-				s.mixes(c, path)
+				s.mixes(path)
 			}
 		})
-		ui.Column(c).Height(k.player + extra).Shrink(0).Justify(ui.Center).Children(func() {
-			s.navEntry(c, "nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
+		// TODO(mygo 1.0): .Height(k.player + extra) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Height(k.player+extra), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+			s.navEntry("nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
 		})
 	})
 }
@@ -201,11 +218,15 @@ func mustSVG(data []byte) *ui.SVG {
 // the left of that row, where the name doesn't fit beside them, nor the
 // button in the folded rail (#247): the row keeps them, and the button
 // where it fits, and the mark and name go under it. It tells its height.
-func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
+func (s *shell) brand(collapsed bool, inner float32) float32 {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
 	bar := c.TitleBar()
 	tall := max(bar.Height, 48)
 	band := func(children func()) {
-		row := ui.Row(c).Height(tall).Shrink(0).Padding(0, 0, 0, bar.Left).Gap(12)
+		// TODO(mygo 1.0): .Height(tall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding(bar.Left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		row := ui.Row().Style(style.Height(tall), style.NoShrink(true), style.Padding(0, 0, 0, bar.Left), style.Gap(12))
 		if bar.Height > 0 {
 			row.DragWindow()
 		}
@@ -216,33 +237,34 @@ func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
 			if !collapsed {
 				// The mark, the two gaps and the button leave the name the
 				// rest.
-				s.logo(c, inner-26-2*12-32)
+				s.logo(inner - 26 - 2*12 - 32)
 			}
-			s.railButton(c, collapsed)
+			s.railButton(collapsed)
 		})
 		return tall
 	}
 	beside := inner-bar.Left >= 12+32
-	ui.Column(c).Shrink(0).Children(func() {
+	ui.Column().Style(style.NoShrink(true)).Children(func() {
 		band(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if beside {
-				ui.Spacer(c)
-				s.railButton(c, collapsed)
+				ui.Spacer()
+				s.railButton(collapsed)
 			}
 		})
 		if collapsed && beside {
 			return
 		}
-		ui.Row(c).Height(40).Shrink(0).Gap(12).Children(func() {
+		ui.Row().Style(style.Height(40), style.NoShrink(true), style.Gap(12)).Children(func() {
 			if !collapsed {
 				room := inner - 26 - 12
 				if !beside {
 					room -= 12 + 32
 				}
-				s.logo(c, room)
+				s.logo(room)
 			}
 			if !beside {
-				s.railButton(c, collapsed)
+				s.railButton(collapsed)
 			}
 		})
 	})
@@ -253,27 +275,30 @@ func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
 }
 
 // logo is MixMusic's mark, and its name in what is left of room DIPs.
-func (s *shell) logo(c *ui.Context, room float32) {
+func (s *shell) logo(room float32) {
 	k := &s.lk
 	// The mark keeps its pink in every theme, as the app's icon does.
-	ui.Image(c, brandRailImage).Size(26, 26).Shrink(0)
-	size := s.wordmarkSize(c, room)
-	ui.Text(c, "mixyun").FontSize(size).FontWeight(k.displayWeight()).Font(k.display).LetterSpacing(k.tracking(-0.03, size)).
-		SingleLine().Grow(1).MinWidth(0)
+	ui.Image(brandRailImage).Style(style.Width(26), style.Height(26), style.NoShrink(true))
+	size := s.wordmarkSize(room)
+	// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.03, size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text("mixyun").Style(style.FontSize(size), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.03, size)), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 }
 
 // railButton folds or unfolds the rail.
-func (s *shell) railButton(c *ui.Context, collapsed bool) {
-	if collapsed && !s.canExpandRail(c) {
+func (s *shell) railButton(collapsed bool) {
+	if collapsed && !s.canExpandRail() {
 		return
 	}
 	label := locales.RailCollapse()
 	if collapsed {
 		label = locales.RailExpand()
 	}
-	if s.iconButton(c, "collapse", "sidebar", label, false, 18).Clicked() {
+	s.iconButton("collapse", "sidebar", label, false, 18).OnClick(func() {
 		s.toggleRail()
-	}
+	})
 }
 
 // wordmarkFit is the size of MixMusic's name in the rail, the face, weight
@@ -290,13 +315,15 @@ type wordmarkFit struct {
 // when the theme's face is too wide for it there, as Sakura's Georgia is,
 // so that the name never shows cut. It measures the name once for each
 // face, weight and room, not every frame.
-func (s *shell) wordmarkSize(c *ui.Context, room float32) float32 {
+func (s *shell) wordmarkSize(room float32) float32 {
+	c := ui.Current()
 	k := &s.lk
 	f := wordmarkFit{font: k.display, weight: k.displayWeight(), room: room}
 	if s.wordmark.size > 0 && s.wordmark.font == f.font && s.wordmark.weight == f.weight && s.wordmark.room == f.room {
 		return s.wordmark.size
 	}
-	f.width, _ = c.MeasureText(0, ui.Span{Text: "mixyun", Font: f.font, Size: 24, Weight: f.weight, LetterSpacing: k.tracking(-0.03, 24)})
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+	f.width, _ = c.MeasureText(0, ui.Span{Text: "mixyun", Style: style.Of(style.Font(f.font), style.FontSize(24), style.FontWeight(style.Weight(f.weight)), style.LetterSpacing(k.tracking(-0.03, 24)))})
 	f.size = fitSize(24, f.width, room)
 	s.wordmark = f
 	return f.size
@@ -316,40 +343,58 @@ func fitSize(size, w, room float32) float32 {
 // navEntry is an outlined box of an icon with its lowercase label; the
 // current page floods its box with the accent. Tonal controls show it as
 // an icon and its label on an indicator (tonalNav).
-func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path string, current, reveal bool) {
+func (s *shell) navEntry(key, label string, svg *ui.SVG, path string, current, reveal bool) {
 	k := &s.lk
-	row := s.buttonBase(c.Key(key)).Label(label).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	row := s.buttonBase().Label(label).Style(style.Cursor(style.CursorPointer))
 	if current && reveal {
+		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
 		row.ScrollIntoView()
 	}
 	if k.tonal {
-		s.tonalNav(c, row, label, svg, path, current)
+		s.tonalNav(row, label, svg, path, current)
 		return
 	}
-	row.Gap(12).Justify(ui.Start)
+	// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+	row.Gap(12).Justify(style.Start)
 	if s.railFolded() {
 		row.Tooltip(label)
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		s.navigate(path)
-	}
+	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	hovered, pressed := row.Hovered(), row.Pressed()
 	row.Children(func() {
-		box := ui.Box(c).Size(42, 42).Shrink(0).Center().Radius(k.radiusSm)
+		// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		box := ui.Box().Style(style.Width(42), style.Height(42), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(k.radiusSm))
 		ink := k.text
 		switch {
 		case current:
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			box.Background(k.accent).Border(2, k.accent)
 			ink = k.accentText
 		case pressed:
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			box.Background(k.text).Border(2, k.text)
 			ink = k.bg
 		case hovered:
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			box.Background(k.hover).Border(2, k.outline)
 		default:
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			box.Border(2, k.outline)
 		}
-		box.Children(func() { ui.Icon(c, svg).FontSize(20).TextColor(ink) })
+		box.Children(func() {
+			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(svg).Style(style.FontSize(20), style.TextColor(ink))
+		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !s.railFolded() {
 			ink := k.text
 			if current {
@@ -361,7 +406,9 @@ func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path str
 			if k.body != face {
 				font = k.body
 			}
-			ui.Text(c, label).FontSize(17 * k.scale).Font(font).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
+			// TODO(mygo 1.0): .FontSize(17 * k.scale) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(label).Style(style.FontSize(17*k.scale), style.Font(font), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(label)
 		}
 	})
 }
@@ -383,21 +430,35 @@ func (s *shell) leastEntry() float32 {
 // tonalNav is a page of the rail as tonal controls show it: its icon and
 // label, the current one on an indicator in the fill of what is chosen,
 // which grows from the middle on the theme's spring as it becomes current.
-func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SVG, path string, current bool) {
+func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string, current bool) {
 	k := &s.lk
 	folded := s.railFolded()
 	h := k.tonalEntry()
-	row.Height(h).MinHeight(s.leastEntry()).Shrink(1).Gap(14).Padding(0, 16).Justify(ui.Start)
+	// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+	row.Height(h).MinHeight(s.leastEntry()).Shrink(1).Gap(14).Padding(0, 16).Justify(style.Start)
 	if folded {
-		row.Tooltip(label).Padding(0).Justify(ui.Center)
+		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		row.Tooltip(label).Padding(0).Justify(style.Center)
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		s.navigate(path)
-	}
+	})
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case row.Pressed() && !current:
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(k.press).Radius(k.round(h))
 	case row.Hovered() && !current:
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(k.hover).Radius(k.round(h))
 	}
 	grown := float32(0)
@@ -405,6 +466,7 @@ func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SV
 		grown = 1
 	}
 	if k.moves() {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		grown = row.AnimateTo("indicator", grown, k.spring(true))
 	}
 	if grown > 0.01 {
@@ -419,56 +481,76 @@ func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SV
 		ink = k.selectedText
 	}
 	row.Children(func() {
-		ui.Icon(c, svg).FontSize(22).TextColor(ink).Shrink(0)
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(svg).Style(style.FontSize(22), style.TextColor(ink), style.NoShrink(true))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !folded {
-			t := ui.Text(c, label).FontSize(k.size(0.875)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
+			// TODO(mygo 1.0): .FontSize(k.size(0.875)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			t := ui.Text(label).Style(style.FontSize(k.size(0.875)), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(label)
 			k.labelWeight(t)
 		}
 	})
 }
 
 // mixes lists liked songs and the user's mixes, with their counts.
-func (s *shell) mixes(c *ui.Context, path string) {
+func (s *shell) mixes(path string) {
 	k := &s.lk
-	ui.Column(c).Grow(1).MinHeight(mixesLeast).Children(func() {
-		ui.Row(c).Justify(ui.SpaceBetween).Margin(0, 0, 8).Children(func() {
-			ui.Text(c, k.words(locales.RailYourMixes())).FontSize(k.bodySize()).TextColor(k.accent)
-			if s.iconButton(c, "new-mix", "plus", locales.RailNewMix(), false, 18).Clicked() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(mixesLeast)).Children(func() {
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Row().Style(style.Justify(style.SpaceBetween)).Margin(0, 0, 8).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(k.words(locales.RailYourMixes())).Style(style.FontSize(k.bodySize()), style.TextColor(k.accent))
+			s.iconButton("new-mix", "plus", locales.RailNewMix(), false, 18).OnClick(func() {
 				s.newMix()
-			}
+			})
 		})
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			s.sideLink(c, "liked", k.words(locales.RailLikedSongs()), len(s.svc.Collection.Liked()), "/library/liked", path)
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			s.sideLink("liked", k.words(locales.RailLikedSongs()), len(s.svc.Collection.Liked()), "/library/liked", path)
 			if s.kept.Any() {
-				s.sideLink(c, "downloads", k.words(locales.RailDownloads()), s.kept.Status().Tracks, "/library/downloads", path)
+				s.sideLink("downloads", k.words(locales.RailDownloads()), s.kept.Status().Tracks, "/library/downloads", path)
 			}
 			for _, m := range s.svc.Collection.Playlists() {
-				s.sideLink(c, "mix-"+m.ID, m.Title, m.TrackCount, playlistPath(m.ID), path)
+				s.sideLink("mix-"+m.ID, m.Title, m.TrackCount, playlistPath(m.ID), path)
 			}
 		})
 	})
 }
 
-func (s *shell) sideLink(c *ui.Context, key, title string, n int, to, path string) {
+func (s *shell) sideLink(key, title string, n int, to, path string) {
 	k := &s.lk
 	tok := k.tokens()
-	link := s.buttonBase(c.Key(key)).Justify(ui.SpaceBetween).Gap(tok.Space2).Padding(tok.Space2).Radius(tok.RadiusSm).Label(title).Tooltip(title).Cursor(ui.CursorPointer)
-	if link.Clicked() {
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(tok.RadiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	link := s.buttonBase().Style(style.Justify(style.SpaceBetween), style.Gap(tok.Space2), style.Padding(tok.Space2), style.Radius(tok.RadiusSm), style.Cursor(style.CursorPointer)).Label(title).Tooltip(title)
+	link.OnClick(func() {
 		s.navigate(to)
-	}
+	})
 	ink, sub := k.text, k.muted
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case path == to:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		link.Background(k.selected)
 		ink, sub = k.selectedText, k.selectedSub
 	case link.Pressed():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		link.Background(k.press)
 	case link.Hovered():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		link.Background(k.hover)
 	}
 	link.Children(func() {
-		ui.Text(c, title).FontSize(k.bodySize()).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-		ui.Text(c, count(n)).FontSize(tok.TypeSmall).TextColor(sub).FontFeatures("tnum").Shrink(0)
+		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(count(n)).Style(style.FontSize(tok.TypeSmall), style.TextColor(sub), style.FontFeatures("tnum"), style.NoShrink(true))
 	})
 }
 

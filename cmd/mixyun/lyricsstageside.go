@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -28,41 +29,50 @@ const (
 // of the size given: filled, if main, and outlined by its hover otherwise.
 // It tells whether it was pressed. The stage's ink is white, whatever the
 // theme, as the ground is dark.
-func (s *shell) stageButton(c *ui.Context, key, name, label string, size, glyph float32, main bool) bool {
-	b := s.buttonBase(c.Key(key)).Size(size, size).Shrink(0).Radius(size / 2).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+func (s *shell) stageButton(key, name, label string, size, glyph float32, main bool) bool {
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	b := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size/2), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
 	ink := stageInk
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case main:
 		bg := stageInk
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			bg = stageInk.Alpha(0.86)
 		}
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(bg)
-		ink = ui.Color{A: 255}
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		ink = style.Color{A: 255}
 	case b.Pressed():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(stageInk.Alpha(0.28))
 	case b.Hovered():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(stageInk.Alpha(0.16))
 	}
 	s.pressMotion(b, 0.9)
-	b.Children(func() { ui.Icon(c, icon(name)).FontSize(glyph).TextColor(ink) })
+	b.Children(func() { ui.Icon(icon(name)).Style(style.FontSize(glyph), style.TextColor(ink)) })
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return b.Clicked()
 }
 
 // stageControls are the buttons at the left of the cover, in a column as tall
 // as the cover, so that they lie at its middle: the previous track, play or
 // pause, and the next track.
-func (s *shell) stageControls(c *ui.Context, cover float32) {
+func (s *shell) stageControls(cover float32) {
 	name, label := toggleOf(s.st)
-	ui.Column(c.Key("stage-controls")).Width(stageControlsW).Height(cover).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Gap(14).
+	ui.Column().Key("stage-controls").Style(style.Width(stageControlsW), style.Height(cover), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Gap(14)).
 		Label(locales.LyricsStageControls()).Children(func() {
-		if s.stageButton(c, "stage-previous", "previous", locales.CmdPlayerPrevious(), 40, 18, false) {
+		if s.stageButton("stage-previous", "previous", locales.CmdPlayerPrevious(), 40, 18, false) {
 			s.prevTrack()
 		}
-		if s.stageButton(c, "stage-toggle", name, label, 52, 22, true) {
+		if s.stageButton("stage-toggle", name, label, 52, 22, true) {
 			s.p.Toggle()
 		}
-		if s.stageButton(c, "stage-next", "next", locales.CmdPlayerNext(), 40, 18, false) {
+		if s.stageButton("stage-next", "next", locales.CmdPlayerNext(), 40, 18, false) {
 			s.nextTrack()
 		}
 	})
@@ -76,7 +86,7 @@ func (s *shell) stageControls(c *ui.Context, cover float32) {
 // places, those leaving fading out and those coming fading in (MyGo leaves
 // the sliding out while the desktop asks for less motion). The strip takes
 // its room even when it is empty.
-func (s *shell) stageQueue(c *ui.Context, h float32) {
+func (s *shell) stageQueue(h float32) {
 	const size, gap = 52, 12
 	q, at := s.st.Queue, s.st.Index
 	room := min(max(int((h-2*80+gap)/(size+gap)), 0), stageQueueCovers)
@@ -84,13 +94,15 @@ func (s *shell) stageQueue(c *ui.Context, h float32) {
 	// The covers start where room of them would, centred, so that the one
 	// playing keeps its spot as the queue runs out at either end.
 	top := max((h-float32(room)*(size+gap)+gap)/2, 0)
-	ui.Column(c.Key("stage-queue")).Width(stageQueueW).Height(h).Shrink(0).AlignItems(ui.Center).Justify(ui.Start).Gap(gap).Padding(top, 0, 0, 0).
+	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("stage-queue").Style(style.Width(stageQueueW), style.Height(h), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Start), style.Gap(gap), style.Padding(top, 0, 0, 0)).
 		Label(locales.PanelUpNext()).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for range blank {
-			ui.Box(c).Size(size, size).Shrink(0)
+			ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
 		}
 		for i := from; i < to; i++ {
-			s.stageQueueCover(c, i, q[i], i-at, size)
+			s.stageQueueCover(i, q[i], i-at, size)
 		}
 	})
 }
@@ -118,17 +130,23 @@ func stageQueueWindow(n, at, room int) (blank, from, to int) {
 // plain, ringed in the stage's ink, and a click on it does nothing; the
 // nearer to playing one next lies, the plainer it shows; those played show
 // dimmer still, and an entry the queue passes over shows dim.
-func (s *shell) stageQueueCover(c *ui.Context, i int, it player.Item, rank int, size float32) {
+func (s *shell) stageQueueCover(i int, it player.Item, rank int, size float32) {
 	t := it.Track
-	b := s.buttonBase(c.Key("stage-q-"+it.UID)).Size(size, size).Shrink(0).Radius(10).Clip().
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	b := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(10), style.Overflow(style.Clip)).
 		Tooltip(t.Title + " · " + names(t.Artists)).
 		Transition(ui.ElementTransition{Position: true, Enter: &ui.Motion{}, Exit: &ui.Motion{}})
 	if rank == 0 {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		b.Label(locales.MiniPanelPlaying(t.Title)).Border(2, stageInk)
-		b.Children(func() { s.cover(c, "stage-q-cover-"+it.UID, t.Artwork, size, false) })
+		b.Children(func() { s.cover("stage-q-cover-"+it.UID, t.Artwork, size, false) })
 		return
 	}
-	b.Label(locales.TracksPlay(t.Title)).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+	b.Label(locales.TracksPlay(t.Title)).Cursor(style.CursorPointer)
 	op := float32(0.3)
 	if rank > 0 {
 		op = max(1-0.09*float32(rank-1), 0.45)
@@ -136,13 +154,16 @@ func (s *shell) stageQueueCover(c *ui.Context, i int, it player.Item, rank int, 
 	if it.Skip != "" {
 		op = min(op, 0.35)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		op = 1
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		b.Border(2, stageInk)
 	}
-	b.Opacity(op)
-	b.Children(func() { s.cover(c, "stage-q-cover-"+it.UID, t.Artwork, size, false) })
-	if b.Clicked() {
+	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+	b.Style(ui.LiveOpacity(op))
+	b.Children(func() { s.cover("stage-q-cover-"+it.UID, t.Artwork, size, false) })
+	b.OnClick(func() {
 		s.playAt(i)
-	}
+	})
 }

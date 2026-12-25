@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -36,62 +37,68 @@ func (s *shell) pluginAccountStatus(source media.Source) *loaded[pluginsources.A
 	})
 }
 
-func (s *shell) pluginAccounts(c *ui.Context) {
+func (s *shell) pluginAccounts() {
 	for _, source := range s.a.PluginSources().List() {
 		if source.Auth && s.sourceOn(source.Source) {
-			s.pluginAccount(c, source)
+			s.pluginAccount(source)
 		}
 	}
 }
 
-func (s *shell) pluginAccount(c *ui.Context, entry pluginsources.Entry) {
+func (s *shell) pluginAccount(entry pluginsources.Entry) {
 	key := "source-account-" + string(entry.Source)
-	s.group(c, entry.Name, func() {
+	s.group(entry.Name, func() {
 		res := s.pluginAccountStatus(entry.Source)
 		if !res.done {
-			s.found(c, entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading(c) })
+			s.found(entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading() })
 			return
 		}
 		if res.err != nil {
-			s.found(c, entry.Name, res.err.Error(), func() {
-				s.problem(c.Key(key+"-problem"), res.err, func() { s.forget(pluginAccountLoad + string(entry.Source)) })
+			s.found(entry.Name, res.err.Error(), func() {
+				// TODO(mygo 1.0): problem no longer takes a context: give the key to the element it makes with .Key
+				s.problem(res.err, func() { s.forget(pluginAccountLoad + string(entry.Source)) })
 			})
 		}
 		st := res.value
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.SignedIn {
 			who := locales.AccountSettingsSignedIn()
 			if st.Name != "" {
 				who = locales.AccountSettingsSignedInAs(st.Name)
 			}
-			s.found(c, who, st.Benefit+" "+locales.AccountSettingsSignOut(), func() {
-				s.settingRow(c, func(text ui.Element) {
+			s.found(who, st.Benefit+" "+locales.AccountSettingsSignOut(), func() {
+				s.settingRow(func(text ui.Element) {
 					text.Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
+						ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
 							if st.Avatar != "" {
-								s.cover(c, key+"-avatar", []media.Image{{URL: st.Avatar}}, 40, true).Shrink(0)
+								s.cover(key+"-avatar", []media.Image{{URL: st.Avatar}}, 40, true).Style(style.NoShrink(true))
 							}
-							ui.Column(c).MinWidth(0).Gap(4).Children(func() {
-								ui.Text(c, who).FontSize(s.lk.bodySize())
+							ui.Column().Style(style.MinWidth(0), style.Gap(4)).Children(func() {
+								// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text(who).Style(style.FontSize(s.lk.bodySize()))
 								if st.Benefit != "" {
-									ui.Text(c, st.Benefit).FontSize(s.lk.smallSize()).TextColor(s.lk.muted)
+									// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+									// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+									ui.Text(st.Benefit).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
 								}
 							})
 						})
 					})
 				}, func() {
-					if s.button(c, key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").Clicked() {
+					s.button(key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").OnClick(func() {
 						s.ask(entry.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsSignOut(), func() {
 							s.account(key, "", func(ctx context.Context) error {
 								return s.a.PluginSources().SignOut(ctx, entry.Source)
 							})
 						})
-					}
+					})
 				})
 			})
 			return
 		}
-		s.row(c, locales.AccountSettingsPluginSignedOut(), "", func() {
-			if entry.QR && s.button(c, key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").Clicked() {
+		s.row(locales.AccountSettingsPluginSignedOut(), "", func() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if entry.QR && s.button(key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").Clicked() {
 				s.startPluginQR(entry)
 			}
 		}, locales.AccountSettingsPluginQRSignIn())
@@ -173,7 +180,8 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 	}()
 }
 
-func (s *shell) pluginSignInDialog(c *ui.Context) {
+func (s *shell) pluginSignInDialog() {
+	c := ui.Current()
 	q := s.pluginQR
 	if q == nil {
 		return
@@ -185,8 +193,8 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 	}
 	open := true
 	ended := q.err != nil || q.result.Status == pluginsources.QRExpired
-	s.dialog(c, &open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
-		ui.Column(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+	s.dialog(&open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {
 			message := locales.AccountSettingsPluginQRWaiting()
 			switch {
 			case q.err != nil:
@@ -198,25 +206,31 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 			case len(q.matrix) == 0:
 				message = locales.AccountSettingsPluginQRLoading()
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !ended && len(q.matrix) > 0 {
+				// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 				w, _ := c.Size()
 				side := min(max(w-120, 140), 242)
-				ui.Box(c.Key("plugin-qr-matrix")).Size(side, side).Draw(func(p *ui.Painter, r ui.Rect) {
+				// TODO(mygo 1.0): .Size(side) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("plugin-qr-matrix").Style(style.Width(side), style.Height(side)).Draw(func(p *ui.Painter, r ui.Rect) {
 					drawPluginQR(p, r, q.matrix)
 				})
 			}
 			if q.result.Message != "" && q.err == nil {
 				message = q.result.Message
 			}
-			ui.Text(c, message).FontSize(s.lk.bodySize()).TextAlign(ui.Center)
+			// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(message).Style(style.FontSize(s.lk.bodySize()), style.TextAlign(style.Center))
 		})
 	}, func() {
-		if ended && s.dialogButton(c, "plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).Clicked() {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if ended && s.dialogButton("plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).Clicked() {
 			s.startPluginQR(entry)
 		}
-		if s.dialogButton(c, "plugin-qr-cancel", locales.ShortcutsCancel(), false).Clicked() {
+		// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		s.dialogButton("plugin-qr-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 			open = false
-		}
+		})
 	})
 	if !open {
 		s.cancelPluginQR()
@@ -228,8 +242,8 @@ func drawPluginQR(p *ui.Painter, r ui.Rect, matrix [][]bool) {
 	n := len(matrix) + 2*quiet
 	module := max(1, int(r.W)/n)
 	pad := (r.W - float32(module*n)) / 2
-	p.Fill(r, ui.RGBA(255, 255, 255, 1), 0)
-	ink := ui.RGBA(0, 0, 0, 1)
+	p.Fill(r, style.RGBA(255, 255, 255, 1), 0)
+	ink := style.RGBA(0, 0, 0, 1)
 	for y, row := range matrix {
 		for x, dark := range row {
 			if dark {

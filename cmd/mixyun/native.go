@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -104,6 +105,9 @@ func titleBarStyle(goos string) mygo.TitleBarStyle {
 	return mygo.TitleBarDefault
 }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // shell is the main window: its state, which belongs to the main thread
 // but where its methods say otherwise.
 type shell struct {
@@ -428,7 +432,7 @@ type shell struct {
 	mountedViews, seenViews map[*plugins.View]bool
 	pluginInputs            map[string]*string
 	canvasSizes             map[*plugins.Canvas][2]float32
-	cssColors               map[string]ui.Color
+	cssColors               map[string]style.Color
 	svgs                    map[string]*ui.SVG
 	// licenseOpen is the license shown, and licensesShown whether a phone,
 	// which folds their list into a row, shows it.
@@ -509,14 +513,15 @@ type shell struct {
 }
 
 func newShell(a *app.App, p *player.Player) *shell {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{},
 		wells: map[string]*colorWell{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
-		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]ui.Color{}, svgs: map[string]*ui.SVG{},
+		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
 		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, missingMemos: map[string]missingMemo{}}
 	// Pages fade, whichever they are: how deep a page is, the app says
 	// (pageEntry), not the shape of its path.
-	s.router.Transition = ui.TransitionFade
+	s.router.Transition = ui.PageFade
 	s.queueList.Selected = new(int)
 	*s.queueList.Selected = -1
 	// The covers the downloads keep show without the network, as those of
@@ -573,7 +578,10 @@ func (s *shell) start() {
 // appearance change, until it closes, and runs stop then too.
 func (s *shell) follow(stop ...func()) {
 	s.stop = append(s.stop,
-		s.p.Subscribe(func(player.Event) { s.win.Invalidate() }),
+		s.p.Subscribe(func(player.Event) {
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
+			s.win.Invalidate()
+		}),
 		s.a.Watch(func() { s.update(s.refresh) }),
 		s.followLyricsTiming(),
 		s.svc.Downloads.Watch(func() { s.win.Invalidate() }),
@@ -803,13 +811,13 @@ func (s *shell) ask(title, message, ok string, run func()) {
 }
 
 // questionDialog shows the question asked, if any.
-func (s *shell) questionDialog(c *ui.Context) {
+func (s *shell) questionDialog() {
 	q := s.asking
 	if q == nil {
 		return
 	}
 	open := true
-	if s.confirm(c, "question", &open, q.title, q.message, q.ok) {
+	if s.confirm("question", &open, q.title, q.message, q.ok) {
 		s.asking = nil
 		q.run()
 		return
@@ -836,21 +844,25 @@ func (s *shell) promptName(title, label, value, confirm string, done func(name s
 }
 
 // promptDialog shows the name asked for, if any.
-func (s *shell) promptDialog(c *ui.Context) {
+func (s *shell) promptDialog() {
 	p := s.naming
 	if p == nil {
 		return
 	}
 	open := true
 	var in ui.Element
-	s.dialog(c, &open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
-		in = keyboard(ui.TextInput(c.Key("prompt"), &p.value), fieldName).AutoFocus().Label(p.label).Width(360)
+	s.dialog(&open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
+		in = keyboard(ui.TextInput(&p.value).Key("prompt"), fieldName).AutoFocus().Label(p.label).Style(style.Width(360))
 	}, func() {
 		name := strings.TrimSpace(p.value)
-		if s.dialogButton(c, "prompt-cancel", locales.ShortcutsCancel(), false).Clicked() {
+		// TODO(mygo 1.0): this handler changes s.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		s.dialogButton("prompt-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 			s.naming = nil
-		}
-		if (s.dialogButton(c, "prompt-ok", p.confirm, true).Disabled(name == "").Clicked() || in.Submitted()) && name != "" {
+		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+		if (s.dialogButton("prompt-ok", p.confirm, true).Disabled(name == "").Clicked() || in.Submitted()) && name != "" {
 			s.naming = nil
 			p.done(name)
 		}
@@ -1014,4 +1026,4 @@ func (s *shell) refetch(key string) {
 
 func (l *loaded[T]) askAgain() { l.again = true }
 
-func hexColor(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
+func hexColor(c style.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

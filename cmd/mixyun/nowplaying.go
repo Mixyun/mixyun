@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
@@ -13,19 +14,28 @@ import (
 // nowPlayingPage gives the track playing the whole pane: its sleeve under
 // a visualizer, or the picture of a music video, with its credits under
 // it, and its lyrics.
-func (s *shell) nowPlayingPage(c *ui.Context) {
+func (s *shell) nowPlayingPage() {
+	c := ui.Current()
 	k := &s.lk
 	tok := k.tokens()
 	cur, ok := s.st.Current()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !ok {
-		s.pageScroll(c, func() {
-			s.pageHeader(c, locales.NowPlayingTitle(), nil, nil)
-			ui.Text(c, k.words(locales.NowPlayingNothing())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-			ui.Text(c, locales.NowPlayingEmpty()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
+		s.pageScroll(func() {
+			s.pageHeader(locales.NowPlayingTitle(), nil, nil)
+			// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(k.words(locales.NowPlayingNothing())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+			// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(locales.NowPlayingEmpty()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		})
 		return
 	}
 	desktop := !s.phone.on
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	if !c.Preferences().Hover() && desktop {
 		w -= s.railWidth()
@@ -40,113 +50,148 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 		left = max(left, foldedRailWidth+8)
 		lay.LyricsMax -= left - lay.PadX
 	}
-	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(lay.PadTop, lay.PadX, lay.PadBottom, left).Children(func() {
+	// TODO(mygo 1.0): .Padding(lay.PadTop) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
 		t := cur.Track
-		grid := ui.Row(c.Key("now-grid")).AlignItems(ui.Center).Justify(ui.Center).Grow(1).MinHeight(0)
+		grid := ui.Row().Key("now-grid").Style(style.Align(style.Center), style.Justify(style.Center), style.Grow(1), style.MinHeight(0))
 		// Lyrics spacing uses the measured height from the previous frame.
 		room := grid.LayoutBounds().H
 		if room != s.lyricsView.room {
 			s.lyricsView.room = room
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 		}
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 		grid.Gap(lay.Gap)
 		if lay.Stack {
 			// The sleeve goes above the lyrics only where both can't sit side by side.
-			grid.Column().AlignItems(ui.Stretch)
+			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
+			grid.Column().AlignItems(style.Stretch)
 		}
 		sleeve := float32(int(lay.Sleeve))
 		grid.Children(func() {
-			deck := ui.Column(c.Key("now-deck")).Shrink(0).Gap(12)
+			deck := ui.Column().Key("now-deck").Style(style.NoShrink(true), style.Gap(12))
 			if !lay.Stack {
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				deck.Width(max(244, sleeve))
 			}
 			deck.Children(func() {
-				info := ui.Column(c).Shrink(0).Gap(lay.CreditGap)
+				// TODO(mygo 1.0): .Gap(lay.CreditGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				info := ui.Column().Style(style.NoShrink(true), style.Gap(lay.CreditGap))
 				if lay.Stack {
-					info.Row().AlignItems(ui.Center)
+					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
+					info.Row().AlignItems(style.Center)
 				}
 				info.Children(func() {
-					ui.Box(c.Key("now-art")).Size(sleeve, sleeve).Center().AlignSelf(ui.Center).Shrink(0).Children(func() {
-						s.sleeve(c, t, sleeve)
+					// TODO(mygo 1.0): .Size(sleeve) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Key("now-art").Style(style.Width(sleeve), style.Height(sleeve), style.Align(style.Center), style.Justify(style.Center), style.AlignSelf(style.Center), style.NoShrink(true)).Children(func() {
+						s.sleeve(t, sleeve)
 					})
-					credits := ui.Column(c).Gap(tok.Space1).MinWidth(0)
+					// TODO(mygo 1.0): .Gap(tok.Space1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					credits := ui.Column().Style(style.Gap(tok.Space1), style.MinWidth(0))
 					if lay.Stack {
+						// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 						credits.Grow(1)
 					}
 					credits.Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, t.Title).FontSize(k.size(1.6)).FontWeight(k.displayWeight()).Font(k.display).
-								TextColor(k.text).SingleLine().Tooltip(t.Title).Grow(1).MinWidth(0).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+						ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+							// TODO(mygo 1.0): .FontSize(k.size(1.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(t.Title).Style(style.FontSize(k.size(1.6)), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).Tooltip(t.Title).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 							if desktop {
-								s.likeButton(c, "now-like", t, 20)
+								s.likeButton("now-like", t, 20)
 							}
 						})
-						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-							s.artistLinks(c, "now-artists", t.Artists, withAlpha(k.text, 0.82))
+						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+							s.artistLinks("now-artists", t.Artists, withAlpha(k.text, 0.82))
+							// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 							if t.Album != nil && t.Album.Name != "" {
-								ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
+								// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text("·").Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 								if t.Album.ID == "" {
-									ui.Text(c, t.Album.Name).SingleLine().MinWidth(0).Tooltip(t.Album.Name).FontSize(k.smallSize()).TextColor(k.muted)
+									// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+									// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+									ui.Text(t.Album.Name).Style(style.SingleLine(true), style.MinWidth(0), style.FontSize(k.smallSize()), style.TextColor(k.muted)).Tooltip(t.Album.Name)
 								} else {
-									link := s.buttonBase(c.Key("now-album")).MinWidth(0).Label(t.Album.Name).Cursor(ui.CursorPointer)
-									if link.Clicked() {
+									// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+									link := s.buttonBase().Style(style.MinWidth(0), style.Cursor(style.CursorPointer)).Label(t.Album.Name)
+									link.OnClick(func() {
 										s.navigate(albumPath(t.Album.ID))
-									}
+									})
 									link.Children(func() {
-										ui.Text(c, t.Album.Name).SingleLine().MinWidth(0).Tooltip(t.Album.Name).FontSize(k.smallSize()).TextColor(k.muted)
+										// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+										// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+										ui.Text(t.Album.Name).Style(style.SingleLine(true), style.MinWidth(0), style.FontSize(k.smallSize()), style.TextColor(k.muted)).Tooltip(t.Album.Name)
 									})
 								}
 							}
+							// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 							if s.st.Waiting {
-								ui.Text(c, "·").FontSize(k.smallSize()).TextColor(k.muted)
-								ui.Text(c, k.sentence(locales.NowPlayingWaiting())).FontSize(k.smallSize()).TextColor(k.muted)
+								// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text("·").Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+								// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text(k.sentence(locales.NowPlayingWaiting())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 							}
-							s.videoToggle(c)
-							s.highlightButton(c)
+							s.videoToggle()
+							s.highlightButton()
 							if !t.IsEpisode() {
-								stage := s.iconButton(c, "now-stage", "expand", locales.LyricsFullScreen(), false, 18)
+								stage := s.iconButton("now-stage", "expand", locales.LyricsFullScreen(), false, 18)
 								if s.nowControls.active && !s.nowControls.visible && !stage.FocusVisible() {
-									stage.Opacity(0)
+									// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+									stage.Style(ui.LiveOpacity(0))
 								}
-								if stage.Clicked() {
+								stage.OnClick(func() {
 									s.toggleStage()
-								}
+								})
 							}
 						})
-						s.nowQualityLine(c, t)
+						s.nowQualityLine(t)
+						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if s.st.Roaming {
 							if reason := s.roamReasonLabel(t.ID); reason != "" {
-								ui.Text(c, locales.RoamReasonLine(reason)).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
+								// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text(locales.RoamReasonLine(reason)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(2))
 							}
 						}
 					})
 				})
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if desktop {
-					ui.Column(c).FillWidth().Children(func() {
+					ui.Column().Style(style.Width(style.Fill)).Children(func() {
 						if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
-							ui.Box(c).Height(12).Children(func() { s.visualizer(c, 12) })
+							ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
 						}
-						s.progressRow(c, true)
+						s.progressRow(true)
 					})
-					s.transportRow(c, true)
+					s.transportRow(true)
 				}
 			})
-			right := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignSelf(ui.Stretch).Gap(tok.Space5)
+			// TODO(mygo 1.0): .Gap(tok.Space5) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			right := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.AlignSelf(style.Stretch), style.Gap(tok.Space5))
 			if !lay.Stack {
+				// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
 				right.MaxWidth(lay.LyricsMax)
 			}
 			right.Children(func() {
 				if desktop && s.nowQueue {
-					s.playbackQueue(c, lay.Stack)
+					s.playbackQueue(lay.Stack)
 					return
 				}
-				lyrics := ui.Column(c).Grow(1).MinHeight(0)
+				lyrics := ui.Column().Style(style.Grow(1), style.MinHeight(0))
 				width := lay.LyricsMax
 				if lay.Stack {
 					width = w - left - lay.PadX
 				}
-				lyrics.Children(func() { s.lyricsWith(c, lyricsOptions{large: true, pageWidth: width}) })
-				s.pluginWidgets(c)
+				lyrics.Children(func() { s.lyricsWith(lyricsOptions{large: true, pageWidth: width}) })
+				s.pluginWidgets()
 			})
 		})
 	})
@@ -162,21 +207,24 @@ func (s *shell) onBackdrop() bool {
 }
 
 // spectrumVisible gates both the analyser and the painter's frame requests.
-func (s *shell) spectrumVisible(c *ui.Context) bool {
+func (s *shell) spectrumVisible() bool {
+	c := ui.Current()
 	return s.set.ShowSpectrum && s.st.Playing && !s.st.Buffering && !s.st.Waiting && !c.Preferences().ReduceMotion
 }
 
 // visualizer anchors the bars to the selected edge of the artwork or player bar.
-func (s *shell) visualizer(c *ui.Context, height float32) {
-	if !s.spectrumVisible(c) {
+func (s *shell) visualizer(height float32) {
+	if !s.spectrumVisible() {
 		return
 	}
 	position := s.set.SpectrumPosition
 	top := position == settings.SpectrumCoverTop
-	spectrum := ui.Box(c.Key("audio-spectrum")).Absolute().Left(0).Right(0).Height(height).PassThrough().Label(locales.NowPlayingVisualizer())
+	spectrum := ui.Box().Key("audio-spectrum").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(height)).PassThrough(true).Label(locales.NowPlayingVisualizer())
 	if top {
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		spectrum.Top(0)
 	} else {
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		spectrum.Bottom(0)
 	}
 	ink := s.lk.accent.Alpha(0.85)
@@ -187,7 +235,7 @@ func (s *shell) visualizer(c *ui.Context, height float32) {
 		var analysis audio.Analysis
 		if !s.svc.Player.ReadAnalysis(&analysis) {
 			// Nothing heard here: look again in a second rather than at every frame.
-			p.After(time.Second)
+			p.RepaintAfter(time.Second)
 			return
 		}
 		bins := analysis.Bytes[:]
@@ -216,7 +264,7 @@ func (s *shell) visualizer(c *ui.Context, height float32) {
 			p.AnimationFrameRate(60)
 		} else {
 			// Silent tracks still return a full array of zeroes.
-			p.After(100 * time.Millisecond)
+			p.RepaintAfter(100 * time.Millisecond)
 		}
 	})
 }

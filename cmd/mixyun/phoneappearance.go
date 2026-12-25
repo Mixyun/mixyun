@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -19,6 +20,7 @@ const (
 
 var timeWheelSnap = ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut}
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type timeWheelAxis struct {
 	scroll ui.ScrollState
 	target int
@@ -38,7 +40,8 @@ func parseClock(v string) (hour, minute int) {
 
 // Check at each local minute boundary, and whenever the window redraws,
 // including the first frame after it returns from the background.
-func (s *shell) followDarkModeSchedule(c *ui.Context) {
+func (s *shell) followDarkModeSchedule() {
+	c := ui.Current()
 	if !s.set.ScheduleDarkMode {
 		return
 	}
@@ -46,17 +49,18 @@ func (s *shell) followDarkModeSchedule(c *ui.Context) {
 	if s.set.ScheduledDark(now) != s.lk.systemDark {
 		s.restyleAt(now)
 	}
+	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 	c.After(time.Minute - time.Duration(now.Second())*time.Second - time.Duration(now.Nanosecond()))
 }
 
-func (s *shell) phoneAppearance(c *ui.Context) {
+func (s *shell) phoneAppearance() {
 	mode := locales.AppearanceDisplayMode()
-	s.group(c, locales.AppearanceThemeTitle(), func() {
+	s.group(locales.AppearanceThemeTitle(), func() {
 		manual := locales.AppearanceManualMode()
 		system := locales.AppearanceFollowSystem()
 		scheduled := locales.AppearanceScheduledDarkMode()
 		if s.findable(mode, "", system, scheduled, manual) {
-			s.show(c, func() {
+			s.show(func() {
 				chosen := manual
 				switch {
 				case s.set.ScheduleDarkMode:
@@ -64,8 +68,9 @@ func (s *shell) phoneAppearance(c *ui.Context) {
 				case s.set.FollowSystem:
 					chosen = system
 				}
-				s.phoneMenuButton(c, "appearance-mode", chosen, mode, func(m *ui.Menu) {
+				s.phoneMenuButton("appearance-mode", chosen, mode, func(m *ui.Menu) {
 					for _, option := range []string{system, scheduled, manual} {
+						// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 						if m.Item(option).Checked(chosen == option).Chosen() && chosen != option {
 							s.tick(feelSelection)
 							s.set.FollowSystem, s.set.ScheduleDarkMode = option == system, option == scheduled
@@ -78,12 +83,12 @@ func (s *shell) phoneAppearance(c *ui.Context) {
 							s.restyle()
 						}
 					}
-				}).MarginY(12)
+				}).Style(style.Margin(12, 0, 12, 0))
 			})
 		}
 		if s.set.ScheduleDarkMode {
-			s.darkModeTime(c, "dark-mode-start", locales.AppearanceDarkModeStart(), &s.set.DarkModeStart)
-			s.darkModeTime(c, "dark-mode-end", locales.AppearanceDarkModeEnd(), &s.set.DarkModeEnd)
+			s.darkModeTime("dark-mode-start", locales.AppearanceDarkModeStart(), &s.set.DarkModeStart)
+			s.darkModeTime("dark-mode-end", locales.AppearanceDarkModeEnd(), &s.set.DarkModeEnd)
 		}
 		title := locales.AppearanceThemes()
 		keywords := []string{locales.AppearanceInLightMode(), locales.AppearanceInDarkMode()}
@@ -93,46 +98,52 @@ func (s *shell) phoneAppearance(c *ui.Context) {
 			}
 		}
 		if s.findable(title, "", keywords...) {
-			s.show(c, func() { s.listRow(c, "appearance-themes", title, icon("palette"), phoneThemesPath) })
+			s.show(func() { s.listRow("appearance-themes", title, icon("palette"), phoneThemesPath) })
 		}
 	})
 }
 
-func (s *shell) darkModeTime(c *ui.Context, key, label string, value *string) {
-	s.found(c, label, "", func() {
+func (s *shell) darkModeTime(key, label string, value *string) {
+	s.found(label, "", func() {
 		k := &s.lk
 		h, m := parseClock(*value)
 		formatted := fmt.Sprintf("%02d:%02d", h, m)
 		open := s.phone.darkWheelOpen == key
-		ui.Column(c.Key(key + "-row")).Children(func() {
-			row := s.buttonBase(c.Key(key)).Height(52).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).
-				Label(label + " " + formatted).Expanded(open).Cursor(ui.CursorPointer)
-			if row.Clicked() {
+		ui.Column().Key(key + "-row").Children(func() {
+			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+			row := s.buttonBase().Style(style.Height(52), style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(label + " " + formatted).Expanded(open)
+			// TODO(mygo 1.0): this handler changes s.phone.darkWheelOpen, open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			row.OnClick(func() {
 				if open {
 					s.phone.darkWheelOpen = ""
 				} else {
 					s.phone.darkWheelOpen = key
 				}
 				open = !open
-			}
+			})
 			row.Children(func() {
-				ui.Text(c, label).FontSize(k.bodySize()).Grow(1).MinWidth(0).SingleLine()
+				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(label).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 				pillBg, pillInk := k.surface2, k.text
 				if open {
 					pillBg, pillInk = k.selected, k.selectedText
 				}
-				ui.Row(c).Height(34).PaddingX(14).Radius(k.round(34)).Background(pillBg).Center().Shrink(0).Children(func() {
-					ui.Text(c, formatted).FontSize(k.bodySize()).FontWeight(600).FontFeatures("tnum").TextColor(pillInk).SingleLine()
+				// TODO(mygo 1.0): .Radius(k.round(34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(pillBg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(k.round(34)), style.Background(pillBg), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(pillInk) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(formatted).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(pillInk), style.SingleLine(true))
 				})
 			})
 			if open {
-				s.darkModeTimeWheel(c, key, h, m, formatted, value)
+				s.darkModeTimeWheel(key, h, m, formatted, value)
 			}
 		})
 	})
 }
 
-func (s *shell) darkModeTimeWheel(c *ui.Context, key string, h, m int, formatted string, value *string) {
+func (s *shell) darkModeTimeWheel(key string, h, m int, formatted string, value *string) {
 	k := &s.lk
 	if s.phone.darkWheels == nil {
 		s.phone.darkWheels = map[string]*timeWheelState{}
@@ -153,13 +164,17 @@ func (s *shell) darkModeTimeWheel(c *ui.Context, key string, h, m int, formatted
 	}
 	wheelH := timeWheelRows * timeWheelItemH
 	var nextH, nextM int
-	ui.Box(c.Key(key+"-wheel")).Height(wheelH).FillWidth().Margin(4, 0, 12).Clip().Children(func() {
-		ui.Box(c).Absolute().Left(0).Right(0).Top(2 * timeWheelItemH).Height(timeWheelItemH).
-			Radius(k.radiusSm + 4).Background(k.text.Alpha(0.08)).PassThrough()
-		ui.Row(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
-			nextH = s.timeWheelColumn(c, key+"-hour", 24, h, &st.hour)
-			ui.Text(c, ":").FontSize(k.subtitleSize()).FontWeight(600).TextColor(k.text).Padding(0, 2).SingleLine()
-			nextM = s.timeWheelColumn(c, key+"-minute", 60, m, &st.minute)
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	ui.Box().Key(key+"-wheel").Style(style.Height(wheelH), style.Width(style.Fill), style.Overflow(style.Clip)).Margin(4, 0, 12).Children(func() {
+		// TODO(mygo 1.0): .Radius(k.radiusSm + 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(k.text.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(2*timeWheelItemH), style.Height(timeWheelItemH), style.Radius(k.radiusSm+4), style.Background(k.text.Alpha(0.08))).PassThrough(true)
+		ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Justify(style.Center), style.Align(style.Center), style.Gap(8)).Children(func() {
+			nextH = s.timeWheelColumn(key+"-hour", 24, h, &st.hour)
+			// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(":").Style(style.FontSize(k.subtitleSize()), style.FontWeight(600), style.TextColor(k.text), style.Padding(0, 2), style.SingleLine(true))
+			nextM = s.timeWheelColumn(key+"-minute", 60, m, &st.minute)
 		})
 	})
 	if next := fmt.Sprintf("%02d:%02d", nextH, nextM); next != formatted {
@@ -171,12 +186,14 @@ func (s *shell) darkModeTimeWheel(c *ui.Context, key string, h, m int, formatted
 	}
 }
 
-func (s *shell) timeWheelColumn(c *ui.Context, key string, total, current int, axis *timeWheelAxis) int {
+func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelAxis) int {
 	k := &s.lk
 	wheelH := timeWheelRows * timeWheelItemH
 	clicked := -1
-	sc := ui.Scroll(c.Key(key)).Height(wheelH).Width(84).Scrollbars(false).ScrollSnap(ui.SnapMandatory).TrackScroll(&axis.scroll)
+	sc := ui.ScrollView().Key(key).Style(style.Height(wheelH), style.Width(84)).Scrollbars(false).ScrollSnap(style.SnapMandatory).TrackScroll(&axis.scroll)
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	sc.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if ev.Kind == ui.InputScroll || (ev.Kind == ui.InputPointerMove && ev.Button >= 0) {
 			axis.target = -1
 		}
@@ -184,7 +201,7 @@ func (s *shell) timeWheelColumn(c *ui.Context, key string, total, current int, a
 	})
 	pos := axis.scroll.Y / timeWheelItemH
 	sc.Children(func() {
-		ui.Box(c).Height(2 * timeWheelItemH).Shrink(0)
+		ui.Box().Style(style.Height(2*timeWheelItemH), style.NoShrink(true))
 		for i := range total {
 			text := fmt.Sprintf("%02d", i)
 			absDist := float32(math.Abs(float64(float32(i) - pos)))
@@ -196,18 +213,22 @@ func (s *shell) timeWheelColumn(c *ui.Context, key string, total, current int, a
 			case absDist < 1.5:
 				size, weight = k.size(1.125), 500
 			}
-			item := s.buttonBase(c.Key(key + "-" + text)).Height(timeWheelItemH).FillWidth().Shrink(0).
-				SnapAlignY(ui.Center).Center().Label(text).Cursor(ui.CursorPointer)
-			if item.Clicked() {
+			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+			item := s.buttonBase().Style(style.Height(timeWheelItemH), style.Width(style.Fill), style.NoShrink(true), style.SnapAlignY(style.Center), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label(text)
+			// TODO(mygo 1.0): this handler changes clicked, axis.target, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			item.OnClick(func() {
 				clicked = i
 				axis.target = i
 				axis.scroll.ScrollTo(0, float32(i)*timeWheelItemH, timeWheelSnap)
-			}
+			})
 			item.Children(func() {
-				ui.Text(c, text).FontSize(size).FontWeight(weight).FontFeatures("tnum").TextColor(ink).Opacity(opacity).SingleLine()
+				// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Opacity(opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.FontFeatures("tnum"), style.TextColor(ink), style.Opacity(opacity), style.SingleLine(true))
 			})
 		}
-		ui.Box(c).Height(2 * timeWheelItemH).Shrink(0)
+		ui.Box().Style(style.Height(2*timeWheelItemH), style.NoShrink(true))
 	})
 	if clicked >= 0 {
 		return clicked
@@ -223,22 +244,25 @@ func (s *shell) timeWheelColumn(c *ui.Context, key string, total, current int, a
 	return snapped
 }
 
-func (s *shell) themesPage(c *ui.Context) {
+func (s *shell) themesPage() {
 	k := &s.lk
-	s.pageScroll(c, func() {
-		s.pageHeader(c, locales.AppearanceThemes(), nil, nil)
+	s.pageScroll(func() {
+		s.pageHeader(locales.AppearanceThemes(), nil, nil)
 		if s.set.FollowSystem || s.set.ScheduleDarkMode {
-			s.group(c, locales.AppearanceDisplayMode(), func() {
-				s.automaticThemeSettings(c)
+			s.group(locales.AppearanceDisplayMode(), func() {
+				s.automaticThemeSettings()
 			})
 		} else if !s.wornColors().Empty() {
-			s.hint(c, locales.AppearanceColourFileSetsColours())
+			s.hint(locales.AppearanceColourFileSetsColours())
 		}
-		ui.Row(c).Margin(0, 0, 8).PaddingX(12).Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, k.words(locales.AppearanceThemeTitle())).FontSize(k.smallSize()).FontWeight(600).TextColor(k.muted).Grow(1).MinWidth(0)
-			ui.Row(c).Gap(16).Shrink(0).Children(func() { s.themeLinks(c) })
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Row().Margin(0, 0, 8).Style(style.Padding(0, 12, 0, 12), style.Gap(16), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(k.words(locales.AppearanceThemeTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0))
+			ui.Row().Style(style.Gap(16), style.NoShrink(true)).Children(func() { s.themeLinks() })
 		})
-		s.themeCards(c)
-		s.themeOptionSettings(c)
+		s.themeCards()
+		s.themeOptionSettings()
 	})
 }

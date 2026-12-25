@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -32,13 +33,13 @@ import (
 // with padX and padY around it. The words given, those of the line sung
 // now, light up as they are sung, by the lyrics' time, which shift moves
 // (lyricsShift).
-func (s *shell) lyricsText(c *ui.Context, text string, size float32, weight int, ink ui.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
+func (s *shell) lyricsText(text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
 	k := &s.lk
-	e := ui.Text(c, text).FontSize(size).FontWeight(weight).TextColor(ink).Padding(padY, padX)
+	e := ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
 	if len(words) == 0 {
 		return e
 	}
-	return s.sungText(c, e, text, ui.Font{Family: k.body, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
+	return s.sungText(e, text, ui.Font{Family: k.body, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
 }
 
 // lyricsPageWeight is the weight of the now playing page's lyrics, which
@@ -50,8 +51,8 @@ const lyricsPageWeight = 600
 // its words up as they are sung: the part sung in lit, the rest in dim. A
 // line in Latin letters under its line lights so too (lyricsromanize.go).
 // shift moves the lyrics' time from the song's (lyricsShift).
-func (s *shell) sungText(c *ui.Context, e ui.Element, text string, font ui.Font, lit, dim ui.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
-	return s.sungTextWith(c, e, text, font, lit, dim, words, padX, padY, sungOptions{shift: shift})
+func (s *shell) sungText(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
+	return s.sungTextWith(e, text, font, lit, dim, words, padX, padY, sungOptions{shift: shift})
 }
 
 // sungOptions say what more a line lit word by word does. Its zero value is
@@ -69,17 +70,22 @@ type sungOptions struct {
 }
 
 // sungTextWith is sungText for the options o.
-func (s *shell) sungTextWith(c *ui.Context, e ui.Element, text string, font ui.Font, lit, dim ui.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
+func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
+	c := ui.Current()
 	st := s.st
 	if o.state != nil {
 		st = *o.state
 	}
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	l := ui.Local(e, "sung", func() sungLine { return sungLine{} })
 	clock := l.follow(st, c.Now())
 	// The words light at the lyrics' time: the song's, moved by their
 	// timing, with no lead.
 	clock.pos += o.shift
 	dir, still := c.Direction(), c.Preferences().ReduceMotion
+	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
 	return e.Font(font.Family).FontWeight(font.Weight).TextColor(lit.Alpha(0)).Draw(func(p *ui.Painter, r ui.Rect) {
 		g := l.layout(sungKey{text, font, r.W - 2*padX, dir}, words)
 		at := clock.at(p.Now())
@@ -168,7 +174,7 @@ func (c songClock) repaint(p *ui.Painter, wake time.Duration) {
 	if wake == 0 {
 		p.AnimationFrameRate(60)
 	} else if delay := time.Duration(float64(wake) / c.speed); delay <= glide-now.Sub(c.seen) {
-		p.After(delay)
+		p.RepaintAfter(delay)
 	}
 }
 
@@ -233,6 +239,7 @@ type sungKey struct {
 	dir   ui.Direction
 }
 
+// TODO(mygo 1.0): a *ui.TextLayout is made by ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and painted with p.Text(l, x, y, color); its Width, Height and Lines are fields, Caret and CaretAt return (x, y, h), IndexAt and PositionAt take (x, y), and its offsets count runes, not UTF-16 units
 // sungLayout is the layout of a line sung word by word, as its text lays
 // it out, and where its words are on its rows.
 type sungLayout struct {
@@ -271,6 +278,7 @@ func shapeSung(key sungKey, words []lyrics.Word) *sungLayout {
 		g.parts[i] = w.Text
 		g.rise[i] = glyphRise(w.Text)
 	}
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, key.font, ui.TextShape{Width: key.width, Direction: key.dir})
 	for _, line := range g.tl.Lines() {
 		g.rows = append(g.rows, sungRow{box: line.Rect, baseline: line.Baseline, rtl: line.RTL})
@@ -325,7 +333,7 @@ func utf16Len(s string) int {
 // paint draws the line from (x, y), each word as much lit as fill says:
 // the part lit in lit, the rest in dim. buf holds the stretches of its
 // rows.
-func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim ui.Color, buf *stretches) {
+func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim style.Color, buf *stretches) {
 	// Glyphs reach past their boxes, as an italic's or an accent's.
 	reach := g.key.font.Size
 	buf.on = false

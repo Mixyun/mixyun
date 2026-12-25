@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -35,7 +36,7 @@ func (s *shell) nasMatches(query string) []media.Track {
 	return s.shownResults(media.SearchResults{Tracks: s.nasResults.tracks}).Tracks
 }
 
-func (s *shell) nasScanButton(c *ui.Context, account app.NASAccount, index *app.NASLibrary) {
+func (s *shell) nasScanButton(account app.NASAccount, index *app.NASLibrary) {
 	// Upgrade old indexes only when browsing NAS. Consume the request once
 	// so a failed or cancelled scan waits for a manual retry.
 	if index != nil && index.Account == account && index.NeedsArtworkScan && s.sourceOn(media.SourceNAS) {
@@ -45,12 +46,13 @@ func (s *shell) nasScanButton(c *ui.Context, account app.NASAccount, index *app.
 		}
 	}
 	if s.nasScanCancel != nil {
-		if s.button(c, "nas-stop-scan", locales.LibraryCancel(), false).Clicked() {
+		s.button("nas-stop-scan", locales.LibraryCancel(), false).OnClick(func() {
 			s.nasScanCancel()
-		}
+		})
 		return
 	}
-	if !s.button(c, "nas-scan", locales.ComputerSettingsRescan(), false).Clicked() {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if !s.button("nas-scan", locales.ComputerSettingsRescan(), false).Clicked() {
 		return
 	}
 	s.startNASScan(account, s.svc.Accounts.ScanNAS)
@@ -84,14 +86,15 @@ func (s *shell) startNASScan(account app.NASAccount, scan func(context.Context, 
 	}()
 }
 
-func (s *shell) nasLibrary(c *ui.Context, index *app.NASLibrary) {
-	ui.Row(c).Gap(12).Children(func() {
+func (s *shell) nasLibrary(index *app.NASLibrary) {
+	ui.Row().Style(style.Gap(12)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.nasScanCancel != nil {
-			ui.Text(c, locales.ComputerScanningTitle())
+			ui.Text(locales.ComputerScanningTitle())
 		}
-		s.nasScanButton(c, index.Account, index)
+		s.nasScanButton(index.Account, index)
 	})
 	if len(index.Tracks) > 0 {
-		s.trackList(c, "nas-library", index.Tracks, trackListOptions{art: true, album: true})
+		s.trackList("nas-library", index.Tracks, trackListOptions{art: true, album: true})
 	}
 }

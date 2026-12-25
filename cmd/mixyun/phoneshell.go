@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/glass"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -120,7 +121,9 @@ func tabOf(path string) int {
 // take a row over every page, a tab's too, which the tabs already name. A
 // window that widens takes the computer's layout again, as an iPad does
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
-func (s *shell) usePhone(c *ui.Context) {
+func (s *shell) usePhone() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	on := w < phoneWidth
 	s.phone.on = on
@@ -153,18 +156,20 @@ func (s *shell) phoneLook(on bool) {
 // window, under a bar with the way back past a tab's first page, with the
 // search box floating over its head, and the player bar and the tabs
 // floating over its foot, so that the page shows around them.
-func (s *shell) phoneShell(c *ui.Context) {
+func (s *shell) phoneShell() {
 	if s.router.CanGoBack() {
-		s.phoneTopBar(c)
+		s.phoneTopBar()
 	}
 	sec := section(s.router.Path())
 	search := sec == "home" || sec == "search"
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if search && !onPhone {
-		ui.Row(c.Key("phone-search")).Shrink(0).Padding(phoneSearchPadding, phoneGutter).Children(func() { s.searchField(c) })
+		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(func() { s.searchField() })
 	}
-	pane := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	pane := ui.Row().Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch))
 	newSearch := false
 	if search && onPhone {
+		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 		pane.Clip()
 		if loc := s.router.Location(); loc != s.phone.search.location {
 			newSearch = true
@@ -178,19 +183,19 @@ func (s *shell) phoneShell(c *ui.Context) {
 		s.phone.search = phoneSearchScroll{}
 	}
 	pane.Children(func() {
-		s.mainPane(c)
+		s.mainPane()
 		if search && onPhone {
-			s.phoneSearchBar(c, newSearch)
+			s.phoneSearchBar(newSearch)
 		}
 	})
-	foot := ui.Column(c.Key("phone-foot")).Shrink(0).Absolute().Left(0).Right(0).Bottom(0).
-		Padding(0, 12, phoneFloat).Gap(phoneFloat).PassThrough()
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	foot := ui.Column().Key("phone-foot").Style(mygostyle.NoShrink(true), mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Gap(phoneFloat)).Padding(0, 12, phoneFloat).PassThrough(true)
 	foot.Children(func() {
-		s.phonePlayerBar(c)
-		s.phoneTabBar(c)
+		s.phonePlayerBar()
+		s.phoneTabBar()
 	})
 	s.phone.foot = foot.Bounds().H
-	s.nowSheet(c)
+	s.nowSheet()
 }
 
 // phoneSearchShown tells whether the search box shows over the page: over
@@ -213,19 +218,21 @@ func (s *shell) phonePageTop() float32 {
 }
 
 // phoneGlassOverContent lets the bottom bars sample the page under them.
-func (s *shell) phoneGlassOverContent(c *ui.Context) bool {
+func (s *shell) phoneGlassOverContent() bool {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	_, _, bottom, _ := c.SafeArea()
 	return s.phone.on && s.set.FrostedGlass && !c.Preferences().ReduceTransparency && bottom <= 120
 }
 
 // phoneTopBar is the bar over a page that the user went to from another:
 // the way back, and once the page scrolled its head away, the head, small.
-func (s *shell) phoneTopBar(c *ui.Context) {
-	ui.Row(c.Key("phone-top")).Height(48).Shrink(0).PaddingX(8).Gap(4).AlignItems(ui.Center).Children(func() {
-		if s.iconButton(c, "back", "back", locales.TopbarBack(), false, 18).Clicked() {
+func (s *shell) phoneTopBar() {
+	ui.Row().Key("phone-top").Style(mygostyle.Height(48), mygostyle.NoShrink(true), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).Children(func() {
+		s.iconButton("back", "back", locales.TopbarBack(), false, 18).OnClick(func() {
 			s.router.Back()
-		}
-		s.topBarHead(c)
+		})
+		s.topBarHead()
 	})
 }
 
@@ -236,10 +243,12 @@ func (s *shell) phoneTopBar(c *ui.Context) {
 // shown, tapped again, goes back to its first page. Dragging horizontally
 // across the bar slides the active pill across tabs and switches on release.
 // The keyboard covers it, as it does the system's bars.
-func (s *shell) phoneTabBar(c *ui.Context) {
+func (s *shell) phoneTabBar() {
+	c := ui.Current()
 	k := &s.lk
 	d := &s.phone.tabDrag
-	bar := s.floatingPill(ui.Row(c.Key("phone-tabs")), phoneTabH).Padding(4).Role(ui.RoleTabList)
+	bar := s.floatingPill(ui.Row().Key("phone-tabs"), phoneTabH).Style(mygostyle.Padding(4)).Role(ui.RoleTabList)
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	if _, _, bottom, _ := c.SafeArea(); bottom > 120 {
 		*d = phoneTabDrag{}
 		bar.Hidden(true)
@@ -255,18 +264,24 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 		if d.dragging {
 			active = d.hover
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, t := range phoneTabs {
 			on := i == s.phone.tab
 			ink := k.muted
 			if i == active {
 				ink = k.accent
 			}
-			item := s.buttonBase(c.Key("tab-" + t.path)).Grow(1).Basis(0).FillHeight().
-				Radius(k.round(phoneTabH - 8)).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
+			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): .Radius(k.round(phoneTabH - 8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			item := s.buttonBase().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Height(mygostyle.Fill), mygostyle.Radius(k.round(phoneTabH-8))).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
 
+			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 			dx, dy, held := item.Dragged()
+			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 			lx, _, _ := item.PointerPosition()
+			// TODO(mygo 1.0): PressCanceled is gone: .OnPointer's ui.PointerEvent with Kind ui.PointerCancel
 			canceled := item.PressCanceled()
+			// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
 			vx, _, ended := item.DragEnded()
 
 			wasDragging := d.dragging && d.pressing && d.origin == i
@@ -303,6 +318,7 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 					if hover != d.hover {
 						d.hover = hover
 						s.tick(feelSelection)
+						// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 						c.AnimationFrame()
 					}
 					if i == d.hover {
@@ -335,13 +351,15 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 					}
 				}
 			}
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if !wasDragging && item.Clicked() && (!on || s.router.Path() != t.path) {
 				s.tick(feelSelection)
 				s.phone.tab = i
 				s.toTab(t.path)
 			}
 			item.Children(func() {
-				ui.Icon(c, icon(t.icon)).FontSize(24).TextColor(ink)
+				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icon(t.icon)).Style(mygostyle.FontSize(24), mygostyle.TextColor(ink))
 			})
 		}
 	})
@@ -350,9 +368,11 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 	if d.dragging {
 		dragTarget = 1
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	dragMix := bar.AnimateTo("tab-pill-drag", dragTarget, ui.Animation{Duration: 140 * time.Millisecond, NonMotion: true})
 	var shownPos float32
 	if d.dragging {
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		shownPos = bar.Jump("tab-pill", d.pos)
 	} else {
 		shownPos = bar.AnimateTo("tab-pill", float32(s.phone.tab), ui.Animation{
@@ -378,7 +398,7 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 		alpha := float32(0.16) + 0.08*dragMix
 		p.Fill(pill, k.accent.Alpha(alpha), radius)
 		if dragMix > 0.01 {
-			p.Stroke(pill, k.accent.Alpha(0.18*dragMix), radius, 1)
+			p.Border(pill, k.accent.Alpha(0.18*dragMix), 1, radius)
 		}
 	})
 }
@@ -393,8 +413,14 @@ func (s *shell) floatingPill(e ui.Element, h float32) ui.Element {
 	if k.dark {
 		shade = 0.4
 	}
+	// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 	e.Height(h).Shrink(0).Clip().Radius(k.round(h)).Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).
-		Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, float32(shade)))
+		Shadow(0, 6, 20, -6, mygostyle.RGBA(0, 0, 0, float32(shade)))
 	if s.set.FrostedGlass {
 		e.Material(s.phoneFrost())
 	}
@@ -430,45 +456,52 @@ func (s *shell) focusSearch() {
 // phonePlayerBar is the phone's player bar: the artwork, the title and
 // the artists of what plays, which open the now playing sheet, then like,
 // play or pause, and next, in a pill that floats over the tabs.
-func (s *shell) phonePlayerBar(c *ui.Context) {
+func (s *shell) phonePlayerBar() {
 	k := &s.lk
-	bar := s.floatingPill(ui.Row(c.Key("phone-player")), phoneBar).PaddingStart(8).PaddingEnd(4).Gap(4).AlignItems(ui.Center)
+	bar := s.floatingPill(ui.Row().Key("phone-player"), phoneBar).Style(mygostyle.PaddingStart(8), mygostyle.PaddingEnd(4), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center))
 	cur, playing := s.st.Current()
 	bar.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !playing {
-			ui.Text(c, k.words(locales.PlayerPickSomething())).FontSize(k.smallSize()).TextColor(k.muted).
-				Grow(1).MinWidth(0).PaddingX(8).SingleLine()
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(k.words(locales.PlayerPickSomething())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Padding(0, 8, 0, 8), mygostyle.SingleLine(true))
 		} else {
 			t := cur.Track
-			open := s.buttonBase(c.Key("phone-now")).Grow(1).MinWidth(0).Gap(10).Justify(ui.Start).
-				Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
+			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+			open := s.buttonBase().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-			if open.Clicked() {
+			open.OnClick(func() {
 				s.tick(feelLight)
 				s.openNowSheet()
-			}
+			})
 			open.Children(func() {
-				s.cover(c, "phone-cover", t.Artwork, phoneArt, false)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0)
-					ui.Text(c, s.artistsLine(t)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
+				s.cover("phone-cover", t.Artwork, phoneArt, false)
+				ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
+					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(t.Title).Style(mygostyle.FontSize(k.bodySize()), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(s.artistsLine(t)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 				})
 			})
-			s.likeButton(c, "phone-like", t, 20)
+			s.likeButton("phone-like", t, 20)
 		}
 		name, label := toggleOf(s.st)
-		toggle := s.round(c, "toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
+		toggle := s.round("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
 		if pulses(s.st) {
-			toggle.Opacity(0.55 + 0.45*toggle.Loop("busy", 900*time.Millisecond, ui.EaseInOut))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): animations keyed on an element are gone: ui.Loop(period, ease), made once (see docs/ui/migration.md#animation)
+			toggle.Style(ui.LiveOpacity(0.55 + 0.45*toggle.Loop("busy", 900*time.Millisecond, ui.EaseInOut)))
 		}
-		if toggle.Clicked() {
+		toggle.OnClick(func() {
 			s.tick(feelLight)
 			s.p.Toggle()
-		}
-		if s.round(c, "next", "next", locales.PlayerNext(), false, !playing, 44, 20).Clicked() {
+		})
+		s.round("next", "next", locales.PlayerNext(), false, !playing, 44, 20).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
-		}
+		})
 	})
 }
 
@@ -493,31 +526,36 @@ func (s *shell) morePages() []navItem {
 
 // phoneMoreGroup lists under Settings the rail's pages that the phone's
 // tab bar has no room for, and the plugins' pages.
-func (s *shell) phoneMoreGroup(c *ui.Context) {
+func (s *shell) phoneMoreGroup() {
 	pages := s.morePages()
 	plugins := s.plugins.SidebarItems()
 	if len(pages)+len(plugins) == 0 {
 		return
 	}
-	s.listGroup(c, func() {
+	s.listGroup(func() {
 		for _, n := range pages {
-			s.listRow(c, "more-"+n.id, n.label(), icon(n.icon), n.path)
+			s.listRow("more-"+n.id, n.label(), icon(n.icon), n.path)
 		}
 		for _, it := range plugins {
-			s.listRow(c, "more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
+			s.listRow("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
 		}
 	})
 }
 
 // phoneMenuButton shows the current choice and opens a labeled menu styled
 // to match the phone's cards and floating controls.
-func (s *shell) phoneMenuButton(c *ui.Context, key, text, label string, build func(m *ui.Menu)) ui.Element {
+func (s *shell) phoneMenuButton(key, text, label string, build func(m *ui.Menu)) ui.Element {
 	k := &s.lk
-	button := s.buttonBase(c.Key(key)).Height(44).MinWidth(0).PaddingX(12).Gap(8).
-		Radius(k.round(44)).Background(k.selected).Label(label).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): .Radius(k.round(44)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(k.selected) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	button := s.buttonBase().Style(mygostyle.Height(44), mygostyle.MinWidth(0), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(8), mygostyle.Radius(k.round(44)), mygostyle.Background(k.selected), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label)
 	button.Children(func() {
-		k.labelWeight(ui.Text(c, k.sentence(text)).FontSize(k.smallSize()).TextColor(k.selectedText).MinWidth(0).SingleLine())
-		ui.Icon(c, icon("chevronDown")).FontSize(16).TextColor(k.selectedText).Shrink(0)
+		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.selectedText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		k.labelWeight(ui.Text(k.sentence(text)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.selectedText), mygostyle.MinWidth(0), mygostyle.SingleLine(true)))
+		// TODO(mygo 1.0): .TextColor(k.selectedText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon("chevronDown")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
 	})
 	return button.PopoverMenuButton(build, s.phoneMenuOptions(button))
 }
@@ -534,15 +572,27 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 	itemRadius := max(k.radiusSm, panelRadius-6)
 	return ui.PopoverMenuButtonOptions{
 		Panel: func(panel ui.Element) {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+			// TODO(mygo 1.0): .NoShadow is an attribute now: put s.Shadow(s.BoxShadow{}), no shadow, in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 			panel.MinWidth(max(anchor.Bounds().W, 180)).Padding(6).Gap(2).Clip().Radius(panelRadius).
 				Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).
 				Border(1, k.border).
-				NoShadow().Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, shade))
+				NoShadow().Shadow(0, 6, 20, -6, mygostyle.RGBA(0, 0, 0, shade))
 			if s.set.FrostedGlass {
 				panel.Material(s.phoneFrost())
 			}
 		},
 		Item: func(item ui.Element) {
+			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
 			item.MinHeight(44).Padding(10, 14).Radius(itemRadius)
 		},
 	}
@@ -550,28 +600,37 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 
 // listGroup sets rows of a phone's list together in a card, a line
 // between each, as the settings' groups.
-func (s *shell) listGroup(c *ui.Context, rows func()) {
+func (s *shell) listGroup(rows func()) {
 	k := &s.lk
-	ui.Column(c).Margin(0, 0, 2*k.gap).Background(k.surface).Radius(k.radiusSm+max(8, 0.75*k.gap)).Clip().
-		Dividers(1, k.border).Children(rows)
+	// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(k.radiusSm + max(8, 0.75*k.gap)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	ui.Column().Margin(0, 0, 2*k.gap).Style(mygostyle.Background(k.surface), mygostyle.Radius(k.radiusSm+max(8, 0.75*k.gap)), mygostyle.Overflow(mygostyle.Clip)).
+		Dividers(mygostyle.Rule{Width: 1, Color: k.border}).Children(rows)
 }
 
 // listRow is a row of a phone's list, which opens the page at path: its
 // icon, bare as the rail's, its label, and a chevron.
-func (s *shell) listRow(c *ui.Context, key, label string, svg *ui.SVG, path string) {
+func (s *shell) listRow(key, label string, svg *ui.SVG, path string) {
 	k := &s.lk
-	row := s.buttonBase(c.Key(key)).Height(max(k.row, 52)).PaddingX(12).Gap(14).Justify(ui.Start).
-		Label(k.words(label)).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): .Height(max(k.row, 52)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := s.buttonBase().Style(mygostyle.Height(max(k.row, 52)), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(14), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(k.words(label))
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if row.Pressed() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(k.press)
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		s.navigate(path)
-	}
+	})
 	row.Children(func() {
-		ui.Icon(c, svg).FontSize(20).TextColor(k.text).Shrink(0)
-		ui.Text(c, k.words(label)).FontSize(k.bodySize()).Grow(1).MinWidth(0).SingleLine()
-		ui.Icon(c, icon("chevronRight")).FontSize(16).TextColor(k.muted).Shrink(0)
+		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(svg).Style(mygostyle.FontSize(20), mygostyle.TextColor(k.text), mygostyle.NoShrink(true))
+		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(k.words(label)).Style(mygostyle.FontSize(k.bodySize()), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon("chevronRight")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.muted), mygostyle.NoShrink(true))
 	})
 }
 

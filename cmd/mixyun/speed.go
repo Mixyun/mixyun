@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -67,7 +68,7 @@ func (s *shell) speedLocked() string {
 // volume, unless it's 1×, and opens speedMenu, which changes it. While it
 // can't change, the button is dimmed, and its tip tells why: MyGo shows no
 // tip on a disabled button, so the box around it shows the button's.
-func (s *shell) speedButton(c *ui.Context) {
+func (s *shell) speedButton() {
 	k := &s.lk
 	speed, podcasts := s.playingSpeed()
 	why := s.speedLocked()
@@ -78,7 +79,8 @@ func (s *shell) speedButton(c *ui.Context) {
 	case *speed != 1:
 		label = locales.SpeedMenuLabel(speedLabel(*speed))
 	}
-	tip := ui.Box(c.Key("speed-tip")).Shrink(0)
+	tip := ui.Box().Key("speed-tip").Style(style.NoShrink(true))
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	open := ui.Local(tip, "open", func() bool { return false })
 	if why != "" {
 		*open = false
@@ -88,87 +90,130 @@ func (s *shell) speedButton(c *ui.Context) {
 		tip.Tooltip(label)
 	}
 	tip.Children(func() {
-		b := s.buttonBase(c.Key("speed")).Height(32).MinWidth(32).PaddingX(6).Radius(k.round(32)).Label(label).
-			Cursor(ui.CursorPointer).Disabled(why != "").Expanded(*open)
+		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		b := s.buttonBase().Style(style.Height(32), style.MinWidth(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer)).Label(label).
+			Disabled(why != "").Expanded(*open)
 		ink := k.muted
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		switch {
 		case why != "":
-			b.Opacity(0.45)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			b.Style(ui.LiveOpacity(0.45))
 		case *speed != 1:
 			ink = k.accent
 		case *open || b.Hovered():
 			ink = k.text
 		}
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Pressed() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(k.press)
 		} else if *open || b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(k.hover)
 		}
 		s.pressMotion(b, 0.9)
-		if b.Clicked() {
+		// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		b.OnClick(func() {
 			*open = !*open
-		}
+		})
 		b.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if why != "" || *speed == 1 {
-				ui.Icon(c, icon("speed")).FontSize(18).TextColor(ink)
+				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icon("speed")).Style(style.FontSize(18), style.TextColor(ink))
 				return
 			}
-			ui.Text(c, speedLabel(*speed)).FontSize(k.smallSize()).FontWeight(600).FontFeatures("tnum").TextColor(ink).
-				SingleLine().Shrink(0)
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(speedLabel(*speed)).Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
 		})
-		s.speedMenu(c, b, open, speed, podcasts)
+		s.speedMenu(b, open, speed, podcasts)
 	})
 }
 
 // speedMenu is the speed button's menu, above it while *open: the steps
 // of speedSteps, the one set checked, which set the speed and close it,
 // and a slider for the speeds between and past them.
-func (s *shell) speedMenu(c *ui.Context, anchor ui.Element, open *bool, speed *float64, podcasts bool) {
+func (s *shell) speedMenu(anchor ui.Element, open *bool, speed *float64, podcasts bool) {
 	k := &s.lk
 	title := speedTitle(podcasts)
-	ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		panel.AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorBottomEnd).MarginY(8).Width(220).Padding(6).Gap(2).
-			Radius(k.radiusSm).Background(k.raised).Border(1, k.border).Shadow(0, 12, 32, -8, ui.RGBA(0, 0, 0, 0.55)).
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MarginY is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
+		panel.AttachTo(anchor, style.AnchorTopEnd, style.AnchorBottomEnd).MarginY(8).Width(220).Padding(6).Gap(2).
+			Radius(k.radiusSm).Background(k.raised).Border(1, k.border).Shadow(0, 12, 32, -8, style.RGBA(0, 0, 0, 0.55)).
 			TextColor(k.text).Font(k.body)
 		panel.Children(func() {
-			ui.Text(c, k.words(title)).FontSize(k.captionSize()).TextColor(k.muted).Padding(4, 10, 6).SingleLine()
+			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			ui.Text(k.words(title)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true)).Padding(4, 10, 6)
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, step := range speedSteps {
 				on := step == *speed
 				label := speedLabel(step)
-				b := s.buttonBase(c.Key("speed-step-" + label)).Height(32).PaddingX(10).Gap(10).Radius(k.radiusSm).
-					Justify(ui.Start).AlignItems(ui.Center).Label(label).Role(ui.RoleMenuItemRadio).Checked(on).
-					Cursor(ui.CursorPointer)
+				// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				b := s.buttonBase().Style(style.Height(32), style.Padding(0, 10, 0, 10), style.Gap(10), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(label).Role(ui.RoleMenuItemRadio).Checked(on)
+
+				// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if b.Pressed() {
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Background(k.press)
 				} else if b.Hovered() {
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Background(k.hover)
 				}
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					s.setSpeed(step)
 					*open = false
-				}
+				})
 				b.Children(func() {
-					ui.Box(c).Size(16, 16).Shrink(0).Children(func() {
+					ui.Box().Style(style.Width(16), style.Height(16), style.NoShrink(true)).Children(func() {
 						if on {
-							ui.Icon(c, icon("check")).FontSize(16).TextColor(k.accent)
+							// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Icon(icon("check")).Style(style.FontSize(16), style.TextColor(k.accent))
 						}
 					})
-					ui.Text(c, label).FontSize(k.bodySize()).FontFeatures("tnum").SingleLine()
+					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(label).Style(style.FontSize(k.bodySize()), style.FontFeatures("tnum"), style.SingleLine(true))
 					if step == 1 {
-						ui.Text(c, k.sentence(locales.SpeedNormal())).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+						// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(k.sentence(locales.SpeedNormal())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 					}
 				})
 			}
-			ui.Box(c).Height(1).Margin(4, 6).Background(k.border)
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(4, 10).Children(func() {
+			// TODO(mygo 1.0): .Background(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Height(1), style.Margin(4, 6), style.Background(k.border))
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(4, 10)).Children(func() {
 				// The window's arrows keep seeking and setting the volume.
 				x := *speed
-				slider := ui.Slider(c.Key("speed-slider"), &x, settings.MinSpeed, settings.MaxSpeed).KeepFocus()
+				// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep x in a *ui.Signal and pass it
+				slider := ui.Slider(&x, settings.MinSpeed, settings.MaxSpeed).Key("speed-slider").KeepFocus()
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 				if slider.Step(settings.SpeedStep).Grow(1).MinWidth(0).Label(title).Changed() {
 					s.setSpeed(x)
 				}
-				ui.Text(c, speedLabel(*speed)).FontSize(k.smallSize()).FontFeatures("tnum").TextColor(k.muted).
-					Width(40).TextAlign(ui.End).SingleLine()
+				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(speedLabel(*speed)).Style(style.FontSize(k.smallSize()), style.FontFeatures("tnum"), style.TextColor(k.muted), style.Width(40), style.TextAlign(style.End), style.SingleLine(true))
 			})
 		})
 	})
@@ -187,9 +232,9 @@ func (s *shell) speedItems(m *ui.Menu) {
 	set := *speed
 	m.Submenu(speedTitle(podcasts), func(m *ui.Menu) {
 		for _, v := range menuSpeeds(set) {
-			if m.Item(speedLabel(v)).Radio(v == set).Chosen() {
+			m.Item(speedLabel(v)).Radio(v == set).OnClick(func() {
 				s.setSpeed(v)
-			}
+			})
 		}
 	})
 }

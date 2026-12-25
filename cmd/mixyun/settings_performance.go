@@ -14,7 +14,7 @@ import (
 
 func init() { addSettings("about", 20, (*shell).performanceSettings) }
 
-func (s *shell) performanceSettings(c *ui.Context) {
+func (s *shell) performanceSettings() {
 	if !mygo.IsDev() {
 		return
 	}
@@ -23,7 +23,7 @@ func (s *shell) performanceSettings(c *ui.Context) {
 	if dir == "" {
 		return
 	}
-	s.group(c, locales.PerformanceTitle(), func() {
+	s.group(locales.PerformanceTitle(), func() {
 		about, status := locales.PerformanceAbout(), ""
 		switch {
 		case sys.RecordingPerformance() != s.set.PerformanceLog:
@@ -32,20 +32,23 @@ func (s *shell) performanceSettings(c *ui.Context) {
 			status = locales.PerformanceRecording()
 		}
 		// A phone, which shows no row's explanation, still says to reopen.
-		s.rowWith(c, locales.PerformanceRecord(), func() {
+		s.rowWith(locales.PerformanceRecord(), func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !s.lk.phone {
-				ui.Text(c, about+" ")
+				ui.Text(about + " ")
 			}
-			ui.Text(c, status)
+			ui.Text(status)
 		}, func() {
-			if s.switchOf(c.Key("performance-log"), &s.set.PerformanceLog).Label(locales.PerformanceRecord()).Changed() {
+			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if s.switchOf(&s.set.PerformanceLog).Label(locales.PerformanceRecord()).Changed() {
 				s.save()
 			}
 		}, "log diagnostics slow frames stutter jank 日志 卡顿 帧率", about)
-		s.row(c, locales.PerformanceLog(), "", func() {
-			if s.button(c, "copy-performance", locales.PerformanceCopy(), false).Clicked() {
+		s.row(locales.PerformanceLog(), "", func() {
+			s.button("copy-performance", locales.PerformanceCopy(), false).OnClick(func() {
 				go s.copyPerformance(dir)
-			}
+			})
 		})
 	})
 }

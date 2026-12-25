@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -76,7 +77,11 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 	}
 	k := &s.lk
 	font := ui.Font{Family: k.body, Size: size, Weight: weight}
-	width := func(s string) float32 { w, _ := ui.ShapeText(s, font, 0).Size(); return w }
+	width := func(s string) float32 {
+		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
+		w, _ := ui.ShapeText(s, font, 0).Size()
+		return w
+	}
 	var out []ui.Rect
 	before := ""
 	for _, w := range words {
@@ -88,7 +93,7 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 }
 
 // inkIn counts the pixels of r close to c.
-func inkIn(img *image.RGBA, r ui.Rect, c ui.Color) int {
+func inkIn(img *image.RGBA, r ui.Rect, c style.Color) int {
 	n := 0
 	for y := int(r.Y); y < int(r.Y+r.H); y++ {
 		for x := int(r.X); x < int(r.X+r.W); x++ {
@@ -248,10 +253,13 @@ func TestSungWordsAsLines(t *testing.T) {
 		// Compare the two text renderers at the same fixed wrap width,
 		// independent of cover layout and Now Playing animations.
 		shown := func(words []lyrics.Word) (*image.RGBA, ui.Rect) {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(&s.lk.theme)
-				ui.Column(c).Fill().Font(s.lk.body).Background(s.lk.bg).Children(func() {
-					s.lyricsText(c, line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
+				// TODO(mygo 1.0): .Font(s.lk.body) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(s.lk.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Font(s.lk.body), style.Background(s.lk.bg)).Children(func() {
+					s.lyricsText(line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
 				})
 			}, 300, 400)
 			tt.Frame()

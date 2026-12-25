@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/locales"
@@ -20,24 +19,24 @@ var restartApp = func(sys *app.System) { sys.Restart() }
 
 // backupSettings export a backup of what the user made in Mixyun, and
 // import one (#7).
-func (s *shell) backupSettings(c *ui.Context) {
-	s.group(c, locales.BackupGroup(), func() {
-		s.row(c, locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
-			if s.button(c, "backup-export", locales.BackupExportButton(), false).Clicked() {
+func (s *shell) backupSettings() {
+	s.group(locales.BackupGroup(), func() {
+		s.row(locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
+			s.button("backup-export", locales.BackupExportButton(), false).OnClick(func() {
 				s.exportBackup()
-			}
+			})
 		}, "backup export move computer")
-		s.row(c, locales.BackupImportTitle(), locales.BackupImportAbout(), func() {
-			if s.button(c, "backup-import", locales.BackupImportButton(), false).Clicked() {
+		s.row(locales.BackupImportTitle(), locales.BackupImportAbout(), func() {
+			s.button("backup-import", locales.BackupImportButton(), false).OnClick(func() {
 				s.chooseBackup()
-			}
+			})
 		}, "backup import restore move computer")
 	})
 	message, button := locales.BackupImportConfirm(), locales.BackupImportConfirmButton()
 	if onPhone {
 		message, button = locales.BackupImportPhoneConfirm(), locales.BackupImportButton()
 	}
-	if s.confirm(c, "import-backup", &s.importing, locales.BackupImportTitle(), message, button) {
+	if s.confirm("import-backup", &s.importing, locales.BackupImportTitle(), message, button) {
 		s.importBackup(s.importPath)
 	}
 }

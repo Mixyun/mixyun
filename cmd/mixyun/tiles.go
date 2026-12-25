@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -23,14 +24,14 @@ var (
 )
 
 // Reserve enough room for each shortcut's label at the chosen text size.
-func (s *shell) tileGrid(c *ui.Context, tiles func(columns int)) {
+func (s *shell) tileGrid(tiles func(columns int)) {
 	if s.phone.on {
-		s.listGroup(c, func() { tiles(1) })
+		s.listGroup(func() { tiles(1) })
 		return
 	}
 	k := &s.lk
 	tok := k.tokens()
-	width := min(s.discoveryWidth(c), tileGridMax)
+	width := min(s.discoveryWidth(), tileGridMax)
 	columns := 4
 	if width < 4*k.size(11)+3*tok.Space3 {
 		columns = 2
@@ -38,7 +39,10 @@ func (s *shell) tileGrid(c *ui.Context, tiles func(columns int)) {
 	if width < 2*k.size(9)+tok.Space3 {
 		columns = 1
 	}
-	ui.Grid(c).Columns(columns).GapX(tok.Space3).GapY(tok.Space3).MaxWidth(tileGridMax).Margin(0, 0, tok.Space6).Children(func() { tiles(columns) })
+	// TODO(mygo 1.0): .GapX(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapX(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .GapY(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapY(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	ui.Box().Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(tok.Space3), style.GapY(tok.Space3), style.MaxWidth(tileGridMax)).Margin(0, 0, tok.Space6).Children(func() { tiles(columns) })
 }
 
 // tileGridMax is the widest the tile grid grows.
@@ -47,8 +51,8 @@ const tileGridMax = 1600
 // tileRow is the height of a row of tiles: 150px in a grid 1040px wide or
 // narrower, and as much taller as the grid is wider, so tiles keep their
 // shape in a big window.
-func (s *shell) tileRow(c *ui.Context) float32 {
-	w := min(s.paneWidth(c)-2*s.lk.gutter, tileGridMax)
+func (s *shell) tileRow() float32 {
+	w := min(s.paneWidth()-2*s.lk.gutter, tileGridMax)
 	return max(150, w*150/1040)
 }
 
@@ -57,47 +61,69 @@ func (s *shell) tileRow(c *ui.Context) float32 {
 // title at its top left and a small caption at its foot; art, when given,
 // prints faintly under the words. In the layouts of cards it is a card
 // (cardTile). It returns whether it was clicked.
-func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, columns int, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
+func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
 	if s.phone.on {
-		return s.phoneHomeShortcut(c, key, title, caption, label, glyph, art)
+		return s.phoneHomeShortcut(key, title, caption, label, glyph, art)
 	}
 	k := &s.lk
 	if columns < 4 {
 		span.cols, span.rows = min(span.cols, columns), 1
 	}
-	t := s.buttonBase(c.Key(key)).ColumnSpan(span.cols).RowSpan(span.rows).Radius(k.radius).
-		Label(label).Cursor(ui.CursorPointer).Clip()
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): .ColumnSpan(span.cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ColumnSpan(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .RowSpan(span.rows) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.RowSpan(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(k.radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	t := s.buttonBase().Style(style.ColumnSpan(int16(span.cols)), style.RowSpan(int16(span.rows)), style.Radius(k.radius), style.Cursor(style.CursorPointer), style.Overflow(style.Clip)).Label(label)
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if k.moves() {
 		s.pressMotion(t, 0.97)
 	} else if t.Pressed() {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		t.Scale(0.97, 0.97)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if columns < 4 && k.cards {
 		tok := k.tokens()
 		fill := k.surface
-		if hovers(c, t) {
+		if hovers(t) {
 			fill = k.surface2
 		}
-		t.MinHeight(88).Padding(tok.Space4).Gap(tok.Space3).AlignItems(ui.Center).Justify(ui.Start).Background(fill).Children(func() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
+		t.MinHeight(88).Padding(tok.Space4).Gap(tok.Space3).AlignItems(style.Center).Justify(style.Start).Background(fill).Children(func() {
 			if len(art) > 0 {
-				s.cover(c, key+"-cover", art, 56, false)
+				s.cover(key+"-cover", art, 56, false)
 			} else {
-				ui.Box(c).Size(40, 40).Shrink(0).Radius(k.round(40)).Background(k.tile(tone)).Center().Children(func() {
-					ui.Icon(c, glyph).FontSize(20).TextColor(k.tileText)
+				// TODO(mygo 1.0): .Radius(k.round(40)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(k.tile(tone)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(40), style.Height(40), style.NoShrink(true), style.Radius(k.round(40)), style.Background(k.tile(tone)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(glyph).Style(style.FontSize(20), style.TextColor(k.tileText))
 				})
 			}
-			ui.Column(c).Grow(1).MinWidth(0).Gap(tok.Space1).Children(func() {
-				ui.Text(c, k.words(title)).FontSize(tok.TypeBody).FontWeight(600).TextColor(k.text)
+			// TODO(mygo 1.0): .Gap(tok.Space1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(tok.Space1)).Children(func() {
+				// TODO(mygo 1.0): .FontSize(tok.TypeBody) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(k.words(title)).Style(style.FontSize(tok.TypeBody), style.FontWeight(600), style.TextColor(k.text))
 				if caption != "" {
-					ui.Text(c, caption).FontSize(tok.TypeSmall).TextColor(k.muted).MaxLines(2).Tooltip(caption)
+					// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(caption).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MaxLines(2)).Tooltip(caption)
 				}
 			})
 		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		return t.Clicked()
 	}
-	t.MinHeight(s.tileRow(c))
+	// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
+	t.MinHeight(s.tileRow())
 	large := span.cols > 1 && span.rows > 1
-	pane := s.paneWidth(c)
+	pane := s.paneWidth()
 	size := min(max(24, 0.034*pane), 38) * k.scale
 	if large {
 		size = min(max(32, 0.056*pane), 60) * k.scale
@@ -111,53 +137,76 @@ func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, col
 		}
 	}
 	if k.cards {
-		s.cardTile(c, t, tone, large, k.words(title), caption, glyph, art, size)
+		s.cardTile(t, tone, large, k.words(title), caption, glyph, art, size)
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		return t.Clicked()
 	}
-	t.Padding(16).AlignItems(ui.Start).Justify(ui.SpaceBetween).Column().Background(k.tile(tone))
-	shows := len(art) > 0 && s.inView(c, t)
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	t.Padding(16).AlignItems(style.Start).Justify(style.SpaceBetween).Column().Background(k.tile(tone))
+	shows := len(art) > 0 && s.inView(t)
 	t.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !shows {
 			// Nothing to print under the words.
-		} else if b := s.art.get(c, artworkURL(art, 600), 600); b != nil {
-			ui.Image(c, b).Absolute().Top(0).Right(0).Bottom(0).Left(0).Fit(ui.Cover).Grayscale().Opacity(0.22)
+		} else if b := s.art.get(artworkURL(art, 600), 600); b != nil {
+			ui.Image(b).Fit(ui.Cover).Grayscale(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Opacity(0.22))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if texture, ink := k.fx.texture, k.tileText; texture != "" {
-			ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
+			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true).
 				Draw(func(p *ui.Painter, r ui.Rect) { paintTexture(p, r, texture, ink) })
 		}
-		ui.Text(c, k.words(title)).FontSize(size).FontWeight(k.titleWeight()).Font(k.display).LineHeight(leading).
-			LetterSpacing(k.tracking(-0.02, size)).TextColor(k.tileText)
+		// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(k.words(title)).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LineHeight(leading), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.tileText))
 		if caption != "" {
-			ui.Text(c, caption).FontSize(k.smallSize()).TextColor(k.tileText).MaxWidthPercent(66).MaxLines(4)
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(k.tileText), style.MaxWidth(style.Percent(66)), style.MaxLines(4))
 		}
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return t.Clicked()
 }
 
-func (s *shell) phoneHomeShortcut(c *ui.Context, key string, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
+func (s *shell) phoneHomeShortcut(key string, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
 	k := &s.lk
-	row := s.buttonBase(c.Key(key)).MinHeight(58).Padding(8, 12).Gap(12).AlignItems(ui.Center).Justify(ui.Start).
-		Label(label).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	row := s.buttonBase().Style(style.MinHeight(58), style.Padding(8, 12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Label(label)
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if row.Pressed() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(k.press)
 	}
 	row.Children(func() {
 		const size = 40
 		if len(art) > 0 {
-			s.cover(c, "home-shortcut-cover", art, size, false)
+			s.cover("home-shortcut-cover", art, size, false)
 		} else {
 			// Bare, as the rail's, in a cover's room so the titles line up.
-			ui.Box(c).Size(size, size).Shrink(0).Center().Children(func() {
-				ui.Icon(c, glyph).FontSize(24).TextColor(k.text)
+			ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(glyph).Style(style.FontSize(24), style.TextColor(k.text))
 			})
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			k.labelWeight(ui.Text(c, k.words(title)).FontSize(k.bodySize()).SingleLine())
-			ui.Text(c, caption).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			k.labelWeight(ui.Text(k.words(title)).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(2))
 		})
-		ui.Icon(c, icon("chevronRight")).FontSize(16).TextColor(k.muted).Shrink(0)
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon("chevronRight")).Style(style.FontSize(16), style.TextColor(k.muted), style.NoShrink(true))
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return row.Clicked()
 }
 
@@ -166,39 +215,60 @@ func (s *shell) phoneHomeShortcut(c *ui.Context, key string, title, caption, lab
 // fills its right side as it is, beside the title and a play button over
 // the caption; without art, glyph shows in a shape of tile colour tone,
 // over the title of size and the caption.
-func (s *shell) cardTile(c *ui.Context, t ui.Element, tone int, large bool, title, caption string, glyph *ui.SVG, art []media.Image, size float32) {
+func (s *shell) cardTile(t ui.Element, tone int, large bool, title, caption string, glyph *ui.SVG, art []media.Image, size float32) {
 	k := &s.lk
 	fill := k.surface
-	if hovers(c, t) {
+	if hovers(t) {
 		fill = k.surface2
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	t.Background(fill)
 	tok := k.tokens()
 	pad := tok.Space4
 	heading := func() {
-		ui.Text(c, title).FontSize(size).FontWeight(k.titleWeight()).Font(k.display).LineHeight(1.1).
-			LetterSpacing(k.tracking(-0.02, size)).TextColor(k.text)
+		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(title).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LineHeight(1.1), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.text))
 	}
-	t.Column().AlignItems(ui.Start).Justify(ui.SpaceBetween).Padding(pad).Gap(tok.Space3)
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
+	t.Column().AlignItems(style.Start).Justify(style.SpaceBetween).Padding(pad).Gap(tok.Space3)
 	if len(art) > 0 {
-		shows := s.inView(c, t)
+		shows := s.inView(t)
 		t.Children(func() {
 			heading()
-			ui.Row(c).Gap(tok.Space4).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				side := min(float32(136), s.discoveryWidth(c)*0.23)
-				frame := ui.Box(c).Size(side, side).Shrink(0).Radius(k.radiusSm).Background(k.surface3).Clip()
+			// TODO(mygo 1.0): .Gap(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Gap(tok.Space4), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				side := min(float32(136), s.discoveryWidth()*0.23)
+				// TODO(mygo 1.0): .Size(side) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(k.surface3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				frame := ui.Box().Style(style.Width(side), style.Height(side), style.NoShrink(true), style.Radius(k.radiusSm), style.Background(k.surface3), style.Overflow(style.Clip))
 				frame.Children(func() {
 					if !shows {
 						return
 					}
-					if b := s.art.get(c, artworkURL(art, 300), 300); b != nil {
-						ui.Image(c, b).Size(side, side).Fit(ui.Cover)
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+					if b := s.art.get(artworkURL(art, 300), 300); b != nil {
+						// TODO(mygo 1.0): .Size(side) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(side))
 					}
 				})
-				ui.Column(c).Gap(tok.Space3).MinWidth(0).AlignItems(ui.Start).Children(func() {
-					k.labelWeight(ui.Text(c, caption).FontSize(k.bodySize()).TextColor(k.text).MaxLines(3))
-					ui.Box(c).Size(44, 44).Radius(k.round(44)).Background(k.accent).Center().Children(func() {
-						ui.Icon(c, icon("play")).FontSize(18).TextColor(k.accentText)
+				// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(style.Gap(tok.Space3), style.MinWidth(0), style.Align(style.Start)).Children(func() {
+					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					k.labelWeight(ui.Text(caption).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.MaxLines(3)))
+					// TODO(mygo 1.0): .Radius(k.round(44)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Width(44), style.Height(44), style.Radius(k.round(44)), style.Background(k.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(k.accentText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(icon("play")).Style(style.FontSize(18), style.TextColor(k.accentText))
 					})
 				})
 			})
@@ -210,13 +280,19 @@ func (s *shell) cardTile(c *ui.Context, t ui.Element, tone int, large bool, titl
 		badge = 56
 	}
 	t.Children(func() {
-		ui.Box(c).Size(badge, badge).Radius(k.round(badge)).Background(k.tile(tone)).Center().Children(func() {
-			ui.Icon(c, glyph).FontSize(badge / 2).TextColor(k.tileText)
+		// TODO(mygo 1.0): .Radius(k.round(badge)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(k.tile(tone)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(badge), style.Height(badge), style.Radius(k.round(badge)), style.Background(k.tile(tone)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(k.tileText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(glyph).Style(style.FontSize(badge/2), style.TextColor(k.tileText))
 		})
-		ui.Column(c).Gap(tok.Space1).Children(func() {
+		// TODO(mygo 1.0): .Gap(tok.Space1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Gap(tok.Space1)).Children(func() {
 			heading()
 			if caption != "" {
-				ui.Text(c, caption).FontSize(tok.TypeSmall).TextColor(k.muted).MaxLines(2).Tooltip(caption)
+				// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(caption).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MaxLines(2)).Tooltip(caption)
 			}
 		})
 	})
@@ -241,26 +317,32 @@ func (k *look) sections() float32 { return 3 * k.gap }
 // starts with the source mark; round for artists. Hovering shows a play
 // circle. It tells whether it was opened or its play circle clicked. In a
 // theme of filled cards, it is a card, a step lighter while hovered.
-func (s *shell) artTile(c *ui.Context, key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, menu func(m *ui.Menu)) (open, play bool) {
-	return s.artTileWith(c, key, art, title, subtitle, source, round, active, playable, "play", locales.TilesPlay(title), menu)
+func (s *shell) artTile(key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, menu func(m *ui.Menu)) (open, play bool) {
+	return s.artTileWith(key, art, title, subtitle, source, round, active, playable, "play", locales.TilesPlay(title), menu)
 }
 
 // artTileWith is artTile with the icon and the label of its circle: the
 // label, with the title after it, is what screen readers hear.
-func (s *shell) artTileWith(c *ui.Context, key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, circle, circleLabel string, menu func(m *ui.Menu)) (open, play bool) {
+func (s *shell) artTileWith(key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, circle, circleLabel string, menu func(m *ui.Menu)) (open, play bool) {
 	k := &s.lk
 	size := k.cover
-	tile := s.buttonBase(c.Key(key)).Width(k.tileWidth()).Shrink(0).Column().AlignItems(ui.Start).Gap(8).Label(title).Cursor(ui.CursorPointer)
+	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): .Width(k.tileWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	tile := s.buttonBase().Style(style.Width(k.tileWidth()), style.NoShrink(true), style.Direction(style.Vertical), style.Align(style.Start), style.Gap(8), style.Cursor(style.CursorPointer)).Label(title)
 	if menu != nil {
 		tile.ContextMenu(menu)
 	}
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	open = tile.Clicked()
-	hovered := hovers(c, tile)
+	hovered := hovers(tile)
 	if pad := k.cardPad(); pad > 0 {
 		fill := k.surface
 		if hovered {
 			fill = k.surface2
 		}
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		tile.Padding(pad, pad, pad+4).Radius(k.radiusSm + pad).Background(fill)
 	}
 	// The play circle rises into place on the theme's spring as the
@@ -269,7 +351,9 @@ func (s *shell) artTileWith(c *ui.Context, key string, art []media.Image, title,
 	if hovered {
 		rise = 1
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 	if k.moves() && (hovered || !tile.Settled("play")) {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		rise = tile.AnimateTo("play", rise, k.spring(true))
 	}
 	// A finger has no pointer to bring the circle: on a phone it stays,
@@ -279,29 +363,44 @@ func (s *shell) artTileWith(c *ui.Context, key string, art []media.Image, title,
 		playRise = 1
 	}
 	tile.Children(func() {
-		frame := ui.Box(c).Size(size, size).Shrink(0)
+		// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		frame := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
 		frame.Children(func() {
-			s.cover(c, key+"-cover", art, size, round)
+			s.cover(key+"-cover", art, size, round)
 			if active {
-				ui.Box(c).Absolute().Top(0).Left(0).Size(size, size).InsetShadow(0, 0, 0, 3, k.accent).Radius(k.radiusSm)
+				// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .InsetShadow(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: k.accent, Inset: true}), style.Radius(k.radiusSm))
 			}
 			if playable && playRise > 0.01 {
-				p := s.buttonBase(c.Key(key+"-play")).Size(42, 42).Radius(21).Background(k.accent).Absolute().Right(8).Bottom(8).
-					Label(circleLabel).Cursor(ui.CursorPointer)
+				// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
+				// TODO(mygo 1.0): .Background(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p := s.buttonBase().Style(style.Width(42), style.Height(42), style.Radius(21), style.Background(k.accent), style.Position(style.Absolute), style.Right(8), style.Bottom(8), style.Cursor(style.CursorPointer)).Label(circleLabel)
 				if playRise < 1 {
-					p.Translate(0, 12*(1-playRise)).Opacity(min(1, playRise))
+					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+					p.Translate(0, 12*(1-playRise)).Style(ui.LiveOpacity(min(1, playRise)))
 				}
-				if p.Clicked() {
+				// TODO(mygo 1.0): this handler changes play, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				p.OnClick(func() {
 					play = true
-				}
-				p.Children(func() { ui.Icon(c, icon(circle)).FontSize(18).TextColor(k.accentText) })
+				})
+				p.Children(func() {
+					// TODO(mygo 1.0): .TextColor(k.accentText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(icon(circle)).Style(style.FontSize(18), style.TextColor(k.accentText))
+				})
 			}
 		})
-		ui.Column(c).Width(size).Gap(2).Children(func() {
-			k.labelWeight(ui.Text(c, title).FontSize(k.bodySize()).SingleLine())
-			ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-				s.sourceMark(c, source, false)
-				ui.Text(c, subtitle).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
+		// TODO(mygo 1.0): .Width(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(size), style.Gap(2)).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			k.labelWeight(ui.Text(title).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
+			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
+				s.sourceMark(source, false)
+				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(subtitle).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 			})
 		})
 	})
@@ -309,62 +408,67 @@ func (s *shell) artTileWith(c *ui.Context, key string, art []media.Image, title,
 }
 
 // shelf is a titled row of tiles that scrolls sideways.
-func (s *shell) shelf(c *ui.Context, key, title string, tiles func()) {
-	s.shelfWith(c, key, title, nil, tiles)
+func (s *shell) shelf(key, title string, tiles func()) {
+	s.shelfWith(key, title, nil, tiles)
 }
 
 // shelfWith is a shelf with links in its title's row, as to make what it
 // shows. Its arrows scroll it by most of its width.
-func (s *shell) shelfWith(c *ui.Context, key, title string, links, tiles func()) {
+func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	k := &s.lk
 	// A shelf of each page keeps its own place: two pages of a kind show
 	// at once as one slides in.
 	at := s.pagePath + " " + key
 	st := s.shelfScroll[at]
 	if st == nil {
+		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		st = &ui.ScrollState{}
 		s.shelfScroll[at] = st
 	}
-	step := 0.8 * (s.paneWidth(c) - 2*k.gutter)
-	col := ui.Column(c.Key(key)).Margin(0, 0, k.sections())
-	if h, far := s.farFromView(c, "shelf "+at, col); far {
+	step := 0.8 * (s.paneWidth() - 2*k.gutter)
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	col := ui.Column().Key(key).Margin(0, 0, k.sections())
+	if h, far := s.farFromView("shelf "+at, col); far {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		col.Height(h) // its tiles build once it nears the view
 		return
 	}
 	col.Children(func() {
-		s.sectionHead(c, title, func() {
+		s.sectionHead(title, func() {
 			if links != nil {
 				links()
 			}
-			if s.iconButton(c, key+"-back", "back", locales.TilesScrollBack(title), false, 18).Clicked() {
+			s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
 				st.ScrollTo(max(st.X-step, 0), 0, ui.Smooth)
-			}
-			if s.iconButton(c, key+"-on", "forward", locales.TilesScrollOn(title), false, 18).Clicked() {
+			})
+			s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
 				st.ScrollTo(min(st.X+step, st.MaxX), 0, ui.Smooth)
-			}
+			})
 		})
-		ui.ScrollHorizontal(c).TrackScroll(st).Gap(k.gap).Padding(0, 0, 12).Children(tiles)
+		// TODO(mygo 1.0): .Gap(k.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Gap(k.gap)).TrackScroll(st).Padding(0, 0, 12).Children(tiles)
 	})
 }
 
 // itemTile shows any item of a shelf; tracks are the shelf's, which play
 // in order.
-func (s *shell) itemTile(c *ui.Context, key string, it media.Item, tracks []media.Track) {
+func (s *shell) itemTile(key string, it media.Item, tracks []media.Track) {
 	switch {
 	case it.Album != nil:
-		s.albumTile(c, key, *it.Album)
+		s.albumTile(key, *it.Album)
 	case it.Playlist != nil:
-		s.playlistTile(c, key, *it.Playlist)
+		s.playlistTile(key, *it.Playlist)
 	case it.Artist != nil:
-		s.artistTile(c, key, *it.Artist)
+		s.artistTile(key, *it.Artist)
 	case it.Podcast != nil:
-		s.podcastTile(c, key, *it.Podcast)
+		s.podcastTile(key, *it.Podcast)
 	case it.Track != nil:
-		s.trackTile(c, key, *it.Track, tracks)
+		s.trackTile(key, *it.Track, tracks)
 	}
 }
 
-func (s *shell) albumTile(c *ui.Context, key string, a media.Album) {
+func (s *shell) albumTile(key string, a media.Album) {
 	var parts []string
 	if a.Kind != "" && a.Kind != media.AlbumKindAlbum {
 		parts = append(parts, string(a.Kind))
@@ -378,13 +482,14 @@ func (s *shell) albumTile(c *ui.Context, key string, a media.Album) {
 	if n := names(a.Artists); n != "" {
 		parts = append(parts, n)
 	}
-	open, play := s.artTile(c, key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, false, true, func(m *ui.Menu) {
-		if m.Item(locales.TilesOpen()).Chosen() {
+	open, play := s.artTile(key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, false, true, func(m *ui.Menu) {
+		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.openAlbum(a.ID)
-		}
-		if m.Item(locales.PlayerPlay()).Chosen() {
+		})
+		m.Item(locales.PlayerPlay()).OnClick(func() {
 			s.playAlbum(a.ID)
-		}
+		})
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if a.Source != media.SourceLocal && a.Source != media.SourceFile && m.Item(locales.TilesDownload()).Chosen() {
 			s.downloadAlbum(a.ID)
 		}
@@ -400,12 +505,12 @@ func (s *shell) albumTile(c *ui.Context, key string, a media.Album) {
 	}
 }
 
-func (s *shell) playlistTile(c *ui.Context, key string, p media.Playlist) {
-	s.playlistTileWith(c, key, p, nil)
+func (s *shell) playlistTile(key string, p media.Playlist) {
+	s.playlistTileWith(key, p, nil)
 }
 
 // playlistTileWith is a playlist's tile whose menu more ends, if set.
-func (s *shell) playlistTileWith(c *ui.Context, key string, p media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
+func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
 	var parts []string
 	if _, _, plugin := media.ParsePluginSource(p.Source); plugin {
 		parts = append(parts, sourceName(p.Source))
@@ -417,13 +522,15 @@ func (s *shell) playlistTileWith(c *ui.Context, key string, p media.Playlist, mo
 		parts = append(parts, locales.TilesTracks(p.TrackCount))
 	}
 	hidden := tracksHidden(p)
-	open, play := s.artTile(c, key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, false, !hidden, func(m *ui.Menu) {
-		if m.Item(locales.TilesOpen()).Chosen() {
+	open, play := s.artTile(key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, false, !hidden, func(m *ui.Menu) {
+		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.navigate(playlistPath(p.ID))
-		}
+		})
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if !hidden && m.Item(locales.PlayerPlay()).Chosen() {
 			s.playPlaylist(p.ID)
 		}
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if !hidden && m.Item(locales.TilesDownload()).Chosen() {
 			s.downloadPlaylist(p.ID)
 		}
@@ -442,22 +549,22 @@ func (s *shell) playlistTileWith(c *ui.Context, key string, p media.Playlist, mo
 	}
 }
 
-func (s *shell) artistTile(c *ui.Context, key string, a media.Artist) {
+func (s *shell) artistTile(key string, a media.Artist) {
 	sub := a.Subtitle
 	if sub == "" {
 		sub = locales.TopbarKindArtist()
 	}
 	// The circle shuffles all the artist's songs, as their page's does.
-	open, shuffle := s.artTileWith(c, key, a.Artwork, a.Name, sub, a.Source, true, false, true, "shuffle", locales.TilesShuffle(a.Name), func(m *ui.Menu) {
-		if m.Item(locales.TilesOpen()).Chosen() {
+	open, shuffle := s.artTileWith(key, a.Artwork, a.Name, sub, a.Source, true, false, true, "shuffle", locales.TilesShuffle(a.Name), func(m *ui.Menu) {
+		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.navigate(artistPath(a.ID))
-		}
-		if m.Item(locales.PlayerPlay()).Chosen() {
+		})
+		m.Item(locales.PlayerPlay()).OnClick(func() {
 			playArtistID(s, a.ID, false)
-		}
-		if m.Item(locales.PlayerShuffle()).Chosen() {
+		})
+		m.Item(locales.PlayerShuffle()).OnClick(func() {
 			playArtistID(s, a.ID, true)
-		}
+		})
 		s.followItem(m, a)
 		s.copyLinkItem(m, a.URL)
 	})
@@ -469,10 +576,10 @@ func (s *shell) artistTile(c *ui.Context, key string, a media.Artist) {
 	}
 }
 
-func (s *shell) trackTile(c *ui.Context, key string, t media.Track, queue []media.Track) {
+func (s *shell) trackTile(key string, t media.Track, queue []media.Track) {
 	cur, ok := s.st.Current()
 	active := ok && cur.Track.ID == t.ID
-	open, play := s.artTile(c, key, t.Artwork, t.Title, names(t.Artists), t.Source, false, active, true, func(m *ui.Menu) { s.trackMenu(m, t) })
+	open, play := s.artTile(key, t.Artwork, t.Title, names(t.Artists), t.Source, false, active, true, func(m *ui.Menu) { s.trackMenu(m, t) })
 	switch {
 	case play:
 		s.playFrom(queue, t)
@@ -528,15 +635,15 @@ func (s *shell) playCollection(load func(ctx context.Context) ([]media.Track, er
 
 // shelves shows shelves, each a row of tiles; a shelf's tracks play as one
 // queue.
-func (s *shell) shelves(c *ui.Context, key string, shelves []media.Shelf) {
+func (s *shell) shelves(key string, shelves []media.Shelf) {
 	for i, sh := range shelves {
-		s.itemShelf(c, key+"-"+count(i), sh)
+		s.itemShelf(key+"-"+count(i), sh)
 	}
 }
 
 // itemShelf shows the shelf sh, keyed key: a row of its tiles, whose
 // tracks play as one queue.
-func (s *shell) itemShelf(c *ui.Context, key string, sh media.Shelf) {
+func (s *shell) itemShelf(key string, sh media.Shelf) {
 	// What the settings hide doesn't show (explicit.go).
 	sh, shows := s.shownShelf(sh)
 	if !shows {
@@ -552,27 +659,32 @@ func (s *shell) itemShelf(c *ui.Context, key string, sh media.Shelf) {
 	if len(tracks) > 0 {
 		// The buttons play what the page's buttons do: PlayAll, in order.
 		links = func() {
-			if s.iconButton(c, key+"-play", "play", locales.TilesPlay(sh.Title), false, 18).Clicked() {
+			s.iconButton(key+"-play", "play", locales.TilesPlay(sh.Title), false, 18).OnClick(func() {
 				s.playAll(tracks, false)
-			}
-			if len(tracks) > 1 && s.iconButton(c, key+"-shuffle", "shuffle", locales.TilesShuffle(sh.Title), false, 18).Clicked() {
+			})
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if len(tracks) > 1 && s.iconButton(key+"-shuffle", "shuffle", locales.TilesShuffle(sh.Title), false, 18).Clicked() {
 				s.shuffled(tracks)
 			}
 		}
 	}
-	s.shelfWith(c, key, sh.Title, links, func() {
+	s.shelfWith(key, sh.Title, links, func() {
 		// The tiles far to either side take their room, and build nothing.
 		n := len(sh.Items)
-		from, to := s.nearTiles(c, key, n)
+		from, to := s.nearTiles(key, n)
 		step := s.lk.tileWidth() + s.lk.gap
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if from > 0 {
-			ui.Box(c).Width(float32(from)*step - s.lk.gap).Shrink(0)
+			// TODO(mygo 1.0): .Width(float32(from)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
 		}
 		for j := from; j < to; j++ {
-			s.itemTile(c, key+"-"+count(j), sh.Items[j], tracks)
+			s.itemTile(key+"-"+count(j), sh.Items[j], tracks)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if to < n {
-			ui.Box(c).Width(float32(n-to)*step - s.lk.gap).Shrink(0)
+			// TODO(mygo 1.0): .Width(float32(n-to)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
 		}
 	})
 }
@@ -580,14 +692,14 @@ func (s *shell) itemShelf(c *ui.Context, key string, sh media.Shelf) {
 // nearTiles returns the tiles, of the n art tiles of the shelf keyed key,
 // that showed in the frame before, or within the pane's width of them. A
 // shelf that scrolled since asks for another frame, as followMoves does.
-func (s *shell) nearTiles(c *ui.Context, key string, n int) (from, to int) {
+func (s *shell) nearTiles(key string, n int) (from, to int) {
 	at := s.pagePath + " " + key
 	x := float32(0)
 	if st := s.shelfScroll[at]; st != nil {
 		x = st.X
 	}
-	s.moved(c, "tiles "+at, x)
-	w, step := s.paneWidth(c), s.lk.tileWidth()+s.lk.gap
+	s.moved("tiles "+at, x)
+	w, step := s.paneWidth(), s.lk.tileWidth()+s.lk.gap
 	from = min(max(int((x-w)/step), 0), n)
 	to = min(max(int(math.Ceil(float64((x+2*w)/step))), from), n)
 	return from, to
@@ -596,16 +708,20 @@ func (s *shell) nearTiles(c *ui.Context, key string, n int) (from, to int) {
 // nearShelfTiles builds, of the n art tiles of the shelf keyed key, those
 // near the view (nearTiles) with tile, which is given each one's place:
 // those far to either side take their room, and build nothing.
-func (s *shell) nearShelfTiles(c *ui.Context, key string, n int, tile func(i int)) {
-	from, to := s.nearTiles(c, key, n)
+func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
+	from, to := s.nearTiles(key, n)
 	step := s.lk.tileWidth() + s.lk.gap
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if from > 0 {
-		ui.Box(c).Width(float32(from)*step - s.lk.gap).Shrink(0)
+		// TODO(mygo 1.0): .Width(float32(from)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
 	}
 	for i := from; i < to; i++ {
 		tile(i)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if to < n {
-		ui.Box(c).Width(float32(n-to)*step - s.lk.gap).Shrink(0)
+		// TODO(mygo 1.0): .Width(float32(n-to)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
 	}
 }

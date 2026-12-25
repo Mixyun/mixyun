@@ -25,6 +25,7 @@ var saveFileCopy = func(path, name string) (string, error) { return mygo.Dialog.
 
 // exportCoverItem is Export cover… in the menu of a track with a cover.
 func (s *shell) exportCoverItem(m *ui.Menu, t media.Track) {
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if coverURL(t) != "" && m.Item(locales.PanelExportCover()).Chosen() {
 		s.exportCover(t)
 	}

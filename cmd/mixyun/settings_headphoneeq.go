@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
@@ -18,25 +19,31 @@ import (
 
 // headphoneEQRows import and show a headphone profile, in the equalizer's
 // group of Settings › Audio (#22).
-func (s *shell) headphoneEQRows(c *ui.Context) {
+func (s *shell) headphoneEQRows() {
 	h := &s.set.HeadphoneEQ
 	desc := locales.HeadphoneEQNone()
 	if h.Profile != "" {
 		desc = h.Name
 	}
-	s.row(c, locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if h.Profile != "" && s.switchOf(c.Key("peq-on"), &h.Enabled).Label(locales.HeadphoneEQ()).Changed() {
+	s.row(locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if h.Profile != "" && s.switchOf(&h.Enabled).Label(locales.HeadphoneEQ()).Changed() {
 				s.save()
 			}
-			if s.button(c, "peq-import", locales.HeadphoneEQImport(), false).Label(locales.HeadphoneEQImportTitle()).Clicked() {
+			s.button("peq-import", locales.HeadphoneEQImport(), false).Label(locales.HeadphoneEQImportTitle()).OnClick(func() {
 				s.importHeadphoneEQ()
-			}
+			})
 		})
 	}, "autoeq", "parametric", "equalizer apo", "headphones", desc)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.peqProblem != "" {
-		s.found(c, "", s.peqProblem, func() {
-			ui.Text(c, s.peqProblem+" "+locales.HeadphoneEQKept()).FontSize(s.lk.smallSize()).TextColor(s.lk.danger).Padding(0, 0, 12).MaxWidth(720)
+		s.found("", s.peqProblem, func() {
+			// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(s.lk.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			ui.Text(s.peqProblem+" "+locales.HeadphoneEQKept()).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.danger), style.MaxWidth(720)).Padding(0, 0, 12)
 		})
 	}
 	p, err := audio.ParsePEQ(h.Profile)
@@ -63,30 +70,39 @@ func (s *shell) headphoneEQRows(c *ui.Context) {
 	if clips {
 		headroom = locales.HeadphoneEQClips(signedDB(peak), hz)
 	}
-	s.found(c, "", summary+" "+bands+" "+headroom, func() {
+	s.found("", summary+" "+bands+" "+headroom, func() {
 		k := &s.lk
-		ui.Column(c).Gap(6).Padding(0, 0, 14).MaxWidth(720).Children(func() {
-			ui.Text(c, summary+" "+bands).FontSize(k.smallSize()).TextColor(k.muted)
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Style(style.Gap(6), style.MaxWidth(720)).Padding(0, 0, 14).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(summary+" "+bands).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h.Enabled {
-				s.responseCurve(c, chain)
+				s.responseCurve(chain)
 				ink := k.muted
 				if clips {
 					ink = k.danger
 				}
-				ui.Text(c, headroom).FontSize(k.smallSize()).TextColor(ink)
+				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(headroom).Style(style.FontSize(k.smallSize()), style.TextColor(ink))
 			}
-			ui.Row(c).Gap(16).Children(func() {
+			ui.Row().Style(style.Gap(16)).Children(func() {
 				if h.Enabled && clips {
 					// Half a dB over the estimate: the curve is sampled.
 					by := math.Ceil(peak*2) / 2
-					if s.link(c, "peq-attenuate", locales.HeadphoneEQAttenuate(signedDB(-by))) {
+					if s.link("peq-attenuate", locales.HeadphoneEQAttenuate(signedDB(-by))) {
 						h.Attenuation = max(h.Attenuation-by, -24)
 						s.save()
 					}
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if h.Attenuation < 0 {
-					ui.Text(c, locales.HeadphoneEQAttenuation(signedDB(h.Attenuation))).FontSize(k.smallSize()).TextColor(k.muted)
-					if s.link(c, "peq-unattenuate", locales.HeadphoneEQRemoveAttenuation()) {
+					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(locales.HeadphoneEQAttenuation(signedDB(h.Attenuation))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+					if s.link("peq-unattenuate", locales.HeadphoneEQRemoveAttenuation()) {
 						h.Attenuation = 0
 						s.save()
 					}
@@ -101,14 +117,14 @@ func signedDB(db float64) string { return fmt.Sprintf("%+.1f dB", db) }
 
 // responseCurve draws the gain of chain across 20 Hz to 20 kHz, from -12
 // to +12 dB, with 0 dB marked.
-func (s *shell) responseCurve(c *ui.Context, chain audio.Chain) {
+func (s *shell) responseCurve(chain audio.Chain) {
 	t := &s.lk.theme
 	const points = 160
 	var db [points + 1]float64
 	for i := range db {
 		db[i] = chain.ResponseDB(20 * math.Pow(1000, float64(i)/points))
 	}
-	ui.Box(c).Height(96).MaxWidth(480).Label(locales.HeadphoneEQCurve()).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Height(96), style.MaxWidth(480)).Label(locales.HeadphoneEQCurve()).Draw(func(p *ui.Painter, r ui.Rect) {
 		y := func(v float64) float32 { return r.Y + r.H*float32(0.5-min(max(v, -12), 12)/24) }
 		p.Fill(ui.Rect{X: r.X, Y: y(0), W: r.W, H: 1}, t.Border, 0)
 		var path ui.Path

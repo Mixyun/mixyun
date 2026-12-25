@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -17,8 +18,8 @@ import (
 func TestVisualizerOfSilence(t *testing.T) {
 	s := newTestShell(t)
 	s.st.Playing = true
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 80) })
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(240), style.Height(240), style.Background(style.RGB(0, 0, 0))).Children(func() { s.visualizer(80) })
 	}, 240, 240)
 	tt.Frame()
 	img := tt.Image()

@@ -43,8 +43,8 @@ func TestUpdateMissingManifest(t *testing.T) {
 			// Settings › About: missing manifest with a download file.
 			s := newTestShell(t)
 			s.loads["release"] = &loaded[app.Release]{done: true, value: withFile}
-			tt := ui.NewTester(func(c *ui.Context) {
-				s.releaseRow(c, u)
+			tt := ui.NewTester(func() {
+				s.releaseRow(u)
 			}, 1200, 800)
 			tt.Frame()
 			if !tt.HasText(locales.UpdatesDownloadArchive()) {
@@ -79,8 +79,8 @@ func TestUpdateMissingManifest(t *testing.T) {
 
 			// Update offer dialog: missing manifest offers download and plain hint.
 			s.offer = &withFile
-			dt := ui.NewTester(func(c *ui.Context) {
-				s.updateOfferWith(c, u)
+			dt := ui.NewTester(func() {
+				s.updateOfferWith(u)
 			}, 1200, 800)
 			dt.Frame()
 			if !dt.HasText(locales.UpdatesDownloadArchive()) {

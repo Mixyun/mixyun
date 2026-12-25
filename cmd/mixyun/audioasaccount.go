@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -13,7 +14,7 @@ import (
 // Answered either way, or closed, it never shows again; the switch stays
 // in Settings › Playback › Sound. Phones, which have no such switch (#887),
 // never offer it.
-func (s *shell) audioAsAccountOffer(c *ui.Context) {
+func (s *shell) audioAsAccountOffer() {
 	if onPhone || s.set.AudioAsAccount || s.set.AudioAsAccountOffered || s.offer != nil || s.asking != nil {
 		return
 	}
@@ -29,20 +30,23 @@ func (s *shell) audioAsAccountOffer(c *ui.Context) {
 		s.save()
 	}
 	open := true
-	s.dialog(c, &open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
+	s.dialog(&open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
 		message: audioAsAccountOfferText()}, func() {
-		ui.Text(c, audioAsAccountOfferText()).FontSize(k.bodySize())
-		ui.Text(c, locales.AudioAccount2Change()).FontSize(k.smallSize()).TextColor(k.muted)
+		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(audioAsAccountOfferText()).Style(style.FontSize(k.bodySize()))
+		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.AudioAccount2Change()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 	}, func() {
 		// The offer comes unasked, and takes the focus from where it was:
 		// not now has it, so that a Space pressed for the music or typed
 		// in a search turns nothing on.
-		if s.dialogButton(c, "audio-as-account-not-now", locales.AudioAccount2NotNow(), false).AutoFocus().Clicked() {
+		s.dialogButton("audio-as-account-not-now", locales.AudioAccount2NotNow(), false).AutoFocus().OnClick(func() {
 			answer(false)
-		}
-		if s.dialogButton(c, "audio-as-account-on", locales.AudioAccount2TurnOn(), true).Clicked() {
+		})
+		s.dialogButton("audio-as-account-on", locales.AudioAccount2TurnOn(), true).OnClick(func() {
 			answer(true)
-		}
+		})
 	})
 	if !open && !s.set.AudioAsAccountOffered {
 		answer(false)

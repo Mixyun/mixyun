@@ -163,6 +163,7 @@ func TestPhoneTilePlays(t *testing.T) {
 // pulls as MyGo tells a pull (pullToRefresh).
 func TestPhonePullFromMiddle(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
+	// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
 	defer func(was func(ui.Element, *ui.RefreshState) bool) { pullToRefresh = was }(pullToRefresh)
 	fire := false
 	pullToRefresh = func(_ ui.Element, state *ui.RefreshState) bool {
@@ -206,6 +207,7 @@ func TestPhonePullFromMiddle(t *testing.T) {
 
 func TestPhonePullRefresh(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
+	// TODO(mygo 1.0): ui.RefreshState is gone: .PullToRefresh(refreshing *ui.Signal[bool], fn)
 	defer func(was func(ui.Element, *ui.RefreshState) bool) { pullToRefresh = was }(pullToRefresh)
 	pulls := 0
 	pullToRefresh = func(_ ui.Element, r *ui.RefreshState) bool {

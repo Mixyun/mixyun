@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -159,8 +160,9 @@ const roomOutput = 36
 // before left it: the room its side has to spare with every other button
 // at its full size, which a box that grows into it measures, as the first
 // of the side.
-func (s *shell) outputRoom(c *ui.Context) *outputSlot {
-	room := ui.Box(c.Key("output-room")).Grow(1).Basis(0).MinWidth(0).Margin(0, -4, 0, 0)
+func (s *shell) outputRoom() *outputSlot {
+	room := ui.Box().Key("output-room").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Margin(0, -4, 0, 0))
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	slot := ui.Local(room, "slot", func() outputSlot { return outputSlot{} })
 	slot.free = room.Bounds().W
 	return slot
@@ -212,19 +214,20 @@ func (s *shell) outputChoice() bool {
 // looks for the devices again, for the next time it opens. It's in the
 // accent while a device is chosen. Its slot is there without it, so that
 // the controls after it keep what they hold as it comes and goes.
-func (s *shell) outputButton(c *ui.Context, room *outputSlot) {
-	slot := ui.Row(c.Key("output-slot")).Shrink(0)
+func (s *shell) outputButton(room *outputSlot) {
+	slot := ui.Row().Key("output-slot").Style(style.NoShrink(true))
 	if !room.shown {
 		// Without the gap before it.
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		slot.Margin(0, -4, 0, 0)
 		return
 	}
 	slot.Children(func() {
-		b := s.iconButton(c, "output", "speaker", s.outputLabel(), s.set.OutputDevice.ID != "", 18)
+		b := s.iconButton("output", "speaker", s.outputLabel(), s.set.OutputDevice.ID != "", 18)
 		b.Menu(s.outputMenu)
-		if b.Clicked() {
+		b.OnClick(func() {
 			s.refetch(outputDevicesKey)
-		}
+		})
 	})
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -24,7 +25,7 @@ type effects struct {
 	// aurora lights the ground with three glows, one of tint, which drift
 	// unless still, and blur frosts the dialogs over them (Aurora).
 	aurora, drift bool
-	tint          ui.Color
+	tint          style.Color
 	blur          float32
 	// petals prints a faint pattern of petals on the ground, and italic
 	// sets the pages' titles in italic (Sakura).
@@ -110,8 +111,8 @@ func themeEffects(th addons.Theme, chosen map[string]string) effects {
 // motion, or the petals of Sakura. What moves is computed as it is
 // painted: the frames an animation asks for paint again without building
 // the view.
-func (s *shell) ground(c *ui.Context, root ui.Element) {
-	if paint := s.groundPaint(c); paint != nil {
+func (s *shell) ground(root ui.Element) {
+	if paint := s.groundPaint(); paint != nil {
 		root.Draw(paint)
 	}
 }
@@ -119,12 +120,15 @@ func (s *shell) ground(c *ui.Context, root ui.Element) {
 // groundOn fills e with the ground as the window shows it where e is, over
 // what scrolls under e: a row pinned over a page shows as the ground
 // around it does.
-func (s *shell) groundOn(c *ui.Context, e ui.Element) {
+func (s *shell) groundOn(e ui.Element) {
+	c := ui.Current()
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	e.Background(s.lk.bg)
-	paint := s.groundPaint(c)
+	paint := s.groundPaint()
 	if paint == nil {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	window := ui.Rect{W: w, H: h}
 	e.Draw(func(p *ui.Painter, r ui.Rect) { p.Clip(r, 0, func() { paint(p, window) }) })
@@ -132,7 +136,8 @@ func (s *shell) groundOn(c *ui.Context, e ui.Element) {
 
 // groundPaint paints the theme's ground on the window's box, or is nil
 // for a theme of none.
-func (s *shell) groundPaint(c *ui.Context) func(p *ui.Painter, r ui.Rect) {
+func (s *shell) groundPaint() func(p *ui.Painter, r ui.Rect) {
+	c := ui.Current()
 	k := &s.lk
 	switch {
 	case k.fx.aurora:
@@ -141,7 +146,7 @@ func (s *shell) groundPaint(c *ui.Context) func(p *ui.Painter, r ui.Rect) {
 	case k.fx.petals:
 		return paintPetals
 	case k.fx.wash:
-		t := s.coverTint(c, k.accent, groundTone(k.dark))
+		t := s.coverTint(k.accent, groundTone(k.dark))
 		return func(p *ui.Painter, r ui.Rect) {
 			paintWash(p, r, t.color(p.Now()))
 			if t.changing(p.Now()) {
@@ -149,7 +154,7 @@ func (s *shell) groundPaint(c *ui.Context) func(p *ui.Painter, r ui.Rect) {
 			}
 		}
 	case k.fx.cover:
-		t := s.coverTint(c, k.accent, groundTone(k.dark))
+		t := s.coverTint(k.accent, groundTone(k.dark))
 		// Without a cover, the accent's light is half as strong: the
 		// glass stays white.
 		bg, accent, strength := k.bg, k.accent, 1.0
@@ -163,7 +168,7 @@ func (s *shell) groundPaint(c *ui.Context) func(p *ui.Painter, r ui.Rect) {
 			}
 		}
 	case k.fx.speedlines || k.fx.screentone:
-		lines, tone, ink, at := k.fx.speedlines, k.fx.screentone, k.text, s.burstAt(c)
+		lines, tone, ink, at := k.fx.speedlines, k.fx.screentone, k.text, s.burstAt()
 		return func(p *ui.Painter, r ui.Rect) {
 			if tone {
 				s.paintScreentone(p, r, ink)
@@ -198,6 +203,7 @@ func (s *shell) frosted(panel ui.Element) ui.Element {
 	case k.fx.blur > 0:
 		return panel.Material(glass.Blur{Radius: k.fx.blur})
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	return panel.Background(col(over(nrgba(k.surface), nrgba(k.bg))))
 }
 
@@ -205,7 +211,7 @@ func (s *shell) frosted(panel ui.Element) ui.Element {
 // tint.
 type frost struct {
 	blur glass.Blur
-	tint ui.Color
+	tint style.Color
 }
 
 func (f frost) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
@@ -215,11 +221,11 @@ func (f frost) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
 
 // overlay draws the theme's effects over the window's content, which the
 // pointer goes through: Terminal's scanlines.
-func (s *shell) overlay(c *ui.Context) {
+func (s *shell) overlay() {
 	if !s.lk.fx.scanlines {
 		return
 	}
-	ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().Draw(paintScanlines)
+	ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true).Draw(paintScanlines)
 }
 
 // auroraPeriod is how long Aurora's lights take to drift across the
@@ -238,7 +244,7 @@ const auroraFrame = 200 * time.Millisecond
 // paintAurora paints the three lights of Aurora's ground over bg, its
 // stylesheet's radial gradients, on a ground 140% of the window's size,
 // which drifts across it and back when drift is set.
-func (s *shell) paintAurora(p *ui.Painter, r ui.Rect, bg, tint, accent ui.Color, drift bool) {
+func (s *shell) paintAurora(p *ui.Painter, r ui.Rect, bg, tint, accent style.Color, drift bool) {
 	var x, y float32
 	if drift {
 		phase := float32(math.Mod(float64(p.Now().Sub(auroraStart))/float64(auroraPeriod), 2))
@@ -247,13 +253,14 @@ func (s *shell) paintAurora(p *ui.Painter, r ui.Rect, bg, tint, accent ui.Color,
 		}
 		phase = ui.EaseInOut(phase)
 		x, y = phase, 0.6*phase
-		p.After(auroraFrame)
+		p.RepaintAfter(auroraFrame)
 	}
 	w, h := 1.4*r.W, 1.4*r.H
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	ground := s.lights.of(bg, [3]groundLight{
 		{0.15, 0.10, 0.60, 0.50, withAlpha(tint, 0.45)},
 		{0.85, 0.25, 0.50, 0.45, withAlpha(accent, 0.30)},
-		{0.50, 1, 0.70, 0.60, ui.Color{R: 40, G: 90, B: 255, A: 64}},
+		{0.50, 1, 0.70, 0.60, style.Color{R: 40, G: 90, B: 255, A: 64}},
 	})
 	p.Clip(r, 0, func() { p.Image(ground, ui.Rect{X: r.X - (w-r.W)*x, Y: r.Y - (h-r.H)*y, W: w, H: h}, ui.FillBox) })
 }
@@ -263,7 +270,7 @@ func (s *shell) paintAurora(p *ui.Painter, r ui.Rect, bg, tint, accent ui.Color,
 // ground's width and height.
 type groundLight struct {
 	x, y, rx, ry float64
-	c            ui.Color
+	c            style.Color
 }
 
 // groundLights are a ground's colour under its three lights, drawn into a
@@ -273,7 +280,7 @@ type groundLight struct {
 // pixel under them dozens of times, more than a laptop's GPU had time for
 // (#325).
 type groundLights struct {
-	bg  ui.Color
+	bg  style.Color
 	all [3]groundLight
 	bmp *ui.Bitmap
 }
@@ -285,7 +292,7 @@ const lightsW, lightsH = 256, 160
 
 // of returns the bitmap of bg under all, drawn again only when they
 // change.
-func (l *groundLights) of(bg ui.Color, all [3]groundLight) *ui.Bitmap {
+func (l *groundLights) of(bg style.Color, all [3]groundLight) *ui.Bitmap {
 	if l.bmp == nil || l.bg != bg || l.all != all {
 		*l = groundLights{bg: bg, all: all, bmp: ui.NewBitmap(drawLights(bg, all[:]))}
 	}
@@ -295,7 +302,7 @@ func (l *groundLights) of(bg ui.Color, all [3]groundLight) *ui.Bitmap {
 // drawLights draws lights over bg, each as its stylesheet's
 // radial-gradient(c, transparent 70%) of its radii: c at its opacity at
 // the center, fading evenly to nothing 70% of the way out.
-func drawLights(bg ui.Color, lights []groundLight) *image.RGBA {
+func drawLights(bg style.Color, lights []groundLight) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, lightsW, lightsH))
 	for y := range lightsH {
 		v := (float64(y) + 0.5) / lightsH
@@ -315,7 +322,7 @@ func drawLights(bg ui.Color, lights []groundLight) *image.RGBA {
 }
 
 // withAlpha is c at an opacity of a.
-func withAlpha(c ui.Color, a float64) ui.Color {
+func withAlpha(c style.Color, a float64) style.Color {
 	c.A = uint8(math.Round(255 * clamp01(a)))
 	return c
 }
@@ -332,7 +339,8 @@ func paintPetals(p *ui.Painter, r ui.Rect) {
 		for x := r.X; x < r.X+r.W; x += size {
 			for _, pt := range petals {
 				cx, cy := x+pt.x*size, y+pt.y*size
-				p.Fill(ui.Rect{X: cx - pt.r, Y: cy - pt.r, W: 2 * pt.r, H: 2 * pt.r}, ui.Color{R: 224, G: 69, B: 123, A: pt.a}, pt.r)
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				p.Fill(ui.Rect{X: cx - pt.r, Y: cy - pt.r, W: 2 * pt.r, H: 2 * pt.r}, style.Color{R: 224, G: 69, B: 123, A: pt.a}, pt.r)
 			}
 		}
 	}
@@ -340,7 +348,8 @@ func paintPetals(p *ui.Painter, r ui.Rect) {
 
 // paintScanlines draws Terminal's scanlines: a dark line every third DIP.
 func paintScanlines(p *ui.Painter, r ui.Rect) {
-	line := ui.Color{A: 46} // black at 18%
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	line := style.Color{A: 46} // black at 18%
 	for y := r.Y; y < r.Y+r.H; y += 3 {
 		p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, line, 0)
 	}
@@ -348,7 +357,7 @@ func paintScanlines(p *ui.Painter, r ui.Rect) {
 
 // paintTexture prints Mix's texture in the corner of a tile of box r: a
 // patch of 30% of it, 12px in from its bottom right corner, in ink at 55%.
-func paintTexture(p *ui.Painter, r ui.Rect, texture string, ink ui.Color) {
+func paintTexture(p *ui.Painter, r ui.Rect, texture string, ink style.Color) {
 	box := ui.Rect{W: 0.3 * r.W, H: 0.3 * r.H}
 	box.X, box.Y = r.X+r.W-12-box.W, r.Y+r.H-12-box.H
 	ink = withAlpha(ink, 0.55)

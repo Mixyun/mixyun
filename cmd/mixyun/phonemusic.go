@@ -11,6 +11,7 @@ import (
 	"context"
 	"runtime"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/localfiles"
@@ -44,14 +45,15 @@ var phoneFilesApp = false
 
 // phoneMusicButtons are the ways the phone's songs come: Allow, while
 // Android hasn't let Mixyun read them, and on iPhone and iPad Add songs.
-func (s *shell) phoneMusicButtons(c *ui.Context, primary bool) {
+func (s *shell) phoneMusicButtons(primary bool) {
 	if !s.svc.LocalFiles.PhoneAllowed() {
-		if s.button(c, "phone-music-allow", locales.PhoneMusicAllow(), primary).Clicked() {
+		s.button("phone-music-allow", locales.PhoneMusicAllow(), primary).OnClick(func() {
 			s.allowPhoneMusic()
-		}
+		})
 		return
 	}
-	if (runtime.GOOS == "ios" || phoneFilesApp) && s.button(c, "phone-music-add", locales.PhoneMusicAddSongs(), primary).Clicked() {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+	if (runtime.GOOS == "ios" || phoneFilesApp) && s.button("phone-music-add", locales.PhoneMusicAddSongs(), primary).Clicked() {
 		s.addPhoneSongs()
 	}
 }
@@ -97,48 +99,58 @@ func (s *shell) addPhoneSongs() {
 
 // phoneMusicEmpty is Library › On this device while it holds no song: how
 // they come there, or the scan under way.
-func (s *shell) phoneMusicEmpty(c *ui.Context, st localfiles.Status) {
+func (s *shell) phoneMusicEmpty(st localfiles.Status) {
 	k := &s.lk
 	title, text := locales.PhoneMusicEmptyTitle(), s.phoneMusicText()
 	if st.Scanning {
 		title, text = locales.ComputerScanningTitle(), scanLine(st)
 	}
-	ui.Text(c, k.words(title)).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-	ui.Text(c, text).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640).Margin(0, 0, 24)
-	ui.Row(c).Gap(8).Wrap().Children(func() {
-		s.phoneMusicButtons(c, true)
-		if s.button(c, "computer-open", locales.ComputerOpenFiles(), false).Clicked() {
+	// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(k.words(title)).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+	// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	ui.Text(text).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640)).Margin(0, 0, 24)
+	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+		s.phoneMusicButtons(true)
+		s.button("computer-open", locales.ComputerOpenFiles(), false).OnClick(func() {
 			s.openMusicFiles()
-		}
+		})
 	})
 }
 
 // phoneMusicSettings is Settings › Storage › Music on this device: the
 // phone's folder, with how many tracks it holds, and its ways.
-func (s *shell) phoneMusicSettings(c *ui.Context) {
+func (s *shell) phoneMusicSettings() {
 	k := &s.lk
 	lf := s.svc.LocalFiles
 	st := lf.Status()
-	s.group(c, locales.PhoneMusicSettingsGroup(), func() {
+	s.group(locales.PhoneMusicSettingsGroup(), func() {
 		about := s.phoneMusicText()
 		if st.Scanning {
 			about = scanLine(st)
 		}
-		s.row(c, locales.ComputerSettingsFolders(), about, func() {
-			s.phoneMusicButtons(c, false)
-			if lf.PhoneAllowed() && s.button(c, "computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(st.Scanning).
+		s.row(locales.ComputerSettingsFolders(), about, func() {
+			s.phoneMusicButtons(false)
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if lf.PhoneAllowed() && s.button("computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(st.Scanning).
 				Label(locales.ComputerSettingsRescanLabel()).Clicked() {
 				lf.Rescan()
 			}
 		}, "local", "files", "library", "music", "mp3", "flac", "phone")
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if folder := lf.PhoneFolder(); folder != "" && lf.PhoneAllowed() {
 			f := folderStatus(st, folder)
-			s.rowWith(c, folder, func() {
+			s.rowWith(folder, func() {
 				switch {
 				case f.Problem != "":
-					ui.Text(c, locales.ComputerSettingsProblem(f.Problem)).TextColor(k.danger)
+					// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(locales.ComputerSettingsProblem(f.Problem)).Style(style.TextColor(k.danger))
 				default:
-					ui.Text(c, locales.ComputerSettingsTracks(f.Tracks))
+					ui.Text(locales.ComputerSettingsTracks(f.Tracks))
 				}
 			}, func() {}, folder)
 		}

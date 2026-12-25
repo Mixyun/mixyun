@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -15,39 +16,44 @@ import (
 func init() { addSettings("about", 10, (*shell).mixmusicSettings) }
 
 // mixmusicSettings tell of this copy of MixMusic, and of a newer one.
-func (s *shell) mixmusicSettings(c *ui.Context) {
+func (s *shell) mixmusicSettings() {
 	k := &s.lk
 	info := s.svc.System.Info()
 	u := s.svc.System.Updates()
-	s.group(c, "Mixyun", func() {
+	s.group("Mixyun", func() {
 		version := "Mixyun " + info.Version + " · " + info.Platform + " " + info.Arch
 		if build, ok := buildName(u.Kind); ok {
 			version += " · " + build
 		}
-		s.row(c, locales.AboutVersion(), version, func() {})
-		s.releaseRow(c, u)
+		s.row(locales.AboutVersion(), version, func() {})
+		s.releaseRow(u)
 		// Its links go under it, as they are many.
 		about := locales.AboutDescription(info.DataDir)
-		s.found(c, "Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
-			ui.Column(c).Gap(4).Padding(14, 0).Children(func() {
-				ui.Text(c, "Mixyun").FontSize(k.bodySize())
-				ui.Text(c, about).FontSize(k.smallSize()).TextColor(k.muted)
-				ui.Row(c).Gap(8).Wrap().Margin(12, 0, 0).Children(func() {
+		s.found("Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
+			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
+				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("Mixyun").Style(style.FontSize(k.bodySize()))
+				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+				ui.Row().Style(style.Gap(8), style.Wrap(true)).Margin(12, 0, 0).Children(func() {
 					// Mixyun's, and MixMusic, which it comes from and credits.
 					const repo, upstream = "https://github.com/Mixyun/mixyun", "https://github.com/fzn0x/mixmusic"
-					if s.button(c, "source", locales.AboutSourceCode(), false).Clicked() {
+					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo)
-					}
-					if s.button(c, "upstream", locales.AboutUpstream(), false).Clicked() {
+					})
+					s.button("upstream", locales.AboutUpstream(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(upstream)
-					}
-					if s.button(c, "contribute", locales.AboutContribute(), false).Clicked() {
+					})
+					s.button("contribute", locales.AboutContribute(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo + "/blob/main/CONTRIBUTING.md")
-					}
-					if s.button(c, "report", locales.AboutReport(), false).Clicked() {
+					})
+					s.button("report", locales.AboutReport(), false).OnClick(func() {
 						go func() { _ = s.svc.System.OpenExternal(s.svc.System.ReportURL(context.Background())) }()
-					}
-					if opensFolders() && s.button(c, "logs", locales.AboutOpenLogs(), false).Clicked() {
+					})
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					if opensFolders() && s.button("logs", locales.AboutOpenLogs(), false).Clicked() {
 						if err := s.svc.System.OpenLogsFolder(); err != nil {
 							s.notes = append(s.notes, noticeOf(err))
 						}
@@ -62,42 +68,47 @@ func init() { addSettings("about", 30, (*shell).licenseSettings) }
 
 // licenseSettings show the licenses of what MixMusic is made of: on a
 // phone, under a row that unfolds them, unless the search looks in them.
-func (s *shell) licenseSettings(c *ui.Context) {
+func (s *shell) licenseSettings() {
 	k := &s.lk
-	s.group(c, locales.AboutLicenses(), func() {
+	s.group(locales.AboutLicenses(), func() {
 		if onPhone && !s.find.on() {
 			label := locales.AboutShow()
 			if s.licensesShown {
 				label = locales.AboutHide()
 			}
-			s.row(c, locales.AboutLicenses(), "", func() {
-				if s.button(c, "licenses", label, false).Clicked() {
+			s.row(locales.AboutLicenses(), "", func() {
+				// TODO(mygo 1.0): this handler changes s.licensesShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				s.button("licenses", label, false).OnClick(func() {
 					s.licensesShown = !s.licensesShown
-				}
+				})
 			})
 			if !s.licensesShown {
 				return
 			}
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, n := range append(s.svc.System.Notices(), fontNotices()...) {
 			open := s.licenseOpen == i
 			// A license's text shows with its row.
-			s.found(c, noticeName(n), "", func() {
-				s.row(c, noticeName(n), "", func() {
+			s.found(noticeName(n), "", func() {
+				s.row(noticeName(n), "", func() {
 					label := locales.AboutShow()
 					if open {
 						label = locales.AboutHide()
 					}
-					if s.button(c, "license-"+count(i), label, false).Clicked() {
+					// TODO(mygo 1.0): this handler changes s.licenseOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					s.button("license-"+count(i), label, false).OnClick(func() {
 						if open {
 							s.licenseOpen = -1
 						} else {
 							s.licenseOpen = i
 						}
-					}
+					})
 				})
 				if open {
-					ui.Text(c, n.Text).FontSize(k.captionSize()).Font(monospace()).TextColor(k.muted).Padding(8, 0).Selectable()
+					// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(n.Text).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted), style.Padding(8, 0)).Selectable()
 				}
 			})
 		}

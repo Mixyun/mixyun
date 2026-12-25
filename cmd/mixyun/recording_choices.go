@@ -16,7 +16,8 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 	if s.a.RecordingChoice(t.ID).Preferred {
 		label, preferred = locales.SearchGroupClearPreference(), ""
 	}
-	if m.Item(label).Chosen() {
+	// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	m.Item(label).OnClick(func() {
 		ids := make([]string, len(g.platforms))
 		for i, p := range g.platforms {
 			ids[i] = p.Track.ID
@@ -31,10 +32,10 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 				delete(s.searchGroups.primary, key)
 			}
 		}
-	}
-	if m.Item(locales.SearchGroupSeparate()).Chosen() {
+	})
+	m.Item(locales.SearchGroupSeparate()).OnClick(func() {
 		s.separateRecording(t.ID, true)
-	}
+	})
 	m.Separator()
 }
 

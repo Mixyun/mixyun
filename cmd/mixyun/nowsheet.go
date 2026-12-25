@@ -9,6 +9,7 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -46,60 +47,66 @@ func (s *shell) openNowSheet() {
 // nowSheet is the now playing sheet, while it's open: as tall as the
 // window under its status bar. A link in it to another page, as an
 // album's, closes it as that page shows.
-func (s *shell) nowSheet(c *ui.Context) {
+func (s *shell) nowSheet() {
+	c := ui.Current()
 	if s.phone.sheet && s.router.Location() != s.phone.sheetAt {
 		s.phone.sheet = false
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	_, h := c.Size()
 	if h <= 0 {
 		return
 	}
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	top, _, _, _ := c.SafeArea()
 	tall := max((h-top-sheetGap)/h, 0.5)
 	bg := s.lk.bg
-	mobile.Sheet(c, &s.phone.sheet, mobile.SheetOptions{Detents: []float32{tall}, Background: &bg, Label: locales.NowPlayingTitle()}, func() {
-		s.nowSheetContent(c)
+	mobile.Sheet(&s.phone.sheet, mobile.SheetOptions{Detents: []float32{tall}, Background: &bg, Label: locales.NowPlayingTitle()}, func() {
+		s.nowSheetContent()
 	})
 }
 
 // nowSheetContent is what the sheet holds: a way to close it and the chips
 // of its pages, over the pages.
-func (s *shell) nowSheetContent(c *ui.Context) {
+func (s *shell) nowSheetContent() {
 	pg := &s.phone.pages
 	titles := []string{locales.NowPlayingTitle(), s.lyricsTitle(), locales.PanelUpNext()}
-	ui.Row(c).Shrink(0).Gap(8).Padding(0, 12, 8).AlignItems(ui.Center).Children(func() {
-		closeBtn := s.iconButton(c, "sheet-close", "chevronDown", locales.PanelClose(locales.NowPlayingTitle()), false, 20)
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Align(style.Center)).Padding(0, 12, 8).Children(func() {
+		closeBtn := s.iconButton("sheet-close", "chevronDown", locales.PanelClose(locales.NowPlayingTitle()), false, 20)
 		if s.set.FrostedGlass {
 			closeBtn.Material(s.phoneFrost())
 		}
-		if closeBtn.Clicked() {
+		// TODO(mygo 1.0): this handler changes s.phone.sheet, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		closeBtn.OnClick(func() {
 			s.phone.sheet = false
-		}
-		ui.Row(c).Grow(1).MinWidth(0).Children(func() {
+		})
+		ui.Row().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 			words := make([]string, len(titles))
 			for i, t := range titles {
 				words[i] = s.lk.words(t)
 			}
 			before := pg.Page
-			s.chips(c, words, nil, &pg.Page)
+			s.chips(words, nil, &pg.Page)
 			if pg.Page != before {
 				s.tick(feelSelection)
 			}
 		})
 	})
-	s.sheetPager(c, pg, sheetPages, func(i int) {
+	s.sheetPager(pg, sheetPages, func(i int) {
 		switch i {
 		case sheetPlaying:
-			s.sheetPlayingPage(c)
+			s.sheetPlayingPage()
 		case sheetLyrics:
-			s.sheetLyricsPage(c)
+			s.sheetLyricsPage()
 		case sheetQueue:
-			ui.Column(c).Fill().Children(func() {
-				ui.Row(c).Shrink(0).Justify(ui.End).Padding(0, 20, 4).Children(func() { s.clearQueueButton(c) })
-				s.queueEntries(c)
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+				ui.Row().Style(style.NoShrink(true), style.Justify(style.End)).Padding(0, 20, 4).Children(func() { s.clearQueueButton() })
+				s.queueEntries()
 			})
 		}
-	}).Grow(1).MinHeight(0)
+	}).Style(style.Grow(1), style.MinHeight(0))
 }
 
 // sheetPager slides between the now playing sheet's pages without reading
@@ -107,10 +114,12 @@ func (s *shell) nowSheetContent(c *ui.Context) {
 // without rebuilding all pages during the drag or settle spring. It snaps
 // across past a 25% threshold and updates Page immediately so rapid swipes
 // never stall on the previous page.
-func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page func(i int)) ui.Element {
-	box := ui.Box(c.Key("sheet-pager")).Clip().Role(ui.RoleGroup)
+func (s *shell) sheetPager(st *sheetPagerState, count int, page func(i int)) ui.Element {
+	c := ui.Current()
+	box := ui.Box().Key("sheet-pager").Style(style.Overflow(style.Clip)).Role(ui.RoleGroup)
 	width := box.Bounds().W
 	if width <= 0 {
+		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 		c.AnimationFrame()
 		return box
 	}
@@ -123,7 +132,8 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 		for i := range points {
 			points[i] = ui.Point{X: -float32(i) * width}
 		}
-		track := ui.Row(c.Key("sheet-pager-track")).Absolute().Left(0).Top(0).Bottom(0).Width(width * float32(count))
+		// TODO(mygo 1.0): .Width(width * float32(count)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		track := ui.Row().Key("sheet-pager-track").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(width*float32(count)))
 		if st.width != width {
 			st.width = width
 			st.offset = points[st.Page]
@@ -155,7 +165,8 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 		})
 		track.Children(func() {
 			for i := range count {
-				cell := ui.Box(c.Key(i)).Width(width).Shrink(0).FillHeight()
+				// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				cell := ui.Box().Key(i).Style(style.Width(width), style.NoShrink(true), style.Height(style.Fill))
 				cell.Children(func() { page(i) })
 			}
 		})
@@ -169,49 +180,64 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 // seek bar and the buttons go to the foot, and the cover to the middle of
 // the room over them, as the player apps of phones lay them out, rather
 // than leave the foot empty (#1036); on a shorter one, the page scrolls.
-func (s *shell) sheetPlayingPage(c *ui.Context) {
+func (s *shell) sheetPlayingPage() {
+	c := ui.Current()
 	k := &s.lk
 	cur, ok := s.st.Current()
-	page := ui.Scroll(c).Fill()
+	page := ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill))
 	page.Children(func() {
-		col := ui.Column(c).Padding(8, 24, 24).Gap(16).AlignItems(ui.Center).MinHeight(page.Bounds().H)
+		// TODO(mygo 1.0): .MinHeight(page.Bounds().H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		col := ui.Column().Padding(8, 24, 24).Style(style.Gap(16), style.Align(style.Center), style.MinHeight(page.Bounds().H))
 		col.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !ok {
-				ui.Text(c, k.words(locales.NowPlayingNothing())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).
-					TextColor(k.accent).TextAlign(ui.Center)
-				ui.Text(c, locales.NowPlayingEmpty()).FontSize(k.bodySize()).TextColor(k.muted).TextAlign(ui.Center)
+				// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(k.words(locales.NowPlayingNothing())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent), style.TextAlign(style.Center))
+				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(locales.NowPlayingEmpty()).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.TextAlign(style.Center))
 				return
 			}
 			t := cur.Track
+			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 			w, h := c.Size()
 			size := max(min(w-48, h*0.42), 120)
-			ui.Box(c.Key("sheet-room-above")).Grow(1)
+			ui.Box().Key("sheet-room-above").Style(style.Grow(1))
 			// The picture of the music video that plays, or the clip of
 			// the album that loops, as the now playing page shows them
 			// (#904); else the cover.
-			if !s.sheetSleeve(c, t, size) {
-				s.cover(c, "sheet-cover", t.Artwork, size, false)
+			if !s.sheetSleeve(t, size) {
+				s.cover("sheet-cover", t.Artwork, size, false)
 			}
-			ui.Box(c.Key("sheet-room")).Grow(1)
-			ui.Column(c).FillWidth().Gap(4).Children(func() {
-				title := ui.Text(c, t.Title).FontSize(k.subtitleSize()).Font(k.display).MaxLines(2)
+			ui.Box().Key("sheet-room").Style(style.Grow(1))
+			ui.Column().Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
+				// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				title := ui.Text(t.Title).Style(style.FontSize(k.subtitleSize()), style.Font(k.display), style.MaxLines(2))
 				k.labelWeight(title)
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					s.sourceMark(c, t.Source, false)
-					s.artistLinks(c, "sheet-artists", t.Artists, k.muted)
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					s.sourceMark(t.Source, false)
+					s.artistLinks("sheet-artists", t.Artists, k.muted)
 				})
 			})
-			s.progress(c)
-			s.transport(c)
-			actions := ui.Row(c).Gap(4).AlignItems(ui.Center)
+			s.progress()
+			s.transport()
+			actions := ui.Row().Style(style.Gap(4), style.Align(style.Center))
 			if s.set.FrostedGlass {
+				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				actions.Padding(4, 10).Radius(24).Material(s.phoneFrost())
 			}
 			actions.Children(func() {
-				s.likeButton(c, "sheet-like", t, 20)
-				s.dislikeButton(c, "sheet-dislike", t, 20)
+				s.likeButton("sheet-like", t, 20)
+				s.dislikeButton("sheet-dislike", t, 20)
 				// An episode has details, not lyrics: nothing to show full screen.
-				if !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Clicked() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if !t.IsEpisode() && s.iconButton("sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Clicked() {
 					s.toggleStage()
 				}
 			})
@@ -223,22 +249,22 @@ func (s *shell) sheetPlayingPage(c *ui.Context) {
 // or the clip of t's album that loops, as the now playing page's sleeve
 // does, with the box over it that keeps fingers from the page and opens the
 // track's menu: false when it shows neither.
-func (s *shell) sheetSleeve(c *ui.Context, t media.Track, size float32) bool {
+func (s *shell) sheetSleeve(t media.Track, size float32) bool {
 	if rec, ok := s.videoTrack(); ok {
-		s.videoSleeve(c, t, rec, size)
+		s.videoSleeve(t, rec, size)
 		return true
 	}
-	return s.clipSleeve(c, t, size)
+	return s.clipSleeve(t, size)
 }
 
-func (s *shell) sheetStageButton(c *ui.Context) {
-	if s.iconButton(c, "sheet-lyrics-stage", "expand", locales.LyricsFullScreen(), false, 18).Size(44, 44).Clicked() {
+func (s *shell) sheetStageButton() {
+	s.iconButton("sheet-lyrics-stage", "expand", locales.LyricsFullScreen(), false, 18).Style(style.Width(44), style.Height(44)).OnClick(func() {
 		s.toggleStage()
-	}
+	})
 }
 
-func (s *shell) sheetLyricsPage(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		s.lyricsWith(c, lyricsOptions{large: true, sheet: true})
+func (s *shell) sheetLyricsPage() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		s.lyricsWith(lyricsOptions{large: true, sheet: true})
 	})
 }

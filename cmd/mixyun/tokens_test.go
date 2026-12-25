@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"github.com/fzn0x/mixmusic/internal/artwork"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -81,7 +81,10 @@ func TestAmbientFallback(t *testing.T) {
 	}
 }
 
-func uiColorOf(c color.RGBA) ui.Color { return ui.Color{R: c.R, G: c.G, B: c.B, A: c.A} }
+func uiColorOf(c color.RGBA) style.Color {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return style.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+}
 
 // TestBackdropWash checks the veil: it deepens from top to bottom, within
 // the user's setting, and the fallback is opaque and washes into the

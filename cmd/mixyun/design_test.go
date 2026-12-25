@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -34,9 +35,10 @@ func themed(t *testing.T, id string, layout settings.Layout) (*shell, *ui.Tester
 }
 
 // at is the colour of img at (x, y), in DIPs of a window of scale 1.
-func at(img *image.RGBA, x, y int) ui.Color {
+func at(img *image.RGBA, x, y int) style.Color {
 	c := img.RGBAAt(x, y)
-	return ui.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return style.Color{R: c.R, G: c.G, B: c.B, A: c.A}
 }
 
 // TestLayoutDesignsLayOut checks that each layout design lays the window
@@ -269,10 +271,10 @@ func TestFloatingPanelRoom(t *testing.T) {
 		s, tt := themed(t, "mix", c.layout)
 		s.panel = "queue"
 		var got, want float32
-		tt = ui.NewTester(func(ctx *ui.Context) {
-			s.view(ctx)
-			got = s.paneWidth(ctx)
-			want = 1280 - s.railWidth() - s.panelWidth(ctx) - c.margin
+		tt = ui.NewTester(func() {
+			s.view()
+			got = s.paneWidth()
+			want = 1280 - s.railWidth() - s.panelWidth() - c.margin
 		}, 1280, 820)
 		tt.Frame()
 		if got != want {

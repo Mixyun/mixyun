@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -275,7 +276,7 @@ func TestStageInkReadsOnAnyCover(t *testing.T) {
 		ground := over(color.NRGBA{A: uint8(255 * st.scrim)}, white)
 		for _, ink := range []struct {
 			name string
-			c    ui.Color
+			c    mygostyle.Color
 		}{{"ink", stageInk}, {"quieter ink", stageDim}} {
 			if got := contrast(over(nrgba(ink.c), ground), ground); got < 4.5 {
 				t.Errorf("%s: the stage's %s reads at %.2f:1 on a white cover under a scrim of %v, 4.5:1 at least is needed", st.id, ink.name, got, st.scrim)

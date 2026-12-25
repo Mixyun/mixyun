@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -41,21 +42,21 @@ const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?na
 // syncSettings sync the library, the settings and the history through a
 // private GitHub repository of the user's (#62): set up, while nothing
 // syncs; how it stands, and its choices, while it does.
-func (s *shell) syncSettings(c *ui.Context) {
+func (s *shell) syncSettings() {
 	st := s.svc.Sync.Status()
 	if st.Repo != "" {
-		s.group(c, pick(st.WebDAV, "WebDAV", locales.SyncGroup()), func() { s.syncStatus(c, st) })
+		s.group(pick(st.WebDAV, "WebDAV", locales.SyncGroup()), func() { s.syncStatus(st) })
 		return
 	}
-	s.group(c, locales.SyncProvider(), func() {
+	s.group(locales.SyncProvider(), func() {
 		if s.syncMerge != nil {
-			s.found(c, locales.SyncFirstTitle(), "GitHub WebDAV", func() { s.syncAsk(c, s.syncMerge) })
+			s.found(locales.SyncFirstTitle(), "GitHub WebDAV", func() { s.syncAsk(s.syncMerge) })
 			return
 		}
-		s.found(c, locales.SyncProvider(), "GitHub WebDAV NAS", func() {
-			ui.Row(c).Padding(12, 0).Children(func() {
+		s.found(locales.SyncProvider(), "GitHub WebDAV NAS", func() {
+			ui.Row().Style(style.Padding(12, 0)).Children(func() {
 				choice := s.syncProvider
-				if s.segmented(c, "sync-provider", locales.SyncProvider(), &choice, "GitHub", "WebDAV") && !s.syncBusy {
+				if s.segmented("sync-provider", locales.SyncProvider(), &choice, "GitHub", "WebDAV") && !s.syncBusy {
 					s.syncProvider = choice
 					s.syncDraft(syncTokenKey).text = ""
 					s.syncDraft(davPasswordKey).text = ""
@@ -63,20 +64,23 @@ func (s *shell) syncSettings(c *ui.Context) {
 			})
 		})
 		if s.syncProvider == 1 {
-			s.webDAVSetup(c)
+			s.webDAVSetup()
 		} else {
-			s.syncSetup(c)
+			s.syncSetup()
 		}
 	})
 }
 
-func (s *shell) webDAVSetup(c *ui.Context) {
-	s.found(c, "WebDAV", locales.SyncDavHint(), func() {
-		ui.Text(c, locales.SyncDavHint()).FontSize(s.lk.smallSize()).TextColor(s.lk.muted).Padding(12, 0)
+func (s *shell) webDAVSetup() {
+	s.found("WebDAV", locales.SyncDavHint(), func() {
+		// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.SyncDavHint()).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Padding(12, 0))
 		field := func(key, title, hint string, kind fieldKind) string {
 			draft := s.syncDraft(key)
-			s.row(c, title, "", func() {
-				input := keyboard(ui.TextInput(c.Key(key), &draft.text), kind).Placeholder(hint).MinWidth(0).MaxWidth(320).FillWidth().Label(title)
+			s.row(title, "", func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep draft.text in a *ui.Signal and pass it
+				input := keyboard(ui.TextInput(&draft.text).Key(key), kind).Placeholder(hint).Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(title)
 				if key == davPasswordKey {
 					input.Password()
 				}
@@ -86,10 +90,10 @@ func (s *shell) webDAVSetup(c *ui.Context) {
 		folder := strings.TrimSpace(field("webdav-folder", locales.SyncDavFolder(), "https://nas.example/dav/mixyun/", fieldURL))
 		user := strings.TrimSpace(field("webdav-user", locales.SyncDavUser(), "", fieldCode))
 		password := field(davPasswordKey, locales.SyncDavPassword(), "", fieldCode)
-		ui.Row(c).Padding(12, 0).Children(func() {
-			if s.button(c, "webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(s.syncBusy || folder == "" || user == "" || password == "").Clicked() {
+		ui.Row().Style(style.Padding(12, 0)).Children(func() {
+			s.button("webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(s.syncBusy || folder == "" || user == "" || password == "").OnClick(func() {
 				s.syncConnect(folder, user, password)
-			}
+			})
 		})
 	})
 }
@@ -103,40 +107,44 @@ type syncQuestion struct {
 
 // syncSetup asks for the repository and the token, then, before a first
 // sync merges with another computer's data, whether to.
-func (s *shell) syncSetup(c *ui.Context) {
-	s.found(c, locales.SyncSetupTitle(), locales.SyncSetupAbout(), func() {
-		ui.Text(c, locales.SyncSetupAbout()).FontSize(s.lk.bodySize()).TextColor(s.lk.muted).Padding(12, 0)
-		s.steps(c,
+func (s *shell) syncSetup() {
+	s.found(locales.SyncSetupTitle(), locales.SyncSetupAbout(), func() {
+		// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.SyncSetupAbout()).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(12, 0))
+		s.steps(
 			func() {
-				ui.Text(c, locales.SyncStep1()+" ")
-				s.linkOf(c, locales.SyncStep1Link(), "https://github.com/new?visibility=private&name=mixyun-sync")
-				ui.Text(c, " "+locales.SyncStep1Tail())
+				ui.Text(locales.SyncStep1() + " ")
+				s.linkOf(locales.SyncStep1Link(), "https://github.com/new?visibility=private&name=mixyun-sync")
+				ui.Text(" " + locales.SyncStep1Tail())
 			},
 			func() {
-				ui.Text(c, locales.SyncStep2()+" ")
-				s.linkOf(c, locales.SyncStep2Link(), syncTokenPage)
-				ui.Text(c, " "+locales.SyncStep2Tail())
+				ui.Text(locales.SyncStep2() + " ")
+				s.linkOf(locales.SyncStep2Link(), syncTokenPage)
+				ui.Text(" " + locales.SyncStep2Tail())
 			},
-			func() { ui.Text(c, locales.SyncStep3()) },
+			func() { ui.Text(locales.SyncStep3()) },
 		)
 		repo, token := s.syncDraft(syncRepoKey), s.syncDraft(syncTokenKey)
-		s.row(c, locales.SyncRepoLabel(), "", func() {
-			keyboard(ui.TextInput(c.Key(syncRepoKey), &repo.text), fieldCode).Placeholder("owner/mixyun-sync").MinWidth(0).MaxWidth(260).FillWidth().Label(locales.SyncRepoLabel())
+		s.row(locales.SyncRepoLabel(), "", func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep repo.text in a *ui.Signal and pass it
+			keyboard(ui.TextInput(&repo.text).Key(syncRepoKey), fieldCode).Placeholder("owner/mixyun-sync").Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncRepoLabel())
 		})
-		s.row(c, locales.SyncTokenLabel(), "", func() {
-			keyboard(ui.TextInput(c.Key(syncTokenKey), &token.text), fieldCode).Password().Placeholder("github_pat_…").MinWidth(0).MaxWidth(260).FillWidth().Label(locales.SyncTokenLabel())
+		s.row(locales.SyncTokenLabel(), "", func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep token.text in a *ui.Signal and pass it
+			keyboard(ui.TextInput(&token.text).Key(syncTokenKey), fieldCode).Password(true).Placeholder("github_pat_…").Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncTokenLabel())
 		})
 		label := locales.SyncConnect()
 		if s.syncBusy {
 			label = locales.SyncChecking()
 		}
-		ui.Row(c).Padding(12, 0).Children(func() {
+		ui.Row().Style(style.Padding(12, 0)).Children(func() {
 			r, tok := strings.TrimSpace(repo.text), strings.TrimSpace(token.text)
-			if s.button(c, "sync-connect", label, true).Disabled(s.syncBusy || r == "" || tok == "").Clicked() {
+			s.button("sync-connect", label, true).Disabled(s.syncBusy || r == "" || tok == "").OnClick(func() {
 				s.syncConnect(r, "", tok)
-			}
+			})
 		})
-		s.hint(c, locales.SyncHint())
+		s.hint(locales.SyncHint())
 	})
 }
 
@@ -174,19 +182,25 @@ func (s *shell) syncConnect(repo, user, token string) {
 
 // syncAsk asks q in the group: merge starts syncing, cancel goes back to
 // the repository and the token.
-func (s *shell) syncAsk(c *ui.Context, q *syncQuestion) {
+func (s *shell) syncAsk(q *syncQuestion) {
 	k := &s.lk
-	ui.Column(c).Padding(16).Gap(12).Margin(12, 0).Border(1, k.border).Radius(k.radiusSm).Children(func() {
-		ui.Text(c, locales.SyncFirstTitle()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
-		ui.Text(c, q.message).FontSize(k.bodySize()).MaxWidth(720)
-		ui.Row(c).Gap(8).Children(func() {
-			if s.button(c, "sync-merge", locales.SyncFirstOk(), true).Clicked() {
+	// TODO(mygo 1.0): .Border(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Padding(16), style.Gap(12), style.Margin(12, 0), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radiusSm)).Children(func() {
+		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.SyncFirstTitle()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
+		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(q.message).Style(style.FontSize(k.bodySize()), style.MaxWidth(720))
+		ui.Row().Style(style.Gap(8)).Children(func() {
+			// TODO(mygo 1.0): this handler changes s.syncMerge, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			s.button("sync-merge", locales.SyncFirstOk(), true).OnClick(func() {
 				s.syncMerge = nil
 				s.syncBegin(q.repo, q.user, q.token)
-			}
-			if s.button(c, "sync-merge-cancel", locales.ShortcutsCancel(), false).Clicked() {
+			})
+			s.button("sync-merge-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 				s.syncMerge = nil
-			}
+			})
 		})
 	})
 }
@@ -217,9 +231,9 @@ func (s *shell) syncBegin(repo, user, token string) {
 }
 
 // syncStatus tells how the sync stands, and holds its choices.
-func (s *shell) syncStatus(c *ui.Context, st app.SyncStatus) {
-	s.row(c, locales.SyncRepoTitle(st.Repo), syncStatusText(st), func() {
-		if s.button(c, "sync-now", locales.SyncNow(), false).Disabled(st.Running).Clicked() {
+func (s *shell) syncStatus(st app.SyncStatus) {
+	s.row(locales.SyncRepoTitle(st.Repo), syncStatusText(st), func() {
+		s.button("sync-now", locales.SyncNow(), false).Disabled(st.Running).OnClick(func() {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 				defer cancel()
@@ -232,38 +246,40 @@ func (s *shell) syncStatus(c *ui.Context, st app.SyncStatus) {
 					s.notes = append(s.notes, notice(locales.SyncDone()))
 				})
 			}()
-		}
+		})
 	}, "github sync repository")
 	if len(st.Conflicts) > 0 {
 		paths := make([]string, len(st.Conflicts))
 		for i, cf := range st.Conflicts {
 			paths[i] = cf.Path
 		}
-		s.found(c, "", locales.SyncConflicts(syncPartsText(paths)), func() {
-			s.hint(c, locales.SyncConflicts(syncPartsText(paths)))
-			ui.Row(c).Padding(0, 0, 12, 0).Children(func() {
-				if s.button(c, "sync-conflicts-ok", locales.SyncConflictsOk(), false).Clicked() {
+		s.found("", locales.SyncConflicts(syncPartsText(paths)), func() {
+			s.hint(locales.SyncConflicts(syncPartsText(paths)))
+			ui.Row().Style(style.Padding(0, 0, 12, 0)).Children(func() {
+				s.button("sync-conflicts-ok", locales.SyncConflictsOk(), false).OnClick(func() {
 					s.svc.Sync.Seen()
-				}
+				})
 			})
 		})
 	}
 	queue := st.Queue
-	s.row(c, locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
-		if s.switchOf(c.Key("sync-queue"), &queue).Label(locales.SyncQueueTitle()).Changed() {
+	s.row(locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
+		// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if s.switchOf(&queue).Label(locales.SyncQueueTitle()).Changed() {
 			if err := s.svc.Sync.SetQueue(queue); err != nil {
 				s.notes = append(s.notes, noticeOf(err))
 			}
 		}
 	}, "github sync queue")
-	s.row(c, locales.SyncStopTitle(), locales.SyncStopAbout(), func() {
-		if s.button(c, "sync-stop", locales.SyncStopButton(), false).Clicked() {
+	s.row(locales.SyncStopTitle(), locales.SyncStopAbout(), func() {
+		s.button("sync-stop", locales.SyncStopButton(), false).OnClick(func() {
 			s.ask(locales.SyncStopTitle(), locales.SyncStopAsk(st.Repo), locales.SyncStopButton(), func() {
 				if err := s.svc.Sync.Stop(); err != nil {
 					s.notes = append(s.notes, noticeOf(err))
 				}
 			})
-		}
+		})
 	}, "github sync disconnect")
 }
 

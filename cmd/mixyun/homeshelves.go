@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -60,7 +58,7 @@ type homeShelf struct {
 	shelf  media.Shelf
 	// build, if set, shows it, of the pivot's source, and returns how
 	// many items it shows.
-	build func(c *ui.Context, key string, source media.Source) int
+	build func(key string, source media.Source) int
 }
 
 // homeGroups returns Home's groups in their own order: the user's own

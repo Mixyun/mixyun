@@ -16,7 +16,7 @@ import (
 func TestAddSettings(t *testing.T) {
 	var parts []settingsPart
 	for _, order := range []int{30, 10, 20, 15} {
-		parts = withPart(parts, "playback", order, func(*shell, *ui.Context) {})
+		parts = withPart(parts, "playback", order, func(*shell) {})
 	}
 	for i, want := range []int{10, 15, 20, 30} {
 		if parts[i].order != want {

@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -52,7 +53,7 @@ type ballNext struct {
 // lit word by word with a glow, where the style has one, and the others
 // dimmer and blurrier the farther they lie from it. A line the user clicks
 // plays the song from there.
-func (s *shell) stageLine(c *ui.Context, a stageLine) {
+func (s *shell) stageLine(a stageLine) {
 	active := a.synced && a.index == a.active
 	if active && a.ball && len(a.words) > 0 {
 		s.stage.ballLine = true
@@ -71,7 +72,7 @@ func (s *shell) stageLine(c *ui.Context, a stageLine) {
 			opacity, blur = max(opacity, 0.7), 0
 		}
 	}
-	col := s.stageLineView(c, stageLineView{
+	col := s.stageLineView(stageLineView{
 		style: a.style, scale: s.stage.lineScale(), text: a.text, roman: a.roman, meaning: a.meaning,
 		words: a.words, romanWords: a.romanWords, active: active, opacity: opacity, blur: blur, ball: a.ball,
 		rig: &s.stage.ball, line: a.index, motion: s.set.LyricsBallMotion, next: a.next, shift: a.shift,
@@ -79,14 +80,15 @@ func (s *shell) stageLine(c *ui.Context, a stageLine) {
 	if a.glide && active {
 		// Once, in the frame the song goes on to this line: the lyrics glide
 		// to it, and stop where it is in the middle.
-		col.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollCenter, Animation: &stageGlide})
+		col.ScrollIntoView(ui.ScrollIntoViewOptions{Align: mygostyle.Center, Animation: &stageGlide})
 		s.stage.glided = true
 	}
 	if a.synced && !s.st.Loading {
-		col.Cursor(ui.CursorPointer)
-		if col.Clicked() {
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		col.Cursor(mygostyle.CursorPointer)
+		col.OnClick(func() {
 			s.seekLine(a.line, a.shift)
-		}
+		})
 	}
 }
 
@@ -130,7 +132,8 @@ type stageLineView struct {
 // glide, rather than jump; a line built for the first time starts there.
 // With the ball on, every line keeps room above it for the ball, so that
 // the lyrics don't change height as the line sung changes.
-func (s *shell) stageLineView(c *ui.Context, v stageLineView) ui.Element {
+func (s *shell) stageLineView(v stageLineView) ui.Element {
+	c := ui.Current()
 	k, st := &s.lk, v.style
 	size := k.size(st.size*float32(s.set.LyricsSize)) * v.scale
 	pad := 0.14 * size
@@ -140,8 +143,10 @@ func (s *shell) stageLineView(c *ui.Context, v stageLineView) ui.Element {
 	}
 	cc := c
 	if v.key != nil {
+		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 		cc = c.Key(v.key)
 	}
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	col := ui.Column(cc).Padding(top, 28*v.scale, pad)
 	if v.ball && v.active && v.rig != nil {
 		// The line gives the ball's rig where its words lie, and the box of its
@@ -152,22 +157,30 @@ func (s *shell) stageLineView(c *ui.Context, v stageLineView) ui.Element {
 			hasNext: v.next.ok, nextText: v.next.text, nextWord: v.next.word,
 		}
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	opacity := col.Animate("opacity", v.opacity, stageFade)
 	blur := col.Animate("blur", v.blur*v.scale, stageFade)
 	col.Children(func() {
-		line := ui.Column(c).AlignSelf(ui.Start).Opacity(opacity)
-		lyricLineBlur(c, line, blur, v.active, func(text ui.Element) {
+		// TODO(mygo 1.0): .Opacity(opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(opacity))
+		lyricLineBlur(line, blur, v.active, func(text ui.Element) {
+			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 			text.Gap(0.1 * size).Children(func() {
-				s.stageLineText(c, v, size)
+				s.stageLineText(v, size)
 				if v.roman != "" {
 					font := ui.Font{Family: st.family, Size: 0.55 * size, Weight: 400}
-					e := ui.Text(c, v.roman).Font(font.Family).FontSize(font.Size).FontWeight(font.Weight).TextColor(stageDim)
+					// TODO(mygo 1.0): .Font(font.Family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .FontSize(font.Size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .FontWeight(font.Weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					e := ui.Text(v.roman).Style(mygostyle.Font(font.Family), mygostyle.FontSize(font.Size), mygostyle.FontWeight(mygostyle.Weight(font.Weight)), mygostyle.TextColor(stageDim))
 					if v.active && len(v.romanWords) > 0 {
-						s.sungTextWith(c, e, v.roman, font, stageInk, stageInk.Alpha(0.5), v.romanWords, 0, 0, sungOptions{state: v.state, shift: v.shift})
+						s.sungTextWith(e, v.roman, font, stageInk, stageInk.Alpha(0.5), v.romanWords, 0, 0, sungOptions{state: v.state, shift: v.shift})
 					}
 				}
 				if v.meaning != "" {
-					ui.Text(c, v.meaning).Font(st.family).FontSize(0.5 * size).FontWeight(400).TextColor(stageDim)
+					// TODO(mygo 1.0): .Font(st.family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .FontSize(0.5 * size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(v.meaning).Style(mygostyle.Font(st.family), mygostyle.FontSize(0.5*size), mygostyle.FontWeight(400), mygostyle.TextColor(stageDim))
 				}
 			})
 		})
@@ -178,7 +191,7 @@ func (s *shell) stageLineView(c *ui.Context, v stageLineView) ui.Element {
 // lyricLineBlur keeps the source and the blurred result in separate layers.
 // MyGo applies Blur when it composites the source, so the outer Cache keeps
 // that result while opacity, scroll position or the words on another line change.
-func lyricLineBlur(c *ui.Context, line ui.Element, blur float32, active bool, draw func(ui.Element)) {
+func lyricLineBlur(line ui.Element, blur float32, active bool, draw func(ui.Element)) {
 	if blur <= 0.05 {
 		draw(line)
 		return
@@ -187,7 +200,7 @@ func lyricLineBlur(c *ui.Context, line ui.Element, blur float32, active bool, dr
 		draw(line.Blur(blur))
 		return
 	}
-	line.Cache().Children(func() { draw(ui.Column(c).Blur(blur).Cache()) })
+	line.Cache().Children(func() { draw(ui.Column().Blur(blur).Cache()) })
 }
 
 // stageLineText is the words of a line, size big. The line sung now lights
@@ -196,11 +209,14 @@ func lyricLineBlur(c *ui.Context, line ui.Element, blur float32, active bool, dr
 // copy of its lit part under it, as the Terminal theme's headings have,
 // which a blur of the line's own drawing (Blur) makes: the glow follows the
 // words as they light. The ball is the crisp copy's alone.
-func (s *shell) stageLineText(c *ui.Context, v stageLineView, size float32) {
+func (s *shell) stageLineText(v stageLineView, size float32) {
 	st := v.style
 	font := ui.Font{Family: st.family, Size: size, Weight: st.weight, LineHeight: st.leading}
-	plain := func(ink ui.Color) ui.Element {
-		return ui.Text(c, v.text).Font(st.family).FontSize(size).FontWeight(st.weight).LineHeight(st.leading).TextColor(ink)
+	plain := func(ink mygostyle.Color) ui.Element {
+		// TODO(mygo 1.0): .Font(st.family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .LineHeight(st.leading) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Text(v.text).Style(mygostyle.Font(st.family), mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.leading), mygostyle.TextColor(ink))
 	}
 	if !v.active {
 		plain(stageInk)
@@ -208,22 +224,23 @@ func (s *shell) stageLineText(c *ui.Context, v stageLineView, size float32) {
 	}
 	// draw is the line with its sung part in lit and the rest in dim. Its
 	// layout of the words has no letter spacing, nor does the line's text.
-	draw := func(lit, dim ui.Color, ball bool) ui.Element {
+	draw := func(lit, dim mygostyle.Color, ball bool) ui.Element {
 		if len(v.words) == 0 {
 			return plain(lit)
 		}
-		e := ui.Text(c, v.text).FontSize(size).LineHeight(st.leading).TextColor(lit)
+		// TODO(mygo 1.0): .LineHeight(st.leading) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		e := ui.Text(v.text).Style(mygostyle.FontSize(size), mygostyle.LineHeight(st.leading), mygostyle.TextColor(lit))
 		o := sungOptions{state: v.state, shift: v.shift}
 		if ball && v.feed != nil {
 			o.ball = v.feed
 		}
-		return s.sungTextWith(c, e, v.text, font, lit, dim, v.words, 0, 0, o)
+		return s.sungTextWith(e, v.text, font, lit, dim, v.words, 0, 0, o)
 	}
-	ui.Box(c).Children(func() {
+	ui.Box().Children(func() {
 		if st.glow > 0 {
 			// The glow is the blur's Gaussian, of half the glow's reach, as a
 			// text-shadow's is.
-			draw(stageInk.Alpha(0.6), ui.Color{}, false).Absolute().Top(0).Right(0).Left(0).Blur(st.glow * v.scale / 2).PassThrough()
+			draw(stageInk.Alpha(0.6), mygostyle.Color{}, false).Absolute().Top(0).Right(0).Left(0).Blur(st.glow * v.scale / 2).PassThrough()
 		}
 		draw(stageInk, stageInk.Alpha(0.5), true)
 	})

@@ -34,7 +34,7 @@ func (s *shell) castShown() bool {
 // was. Spotify tracks that play on Spotify Connect, or in MixMusic as a
 // Spotify device, stay where they play. Below the devices, the computers
 // with MixMusic's remote control on open their pages (remote.go).
-func (s *shell) castButton(c *ui.Context) {
+func (s *shell) castButton() {
 	if !s.castShown() {
 		return
 	}
@@ -44,9 +44,10 @@ func (s *shell) castButton(c *ui.Context) {
 	if on {
 		label = locales.CastPlayingOn(casting.Name)
 	}
-	b := s.iconButton(c, "cast", "cast", label, on, 18)
+	b := s.iconButton("cast", "cast", label, on, 18)
 	b.Menu(func(m *ui.Menu) {
 		starting, connecting := s.svc.Player.CastStarting()
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if m.Item(locales.CastThisComputer()).Radio(!on).Disabled(connecting).Chosen() && on {
 			go s.svc.Player.StopCasting()
 		}
@@ -58,17 +59,17 @@ func (s *shell) castButton(c *ui.Context) {
 			if connecting && starting.ID == d.ID {
 				label += " · " + locales.CastConnecting()
 			}
-			if m.Item(label).Radio(on && casting.ID == d.ID).Disabled(connecting).Chosen() {
+			m.Item(label).Radio(on && casting.ID == d.ID).Disabled(connecting).OnClick(func() {
 				s.castTo(d)
-			}
+			})
 		}
 		s.remoteItems(m)
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		// The menu opens on what was found, and finds again beside it.
 		s.svc.Player.FindCastDevices()
 		s.a.Remote().Find()
-	}
+	})
 }
 
 // castTo moves what plays to the cast device d, and tells why it can't.

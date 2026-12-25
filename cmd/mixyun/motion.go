@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,7 +13,7 @@ import (
 // it stops (posing).
 type pageMove struct {
 	path             string // the path shown last
-	from             ui.Pose
+	from             style.Transform
 	posing, starting bool
 	frames           int
 }
@@ -29,13 +30,13 @@ var detailPages = map[string]bool{"album": true, "artist": true, "playlist": tru
 // shortcut: back is read from the history having pages ahead, so Forward
 // to a page with more ahead slides as back does, until the router says
 // which way it went.
-func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
+func pageEntry(from, to string, back, rtl bool) (style.Transform, bool) {
 	first := func(p string) string { s, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/"); return s }
 	a, b := first(from), first(to)
 	deep := detailPages[b]
 	switch {
 	case !deep && a == b:
-		return ui.Pose{}, false
+		return style.Transform{}, false
 	case deep && !back || detailPages[a] && back:
 		x := float32(24)
 		if back {
@@ -44,14 +45,15 @@ func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
 		if rtl {
 			x = -x
 		}
-		return ui.Pose{X: x}, true
+		return style.Transform{X: x}, true
 	}
-	return ui.Pose{Y: 10}, true
+	return style.Transform{Y: 10}, true
 }
 
 // followPage starts the page's move as the router shows another path,
 // but on the window's first frame and in the themes that move nothing.
-func (s *shell) followPage(c *ui.Context) {
+func (s *shell) followPage() {
+	c := ui.Current()
 	m := &s.move
 	path := s.router.Path()
 	if path == m.path {
@@ -67,19 +69,23 @@ func (s *shell) followPage(c *ui.Context) {
 }
 
 // movePage poses el, the page shown, as its move has it.
-func (s *shell) movePage(c *ui.Context, el ui.Element) {
+func (s *shell) movePage(el ui.Element) {
+	c := ui.Current()
 	m := &s.move
 	if !m.posing {
 		return
 	}
-	p := ui.Pose{}
+	p := style.Transform{}
 	if m.starting {
 		// Posed where it starts in its first frame, it shows there at
 		// once, and moves to its place from the next.
 		p, m.starting = m.from, false
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	el.AnimatePose(p, s.lk.spring(true))
+	// TODO(mygo 1.0): .Transitioning() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
 	if m.frames++; m.frames > 2 && !el.Transitioning() {
 		m.posing = false
 	}
@@ -104,6 +110,7 @@ func (s *shell) panelOpen(row ui.Element) float32 {
 	if target == 0 {
 		a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	return row.AnimateTo("panel", target, a)
 }
 
@@ -118,18 +125,21 @@ var (
 
 // stageHiddenPose is where the full-screen lyrics start as they enter and
 // return as they close.
-func stageHiddenPose(w float32) ui.Pose {
+func stageHiddenPose(w float32) style.Transform {
 	if onPhone || w < phoneWidth {
-		return ui.Pose{YPercent: 10, Scale: 0.95, Fade: 1}
+		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+		return style.Transform{YPercent: 10, Scale: 0.95}
 	}
-	return ui.Pose{Y: 20, Scale: 0.96, Fade: 1}
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+	return style.Transform{Y: 20, Scale: 0.96}
 }
 
 // stageTransition animates the full-screen lyrics scrim and panel in and out.
 // It reports whether the transition is still moving (so the view underneath
 // stays visible) and whether a closing transition has finished and should
 // unmount.
-func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float32) (moving, done bool) {
+func (s *shell) stageTransition(scrim, panel ui.Element, w float32) (moving, done bool) {
+	c := ui.Current()
 	hidden := stageHiddenPose(w)
 	st := &s.stage
 	if c.Preferences().ReduceMotion {
@@ -141,32 +151,40 @@ func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float3
 		return false, false
 	}
 	if st.open {
-		p, sp := ui.Pose{}, ui.Pose{}
+		p, sp := style.Transform{}, style.Transform{}
 		if st.entering == 0 {
-			p, sp = hidden, ui.Pose{Fade: 1}
+			// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+			p, sp = hidden, style.Transform{}
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 		}
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		scrim.AnimatePose(sp, stageEnterAnim)
 		panel.AnimatePose(p, stageEnterAnim)
 		// The pose is sampled after the build, then advances in paint-only frames.
 		// Check it again after those frames so a paused song stops drawing below.
+		// TODO(mygo 1.0): .Transitioning() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
 		entering := st.entering < 2 || panel.Transitioning()
 		if entering {
 			st.entering = min(st.entering+1, 2)
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(80 * time.Millisecond)
 		}
 		return entering, false
 	}
 	// Closing: after at least one build with the exit pose committed, unmount
 	// once the pose finishes settling.
+	// TODO(mygo 1.0): .Transitioning() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
 	if st.closing >= 1 && !panel.Transitioning() {
 		*st = stageState{}
 		c.Invalidate()
 		return false, true
 	}
-	scrim.AnimatePose(ui.Pose{Fade: 1}, stageExitAnim)
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
+	scrim.AnimatePose(style.Transform{}, stageExitAnim)
 	panel.AnimatePose(hidden, stageExitAnim)
 	st.closing = min(st.closing+1, 2)
+	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 	c.After(60 * time.Millisecond)
 	return true, false
 }

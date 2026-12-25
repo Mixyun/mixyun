@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -28,17 +29,20 @@ const (
 )
 
 // discordStatusRows choose what the Discord status shows, while it shows.
-func (s *shell) discordStatusRows(c *ui.Context) {
+func (s *shell) discordStatusRows() {
+	c := ui.Current()
 	if !s.set.DiscordPresence {
 		return
 	}
 	shown := s.discordLook()
-	s.found(c, locales.DiscordPreview(), discordPreviewWords, func() { s.discordPreview(c, shown) })
-	s.discordLineRow(c, discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine)
-	s.discordLineRow(c, discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine)
+	s.found(locales.DiscordPreview(), discordPreviewWords, func() { s.discordPreview(shown) })
+	s.discordLineRow(discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine)
+	s.discordLineRow(discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine)
 	toggle := func(key, title, label, description string, v *bool) {
-		s.row(c, title, description, func() {
-			if s.switchOf(c.Key(key), v).Label(label).Changed() {
+		s.row(title, description, func() {
+			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if s.switchOf(v).Label(label).Changed() {
 				s.save()
 			}
 		}, "discord status rich presence")
@@ -51,6 +55,7 @@ func (s *shell) discordStatusRows(c *ui.Context) {
 	// The preview came before the lines: what was typed since shows in
 	// the next frame.
 	if typed := s.discordLook(); typed.DiscordFirstLine != shown.DiscordFirstLine || typed.DiscordSecondLine != shown.DiscordSecondLine {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 }
@@ -73,32 +78,34 @@ func (s *shell) discordLook() settings.Desktop {
 
 // discordLineRow is the row of a line of the status: a template, which
 // tells the placeholders, and those typed that aren't any.
-func (s *shell) discordLineRow(c *ui.Context, key, title string, line *string, def string) {
+func (s *shell) discordLineRow(key, title string, line *string, def string) {
 	k := &s.lk
 	text := *line
 	if dr := s.drafts[key]; dr != nil && dr.focused {
 		text = dr.text
 	}
 	describe := func() {
-		ui.Text(c, locales.DiscordPlaceholdersLabel())
+		ui.Text(locales.DiscordPlaceholdersLabel())
 		for i, name := range app.DiscordPlaceholders {
 			if i > 0 {
-				ui.Text(c, ", ")
+				ui.Text(", ")
 			}
-			ui.Text(c, "{"+name+"}").TextColor(k.text)
+			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("{" + name + "}").Style(style.TextColor(k.text))
 		}
-		ui.Text(c, locales.DiscordPlaceholdersEmpty())
+		ui.Text(locales.DiscordPlaceholdersEmpty())
 		if unknown := app.UnknownDiscordPlaceholders(text); len(unknown) > 0 {
-			ui.Text(c, " "+discordUnknownNote(unknown)).TextColor(k.danger)
+			// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(" " + discordUnknownNote(unknown)).Style(style.TextColor(k.danger))
 		}
 	}
-	s.rowWith(c, title, describe, func() {
-		if *line != def && s.link(c, key+"-reset", locales.DiscordLineReset()) {
+	s.rowWith(title, describe, func() {
+		if *line != def && s.link(key+"-reset", locales.DiscordLineReset()) {
 			*line = def
 			delete(s.drafts, key)
 			s.save()
 		}
-		in, _ := s.settingInput(c, key, *line, func(v string) {
+		in, _ := s.settingInput(key, *line, func(v string) {
 			*line = v
 			s.save()
 		})
@@ -126,7 +133,7 @@ func discordSample() media.Track {
 // the two lines, the time, and the button. While nothing plays, it shows
 // a song of the sample's; while a track is paused that the status doesn't
 // keep, it shows it as it will once it plays again.
-func (s *shell) discordPreview(c *ui.Context, d settings.Desktop) {
+func (s *shell) discordPreview(d settings.Desktop) {
 	k := &s.lk
 	np, note := s.discordNowPlaying()
 	now := time.Now()
@@ -143,35 +150,50 @@ func (s *shell) discordPreview(c *ui.Context, d settings.Desktop) {
 	if d.DiscordAppID != "" {
 		name = locales.DiscordYourApplication()
 	}
-	ui.Column(c).Gap(10).Padding(16, 0).Children(func() {
-		ui.Text(c, locales.DiscordPreview()).FontSize(k.bodySize())
-		card := ui.Column(c.Key("discord-preview")).Gap(12).Padding(16).Width(360).MaxWidth(360).Shrink(1).
-			Background(k.surface2).Radius(k.radius).Label(locales.DiscordPreviewCardLabel())
+	ui.Column().Style(style.Gap(10), style.Padding(16, 0)).Children(func() {
+		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.DiscordPreview()).Style(style.FontSize(k.bodySize()))
+		// TODO(mygo 1.0): .Background(k.surface2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Radius(k.radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		card := ui.Column().Key("discord-preview").Style(style.Gap(12), style.Padding(16), style.Width(360), style.MaxWidth(360), style.Shrink(1), style.Background(k.surface2), style.Radius(k.radius)).Label(locales.DiscordPreviewCardLabel())
 		card.Children(func() {
-			ui.Text(c, locales.DiscordListeningTo(name)).FontSize(k.captionSize()).FontWeight(600).TextColor(k.muted)
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(locales.DiscordListeningTo(name)).Style(style.FontSize(k.captionSize()), style.FontWeight(600), style.TextColor(k.muted))
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 				if a.LargeImage != "" {
-					s.discordPicture(c, a)
+					s.discordPicture(a)
 				}
-				ui.Column(c).Gap(3).Grow(1).MinWidth(0).Children(func() {
+				ui.Column().Style(style.Gap(3), style.Grow(1), style.MinWidth(0)).Children(func() {
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if a.Details != "" {
-						ui.Text(c, a.Details).FontSize(k.bodySize()).FontWeight(600).SingleLine()
+						// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(a.Details).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
 					}
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if a.State != "" {
-						ui.Text(c, a.State).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+						// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(a.State).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 					}
-					s.discordTimes(c, a, now)
+					s.discordTimes(a, now)
 				})
 			})
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, b := range a.Buttons {
-				ui.Box(c.Key("discord-button-"+count(i))).FillWidth().Padding(8, 12).Radius(k.radiusSm).
-					Background(k.surface3).Tooltip(b.URL).Children(func() {
-					ui.Text(c, b.Label).FontSize(k.smallSize()).TextAlign(ui.Center).FillWidth()
+				// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(k.surface3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("discord-button-"+count(i)).Style(style.Width(style.Fill), style.Padding(8, 12), style.Radius(k.radiusSm), style.Background(k.surface3)).Tooltip(b.URL).Children(func() {
+					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(b.Label).Style(style.FontSize(k.smallSize()), style.TextAlign(style.Center), style.Width(style.Fill))
 				})
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if note != "" {
-			ui.Text(c, note).FontSize(k.smallSize()).TextColor(k.muted).MaxWidth(520)
+			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(note).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(520))
 		}
 	})
 }
@@ -194,53 +216,57 @@ func (s *shell) discordNowPlaying() (app.NowPlaying, string) {
 // discordPicture is the activity's picture, the cover or a badge, with
 // the badge at its corner; each tells its text as it is hovered, as on
 // Discord.
-func (s *shell) discordPicture(c *ui.Context, a *discord.Activity) {
+func (s *shell) discordPicture(a *discord.Activity) {
 	k := &s.lk
 	const size, small = 72, 26
-	frame := ui.Box(c.Key("discord-picture")).Size(size+6, size+6).Shrink(0)
+	frame := ui.Box().Key("discord-picture").Style(style.Width(size+6), style.Height(size+6), style.NoShrink(true))
 	frame.Children(func() {
-		pic := ui.Box(c.Key("discord-cover")).Size(size, size).Radius(k.radiusSm).Clip().Background(k.surface3)
+		// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(k.surface3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		pic := ui.Box().Key("discord-cover").Style(style.Width(size), style.Height(size), style.Radius(k.radiusSm), style.Overflow(style.Clip), style.Background(k.surface3))
 		if a.LargeText != "" {
 			pic.Tooltip(a.LargeText)
 		}
 		pic.Children(func() {
 			if badge := app.DiscordBadge(a.LargeImage); badge != "" {
-				discordBadgeBox(c, "discord-large-badge", badge, a.LargeText, size, false)
+				discordBadgeBox("discord-large-badge", badge, a.LargeText, size, false)
 				return
 			}
-			if b := s.art.get(c, a.LargeImage, s.artPixels(size)); b != nil {
-				ui.Image(c, b).Size(size, size).Fit(ui.Cover)
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if b := s.art.get(a.LargeImage, s.artPixels(size)); b != nil {
+				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if badge := app.DiscordBadge(a.SmallImage); badge != "" {
 			// A ring of the card's colour parts the badge from the cover.
-			ring := ui.Box(c.Key("discord-small")).Absolute().Right(0).Bottom(0).Size(small+4, small+4).
-				Radius((small + 4) / 2).Background(k.surface2).Padding(2)
+			// TODO(mygo 1.0): .Background(k.surface2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ring := ui.Box().Key("discord-small").Style(style.Position(style.Absolute), style.Right(0), style.Bottom(0), style.Width(small+4), style.Height(small+4), style.Radius((small+4)/2), style.Background(k.surface2), style.Padding(2))
 			if a.SmallText != "" {
 				ring.Tooltip(a.SmallText)
 			}
-			ring.Children(func() { discordBadgeBox(c, "discord-small-badge", badge, a.SmallText, small, true) })
+			ring.Children(func() { discordBadgeBox("discord-small-badge", badge, a.SmallText, small, true) })
 		}
 	})
 }
 
 // The colours of the badges, as tools/discordbadges draws them.
 var (
-	discordBadgeGround = ui.RGB(0x30, 0x30, 0x30)
-	discordBadgeInks   = map[string]ui.Color{
-		app.BadgeSpotify: ui.RGB(0x1e, 0xd7, 0x60), app.BadgeYouTube: ui.RGB(0xff, 0x40, 0x40),
-		app.BadgeComputer: ui.RGB(0xff, 0xff, 0xff), app.BadgePaused: ui.RGB(0xff, 0xff, 0xff),
+	discordBadgeGround = style.RGB(0x30, 0x30, 0x30)
+	discordBadgeInks   = map[string]style.Color{
+		app.BadgeSpotify: style.RGB(0x1e, 0xd7, 0x60), app.BadgeYouTube: style.RGB(0xff, 0x40, 0x40),
+		app.BadgeComputer: style.RGB(0xff, 0xff, 0xff), app.BadgePaused: style.RGB(0xff, 0xff, 0xff),
 	}
 )
 
 // discordBadgeBox draws the badge name at size, round as Discord shows a
 // small image, labelled with its text.
-func discordBadgeBox(c *ui.Context, key, name, label string, size float32, round bool) {
+func discordBadgeBox(key, name, label string, size float32, round bool) {
 	radius := float32(0)
 	if round {
 		radius = size / 2
 	}
-	ui.Box(c.Key(key)).Size(size, size).Label(label).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key(key).Style(style.Width(size), style.Height(size)).Label(label).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, discordBadgeGround, radius)
 		ink := discordBadgeInks[name]
 		at := func(x0, y0, x1, y1 float32) ui.Rect {
@@ -266,14 +292,17 @@ func discordBadgeBox(c *ui.Context, key, name, label string, size float32, round
 // discordTimes is the time of the activity at now, as Discord shows it:
 // the time played, a bar and the length, or how long it played, of a
 // track of no end; nothing without a start.
-func (s *shell) discordTimes(c *ui.Context, a *discord.Activity, now time.Time) {
+func (s *shell) discordTimes(a *discord.Activity, now time.Time) {
 	k := &s.lk
 	if a.Start.IsZero() {
 		return
 	}
 	played := now.Sub(a.Start)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.End.IsZero() {
-		ui.Text(c, locales.DiscordElapsed(clock(played))).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
+		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.DiscordElapsed(clock(played))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		return
 	}
 	length := a.End.Sub(a.Start)
@@ -281,12 +310,17 @@ func (s *shell) discordTimes(c *ui.Context, a *discord.Activity, now time.Time) 
 	if length > 0 {
 		f = float32(max(0, min(1, played.Seconds()/length.Seconds())))
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(4, 0, 0).Children(func() {
-		ui.Text(c, clock(played)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
-		ui.Box(c).Grow(1).Height(4).Label(locales.DiscordTimeBarLabel()).Draw(func(p *ui.Painter, r ui.Rect) {
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Margin(4, 0, 0).Children(func() {
+		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(clock(played)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
+		ui.Box().Style(style.Grow(1), style.Height(4)).Label(locales.DiscordTimeBarLabel()).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, k.border, r.H/2)
 			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * f, H: r.H}, k.text, r.H/2)
 		})
-		ui.Text(c, clockLength(length)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
+		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(clockLength(length)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 	})
 }

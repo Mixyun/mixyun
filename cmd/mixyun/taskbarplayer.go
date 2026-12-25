@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -61,57 +62,70 @@ func OpenTaskbarPlayer(a *app.App) *mygo.Window {
 }
 
 // taskbarPlayerView builds the player above the taskbar.
-func (s *shell) taskbarPlayerView(c *ui.Context) {
+func (s *shell) taskbarPlayerView() {
+	c := ui.Current()
 	s.st = s.p.State()
 	s.followArtwork()
 	c.SetTheme(&s.lk.theme)
-	if c.Shortcut(0, ui.KeyEscape) {
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		go s.win.Close()
-	}
+	})
 	k := &s.lk
 	cur, ok := s.st.Current()
-	ui.Column(c).Fill().Background(k.bg).TextColor(k.text).Font(k.body).Padding(16).Gap(10).Children(func() {
-		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-			art := ui.Box(c.Key("art")).Size(taskbarPlayerArt, taskbarPlayerArt).Shrink(0).Radius(8).Clip()
+	// TODO(mygo 1.0): .Background(k.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Font(k.body) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.bg), style.TextColor(k.text), style.Font(k.body), style.Padding(16), style.Gap(10)).Children(func() {
+		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+			art := ui.Box().Key("art").Style(style.Width(taskbarPlayerArt), style.Height(taskbarPlayerArt), style.NoShrink(true), style.Radius(8), style.Overflow(style.Clip))
 			var b *ui.Bitmap
 			if ok {
-				b = s.art.get(c, s.artAt(cur.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
+				b = s.art.get(s.artAt(cur.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
 			}
 			if b == nil {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				art.Background(k.surface3)
 			}
 			art.Children(func() {
 				if b != nil {
-					ui.Image(c, b).Size(taskbarPlayerArt, taskbarPlayerArt).Fit(ui.Cover)
+					ui.Image(b).Fit(ui.Cover).Style(style.Width(taskbarPlayerArt), style.Height(taskbarPlayerArt))
 				}
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 				title, line := k.words(locales.MiniRowNothingPlaying()), locales.MiniRowPlaySomething()
 				if ok {
 					title, line = cur.Track.Title, names(cur.Track.Artists)
 				}
-				ui.Text(c, title).FontSize(k.size(1.15)).FontWeight(k.titleWeight()).Font(k.display).SingleLine()
-				ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+				// TODO(mygo 1.0): .FontSize(k.size(1.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(title).Style(style.FontSize(k.size(1.15)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
+				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if ok {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						s.sourceMark(c, cur.Track.Source, false)
-						ui.Text(c, sourceName(cur.Track.Source)).FontSize(k.captionSize()).TextColor(k.muted).SingleLine()
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						s.sourceMark(cur.Track.Source, false)
+						// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(sourceName(cur.Track.Source)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
 					})
 				}
 			})
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if s.roundButton(c, "previous", "previous", locales.PlayerPrevious(), false, !ok).Clicked() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				s.roundButton("previous", "previous", locales.PlayerPrevious(), false, !ok).OnClick(func() {
 					s.prevTrack()
-				}
+				})
 				name, label := toggleOf(s.st)
-				if s.roundButton(c, "toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0).Clicked() {
+				s.roundButton("toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0).OnClick(func() {
 					s.p.Toggle()
-				}
-				if s.roundButton(c, "next", "next", locales.PlayerNext(), false, !ok).Clicked() {
+				})
+				s.roundButton("next", "next", locales.PlayerNext(), false, !ok).OnClick(func() {
 					s.nextTrack()
-				}
+				})
 			})
 		})
-		s.progress(c)
+		s.progress()
 	})
 }

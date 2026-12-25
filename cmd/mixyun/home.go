@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -51,31 +52,39 @@ var networkOnline = func(s *shell) bool { return s.svc.Downloads.Online() }
 
 // discoveryHeader keeps actions next to the title when there's room. Source
 // filters and mode controls get the full width below it.
-func (s *shell) discoveryHeader(c *ui.Context, title string, actions func()) {
+func (s *shell) discoveryHeader(title string, actions func()) {
 	k := &s.lk
 	tok := k.tokens()
 	s.headTitle = title
-	ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(tok.Space3).Padding(tok.Space4, 0).Children(func() {
-		if !tabBarNames(s, c) {
-			ui.Text(c, k.words(title)).Font(k.display).FontWeight(k.displayWeight()).FontSize(tok.TypeTitle).TextColor(k.text)
+	// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.Gap(tok.Space3), style.Padding(tok.Space4, 0)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if !tabBarNames(s) {
+			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .FontSize(tok.TypeTitle) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(style.Weight(k.displayWeight())), style.FontSize(tok.TypeTitle), style.TextColor(k.text))
 		}
-		ui.Row(c).Gap(tok.Space2).Wrap().Children(actions)
+		// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(actions)
 	})
 }
 
-func (s *shell) discoveryWidth(c *ui.Context) float32 {
-	return max(0, s.paneWidth(c)-2*s.lk.gutter)
+func (s *shell) discoveryWidth() float32 {
+	return max(0, s.paneWidth()-2*s.lk.gutter)
 }
 
 // homePage shows the user's own tiles, then the shelves of every service,
 // in the order the user arranged them (homelayout.go), or, while they
 // edit it, the list they arrange them in (homeedit.go).
-func (s *shell) homePage(c *ui.Context) {
+func (s *shell) homePage() {
 	k := &s.lk
-	s.pageScroll(c, func() {
+	s.pageScroll(func() {
 		if s.home.editing {
-			s.pageHeader(c, locales.HomeTitle(), nil, nil)
-			s.homeEditor(c)
+			s.pageHeader(locales.HomeTitle(), nil, nil)
+			s.homeEditor()
 			return
 		}
 		// The pivot chosen last stays chosen, across launches too: one of a
@@ -83,27 +92,30 @@ func (s *shell) homePage(c *ui.Context) {
 		pivots := s.homePivots()
 		pick := max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.set.HomePivot }), 0)
 		before := pick
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.phone.on {
-			s.phoneHomeHeader(c, pivots, &pick)
+			s.phoneHomeHeader(pivots, &pick)
 		} else {
-			s.discoveryHeader(c, locales.HomeTitle(), func() {
-				if s.button(c, "home-edit", locales.HomeEditButton(), false).Clicked() {
+			s.discoveryHeader(locales.HomeTitle(), func() {
+				// TODO(mygo 1.0): this handler changes s.home.editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				s.button("home-edit", locales.HomeEditButton(), false).OnClick(func() {
 					s.home.editing = true
-				}
+				})
 			})
 			if len(pivots) > 1 {
 				labels := make([]string, len(pivots))
 				for i, f := range pivots {
 					labels[i] = k.words(f.label())
 				}
-				ui.Column(c).Margin(0, 0, k.tokens().Space5).Children(func() { s.chips(c, labels, nil, &pick) })
+				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+				ui.Column().Margin(0, 0, k.tokens().Space5).Children(func() { s.chips(labels, nil, &pick) })
 			}
 		}
 		if pick != before {
 			s.set.HomePivot = string(pivots[pick].source)
 			s.save()
 		}
-		s.toolProblems(c)
+		s.toolProblems()
 		accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
 
 		// The track played last, as the library has it now.
@@ -126,7 +138,7 @@ func (s *shell) homePage(c *ui.Context) {
 		if len(playlistSources) > 0 {
 			mixesCaption = ""
 		}
-		s.tileGrid(c, func(columns int) {
+		s.tileGrid(func(columns int) {
 			title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
 			glyph := icon("search")
 			var art []media.Image
@@ -136,7 +148,7 @@ func (s *shell) homePage(c *ui.Context) {
 				glyph = icon("play")
 			}
 			// A phone's Home has the search box over it: no tile to search.
-			if (last != nil || !s.phone.on) && s.flatTile(c, "tile-last", 0, tileLarge, columns, title, caption, label, glyph, art) {
+			if (last != nil || !s.phone.on) && s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art) {
 				if last != nil {
 					s.playTracks([]media.Track{*last}, 0)
 				} else {
@@ -154,14 +166,14 @@ func (s *shell) homePage(c *ui.Context) {
 				if columns == 2 {
 					account = tileWide
 				}
-				if s.flatTile(c, "tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil) {
+				if s.flatTile("tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil) {
 					s.navigate("/settings/accounts")
 				}
 			}
-			if s.flatTile(c, "tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil) {
+			if s.flatTile("tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil) {
 				s.navigate("/library/liked")
 			}
-			if s.flatTile(c, "tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil) {
+			if s.flatTile("tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil) {
 				s.navigate("/library/mixes")
 			}
 		})
@@ -171,34 +183,37 @@ func (s *shell) homePage(c *ui.Context) {
 		source := pivots[pick].source
 		layout := s.set.HomeShelves
 		shown, pending, failed := 0, false, false
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
 			g := p.group
 			switch {
 			case p.shelf != nil:
-				shown += s.showHomeShelf(c, p.shelf, source)
+				shown += s.showHomeShelf(p.shelf, source)
 			case !g.done:
 				if !pending {
-					s.loading(c)
+					s.loading()
 					pending = true
 				}
 			case g.added:
 				// A shelf the user added that couldn't come says why where
 				// it shows.
 				key := g.key
-				ui.Column(c.Key("home-added-"+key)).Margin(0, 0, k.sections()).Children(func() {
-					s.sectionTitle(c, g.title)
-					s.problem(c, g.err, func() { s.forget(key) })
+				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+				ui.Column().Key("home-added-"+key).Margin(0, 0, k.sections()).Children(func() {
+					s.sectionTitle(g.title)
+					s.problem(g.err, func() { s.forget(key) })
 				})
 			default:
 				key := g.key
-				s.problem(c, g.err, func() { s.forget(key) })
+				s.problem(g.err, func() { s.forget(key) })
 				// Offline, the downloads still play: they're offered once,
 				// under the first service that failed.
 				if !failed && !networkOnline(s) && s.kept.Status().Tracks > 0 {
-					ui.Row(c).Margin(16, 0, 0).Children(func() {
-						if s.button(c, "home-downloads", locales.HomeOpenDownloads(), true).Clicked() {
+					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+					ui.Row().Margin(16, 0, 0).Children(func() {
+						s.button("home-downloads", locales.HomeOpenDownloads(), true).OnClick(func() {
 							s.navigate("/library/downloads")
-						}
+						})
 					})
 				}
 				failed = true
@@ -207,42 +222,45 @@ func (s *shell) homePage(c *ui.Context) {
 		if shown == 0 && !pending && !failed {
 			switch source {
 			case media.SourceSpotify:
-				s.emptyLine(c, locales.HomeSpotifyEmpty())
+				s.emptyLine(locales.HomeSpotifyEmpty())
 			case media.SourceLocal:
-				s.emptyLine(c, locales.HomeLocalEmpty())
+				s.emptyLine(locales.HomeLocalEmpty())
 			default:
-				s.emptyLine(c, locales.HomeNothingYet())
+				s.emptyLine(locales.HomeNothingYet())
 			}
 		}
 	})
 }
 
-func (s *shell) phoneHomeHeader(c *ui.Context, pivots []homeFilter, pick *int) {
-	ui.Row(c.Key("home-toolbar")).Padding(8, 0, 12).Gap(8).AlignItems(ui.Center).Children(func() {
+func (s *shell) phoneHomeHeader(pivots []homeFilter, pick *int) {
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Row().Key("home-toolbar").Padding(8, 0, 12).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		if len(pivots) > 1 {
 			label := pivots[*pick].label()
-			s.phoneMenuButton(c, "home-source", label, label, func(m *ui.Menu) {
+			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {
 				for i, f := range pivots {
-					if m.Item(f.label()).Checked(i == *pick).Chosen() {
+					// TODO(mygo 1.0): this handler changes *pick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					m.Item(f.label()).Checked(i == *pick).OnClick(func() {
 						*pick = i
-					}
+					})
 				}
 			})
 		}
-		ui.Box(c).Grow(1)
-		if s.iconButton(c, "home-edit", "edit", locales.HomeEditButton(), false, 20).Size(44, 44).Shrink(0).Clicked() {
+		ui.Box().Style(style.Grow(1))
+		// TODO(mygo 1.0): this handler changes s.home.editing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		s.iconButton("home-edit", "edit", locales.HomeEditButton(), false, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(func() {
 			s.home.editing = true
-		}
+		})
 	})
 }
 
 // showHomeShelf shows the shelf sh of Home, of the pivot of source, and
 // returns how many items it shows.
-func (s *shell) showHomeShelf(c *ui.Context, sh *homeShelf, source media.Source) int {
+func (s *shell) showHomeShelf(sh *homeShelf, source media.Source) int {
 	if sh.build != nil {
-		return sh.build(c, sh.ui, source)
+		return sh.build(sh.ui, source)
 	}
-	s.itemShelf(c, sh.ui, sh.shelf)
+	s.itemShelf(sh.ui, sh.shelf)
 	return len(sh.shelf.Items)
 }
 
@@ -262,16 +280,17 @@ func (s *shell) localShelves() []media.Shelf {
 // slides in. The page shown may be pulled down past its top to refresh it,
 // which opens a strip above its content (pullStrip): the content is keyed,
 // so that what it holds keeps its state as the strip comes and goes.
-func (s *shell) pageScroll(c *ui.Context, content func()) {
-	page := ui.Scroll(c).Grow(1).MinWidth(0).MinHeight(0)
+func (s *shell) pageScroll(content func()) {
+	page := ui.ScrollView().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var track *ui.ScrollState
 	if s.pagePath == s.router.Path() && !s.here.built {
 		track = s.showPage(page)
-		s.scrollBack(c, track)
+		s.scrollBack(track)
 	}
 	page.Children(func() {
 		if track != nil && !onPhone {
-			s.pullStrip(c)
+			s.pullStrip()
 		}
 		bottom := float32(64)
 		top := float32(0)
@@ -281,12 +300,14 @@ func (s *shell) pageScroll(c *ui.Context, content func()) {
 			bottom = phoneFoot + phoneFloat
 			top = s.phonePageTop()
 		}
-		col := ui.Column(c.Key("page-content")).Padding(top, s.lk.gutter, bottom)
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		col := ui.Column().Key("page-content").Padding(top, s.lk.gutter, bottom)
 		if track != nil {
 			s.takeContent(page, col)
 		}
 		col.Children(content)
 		if track != nil && s.here.room > 0 {
+			// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
 			col.MinHeight(s.here.room)
 		}
 	})
@@ -296,6 +317,7 @@ func (s *shell) pageScroll(c *ui.Context, content func()) {
 		page.TrackScroll(track)
 		s.touchPull(page)
 	case track != nil:
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		page.TrackScroll(track).HandleInput(s.pullInput)
 	}
 }

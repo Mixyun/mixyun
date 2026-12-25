@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -14,18 +15,18 @@ func TestPageEntry(t *testing.T) {
 	for _, c := range []struct {
 		from, to  string
 		back, rtl bool
-		want      ui.Pose
+		want      style.Transform
 		moves     bool
 	}{
-		{"/", "/search", false, false, ui.Pose{Y: 10}, true},
-		{"/search", "/settings", false, false, ui.Pose{Y: 10}, true},
-		{"/album/1", "/library", false, false, ui.Pose{Y: 10}, true},
-		{"/search", "/album/1", false, false, ui.Pose{X: 24}, true},
-		{"/album/1", "/artist/2", false, false, ui.Pose{X: 24}, true},
-		{"/search", "/album/1", false, true, ui.Pose{X: -24}, true},
-		{"/album/1", "/search", true, false, ui.Pose{X: -24}, true},
-		{"/library/liked", "/library/downloads", false, false, ui.Pose{}, false},
-		{"/settings", "/settings/accounts", false, false, ui.Pose{}, false},
+		{"/", "/search", false, false, style.Transform{Y: 10}, true},
+		{"/search", "/settings", false, false, style.Transform{Y: 10}, true},
+		{"/album/1", "/library", false, false, style.Transform{Y: 10}, true},
+		{"/search", "/album/1", false, false, style.Transform{X: 24}, true},
+		{"/album/1", "/artist/2", false, false, style.Transform{X: 24}, true},
+		{"/search", "/album/1", false, true, style.Transform{X: -24}, true},
+		{"/album/1", "/search", true, false, style.Transform{X: -24}, true},
+		{"/library/liked", "/library/downloads", false, false, style.Transform{}, false},
+		{"/settings", "/settings/accounts", false, false, style.Transform{}, false},
 	} {
 		got, moves := pageEntry(c.from, c.to, c.back, c.rtl)
 		if got != c.want || moves != c.moves {

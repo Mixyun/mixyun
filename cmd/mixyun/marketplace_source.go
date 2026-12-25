@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -26,12 +27,14 @@ func (s *shell) registryDraft() *draft {
 // marketplaceSourceSettings lets the user view the registry source, verify
 // and switch to an HTTPS registry, and turn the remote marketplace off
 // without touching installed add-ons or their data.
-func (s *shell) marketplaceSourceSettings(c *ui.Context) {
+func (s *shell) marketplaceSourceSettings() {
 	st := s.svc.Addons.Marketplace()
-	s.group(c, locales.MarketplaceSourceGroup(), func() {
-		s.row(c, locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
+	s.group(locales.MarketplaceSourceGroup(), func() {
+		s.row(locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
 			on := !s.set.RegistryOff
-			if s.switchOf(c.Key("marketplace-on"), &on).Label(locales.MarketplaceRemote()).Disabled(s.registryBusy).Changed() {
+			// TODO(mygo 1.0): switchOf no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if s.switchOf(&on).Label(locales.MarketplaceRemote()).Disabled(s.registryBusy).Changed() {
 				s.set.RegistryOff = !on
 				s.save()
 				s.forget("registry")
@@ -43,23 +46,24 @@ func (s *shell) marketplaceSourceSettings(c *ui.Context) {
 		} else {
 			current = locales.MarketplaceRegistryCurrent(st.URL)
 		}
-		s.row(c, locales.MarketplaceRegistryURL(), current, func() {
+		s.row(locales.MarketplaceRegistryURL(), current, func() {
 			d := s.registryDraft()
-			keyboard(ui.TextInput(c.Key(registryURLKey), &d.text), fieldURL).Placeholder("https://example.com/registry.json").Width(320).Label(locales.MarketplaceRegistryURL())
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.text in a *ui.Signal and pass it
+			keyboard(ui.TextInput(&d.text).Key(registryURLKey), fieldURL).Placeholder("https://example.com/registry.json").Style(style.Width(320)).Label(locales.MarketplaceRegistryURL())
 		}, "registry url directory https source")
 		if !st.Off && st.URL == settings.LegacyRegistryURL {
-			s.hint(c, locales.MarketplaceLegacyRegistry())
+			s.hint(locales.MarketplaceLegacyRegistry())
 		}
-		s.found(c, "", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
-			ui.Row(c).Padding(12, 0).Gap(8).Children(func() {
+		s.found("", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
+			ui.Row().Style(style.Padding(12, 0), style.Gap(8)).Children(func() {
 				addr := strings.TrimSpace(s.registryDraft().text)
 				busy := s.registryBusy
-				if s.button(c, "registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").Clicked() {
+				s.button("registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").OnClick(func() {
 					s.checkRegistry(addr, false)
-				}
-				if s.button(c, "registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").Clicked() {
+				})
+				s.button("registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").OnClick(func() {
 					s.checkRegistry(addr, true)
-				}
+				})
 			})
 		})
 	})

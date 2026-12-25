@@ -426,10 +426,10 @@ func TestPhoneHeadsUnderTheTabs(t *testing.T) {
 		return n
 	}
 	bar := func(on bool) {
-		tabBarNames = func(*shell, *ui.Context) bool { return on }
+		tabBarNames = func(*shell) bool { return on }
 		tt.Frame()
 	}
-	defer func(was func(*shell, *ui.Context) bool) { tabBarNames = was }(tabBarNames)
+	defer func(was func(*shell) bool) { tabBarNames = was }(tabBarNames)
 	for _, page := range []struct{ path, title string }{
 		{"/settings", locales.SettingsTitle()},
 		{"/roam", locales.RoamTitle()},

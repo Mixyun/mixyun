@@ -5,7 +5,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 
 	"github.com/fzn0x/mixmusic/internal/artwork"
 )
@@ -69,14 +69,14 @@ func (k *look) tokens() designTokens {
 // from the cover when one is known and from the theme otherwise.
 type ambient struct {
 	exposure                                       float32
-	Accent, Background, Surface, AccentText, Muted ui.Color
+	Accent, Background, Surface, AccentText, Muted s.Color
 	FromCover                                      bool
 }
 
 // ambientFor resolves the palette of the current track: the cover's when
 // hasCover is set, else a fallback toned from the theme's accent, so
 // tracks without artwork keep the same immersive look.
-func ambientFor(pal artwork.Palette, hasCover bool, themeAccent ui.Color, dark bool) ambient {
+func ambientFor(pal artwork.Palette, hasCover bool, themeAccent s.Color, dark bool) ambient {
 	if !hasCover {
 		seed := color.RGBA{R: themeAccent.R, G: themeAccent.G, B: themeAccent.B, A: 255}
 		pal = artwork.FallbackPalette(seed, dark)
@@ -95,7 +95,7 @@ func ambientFor(pal artwork.Palette, hasCover bool, themeAccent ui.Color, dark b
 // from 0 (top) to 1 (bottom). The top lets the cover's colours show
 // through; the bottom sinks into the theme's ground so the page's text
 // stays readable. veil is the user's setting, from 0 to 0.9.
-func backdropWash(a ambient, themeBg ui.Color, veil, t float32) ui.Color {
+func backdropWash(a ambient, themeBg s.Color, veil, t float32) s.Color {
 	t = clamp01f(t)
 	top := float64(veil) * 0.78
 	bottom := math.Min(0.94, float64(veil)+0.22)
@@ -111,18 +111,21 @@ func backdropWash(a ambient, themeBg ui.Color, veil, t float32) ui.Color {
 
 // backdropFallback is the opaque ground painted when a track has no cover
 // to blur: the ambient background washing into the theme's ground.
-func backdropFallback(a ambient, themeBg ui.Color, t float32) ui.Color {
+func backdropFallback(a ambient, themeBg s.Color, t float32) s.Color {
 	c := mixUI(a.Background, themeBg, float64(clamp01f(t))*0.85)
 	c.A = 255
 	return c
 }
 
-func colRGBA(c color.RGBA) ui.Color { return ui.Color{R: c.R, G: c.G, B: c.B, A: c.A} }
+func colRGBA(c color.RGBA) s.Color {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return s.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+}
 
 func clamp01f(v float32) float32 { return min(max(v, 0), 1) }
 
 // mixUI mixes b into a by t, from 0 (a) to 1 (b), in sRGB.
-func mixUI(a, b ui.Color, t float64) ui.Color {
+func mixUI(a, b s.Color, t float64) s.Color {
 	return col(mix(nrgba(a), nrgba(b), t))
 }
 

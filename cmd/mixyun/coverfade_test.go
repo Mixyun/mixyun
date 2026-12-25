@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -18,12 +19,14 @@ import (
 
 func TestBackdropWashHasNoHorizontalSeams(t *testing.T) {
 	s := &shell{}
-	white := ui.Color{R: 255, G: 255, B: 255, A: 255}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	white := style.Color{R: 255, G: 255, B: 255, A: 255}
 	s.lk.bg = white
 	s.set.CoverBackdropVeil = 0.5
-	view := func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.Color{A: 255})
-		s.backdropWash(c, ambient{Background: white})
+	view := func() {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Color{A: 255}))
+		s.backdropWash(ambient{Background: white})
 	}
 	img := ui.NewTester(view, 48, 640).Image()
 	prev := img.RGBAAt(24, 0).R
@@ -65,9 +68,10 @@ func TestFadeBackdropFrames(t *testing.T) {
 		s.backdrop.prevURL = prevURL
 		key := artKey{url: prevURL, px: backdropPixels, backdrop: true}
 		s.art.m[key] = &artEntry{bmp: ui.NewBitmap(solidWhiteCover(24)), size: 24 * 24 * 4}
-		view := func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.Color{A: 255})
-			s.fadeBackdrop(c, prevURL, tok)
+		view := func() {
+			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Color{A: 255}))
+			s.fadeBackdrop(prevURL, tok)
 		}
 		return s, ui.NewTesterWith(view, 48, 48, ui.TesterOptions{Preferences: prefs})
 	}

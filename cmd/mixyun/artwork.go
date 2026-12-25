@@ -95,12 +95,13 @@ func newArtworks(update func(func()), src artSource) *artworks {
 // get returns the image at rawURL, scaled to about px pixels across, or nil
 // while it loads, or when it can't. One that couldn't load asks c for a
 // frame when it tries again.
-func (a *artworks) get(c *ui.Context, rawURL string, px int) *ui.Bitmap {
-	return a.bitmap(c, artKey{url: rawURL, px: bucket(px), phosphor: a.phosphor})
+func (a *artworks) get(rawURL string, px int) *ui.Bitmap {
+	return a.bitmap(artKey{url: rawURL, px: bucket(px), phosphor: a.phosphor})
 }
 
 // bitmap looks up a rendition in the shared artwork cache, or starts loading it.
-func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
+func (a *artworks) bitmap(k artKey) *ui.Bitmap {
+	c := ui.Current()
 	if k.url == "" {
 		return nil
 	}
@@ -118,6 +119,7 @@ func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
 	case e.bmp != nil, e.loading:
 	case now.Before(e.retryAt):
 		if c != nil {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(e.retryAt.Sub(now))
 		}
 	default:
@@ -139,11 +141,11 @@ func bucket(px int) int {
 
 // backdropURL returns the softened backdrop of the artwork at rawURL,
 // reusing the cache the page already loaded.
-func (a *artworks) backdropURL(c *ui.Context, rawURL string) *ui.Bitmap {
+func (a *artworks) backdropURL(rawURL string) *ui.Bitmap {
 	if rawURL == "" {
 		return nil
 	}
-	return a.bitmap(c, artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
+	return a.bitmap(artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
 }
 
 func (a *artworks) fetch(k artKey, e *artEntry) {

@@ -10,6 +10,7 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -22,7 +23,7 @@ import (
 func (s *shell) hasMarks() bool { return len(s.st.Parts) > 0 || s.st.Highlight > 0 }
 
 // partColor is the colour of the theme a part of kind is marked in.
-func (k *look) partColor(kind sponsorblock.Kind) ui.Color {
+func (k *look) partColor(kind sponsorblock.Kind) style.Color {
 	switch kind {
 	case sponsorblock.Sponsor:
 		return k.success
@@ -99,6 +100,7 @@ func (s *shell) markTip(bar ui.Element, dur time.Duration, pad float32, rtl bool
 	if !s.hasMarks() {
 		return
 	}
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	x, _, over := bar.PointerPosition()
 	w := bar.Bounds().W - 2*pad
 	if !over || w <= 0 {
