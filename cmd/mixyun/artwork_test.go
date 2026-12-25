@@ -213,3 +213,28 @@ func TestScaleDown(t *testing.T) {
 		}
 	}
 }
+
+func TestArtworkSharesOriginal(t *testing.T) {
+	for _, parallel := range []bool{false, true} {
+		src := &scriptedArt{}
+		a := newTestArt(src)
+		a.get(nil, "cover", 64)
+		if !parallel {
+			a.settle(t)
+		}
+		a.get(nil, "cover", 512)
+		if parallel {
+			a.settle(t)
+			a.settle(t)
+		} else if src.count("cover") != 1 {
+			t.Fatal("decoded the original again")
+		}
+		small := a.get(nil, "cover", 64)
+		if small == nil || small != a.get(nil, "cover", 512) || a.bytes != 4*4*4 || len(a.m) != 1 {
+			t.Fatal("duplicate pixels")
+		}
+		if a.originalCover(artKey{url: "cover", px: 2}) != nil || a.originalCover(artKey{url: "cover", px: 128, backdrop: true}) != nil || a.originalCover(artKey{url: "cover", px: 128, phosphor: true}) != nil {
+			t.Fatal("shared across different transformations")
+		}
+	}
+}

@@ -129,6 +129,10 @@ type shell struct {
 	oneMode   bool
 	art       *artworks
 	loads     map[string]any
+	loadClock uint64
+	// Player dwell time and last desktop heap reclamation.
+	playerSince, lastRelease time.Time
+	playerTrimmed            bool
 	// lyricsProviders is the provider revision the lyrics loads in loads
 	// were fetched with; a change drops them so each window asks again.
 	lyricsProviders uint64
@@ -562,8 +566,8 @@ func (s *shell) start() {
 		s.keepColors,
 		// No frame comes while the window is hidden, as in the tray, or
 		// minimized, to stop the picture of a music video.
-		s.win.OnHide(func() { s.update(s.idleVideo) }),
-		s.win.OnMinimize(func() { s.update(s.idleVideo) }),
+		s.win.OnHide(func() { s.update(s.idleWindow) }),
+		s.win.OnMinimize(func() { s.update(s.idleWindow) }),
 		// Music files dropped on the window play.
 		s.win.OnFileDrop(s.dropFiles),
 		s.closeVideo,
@@ -920,9 +924,11 @@ func (s *shell) open(target string) {
 
 // loaded is what a page shows that comes from the network.
 type loaded[T any] struct {
-	value T
-	err   error
-	done  bool
+	used    uint64
+	pending bool
+	value   T
+	err     error
+	done    bool
 	// again has fetch ask once more; asks counts the times it asked, and
 	// answers the answers it took.
 	again   bool
@@ -963,13 +969,16 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 		s.showing[key] = true
 	}
 	l, ok := s.loads[key].(*loaded[T])
-	if ok && !l.again {
-		return l
-	}
 	if !ok {
 		l = &loaded[T]{}
 		s.loads[key] = l
 	}
+	s.loadClock++
+	l.used = s.loadClock
+	if ok && !l.again {
+		return l
+	}
+	l.pending = true
 	l.again = false
 	l.asks++
 	l.askedAt = time.Now().Round(0)
@@ -982,6 +991,10 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 			// Ignore answers superseded by another ask or an invalidation.
 			if l.asks != ask || s.loads[key] != l {
 				return
+			}
+			l.pending = false
+			if prefix, limit := queryBudget(key); limit > 0 {
+				defer s.pruneQueries(prefix, limit)
 			}
 			l.refreshing, l.quiet = false, false
 			if (refreshing || quiet) && err != nil && l.done && l.err == nil {
