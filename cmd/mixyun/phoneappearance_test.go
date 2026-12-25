@@ -26,7 +26,7 @@ func TestPhoneAppearance(t *testing.T) {
 	choose := func(mode string) {
 		t.Helper()
 		tapOn(t, s, tt, s.lk.sentence(locales.AppearanceDisplayMode()))
-		if err := tt.ChooseMenuItem(mode); err != nil {
+		if err := chooseMenu(tt, mode); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()

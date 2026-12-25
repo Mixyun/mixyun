@@ -143,6 +143,7 @@ func keysOf(layout []settings.HomeShelf) []string {
 func arrangeHome(s *shell, layout ...settings.HomeShelf) {
 	s.set.HomeShelves = layout
 	s.save()
+	s.refreshPageView()
 }
 
 // TestHomeKeepsItsArrangement shows Home's shelves where the user put
@@ -171,6 +172,7 @@ func TestHomeKeepsItsArrangement(t *testing.T) {
 	next[0].Title = "New today"
 	next[2].Title = "Écouter à nouveau"
 	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: next}
+	s.refreshPageView()
 	tt.Frame()
 	if got, want := homeShelfOrder(tt, "New today", "Shelf 0", "Écouter à nouveau", "Shelf 2"), []string{"Shelf 2", "Écouter à nouveau", "New today"}; !slices.Equal(got, want) {
 		t.Errorf("the next day, Home shows %q, want %q", got, want)

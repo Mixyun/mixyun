@@ -35,6 +35,7 @@ func stageQueueWith(t *testing.T, src artSource) (*shell, *ui.Tester) {
 	// Without the queue's panel, only the stage has buttons that play a
 	// track by its title.
 	s.panel = ""
+	s.refreshChrome()
 	s.p.PlayTracks(tracks, 1)
 	s.settle(t, func(st player.State) bool {
 		cur, ok := st.Current()

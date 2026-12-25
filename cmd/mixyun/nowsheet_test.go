@@ -208,7 +208,12 @@ func TestPhoneNowPlayingSheetStage(t *testing.T) {
 	s.stageOpenSignal().Set(false)
 	s.phone.pages.pageSignal().Set(sheetLyrics)
 	settle(tt)
-	tapOn(t, s, tt, locales.LyricsFullScreen())
+	// The pager keeps the page before off screen, whose clipped button comes
+	// first in the tree; click finds the button that shows and takes clicks.
+	if err := tt.Click(locales.LyricsFullScreen()); err != nil {
+		t.Fatalf("no full screen button on the sheet's lyrics: %v", err)
+	}
+	settle(tt)
 	if !s.stageOpenSignal().Peek() {
 		t.Error("the sheet's lyrics' full screen button left them closed")
 	}

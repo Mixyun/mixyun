@@ -83,7 +83,7 @@ func TestZoomKeys(t *testing.T) {
 func TestZoomInDialogs(t *testing.T) {
 	s := newZoomShell(t)
 	tt := tester(t, s)
-	s.paletteOpen = true
+	s.setPaletteOpen(true)
 	tt.Frame()
 	if chosen, _ := zoomed(s, tt, ui.Cmd, ui.KeyEqual); chosen != 1 {
 		t.Errorf("Mod+= with the palette open zoomed to %v", chosen)

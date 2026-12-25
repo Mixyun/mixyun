@@ -51,7 +51,7 @@ func failedShell(t *testing.T) (*shell, *ui.Tester) {
 	t.Helper()
 	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return failingPlayer{testPlayer{a: a}} }, player.Saved{})
 	s.main = true
-	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.notes = append(s.notes, n) }) }))
+	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }))
 	tt := tester(t, s)
 	s.p.PlayTracks([]media.Track{brokenTrack}, 0)
 	for deadline := time.Now().Add(5 * time.Second); len(s.p.Failures()) == 0; time.Sleep(time.Millisecond) {

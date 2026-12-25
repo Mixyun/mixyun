@@ -266,6 +266,7 @@ func TestRender(t *testing.T) {
 
 	s.navigate("/now-playing")
 	s.panel = ""
+	s.refreshChrome()
 	renderTo(t, s, tt, dir, "now-playing")
 
 	// The pages of what the user did: plays and likes, in the app's library.
@@ -295,8 +296,10 @@ func TestRender(t *testing.T) {
 	eventually(t, s, "the dislike", func() bool { return s.a.IsDisliked(testTracks[3].ID) })
 	s.navigate("/library/disliked")
 	s.panel = "queue"
+	s.refreshChrome()
 	renderTo(t, s, tt, dir, "library-disliked")
 	s.panel = ""
+	s.refreshChrome()
 
 	s.loads["search:midnight"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
 		YouTube: media.SearchResults{Tracks: testTracks[:3], Albums: []media.Album{album}, Artists: []media.Artist{{ID: "ar-m83", Name: "M83", Source: media.SourceYouTube}}},
@@ -449,7 +452,7 @@ func TestRenderDialogs(t *testing.T) {
 		scale float64
 	}{{"", 1280, 820, 1}, {"-short", 911, 425, 1.3}, {"-shorter", 640, 360, 1.3}} {
 		s := shell("mix", size.scale)
-		s.offer = &offer
+		s.setOffer(&offer)
 		renderTo(t, s, testerOf(t, s, size.w, size.h), dir, "dialog-offer"+size.name)
 
 		s = shell("mix", size.scale)
@@ -466,12 +469,12 @@ func TestRenderDialogs(t *testing.T) {
 
 		s = shell("mix", size.scale)
 		tt := testerOf(t, s, size.w, size.h)
-		s.paletteOpen = true
+		s.setPaletteOpen(true)
 		renderTo(t, s, tt, dir, "dialog-palette"+size.name)
 	}
 	for _, theme := range []string{"aurora", "glasshouse", "mochi"} {
 		s := shell(theme, 1)
-		s.offer = &offer
+		s.setOffer(&offer)
 		renderTo(t, s, testerOf(t, s, 1280, 820), dir, "dialog-offer-"+theme)
 	}
 }

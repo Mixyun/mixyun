@@ -41,6 +41,7 @@ func TestNowPlayingFillsTheWindow(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	s.navigate("/now-playing")
 	s.panel = ""
+	s.refreshChrome()
 	tt := ui.NewTester(s.view, 1280, 820)
 	for range 4 {
 		tt.Frame()
@@ -62,6 +63,7 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	s.navigate("/now-playing")
 	s.panel = ""
+	s.refreshChrome()
 	tt := ui.NewTester(s.view, 1280, 480)
 	for range 4 {
 		tt.Frame()
@@ -135,6 +137,7 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 func TestNowPlayingDeck(t *testing.T) {
 	s := markedShell(t)
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := testerOf(t, s, 1100, 800)
 	show(s, tt, "/now-playing")
 	for _, size := range [][2]int{{1100, 800}, {600, 480}, {1280, 480}} {

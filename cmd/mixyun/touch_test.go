@@ -92,7 +92,7 @@ func TestPhoneLongPressMenu(t *testing.T) {
 	tt.Advance(700 * time.Millisecond)
 	tt.FingerUp(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if menu := tt.Menu(); !slices.Contains(menu, locales.TrackSelectItem()) {
+	if menu := menuLabels(tt); !slices.Contains(menu, locales.TrackSelectItem()) {
 		t.Errorf("a long press opened %q, not the track's menu", menu)
 	}
 	if got := titlePlaying(t, s); got != "" {
@@ -243,12 +243,7 @@ func TestPhonePullRefresh(t *testing.T) {
 	}
 	// The answers come as the window's would (Window.Update): each with a
 	// frame.
-	for range 5 {
-		s.drain()
-		tt.Frame()
-		tt.Advance(100 * time.Millisecond)
-	}
-	if s.refreshing() || s.pull.touch.Peek() {
-		t.Errorf("the page has what it asked for: refreshing %v, the indicator spins %v", s.refreshing(), s.pull.touch.Peek())
-	}
+	until(t, s, tt, "the page to have what it asked for", func() bool {
+		return !s.refreshing() && !s.pull.touch.Peek()
+	})
 }

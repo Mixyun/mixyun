@@ -39,14 +39,18 @@ func TestUpdateMissingManifest(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		t.Run(lang, func(t *testing.T) {
 			i18n.SetLocaleFunc(func() string { return lang })
-
-			// Settings › About: missing manifest with a download file.
 			s := newTestShell(t)
+
+			about := func() *ui.Tester {
+				tt := ui.NewTester(func() {
+					s.releaseRow(u)
+				}, 1200, 800)
+				tt.Frame()
+				return tt
+			}
+			// Settings › About: missing manifest with a download file.
 			s.loads["release"] = &loaded[app.Release]{done: true, value: withFile}
-			tt := ui.NewTester(func() {
-				s.releaseRow(u)
-			}, 1200, 800)
-			tt.Frame()
+			tt := about()
 			if !tt.HasText(locales.UpdatesDownloadArchive()) {
 				t.Errorf("About without manifest does not offer download: %q", tt.Texts())
 			}
@@ -59,7 +63,7 @@ func TestUpdateMissingManifest(t *testing.T) {
 
 			// Settings › About: missing manifest and no download file.
 			s.loads["release"] = &loaded[app.Release]{done: true, value: noFile}
-			tt.Frame()
+			tt = about()
 			if tt.HasText(locales.UpdatesInstallVersion("0.9.0")) || tt.HasText(locales.UpdatesDownloadArchive()) {
 				t.Errorf("About without manifest or file offers install/download: %q", tt.Texts())
 			}
@@ -69,7 +73,7 @@ func TestUpdateMissingManifest(t *testing.T) {
 
 			// Settings › About: release with manifest offers Install.
 			s.loads["release"] = &loaded[app.Release]{done: true, value: installable}
-			tt.Frame()
+			tt = about()
 			if !tt.HasText(locales.UpdatesInstallVersion("0.9.0")) {
 				t.Errorf("About with manifest does not offer Install: %q", tt.Texts())
 			}
@@ -77,12 +81,16 @@ func TestUpdateMissingManifest(t *testing.T) {
 				t.Errorf("About with manifest offers download instead of Install: %q", tt.Texts())
 			}
 
+			offer := func() *ui.Tester {
+				dt := ui.NewTester(func() {
+					s.updateOfferWith(u)
+				}, 1200, 800)
+				dt.Frame()
+				return dt
+			}
 			// Update offer dialog: missing manifest offers download and plain hint.
-			s.offer = &withFile
-			dt := ui.NewTester(func() {
-				s.updateOfferWith(u)
-			}, 1200, 800)
-			dt.Frame()
+			s.setOffer(&withFile)
+			dt := offer()
 			if !dt.HasText(locales.UpdatesDownloadArchive()) {
 				t.Errorf("offer without manifest does not offer download: %q", dt.Texts())
 			}
@@ -94,8 +102,8 @@ func TestUpdateMissingManifest(t *testing.T) {
 			}
 
 			// Update offer dialog: release with manifest offers Install.
-			s.offer = &installable
-			dt.Frame()
+			s.setOffer(&installable)
+			dt = offer()
 			if !dt.HasText(locales.UpdateOfferInstall("0.9.0")) {
 				t.Errorf("offer with manifest does not offer Install: %q", dt.Texts())
 			}

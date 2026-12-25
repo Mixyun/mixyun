@@ -149,6 +149,7 @@ func TestSettingsSections(t *testing.T) {
 func TestSettingsSectionsStill(t *testing.T) {
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	tt := testerOf(t, s, 1280, 800)
 	show(s, tt, "/settings/playback")
 	places := func() (ui.Rect, ui.Rect) {

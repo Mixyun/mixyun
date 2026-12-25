@@ -288,6 +288,10 @@ func TestSelectDoubleClick(t *testing.T) {
 	if q := s.p.State().Queue; len(q) != 0 {
 		t.Errorf("a double click while selecting played %d tracks", len(q))
 	}
+	// Move the pointer off the row, whose tooltip takes Escape first.
+	tt.MoveTo(ui.Point{X: 5, Y: 5})
+	tt.Frame()
+	tt.Advance(time.Second)
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
 	for range 2 {

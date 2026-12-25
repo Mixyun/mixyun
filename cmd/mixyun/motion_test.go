@@ -77,6 +77,7 @@ func TestPanelOpenAtLaunch(t *testing.T) {
 	}
 	s.refresh()
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := tester(t, s)
 	if r, ok := tt.Find(s.lk.words(locales.PanelUpNext())); !ok || r.W == 0 || tt.FrameRequested() {
 		t.Errorf("the panel there at launch shows at %v, %v, asking for frames %v", r, ok, tt.FrameRequested())

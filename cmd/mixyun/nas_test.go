@@ -137,6 +137,7 @@ func TestNASSettings(t *testing.T) {
 		for i := range nasPageSize + 1 {
 			s.nas.entries = append(s.nas.entries, app.NASEntry{Name: "曲目" + count(i) + ".flac"})
 		}
+		s.refreshPageView()
 		w.Frame()
 		click(t, s, w, locales.AccountSettingsNasNext())
 		if !w.HasText("曲目20.flac") || w.HasText("曲目0.flac") {

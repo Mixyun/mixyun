@@ -481,6 +481,7 @@ func TestStageBall(t *testing.T) {
 	// The ball of a line that no longer gives it goes with it: the line's plan
 	// isn't given again.
 	s.set.LyricsBall = false
+	s.refreshChrome()
 	s.drain()
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
@@ -503,6 +504,7 @@ func TestStageBallRoomOnlyWithWordTimes(t *testing.T) {
 		t.Helper()
 		s, tt := stageOn(t, lines, 15200*time.Millisecond, false)
 		s.set.LyricsBall = ball
+		s.refreshChrome()
 		s.drain()
 		tt.Frame()
 		tt.Advance(time.Second)
@@ -720,6 +722,7 @@ func coversLoad(t testing.TB, s *shell, tt *ui.Tester) {
 func TestStageGroundUnderTheLyrics(t *testing.T) {
 	s, tt := stageOn(t, stageSong, 15200*time.Millisecond, true)
 	coversLoad(t, s, tt)
+	tt.Advance(time.Second)
 	r, ok := tt.Find("Slow wind over the pier")
 	if !ok {
 		t.Fatalf("the stage doesn't show the line sung: %q", tt.Texts())

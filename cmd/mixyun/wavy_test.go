@@ -248,8 +248,10 @@ func TestRenderWavyProgress(t *testing.T) {
 			renderTo(t, s, ui.NewTester(s.view, 1280, 820), dir, name)
 			s.navigate("/now-playing")
 			s.panel = ""
+			s.refreshChrome()
 			renderTo(t, s, ui.NewTester(s.view, 1280, 820), dir, name+"-now-playing")
 			s.panel = "queue"
+			s.refreshChrome()
 		}
 	}
 	// Close up, as it moves.

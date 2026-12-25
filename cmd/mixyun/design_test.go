@@ -26,6 +26,7 @@ func themed(t *testing.T, id string, layout settings.Layout) (*shell, *ui.Tester
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	// Tall enough for the shelves under the home's tiles.
 	tt := testerOf(t, s, 1280, 1400)
 	s.p.PlayTracks(testTracks, 1)
@@ -269,6 +270,7 @@ func TestFloatingPanelRoom(t *testing.T) {
 	}{{settings.LayoutTiles, 0}, {settings.LayoutCrate, 0}, {settings.LayoutExpressive, floatMargin}, {settings.LayoutBlend, floatMargin}} {
 		s, tt := themed(t, "mix", c.layout)
 		s.panel = "queue"
+		s.refreshChrome()
 		var got, want float32
 		tt = ui.NewTester(func() {
 			s.view()

@@ -183,6 +183,7 @@ func TestEditAlbum(t *testing.T) {
 	tt := testerOf(t, s, 1280, 1400)
 	show(s, tt, "/library/computer")
 	s.computer.view = 1
+	s.refreshPageView()
 	tt.Frame()
 	choose(t, s, tt, "Shore", "Edit album…")
 	e := &s.tagDialogs.edit

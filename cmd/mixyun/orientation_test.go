@@ -65,6 +65,7 @@ func TestPhoneHeldUpright(t *testing.T) {
 		t.Fatalf("before MyGo told the screen's size, MixMusic asked %v", *asked)
 	}
 	ready = true
+	s.turnScreen(390, 844)
 	tt.Frame()
 	tt.Frame()
 	upright, free := mygo.OrientationPortrait, mygo.OrientationAny

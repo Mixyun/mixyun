@@ -115,7 +115,8 @@ func TestWelcomeSync(t *testing.T) {
 	until(t, s, tt, "the settings", func() bool { return s.set.Theme == "aurora" })
 	// Done saves the guide as done, and keeps the settings the sync
 	// brought.
-	s.welcome.step = len(welcomeSteps) - 1
+	_, step := s.welcomeSignals()
+	step.Set(len(welcomeSteps) - 1)
 	tt.Frame()
 	click(t, s, tt, "Done")
 	if got := s.svc.Preferences.Get(); !got.FirstRunDone || got.Theme != "aurora" {

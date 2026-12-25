@@ -130,11 +130,13 @@ func TestComputerLibrary(t *testing.T) {
 	}
 	// The library's own pivots are named as the sections are.
 	s.computer.view = 1
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Kites") || !tt.HasText("Shore") || tt.HasText("Slow Tide") {
 		t.Errorf("the albums: %q", tt.Texts())
 	}
 	s.computer.view = 2
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Ada Field") || !tt.HasText("The Harbour Lights") || tt.HasText("Shore") {
 		t.Errorf("the artists: %q", tt.Texts())

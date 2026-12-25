@@ -82,7 +82,6 @@ func TestAmbientFallback(t *testing.T) {
 }
 
 func uiColorOf(c color.RGBA) style.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	return style.Color{R: c.R, G: c.G, B: c.B, A: c.A}
 }
 

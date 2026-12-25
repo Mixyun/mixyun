@@ -198,9 +198,9 @@ func renderDesign(t *testing.T, dir string, layout settings.Layout, theme string
 	}
 	s.navigate("/")
 	renderTo(t, s, ui.NewTester(s.view, 1280, 1500), dir, name+"-home-tall")
-	s.paletteOpen = true
+	s.setPaletteOpen(true)
 	renderTo(t, s, tt, dir, name+"-palette")
-	s.paletteOpen = false
+	s.setPaletteOpen(false)
 	s.ask("enable Hello", enableMessage, "enable", func() {})
 	renderTo(t, s, tt, dir, name+"-dialog")
 	s.asking = nil

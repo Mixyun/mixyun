@@ -252,11 +252,13 @@ func TestRoamReasonsAndNotInterestedUndo(t *testing.T) {
 
 	// Queue panel also displays the recommendation reason.
 	s.panel = "queue"
+	s.refreshChrome()
 	tt.Frame()
 	if !tt.HasText(locales.RoamQueueLine("Artist One", wantReason)) {
 		t.Fatalf("missing queue reason in %q", tt.Texts())
 	}
 	s.panel = ""
+	s.refreshChrome()
 
 	// Now Playing page also displays the recommendation reason.
 	show(s, tt, "/now-playing")
@@ -446,6 +448,7 @@ func TestRoamPluginRemoval(t *testing.T) {
 	show(s, window, "/roam")
 	version := s.roamPreviewVersion
 	remove()
+	s.refreshPageView()
 	window.Frame()
 	if version == s.roamPreviewVersion {
 		t.Fatal("plugin removal retained the cached preview")

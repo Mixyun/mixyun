@@ -248,11 +248,13 @@ func TestQueueMadeWithAI(t *testing.T) {
 		t.Error("a track it plays says it's passed over")
 	}
 	s.panel = ""
+	s.refreshChrome()
 	tt.Frame()
 	if !tt.HasText("next · Windowlicker - Aphex Twin") {
 		t.Errorf("the player bar doesn't name what plays next: %q", tt.Texts())
 	}
 	s.panel = "queue"
+	s.refreshChrome()
 	tt.Frame()
 	click(t, s, tt, "Play "+testTracks[2].Title)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Index == 2 })
@@ -278,9 +280,9 @@ func TestAlbumPlayPastAI(t *testing.T) {
 // it or download what replaces it, and what's new.
 func TestUpdateOffer(t *testing.T) {
 	s := newTestShell(t)
-	s.offer = &app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
+	s.setOffer(&app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
 		Download: "https://github.com/fzn0x/mixmusic/releases/download/v9.9.9/mixmusic-9.9.9-linux-amd64.deb",
-		File:     "mixmusic-9.9.9-linux-amd64.deb"}
+		File:     "mixmusic-9.9.9-linux-amd64.deb"})
 	tt := tester(t, s)
 	u := s.svc.System.Updates()
 	act := downloadLabel(u.Kind)
@@ -425,6 +427,7 @@ func TestLyricsCredit(t *testing.T) {
 		}
 	}
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{{TimeMs: 0, Text: "Paper kites"}}}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("lyrics from LRCLIB") || tt.HasText("submitted by") {
 		t.Errorf("LRCLIB's credit: %q", tt.Texts())
@@ -452,6 +455,7 @@ func TestLyricsTryAgain(t *testing.T) {
 	}
 
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("No lyrics found for this track: %w", lyrics.ErrNotFound)}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText(locales.LyricsNotFound()) || tt.HasText("try again") {
 		t.Errorf("a track without lyrics shows %q", tt.Texts())
@@ -459,6 +463,7 @@ func TestLyricsTryAgain(t *testing.T) {
 
 	// LRCLIB was too busy to look everywhere: trying again may find some.
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("No lyrics found for this track: %w", lyrics.ErrNotFoundYet)}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("try again") {
 		t.Errorf("a track LRCLIB was too busy for shows %q", tt.Texts())
@@ -580,7 +585,7 @@ func TestAddToYouTubePlaylistListsYours(t *testing.T) {
 	}
 	tt.CloseMenu()
 	open()
-	if err := tt.ChooseMenuItem("Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := tt.ChooseMenuItem("Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("the submenu says the user has no playlists: %v", err)
 	}
 	tt.CloseMenu()
@@ -654,6 +659,7 @@ func TestYouTubePlaylistsAhead(t *testing.T) {
 	signIn := func() {
 		t.Helper()
 		s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{YouTube: app.YouTubeAccount{SignedIn: true}}}
+		s.refreshPageView()
 		tt.Frame()
 		if youtubeOwn(s) == nil {
 			t.Fatal("signed in, the window didn't ask for the user's playlists")
@@ -661,7 +667,7 @@ func TestYouTubePlaylistsAhead(t *testing.T) {
 		s.settle(t, func(player.State) bool { return youtubeOwn(s).done })
 	}
 	signIn()
-	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Loading your playlists…"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Loading your playlists…"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("the first menu says they load: %v", err)
 	}
 	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", ownPlaylist.Title); err != nil {
@@ -717,7 +723,7 @@ func TestYouTubePlaylistsLate(t *testing.T) {
 	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Couldn't load your playlists"); err == nil || !strings.Contains(err.Error(), "disabled") {
 		t.Errorf("once YouTube failed, the menu: %v", err)
 	}
-	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("once YouTube failed, the menu says the user has none: %v", err)
 	}
 	for range 3 {
@@ -1222,7 +1228,7 @@ func TestActionToasts(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	ran := false
-	s.actionToasts = append(s.actionToasts, actionToast{message: "Installed Neon Nights", action: "use it", run: func() { ran = true }})
+	s.pushActionToast(actionToast{message: "Installed Neon Nights", action: "use it", run: func() { ran = true }})
 	tt.Frame()
 	if !tt.HasText("Installed Neon Nights") {
 		t.Fatalf("no toast: %q", tt.Texts())
@@ -1644,6 +1650,7 @@ func TestAboutRelease(t *testing.T) {
 		t.Errorf("About doesn't say the copy is a %s", build)
 	}
 	s.loads["release"] = &loaded[app.Release]{done: true, value: app.Release{Version: "0.4.0"}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("This is the newest version") || tt.HasText("is out") {
 		t.Errorf("the newest version shows as %q", tt.Texts())
@@ -1673,7 +1680,7 @@ func TestSearchSuggestions(t *testing.T) {
 	if _, ok := s.loads["suggest:"]; ok {
 		t.Error("the recent searches stay as they were before the search")
 	}
-	s.query = ""
+	s.setSearchQuery("")
 	tt.Frame()
 	tt.Type("daft")
 	if tt.HasText("daft punk") {
@@ -1722,7 +1729,7 @@ func TestSearchAgainOnPhones(t *testing.T) {
 	show(s, tt, searchPath("boards of canada"))
 	s.searchBox.Focus()
 	tt.Frame()
-	s.query = ""
+	s.setSearchQuery("")
 	tt.Frame()
 	tt.Compose("M2m", 3)
 	if s.query != "" {
@@ -1840,4 +1847,45 @@ func TestFitIn(t *testing.T) {
 			t.Errorf("%s: %+v in %+v went to %+v, want %+v", c.name, c.r, c.work, got, c.want)
 		}
 	}
+}
+
+// menuLabels lists the items of the menu showing, whether the system's or
+// one drawn in the window (in a phone's layout).
+func menuLabels(tt *ui.Tester) []string {
+	if m := tt.Menu(); m != nil {
+		return m
+	}
+	var out []string
+	for _, a := range tt.AccessAll() {
+		switch a.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, a.Name)
+		}
+	}
+	return out
+}
+
+// chooseMenu chooses the item at path of the menu showing, system or drawn.
+func chooseMenu(tt *ui.Tester, path ...string) error {
+	if tt.Menu() != nil {
+		return tt.ChooseMenuItem(path...)
+	}
+	for _, want := range path {
+		labels := menuLabels(tt)
+		found := false
+		for _, l := range labels {
+			if l == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("ui: no menu item %q in %q", want, labels)
+		}
+		if err := tt.Click(want); err != nil {
+			return err
+		}
+		tt.Frame()
+	}
+	return nil
 }

@@ -406,6 +406,7 @@ func TestSearchRecordingGroupsDisabledSourceAndExplicitFilter(t *testing.T) {
 	// Re-enable Spotify and enable HideExplicit: explicit Spotify track is excluded from group.
 	s.set.SourcesOff = slices.DeleteFunc(s.set.SourcesOff, func(k string) bool { return k == settings.SourceSpotify })
 	s.set.HideExplicit = true
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("2 sources") {
 		t.Fatalf("explicit track not filtered from group: %q", tt.Texts())

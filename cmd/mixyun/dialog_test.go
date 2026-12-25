@@ -29,7 +29,7 @@ func TestPaletteInShortWindow(t *testing.T) {
 	const w, h = 924, 425
 	s := newTestShell(t)
 	tt := testerOf(t, s, w, h)
-	s.paletteOpen = true
+	s.setPaletteOpen(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	cmds := s.commands()
@@ -88,7 +88,7 @@ func TestOfferFirstFocus(t *testing.T) {
 		Download: "https://example.invalid/m.deb", File: "mixmusic-9.9.9-linux-amd64.deb"}
 	s := newTestShell(t)
 	tt := tester(t, s)
-	s.offer = offer
+	s.setOffer(offer)
 	tt.Frame()
 	// Focused holds for an element holding the focus too, as the dialog's
 	// panel would: skip this version has it then.
@@ -102,7 +102,7 @@ func TestOfferFirstFocus(t *testing.T) {
 	tt.Frame()
 	tt.Type("lua")
 	tt.Frame()
-	s.offer = offer
+	s.setOffer(offer)
 	tt.Frame()
 	if !tt.Focused("later") || tt.Focused("skip this version") {
 		t.Error("the offer, opening over the search box, leaves the focus elsewhere than on later")
@@ -185,7 +185,7 @@ func dialogCases(s *shell) []dialogCase {
 		{name: "update offer", title: "mixmusic 9.9.9 is out", buttons: []string{"skip this version", "what's new", "later", act},
 			open: func(t *testing.T, s *shell, tt *ui.Tester) {
 				offer := testOffer
-				s.offer = &offer
+				s.setOffer(&offer)
 			},
 			press: "later", done: func(s *shell, _ *ui.Tester) bool { return s.offer == nil }, last: "You have "},
 		{name: "new mix", title: "new mix", buttons: []string{"cancel", "create"},
@@ -195,7 +195,7 @@ func dialogCases(s *shell) []dialogCase {
 			press: "create", done: func(*shell, *ui.Tester) bool { return named == "late night drive" }},
 		{name: "rename mix", title: "rename mix", buttons: []string{"cancel", "rename"},
 			open: func(t *testing.T, s *shell, tt *ui.Tester) {
-				s.renaming, s.renameTo, s.renameID = true, "early morning drive", testMix(t, s, tt)
+				s.openRenameMix(testMix(t, s, tt), "early morning drive")
 			},
 			press: "rename", done: func(s *shell, _ *ui.Tester) bool {
 				mixes := s.svc.Collection.Playlists()
@@ -208,7 +208,7 @@ func dialogCases(s *shell) []dialogCase {
 			press: "enable", done: func(*shell, *ui.Tester) bool { return ran }, last: "Plugins can"},
 		{name: "delete mix", title: "delete mix", buttons: []string{"cancel", "delete"},
 			open: func(t *testing.T, s *shell, tt *ui.Tester) {
-				s.deleting, s.deleteTitle, s.deleteID = true, "late night drive", testMix(t, s, tt)
+				s.openDeleteMix(testMix(t, s, tt), "late night drive")
 			},
 			press: "delete", done: func(s *shell, _ *ui.Tester) bool { return len(s.svc.Collection.Playlists()) == 0 }, last: "Delete late"},
 		{name: "clear history", title: "clear history", buttons: []string{"cancel", "clear"},
@@ -217,7 +217,7 @@ func dialogCases(s *shell) []dialogCase {
 					t.Fatal(err)
 				}
 				show(s, tt, "/library/history")
-				s.clearingHistory = true
+				s.clearingHistorySignal().Set(true)
 			},
 			press: "clear", done: func(s *shell, _ *ui.Tester) bool { return len(s.svc.Collection.History(10)) == 0 }, last: "Forget"},
 		{name: "reset settings", title: "reset settings", buttons: []string{"cancel"},
@@ -230,7 +230,7 @@ func dialogCases(s *shell) []dialogCase {
 				}
 				s.refresh()
 				show(s, tt, "/settings/general")
-				s.resetting = true
+				s.openResetSettingsDialog()
 			},
 			// The page's button is reset too: Enter presses the dialog's,
 			// which has the focus.
@@ -239,9 +239,8 @@ func dialogCases(s *shell) []dialogCase {
 			open: func(t *testing.T, s *shell, tt *ui.Tester) {
 				s.loads["registry"] = &loaded[addons.Registry]{done: true}
 				show(s, tt, "/marketplace/plugins")
-				s.pluginToInstall = addons.Entry{ID: "ambient", Name: "An Ambient Visualiser For Late Night Listening",
-					Permissions: []string{"network", "notifications", "storage", "playback"}}
-				s.confirmingPlugin = true
+				s.promptPluginInstall(addons.Entry{ID: "ambient", Name: "An Ambient Visualiser For Late Night Listening",
+					Permissions: []string{"network", "notifications", "storage", "playback"}}, "")
 			},
 			// The install starts, and soon fails without the network.
 			press: "install", done: func(s *shell, tt *ui.Tester) bool {
@@ -320,7 +319,7 @@ func TestDialogBodyKeys(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Volume == 0.5 })
 	tt := testerOf(t, s, 911, 425)
 	offer := testOffer
-	s.offer = &offer
+	s.setOffer(&offer)
 	tt.Frame()
 	tt.Advance(time.Second)
 	body := "more of mixmusic 9.9.9 is out"
@@ -371,7 +370,7 @@ func TestDialogsInTallWindows(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	offer := testOffer
-	s.offer = &offer
+	s.setOffer(&offer)
 	tt.Frame()
 	tt.Advance(time.Second)
 	for range 6 {
@@ -381,7 +380,7 @@ func TestDialogsInTallWindows(t *testing.T) {
 			t.Fatal("the body of an offer the window shows whole takes the focus")
 		}
 	}
-	s.offer = nil
+	s.setOffer(nil)
 	s.promptName("New mix", "Name", "", "create", func(string) {})
 	tt.Frame()
 	if !tt.Focused("Name") || tt.Focused("cancel") {
@@ -395,7 +394,7 @@ func TestDialogOpensAtTop(t *testing.T) {
 	atTextSize(t, s, 1.3)
 	tt := testerOf(t, s, 911, 425)
 	offer := testOffer
-	s.offer = &offer
+	s.setOffer(&offer)
 	tt.Frame()
 	tt.Advance(time.Second)
 	body, ok := tt.Find("more of mixmusic 9.9.9 is out")
@@ -408,7 +407,7 @@ func TestDialogOpensAtTop(t *testing.T) {
 		t.Fatal("the body didn't scroll")
 	}
 	click(t, s, tt, "later")
-	s.offer = &offer
+	s.setOffer(&offer)
 	tt.Frame()
 	tt.Advance(time.Second)
 	if y := s.dialogScrolls["offer"].state.Y(); y != 0 {
@@ -450,7 +449,7 @@ func TestQuestionKeeps(t *testing.T) {
 	if s.naming != nil {
 		t.Error("a click outside the name asked for left it")
 	}
-	s.paletteOpen = true
+	s.setPaletteOpen(true)
 	tt.Frame()
 	tt.ClickAt(ui.Point{X: 5, Y: 5})
 	tt.Frame()

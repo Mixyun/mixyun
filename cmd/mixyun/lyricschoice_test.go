@@ -475,6 +475,7 @@ func TestLyricsChoicePseudoLocale(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	tt := testerOf(t, s, 1280, 960)
 	s.panel = ""
+	s.refreshChrome()
 	tt.SetLocale("en-XA")
 	xa := locales.In("en-XA")
 

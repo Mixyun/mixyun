@@ -19,6 +19,7 @@ func TestStageBallTouchesTheLettersInEveryStyle(t *testing.T) {
 		t.Run(string(id), func(t *testing.T) {
 			s, tt := stageOn(t, stageSong, 14000*time.Millisecond, false)
 			s.set.LyricsStyle = id
+			s.refreshChrome()
 			s.drain()
 			tt.Frame()
 			tt.Advance(time.Second)
@@ -76,6 +77,7 @@ func TestStageBallTouchesTheLettersInEveryStyle(t *testing.T) {
 func TestStageBallInAZoomedWindow(t *testing.T) {
 	s, tt := stageOn(t, stageSong, 14000*time.Millisecond, false)
 	s.set.Zoom = 1.25
+	s.refreshChrome()
 	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)

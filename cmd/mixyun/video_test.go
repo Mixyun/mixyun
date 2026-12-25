@@ -229,6 +229,7 @@ func videoShell(t *testing.T, track media.Track) (*shell, *ui.Tester, *fakePage,
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	page := newFakePage()
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
@@ -565,7 +566,9 @@ func TestPhoneSheetVideo(t *testing.T) {
 		t.Error("the page takes the finger")
 	}
 	tt.RightClickAt(ui.Point{X: x, Y: y})
-	if !slices.Contains(tt.Menu(), "Add to queue") {
+	// A phone's window draws its menus in the window, so the items show
+	// as text there; a system menu lists them in Menu.
+	if !slices.Contains(tt.Menu(), "Add to queue") && !tt.HasText("Add to queue") {
 		t.Errorf("the picture's menu holds %q", tt.Menu())
 	}
 	tt.CloseMenu()

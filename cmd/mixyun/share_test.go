@@ -135,6 +135,10 @@ func TestShareMenus(t *testing.T) {
 	until(t, s, tt, "the toast", func() bool { return tt.HasText("Saved the image as card.png") })
 
 	// A story is tall.
+	until(t, s, tt, "the playlist tile laid out again", func() bool {
+		r, ok := tt.Find(list.Title)
+		return ok && r.W > 0 && r.H > 0
+	})
 	if err := tt.RightClick(list.Title); err != nil {
 		t.Fatal(err)
 	}

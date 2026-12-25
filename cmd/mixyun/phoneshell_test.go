@@ -427,6 +427,7 @@ func TestPhoneHeadsUnderTheTabs(t *testing.T) {
 	}
 	bar := func(on bool) {
 		tabBarNames = func(*shell) bool { return on }
+		s.refreshPageView()
 		tt.Frame()
 	}
 	defer func(was func(*shell) bool) { tabBarNames = was }(tabBarNames)
@@ -707,13 +708,10 @@ func TestPhoneTabBarDrag(t *testing.T) {
 
 	// A quick short flick right on Home advances to Roam.
 	tt.FingerDown(ui.Point{X: x0, Y: y})
-	tt.Frame()
 	tt.Advance(10 * time.Millisecond)
 	tt.FingerMove(ui.Point{X: x0 + 14, Y: y})
-	tt.Frame()
 	tt.Advance(10 * time.Millisecond)
 	tt.FingerMove(ui.Point{X: x0 + 28, Y: y})
-	tt.Frame()
 	tt.FingerUp(ui.Point{X: x0 + 28, Y: y})
 	s.drain()
 	tt.Frame()

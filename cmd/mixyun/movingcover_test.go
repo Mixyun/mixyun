@@ -82,6 +82,7 @@ func movingShell(t *testing.T, s *shell, track media.Track, on bool) *ui.Tester 
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	s.loads["related-"+track.ID] = &loaded[[]media.Shelf]{done: true}
 	s.p.PlayTracks([]media.Track{track}, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Source != nil })
@@ -231,11 +232,13 @@ func TestMovingCoverLetGo(t *testing.T) {
 	until(t, s, tt, "the GIF", func() bool { _, ok := tt.Find("Moving cover: " + track.Title); return ok })
 	show(s, tt, "/")
 	now = now.Add(movingCoverKeep / 2)
+	s.refreshChrome()
 	tt.Frame()
 	if s.moving.m[track.Artwork[0].URL] == nil {
 		t.Fatal("the GIF went at once")
 	}
 	now = now.Add(movingCoverKeep)
+	s.refreshChrome()
 	tt.Frame()
 	if len(s.moving.m) != 0 {
 		t.Errorf("%d GIFs stay", len(s.moving.m))

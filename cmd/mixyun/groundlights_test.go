@@ -36,9 +36,7 @@ func levelsApart(a, b color.RGBA) int {
 // fading evenly across and down the ellipse, nothing past 70% of its
 // radii, and the lights over each other.
 func TestLightsFade(t *testing.T) {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	bg := style.Color{R: 7, G: 10, B: 22, A: 255}
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	lights := []groundLight{
 		{0.3, 0.4, 0.5, 0.6, style.Color{R: 200, G: 100, B: 50, A: 128}},
 		{0.9, 1.1, 0.4, 0.3, style.Color{R: 40, G: 90, B: 255, A: 64}},
@@ -69,13 +67,11 @@ func TestAuroraGround(t *testing.T) {
 	wear(s, "aurora", map[string]string{"motion": "false"})
 	const w, h = 640, 400
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): .Background(s.lk.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		s.ground(ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(s.lk.bg)))
 	}, w, h)
 	tt.Frame()
 	img := tt.Image()
 	k := &s.lk
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	lights := []groundLight{
 		{0.15, 0.10, 0.60, 0.50, withAlpha(k.fx.tint, 0.45)},
 		{0.85, 0.25, 0.50, 0.45, withAlpha(k.accent, 0.30)},

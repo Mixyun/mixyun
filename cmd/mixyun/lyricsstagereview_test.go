@@ -76,6 +76,7 @@ func TestStageRomajiNotes(t *testing.T) {
 	// the lyrics closed, whose notes they would be, doesn't.
 	show(s, tt, "/settings/shortcuts")
 	s.panel = ""
+	s.refreshChrome()
 	s.toggleStage()
 	s.drain()
 	tt.Frame()

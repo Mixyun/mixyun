@@ -26,7 +26,7 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	}
 	s.loads["search:kites"], s.loads["search:clouds"] = results, results
 	s.searchPivot = 1 // Songs
-	s.query = "kites"
+	s.setSearchQuery("kites")
 	tt := testerOf(t, s, w, h)
 	show(s, tt, searchPath(s.query))
 	label := locales.TopbarSearch()
@@ -104,7 +104,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refresh()
-	s.query = "kites"
+	s.setSearchQuery("kites")
 	tt := testerOf(t, s, 320, 640)
 	show(s, tt, searchPath("kites"))
 	find := func(label string) ui.Rect {
@@ -133,7 +133,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 	choose := func(button, option string) {
 		t.Helper()
 		tapOn(t, s, tt, button)
-		if err := tt.ChooseMenuItem(option); err != nil {
+		if err := chooseMenu(tt, option); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()

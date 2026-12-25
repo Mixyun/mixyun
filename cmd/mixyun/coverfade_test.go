@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"image"
 	"image/png"
 	"net/http"
@@ -19,13 +20,11 @@ import (
 
 func TestBackdropWashHasNoHorizontalSeams(t *testing.T) {
 	s := &shell{}
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	white := style.Color{R: 255, G: 255, B: 255, A: 255}
+	white := style.RGB(255, 255, 255)
 	s.lk.bg = white
 	s.set.CoverBackdropVeil = 0.5
 	view := func() {
-		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Color{A: 255}))
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0)))
 		s.backdropWash(ambient{Background: white})
 	}
 	img := ui.NewTester(view, 48, 640).Image()
@@ -69,8 +68,7 @@ func TestFadeBackdropFrames(t *testing.T) {
 		key := artKey{url: prevURL, px: backdropPixels, backdrop: true}
 		s.art.m[key] = &artEntry{bmp: ui.NewBitmap(solidWhiteCover(24)), size: 24 * 24 * 4}
 		view := func() {
-			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Color{A: 255}))
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0)))
 			s.fadeBackdrop(prevURL, tok)
 		}
 		return s, ui.NewTesterWith(view, 48, 48, ui.TesterOptions{Preferences: prefs})
@@ -211,22 +209,30 @@ func TestBackdropSkipsUnseenArtwork(t *testing.T) {
 	s.art.m[key(a)] = ready
 	s.art.m[key(b)] = &artEntry{loading: true}
 	s.art.m[key(c)] = &artEntry{loading: true}
-	tt := ui.NewTester(s.coverBackdrop, 120, 80)
+	tt := ui.NewTester(func() {
+		s.usePlayback(ui.Current())
+		s.coverBackdrop()
+	}, 120, 80)
 	showCover := func(url string) {
 		track := testTracks[0]
 		track.Artwork = []media.Image{{URL: url, Width: 96, Height: 96}}
 		s.st = player.State{Queue: []player.Item{{Track: track}}}
+		if s.playback != nil {
+			s.playback.Track.Set(playbackui.TrackSnapshot{Present: true, Track: track})
+		}
 		tt.Frame()
 	}
 	showCover(a)
 	showCover(b)
 	showCover(c)
 	s.art.m[key(b)] = ready
+	s.art.bump()
 	tt.Frame()
 	if s.backdrop.url != a {
 		t.Fatalf("while C loads, fading from %q; B was skipped before it loaded", s.backdrop.url)
 	}
 	s.art.m[key(c)] = &artEntry{fails: 1, retryAt: time.Now().Add(time.Hour)}
+	s.art.bump()
 	tt.Frame()
 	if s.backdrop.url != "" {
 		t.Fatal("failed cover kept the old song's background")

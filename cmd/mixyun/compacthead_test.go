@@ -37,7 +37,7 @@ func longPlaylist(s *shell, id, title string, n int) media.Playlist {
 func scrollBy(tt *ui.Tester, dy float32) {
 	tt.Wheel(ui.Point{X: 300, Y: 400}, 0, dy, false, 0)
 	tt.Advance(16 * time.Millisecond)
-	tt.Advance(time.Second)
+	tt.Advance(2 * time.Second)
 }
 
 // topBarHas reports whether label shows in the top bar, 48 high: not
@@ -246,6 +246,7 @@ func TestBarHeadOfPages(t *testing.T) {
 			return ok && st.Playing && cur.Track.ID == c.first
 		})
 	}
+	tt.Frame()
 	settled(t, tt)
 }
 

@@ -239,7 +239,7 @@ func TestPullSideways(t *testing.T) {
 	tt := testerOf(t, s, 1280, 1600)
 	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(2, 25)}
 	show(s, tt, "/")
-	r, ok := tt.Find("Album 3")
+	r, ok := tt.Find("Album 2")
 	if !ok {
 		t.Fatalf("no shelf: %q", tt.Texts())
 	}

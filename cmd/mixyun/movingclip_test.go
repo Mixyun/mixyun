@@ -55,6 +55,7 @@ func clipShell(t *testing.T) (*shell, *ui.Tester, *fakePage, *testClips) {
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	page := newFakePage()
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
@@ -125,8 +126,9 @@ func TestNowPlayingClipFails(t *testing.T) {
 		page.mu.Lock()
 		page.status = videoStatus{Src: src, Failed: "the clip showed no new frame for 5 seconds"}
 		page.mu.Unlock()
+		was := s.p.State().Playing
 		s.p.Toggle()
-		s.settle(t, func(st player.State) bool { return st.Playing == !s.st.Playing })
+		s.settle(t, func(st player.State) bool { return st.Playing != was })
 		tt.Frame()
 	}
 	fail(first)
@@ -233,7 +235,7 @@ func TestPhoneSheetClip(t *testing.T) {
 	if !ok {
 		t.Fatalf("the sheet shows no clip: %q", tt.Texts())
 	}
-	if r.W != r.H || r.W > 390 {
+	if max(r.W-r.H, r.H-r.W) > 0.001 || r.W > 390 {
 		t.Errorf("the sheet's clip is %v × %v", r.W, r.H)
 	}
 	if v := tt.WebViewAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}); v != nil {

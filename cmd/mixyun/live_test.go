@@ -19,6 +19,7 @@ var liveRadio = media.Track{ID: "yt:liveRadio01", Source: media.SourceYouTube, T
 func TestLiveInThePlayerBar(t *testing.T) {
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	s.p.PlayTracks([]media.Track{liveRadio}, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Live })
 	s.p.Time(90*time.Second, 0)

@@ -478,6 +478,7 @@ func TestNotchLyricsWhileLoading(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing })
 	x.frame()
 	first.value, first.done = lyrics.Lyrics{Synced: true, Lines: []lyrics.Line{{TimeMs: 0, Text: "Paper boats on the river"}}}, true
+	s.update(func() {})
 	x.frame()
 	if !x.tt.HasText("Stones remember every tide") || x.tt.HasText("Paper boats on the river") {
 		t.Errorf("the lyrics of the track before came: %q", x.tt.Texts())
@@ -494,6 +495,7 @@ func TestNotchLyricsWhileLoading(t *testing.T) {
 		{&loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("Lyrics can't be loaded right now: %w", lyrics.ErrUnavailable)}, "Lyrics can't be loaded right now", true},
 	} {
 		s.loads["lyrics:"+testTracks[1].ID] = c.l
+		s.update(func() {})
 		x.frame()
 		if !x.tt.HasText(c.want) || x.tt.HasText("try again") != c.try {
 			t.Errorf("for %q, the panel shows %q", c.want, x.tt.Texts())

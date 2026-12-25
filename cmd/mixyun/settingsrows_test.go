@@ -17,6 +17,7 @@ func TestSettingsBesideQueue(t *testing.T) {
 	}
 	s.refresh()
 	s.panel = "queue"
+	s.refreshChrome()
 	tt.Resize(960, 820)
 	show(s, tt, settingsPath("general", ""))
 	desc, found := tt.Find(locales.LanguageDescription())

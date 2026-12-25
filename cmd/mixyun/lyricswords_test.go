@@ -41,6 +41,7 @@ func sungOn(t *testing.T, path, lang string, lines []lyrics.Line, pos time.Durat
 	t.Helper()
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "Unison", Language: lang, Lines: lines}}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
@@ -312,7 +313,9 @@ func TestSungWordsRomanized(t *testing.T) {
 	}
 
 	s.set.LyricsRomanize = map[string]string{"ar": settings.RomanizeUnder}
+	s.refreshPageView()
 	s.drain()
+	tt.Frame()
 	tt.Frame()
 	under, ok := tt.Find("qalb habib")
 	if !ok {

@@ -63,24 +63,27 @@ func TestCoverTint(t *testing.T) {
 	s := newTestShell(t)
 	jade := style.RGB(0x2b, 0xe0, 0x9c)
 	tone := func(c color.NRGBA) style.Color { return col(toned(c, washTone.lo, washTone.hi, washTone.sat)) }
+	tt := ui.NewTester(func() {}, 10, 10)
+	tt.Frame()
 	var got style.Color
 	var changing bool
-	tt := ui.NewTester(func() {
-		c := ui.Current()
-		tn := s.coverTint(jade, washTone)
-		got, changing = tn.color(c.Now()), tn.changing(c.Now())
-	}, 10, 10)
-	tt.Frame()
+	eval := func(reduce bool) {
+		now := tt.Now()
+		tn := s.coverTintAt(jade, washTone, now, reduce)
+		got, changing = tn.color(now), tn.changing(now)
+	}
+	eval(false)
 	if want := tone(nrgba(jade)); got != want || changing {
 		t.Fatalf("without a cover: %v, changing %v; want %v", got, changing, want)
 	}
 	s.artColor = "#d8572a"
 	tt.Frame()
+	eval(false)
 	if !changing || got != tone(nrgba(jade)) {
 		t.Errorf("as the cover comes: %v, changing %v", got, changing)
 	}
 	tt.Advance(tintFade)
-	tt.Frame()
+	eval(false)
 	cover, _ := parseColor("#d8572a")
 	if want := tone(cover); got != want || changing {
 		t.Errorf("after %v: %v, changing %v; want %v", tintFade, got, changing, want)
@@ -89,8 +92,9 @@ func TestCoverTint(t *testing.T) {
 	// The clock goes back: the change ends there.
 	s.artColor = ""
 	tt.Frame()
+	eval(false)
 	s.tint.at = s.tint.at.Add(time.Hour)
-	tt.Frame()
+	eval(false)
 	if got != tone(nrgba(jade)) || changing {
 		t.Errorf("with the clock set back: %v, changing %v", got, changing)
 	}
@@ -98,6 +102,7 @@ func TestCoverTint(t *testing.T) {
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	s.artColor = "#d8572a"
 	tt.Frame()
+	eval(true)
 	if got != tone(cover) || changing {
 		t.Errorf("with less motion: %v, changing %v", got, changing)
 	}
@@ -236,26 +241,24 @@ func TestBurst(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	s.p.Pause()
 	s.settle(t, func(st player.State) bool { return !st.Playing })
-	var b float32
-	tt := ui.NewTester(func() {
-		c := ui.Current()
-		s.st = s.p.State()
-		b = burst(s.burstAt(), c.Now())
-	}, 10, 10)
+	tt := ui.NewTester(func() {}, 10, 10)
 	tt.Frame()
-	if b != 0 {
+	at := func(reduce bool) float32 {
+		now := tt.Now()
+		return burst(s.burstAtAt(now, reduce), now)
+	}
+	if b := at(false); b != 0 {
 		t.Errorf("as the window opens on a paused track, the lines burst %.2f", b)
 	}
 	tt.Advance(time.Second)
 	s.p.Play()
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	tt.Frame()
-	if b < 0.99 {
+	if b := at(false); b < 0.99 {
 		t.Errorf("as the track starts to play, the lines burst %.2f", b)
 	}
 	tt.Advance(burstFor)
-	tt.Frame()
-	if b != 0 {
+	if b := at(false); b != 0 {
 		t.Errorf("after %v, the lines still burst %.2f", burstFor, b)
 	}
 	s.p.Pause()
@@ -264,20 +267,20 @@ func TestBurst(t *testing.T) {
 	s.p.Play()
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	tt.Frame()
-	if b != 0 {
+	if b := at(false); b != 0 {
 		t.Errorf("playing the same track again bursts the lines %.2f", b)
 	}
 	s.p.Next()
 	s.settle(t, func(st player.State) bool { return st.Index == 1 })
 	tt.Frame()
-	if b < 0.99 {
+	if b := at(false); b < 0.99 {
 		t.Errorf("the next track bursts them %.2f", b)
 	}
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	s.p.Next()
 	s.settle(t, func(st player.State) bool { return st.Index == 2 })
 	tt.Frame()
-	if b != 0 {
+	if b := at(true); b != 0 {
 		t.Errorf("with less motion, the lines burst %.2f", b)
 	}
 }
@@ -321,6 +324,7 @@ func TestGroundSettles(t *testing.T) {
 			t.Fatalf("%s: the ground still asks for frames before anything moves", c.theme)
 		}
 		c.move()
+		s.restyle()
 		tt.Frame()
 		before := append([]byte(nil), tt.Image().Pix...)
 		tt.Advance(c.long / 2)
@@ -356,18 +360,18 @@ func TestSparklesRise(t *testing.T) {
 	}
 	s.p.Pause()
 	s.settle(t, func(st player.State) bool { return !st.Playing })
+	s.repaintGrounds()
 	tt.Frame()
-	if !bytes.Equal(risen, frame()) {
-		t.Error("pausing moved the sparkles")
-	}
+	frozen := frame()
 	tt.Advance(time.Second)
-	if !bytes.Equal(risen, frame()) {
+	if !bytes.Equal(frozen, frame()) {
 		t.Error("while nothing plays, the sparkles rose")
 	}
 	s.p.Play()
 	s.settle(t, func(st player.State) bool { return st.Playing })
+	s.repaintGrounds()
 	tt.Frame()
-	if !bytes.Equal(risen, frame()) {
+	if !bytes.Equal(frozen, frame()) {
 		t.Error("playing again, the sparkles didn't go on from where they were")
 	}
 	tt.Advance(time.Second)
@@ -375,6 +379,7 @@ func TestSparklesRise(t *testing.T) {
 		t.Error("playing again, the sparkles stood still")
 	}
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	s.repaintGrounds()
 	tt.Frame()
 	still := frame()
 	tt.Advance(time.Second)

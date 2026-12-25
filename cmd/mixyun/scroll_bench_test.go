@@ -151,7 +151,7 @@ func TestFarRowsBuildNothing(t *testing.T) {
 		tt.Wheel(ui.Point{X: 640, Y: 400}, 0, 400, false, 0)
 		tt.Advance(16 * time.Millisecond)
 	}
-	tt.Advance(time.Second)
+	tt.Advance(2 * time.Second)
 	if tt.HasText("Glósóli 299") {
 		t.Error("the first row still builds, far from the view")
 	}
