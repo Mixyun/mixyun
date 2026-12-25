@@ -192,7 +192,14 @@ func (s *shell) mainPane(c *ui.Context) {
 	s.followPage(c)
 	if !s.phone.on && !c.Preferences().ReduceMotion && (wasPlaying || s.move.leaving) {
 		previous, anim := s.router.Transition, s.router.Animation
-		s.router.Transition, s.router.Animation = ui.TransitionMatch, &stageExitAnim
+		// View handles keyboard Back before it builds the routes. Give that
+		// exit its timing now, but only switch to a matched crossfade once
+		// the destination changes. Otherwise a normal fade into the player
+		// would remount the previous page on the next build.
+		s.router.Animation = &stageExitAnim
+		if s.router.Path() != "/now-playing" {
+			s.router.Transition = ui.TransitionMatch
+		}
 		defer func() { s.router.Transition, s.router.Animation = previous, anim }()
 	}
 	s.move.leaving = false
