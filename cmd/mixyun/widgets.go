@@ -570,22 +570,20 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	if round {
 		r = size / 2
 	}
-	// TODO(mygo 1.0): .Radius(r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	frame := ui.Box().Key(key).Style(style.Width(size), style.Height(size), style.Radius(r), style.NoShrink(true), style.Overflow(style.Clip))
-	var b *ui.Bitmap
-	if s.inView(frame) {
-		b = s.art.get(s.artAt(images, size), s.artPixels(size))
-	}
-	if b == nil {
-		frame.Style(style.Background(k.surface3))
-	}
-	frame.Children(func() {
+	frame := ui.Box().Key(key).Style(
+		style.Width(size), style.Height(size), style.Radius(r),
+		style.NoShrink(true), style.Overflow(style.Clip),
+		style.Background(k.surface3),
+	)
+	ui.Dynamic(func() {
+		if !frame.InView(ui.InViewOptions{}).Get() {
+			return
+		}
+		b := s.art.get(s.artAt(images, size), s.artPixels(size))
 		if b != nil {
-			// TODO(mygo 1.0): .Radius(r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
 		} else if key == "sleeve" {
 			frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))
 		}
 	})
@@ -597,7 +595,7 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 func (s *shell) inView(e ui.Element) bool {
 	c := ui.Current()
 	_ = c
-	if e.InView(ui.InViewOptions{}).Get() {
+	if e.InView(ui.InViewOptions{}).Peek() {
 		return true
 	}
 	return false

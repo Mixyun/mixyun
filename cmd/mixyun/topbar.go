@@ -43,7 +43,17 @@ func (s *shell) topBar(edges playbackEdges) {
 			s.refreshButton()
 		})
 		s.searchField()
-		s.topBarHead()
+		type barKey struct {
+			rev  uint64
+			path string
+		}
+		ui.DynamicOn(func() barKey {
+			var rev uint64
+			if s.pageHeadRev != nil {
+				rev = s.pageHeadRev.Get()
+			}
+			return barKey{rev: rev, path: s.router.Path()}
+		}, func(_ barKey) { s.topBarHead() })
 		if s.desktopPlaying() {
 			s.playbackExtras()
 		}

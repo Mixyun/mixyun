@@ -115,14 +115,49 @@ func (s *shell) settingsStepper(initial, lo, hi, step float64, key, label string
 // settingsSegmented is a segmented choice, committing the user's choice
 // of index.
 func (s *shell) settingsSegmented(initial int, label string, labels []string, commit func(int)) ui.Element {
+	k := &s.lk
 	sig := ui.NewSignal(initial)
-	el := ui.Segmented(sig, labels...).Label(label)
-	el.OnChange(func() {
+	seg := ui.SegmentedBase(sig)
+	track := []style.Attr{
+		style.Height(34), style.Radius(k.round(34)), style.Overflow(style.Clip),
+		style.NoShrink(true),
+	}
+	if k.tonal {
+		track = append(track, style.Background(k.surface2))
+	} else {
+		track = append(track, style.BorderWidth(2), style.BorderColor(k.outline))
+	}
+	if k.tonal && s.onBackdrop() {
+		track = append(track, style.Background(withAlpha(k.bg, 0.3)))
+	}
+	seg.Group.Style(track...).Label(label).OnChange(func() {
 		if commit != nil {
 			commit(sig.Peek())
 		}
 	})
-	return el
+	seg.Group.Children(func() {
+		for i, raw := range labels {
+			i, raw := i, raw
+			l := k.words(raw)
+			part := s.pointerKeys(seg.Segment()).Style(
+				style.Padding(0, 14, 0, 14), style.Height(style.Fill), style.Cursor(style.CursorPointer),
+				style.Hover(style.Background(k.hover)),
+			).Label(l)
+			if k.pill {
+				part.Style(style.Radius(17))
+			}
+			part.Style(style.Dynamic(func() style.Attr {
+				if sig.Get() == i {
+					return style.Of(style.Background(k.selected), style.TextColor(k.selectedText))
+				}
+				return style.TextColor(k.text)
+			}))
+			part.Children(func() {
+				ui.Text(k.sentence(l)).Style(style.FontSize(k.smallSize()), style.NoWrap(true))
+			})
+		}
+	})
+	return seg.Group
 }
 
 // settingsLink is a link that runs fn when clicked.

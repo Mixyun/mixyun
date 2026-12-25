@@ -153,6 +153,26 @@ func (s *shell) headed(row ui.Element, bar barHead) {
 	if _, bottom, ok := s.downPage(row); ok {
 		sp.barAt = max(bottom-20, 1)
 	}
+	ui.AfterFrame(func() {
+		if sp.bar != &bar {
+			return
+		}
+		_, bottom, ok := s.downPage(row)
+		if !ok {
+			return
+		}
+		at := max(bottom-20, 1)
+		diff := at - sp.barAt
+		if diff < 0 {
+			diff = -diff
+		}
+		if sp.barAt <= 0 || diff > 0.5 {
+			sp.barAt = at
+			if s.pageHeadRev != nil {
+				s.pageHeadRev.Set(s.pageHeadRev.Peek() + 1)
+			}
+		}
+	})
 }
 
 // shownHead is the head the top bar shows, if the page shown has one, and
@@ -177,7 +197,6 @@ const barRoom = 300
 // asks for less motion. It builds nothing while it shows nothing.
 func (s *shell) topBarHead() {
 	k := &s.lk
-	row := ui.Row().Key("bar-head").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(4), style.Padding(0, 4, 0, 4), style.Align(style.Center), style.Overflow(style.Clip))
 	h, _ := s.shownHead()
 	if h == nil {
 		// Another page's head never fades out over this one.
@@ -189,20 +208,15 @@ func (s *shell) topBarHead() {
 		}
 		return 0
 	}
-	// TODO(mygo 1.0): page head metadata in shell.here is plain state; rebuild/fade reactively once it is signalled from compacthead.go/native.go.
 	fade := ui.AnimateTo(fadeTarget, k.spring(false))
-	ui.Show(func() bool { return fade.Target() > 0 || fade.Get() > 0 }, func() {
+	ui.Show(func() bool {
+		v := fade.Get()
+		return fade.Target() > 0 || v > 0
+	}, func() {
+		row := ui.Row().Key("bar-head").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(4), style.Padding(0, 4, 0, 4), style.Align(style.Center), style.Overflow(style.Clip))
 		row.Style(ui.LiveOpacity(fade))
-		wide := row.Bounds().W >= barRoom
 		download := h.download != nil && s.anyDownloadable(h.download.tracks)
 		menu := h.menu
-		if menu == nil && download && !wide {
-			// The download alone, in the menu.
-			menu = func(m *ui.Menu) {
-				a := s.downloadOf(h.download)
-				m.Item(a.item).OnClick(func() { a.run() })
-			}
-		}
 		row.Children(func() {
 			switch {
 			case h.glyph != nil:
@@ -226,10 +240,17 @@ func (s *shell) topBarHead() {
 					shuffleHead()
 				})
 			}
-			if download && wide {
-				a := s.downloadOf(h.download)
-				s.iconButton("bar-download", "download", k.sentence(a.label), a.done, 18).Style(style.NoShrink(true)).OnClick(func() {
-					a.run()
+			if download {
+				ui.DynamicOn(func() bool { return row.Size().Get().Width >= barRoom }, func(wide bool) {
+					a := s.downloadOf(h.download)
+					if wide {
+						s.iconButton("bar-download", "download", k.sentence(a.label), a.done, 18).Style(style.NoShrink(true)).OnClick(func() {
+							a.run()
+						})
+					} else if menu == nil {
+						m := func(m *ui.Menu) { m.Item(a.item).OnClick(func() { a.run() }) }
+						s.iconButton("bar-more", "more", locales.CompactHeadMore(h.title), false, 18).Style(style.NoShrink(true)).Menu(m)
+					}
 				})
 			}
 			if menu != nil {

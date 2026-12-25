@@ -19,6 +19,7 @@ import (
 func (s *shell) view() {
 	c := ui.Current()
 	s.usePlayback(c)
+	s.post = c.Post
 	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
 		s.stopSearch()
 	}
@@ -70,24 +71,31 @@ func (s *shell) view() {
 	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.bg), style.TextColor(k.text), style.Font(k.body)).DrawOver(s.notePixels)
 	s.ground(root)
 	root.Children(func() {
-		if s.phone.on {
-			s.phoneShell()
-			s.picksBar()
-			s.overlay()
-			return
-		}
-		// Absolute elements paint above their siblings: the window's
-		// content is one too, keyed, placed after the backdrop to paint
-		// above it.
-		s.coverBackdrop()
-		ui.Column().Key("window").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).Children(func() { s.windowContent() })
+		ui.DynamicOn(func() windowKey { return s.windowKey() }, func(_ windowKey) {
+			if s.phone.on {
+				s.phoneShell()
+				s.picksBar()
+				s.overlay()
+				return
+			}
+			// Absolute elements paint above their siblings: the window's
+			// content is one too, keyed, placed after the backdrop to paint
+			// above it.
+			s.coverBackdrop()
+			ui.Column().Key("window").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).Children(func() { s.windowContent() })
+		})
 	})
 	s.lyricStage(root)
-	s.dialogs()
+	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })
 }
 
 func (s *shell) desktopPlaying() bool {
-	_, ok := s.st.Current()
+	ok := false
+	if s.playback != nil {
+		ok = s.playback.Current.Peek().Present
+	} else {
+		_, ok = s.st.Current()
+	}
 	return ok && !s.phone.on && s.router.Path() == "/now-playing"
 }
 
@@ -210,7 +218,18 @@ func (s *shell) mainPane() {
 		// The page's own column, which its move poses.
 		page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
 		s.movePage(page)
-		page.Children(func() { s.page(r) })
+		page.Children(func() {
+			path := r.Path()
+			rev := s.pageRevFor(path)
+			ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
+				s.startPage()
+				s.page(r)
+				s.here.was = true
+				if s.pageHeadRev != nil {
+					ui.Current().Post(func() { s.pageHeadRev.Set(s.pageHeadRev.Peek() + 1) })
+				}
+			})
+		})
 	}).Style(style.Grow(1), style.MinWidth(0))
 }
 
@@ -363,7 +382,26 @@ func (s *shell) toasts() {
 			n += s.actionsRev.Get()
 		}
 		return n
-	}, func(_, _ uint64) { s.flushToasts() })
+	}, func(_, _ uint64) { s.postToastFlush() })
+}
+
+// postToastFlush shows the notes and action toasts in the next frame, as the
+// old per-frame view did, so notes pushed off the frame keep for it.
+func (s *shell) postToastFlush() {
+	if s.toastPosted {
+		return
+	}
+	s.toastPosted = true
+	post := s.post
+	if post == nil {
+		s.toastPosted = false
+		s.flushToasts()
+		return
+	}
+	post(func() {
+		s.toastPosted = false
+		s.flushToasts()
+	})
 }
 
 func (s *shell) flushToasts() {
@@ -428,3 +466,67 @@ func count(n int) string { return strconv.Itoa(n) }
 
 // lower is s in lower case, as the interface's own words are.
 func lower(s string) string { return strings.ToLower(s) }
+
+// pageRevFor is the revision signal of a page's content: changing it remakes
+// that page's retained subtree when data or shell state it reads has changed.
+func (s *shell) pageRevFor(path string) *ui.Signal[uint64] {
+	if s.pageRevs == nil {
+		s.pageRevs = map[string]*ui.Signal[uint64]{}
+	}
+	rev := s.pageRevs[path]
+	if rev == nil {
+		rev = ui.NewSignal(uint64(0))
+		s.pageRevs[path] = rev
+	}
+	return rev
+}
+
+func (s *shell) refreshPageView() {
+	if s.pagePath == "" || s.pageRevs == nil {
+		return
+	}
+	if rev := s.pageRevs[s.pagePath]; rev != nil {
+		rev.Set(rev.Peek() + 1)
+	}
+}
+
+func (s *shell) refreshDialogs() {
+	if s.dialogsRev != nil {
+		s.dialogsRev.Set(s.dialogsRev.Peek() + 1)
+	}
+}
+
+type windowKey struct {
+	route, current, panel                                    string
+	present, playing, loading, buffering, waiting, stageOpen bool
+	queueLen, queueIndex                                     int
+	shuffle                                                  bool
+	repeat                                                   player.Repeat
+	chrome                                                   uint64
+}
+
+func (s *shell) refreshChrome() {
+	if s.chromeRev != nil {
+		s.chromeRev.Set(s.chromeRev.Peek() + 1)
+	}
+}
+
+func (s *shell) windowKey() windowKey {
+	k := windowKey{
+		route: s.router.Location(), panel: s.panel,
+		stageOpen: s.stageOpenSignal().Get(),
+		chrome:    s.chromeRev.Get(),
+	}
+	if m := s.playback; m != nil {
+		k.current = m.Current.Get().UID
+		k.present = m.Current.Peek().Present
+		k.playing = m.Playing.Get()
+		k.loading = m.Loading.Get()
+		k.buffering = m.Buffering.Get()
+		k.waiting = m.Waiting.Get()
+		k.present = m.Track.Get().Present
+		q := m.Queue.Get()
+		k.queueLen, k.queueIndex, k.shuffle, k.repeat = len(q.Items), q.Index, q.Shuffle, q.Repeat
+	}
+	return k
+}

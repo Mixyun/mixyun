@@ -507,7 +507,17 @@ func (s *shell) findable(title, text string, words ...string) bool {
 	if pg == nil {
 		return true
 	}
-	f.pending = &settingsPending{title: title, text: text, more: strings.Join(words, " ")}
+	more := strings.Join(words, " ")
+	// A builder that only asks whether its expensive work (as a fetch) is
+	// needed for the query the page is made with gets the answer; everything
+	// else is built and filtered by its query binding.
+	if title == "" && text == "" && len(words) > 0 {
+		if !pg.matchesBuild("", "", words...) {
+			f.pending = nil
+			return false
+		}
+	}
+	f.pending = &settingsPending{title: title, text: text, more: more}
 	return true
 }
 
@@ -593,8 +603,8 @@ func (s *shell) searchSettings() {
 		onSettings = true
 	}
 	target := settingsPath(tab, q)
-	s.navigate(target)
 	s.find.focus = true
+	s.navigate(target)
 	if onSettings {
 		base := settingsPath(tab, "")
 		if in := s.find.inputs[base]; in.Valid() {
@@ -630,7 +640,7 @@ func (s *shell) findBox(tab, q string, current bool, below float32) {
 	k := &s.lk
 	boxStyle := []style.Attr{
 		style.Margin(0, 0, below),
-		style.Height(36), style.Width(320), style.Shrink(1), style.MinWidth(160), style.Gap(8),
+		style.Height(36), style.Width(style.Fill), style.MaxWidth(320), style.MinWidth(160), style.Gap(8),
 		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText),
 	}
 	if k.tonal {

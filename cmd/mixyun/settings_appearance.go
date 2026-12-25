@@ -80,9 +80,7 @@ func (s *shell) themeSettings() {
 				s.save()
 			})
 		})
-		ui.Show(func() bool { return followSig.Get() || s.set.ScheduleDarkMode }, func() {
-			s.automaticThemeSettings()
-		})
+		s.automaticThemeRows(followSig)
 		s.themeCards()
 	})
 }
@@ -99,10 +97,14 @@ func (s *shell) themeLinks() {
 }
 
 func (s *shell) automaticThemeSettings() {
-	if s.set.FollowSystem || s.set.ScheduleDarkMode {
+	s.automaticThemeRows(ui.NewSignal(s.set.FollowSystem))
+}
+
+func (s *shell) automaticThemeRows(followSig *ui.Signal[bool]) {
+	ui.Show(func() bool { return followSig.Get() || s.set.ScheduleDarkMode }, func() {
 		s.row(locales.AppearanceInLightMode(), "", func() { s.themeSelect("light-theme", locales.AppearanceThemeInLightMode(), &s.set.LightTheme) })
 		s.row(locales.AppearanceInDarkMode(), "", func() { s.themeSelect("dark-theme", locales.AppearanceThemeInDarkMode(), &s.set.DarkTheme) })
-	}
+	})
 	if !s.wornColors().Empty() {
 		s.hint(locales.AppearanceColourFileSetsColours())
 	}

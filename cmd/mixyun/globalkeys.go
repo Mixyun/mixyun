@@ -181,7 +181,10 @@ func (s *shell) globalShortcutRow(gc app.GlobalCommand) {
 	})
 	if pg := s.find.building; pg != nil && pg.inside == 0 {
 		s.find.pending = nil
-		pg.registerItem(row, title, "", strings.Join(words, " "))
+		pg.registerItemFull(row, title, "", strings.Join(words, " "), nil, func() string {
+			cur := s.set.GlobalShortcuts[gc.ID]
+			return shortcutWords(cur) + " " + s.svc.Preferences.GlobalShortcutProblem(gc.ID)
+		})
 	}
 }
 

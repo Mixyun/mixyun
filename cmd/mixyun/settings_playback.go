@@ -117,6 +117,13 @@ func spotifyLossless(mode settings.SpotifyPlayback) string {
 
 // deviceRow chooses the Spotify Connect device that plays Spotify tracks.
 func (s *shell) deviceRow() {
+	rev := ui.NewSignal(0)
+	ui.DynamicOn(rev.Get, func(_ int) {
+		s.deviceRowBody(rev)
+	})
+}
+
+func (s *shell) deviceRowBody(rev *ui.Signal[int]) {
 	s.row(locales.PlaybackDevice(), locales.PlaybackDeviceDesc(), func() {
 		devices := fetch(s, "devices", s.svc.Player.Devices)
 		labels, ids := []string{locales.PlaybackActiveDevice()}, []string{""}
@@ -137,6 +144,7 @@ func (s *shell) deviceRow() {
 		})
 		s.iconButton("devices-again", "refresh", locales.PlaybackLookAgain(), false, 16).OnClick(func() {
 			s.forget("devices")
+			rev.Set(rev.Peek() + 1)
 		})
 	})
 }

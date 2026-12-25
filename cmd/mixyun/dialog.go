@@ -42,24 +42,7 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 	c := ui.Current()
 	k := &s.lk
 	size := c.Size()
-	shown := open
-	if o.alert {
-		// DialogBase closes on Escape or a press outside; an alert ignores
-		// the press outside, so a close that did not come from the app is
-		// refused by setting the layer back while the app's open stays true.
-		shown = ui.NewSignal(open.Peek())
-		ui.Watch(open.Get, func(on, _ bool) {
-			if shown.Peek() != on {
-				shown.Set(on)
-			}
-		})
-		ui.Watch(shown.Get, func(on, _ bool) {
-			if !on && open.Peek() {
-				shown.Set(true)
-			}
-		})
-	}
-	ui.DialogBase(shown, func(back, panel ui.Element) {
+	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(style.Background(style.RGBA(0, 0, 0, 0.4)))
 		if o.width > 0 {
 			panel.Style(style.Width(o.width))

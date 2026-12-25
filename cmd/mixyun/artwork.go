@@ -79,6 +79,7 @@ type artworks struct {
 	// replace them.
 	now    func() time.Time
 	jitter func(d time.Duration) time.Duration
+	rev    *ui.Signal[uint64]
 }
 
 func newArtworks(update func(func()), src artSource) *artworks {
@@ -89,6 +90,7 @@ func newArtworks(update func(func()), src artSource) *artworks {
 		failing: map[string]bool{},
 		now:     time.Now,
 		jitter:  func(d time.Duration) time.Duration { return d/2 + rand.N(d/2+1) },
+		rev:     ui.NewSignal(uint64(0)),
 	}
 }
 
@@ -101,6 +103,9 @@ func (a *artworks) get(rawURL string, px int) *ui.Bitmap {
 
 // bitmap looks up a rendition in the shared artwork cache, or starts loading it.
 func (a *artworks) bitmap(k artKey) *ui.Bitmap {
+	if a.rev != nil {
+		a.rev.Get()
+	}
 	if k.url == "" {
 		return nil
 	}
@@ -155,6 +160,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 			var ae *artwork.Error
 			e.temporary = !errors.As(err, &ae) || ae.Temporary
 			a.failing[e.host] = true
+			a.bump()
 		})
 		return
 	}
@@ -173,6 +179,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
 		a.bytes += e.size
 		a.evict()
+		a.bump()
 		if a.failing[e.host] {
 			// The host answers again: the images that failed as the
 			// network did try again at once.
@@ -285,5 +292,11 @@ func (a *artworks) evict() {
 		}
 		a.bytes -= a.m[oldest].size
 		delete(a.m, oldest)
+	}
+}
+
+func (a *artworks) bump() {
+	if a.rev != nil {
+		a.rev.Set(a.rev.Peek() + 1)
 	}
 }

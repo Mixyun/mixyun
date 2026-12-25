@@ -158,14 +158,17 @@ func (s *shell) shortcutSettings() {
 			ui.Row().Style(style.Gap(24), style.Align(style.Center), style.Margin(0, 0, 32)).Children(func() {
 				ui.Text(locales.ShortcutsHint(palette)).
 					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.MaxWidth(640))
-				if len(s.set.Shortcuts) > 0 || len(s.set.GlobalShortcuts) > 0 {
-					s.settingsLink("shortcuts-reset", locales.ShortcutsResetAll(), func() {
-						s.set.Shortcuts, s.set.GlobalShortcuts = nil, nil
-						s.setSettingsRecording("")
-						s.shortcutsChanged()
-						s.save()
-					})
-				}
+				resetAll := s.settingsLink("shortcuts-reset", locales.ShortcutsResetAll(), func() {
+					s.set.Shortcuts, s.set.GlobalShortcuts = nil, nil
+					s.setSettingsRecording("")
+					s.shortcutsChanged()
+					s.save()
+				})
+				resetAll.Hidden(func() bool {
+					rev.Get()
+					rec.Get()
+					return len(s.set.Shortcuts) == 0 && len(s.set.GlobalShortcuts) == 0
+				})
 			})
 		})
 	}
@@ -432,11 +435,19 @@ func (s *shell) releaseRow(u app.UpdateStatus) {
 	if _, asked := s.loads["release"]; !asked && pg != nil && !pg.matchesBuild("", words) {
 		return
 	}
+	rev := ui.NewSignal(0)
+	ui.DynamicOn(rev.Get, func(_ int) {
+		s.releaseRowBody(u, words, rev)
+	})
+}
+
+func (s *shell) releaseRowBody(u app.UpdateStatus, words string, rev *ui.Signal[int]) {
 	r := fetch(s, "release", s.svc.System.LatestRelease)
 	again := func() {
 		if !s.updating {
 			s.settingsLink("release-again", locales.UpdatesCheckAgain(), func() {
 				s.forget("release")
+				rev.Set(rev.Peek() + 1)
 			})
 		}
 	}

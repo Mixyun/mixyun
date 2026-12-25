@@ -46,6 +46,9 @@ func testerOf(t testing.TB, s *shell, w, h int) *ui.Tester {
 func show(s *shell, tt *ui.Tester, path string) {
 	s.navigate(path)
 	s.drain()
+	s.refreshPageView()
+	s.refreshChrome()
+	s.refreshDialogs()
 	tt.Frame()
 	tt.Advance(time.Second)
 }

@@ -54,7 +54,9 @@ func (s *shell) lyricsSourcesRow() {
 	}
 	s.showFoundAt(locales.LyricsSourcesTitle(), lyricsSourcesAbout(), joinWords(words), func() {
 		orderSig := ui.NewSignalFunc(slices.Clone(order), slices.Equal)
-		focus := ui.NewSignal("")
+		focusKey := ui.NewSignal("")
+		overKey := ui.NewSignal("")
+		rowsByKey := map[string]ui.Element{}
 		setOrder := func(next []settings.LyricsSource) {
 			orderSig.Set(next)
 			s.setLyricsSources(next)
@@ -75,18 +77,17 @@ func (s *shell) lyricsSourcesRow() {
 						})
 				})
 			})
-			onSig := ui.NewMemo(func() int {
+			ui.DynamicOnFunc(orderSig.Get, func(order []settings.LyricsSource) {
 				on := 0
-				for _, o := range orderSig.Get() {
+				for _, o := range order {
 					if !o.Off {
 						on++
 					}
 				}
-				return on
-			})
-			ui.For(orderSig, func(src settings.LyricsSource) string { return src.Key }, func(src settings.LyricsSource) {
-				s.lyricsSourceRow(src, orderSig, onSig, focus, setOrder)
-			})
+				for _, src := range order {
+					s.lyricsSourceRow(src, orderSig, on, focusKey, overKey, setOrder, rowsByKey)
+				}
+			}, slices.Equal)
 		})
 	})
 }
@@ -105,21 +106,29 @@ func joinWords(words []string) string {
 // lyricsSourceRow is the row of a source of lyrics: it drags onto another,
 // and moves with Alt+Up and Alt+Down while it has the focus, which focus
 // tells it takes once it moved.
-func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[]settings.LyricsSource], onSig *ui.Memo[int], focus *ui.Signal[string], setOrder func([]settings.LyricsSource)) {
+func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[]settings.LyricsSource], on int, focusKey, overKey *ui.Signal[string], setOrder func([]settings.LyricsSource), rowsByKey map[string]ui.Element) {
 	k := &s.lk
 	text := lyricsSourceText()[src.Key]
 	state := locales.LyricsSourceOn()
 	if src.Off {
 		state = locales.LyricsSourceOff()
 	}
-	row := ui.Row().Key("lyrics-source-"+src.Key).Style(
+	row := ui.Row().Style(
 		style.MinHeight(56), style.Padding(0, 8, 0, 0), style.Gap(0), style.Radius(k.radiusSm),
 		style.Background(k.surface2),
 		style.Hover(style.Background(k.surface2.Mix(k.text, 0.06))),
 	).Label(locales.LyricsSourceRowLabel(text.name, state)).Focusable()
-	overSrc := ui.NewSignal("")
+	rowsByKey[src.Key] = row
+	if focusKey.Peek() == src.Key {
+		row.AutoFocus()
+	}
+	row.OnFocus(func(focused bool) {
+		if focused && focusKey.Peek() != src.Key {
+			focusKey.Set(src.Key)
+		}
+	})
 	row.Style(style.Dynamic(func() style.Attr {
-		drag := overSrc.Get()
+		drag := overKey.Get()
 		if drag == "" || drag == src.Key {
 			return style.Attr{}
 		}
@@ -135,13 +144,13 @@ func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[
 	}))
 	row.OnDragOver(func(d lyricsSourceDrag, over bool) {
 		if over && d.key != src.Key {
-			overSrc.Set(d.key)
-		} else if overSrc.Peek() == d.key {
-			overSrc.Set("")
+			overKey.Set(d.key)
+		} else if overKey.Peek() == d.key {
+			overKey.Set("")
 		}
 	})
 	row.OnDrop(func(d lyricsSourceDrag, _ ui.Point) {
-		overSrc.Set("")
+		overKey.Set("")
 		if d.key != src.Key {
 			s.tick(feelSelection)
 			setOrder(movedOnto(orderSig.Peek(), d.key, src.Key))
@@ -150,8 +159,12 @@ func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[
 	step := func(to int) {
 		order := orderSig.Peek()
 		if to >= 0 && to < len(order) {
-			setOrder(movedOnto(order, src.Key, order[to].Key))
-			focus.Set(src.Key)
+			next := movedOnto(order, src.Key, order[to].Key)
+			if slices.Equal(next, order) {
+				return
+			}
+			focusKey.Set(src.Key)
+			setOrder(next)
 		}
 	}
 	row.OnShortcut(ui.Alt, ui.KeyUp, func() {
@@ -162,21 +175,48 @@ func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[
 		order := orderSig.Peek()
 		step(min(shelfAt(order, src.Key)+1, len(order)-1))
 	})
-	ui.Watch(focus.Get, func(k, _ string) {
-		if k != src.Key {
-			return
-		}
-		row.Focus()
-		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
-		if focus.Peek() == src.Key {
-			focus.Set("")
-		}
-	})
 	dragging := ui.NewSignal(false)
 	row.Style(style.When(func() bool { return dragging.Get() }, style.Opacity(0.4)))
 	row.Children(func() {
 		grip := s.gripDrag("lyrics-source-grip-"+src.Key, lyricsSourceDrag{src.Key})
 		grip.OnDragging(func(on bool) { dragging.Set(on) })
+		grip.DragAxis(style.Vertical).OnPointer(func(ev ui.PointerEvent) {
+			if ev.Pointer != ui.PointerTouch {
+				return
+			}
+			switch ev.Kind {
+			case ui.PointerPress:
+				dragging.Set(true)
+			case ui.PointerMove:
+				if !dragging.Peek() {
+					return
+				}
+				target := ""
+				for key, el := range rowsByKey {
+					if el.Valid() && el.Bounds().Contains(ev.Window) {
+						target = key
+						break
+					}
+				}
+				if target != "" && target != src.Key {
+					overKey.Set(target)
+				} else if overKey.Peek() != "" {
+					overKey.Set("")
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if !dragging.Peek() {
+					return
+				}
+				dragging.Set(false)
+				target := overKey.Peek()
+				overKey.Set("")
+				if ev.Kind == ui.PointerRelease && target != "" && target != src.Key {
+					s.tick(feelSelection)
+					focusKey.Set(src.Key)
+					setOrder(movedOnto(orderSig.Peek(), src.Key, target))
+				}
+			}
+		})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(8, 12, 8, 2), style.Gap(2)).IgnoreInput(true).Children(func() {
 			ink := k.text
 			if src.Off {
@@ -187,17 +227,18 @@ func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[
 		})
 		lit := !src.Off
 		// The last source on stays on: lyrics come from somewhere.
-		last := func() bool { return lit && onSig.Get() == 1 }
+		last := lit && on == 1
+		label := text.name
+		if last {
+			label = locales.LyricsSourceLastOn(text.name)
+		}
 		sig := ui.NewSignal(lit)
-		sw := s.pointerKeys(ui.Switch(sig, "").Label(func() string {
-			if last() {
-				return locales.LyricsSourceLastOn(text.name)
-			}
-			return text.name
-		}))
-		sw.Disabled(func() bool { return last() })
+		sw := s.pointerKeys(ui.Switch(sig, "").Label(label))
+		if last {
+			sw.Disabled(true)
+		}
 		sw.OnChange(func() {
-			if last() {
+			if last {
 				return
 			}
 			order := slices.Clone(orderSig.Peek())

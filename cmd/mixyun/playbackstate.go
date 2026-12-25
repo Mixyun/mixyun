@@ -16,6 +16,26 @@ func (s *shell) usePlayback(c *ui.Context) *playbackui.Model {
 	}
 	m := playbackui.New(s.p, c.Post)
 	s.playback = m
+	if !s.stateBound {
+		s.stateBound = true
+		s.st = s.p.State()
+		ui.Watch(func() uint64 {
+			m.Current.Get()
+			m.Track.Get()
+			m.Queue.Get()
+			m.Playing.Get()
+			m.Loading.Get()
+			m.Buffering.Get()
+			m.Waiting.Get()
+			m.Error.Get()
+			m.Position.Get()
+			m.SeekRevision.Get()
+			m.Duration.Get()
+			m.Volume.Get()
+			m.Source.Get()
+			return 0
+		}, func(_, _ uint64) { s.st = s.p.State() })
+	}
 	ui.OnCleanup(func() { s.closePlaybackModel(m) })
 	return m
 }

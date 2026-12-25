@@ -112,11 +112,12 @@ func titleBarStyle(goos string) mygo.TitleBarStyle {
 // shell is the main window: its state, which belongs to the main thread
 // but where its methods say otherwise.
 type shell struct {
-	a        *app.App
-	svc      app.Services
-	p        *player.Player
-	win      *mygo.Window
-	playback *playbackui.Model // this window's playback signals, made in its view
+	a          *app.App
+	svc        app.Services
+	p          *player.Player
+	win        *mygo.Window
+	playback   *playbackui.Model // this window's playback signals, made in its view
+	stateBound bool
 
 	router *ui.Router
 	// phone is the phone's layout, while the window is narrow (#889).
@@ -142,6 +143,12 @@ type shell struct {
 	actionToasts    []actionToast
 	notesRev        *ui.Signal[uint64]
 	actionsRev      *ui.Signal[uint64]
+	pageRevs        map[string]*ui.Signal[uint64]
+	dialogsRev      *ui.Signal[uint64]
+	chromeRev       *ui.Signal[uint64]
+	pageHeadRev     *ui.Signal[uint64]
+	post            func(func())
+	toastPosted     bool
 	stop            []func()
 	// clearingCovers is set while the covers kept on disk are removed.
 	clearingCovers bool
@@ -517,7 +524,7 @@ type shell struct {
 
 func newShell(a *app.App, p *player.Player) *shell {
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)),
+	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)), pageRevs: map[string]*ui.Signal[uint64]{}, dialogsRev: ui.NewSignal(uint64(0)), chromeRev: ui.NewSignal(uint64(0)), pageHeadRev: ui.NewSignal(uint64(0)),
 		wells: map[string]*colorWell{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
 		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
@@ -528,6 +535,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 	// The covers the downloads keep show without the network, as those of
 	// the music on this computer do.
 	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
+	s.stop = append(s.stop, s.followCast())
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
 	if a.RoamLearning() {
@@ -558,7 +566,6 @@ func (s *shell) start() {
 	s.follow(
 		s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }),
 		s.a.OnNavigate(func(target string) { s.update(func() { s.open(target) }) }),
-		s.followCast(),
 		s.followRemote(),
 		s.followOutput(),
 		s.a.OnGlobalShortcut(s.globalPress),
@@ -600,14 +607,19 @@ func (s *shell) follow(stop ...func()) {
 // window, which its first frame comes before, fn waits for it; without
 // one, as in tests, for drain.
 func (s *shell) update(fn func()) {
+	wrapped := func() {
+		fn()
+		s.refreshPageView()
+		s.refreshDialogs()
+	}
 	s.pendingMu.Lock()
 	win := s.win
 	if win == nil {
-		s.pending = append(s.pending, fn)
+		s.pending = append(s.pending, wrapped)
 	}
 	s.pendingMu.Unlock()
 	if win != nil {
-		win.Update(fn)
+		win.Update(wrapped)
 	}
 }
 
@@ -718,6 +730,7 @@ func (s *shell) restyleAt(now time.Time) {
 	if onPhone {
 		setBarStyle(barStyleOf(s.lk.dark))
 	}
+	s.refreshChrome()
 }
 
 // artColorRetry is how long the accent waits to ask for the colour of
@@ -806,6 +819,7 @@ type question struct {
 // ask has a dialog ask the user before run does what it says.
 func (s *shell) ask(title, message, ok string, run func()) {
 	s.asking = &question{title: title, message: message, ok: ok, run: run}
+	s.refreshDialogs()
 }
 
 // questionDialog shows the question asked, if any.
@@ -843,6 +857,7 @@ type namePrompt struct {
 // once the user confirms it.
 func (s *shell) promptName(title, label, value, confirm string, done func(name string)) {
 	s.naming = &namePrompt{title: title, label: label, value: value, confirm: confirm, done: done}
+	s.refreshDialogs()
 }
 
 // promptDialog shows the name asked for, if any.

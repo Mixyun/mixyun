@@ -68,9 +68,20 @@ func (s *shell) followSettings(old settings.Settings) {
 	}
 }
 
-// fileToast tells, in the main window, what became of settings.json.
+// fileToast tells, in the main window, what became of settings.json, as
+// the app tells the window of a change.
 func (s *shell) fileToast() {
 	c := ui.Current()
+	rev := ui.NewSignal(0)
+	stop := s.a.Watch(func() {
+		c.Post(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	ui.Watch(rev.Get, func(_, _ int) { s.showFileNotice(c) })
+	s.showFileNotice(c)
+}
+
+func (s *shell) showFileNotice(c *ui.Context) {
 	n := s.fileNotice
 	if n == nil {
 		return

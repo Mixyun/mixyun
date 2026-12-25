@@ -93,6 +93,7 @@ func (s *shell) followCast() func() {
 			if why != "" {
 				s.pushNote(player.Notice{Message: why, Error: true})
 			}
+			s.refreshChrome()
 		})
 	})
 }

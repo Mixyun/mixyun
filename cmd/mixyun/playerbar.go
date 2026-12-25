@@ -696,12 +696,14 @@ func (s *shell) togglePanel(p string) {
 func (s *shell) showPanel(p string) {
 	if s.desktopPlaying() {
 		s.nowQueue = p == "queue"
+		s.refreshChrome()
 		return
 	}
 	s.panel, s.set.Panel = p, p
 	if p == "" {
 		s.set.Panel = "none"
 	}
+	s.refreshChrome()
 	s.save()
 }
 

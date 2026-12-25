@@ -78,10 +78,7 @@ func (s *shell) syncSettings() {
 			s.found(locales.SyncProvider(), "GitHub WebDAV NAS", func() {
 				ui.Row().Style(style.Padding(12, 0)).Children(func() {
 					labels := []string{"GitHub", "WebDAV"}
-					sig := ui.NewSignal(max(0, min(s.syncProvider, 1)))
-					el := ui.Segmented(sig, labels...).Label(locales.SyncProvider())
-					el.OnChange(func() {
-						choice := sig.Peek()
+					s.settingsSegmented(max(0, min(s.syncProvider, 1)), locales.SyncProvider(), labels, func(choice int) {
 						if s.syncBusy || choice == s.syncProvider {
 							return
 						}

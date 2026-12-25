@@ -126,7 +126,7 @@ func (s *shell) settingsPage(tab, q string) {
 	// navigation of the same path.
 	showSelected := !s.phone.on || tab != ""
 	body := func() {
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MaxWidth(880)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.MaxWidth(880)).Children(func() {
 			s.settingsFileProblem()
 			for _, section := range tabs {
 				sec := section
