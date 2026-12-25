@@ -131,10 +131,11 @@ func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
 	// The artwork fills a short bar, but its margins.
 	size := k.playerArtSize()
 	art := s.buttonBase(c.Key("player-art")).Size(size, size).Shrink(0).Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
+	art.Transition(coverFlight(t.ID, &stageExitAnim))
 	art.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 	if art.Clicked() {
 		if !c.Preferences().ReduceMotion {
-			s.move.cover = art.Bounds()
+			s.move.fromBar = true
 		}
 		s.navigate("/now-playing")
 	}

@@ -51,7 +51,7 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 		}
 		grid.Gap(lay.Gap)
 		rise := float32(0)
-		if s.collecting && s.move.cover.W > 0 {
+		if s.collecting && s.move.fromBar {
 			// Measure the final layout before moving the artwork. Only the paint
 			// transform changes, so the lyrics keep their full width throughout.
 			target := float32(1)
@@ -61,7 +61,7 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 			}
 			rise = 1 - grid.AnimateTo("cover-entry", target, stageEnterAnim)
 			if rise == 0 {
-				s.move.cover = ui.Rect{}
+				s.move.fromBar = false
 			}
 		}
 		if lay.Stack {
@@ -74,7 +74,7 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 			if !lay.Stack {
 				deck.Width(max(244, sleeve))
 			}
-			lift := float32(0)
+			var lift float32
 			if rise > 0 {
 				lift = (h - deck.LayoutBounds().Y - sleeve) * rise
 				deck.Translate(0, lift)
@@ -86,14 +86,8 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 				}
 				info.Children(func() {
 					art := ui.Box(c.Key("now-art")).Size(sleeve, sleeve).Center().AlignSelf(ui.Center).Shrink(0)
-					if rise > 0 {
-						from, to := s.move.cover, art.LayoutBounds()
-						if to.W == 0 {
-							art.Invisible()
-						} else {
-							scale := 1 + (from.W/to.W-1)*rise
-							art.TransformOrigin(0, 0).Scale(scale, scale).Translate((from.X-to.X)*rise, (from.Y-to.Y)*rise-lift)
-						}
+					if desktop {
+						art.Translate(0, -lift).Transition(coverFlight(t.ID, &stageEnterAnim))
 					}
 					art.Children(func() {
 						s.sleeve(c, t, sleeve)

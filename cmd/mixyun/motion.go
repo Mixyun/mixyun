@@ -11,8 +11,9 @@ import (
 // from where it starts (from), in the first frame of it (starting), until
 // it stops (posing).
 type pageMove struct {
-	cover            ui.Rect // bottom bar artwork, only for a click through to Now Playing
-	path             string  // the path shown last
+	leaving          bool
+	fromBar          bool
+	path             string // the path shown last
 	from             ui.Pose
 	posing, starting bool
 	frames           int
@@ -55,10 +56,11 @@ func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
 func (s *shell) followPage(c *ui.Context) {
 	m := &s.move
 	path := s.router.Path()
+
 	if !s.desktopPlaying() || c.Preferences().ReduceMotion {
-		m.cover = ui.Rect{}
+		m.fromBar = false
 	}
-	if m.cover.W > 0 {
+	if m.fromBar {
 		m.path, m.posing = path, false
 		return
 	}
@@ -177,4 +179,11 @@ func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float3
 	st.closing = min(st.closing+1, 2)
 	c.After(60 * time.Millisecond)
 	return true, false
+}
+
+// Match only the same track so that a skip cannot carry the previous sleeve back.
+type playingCoverID string
+
+func coverFlight(id string, anim *ui.Animation) ui.ElementTransition {
+	return ui.ElementTransition{Match: playingCoverID(id), Fly: true, ScaleContent: true, Animation: anim, Colors: true}
 }
