@@ -17,7 +17,7 @@ import (
 const (
 	// artBudget bounds the pixels of the artwork kept, in bytes: what shows
 	// fits, and some of what showed.
-	artBudget = 48 << 20
+	artBudget = 20 << 20
 	// artFirstRetry is how long an image that couldn't load waits at
 	// first, doubling with each failure up to artMaxRetry; an address that
 	// gives no image waits artMissingRetry.
@@ -70,7 +70,8 @@ type artworks struct {
 	clock  uint64
 	// frame is the clock as the last frame began: the images it showed
 	// were used since (trim).
-	frame uint64
+	frame        uint64
+	tracksFrames bool
 	// phosphor tints the artwork as the theme asks.
 	phosphor bool
 	// failing are the hosts whose images failed, until one loads.
@@ -238,6 +239,11 @@ func (a *artworks) load(k artKey) (image.Image, error) {
 	return img, nil
 }
 
+// CatmullRom's scratch buffer takes 32 bytes per output column per
+// source row (about 9 MiB for 600px to 512px). Limit concurrent resizes
+// across windows without serializing downloads or hits in the cache.
+var artScales = make(chan struct{}, 2)
+
 // scaleDown scales img so that its longer side is at most px.
 func scaleDown(img image.Image, px int) image.Image {
 	b := img.Bounds()
@@ -250,13 +256,23 @@ func scaleDown(img image.Image, px int) image.Image {
 	} else {
 		w, h = max(1, w*px/h), px
 	}
+	artScales <- struct{}{}
+	defer func() { <-artScales }()
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
 	return dst
 }
 
 // startFrame marks a frame's start, whose images trim keeps.
-func (a *artworks) startFrame() { a.frame = a.clock }
+func (a *artworks) startFrame() {
+	// Revisit an oversized visible set once the page changes, even when
+	// every new image is a cache hit.
+	if a.bytes > artBudget {
+		a.evict()
+	}
+	a.tracksFrames = true
+	a.frame = a.clock
+}
 
 // trim drops every image the last frame didn't show, as the system runs
 // short of memory (#907): what shows stays, and what showed before loads
@@ -277,7 +293,7 @@ func (a *artworks) evict() {
 		var found bool
 		var min uint64
 		for k, e := range a.m {
-			if e.bmp != nil && (!found || e.used < min) {
+			if e.bmp != nil && (!a.tracksFrames || e.used <= a.frame) && (!found || e.used < min) {
 				oldest, min, found = k, e.used, true
 			}
 		}

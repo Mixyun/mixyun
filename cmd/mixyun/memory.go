@@ -10,7 +10,14 @@ package main
 // as a frame paints, and no frame paints while the screen is off.
 
 import (
+	"runtime"
+	"runtime/debug"
+	"runtime/metrics"
+	"strings"
+	"time"
+
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 // onMemoryWarning has fn run on the main thread as the system runs short of
@@ -23,11 +30,13 @@ func (s *shell) watchMemory() {
 	s.stop = append(s.stop, onMemoryWarning(func() { s.update(s.freeMemory) }))
 }
 
-// freeMemory lets go of what the windows can make again: the artwork the
-// last frame didn't show, and the GIFs of the covers it didn't build. What
-// shows stays, and what showed before loads again from the disk as it
-// shows again.
+// freeMemory drops offscreen artwork and completed background queries.
+// Revisiting an old search can require another request.
 func (s *shell) freeMemory() {
+	s.pruneQueries("search:", 0)
+	s.pruneQueries("search-podcasts:", 0)
+	s.pruneQueries("suggest:", 0)
+	s.searchGroupsCache = searchGroupsCache{}
 	s.art.trim()
 	s.moving.trim()
 }
@@ -48,4 +57,125 @@ func (m *movingCovers) trim() {
 func phoneEffects(fx effects) effects {
 	fx.blur, fx.glow = 0, 0
 	return fx
+}
+
+func (s *shell) idleWindow() {
+	s.idleVideo()
+	s.freeMemory()
+	s.releaseIdleHeap(time.Now())
+}
+
+// Only bound reproducible query results. Other loads include mutable playlist
+// edits, account state, and the queue's paging cursors.
+func queryBudget(key string) (string, int) {
+	switch {
+	case strings.HasPrefix(key, "search:"):
+		return "search:", 6
+	case strings.HasPrefix(key, "search-podcasts:"):
+		return "search-podcasts:", 6
+	case strings.HasPrefix(key, "suggest:"):
+		return "suggest:", 12
+	}
+	return "", 0
+}
+
+func (l *loaded[T]) queryAge() (uint64, bool) {
+	return l.used, l.done && !l.pending && !l.again && !l.refreshing && !l.quiet
+}
+
+// pruneQueries runs on completion or when shedding caches. The most
+// recently viewed results survive Back. Visible and in-flight queries may
+// temporarily take the cache over budget.
+func (s *shell) pruneQueries(prefix string, limit int) {
+	for {
+		count := 0
+		oldest := ""
+		var age uint64
+		for key, entry := range s.loads {
+			if !strings.HasPrefix(key, prefix) {
+				continue
+			}
+			q, ok := entry.(interface{ queryAge() (uint64, bool) })
+			if !ok {
+				continue
+			}
+			used, ready := q.queryAge()
+			if !ready {
+				continue
+			}
+			count++
+			if s.shown[key] || s.showing[key] || (s.searchRun != nil && entry == s.searchRun.result) {
+				continue
+			}
+			if limit == 0 {
+				s.forget(key)
+				continue
+			}
+			if oldest == "" || used < age {
+				oldest, age = key, used
+			}
+		}
+		if count <= limit || oldest == "" {
+			return
+		}
+		s.forget(oldest)
+	}
+}
+
+// Give Back a grace period. Once the listener stays on the player, keep
+// just the visible artwork and current queries. Use the UI clock so a
+// stale wakeup cannot trim a page the listener has returned to.
+func (s *shell) playbackMemory(c *ui.Context) {
+	if runtime.GOOS != "linux" || !s.main {
+		return
+	}
+	if s.router.Path() != "/now-playing" {
+		s.playerSince = time.Time{}
+		return
+	}
+	now := c.Now()
+	if s.playerSince.IsZero() {
+		s.playerSince = now
+		s.playerTrimmed = false
+	}
+	if s.playerTrimmed {
+		return
+	}
+	if left := playerGrace - now.Sub(s.playerSince); left > 0 {
+		c.After(left)
+		return
+	}
+	s.playerTrimmed = true
+	s.freeMemory()
+	s.releaseIdleHeap(time.Now())
+}
+
+const playerGrace = 10 * time.Second
+
+var trimNativeHeap = func() {}
+
+// A burst of large temporary images can leave many pages resident until
+// the next GC. Only scavenge a large heap after settling or hiding, off
+// the UI thread, and at most once per minute across those events.
+func (s *shell) releaseIdleHeap(now time.Time) {
+	if runtime.GOOS != "linux" || !s.main || now.Sub(s.lastRelease) < time.Minute {
+		return
+	}
+	s.lastRelease = now
+	go func() {
+		samples := []metrics.Sample{
+			{Name: "/memory/classes/heap/objects:bytes"},
+			{Name: "/memory/classes/heap/free:bytes"},
+			{Name: "/memory/classes/heap/unused:bytes"},
+		}
+		metrics.Read(samples)
+		var heap uint64
+		for _, sample := range samples {
+			heap += sample.Value.Uint64()
+		}
+		if heap >= 96<<20 {
+			debug.FreeOSMemory()
+			trimNativeHeap()
+		}
+	}()
 }
