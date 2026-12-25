@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -177,11 +178,30 @@ func TestNowPlayingCentersSongEnds(t *testing.T) {
 }
 
 func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
+	for _, mode := range []string{"standard", "reduced"} {
+		t.Run(mode, func(t *testing.T) {
+			checkSeekAfterScroll(t, mode)
+		})
+	}
+}
+
+func checkSeekAfterScroll(t *testing.T, mode string) {
+	t.Helper()
 	var lines []lyrics.Line
 	for i := range 45 {
 		lines = append(lines, lyrics.Line{TimeMs: i * 5000, Text: "line " + count(i)})
 	}
 	s, tt := sungOn(t, "/now-playing", "en", lines, 2*time.Second)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: mode == "reduced"})
+	tt.Frame()
+	// Capture the actual interaction frames without advancing the test clock.
+	capture := func(name string) {
+		t.Helper()
+		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+			saveRenderFrame(t, tt, dir, "seek-"+mode+"-"+name)
+		}
+	}
+	capture("01-start")
 	row, ok := tt.Find("line 2")
 	if !ok {
 		t.Fatal("missing lyric row")
@@ -192,6 +212,7 @@ func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 	if !readingLyrics(view) {
 		t.Fatal("scroll did not reach the lyrics")
 	}
+	capture("02-read")
 	bar, ok := tt.Find("Seek")
 	if !ok {
 		t.Fatal("missing progress slider")
@@ -199,11 +220,13 @@ func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 	y := bar.Y + bar.H/2
 	tt.Press(bar.X+bar.W/4, y)
 	tt.Frame()
+	capture("03-press")
 	tt.Move(bar.X+bar.W/2, y)
 	tt.Frame()
 	if !readingLyrics(view) {
 		t.Fatal("drag interrupted reading before release")
 	}
+	capture("04-drag")
 	tt.Release(bar.X+bar.W/2, y)
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return (st.Position - 100*time.Second).Abs() < 2*time.Second })
@@ -212,4 +235,10 @@ func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 	if readingLyrics(view) || view.scrolled != 20 || !tt.HasText("line 20") {
 		t.Fatalf("after seek at %v, following line %d, visible %q", s.st.Position, view.scrolled, tt.Texts())
 	}
+	tt.Advance(time.Second)
+	r, ok := tt.Find("line 20")
+	if y := r.Y + r.H/2; !ok || y < 430 || y > 470 {
+		t.Fatalf("after seek, line 20 at %v, want center near 450", r)
+	}
+	capture("05-follow")
 }
