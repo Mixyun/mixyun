@@ -256,7 +256,7 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 ### 最终提交与 CI
 
 - 最终代码提交：`670a6c58`（合并主线提交 `dfee1431`，基于 `origin/main` `4337c02b`）；PR：#277 https://github.com/Mixyun/mixyun/pull/277 。
-- CI run `51819305407`（2026-12-26）：Go Ubuntu、Go Windows、Go macOS、Nix and desktop checks、The release build on Ubuntu、Flatpak、Flatpak (Arm64)、Android、Audio output、linux/windows/mac/linux-arm packaging、Plugin SDK、Visual comparison、Website 全部通过；文档更新由后续 docs-only CI 校验。
+- CI run `51819305407`（2026-12-26）：Go Ubuntu、Go Windows、Go macOS、Nix and desktop checks、The release build on Ubuntu、Flatpak、Flatpak (Arm64)、Android、Audio output、linux/windows/mac/linux-arm packaging、Plugin SDK、Visual comparison、Website 全部通过；文档更新提交后再次运行完整 CI 校验（最新运行见 PR checks）。
 - 合并待用户审查与明确批准；本轮未执行合并。
 
 ### 性能实测（真实二进制 / 同机对照）
