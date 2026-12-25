@@ -192,3 +192,14 @@ func paintKnob(p *ui.Painter, t *ui.Theme, k ui.Rect, held float32, focus bool) 
 		p.FocusRing(k, [4]float32{rad, rad, rad, rad})
 	}
 }
+
+// playbackFrame follows the display during active playback drawings. Keep
+// the cheaper cadence on phones and software renderers. Callers handle
+// silent, idle and reduced-motion states before requesting a repaint.
+func playbackFrame(p *ui.Painter, fallback float32) {
+	if !onPhone && p.Accelerated() {
+		p.AnimationFrame()
+		return
+	}
+	p.AnimationFrameRate(fallback)
+}
