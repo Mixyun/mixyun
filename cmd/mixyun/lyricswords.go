@@ -77,7 +77,6 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 	c := ui.Current()
 	l := &sungLine{}
 	dir := ui.Untrack(c.Direction)
-	still := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	state := func() player.State {
 		switch {
 		case o.stateFn != nil:
@@ -106,6 +105,7 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 	return e.Style(style.Font(font.Family), style.FontWeight(style.Weight(font.Weight)), style.TextColor(lit.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
 		g := l.layout(sungKey{text, font, r.W - 2*padX, dir}, words)
 		at := l.clock.at(p.Now())
+		still := p.ReduceMotion()
 		fill, next := l.light(words, at, still)
 		g.paint(p, r.X+padX, r.Y+padY, fill, lit, dim, &l.buf)
 		wake := next

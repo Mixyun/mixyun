@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -1106,7 +1107,16 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			v, err := get(ctx)
-			done := func(fn func()) { s.updateLoad(fn, key) }
+			changed := true
+			done := func(fn func()) {
+				s.updateWith(fn, func() bool {
+					// A refreshed answer that same as the last tells no page to remake.
+					if !changed {
+						return false
+					}
+					return strings.HasPrefix(key, "clip:") || s.used[key] || s.shown[key] || s.showing[key]
+				})
+			}
 			if key == outputDevicesKey {
 				done = s.updateNoPage
 			}
@@ -1129,6 +1139,9 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 				}
 				if trackID, isLyrics := strings.CutPrefix(key, "lyrics:"); isLyrics && l.done && err == nil {
 					s.updateTrackLyricsExtras(trackID, l.value, v)
+				}
+				if l.done && err == nil && l.err == nil && reflect.DeepEqual(l.value, v) {
+					changed = false
 				}
 				l.value, l.err, l.done = v, err, true
 				l.at = time.Now().Round(0)
