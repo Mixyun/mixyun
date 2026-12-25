@@ -133,7 +133,10 @@ func (s *shell) refreshChromeLater() {
 }
 
 func (s *shell) frameTick() {
+	s.art.startFrame()
+	s.moving.frameAt = s.moving.clock()
 	s.followDarkModeSchedule()
+	s.followArtwork()
 	s.keepYouTubePlaylists()
 	s.keepSpotifyPlaylists()
 	s.keepYouTubeSongs()
