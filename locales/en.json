@@ -3940,8 +3940,10 @@
     }
   },
   "marketplaceCommunity": "Made by the community, reviewed in the open. ",
+  "marketplaceRefresh": "refresh plugins",
   "marketplaceEnable": "enable",
   "marketplaceInstall": "install",
+  "marketplaceInstallAndSignIn": "install and sign in",
   "marketplaceInstallTitle": "install {name}",
   "@marketplaceInstallTitle": {
     "placeholders": {

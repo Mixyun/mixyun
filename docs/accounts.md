@@ -320,7 +320,7 @@ Connect a WebDAV music folder (such as fnOS / 飞牛 NAS) in Settings › Accoun
 
 ## Plugin music sources
 
-Enabled music-source plugins installed from the [Marketplace](marketplace.md) that declare `auth` support appear natively under Settings › Accounts — displaying your signed-in account name, avatar, and Sign out button, or a **QR sign-in** button when the plugin supports QR authentication. Once signed in, the plugin's playlists, liked songs, Home shelves, and Roam candidates appear across Mixyun's native pages.
+Enabled music-source plugins installed from the [Marketplace](marketplace.md) that declare `auth` support appear natively under Settings › Accounts — displaying your signed-in account name, avatar, and Sign out button, or a **QR sign-in** button when the plugin supports QR authentication. Their marketplace card offers the same QR sign-in directly, and installs the plugin as part of signing in when needed. Once signed in, the plugin's playlists, liked songs, Home shelves, and Roam candidates appear across Mixyun's native pages.
 
 ## Signing out
 

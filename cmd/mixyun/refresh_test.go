@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -381,26 +382,25 @@ export default function activate(api) {
 	until(t, s, tt, "the render of the refresh", func() bool { return tt.HasText("rendered 2") })
 }
 
-// TestRefreshRegistry asks the community registry itself on a refresh of
-// the marketplace, past the answer the app keeps for ten minutes, which
-// coming back to the page shows.
+// TestRefreshRegistry asks the community registry itself from the marketplace
+// plugin refresh button, past the answer the app keeps for ten minutes.
 func TestRefreshRegistry(t *testing.T) {
 	s := newTestShell(t)
 	community := t.TempDir()
 	s.a.ReadCommunityFrom(community)
-	theme := func(id, name string) string {
-		return `{"id": "` + id + `", "name": "` + name + `", "version": "1.0.0", "author": "A", "path": "themes/` + id + `", "files": ["theme.json"]}`
+	plugin := func(id, name string) string {
+		return `{"id": "` + id + `", "name": "` + name + `", "version": "1.0.0", "author": "A", "path": "plugins/` + id + `", "main": "index.js", "files": ["plugin.json", "index.js"]}`
 	}
-	publish := func(themes ...string) {
+	publish := func(plugins ...string) {
 		t.Helper()
-		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/", "themes": [` + strings.Join(themes, ", ") + `], "plugins": []}`
+		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/", "themes": [], "plugins": [` + strings.Join(plugins, ", ") + `]}`
 		if err := os.WriteFile(filepath.Join(community, "registry-2.json"), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	publish(theme("neon-nights", "Neon Nights"))
+	publish(plugin("neon-nights", "Neon Nights"))
 	tt := tester(t, s)
-	show(s, tt, "/marketplace")
+	show(s, tt, "/marketplace/plugins")
 	came := func() bool { return s.loads["registry"].(*loaded[addons.Registry]).done }
 	until(t, s, tt, "the registry", came)
 	// What another test kept of the registry goes.
@@ -410,14 +410,14 @@ func TestRefreshRegistry(t *testing.T) {
 		t.Fatalf("the marketplace doesn't show the registry: %q", tt.Texts())
 	}
 
-	publish(theme("neon-nights", "Neon Nights"), theme("paper-mint", "Paper Mint"))
+	publish(plugin("neon-nights", "Neon Nights"), plugin("paper-mint", "Paper Mint"))
 	s.forget("registry") // as the page's try again
 	tt.Frame()
 	until(t, s, tt, "the registry again", came)
 	if tt.HasText("paper mint") {
 		t.Fatal("the registry kept for ten minutes didn't keep")
 	}
-	pressRefresh(t, tt)
+	click(t, s, tt, locales.MarketplaceRefresh())
 	waitRefreshed(t, s, tt)
 	if !tt.HasText("paper mint") {
 		t.Errorf("the refresh didn't ask the registry: %q", tt.Texts())

@@ -56,6 +56,12 @@ func (s *shell) pluginSettings(c *ui.Context) {
 // enablePlugin enables a plugin, once the user said they trust it, or
 // disables it.
 func (s *shell) enablePlugin(p addons.Plugin, on bool) {
+	s.enablePluginThen(p, on, nil)
+}
+
+// enablePluginThen enables or disables a plugin and runs done after the
+// change when enabling succeeded.
+func (s *shell) enablePluginThen(p addons.Plugin, on bool, done func()) {
 	set := func() {
 		ids := slices.DeleteFunc(slices.Clone(s.set.EnabledPlugins), func(id string) bool { return id == p.ID })
 		if on {
@@ -63,6 +69,12 @@ func (s *shell) enablePlugin(p addons.Plugin, on bool) {
 		}
 		s.set.EnabledPlugins = ids
 		s.save()
+		if on {
+			s.syncPlugins()
+			if done != nil {
+				done()
+			}
+		}
 	}
 	if !on || p.Builtin {
 		set()

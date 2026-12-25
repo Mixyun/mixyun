@@ -14436,6 +14436,16 @@ func (msgs Messages) MarketplaceCommunity() string {
 	return Catalog.Format(msgs.locale, "marketplaceCommunity", nil)
 }
 
+// MarketplaceRefresh says "refresh plugins"
+// in the language the app shows.
+func MarketplaceRefresh() string { return In(i18n.Locale()).MarketplaceRefresh() }
+
+// MarketplaceRefresh says "refresh plugins"
+// in the language of msgs.
+func (msgs Messages) MarketplaceRefresh() string {
+	return Catalog.Format(msgs.locale, "marketplaceRefresh", nil)
+}
+
 // MarketplaceEnable says "enable"
 // in the language the app shows.
 func MarketplaceEnable() string { return In(i18n.Locale()).MarketplaceEnable() }
@@ -14454,6 +14464,16 @@ func MarketplaceInstall() string { return In(i18n.Locale()).MarketplaceInstall()
 // in the language of msgs.
 func (msgs Messages) MarketplaceInstall() string {
 	return Catalog.Format(msgs.locale, "marketplaceInstall", nil)
+}
+
+// MarketplaceInstallAndSignIn says "install and sign in"
+// in the language the app shows.
+func MarketplaceInstallAndSignIn() string { return In(i18n.Locale()).MarketplaceInstallAndSignIn() }
+
+// MarketplaceInstallAndSignIn says "install and sign in"
+// in the language of msgs.
+func (msgs Messages) MarketplaceInstallAndSignIn() string {
+	return Catalog.Format(msgs.locale, "marketplaceInstallAndSignIn", nil)
 }
 
 // MarketplaceInstallTitle says "install {name}"

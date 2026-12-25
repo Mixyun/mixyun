@@ -46,11 +46,20 @@ it the theme of the mode the computer is in now.
    > trust.
 
    followed by what the plugin asks for.
-2. Once it's installed, the toast offers **enable**. A plugin doesn't run
-   until you enable it.
-3. To enable it later, or turn it off, use its switch in Settings ›
-   Plugins › Installed plugins. Enabling it there asks you to trust it
-   first, as installing does.
+2. Once a plugin is installed, the toast offers **enable**. A plugin
+   doesn't run until you enable it. Music-source plugins are enabled as
+   they install instead.
+3. A music-source plugin that supports account sign-in shows its account
+   state or **QR sign-in** on its marketplace card. If it is not installed
+   yet, its card offers **install and sign in**: Mixyun installs and
+   enables the plugin and opens its QR code on the marketplace, so you
+   can sign in without opening Settings › Accounts. Plugins that offer
+   QR sign-in before they run, such as NetEase Cloud Music, QQ Music and
+   Bilibili, show that combined button; any plugin whose source declares
+   QR sign-in gets the same sign-in button once installed.
+4. To enable or turn off an installed plugin later, use its switch in
+   Settings › Plugins. Enabling it there asks you to trust it first, as
+   installing does.
 
 A plugin that fails to start says why, in a notice and on its row in
 Settings › Plugins ("failed:" and the reason); **reload** tries it again. A
@@ -64,9 +73,9 @@ A plugin runs in an isolated JavaScript engine (Sobek) inside Mixyun,
 not in a browser. Through the [Plugin API v2](plugins.md#the-api), it can:
 
 - register **music sources** (`api.sources.register`) that integrate natively
-  into Settings › Accounts (including QR sign-in), Home shelves, unified
-  Search, Library source tabs and merged favorites/playlists, Roam, and the
-  terminal client (`mixyun`);
+  into Settings › Accounts and the marketplace card (including QR sign-in),
+  Home shelves, unified Search, Library source tabs and merged
+  favorites/playlists, Roam, and the terminal client (`mixyun`);
 - register **lyrics providers** (`api.lyrics.registerProvider`) that join
   Mixyun's lyrics source order and per-track lyrics picker;
 - add **pages**, with an item of their own in the sidebar;
