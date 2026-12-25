@@ -166,7 +166,7 @@ func (c songClock) repaint(p *ui.Painter, wake time.Duration) {
 		return
 	}
 	if wake == 0 {
-		p.AnimationFrameRate(60)
+		playbackFrame(p, 60)
 	} else if delay := time.Duration(float64(wake) / c.speed); delay <= glide-now.Sub(c.seen) {
 		p.After(delay)
 	}

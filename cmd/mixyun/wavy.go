@@ -21,10 +21,6 @@ const (
 	waveHeight = 2.5
 	// wavePeriod is how long the wave takes to move its length along.
 	wavePeriod = 2 * time.Second
-	// waveRate is how many frames a second the wave moves at: it moves
-	// half a DIP a frame, which more frames, each painting the window again,
-	// would show no more smoothly.
-	waveRate = 30
 	// waveEase is how long the wave takes to lie flat as the track pauses,
 	// and to rise again as it plays.
 	waveEase = 400 * time.Millisecond
@@ -127,7 +123,7 @@ func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height f
 	phase := float32(0)
 	if !still {
 		phase = wavePhase(p.Now())
-		p.AnimationFrameRate(waveRate)
+		playbackFrame(p, 30)
 	}
 	*points = wavePoints((*points)[:0], x0, x1, cy, height, phase)
 	for i := range *points {

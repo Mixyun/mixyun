@@ -213,7 +213,7 @@ func (s *shell) visualizer(c *ui.Context, height float32) {
 			p.Fill(ui.Rect{X: r.X + float32(i)*w + 1, Y: y, W: w - 2, H: h}, ink, (w-2)/2)
 		}
 		if visible {
-			p.AnimationFrameRate(60)
+			playbackFrame(p, 60)
 		} else {
 			// Silent tracks still return a full array of zeroes.
 			p.After(100 * time.Millisecond)

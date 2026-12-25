@@ -15,7 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-func registerDesktopSource(t *testing.T, s *shell, id, name string, search func(context.Context, string) ([]media.Track, error)) (func(), media.Source) {
+func registerDesktopSource(t testing.TB, s *shell, id, name string, search func(context.Context, string) ([]media.Track, error)) (func(), media.Source) {
 	t.Helper()
 	remove, err := s.a.PluginSources().Register(id, "Plugin", id, name, []string{"*.kugou.com"}, search,
 		func(context.Context, media.Track) (pluginsources.Audio, error) {
@@ -170,5 +170,28 @@ func TestPluginSourceFrameSnapshotStaysConsistent(t *testing.T) {
 	}
 	if got := mergeResults(s.ofSourcesOn(response), allScope, s.pluginSearchSources()...); len(got.Tracks) != 0 {
 		t.Fatalf("the next frame still selects plugin results: %+v", got)
+	}
+}
+
+// BenchmarkFrameInputs measures recurring work shared by all desktop pages.
+func BenchmarkFrameInputs(b *testing.B) {
+	s := newTestShell(b)
+	for i := range 6 {
+		id := fmt.Sprintf("source%d", i)
+		remove, _ := registerDesktopSource(b, s, id, id, func(context.Context, string) ([]media.Track, error) { return nil, nil })
+		b.Cleanup(remove)
+	}
+	s.captureSearchSources()
+	cmds := s.commands()
+	s.set.Shortcuts = map[string]string{"player.toggle": "Ctrl+Space", "player.next": "Alt+ArrowRight"}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		s.captureSearchSources()
+		for _, cmd := range cmds {
+			for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
+				parseShortcut(keys)
+			}
+		}
 	}
 }

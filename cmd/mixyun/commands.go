@@ -212,9 +212,9 @@ func (s *shell) givenAway(id, keys string) bool {
 var alsoKeys = map[string][]string{"view.zoomIn": {"Mod+Shift+="}}
 
 // shortcutsOf are all the shortcuts of a command.
-func (s *shell) shortcutsOf(cmd command) []string {
+func (s *shell) shortcutsOf(cmd command, buf *[2]string) []string {
 	keys := s.shortcutOf(cmd)
-	all := []string{keys}
+	all := append(buf[:0], keys)
 	if _, custom := s.set.Shortcuts[cmd.id]; !custom && keys == cmd.shortcut {
 		for _, more := range alsoKeys[cmd.id] {
 			if !s.givenAway(cmd.id, more) {
@@ -295,14 +295,19 @@ func parseShortcut(s string) (ui.Modifiers, ui.Key, bool) {
 	if s == "" {
 		return 0, 0, false
 	}
-	parts := strings.Split(s, "+")
-	// "Mod++" ends in a plus key, which has no name of its own here.
-	key, ok := keyNames[parts[len(parts)-1]]
-	if !ok {
-		return 0, 0, false
-	}
+	// This runs for every binding on each page build. Walk the modifiers
+	// without allocating a slice of parts for each comparison.
 	var mods ui.Modifiers
-	for _, p := range parts[:len(parts)-1] {
+	for {
+		p, rest, more := strings.Cut(s, "+")
+		if !more {
+			key, ok := keyNames[p]
+			if !ok {
+				return 0, 0, false
+			}
+			return mods, key, true
+		}
+		s = rest
 		switch p {
 		case "Mod":
 			mods |= ui.Cmd
@@ -318,7 +323,6 @@ func parseShortcut(s string) (ui.Modifiers, ui.Key, bool) {
 			return 0, 0, false
 		}
 	}
-	return mods, key, true
 }
 
 // shortcutLabel writes a shortcut as the system does: ⌘K on macOS, Ctrl+K
@@ -350,7 +354,7 @@ func (s *shell) runShortcuts(c *ui.Context) {
 		return
 	}
 	for _, cmd := range s.commands() {
-		for _, keys := range s.shortcutsOf(cmd) {
+		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
 			mods, key, ok := parseShortcut(keys)
 			if !ok {
 				continue
@@ -375,7 +379,7 @@ func (s *shell) runZoomShortcuts(c *ui.Context) {
 		if !isZoom(cmd.id) {
 			continue
 		}
-		for _, keys := range s.shortcutsOf(cmd) {
+		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
 			if mods, key, ok := parseShortcut(keys); ok && c.Shortcut(mods, key) {
 				cmd.run()
 			}

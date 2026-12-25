@@ -274,8 +274,9 @@ type shell struct {
 	// frameSearchSources is the plugin sources captured once at the start
 	// of a frame, so scope indices, labels and result selection all use the
 	// same ordered list even if a plugin unregisters a source mid-frame.
-	frameSearchSources []searchSourceInfo
-	frameSourcesSet    bool
+	frameSearchSources   []searchSourceInfo
+	frameSourcesSet      bool
+	frameSourcesRevision uint64
 	// searchSort is the order chosen for the search results (searchsort.go).
 	searchSort        searchSorting
 	searchGroups      searchGroupState
