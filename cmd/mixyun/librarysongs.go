@@ -88,6 +88,7 @@ func (s *shell) saveSong(t media.Track, on bool) {
 	key := "song:" + t.ID
 	s.keeping[key] = true
 	s.listSong(t, on)
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

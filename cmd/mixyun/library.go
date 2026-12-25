@@ -187,7 +187,6 @@ func (s *shell) libraryPage(tab string) {
 func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 	s.pageHeader(locales.RailLibrary(), nil, nil)
 	k := &s.lk
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for i, group := range phoneLibraryGroups {
 		var visible []int
 		for _, section := range group {
@@ -210,17 +209,12 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 				if at >= firstPlugin {
 					glyph = "disc"
 				}
-				// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-				// TODO(mygo 1.0): .Radius(k.radiusSm + max(8, 0.75*k.gap)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				tile := s.buttonBase().Style(style.Height(88), style.Padding(14), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Background(k.surface), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(k.words(label))
 				tile.OnClick(func() {
 					s.navigate(libraryPath(section))
 				})
 				tile.Children(func() {
-					// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(icon(glyph)).Style(style.FontSize(24), style.TextColor(k.text))
-					// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					k.labelWeight(ui.Text(k.words(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
 				})
 			}
@@ -230,12 +224,8 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 
 func (s *shell) phoneLibraryHeading(title string) {
 	s.headTitle = title
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !tabBarNames(s) {
 		k := &s.lk
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontSize(k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(title)).Style(style.Font(k.display), style.FontSize(k.titleSize()), style.FontWeight(style.Weight(k.titleWeight())), style.Margin(8, 0, 16, 0))
 	}
 }
@@ -279,22 +269,13 @@ func (s *shell) likedSongs(entries []pluginsources.Entry) {
 		}
 	}
 	liked := s.libraryLikes.merge(lists)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(liked) == 0 {
 		if pending {
 			return
 		}
 		tok := k.tokens()
-		// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .PaddingY(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Gap(tok.Space2), style.Padding(tok.Space4, 0, tok.Space4, 0)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(tok.TypeSubtitle) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(locales.LibraryNothingLiked())).Style(style.FontSize(tok.TypeSubtitle), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.text))
-			// TODO(mygo 1.0): .FontSize(tok.TypeBody) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.LibraryLikedHint()).Style(style.FontSize(tok.TypeBody), style.TextColor(k.muted), style.MaxWidth(640))
 		})
 		return
@@ -304,14 +285,11 @@ func (s *shell) likedSongs(entries []pluginsources.Entry) {
 	s.trackList("liked", view.tracks, trackListOptions{art: true, album: true,
 		empty: locales.LibraryNoLikedMatch(s.searching("liked")),
 		sourceSlot: func(_ int, t media.Track, current bool) {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if _, _, plugin := media.ParsePluginSource(t.Source); plugin && !s.phone.on {
 				ink := k.muted
 				if current {
 					ink = k.selectedSub
 				}
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(sourceName(t.Source)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MaxWidth(96), style.SingleLine(true))
 				return
 			}
@@ -398,7 +376,6 @@ func (s *shell) newMixTile() {
 	})
 }
 
-// TODO(mygo 1.0): move this per-shell signal into shell.clearingHistory in native.go.
 var clearingHistorySignals = map[*shell]*ui.Signal[bool]{}
 
 func (s *shell) clearingHistorySignal() *ui.Signal[bool] {
@@ -413,15 +390,8 @@ func (s *shell) clearingHistorySignal() *ui.Signal[bool] {
 func (s *shell) history() {
 	k := &s.lk
 	plays := s.svc.Collection.History(300)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(plays) == 0 {
-		// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(locales.LibraryNoHistory())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
-		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.LibraryHistoryHint()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		return
 	}
@@ -430,7 +400,6 @@ func (s *shell) history() {
 		tracks[i] = p.Track
 	}
 	ui.Row().Style(style.Margin(0, 0, 16)).Children(func() {
-		// TODO(mygo 1.0): move this per-shell signal into shell.clearingHistory in native.go.
 		s.button("clear-history", locales.LibraryClearHistory(), false).OnClick(func() {
 			s.clearingHistorySignal().Set(true)
 		})
@@ -439,6 +408,7 @@ func (s *shell) history() {
 		if err := s.svc.Collection.ClearHistory(); err != nil {
 			s.pushNote(noticeOf(err))
 		}
+		s.refreshPageView()
 	})
 	s.trackList("history", tracks, trackListOptions{art: true, album: true})
 }
@@ -446,6 +416,12 @@ func (s *shell) history() {
 // serviceLibrary shows a service's playlists, albums and followed artists,
 // then its liked songs. A list that came in part shows what came, and
 // says how much, with Try again.
+// nearShelf builds of the shelf keyed key the tiles near where it
+// scrolled, again as it scrolls.
+func (s *shell) nearShelf(key string, n int, tile func(i int)) {
+	s.nearShelfTiles(key, n, tile)
+}
+
 func (s *shell) serviceLibrary(key string,
 	playlists *loaded[[]media.Playlist], albums *loaded[[]media.Album], artists *loaded[[]media.Artist],
 	liked func()) {
@@ -490,14 +466,14 @@ func (s *shell) serviceLibrary(key string,
 	if len(albums.value) > 0 {
 		s.shelf(key+"-albums", locales.LibraryAlbums(), func() {
 			groups := s.albumGroups(key+"-album", albums.value)
-			s.nearShelfTiles(key+"-albums", len(groups), func(i int) {
+			s.nearShelf(key+"-albums", len(groups), func(i int) {
 				s.albumTile(key+"-album-"+count(i), s.preferredVersion(groups[i]))
 			})
 		})
 	}
 	if len(artists.value) > 0 {
 		s.shelf(key+"-artists", locales.LibraryArtistsFollowed(), func() {
-			s.nearShelfTiles(key+"-artists", len(artists.value), func(i int) {
+			s.nearShelf(key+"-artists", len(artists.value), func(i int) {
 				s.artistTile(key+"-artist-"+count(i), artists.value[i])
 			})
 		})
@@ -517,7 +493,7 @@ func (s *shell) servicePlaylistShelf(key string, playlists []media.Playlist, lin
 	}
 	if len(own) > 0 || links != nil {
 		s.shelfWith(key+"-playlists", locales.LibraryPlaylists(), links, func() {
-			s.nearShelfTiles(key+"-playlists", len(own), func(j int) {
+			s.nearShelf(key+"-playlists", len(own), func(j int) {
 				i := own[j]
 				s.playlistTileWith(key+"-playlist-"+count(i), playlists[i], more)
 			})
@@ -553,9 +529,9 @@ func (s *shell) spotifyLibrary() {
 			s.trackList("spotify-liked", tracks, trackListOptions{art: true, album: true, empty: locales.LibraryNoSpotifyLiked()})
 			if len(tracks) < first.value.Total {
 				label := locales.LibraryLoadMore(count(len(tracks)), count(first.value.Total))
-				// TODO(mygo 1.0): this handler changes s.loadingMore, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				s.button("spotify-more", label, false).Disabled(s.loadingMore).OnClick(func() {
 					s.loadingMore = true
+					s.refreshPageView()
 					go func(at, offset int) {
 						page, err := col.SpotifyLikedTracks(context.Background(), offset)
 						s.update(func() { s.tookSpotifyLiked(first, at, page, err) })
@@ -576,6 +552,7 @@ func (s *shell) tookSpotifyLiked(first *loaded[app.TrackPage], at int, page app.
 	case s.spotifyLikedOf == first && s.spotifyLikedAt == at:
 		s.spotifyLiked = append(s.spotifyLiked, page.Tracks...)
 	}
+	s.refreshPageView()
 }
 
 func (s *shell) youtubeLibrary() {

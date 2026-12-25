@@ -19,8 +19,6 @@ import (
 )
 
 // playbackMarks returns the parts and highlight of the track that plays.
-// TODO(mygo 1.0): playbackui.Model does not publish Parts/Highlight as
-// signals yet; read the player's real snapshot until the model exposes them.
 func (s *shell) playbackMarks() ([]player.Part, time.Duration) {
 	if st := s.p.State(); len(st.Parts) > 0 || st.Highlight > 0 || s.playback != nil {
 		return st.Parts, st.Highlight

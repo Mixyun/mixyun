@@ -58,10 +58,8 @@ func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 		key, lists := s.pluginPlaylists(source)
 		switch {
 		case !lists.done:
-			// TODO(mygo 1.0): loading no longer takes a context: give the key to the element it makes with .Key
 			s.loading()
 		case lists.err != nil:
-			// TODO(mygo 1.0): problem no longer takes a context: give the key to the element it makes with .Key
 			s.problem(lists.err, func() { s.forget(key) })
 		case len(lists.value) == 0:
 			s.sectionTitle(locales.LibraryPlaylists())
@@ -75,10 +73,8 @@ func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 		key, liked := s.pluginLiked(source)
 		switch {
 		case !liked.done:
-			// TODO(mygo 1.0): loading no longer takes a context: give the key to the element it makes with .Key
 			s.loading()
 		case liked.err != nil:
-			// TODO(mygo 1.0): problem no longer takes a context: give the key to the element it makes with .Key
 			s.problem(liked.err, func() { s.forget(key) })
 		default:
 			view := s.trackTools(key, "list", liked.value)
@@ -106,13 +102,11 @@ func (s *shell) pluginLiked(source media.Source) (string, *loaded[[]media.Track]
 // A pending or failed source leaves the rest of the library usable.
 func showLibraryLoad[T any](s *shell, key, name string, l *loaded[[]T]) bool {
 	if !l.done {
-		// TODO(mygo 1.0): loading no longer takes a context: give the key to the element it makes with .Key
 		s.loading()
 		return true
 	}
 	if l.err != nil {
 		s.sectionTitle(name)
-		// TODO(mygo 1.0): problem no longer takes a context: give the key to the element it makes with .Key
 		s.problem(l.err, func() { s.forget(key) })
 	}
 	return false

@@ -197,6 +197,7 @@ func (s *shell) versionSwitch(id, shown string) {
 					s.versions.shown = map[string]string{}
 				}
 				s.versions.shown[id] = g[v].ID
+				s.refreshPageView()
 			}
 		}, labels...)
 	})

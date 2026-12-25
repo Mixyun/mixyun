@@ -98,7 +98,6 @@ func (s *shell) taskbarPlayerView() {
 				}),
 			)
 			art.Children(func() {
-				// TODO(mygo 1.0): artwork cache loads are not signals yet.
 				ui.Dynamic(func() {
 					if b := artBmp(); b != nil {
 						ui.Image(b).Fit(ui.Cover).Style(

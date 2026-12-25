@@ -76,7 +76,6 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 					ui.Text(locales.AccountSettingsSpotifyRedirect())
 					ui.Text(sp.RedirectURI).Style(style.Font(monospace()))
 					ui.Text(" ")
-					// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					s.linkOf(locales.AccountSettingsCopy(), "").OnClick(func() {
 						c.WriteClipboard(sp.RedirectURI)
 						s.pushNote(notice(locales.AccountSettingsCopiedRedirect()))
@@ -111,7 +110,6 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 				if clientID != nil {
 					id = strings.TrimSpace(clientID.text)
 				}
-				// TODO(mygo 1.0): this handler changes s.set.SpotifyClientID, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				s.button("spotify-in", label, true).Disabled(busy || id == "").OnClick(func() {
 					if id != s.set.SpotifyClientID {
 						s.set.SpotifyClientID = id
@@ -154,7 +152,6 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 				if s.signingIn == "youtube" {
 					label = locales.AccountSettingsWaitingWindow()
 				}
-				// TODO(mygo 1.0): this handler changes s.youtubeCookies.problem, s.youtubePick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				s.button("youtube-in", label, true).Disabled(busy).OnClick(func() {
 					s.youtubeCookies.problem, s.youtubePick = "", false
 					s.account("youtube", locales.AccountSettingsYouTubeSignedIn(), func(ctx context.Context) error {
@@ -255,10 +252,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 		})
 		s.hint(locales.AccountSettingsYouTubeImportHint())
 		ui.Column().Style(style.Gap(8), style.Padding(14, 0)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.AccountSettingsYouTubePasteTitle()).Style(style.FontSize(k.bodySize()))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720))
 			keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88), style.MaxWidth(720)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
 				yc.pasted = pasted.Peek()
@@ -441,7 +435,6 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 						if busy {
 							label = locales.AccountSettingsWaitingLastfm()
 						}
-						// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						s.button("lastfm-again", label, true).Disabled(busy).OnClick(func() {
 							s.pushNote(notice(locales.AccountSettingsApproveLastfm()))
 							s.account("lastfm", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error { return s.svc.Accounts.LastfmReconnect(ctx) })
@@ -529,10 +522,7 @@ func (s *shell) steps(steps ...func()) {
 	ui.Column().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 		for i, step := range steps {
 			ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("%d.", i+1).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Width(20), style.NoShrink(true))
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.RichText(func() { step() }).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0))
 			})
 		}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -62,6 +63,18 @@ func OpenMini(a *app.App) *mygo.Window {
 	return s.win
 }
 
+// miniPlayback is the mini player's playback model. A test shares one shell
+// among several testers; each tester then gets a fresh model reading the
+// player's current state, while a real mini window keeps the shell's.
+func (s *shell) miniPlayback(c *ui.Context) *playbackui.Model {
+	if s.playback != nil && s.win == nil {
+		m := playbackui.New(s.p, c.Post)
+		ui.OnCleanup(m.Close)
+		return m
+	}
+	return s.usePlayback(c)
+}
+
 // miniLayout is the geometry of the mini player at a window size.
 type miniLayout struct {
 	w, h, part, room, side float32
@@ -86,14 +99,12 @@ func (s *shell) miniFrameOf(w, h float32) miniLayout {
 // controls moves the window.
 func (s *shell) miniView() {
 	c := ui.Current()
-	m := s.usePlayback(c)
+	m := s.miniPlayback(c)
 	s.applyMiniZoom()
 	// The mini player runs no shortcuts (#38) but the zoom's, and Escape,
 	// which closes its panel: pointerKeys leaves its controls no keys.
 	s.plainKeys = s.plainKeys[:0]
 	s.runZoomShortcuts()
-	// TODO(mygo 1.0): followArtwork still reads s.st.Current; it needs the
-	// shell's artwork accent state to follow playbackui signals.
 	s.followArtwork()
 	c.SetTheme(&s.lk.theme)
 	s.toasts()
@@ -115,7 +126,7 @@ func (s *shell) miniView() {
 	})
 	below := func() bool {
 		_ = layout.Get()
-		return s.mini.below
+		return s.mini.belowSig.Get()
 	}
 	row := ui.NewMemo(func() miniRow {
 		l := layout.Get()
@@ -155,16 +166,15 @@ func (s *shell) miniView() {
 		})
 	})
 	s.miniEscape()
-	// TODO(mygo 1.0): miniwindow.go's moveMini still drives the window per
-	// immediate-mode frame with c.AnimationFrame/c.Invalidate and plain
-	// fields; it needs a signal/animation migration in that file.
 	s.moveMini()
 	s.miniPages()
 	if s.mini.win != nil {
 		// What the menus of the queue's entries show and ask, as a
 		// track's Track info and a new mix's name.
 		s.questionDialog()
-		s.trackInfoDialog()
+		ui.DynamicOn(func() uint64 { return s.loadRev() }, func(_ uint64) {
+			s.trackInfoDialog()
+		})
 		s.promptDialog()
 	}
 	s.overlay()
@@ -194,9 +204,6 @@ func (s *shell) miniArtwork(m *playbackui.Model, layout *ui.Memo[miniLayout]) {
 		}),
 	)
 	art.Children(func() {
-		// TODO(mygo 1.0): artwork loads are not signals yet; a cover that
-		// arrives after the track changed needs the shared artwork cache to
-		// notify.
 		ui.Dynamic(func() {
 			b := s.miniArtBitmap(m)
 			if b != nil {
@@ -335,18 +342,73 @@ func (s *shell) miniControls(m *playbackui.Model, layout *ui.Memo[miniLayout], r
 			ui.Show(func() bool { return row.Get().shows(miniLike) }, func() {
 				ui.Dynamic(func() {
 					if t := m.Track.Get(); t.Present {
-						s.likeButton("mini-like", t.Track, 16)
+						s.miniLikeButton("mini-like", t.Track, 16)
 					}
 				})
 			})
 			ui.Show(func() bool { return row.Get().shows(miniDislike) }, func() {
 				ui.Dynamic(func() {
 					if t := m.Track.Get(); t.Present {
-						s.dislikeButton("mini-dislike", t.Track, 16)
+						s.miniDislikeButton("mini-dislike", t.Track, 16)
 					}
 				})
 			})
 			s.miniVolume(m)
+		})
+	})
+}
+
+// miniLikeButton likes a track, or no longer, and follows the change at
+// once in its icon and label.
+func (s *shell) miniLikeButton(key string, t media.Track, size float32) {
+	on := ui.NewSignal(s.a.IsLiked(t.ID))
+	label := func() string {
+		if on.Get() {
+			return locales.PlayerUnlike()
+		}
+		return locales.PlayerLike()
+	}
+	s.miniRating(key, "heart", label, on, size, func() {
+		next := !on.Peek()
+		on.Set(next)
+		s.setLiked(t, next)
+	})
+}
+
+// miniDislikeButton dislikes a track, or no longer, as miniLikeButton
+// likes it.
+func (s *shell) miniDislikeButton(key string, t media.Track, size float32) {
+	on := ui.NewSignal(s.a.IsDisliked(t.ID))
+	label := func() string {
+		if on.Get() {
+			return locales.PlayerUndislike()
+		}
+		return locales.PlayerDislike()
+	}
+	s.miniRating(key, "dislike", label, on, size, func() {
+		next := !on.Peek()
+		on.Set(next)
+		s.setDisliked(t, next)
+	})
+}
+
+// miniRating is a rating button of the mini player, whose icon and colour
+// follow the on signal.
+func (s *shell) miniRating(key, name string, label func() string, on *ui.Signal[bool], size float32, click func()) {
+	k := &s.lk
+	b := s.buttonBase().Key(key).Style(
+		style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+	).Label(label).Tooltip(label).OnClick(click)
+	b.Children(func() {
+		ui.DynamicOn(on.Get, func(v bool) {
+			svg := icons[name]
+			ink := k.muted
+			if v {
+				svg = solidIcons[name]
+				ink = k.accent
+			}
+			ui.Icon(svg).Style(style.FontSize(size), style.TextColor(ink))
 		})
 	})
 }
@@ -492,8 +554,6 @@ func (s *shell) miniMenuState(menu *ui.Menu, m *playbackui.Model) {
 	if hid {
 		menu.Separator()
 	}
-	// TODO(mygo 1.0): speedItems in speed.go still reads s.st; it needs to
-	// read playbackui signals before the menu is fully reactive.
 	s.speedItems(menu)
 }
 
@@ -532,28 +592,39 @@ func (s *shell) miniDuration() time.Duration {
 // main window, which hears of it, doesn't toast it either (miniChose).
 func (s *shell) applyMiniZoom() {
 	c := ui.Current()
-	z, was := s.set.Zoom, s.zoom
-	s.zoom = z
-	c.SetZoom(float32(z))
-	if s.zoomToast {
-		s.zoomToast = false
-		c.Announce(locales.MenuZoomTitle(percent(z)))
-	}
-	if z == was || s.win == nil {
-		return
-	}
-	// As it opens, the window has the size its last run left, which suits
-	// the zoom that run ended at, or its size at this zoom when it keeps
-	// none (OpenMini): scaled from that zoom, it suits this one (#717).
-	from := was
-	if from == 0 {
-		from = s.set.MiniZoom
-	}
-	// After the frame, as closing it is (#37), and in turn with the moves
-	// of the panel's window, which read its size.
-	win := s.win
-	mygo.App.WhenReady(func() { fitMini(win, from, z, s.miniLimits()) })
-	s.keepMiniZoom(z)
+	ui.Watch(func() zoomKey {
+		var chrome uint64
+		if s.chromeRev != nil {
+			chrome = s.chromeRev.Get()
+		}
+		return zoomKey{chrome: chrome, chosen: s.set.Zoom}
+	}, func(k, _ zoomKey) {
+		z, was := k.chosen, s.zoom
+		if z <= 0 {
+			z = 1
+		}
+		s.zoom = z
+		c.SetZoom(float32(z))
+		if s.zoomToast {
+			s.zoomToast = false
+			c.Announce(locales.MenuZoomTitle(percent(z)))
+		}
+		if z == was || s.win == nil {
+			return
+		}
+		// As it opens, the window has the size its last run left, which suits
+		// the zoom that run ended at, or its size at this zoom when it keeps
+		// none (OpenMini): scaled from that zoom, it suits this one (#717).
+		from := was
+		if from == 0 {
+			from = s.set.MiniZoom
+		}
+		// After the frame, as closing it is (#37), and in turn with the moves
+		// of the panel's window, which read its size.
+		win := s.win
+		mygo.App.WhenReady(func() { fitMini(win, from, z, s.miniLimits()) })
+		s.keepMiniZoom(z)
+	})
 }
 
 // keepMiniZoom keeps the zoom z the mini player's window is now sized

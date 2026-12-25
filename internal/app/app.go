@@ -233,6 +233,17 @@ type App struct {
 	// lyricsOffset keeps how far the listener moved tracks' lyrics
 	// (lyricsoffset.go).
 	lyricsOffset *lyricsOffsets
+	// lyricsOffsetWatch are told when a track's lyrics timing changes.
+	lyricsOffsetWatch struct {
+		mu  sync.Mutex
+		fns []*func()
+	}
+	// lyricsProviderWatch are told when a lyrics provider registers or
+	// is released.
+	lyricsProviderWatch struct {
+		mu  sync.Mutex
+		fns []*func()
+	}
 	// lyricsPicks keeps each track's lyrics preference: the candidate
 	// picked, its translation source, timing and version confirmation
 	// (lyricspick.go).

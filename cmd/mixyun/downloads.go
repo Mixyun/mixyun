@@ -31,6 +31,43 @@ const (
 	bigDownloadBytes = 1 << 30
 )
 
+// downloadsWatched tells which shells follow the downloads. A shell keeps
+// its snapshot current as what the downloads hold or do changes, and
+// rebuilds the page that shows them.
+var downloadsWatched = map[*shell]bool{}
+
+// watchDownloads has s follow the downloads until its window closes.
+func (s *shell) watchDownloads() {
+	if downloadsWatched[s] {
+		return
+	}
+	downloadsWatched[s] = true
+	cancel := s.svc.Downloads.Watch(func() {
+		s.update(func() {
+			s.syncKept()
+			s.touchPicks()
+			s.refreshPageView()
+			s.refreshDialogs()
+		})
+	})
+	s.stop = append(s.stop, func() {
+		cancel()
+		delete(downloadsWatched, s)
+	})
+}
+
+// syncKept takes the downloads' snapshot now.
+func (s *shell) syncKept() { s.kept = s.svc.Downloads.Snapshot() }
+
+// downloadsChanged takes the downloads' snapshot after a change on the main
+// thread and shows it at once.
+func (s *shell) downloadsChanged() {
+	s.syncKept()
+	s.touchPicks()
+	s.refreshPageView()
+	s.refreshDialogs()
+}
+
 // downloadable reports whether t downloads: a track of YouTube Music, or
 // a Spotify track, as its recording there, but a live stream, which has no
 // file to keep, once playback or a download found it live.
@@ -85,8 +122,10 @@ func (s *shell) download(tracks []media.Track) {
 	if len(tracks) == 0 {
 		return
 	}
+	s.watchDownloads()
 	s.confirmDownload(tracks, func() {
 		s.svc.Downloads.Add(tracks)
+		s.downloadsChanged()
 		msg := locales.DownloadsStarting(len(tracks))
 		if len(tracks) == 1 {
 			msg = locales.DownloadsStartingTrack(tracks[0].Title)
@@ -101,26 +140,31 @@ func (s *shell) download(tracks []media.Track) {
 // downloadItems are the items of a track's menu that download it, stop its
 // download, or remove it.
 func (s *shell) downloadItems(m *ui.Menu, t media.Track) {
+	s.watchDownloads()
+	s.syncKept()
 	if !s.downloadable(t) {
 		return
 	}
 	switch s.kept.State(t.ID).Kind {
 	case downloads.Done:
-		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.DownloadsMenuRemove()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
+			s.downloadsChanged()
 			s.pushNote(notice(locales.DownloadsRemoved(t.Title)))
 		})
 	case downloads.Waiting, downloads.Downloading:
 		m.Item(locales.DownloadsMenuCancel()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
+			s.downloadsChanged()
 		})
 	case downloads.Failed:
 		m.Item(locales.DownloadsMenuRetry()).OnClick(func() {
 			s.svc.Downloads.Retry(t.ID)
+			s.downloadsChanged()
 		})
 		m.Item(locales.DownloadsMenuCancel()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
+			s.downloadsChanged()
 		})
 	default:
 		m.Item(locales.DownloadsMenuDownload()).OnClick(func() {
@@ -174,12 +218,14 @@ type downloadAction struct {
 // downloadOf tells where the download of d is: not asked for, under way,
 // missing tracks its page holds now, or done.
 func (s *shell) downloadOf(d *downloadHead) downloadAction {
+	s.syncKept()
 	v, held := s.kept.Collection(d.c.ID)
 	title := shownTitle(d.c.ID, d.c.Title)
 	remove := func(question string) func() {
 		return func() {
 			s.ask(locales.DownloadsRemoveTitle(), question, locales.LibraryRemove(), func() {
 				s.svc.Downloads.RemoveCollection(d.c.ID)
+				s.downloadsChanged()
 				s.pushNote(notice(locales.DownloadsRemoved(title)))
 			})
 		}
@@ -239,8 +285,10 @@ func (s *shell) downloadCollection(d *downloadHead) {
 		s.pushNote(notice(locales.DownloadsNothing()))
 		return
 	}
+	s.watchDownloads()
 	s.confirmDownload(tracks, func() {
 		s.svc.Downloads.AddCollection(d.c, tracks)
+		s.downloadsChanged()
 		msg := locales.DownloadsCollection(shownTitle(d.c.ID, d.c.Title))
 		if d.c.Total > len(d.tracks) {
 			msg = locales.DownloadsCollectionPartial(shownTitle(d.c.ID, d.c.Title), len(d.tracks), d.c.Total)
@@ -253,6 +301,8 @@ func (s *shell) downloadCollection(d *downloadHead) {
 // The tracks added to the collection downloaded download first, as the
 // page shows them (syncDownload).
 func (s *shell) downloadButton(d *downloadHead) {
+	s.watchDownloads()
+	s.syncKept()
 	s.syncDownload(d)
 	a := s.downloadOf(d)
 	s.button("head-download", a.label, a.done).OnClick(func() {
@@ -311,6 +361,8 @@ func (s *shell) downloadPlaylist(id string) {
 // while the downloads hold anything, so that the columns stay in line, and
 // none otherwise.
 func (s *shell) downloadMark(key string, t media.Track, on bool) {
+	s.watchDownloads()
+	s.syncKept()
 	if !s.kept.Any() {
 		return
 	}
@@ -327,11 +379,9 @@ func (s *shell) downloadMark(key string, t media.Track, on bool) {
 	case on:
 		ink, track, accent, danger = k.accentText, k.accentText.Alpha(0.4), k.accentText, k.accentText
 	}
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch st.Kind {
 	case downloads.Done:
 		box.Label(locales.DownloadsMarkDone()).Tooltip(locales.DownloadsMarkDone()).Children(func() {
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon("download")).Style(style.FontSize(13), style.TextColor(ink))
 		})
 	case downloads.Waiting:
@@ -357,7 +407,6 @@ func (s *shell) downloadMark(key string, t media.Track, on bool) {
 	case downloads.Failed:
 		label := locales.DownloadsMarkFailed(st.Why)
 		box.Label(label).Tooltip(label).Children(func() {
-			// TODO(mygo 1.0): .TextColor(danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(icon("alert")).Style(style.FontSize(13), style.TextColor(danger))
 		})
 	}
@@ -410,6 +459,8 @@ func (s *shell) downloadedTracks() []media.Track {
 // track.
 func (s *shell) downloadsLibrary() {
 	k := &s.lk
+	s.watchDownloads()
+	s.syncKept()
 	st := s.kept.Status()
 	if _, ok := s.kept.Collection(s.downloadsOf); !ok {
 		s.downloadsOf = ""
@@ -419,17 +470,10 @@ func (s *shell) downloadsLibrary() {
 			s.alert(locales.DownloadsProblemTitle(), locales.DownloadsProblemMessage(st.Problem), nil).Style(style.Margin(0, 0, 32))
 		}
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if st.Tracks == 0 && st.Waiting == 0 && st.Failed == 0 {
 		// A folder that can't be reached tells nothing of what it holds.
 		if st.Problem == "" {
-			// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(locales.DownloadsEmptyTitle())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
-			// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.DownloadsEmptyLine()).
 				Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
 		}
@@ -442,7 +486,6 @@ func (s *shell) downloadsLibrary() {
 	if st.Waiting > 0 || st.Failed > 0 {
 		s.downloadQueue(st)
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if cols := s.kept.Collections(); len(cols) > 0 {
 		s.shelf("downloaded", locales.DownloadsShelfAlbums(), func() {
 			// The tiles far to either side take their room, and build
@@ -451,14 +494,12 @@ func (s *shell) downloadsLibrary() {
 			from, to := s.nearTiles("downloaded", n)
 			step := k.tileWidth() + k.gap
 			if from > 0 {
-				// TODO(mygo 1.0): .Width(float32(from)*step - k.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(float32(from)*step-k.gap), style.NoShrink(true))
 			}
 			for i := from; i < to; i++ {
 				s.downloadedTile("downloaded-"+count(i), cols[i])
 			}
 			if to < n {
-				// TODO(mygo 1.0): .Width(float32(n-to)*step - k.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(float32(n-to)*step-k.gap), style.NoShrink(true))
 			}
 		})
@@ -473,10 +514,10 @@ func (s *shell) downloadsLibrary() {
 			link := s.linkOf(k.sentence(locales.DownloadsShowAll()), "").Style(style.FontSize(k.smallSize()))
 			link.OnClick(func() {
 				s.downloadsOf = ""
+				s.refreshPageView()
 			})
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(tracks) > 0 {
 		ui.Row().Style(style.Gap(8), style.Margin(0, 0, 16)).Children(func() {
 			s.button("downloads-play", locales.LibraryPlay(), true).OnClick(func() {
@@ -493,13 +534,13 @@ func (s *shell) downloadsLibrary() {
 		empty = locales.DownloadsNoMatch(q)
 	}
 	s.trackList("downloads", view.tracks, trackListOptions{art: true, album: true, empty: empty})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if st.Tracks > 0 {
 		ui.Row().Style(style.Margin(32, 0, 0, 0)).Children(func() {
 			s.button("downloads-remove-all", locales.DownloadsRemoveAll(), false).OnClick(func() {
 				s.ask(locales.DownloadsRemoveAll(), locales.DownloadsRemoveAllQuestion(st.Tracks, byteSize(st.Bytes)),
 					locales.LibraryRemove(), func() {
 						s.svc.Downloads.RemoveAll()
+						s.downloadsChanged()
 						s.pushNote(notice(locales.DownloadsRemovedAll()))
 					})
 			})
@@ -512,8 +553,6 @@ func (s *shell) downloadsLibrary() {
 func (s *shell) downloadsFolderLine(st downloads.Status) {
 	k := &s.lk
 	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.DownloadsFolderLine(st.Tracks, byteSize(st.Bytes), st.Folder)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MinWidth(0))
 		if opensFolders() {
 			link := s.linkOf(k.sentence(locales.DownloadsOpenFolder()), "").Style(style.FontSize(k.smallSize()))
@@ -545,37 +584,40 @@ func (s *shell) downloadQueue(st downloads.Status) {
 					label = locales.DownloadsResume()
 				}
 				pauseLink := s.linkOf(k.sentence(label), "").Style(style.FontSize(k.smallSize()))
-				pauseLink.OnClick(func() { s.svc.Downloads.SetPaused(!st.Paused) })
+				pauseLink.OnClick(func() {
+					s.svc.Downloads.SetPaused(!st.Paused)
+					s.downloadsChanged()
+				})
 				cancelLink := s.linkOf(k.sentence(locales.DownloadsCancelAll()), "").Style(style.FontSize(k.smallSize()))
 				cancelLink.OnClick(func() {
-					s.ask(locales.DownloadsCancelAllTitle(), locales.DownloadsCancelAllQuestion(), locales.DownloadsStop(), s.svc.Downloads.CancelAll)
+					s.ask(locales.DownloadsCancelAllTitle(), locales.DownloadsCancelAllQuestion(), locales.DownloadsStop(), func() {
+						s.svc.Downloads.CancelAll()
+						s.downloadsChanged()
+					})
 				})
 			}
 			if st.Failed > 0 {
 				retryLink := s.linkOf(k.sentence(locales.DownloadsRetryFailed()), "").Style(style.FontSize(k.smallSize()))
-				retryLink.OnClick(func() { s.svc.Downloads.RetryFailed() })
+				retryLink.OnClick(func() {
+					s.svc.Downloads.RetryFailed()
+					s.downloadsChanged()
+				})
 			}
 		})
 		if st.Waiting > 0 {
 			total := st.BatchDone + st.Waiting
 			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Margin(0, 0, 12)).Children(func() {
 				ui.ProgressBar(float64(st.BatchDone) / float64(total)).Style(style.Width(240)).Label(locales.DownloadsProgressLabel())
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.DownloadsBatchCount(st.BatchDone, total)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 			})
 		}
 		if st.Hold != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(st.Hold).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720), style.Margin(0, 0, 12))
 		}
 		for _, j := range st.Jobs {
 			s.jobRow(j)
 		}
 		if listed := len(st.Jobs); st.Waiting > listed {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.DownloadsAndMore(st.Waiting-listed))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(8, 8))
 		}
 		for _, j := range st.FailedJobs {
@@ -592,10 +634,7 @@ func (s *shell) jobRow(j downloads.Job) {
 	ui.Row().Key("job-"+t.ID).Style(style.Height(56), style.Padding(0, 8), style.Gap(12), style.Align(style.Center)).Children(func() {
 		s.cover("job-cover-"+t.ID, t.Artwork, 40, false)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(names(t.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 		status, ink := locales.DownloadsStatusWaiting(), k.muted
@@ -610,15 +649,17 @@ func (s *shell) jobRow(j downloads.Job) {
 		case downloads.Failed:
 			status, ink = locales.DownloadsStatusFailed(st.Why), k.danger
 		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.sentence(status)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MaxWidth(360), style.MaxLines(2), style.Shrink(1))
 		if st.Kind == downloads.Failed {
 			retryLink := s.linkOf(k.sentence(locales.DownloadsRetry()), "").Style(style.FontSize(k.smallSize()))
-			retryLink.OnClick(func() { s.svc.Downloads.Retry(t.ID) })
+			retryLink.OnClick(func() {
+				s.svc.Downloads.Retry(t.ID)
+				s.downloadsChanged()
+			})
 		}
 		s.iconButton("job-cancel-"+t.ID, "close", locales.DownloadsCancelOne(t.Title), false, 14).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
+			s.downloadsChanged()
 		})
 	})
 }
@@ -641,10 +682,14 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 	s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
 		m.Item(locales.DownloadsMenuShowTracks()).OnClick(func() {
 			s.downloadsOf = v.ID
+			s.refreshPageView()
 		})
 		m.Item(locales.DownloadsMenuRemove()).OnClick(func() {
 			s.ask(locales.DownloadsRemoveTitle(), locales.DownloadsRemoveQuestion(shownTitle(v.ID, v.Title)),
-				locales.LibraryRemove(), func() { s.svc.Downloads.RemoveCollection(v.ID) })
+				locales.LibraryRemove(), func() {
+					s.svc.Downloads.RemoveCollection(v.ID)
+					s.downloadsChanged()
+				})
 		})
 	}, func() {
 		if s.downloadsOf == v.ID {
@@ -652,6 +697,7 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 		} else {
 			s.downloadsOf = v.ID
 		}
+		s.refreshPageView()
 	}, func() {
 		var tracks []media.Track
 		for _, id := range v.Tracks {
@@ -670,6 +716,7 @@ func init() { addSettings("storage", 10, (*shell).downloadSettings) }
 // downloadSettings show the downloads in Settings › Storage: what they
 // hold, their folder, and whether they go on over a metered connection.
 func (s *shell) downloadSettings() {
+	s.watchDownloads()
 	s.group(locales.DownloadSettingsTitle(), func() {
 		st := s.kept.Status()
 		s.row(locales.DownloadSettingsTitle(), locales.DownloadSettingsLine(st.Tracks, byteSize(st.Bytes)), func() {
@@ -711,15 +758,12 @@ func (s *shell) downloadFolderRow(folder, def string, st downloads.Status) {
 			ui.Text(locales.DownloadSettingsProblem(st.Problem))
 		}
 	}, func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.movingDownloads {
 			v := -1.0
 			if s.moveTotal > 0 {
 				v = float64(s.moveDone) / float64(s.moveTotal)
 			}
 			ui.ProgressBar(v).Style(style.Width(160)).Label(locales.DownloadSettingsMoving())
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.DownloadSettingsMovingNow())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			return
 		}
@@ -826,6 +870,7 @@ func (k keptArt) Image(ctx context.Context, rawURL string) (image.Image, error) 
 // followNetwork tells once the network goes, while the downloads hold
 // something, that they still play.
 func (s *shell) followNetwork(online bool) {
+	s.watchDownloads()
 	if online || s.svc.Downloads.Snapshot().Status().Tracks == 0 {
 		return
 	}

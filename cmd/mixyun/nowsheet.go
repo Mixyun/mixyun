@@ -81,8 +81,6 @@ func (s *shell) nowSheet() {
 		}
 	})
 	ui.Watch(open.Get, func(on, _ bool) {
-		// TODO(mygo 1.0): phoneState.sheet is still a bool read by
-		// phoneshell.go and shell.go; migrate those to sheetOpenSignal.
 		s.phone.sheet = on
 	})
 	size := c.Size()

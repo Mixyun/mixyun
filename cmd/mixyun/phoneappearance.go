@@ -41,8 +41,19 @@ func parseClock(v string) (hour, minute int) {
 // including the first frame after it returns from the background.
 func (s *shell) followDarkModeSchedule() {
 	c := ui.Current()
+	if s.darkCancel != nil {
+		if s.set.ScheduleDarkMode {
+			return
+		}
+		s.darkCancel()
+		s.darkCancel = nil
+	}
+	if !s.set.ScheduleDarkMode {
+		return
+	}
 	var check func()
 	check = func() {
+		s.darkCancel = nil
 		if !s.set.ScheduleDarkMode {
 			return
 		}
@@ -50,9 +61,8 @@ func (s *shell) followDarkModeSchedule() {
 		if s.set.ScheduledDark(now) != s.lk.systemDark {
 			s.restyleAt(now)
 		}
-		// TODO(mygo 1.0): cross-file blocker: when settings become signals,
-		// a Watch on ScheduleDarkMode should restart or cancel this check.
-		c.After(time.Minute-time.Duration(now.Second())*time.Second-time.Duration(now.Nanosecond()), check)
+		next := now.Truncate(time.Minute).Add(time.Minute)
+		s.darkCancel = c.After(next.Sub(now), check)
 	}
 	check()
 }
@@ -146,6 +156,7 @@ func (s *shell) darkModeTime(key, label string, value *string) {
 				if open.Peek() == key {
 					s.phone.darkWheelOpen = ""
 					open.Set("")
+					s.restyle()
 				} else {
 					s.phone.darkWheelOpen = key
 					open.Set(key)
@@ -212,9 +223,7 @@ func (s *shell) darkModeTimeWheel(key string, h, m int, shown *ui.Signal[string]
 		s.tick(feelSelection)
 		*value = next
 		shown.Set(next)
-		st.synced = next
 		s.save()
-		s.restyle()
 	}
 	ui.Box().Key(key+"-wheel").Style(style.Height(wheelH), style.Width(style.Fill), style.Overflow(style.Clip), style.Margin(4, 0, 12)).Children(func() {
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(2*timeWheelItemH), style.Height(timeWheelItemH), style.Radius(k.radiusSm+4), style.Background(k.text.Alpha(0.08))).PassThrough(true)
@@ -251,6 +260,7 @@ func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelA
 		}
 	})
 	last := current
+	started := false
 	ui.Watch(func() int {
 		y := sc.Y()
 		snapped := min(max(int(math.Round(float64(y/timeWheelItemH))), 0), total-1)
@@ -259,6 +269,11 @@ func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelA
 		}
 		return snapped
 	}, func(v, _ int) {
+		if !started {
+			started = true
+			last = v
+			return
+		}
 		if !sc.Scrolling() && axis.target >= 0 && v == axis.target {
 			axis.target = -1
 		}

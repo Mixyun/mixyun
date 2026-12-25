@@ -41,10 +41,33 @@ type computerPage struct {
 // first, and more shows more of: a library of thousands builds those only.
 const computerTiles = 120
 
+// localFilesWatched tells which shells follow the music on this computer.
+var localFilesWatched = map[*shell]bool{}
+
+// watchLocalFiles has s follow the music on this computer until its window
+// closes, rebuilding what shows it as scans and edits change it.
+func (s *shell) watchLocalFiles() {
+	if localFilesWatched[s] {
+		return
+	}
+	localFilesWatched[s] = true
+	cancel := s.svc.LocalFiles.Watch(func() {
+		s.update(func() {
+			s.refreshPageView()
+			s.refreshDialogs()
+		})
+	})
+	s.stop = append(s.stop, func() {
+		cancel()
+		delete(localFilesWatched, s)
+	})
+}
+
 // computerLibrary is Library › On this computer: the songs, albums and
 // artists of the folders of the settings, which play from their files.
 func (s *shell) computerLibrary() {
 	k := &s.lk
+	s.watchLocalFiles()
 	lf := s.svc.LocalFiles
 	st := lf.Status()
 	tracks := lf.Tracks()
@@ -52,7 +75,6 @@ func (s *shell) computerLibrary() {
 		s.phoneMusicEmpty(st)
 		return
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(tracks) == 0 {
 		title, text := locales.ComputerEmptyTitle(), locales.ComputerEmptyText()
 		switch {
@@ -61,13 +83,7 @@ func (s *shell) computerLibrary() {
 		case len(s.set.MusicFolders) > 0:
 			title, text = locales.ComputerNoMusicTitle(), locales.ComputerNoMusicText()
 		}
-		// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(title)).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
-		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
 		ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 			s.button("computer-add", locales.ComputerSettingsAddFolder(), true).OnClick(func() {
@@ -89,10 +105,7 @@ func (s *shell) computerLibrary() {
 	})
 	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
 		s.chips(computerViews, []int{len(tracks), len(albums), len(artists)}, viewSig)
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.RichText(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Scanning {
 				ui.Text(scanLine(st) + " · ")
 			} else {
@@ -145,9 +158,9 @@ func (s *shell) moreTiles(n int) {
 		return
 	}
 	ui.Row().Style(style.Margin(24, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): this handler changes page.tiles, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.button("computer-more", locales.ComputerShowMore(page.tiles, n), false).OnClick(func() {
 			page.tiles += computerTiles
+			s.refreshPageView()
 		})
 	})
 }
@@ -216,6 +229,7 @@ func init() { addSettings("storage", 30, (*shell).computerSettings) }
 // many files MixMusic skipped and how many of the folders in it can't be
 // read, a way to add one, to remove one, and to read them again.
 func (s *shell) computerSettings() {
+	s.watchLocalFiles()
 	if onPhone {
 		// A phone's one folder, which the user doesn't choose (#902).
 		s.phoneMusicSettings()
@@ -239,13 +253,11 @@ func (s *shell) computerSettings() {
 				})
 			}
 		}, "local", "files", "library", "music", "mp3", "flac", "nas", "fnos", "飞牛", "smb", "nfs", "网络驱动器")
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, folder := range s.set.MusicFolders {
 			f := folderStatus(st, folder)
 			s.rowWith(folder, func() {
 				switch {
 				case f.Problem != "":
-					// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(locales.ComputerSettingsProblem(f.Problem)).Style(style.TextColor(k.danger))
 				case st.Scanning && f.Tracks == 0:
 					ui.Text(locales.ComputerSettingsReading())
@@ -256,7 +268,6 @@ func (s *shell) computerSettings() {
 					}
 					ui.Text(line)
 					if len(f.Unread) > 0 {
-						// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(" · " + unreadLine(len(f.Unread))).Style(style.TextColor(k.danger))
 					}
 				}

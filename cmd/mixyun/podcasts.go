@@ -84,6 +84,7 @@ func (s *shell) episodesOf(key string, first *loaded[media.Podcast]) *episodePag
 // loadMoreEpisodes reads the page of episodes after those e holds.
 func (s *shell) loadMoreEpisodes(e *episodePages, show media.Ref) {
 	e.loading = true
+	s.refreshPageView()
 	more := e.more
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -139,10 +140,7 @@ func (s *shell) podcastPage(id string) {
 			}
 		}
 		s.collectionHead(h)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if p.Source == media.SourceSpotify && !s.svc.Catalog.SpotifyEpisodesPlay() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.RichText(func() {
 				ui.Text(locales.PodcastsSpotifyOnlyLead())
 				s.linkOf(locales.PodcastsSettingsContent(), "/settings/content")
@@ -150,7 +148,6 @@ func (s *shell) podcastPage(id string) {
 			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
 		}
 		s.episodeList("episodes", episodes, episodeListOptions{empty: locales.PodcastsNoEpisodes()})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if pages.more != "" {
 			ui.Row().Style(style.Margin(16, 0, 0, 0)).Children(func() {
 				s.button("more-episodes", locales.PodcastsLoadMore(), false).Disabled(pages.loading).OnClick(func() {
@@ -190,6 +187,7 @@ func (s *shell) followsPodcast(p media.Podcast) bool {
 // page's word, and the podcasts saved there then tell.
 func (s *shell) followPodcast(key string, p media.Podcast, saved *bool, on bool) {
 	s.keeping[key] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -264,17 +262,13 @@ func (s *shell) episodeList(key string, episodes []media.Track, o episodeListOpt
 	from, to := s.nearRows(key, list, len(episodes), row)
 	now := time.Now()
 	list.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if from > 0 {
-			// TODO(mygo 1.0): .Height(float32(from) * row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Height(float32(from) * row))
 		}
 		for i := from; i < to; i++ {
 			s.episodeRow(key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if to < len(episodes) {
-			// TODO(mygo 1.0): .Height(float32(len(episodes)-to) * row) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Height(float32(len(episodes)-to) * row))
 		}
 	})
@@ -287,8 +281,6 @@ func (s *shell) episodeRowHeight() float32 { return max(s.lk.row, 64) }
 func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bool, o episodeListOptions, now time.Time) {
 	k := &s.lk
 	t := episodes[i]
-	// TODO(mygo 1.0): .Height(s.episodeRowHeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	rowAttrs := []style.Attr{style.Height(s.episodeRowHeight()), style.Padding(0, 8), style.Gap(16), style.Radius(k.radiusSm)}
 	ink, sub := k.text, k.muted
 	switch {
@@ -317,7 +309,6 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 	row.OnHover(hovered.Set)
 	const art = 48
 	row.Children(func() {
-		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 		lead := s.buttonBase().Style(style.Width(art), style.Height(art), style.NoShrink(true), style.Cursor(style.CursorPointer))
 		label := locales.PodcastsPlayTitle(t.Title)
 		if current && s.st.Playing {
@@ -339,11 +330,7 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 			})
 		})
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.MaxLines(1), style.MinWidth(0))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(s.episodeLine(t, o.show, now)).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0))
 		})
 		s.sourceMark(t.Source, current)
@@ -351,8 +338,6 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
 		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
 		more.Style(style.Opacity(func() float32 {
@@ -430,6 +415,7 @@ func (s *shell) episodeItems(m *ui.Menu, t media.Track) {
 	}
 	m.Item(label).OnClick(func() {
 		s.svc.Collection.SetPlayed(t, !played)
+		s.refreshPageView()
 	})
 }
 
@@ -485,14 +471,10 @@ func (s *shell) podcastSearch(q string) {
 		return
 	}
 	k := &s.lk
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(res.value.Errors) > 0 {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(strings.Join(res.value.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.Margin(0, 0, 16))
 	}
 	r := s.mergedPodcasts(res)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(r.Podcasts) > 0 {
 		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 			s.tileWrap(func() {
@@ -550,7 +532,6 @@ func (s *shell) podcastCount(q string) int {
 // they signed in to.
 func (s *shell) podcastLibrary() {
 	k := &s.lk
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if listening := s.listening(); len(listening) > 0 {
 		s.sectionTitle(locales.PodcastsKeepListening())
 		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
@@ -558,15 +539,8 @@ func (s *shell) podcastLibrary() {
 		})
 	}
 	following := s.svc.Collection.Podcasts()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(following) == 0 {
-		// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(locales.PodcastsNothingFollowed())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
-		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.PodcastsFollowHint()).
 			Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 48))
 	} else {

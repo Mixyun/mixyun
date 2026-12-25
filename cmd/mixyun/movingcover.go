@@ -201,6 +201,15 @@ func openGIF(path string) (ui.VideoDecoder, ui.VideoFrame, error) {
 // gifCatchUp of them; one painted long after it was due, as once the
 // window shows again, shows the next frame from its start.
 func (g *gifCover) paint(p *ui.Painter, r ui.Rect, playing bool) {
+	g.paintHidden(p, r, playing, false)
+}
+
+func (g *gifCover) paintHidden(p *ui.Painter, r ui.Rect, playing, hidden bool) {
+	if hidden {
+		// A hidden window paints the frame it holds, and asks for no more.
+		p.Image(g.bmp, r, ui.Cover)
+		return
+	}
 	if playing && !g.still {
 		now := p.Now()
 		if !g.drawn.IsZero() && now.After(g.drawn) {
@@ -260,19 +269,52 @@ func (g *gifCover) next() {
 // movingCover is the cover images at size, as cover draws it, which plays
 // while playing when it is a GIF that moves: label names it then.
 func (s *shell) movingCover(key string, images []media.Image, size float32, playing bool, label string) {
-	var g *gifCover
-	if s.movingOn() {
-		g = s.gifOf(s.artAt(images, size))
-	}
-	if g == nil {
-		s.cover(key, images, size, false)
-		return
-	}
-	// TODO(mygo 1.0): .Radius(s.lk.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Key(key+"-moving").Style(style.Width(size), style.Height(size), style.Radius(s.lk.radiusSm), style.NoShrink(true), style.Overflow(style.Clip)).Children(func() {
-		s.cover(key, images, size, false)
-		ui.Box().Key(key+"-frames").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(size), style.Height(size)).PassThrough(true).Label(label).
-			Draw(func(p *ui.Painter, r ui.Rect) { g.paint(p, r, playing) })
+	c := ui.Current()
+	hidden := c.WindowHidden()
+	frame := ui.Box().Key(key+"-slot").Style(style.Width(size), style.Height(size), style.NoShrink(true))
+	inView := frame.InView(ui.InViewOptions{})
+	started := false
+	ui.AfterFrame(func() {
+		if started || !inView.Peek() || !s.movingOn() {
+			return
+		}
+		started = true
+		s.gifOf(s.artAt(images, size))
+	})
+	var frames ui.Element
+	ui.Effect(func() {
+		if hidden.Get() {
+			return
+		}
+		if frames.Valid() {
+			frames.Repaint()
+		}
+	})
+	frame.Children(func() {
+		ui.Dynamic(func() {
+			var g *gifCover
+			if s.movingOn() {
+				if m := s.moving.m; m != nil {
+					g = m[s.artAt(images, size)]
+				}
+			}
+			if g != nil && !g.loading && !g.still {
+				g.built = s.moving.clock()
+			} else {
+				g = nil
+			}
+			if g == nil {
+				s.cover(key, images, size, false)
+				return
+			}
+			ui.Box().Key(key+"-moving").Style(style.Width(size), style.Height(size), style.Radius(s.lk.radiusSm), style.NoShrink(true), style.Overflow(style.Clip)).Children(func() {
+				s.cover(key, images, size, false)
+				frames = ui.Box().Key(key+"-frames").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(size), style.Height(size)).PassThrough(true).Label(label)
+				frames.Draw(func(p *ui.Painter, r ui.Rect) {
+					g.paintHidden(p, r, playing, hidden.Peek())
+				})
+			})
+		})
 	})
 }
 

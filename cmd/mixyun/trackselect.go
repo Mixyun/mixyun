@@ -98,19 +98,45 @@ func (s *shell) pickIn(key string) {
 	*p = trackPicks{list: key, page: s.router.Location(), ids: map[string]bool{}, shown: shown, seq: p.seq + 1}
 }
 
-// set selects t, or lets it go.
-func (p *trackPicks) set(t media.Track, on bool) {
+// set selects t, or lets it go, and reports whether it changed.
+func (p *trackPicks) set(t media.Track, on bool) bool {
 	if p.ids[t.ID] == on {
-		return
+		return false
 	}
 	p.seq++
 	if on {
 		p.ids[t.ID] = true
 		p.tracks = append(p.tracks, t)
-		return
+		return true
 	}
 	delete(p.ids, t.ID)
 	p.tracks = slices.DeleteFunc(p.tracks, func(x media.Track) bool { return x.ID == t.ID })
+	return true
+}
+
+// pickSignals are the revision signals of the tracks selected, by shell.
+var pickSignals = map[*shell]*ui.Signal[uint64]{}
+
+func (s *shell) picksSignal() *ui.Signal[uint64] {
+	sig := pickSignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(uint64(0))
+		pickSignals[s] = sig
+	}
+	return sig
+}
+
+// touchPicks rebuilds the bar of the tracks selected.
+func (s *shell) touchPicks() {
+	sig := s.picksSignal()
+	sig.Set(sig.Peek() + 1)
+}
+
+// picksChanged rebuilds the bar of the tracks selected and the list they
+// show in.
+func (s *shell) picksChanged() {
+	s.refreshPageView()
+	s.touchPicks()
 }
 
 // pickClick does what a click on the row of t, at i of the list of key
@@ -120,32 +146,46 @@ func (p *trackPicks) set(t media.Track, on bool) {
 // does nothing otherwise.
 func (s *shell) pickClick(key string, i int, t media.Track, tracks []media.Track, mods ui.Modifiers) {
 	p := &s.picks
+	stale := len(p.shown) == 0 || len(p.shown) != len(tracks) || len(tracks) > 0 && &p.shown[0] != &tracks[0]
+	changed := false
 	switch {
 	case mods&ui.Shift != 0:
 		s.pickIn(key)
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
 		s.pickRange(tracks, i)
+		changed = true
 	case mods&ui.Cmd != 0:
 		s.pickIn(key)
-		p.set(t, !p.ids[t.ID])
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
+		changed = p.set(t, !p.ids[t.ID]) || changed
 		p.anchor = t.ID
 	case s.picking(key):
-		p.set(t, !p.ids[t.ID])
+		changed = p.set(t, !p.ids[t.ID])
 		p.anchor = t.ID
+	}
+	if changed {
+		s.picksChanged()
 	}
 }
 
 // pickRange selects the tracks of tracks from the anchor to the one at i,
 // as Shift-click does, or that one alone when the list holds no anchor;
 // the anchor stays, so that another Shift-click ranges from it again.
-func (s *shell) pickRange(tracks []media.Track, i int) {
+func (s *shell) pickRange(tracks []media.Track, i int) bool {
 	p := &s.picks
 	from := slices.IndexFunc(tracks, func(x media.Track) bool { return x.ID == p.anchor })
 	if from < 0 {
 		from, p.anchor = i, tracks[i].ID
 	}
+	changed := false
 	for _, t := range tracks[min(from, i) : max(from, i)+1] {
-		p.set(t, true)
+		changed = p.set(t, true) || changed
 	}
+	return changed
 }
 
 // pickList takes the list of key as its frame builds it, of tracks: what
@@ -162,7 +202,6 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 		p.seq++
 	}
 	if s.picking(key) {
-		// TODO(mygo 1.0): picking is plain shell state; expose it as a signal so list padding updates live.
 		list.Style(style.Padding(0, 0, pickBar+pickGap))
 	}
 }
@@ -199,10 +238,13 @@ func (s *shell) pickBox(key string, i int, t media.Track, tracks []media.Track) 
 		if ui.Current().Modifiers()&ui.Shift != 0 {
 			s.pickRange(tracks, i)
 			on.Set(p.ids[t.ID])
+			s.picksChanged()
 			return
 		}
-		p.set(t, on.Peek())
-		p.anchor = t.ID
+		if p.set(t, on.Peek()) {
+			p.anchor = t.ID
+			s.picksChanged()
+		}
 	})
 	box.Children(func() {
 		face := ui.Box().Style(
@@ -225,19 +267,26 @@ func (s *shell) pickBox(key string, i int, t media.Track, tracks []media.Track) 
 
 // pickItem is the item of the menu of the row of t that selects it, or
 // lets it go: the way to start a selection without the keys.
-func (s *shell) pickItem(m *ui.Menu, key string, t media.Track) {
+func (s *shell) pickItem(m *ui.Menu, key string, t media.Track, tracks []media.Track) {
 	m.Separator()
 	if s.picking(key) && s.picks.ids[t.ID] {
 		m.Item(locales.TrackSelectDeselect()).OnClick(func() {
-			s.picks.set(t, false)
+			if s.picks.set(t, false) {
+				s.picksChanged()
+			}
 		})
 		return
 	}
-	// TODO(mygo 1.0): this handler changes s.picks.anchor, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	m.Item(locales.TrackSelectItem()).OnClick(func() {
+		p := &s.picks
+		stale := len(p.shown) == 0 || len(p.shown) != len(tracks) || len(tracks) > 0 && &p.shown[0] != &tracks[0]
 		s.pickIn(key)
-		s.picks.set(t, true)
-		s.picks.anchor = t.ID
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
+		p.set(t, true)
+		p.anchor = t.ID
+		s.picksChanged()
 	})
 }
 
@@ -273,7 +322,10 @@ func (p *trackPicks) inOrder() []media.Track {
 }
 
 // clearPicks lets the tracks selected go.
-func (s *shell) clearPicks() { s.picks = trackPicks{seq: s.picks.seq + 1} }
+func (s *shell) clearPicks() {
+	s.picks = trackPicks{seq: s.picks.seq + 1}
+	s.picksChanged()
+}
 
 // picksBar is the bar of the tracks selected, above the player bar: how
 // many, Select all while the list shows more, the actions, and a button
@@ -284,12 +336,19 @@ func (s *shell) picksBar() {
 			s.clearPicks()
 		}
 	})
+	rev := s.picksSignal()
+	ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
+		s.picksBarContent()
+	})
+}
+
+func (s *shell) picksBarContent() {
 	p := &s.picks
 	if len(p.ids) == 0 {
 		return
 	}
 	if p.page != s.router.Location() {
-		s.clearPicks()
+		*p = trackPicks{seq: p.seq + 1}
 		return
 	}
 	k := &s.lk
@@ -306,21 +365,19 @@ func (s *shell) picksBar() {
 			right += floatMargin
 		}
 	}
-	// TODO(mygo 1.0): .Left(s.railWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Bottom(foot + pickGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("picks").Style(style.Position(style.Absolute), style.Left(s.railWidth()), style.Right(right), style.Bottom(foot+pickGap), style.Padding(0, 16), style.Justify(style.Center)).PassThrough(true).Children(func() {
-		// TODO(mygo 1.0): .Radius(k.round(pickBar)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(k.raised) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		bar := ui.Row().Key("picks-bar").Style(style.MinHeight(pickBar), style.Padding(8, 8, 8, 20), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(k.round(pickBar)), style.Background(k.raised), style.BorderWidth(1), style.BorderColor(k.border), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, 0.3)}), style.Shrink(1), style.MinWidth(0)).Label(locales.TrackSelectBar())
 		bar.Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.TrackSelectCount(len(tracks)))).Style(style.FontSize(k.bodySize()), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true), style.Margin(0, 8, 0, 0))
 			if p.inShown < len(p.shown) {
 				link := s.linkOf(k.sentence(locales.TrackSelectAll()), "").Style(style.FontSize(k.smallSize()))
 				link.OnClick(func() {
+					changed := false
 					for _, t := range p.shown {
-						p.set(t, true)
+						changed = p.set(t, true) || changed
+					}
+					if changed {
+						s.picksChanged()
 					}
 				})
 			}
@@ -338,7 +395,6 @@ func init() { addPickAction(10, (*shell).queuePicked) }
 
 // queuePicked is the bar's Add to queue.
 func (s *shell) queuePicked(tracks []media.Track) {
-	// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	s.button("picks-queue", locales.TrackSelectAddQueue(), false).Label(locales.TrackSelectAddQueueLabel()).OnClick(func() {
 		s.p.Enqueue(tracks)
 		s.pushNote(notice(locales.TrackSelectQueued(len(tracks))))

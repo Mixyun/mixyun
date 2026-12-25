@@ -460,6 +460,7 @@ func (s *shell) toggleSearchGroup(g searchSongGroup) {
 		for _, p := range g.platforms {
 			delete(st.expanded, trackIdentityKey(p.Source, p.Track))
 		}
+		s.refreshPageView()
 		return
 	}
 	if st.expanded == nil {
@@ -469,6 +470,7 @@ func (s *shell) toggleSearchGroup(g searchSongGroup) {
 	for _, p := range g.platforms {
 		st.expanded[trackIdentityKey(p.Source, p.Track)] = true
 	}
+	s.refreshPageView()
 }
 
 func (s *shell) pickSearchTrack(g searchSongGroup, chosen media.Track) {
@@ -486,6 +488,7 @@ func (s *shell) pickSearchTrack(g searchSongGroup, chosen media.Track) {
 		st.picked[k] = id
 		st.primary[k] = id
 	}
+	s.refreshPageView()
 }
 
 func (s *shell) activeGroupTrack(g searchSongGroup, order string) media.Track {
@@ -653,8 +656,6 @@ func (s *shell) trackQualityIndicator(t media.Track) (text string, problem bool)
 }
 
 func (s *shell) searchBadge(text string, ink, border, bg style.Color) {
-	// TODO(mygo 1.0): .FontSize(s.lk.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(s.lk.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(text).Style(style.FontSize(s.lk.captionSize()), style.TextColor(ink), style.Padding(1, 5), style.Background(bg), style.BorderWidth(1), style.BorderColor(border), style.Radius(s.lk.radiusSm), style.SingleLine(true), style.NoShrink(true))
 }
 
@@ -684,12 +685,9 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 	from, to, before, after := s.nearVariableRows(key, list, heights)
 
 	list.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if before > 0 {
-			// TODO(mygo 1.0): .Height(before) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Height(before))
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i := from; i < to; i++ {
 			g := groups[i]
 			active := tracks[i]
@@ -738,9 +736,7 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 				}
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if after > 0 {
-			// TODO(mygo 1.0): .Height(after) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Height(after))
 		}
 	})
@@ -793,9 +789,6 @@ func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSong
 		label = locales.VersionsCount(len(g.platforms))
 	}
 	height := max(float32(26), k.captionSize()+12)
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.round(height)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	btnAttrs := []style.Attr{
 		style.Height(height), style.Padding(0, 8), style.Gap(5), style.Radius(k.round(height)),
 		style.Cursor(style.CursorPointer), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(k.border),
@@ -814,7 +807,25 @@ func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSong
 		btnAttrs = append(btnAttrs, style.Background(k.accent.Alpha(0.14)), style.BorderColor(k.accent.Alpha(0.45)))
 	}
 	btnAttrs = append(btnAttrs, style.TextColor(ink))
-	btn := s.buttonBase().Style(btnAttrs...).Tooltip(label).Label(label).Expanded(expanded)
+	btn := s.buttonBase().Style(btnAttrs...).Label(label).Expanded(expanded)
+	if !s.phone.on {
+		btn.Tooltip(label)
+	}
+	if activePlay != nil {
+		mark := func() {
+			*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		}
+		btn.OnFocus(func(focused bool) {
+			if focused {
+				mark()
+			}
+		})
+		btn.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress {
+				mark()
+			}
+		})
+	}
 	btn.OnClick(func() {
 		if activePlay != nil {
 			*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
@@ -873,9 +884,6 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 	}
 	showOriginalTag := g.hasVariantTag()
 	currentGroup := hasCur && g.containsTrackID(cur.Track.ID)
-	// TODO(mygo 1.0): .Background(k.surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key(key+"-drawer-"+uiKey).
 		Style(style.Margin(2, 8, 8, leftPad), style.Padding(6, 6), style.Gap(4), style.Background(k.surface), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radiusSm)).
 		Children(func() {
@@ -914,6 +922,21 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 				row.Children(func() {
 					pickBtn := s.buttonBase().
 						Style(style.Grow(1), style.MinWidth(0), style.Padding(6, 8), style.Gap(10), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(k.hover))).Label(locales.SearchGroupPickLabel(srcLabel, t.Title))
+					if o.activePlay != nil {
+						mark := func() {
+							*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+						}
+						pickBtn.OnFocus(func(focused bool) {
+							if focused {
+								mark()
+							}
+						})
+						pickBtn.OnPointer(func(ev ui.PointerEvent) {
+							if ev.Kind == ui.PointerPress {
+								mark()
+							}
+						})
+					}
 					pickBtn.OnClick(func() {
 						if o.activePlay != nil {
 							*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
@@ -929,18 +952,11 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 					})
 					pickBtn.Children(func() {
 						s.sourceMark(p.Source, isPlaying)
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if !compact {
-							// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .MaxWidth(k.size(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(srcLabel).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.TextColor(ink), style.SingleLine(true), style.MaxWidth(k.size(10)), style.NoShrink(true)).Tooltip(srcLabel)
 						}
 						ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 							ui.Row().Style(style.Gap(6), style.MinWidth(0), style.Align(style.Center)).Children(func() {
-								// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Text(t.Title).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(t.Title)
 								s.explicitMark(t, sub)
 								if ver := searchGroupVersionText(t); ver != "" {
@@ -987,26 +1003,19 @@ func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSon
 							if plays := playsLabel(t); plays != "" {
 								meta = append(meta, plays)
 							}
-							// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 							if len(meta) > 0 || isProb {
 								ui.Row().Style(style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
 									if len(meta) > 0 {
 										line := strings.Join(meta, " · ")
-										// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-										// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 										ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0)).Tooltip(line)
 									}
 									if isProb {
-										// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-										// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 										ui.Text(qText).Style(style.FontSize(k.captionSize()), style.TextColor(k.danger), style.SingleLine(true), style.NoShrink(true))
 									}
 								})
 							}
 						})
 						if t.DurationMs > 0 {
-							// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(clockLength(ms(t.DurationMs))).Style(style.FontSize(k.captionSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.NoShrink(true))
 						}
 					})

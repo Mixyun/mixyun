@@ -96,6 +96,7 @@ func (s *shell) chooseOutput(d settings.OutputDevice) {
 	}
 	s.set.OutputDevice = d
 	s.save()
+	s.refreshChrome()
 }
 
 // outputAside tells why what plays now doesn't play on the output device,
@@ -176,14 +177,29 @@ const roomOutput = 36
 // of the side.
 func (s *shell) outputRoom() *outputSlot {
 	room := ui.Box().Key("output-room").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Margin(0, -4, 0, 0))
-	slot := &outputSlot{}
-	// TODO(mygo 1.0): playerbar calls place once in the view body; when it
-	// reads the room through a signal, hiding the device button can follow
-	// slot.free reactively.
+	slot := &s.outputSlot
+	c := ui.Current()
 	size := room.Size()
 	ui.Watch(func() float32 { return size.Get().Width }, func(w, _ float32) {
+		if w == 0 || w == slot.free {
+			return
+		}
+		beforeShown, beforeLyrics := slot.shown, slot.lyrics
 		slot.free = w
+		slot.place(slot.lastChoice, slot.lastLyrics)
+		if slot.shown != beforeShown || slot.lyrics != beforeLyrics {
+			c.Post(func() { s.refreshChrome() })
+		}
 	})
+	if s.outputDevicesRev != nil {
+		ui.Watch(s.outputDevicesRev.Get, func(_, _ uint64) {
+			beforeShown, beforeLyrics := slot.shown, slot.lyrics
+			slot.place(s.outputChoice(), slot.lastLyrics)
+			if slot.shown != beforeShown || slot.lyrics != beforeLyrics {
+				c.Post(func() { s.refreshChrome() })
+			}
+		})
+	}
 	return slot
 }
 
@@ -193,7 +209,9 @@ type outputSlot struct {
 	shown bool
 	// lyrics is whether the status bar lyrics button showed, which the
 	// device button makes room for.
-	lyrics bool
+	lyrics     bool
+	lastChoice bool
+	lastLyrics bool
 }
 
 // place has the status bar lyrics button show wherever it is wanted, as
@@ -201,6 +219,7 @@ type outputSlot struct {
 // shows, where there is a choice to make, from the room the frame before
 // left with both out.
 func (o *outputSlot) place(choice, lyrics bool) {
+	o.lastChoice, o.lastLyrics = choice, lyrics
 	free := o.free
 	if o.shown {
 		free += roomOutput

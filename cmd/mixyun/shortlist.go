@@ -49,7 +49,10 @@ func (s *shell) shortListLine(key, noun string, source media.Source, err error, 
 	ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Margin(0, 0, 16)).Children(func() {
 		ui.Text(shortListText(short, noun, source)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(640))
 		if !short.Cut {
-			s.button(key+"-retry", locales.WidgetsTryAgain(), false).OnClick(retry)
+			s.button(key+"-retry", locales.WidgetsTryAgain(), false).OnClick(func() {
+				retry()
+				s.refreshPageView()
+			})
 		}
 	})
 	return true
@@ -71,5 +74,12 @@ func (s *shell) shortListItem(m *ui.Menu, key, noun string, source media.Source,
 	}
 	m.Item(locales.ShortListItemRetry(text)).OnClick(func() {
 		s.refetch(key)
+		switch key {
+		case "spotify:playlists":
+			s.spotifyPlaylists()
+		case "youtube:playlists":
+			s.youtubePlaylists()
+		}
+		s.refreshPageView()
 	})
 }

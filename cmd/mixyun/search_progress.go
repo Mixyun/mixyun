@@ -23,6 +23,13 @@ type interactiveSearch struct {
 	retrying        map[media.Source]bool
 	result          *loaded[app.SearchResponse]
 	activePlay      searchPlayTarget
+	// rev wakes the search page's retained results subtree as progressive
+	// updates arrive directly on the run.
+	rev ui.Signal[uint64]
+	// pressing counts pointers held on a result, whose rev changes wait
+	// until they lift, so a press stays on its button as results arrive.
+	pressing     int
+	pendingTouch bool
 }
 
 type searchPlayTarget struct {
@@ -130,7 +137,31 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 	return run.result, run
 }
 
+func (run *interactiveSearch) touch() {
+	if run.pressing > 0 {
+		run.pendingTouch = true
+		return
+	}
+	run.rev.Set(run.rev.Peek() + 1)
+}
+
+func (run *interactiveSearch) press(down bool) {
+	if down {
+		run.pressing++
+		return
+	}
+	if run.pressing > 0 {
+		run.pressing--
+	}
+	if run.pressing == 0 && run.pendingTouch {
+		run.pendingTouch = false
+		c := ui.Current()
+		c.Post(run.touch)
+	}
+}
+
 func (run *interactiveSearch) accept(update catalog.SearchUpdate) {
+	defer run.touch()
 	if !slices.Contains(run.sources, update.Source) {
 		run.sources = append(run.sources, update.Source)
 	}
@@ -184,7 +215,6 @@ func (run *interactiveSearch) ordered(response app.SearchResponse) media.SearchR
 func (s *shell) searchStatus(run *interactiveSearch) {
 	k := &s.lk
 	tok := k.tokens()
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, source := range run.sources {
 		if !s.sourceOn(source) {
 			continue
@@ -194,13 +224,8 @@ func (s *shell) searchStatus(run *interactiveSearch) {
 		}
 		label := s.searchScopeSourceLabel(source)
 		if err := run.failed[source]; err != nil {
-			// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(k.danger.Alpha(0.12).Over(k.bg)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Align(style.Center), style.Gap(tok.Space3), style.Padding(tok.Space3), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.Radius(tok.RadiusSm), style.Margin(0, 0, tok.Space2)).
 				Children(func() {
-					// TODO(mygo 1.0): .FontSize(tok.TypeBody) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(label+" · "+err.Error()).Style(style.Grow(1), style.MinWidth(0), style.FontSize(tok.TypeBody), style.TextColor(k.text))
 					s.button("retry-search-"+string(source), locales.DownloadsRetry(), false).Style(style.NoShrink(true)).Disabled(!run.result.done).OnClick(func() {
 						s.retrySearchSource(run, source)
@@ -210,12 +235,8 @@ func (s *shell) searchStatus(run *interactiveSearch) {
 		}
 		if !slices.Contains(run.order, source) {
 			if !run.result.done || run.retrying[source] {
-				// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .PaddingY(tok.Space1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(style.Gap(tok.Space2), style.Padding(tok.Space1, 0, tok.Space1, 0), style.Align(style.Center)).Children(func() {
 					ui.Spinner()
-					// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(label+" · "+locales.WidgetsLoading()).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted))
 				})
 			}
@@ -223,9 +244,6 @@ func (s *shell) searchStatus(run *interactiveSearch) {
 		}
 		found := sourceResults(run.partial, source)
 		total := len(found.Tracks) + len(found.Videos) + len(found.Artists) + len(found.Albums) + len(found.Playlists)
-		// TODO(mygo 1.0): .FontSize(tok.TypeSmall) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .PaddingY(tok.Space1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label+" · "+count(total)).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.Padding(tok.Space1, 0, tok.Space1, 0))
 	}
 }
@@ -233,6 +251,7 @@ func (s *shell) searchStatus(run *interactiveSearch) {
 func (s *shell) retrySearchSource(run *interactiveSearch, source media.Source) {
 	delete(run.failed, source)
 	run.retrying[source] = true
+	run.touch()
 	go func() {
 		ctx, cancel := context.WithTimeout(run.ctx, time.Minute)
 		defer cancel()

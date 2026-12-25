@@ -312,12 +312,13 @@ func (s *shell) nasDirectory() {
 	end := min(start+nasPageSize, len(n.entries))
 	if len(n.entries) > nasPageSize {
 		s.row(count(n.page+1)+" / "+count((len(n.entries)+nasPageSize-1)/nasPageSize), "", func() {
-			// TODO(mygo 1.0): this handler changes n.page, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.button("nas-prev", locales.AccountSettingsNasPrevious(), false).Disabled(start == 0).OnClick(func() {
 				n.page--
+				s.refreshPageView()
 			})
 			s.button("nas-next", locales.AccountSettingsNasNext(), false).Disabled(end == len(n.entries)).OnClick(func() {
 				n.page++
+				s.refreshPageView()
 			})
 		})
 	}

@@ -47,6 +47,9 @@ func (s *shell) showSettingsFile() {
 // settings the window had.
 func (s *shell) followSettings(old settings.Settings) {
 	s.resetSuggestionSources(old, s.set)
+	if old.LyricsOffset != s.set.LyricsOffset {
+		s.bumpLyricsTiming()
+	}
 	if old.Panel != s.set.Panel {
 		s.panel = shownPanel(s.set.Panel)
 	}

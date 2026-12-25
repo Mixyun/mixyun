@@ -27,7 +27,7 @@ func (s *shell) movingClipsRow() {
 		s.button("clear-moving-covers", locales.CacheSettingsClear(), false).Label(locales.MovingClipsClearLabel()).Disabled(use.Clips == 0).OnClick(func() {
 			s.clearMovingClips()
 		})
-	}, "clips animated")
+	}, locales.MovingClipsKept(), "clips animated")
 	sizes := movingClipSizes
 	if !slices.Contains(sizes, s.set.MovingCoversMB) {
 		sizes = append(slices.Clone(movingClipSizes), s.set.MovingCoversMB)

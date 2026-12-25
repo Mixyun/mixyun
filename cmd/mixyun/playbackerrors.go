@@ -45,7 +45,11 @@ func (s *shell) failureToast(n player.Notice) {
 }
 
 // showFailure shows the details of the failure id.
-func (s *shell) showFailure(id int) { s.failure.id = id; s.failure.openSignal().Set(true) }
+func (s *shell) showFailure(id int) {
+	s.failure.id = id
+	s.failure.openSignal().Set(true)
+	s.refreshDialogs()
+}
 
 // failureDialog shows the details of the failure the window shows, over
 // it, with Copy, which has the focus as it opens.
@@ -80,36 +84,24 @@ func (s *shell) failureDetails(f player.Failure) ui.Element {
 	var copied ui.Element
 	ui.Column().Key("failure-view-"+strconv.Itoa(f.ID)).Style(style.Gap(16), style.MaxWidth(720)).Children(func() {
 		ui.Column().Style(style.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(pr.clean(failureTrack(f.Track))).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.FailureFromWhen(sentenceStart(failureFrom(f.Track, pr)), failureWhen(f.At, c.Now()))).
 				Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 			if r := f.Recording; r.ID != "" {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.FailurePlayedAs(pr.clean(failureTrack(r)), failureFrom(r, pr))).
 					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 			}
 		})
 		ui.Column().Style(style.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.FailureTried()).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())))
 			for i, st := range f.Steps {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.FailureStepNumbered(i+1, failureStep(st, pr))).Style(style.FontSize(k.smallSize())).Selectable()
 			}
 			if f.Stopped {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.FailureStopped()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			}
 		})
 		copied = s.button("failure-copy-"+strconv.Itoa(f.ID), locales.OverlayCopy(), false).Label(locales.FailureCopyLabel())
-		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		copied.OnClick(func() {
 			copyText(failureReport(f, s.svc.System.Info(), pr))
 			s.pushNote(notice(locales.FailureCopied()))

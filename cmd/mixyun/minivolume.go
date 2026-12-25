@@ -53,8 +53,6 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 		style.Hover(style.Background(k.hover)),
 		style.Pressed(style.Background(k.press)),
 	).Label(muteLabel).Tooltip(muteLabel)
-	// TODO(mygo 1.0): wheelVolume in volume.go still handles old HandleInput
-	// and reads s.p.State(); it needs the OnScroll migration in that file.
 	b = s.wheelVolume(b)
 	b.OnHover(func(in bool) { hover.Set(in) })
 	b.OnClick(func() { m.ToggleMute() })
@@ -127,7 +125,6 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 			style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.45)}),
 		)
 		panel.OnHover(func(in bool) { panelHover.Set(in) })
-		// TODO(mygo 1.0): wheelVolume in volume.go still needs migration.
 		s.wheelVolume(panel)
 		panel.Children(func() {
 			sliderVal := ui.NewSignal(m.VolumeLevel.Peek())
@@ -138,7 +135,7 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 			})
 			// A click leaves the focus where it was, as the player bar's
 			// does: the slider closes once the pointer leaves it.
-			slider := ui.Slider(sliderVal, 0, 1).Key("mini-volume").Style(style.Width(112)).
+			slider := ui.StepSlider(sliderVal, 0, 1, 0.01).Key("mini-volume").Style(style.Width(112)).
 				KeepFocus().Label(locales.VolumeCurveGroup())
 			slider.OnChange(func() {
 				m.SetVolume(sliderVal.Peek())

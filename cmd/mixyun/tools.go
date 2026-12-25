@@ -26,7 +26,6 @@ func outdated(t tools.Tool) bool { return t.Found && !t.Managed && t.Latest != "
 // installButton installs the latest yt-dlp, and shows how far it came.
 func (s *shell) installButton(key, label string) {
 	k := &s.lk
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.installing {
 		ui.Row().Style(style.Gap(12)).Children(func() {
 			v := -1.0
@@ -34,13 +33,10 @@ func (s *shell) installButton(key, label string) {
 				v = float64(s.installDone) / float64(s.installTotal)
 			}
 			ui.ProgressBar(v).Style(style.Width(200))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.ToolsInstalling())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		})
 		return
 	}
-	// TODO(mygo 1.0): this handler changes s.installing, s.installDone, s.installTotal, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	s.button(key, label, true).OnClick(func() {
 		s.installing, s.installDone, s.installTotal = true, 0, 0
 		go func() {
@@ -84,13 +80,12 @@ func (s *shell) toolProblems() {
 	if y.UpdateCommand != "" {
 		how = locales.ToolsHowWithCommand(y.UpdateCommand)
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	s.alert(locales.ToolsOutdatedTitle(), locales.ToolsOutdatedMessage(y.Version, y.Latest, how), func() {
 		s.installButton("use-ours", locales.ToolSettingsUseOurs())
-		// TODO(mygo 1.0): this handler changes s.set.SkippedYTDLP, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.button("not-now", locales.ToolsNotNow(), false).OnClick(func() {
 			s.set.SkippedYTDLP = y.Latest
 			s.save()
+			s.refreshPageView()
 		})
 	}).Style(style.Margin(0, 0, 32))
 }
@@ -137,8 +132,6 @@ func (s *shell) toolSettings() {
 			if i := slices.Index(ids, s.set.JSRuntime); i >= 0 {
 				chosen = labels[i]
 			}
-			// TODO(mygo 1.0): selectOf no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			sel := ui.NewSignal(chosen)
 			s.selectOf(sel, labels).Style(style.Width(160)).Label(locales.ToolSettingsJSRuntime()).OnChange(func() {
 				if i := slices.Index(labels, sel.Peek()); i >= 0 {
@@ -209,7 +202,6 @@ func (s *shell) cacheSettings() {
 		if s.findable(locales.CacheSettingsTracks(), kept) {
 			use := s.svc.System.CacheUsage()
 			s.row(locales.CacheSettingsTracks(), locales.CacheSettingsTracksLine(use.Tracks, byteSize(use.Bytes)), func() {
-				// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				s.button("clear-cache", locales.CacheSettingsClear(), false).Label(locales.CacheSettingsClearTracks()).Disabled(use.Tracks == 0).OnClick(func() {
 					if err := s.svc.System.ClearCache(); err != nil {
 						s.pushNote(noticeOf(err))
@@ -221,7 +213,6 @@ func (s *shell) cacheSettings() {
 		}
 		covers := s.svc.System.ArtworkUsage()
 		s.row(locales.CacheSettingsCovers(), locales.CacheSettingsCoversLine(covers.Images, byteSize(covers.Bytes)), func() {
-			// TODO(mygo 1.0): this handler changes s.clearingCovers, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.button("clear-covers", locales.CacheSettingsClear(), false).Label(locales.CacheSettingsClearCovers()).Disabled(covers.Images == 0 || s.clearingCovers).OnClick(func() {
 				// Thousands of files may go: beside the main thread.
 				s.clearingCovers = true

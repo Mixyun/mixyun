@@ -48,8 +48,10 @@ type miniState struct {
 	// the panel opened.
 	part float32
 	// move is the window's move as the panel opens or closes, nil once
-	// it's done.
-	move *miniMove
+	// it's done; moveLoop advances it on the frame clock and rests between
+	// moves.
+	move     *miniMove
+	moveLoop *ui.FrameLoop
 	// failed is the failure, of the player's, the Error button tells of
 	// since: one that came before the mini player opened, or that the
 	// user saw and closed.
@@ -392,14 +394,16 @@ func (s *shell) miniEscape() {
 // miniPages opens, in the main window, the page a menu of the mini player
 // went to, as Go to album: the mini player shows no pages.
 func (s *shell) miniPages() {
-	if s.mini.win == nil {
-		// A test's shell, which the main window shares.
-		return
-	}
-	if at := s.router.Location(); at != "/" {
-		s.router.Replace("/")
-		s.svc.System.OpenMainWindow(at)
-	}
+	ui.Watch(func() string { return s.router.Location() }, func(at, _ string) {
+		if s.mini.win == nil {
+			// A test's shell, which the main window shares.
+			return
+		}
+		if at != "/" {
+			s.router.Replace("/")
+			s.svc.System.OpenMainWindow(at)
+		}
+	})
 }
 
 // followMiniPanel redraws the mini player as the cast devices found
@@ -670,13 +674,24 @@ func (s *shell) miniNote(text string) {
 // chapter in their place.
 func (s *shell) miniLyrics(m *playbackui.Model) {
 	k := &s.lk
-	ui.DynamicOn(func() string {
+	type lyricKey struct {
+		id     string
+		rev    uint64
+		timing uint64
+	}
+	ui.DynamicOn(func() lyricKey {
 		t := m.Track.Get()
-		if !t.Present {
-			return ""
+		id := ""
+		if t.Present {
+			id = t.Track.ID
 		}
-		return t.Track.ID
-	}, func(id string) {
+		var timing uint64
+		if s.lyricsTimingRev != nil {
+			timing = s.lyricsTimingRev.Get()
+		}
+		return lyricKey{id: id, rev: s.loadRev(), timing: timing}
+	}, func(key lyricKey) {
+		id := key.id
 		if id == "" {
 			s.miniNote(locales.MiniPanelLyricsEmpty())
 			return
@@ -687,9 +702,6 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 			return
 		}
 		l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-		// TODO(mygo 1.0): fetch's loaded result is not a signal yet: a
-		// lyrics request that finishes after the panel opened does not
-		// update this branch until shell fetch state is reactive.
 		switch {
 		case !l.done:
 			s.miniNote(locales.MiniPanelLyricsLooking())
@@ -703,6 +715,7 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 						style.FontSize(k.smallSize()), style.Cursor(style.CursorPointer),
 					).Label(locales.WidgetsTryAgain()).OnClick(func() {
 						s.forget("lyrics:" + t.ID)
+						s.refreshDialogs()
 					}).Children(func() {
 						ui.Text(k.sentence(locales.WidgetsTryAgain()))
 					})
@@ -730,6 +743,7 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 		lines := ly.Lines
 		latin, how := s.latinLines(t, ly)
 		at := ui.NewMemo(func() int {
+			s.watchLyricsTiming()
 			pos := playbackLyricsAt(s, m, t, ly)
 			return sort.Search(len(lines), func(i int) bool { return ms(lines[i].TimeMs) > pos }) - 1
 		})
@@ -774,7 +788,6 @@ func (s *shell) miniCredit(ly lyrics.Lyrics) {
 func (s *shell) miniChapters(m *playbackui.Model, t media.Track) {
 	k := &s.lk
 	key, l := s.episodeDetailsOf(t)
-	// TODO(mygo 1.0): fetch's loaded result is not a signal yet.
 	switch {
 	case !l.done:
 		s.miniNote(locales.MiniPanelDetailsLooking())
@@ -787,6 +800,7 @@ func (s *shell) miniChapters(m *playbackui.Model, t media.Track) {
 					style.FontSize(k.smallSize()), style.Cursor(style.CursorPointer),
 				).Label(locales.WidgetsTryAgain()).OnClick(func() {
 					s.forget(key)
+					s.refreshDialogs()
 				}).Children(func() {
 					ui.Text(k.sentence(locales.WidgetsTryAgain()))
 				})
@@ -828,12 +842,24 @@ func (s *shell) miniChapters(m *playbackui.Model, t media.Track) {
 	})
 }
 
+// loadRev changes as fetch answers land (through the shell's update
+// dispatch), so a panel showing an asynchronous load can follow it.
+func (s *shell) loadRev() uint64 {
+	if s.dialogsRev == nil {
+		return 0
+	}
+	return s.dialogsRev.Get()
+}
+
 // miniOutput lists where what plays can play: the output devices of this
 // computer, then the cast devices on the network and the Spotify Connect
 // devices, as the player bar's buttons list them where it shows them.
 func (s *shell) miniOutput(m *playbackui.Model) {
+	type outputKey struct{ out, rev uint64 }
 	ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 4, 8)).Children(func() {
-		ui.DynamicOn(func() uint64 { return s.mini.outputRev.Get() }, func(uint64) {
+		ui.DynamicOn(func() outputKey {
+			return outputKey{out: s.mini.outputRev.Get(), rev: s.loadRev()}
+		}, func(outputKey) {
 			shown := false
 			if settings.NativeAudio && !onPhone {
 				shown = true

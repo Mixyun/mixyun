@@ -74,8 +74,11 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 			} else {
 				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
+			s.refreshPageView()
+			s.refreshDialogs()
 			return
 		}
+		s.refreshPageView()
 	}
 	if !there {
 		return
@@ -86,6 +89,8 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 		page.value.Following = on
 	}
 	s.keeping[key] = true
+	s.refreshPageView()
+	s.refreshDialogs()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -163,19 +168,13 @@ func (s *shell) artistLibrary() {
 		services = append(services, serviceArtists{"youtube", locales.FollowedOnYouTube(), s.youtubeArtists()})
 	}
 	here := col.FollowedArtists()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(here) == 0 && len(services) == 0 {
-		// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(locales.FollowNothing())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 		ui.Text(locales.FollowIntro()).
 			Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 48))
 		return
 	}
 	s.releasesShelf("library-releases", "")
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(here) > 0 {
 		s.sectionTitle(locales.FollowedInMixMusic())
 		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {

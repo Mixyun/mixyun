@@ -165,6 +165,13 @@ func (s *shell) songTimingOf(t media.Track, ly lyrics.Lyrics, where string) {
 		return
 	}
 	d := ui.NewSignal(s.svc.Catalog.LyricsOffset(t, ly))
+	if s.lyricsTimingRev != nil {
+		ui.Watch(s.lyricsTimingRev.Get, func(_, _ uint64) {
+			if v := s.svc.Catalog.LyricsOffset(t, ly); v != d.Peek() {
+				d.Set(v)
+			}
+		})
+	}
 	set := func(v time.Duration) {
 		s.svc.Catalog.SetLyricsOffset(t, ly, v)
 		d.Set(s.svc.Catalog.LyricsOffset(t, ly))
@@ -327,6 +334,9 @@ func (s *shell) lyricsTimingRow() {
 			slider := ui.StepSlider(x, -edge, edge, settings.LyricsOffsetStep).Key("lyrics-offset").Style(style.Width(200)).
 				Label(locales.LyricsTimingEvery()).Value(func() string { return timingWords(d.Get()) })
 			ui.Watch(x.Get, func(v, _ float64) {
+				if v == clamped(d.Peek()) {
+					return
+				}
 				want := ms(-int(v))
 				if want != d.Peek() {
 					set(want)

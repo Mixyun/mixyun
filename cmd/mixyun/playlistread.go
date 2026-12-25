@@ -141,6 +141,7 @@ func (s *shell) whenRead(r *playlistRead, does string, do func([]media.Track)) {
 	}
 	cur, _ := s.st.Current()
 	r.then, r.from, r.does = do, cur.UID, does
+	s.refreshPageView()
 }
 
 // readLine tells how the reading of r, a list that noun names, goes: how
@@ -150,7 +151,6 @@ func (s *shell) whenRead(r *playlistRead, does string, do func([]media.Track)) {
 func (s *shell) readLine(r *playlistRead, noun string) {
 	k := &s.lk
 	n, count := len(r.p.Tracks), r.p.TrackCount
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case r.reading:
 		var text string
@@ -182,7 +182,10 @@ func (s *shell) readLine(r *playlistRead, noun string) {
 			msg = locales.PlaylistReadPartialOf(thousands(n), noun, thousands(count), r.err.Error())
 		}
 		ui.Column().Style(style.Margin(0, 0, 16)).Children(func() {
-			s.problem(errors.New(msg), func() { s.readRest(r) })
+			s.problem(errors.New(msg), func() {
+				s.readRest(r)
+				s.refreshPageView()
+			})
 		})
 	case r.p.Cut:
 		text := locales.PlaylistReadCut(thousands(media.MaxTracks), noun)

@@ -41,14 +41,6 @@ func (s *shell) view() {
 		sz := c.Size().Get()
 		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
 	}
-	// A window that turns narrow or wide drops the fold the user gave
-	// its rail.
-	if w := c.Size().Get().Width; (w <= narrowWidth) != s.narrow {
-		s.narrow, s.narrowFold = w <= narrowWidth, nil
-	}
-	if s.narrow && !s.canExpandRail() {
-		s.narrowFold = nil
-	}
 	s.followArtwork()
 	s.keepYouTubePlaylists()
 	s.keepSpotifyPlaylists()
@@ -64,18 +56,23 @@ func (s *shell) view() {
 	s.runShortcuts()
 	s.zoomInKey()
 	s.followOnTop()
-	k := &s.lk
-	// TODO(mygo 1.0): .Background(k.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Font(k.body) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(k.bg), style.TextColor(k.text), style.Font(k.body)).DrawOver(s.notePixels)
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Dynamic(func() style.Attr {
+		if s.chromeRev != nil {
+			s.chromeRev.Get()
+		}
+		k := &s.lk
+		return style.Of(style.Background(k.bg), style.TextColor(k.text), style.Font(k.body))
+	})).DrawOver(s.notePixels)
 	s.ground(root)
 	root.Children(func() {
 		ui.DynamicOn(func() windowKey { return s.windowKey() }, func(_ windowKey) {
 			if s.phone.on {
+				s.inWindowBuild = true
 				s.phoneShell()
 				s.picksBar()
 				s.overlay()
+				s.keepShown()
+				s.inWindowBuild = false
 				return
 			}
 			// Absolute elements paint above their siblings: the window's
@@ -101,7 +98,11 @@ func (s *shell) desktopPlaying() bool {
 
 // windowContent is the window's rail, top bar, page, panel and player bar.
 func (s *shell) windowContent() {
+	s.inWindowBuild = true
+	defer func() { s.inWindowBuild = false }()
 	c := ui.Current()
+	k := &s.lk
+	s.followPage()
 	body := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
 	playing := s.desktopPlaying()
 	if !playing {
@@ -111,21 +112,44 @@ func (s *shell) windowContent() {
 	if playing && c.Preferences().Hover() && !s.stageOpenSignal().Peek() {
 		edges.track(body)
 	} else {
-		*edges = playbackEdges{active: playing && c.Preferences().Hover()}
+		vis := edges.vis
+		*edges = playbackEdges{active: playing && c.Preferences().Hover(), vis: vis}
 	}
 	body.Children(func() {
 		s.rail(*edges)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 			s.topBar(*edges)
 			row := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
-			open := float32(0)
-			if !playing {
-				open = s.panelOpen(row)
+			panelTarget := s.panelOpenSignal()
+			initial := float32(0)
+			if !playing && panelTarget.Peek() {
+				initial = 1
 			}
+			open := ui.NewAnimated(initial, k.spring(true))
+			firstPanel := true
+			ui.Watch(panelTarget.Get, func(on, _ bool) {
+				if firstPanel {
+					firstPanel = false
+					return
+				}
+				val := float32(0)
+				if on && !s.desktopPlaying() {
+					val = 1
+				}
+				if !k.moves() {
+					open.Jump(val)
+					return
+				}
+				a := k.spring(true)
+				if val == 0 {
+					a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
+				}
+				open.Animate(val, a)
+			})
 			row.Children(func() {
 				s.mainPane()
-				if open > 0 {
-					s.sidePanel(open)
+				if !playing {
+					ui.Show(func() bool { return open.Get() > 0 }, func() { s.sidePanel(open) })
 				}
 			})
 			if !playing {
@@ -135,6 +159,7 @@ func (s *shell) windowContent() {
 	})
 	s.picksBar()
 	s.overlay()
+	s.keepShown()
 }
 
 const playbackIdle = 3 * time.Second
@@ -146,17 +171,29 @@ type playbackEdges struct {
 	expanded              bool
 	x, y                  float32
 	until                 time.Time
+	// vis follows visible reactively, so hiding the controls needs no
+	// remake of the window, and they leave the accessibility tree.
+	vis *ui.Signal[bool]
 }
 
 func (p *playbackEdges) track(body ui.Element) {
 	c := ui.Current()
+	setVisible := func(v bool) {
+		if p.visible == v {
+			return
+		}
+		p.visible = v
+		if p.vis != nil {
+			p.vis.Set(v)
+		}
+	}
 	showUntil := func(now time.Time, d time.Duration) {
 		if d <= 0 {
 			return
 		}
 		c.After(d, func() {
 			if !c.Now().Before(p.until) {
-				p.visible = false
+				setVisible(false)
 			}
 		})
 	}
@@ -165,13 +202,14 @@ func (p *playbackEdges) track(body ui.Element) {
 		if !p.over || x != p.x || y != p.y {
 			p.until = now.Add(playbackIdle)
 		}
-		p.active, p.over, p.visible, p.x, p.y = true, true, true, x, y
+		p.active, p.over, p.x, p.y = true, true, x, y
+		setVisible(true)
 		showUntil(now, p.until.Sub(now))
 	})
 	body.OnHover(func(over bool) {
 		p.active, p.over = true, over
 		if !over {
-			p.visible = false
+			setVisible(false)
 		}
 	})
 }
@@ -180,8 +218,17 @@ func (p playbackEdges) slide(bar ui.Element, dx, dy float32) {
 	if !p.active {
 		return
 	}
-	shown := b2f(p.visible)
-	bar.Style(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
+	visible := func() bool {
+		if p.vis != nil {
+			return p.vis.Get()
+		}
+		return p.visible
+	}
+	bar.Style(style.Dynamic(func() style.Attr {
+		shown := b2f(visible())
+		return style.Of(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
+	}))
+	bar.Hidden(func() bool { return !visible() })
 }
 
 // dialogs are the window's palette and dialogs, and what follows the
@@ -207,7 +254,6 @@ func (s *shell) dialogs() {
 	s.sweepViews()
 	s.followVideo()
 	s.sweepMovingCovers()
-	s.keepShown()
 }
 
 // mainPane shows the page of the router's path. Pages scroll themselves,
@@ -225,8 +271,8 @@ func (s *shell) mainPane() {
 				s.startPage()
 				s.page(r)
 				s.here.was = true
-				if s.pageHeadRev != nil {
-					ui.Current().Post(func() { s.pageHeadRev.Set(s.pageHeadRev.Peek() + 1) })
+				if !s.inWindowBuild {
+					s.keepShown()
 				}
 			})
 		})
@@ -240,11 +286,20 @@ func (s *shell) titleByHead(r *ui.Route) { r.Title(s.headTitle) }
 
 // page builds the page of a route.
 func (s *shell) page(r *ui.Route) {
+	s.keepYouTubePlaylists()
+	s.keepSpotifyPlaylists()
+	s.keepYouTubeSongs()
+	s.syncPluginSourceLoads()
 	s.pagePath = r.Path()
 	s.headTitle = ""
 	// The page shown, not one that slides away, is what a refresh asks
 	// again for.
 	s.collecting = r.Path() == s.router.Path()
+	if s.collecting {
+		clear(s.showing)
+		clear(s.used)
+		s.collectGen++
+	}
 	switch {
 	case r.Match("/"):
 		r.Title(locales.ShellTitleHome())
@@ -342,14 +397,7 @@ func (s *shell) lost(why string) {
 	k := &s.lk
 	s.pageScroll(func() {
 		s.pageHeader(locales.ShellLost(), nil, nil)
-		// TODO(mygo 1.0): .FontSize(k.bigSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(locales.ShellNothingHere())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
-		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Text(why).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(0, 0, 24))
 		s.button("go-home", locales.ShellGoHome(), true).OnClick(func() {
 			s.navigate("/")
@@ -485,6 +533,25 @@ func (s *shell) refreshPageView() {
 	if s.pagePath == "" || s.pageRevs == nil {
 		return
 	}
+	if s.post != nil {
+		if s.pageRefreshQueued {
+			return
+		}
+		s.pageRefreshQueued = true
+		s.post(func() {
+			s.pageRefreshQueued = false
+			s.refreshPageNow()
+		})
+		return
+	}
+	s.refreshPageNow()
+}
+
+func (s *shell) refreshPageNow() {
+	if s.pagePath == "" || s.pageRevs == nil {
+		return
+	}
+	s.syncPluginSourceLoads()
 	if rev := s.pageRevs[s.pagePath]; rev != nil {
 		rev.Set(rev.Peek() + 1)
 	}
@@ -497,9 +564,10 @@ func (s *shell) refreshDialogs() {
 }
 
 type windowKey struct {
-	route, current, panel                                    string
+	route, current                                           string
 	present, playing, loading, buffering, waiting, stageOpen bool
 	queueLen, queueIndex                                     int
+	queueHead                                                *player.Item
 	shuffle                                                  bool
 	repeat                                                   player.Repeat
 	chrome                                                   uint64
@@ -513,7 +581,7 @@ func (s *shell) refreshChrome() {
 
 func (s *shell) windowKey() windowKey {
 	k := windowKey{
-		route: s.router.Location(), panel: s.panel,
+		route:     s.router.Location(),
 		stageOpen: s.stageOpenSignal().Get(),
 		chrome:    s.chromeRev.Get(),
 	}
@@ -527,6 +595,9 @@ func (s *shell) windowKey() windowKey {
 		k.present = m.Track.Get().Present
 		q := m.Queue.Get()
 		k.queueLen, k.queueIndex, k.shuffle, k.repeat = len(q.Items), q.Index, q.Shuffle, q.Repeat
+		if len(q.Items) > 0 {
+			k.queueHead = &q.Items[0]
+		}
 	}
 	return k
 }

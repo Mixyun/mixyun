@@ -58,12 +58,26 @@ func (s *shell) showPage(page ui.Element) *ui.ScrollState {
 	sp := &s.here
 	if !sp.was || sp.path != s.pagePath {
 		path := s.pagePath
-		*sp = shownPage{path: path, scroll: ui.NewScrollState(), pins: map[string]*pin{}, fresh: true}
+		loc := s.router.Location()
+		sc := s.pageScrolls[loc]
+		fresh := sc == nil
+		if sc == nil {
+			sc = ui.NewScrollState()
+			s.pageScrolls[loc] = sc
+		}
+		*sp = shownPage{path: path, scroll: sc, pins: map[string]*pin{}, fresh: fresh}
 	}
 	sp.built, sp.bar, sp.room = true, nil, 0
 	if h := page.Size().Peek().Height; h > 0 {
 		sp.view = h
 	}
+	ui.AfterFrame(func() {
+		if s.pagePath == sp.path && sp.built {
+			if h := page.Bounds().H; h > 0 {
+				sp.view = h
+			}
+		}
+	})
 	return s.pageScrolled()
 }
 
@@ -195,20 +209,28 @@ const barRoom = 300
 // ends where it's long, and the head's play, shuffle and download, which
 // fade in, and out as the head comes back, at once while the computer
 // asks for less motion. It builds nothing while it shows nothing.
-func (s *shell) topBarHead() {
+func (s *shell) barHeadFade(anim ui.Animation) *ui.Animated {
+	return ui.AnimateTo(func() float32 {
+		if s.pageHeadRev != nil {
+			s.pageHeadRev.Get()
+		}
+		if s.scrollRev != nil {
+			s.scrollRev.Get()
+		}
+		if _, away := s.shownHead(); away {
+			return 1
+		}
+		return 0
+	}, anim)
+}
+
+func (s *shell) topBarHead(fade *ui.Animated) {
 	k := &s.lk
 	h, _ := s.shownHead()
 	if h == nil {
 		// Another page's head never fades out over this one.
 		return
 	}
-	fadeTarget := func() float32 {
-		if _, away := s.shownHead(); away {
-			return 1
-		}
-		return 0
-	}
-	fade := ui.AnimateTo(fadeTarget, k.spring(false))
 	ui.Show(func() bool {
 		v := fade.Get()
 		return fade.Target() > 0 || v > 0
@@ -265,6 +287,7 @@ func (s *shell) topBarHead() {
 type pin struct {
 	top, h float32
 	pinned bool
+	rev    *ui.Signal[uint64]
 }
 
 // pinPad is the room above and below a row pinned under the top bar.
@@ -279,39 +302,56 @@ const pinPad = 12
 func (s *shell) pinRow(key string) (ui.Element, *pin) {
 	k := &s.lk
 	sp := &s.here
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !sp.built || s.pagePath != sp.path {
 		return ui.Row().Key(key).Style(style.Margin(0, 0, 16)), nil
 	}
 	p := sp.pins[key]
-	fresh := p == nil
-	if fresh {
+	if p == nil {
 		p = &pin{}
 		sp.pins[key] = p
 	}
-	// Where the frame shows the page: what the scroll container lays out
-	// with, as the view builds.
-	y := s.pageY()
-	// Scrolled to where it pins, as a search does (trackTools), it's
-	// pinned: in its place, the same.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if p.h == 0 || y < p.at()-0.5 {
-		row := ui.Row().Key(key).Style(style.Margin(0, 0, 16))
-		// Pinned when it was laid out last, as on a page shown again, it
-		// was elsewhere.
-		if top, bottom, ok := s.downPage(row); ok && !fresh && !p.pinned {
-			p.top, p.h = top, bottom-top
+	if p.rev == nil {
+		p.rev = ui.NewSignal(uint64(0))
+	}
+	picker := func() bool {
+		y := s.pageY()
+		return p.h > 0 && y >= p.at()-0.5
+	}
+	p.pinned = picker()
+	room := ui.Box().Key(key + "-room")
+	room.Style(style.NoShrink(true), style.Dynamic(func() style.Attr {
+		if p.rev.Get(); picker() {
+			return style.Of(style.Height(p.h), style.Margin(0, 0, 16))
 		}
-		p.pinned = false
-		return row, p
-	}
-	room := ui.Box().Key(key+"-room").Style(style.Height(p.h), style.NoShrink(true), style.Margin(0, 0, 16))
-	if top, _, ok := s.downPage(room); ok && p.pinned {
-		p.top = top
-	}
-	p.pinned = true
-	row := ui.Row().Key(key).Style(style.Position(style.Absolute), style.Top(y), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
+		return style.Of(style.Height(0))
+	}))
+	row := ui.Row().Key(key)
+	row.Style(style.Dynamic(func() style.Attr {
+		if p.rev.Get(); picker() {
+			return style.Of(style.Position(style.Absolute), style.Top(s.pageY()), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
+		}
+		return style.Of(style.Margin(0, 0, 16))
+	}))
 	s.groundOn(row)
+	ui.AfterFrame(func() {
+		if s.pagePath != sp.path || sp.pins[key] != p {
+			return
+		}
+		switch {
+		case picker():
+			if top, _, ok := s.downPage(room); ok {
+				p.top = top
+			}
+		default:
+			if top, bottom, ok := s.downPage(row); ok && bottom-top > 0 {
+				if top != p.top || bottom-top != p.h {
+					p.top, p.h = top, bottom-top
+					p.rev.Set(p.rev.Peek() + 1)
+				}
+			}
+		}
+		p.pinned = picker()
+	})
 	return row, p
 }
 

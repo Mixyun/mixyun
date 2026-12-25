@@ -37,7 +37,10 @@ func muteOf(st player.State) (name, label string) {
 // muted player muted. With Ctrl or Super held, the wheel does what it does
 // elsewhere.
 func (s *shell) wheelVolume(e ui.Element) ui.Element {
-	rest := ui.NewSignal(float32(0))
+	if s.volumeRest == nil {
+		s.volumeRest = ui.NewSignal(float32(0))
+	}
+	rest := s.volumeRest
 	return e.OnScroll(func(ev ui.ScrollEvent) bool {
 		if ev.DY == 0 || ev.Mods&(ui.Ctrl|ui.Super) != 0 {
 			return false

@@ -40,7 +40,7 @@ func speedTitle(podcasts bool) string {
 func (s *shell) setSpeed(v float64) {
 	speed, _ := s.playingSpeed()
 	*speed = settings.CleanSpeed(v)
-	s.save()
+	s.persistSettings()
 }
 
 // speedLocked tells why the speed of what plays can't change, or "" when

@@ -117,7 +117,7 @@ func (s *shell) settingsStepper(initial, lo, hi, step float64, key, label string
 func (s *shell) settingsSegmented(initial int, label string, labels []string, commit func(int)) ui.Element {
 	k := &s.lk
 	sig := ui.NewSignal(initial)
-	seg := ui.SegmentedBase(sig)
+	seg := s.segmentedParts(sig)
 	track := []style.Attr{
 		style.Height(34), style.Radius(k.round(34)), style.Overflow(style.Clip),
 		style.NoShrink(true),

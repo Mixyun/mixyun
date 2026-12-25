@@ -120,8 +120,6 @@ func (s *shell) lyricsChoiceBody() {
 	})
 
 	s.lyricsChoiceSectionLabel(locales.LyricsChoiceCandidates())
-	// TODO(mygo 1.0): fetch loads are not reactive; migrate this switch to
-	// ui.Async/ui.Show once lyrics data loads are signals.
 	switch {
 	case !candsLoad.done:
 		ui.Text(locales.LyricsChoiceLoading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))

@@ -33,6 +33,8 @@ type trackTool struct {
 	// viewPlays is the version of the library whose plays a view sorted
 	// by plays counted, 0 for the other sorts.
 	viewPlays uint64
+	// shownQuery and shownSort are what the pinned tools showed last.
+	shownQuery, shownSort string
 }
 
 // viewOf returns the view of tracks the user's sort and search make, made
@@ -87,17 +89,18 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
 		sortSel := ui.NewSignal(chosen)
 		s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
-			if i := slices.Index(labels, sortSel.Peek()); i >= 0 {
+			if i := slices.Index(labels, sortSel.Peek()); i >= 0 && trackSorts[i] != tool.sort {
 				tool.sort = trackSorts[i]
+				s.refreshPageView()
 			}
 		})
-		// TODO(mygo 1.0): trackTool query/sort are plain shell state; bind the tracks list to a shared signal so it re-sorts/searchs live.
 		if strings.TrimSpace(tool.query) != "" {
 			ui.Text(locales.TrackToolsShown(len(view.tracks), len(tracks))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		}
 	})
+	changed := tool.query != tool.shownQuery || tool.sort != tool.shownSort
 	if pin != nil && pin.pinned {
-		if tool.query != query || tool.sort != sort {
+		if changed {
 			// The page builds again from there (pageScroll).
 			s.pageScrolled().ScrollTo(0, pin.at())
 		}
@@ -105,6 +108,9 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 			s.here.room = max(s.here.room, pin.at()+s.here.view)
 		}
 	}
+	tool.shownQuery, tool.shownSort = tool.query, tool.sort
+	_ = query
+	_ = sort
 	return view
 }
 
@@ -132,14 +138,20 @@ func (s *shell) filterBox(key, placeholder, label string, query *string, focus b
 		ui.Icon(icon("search")).Style(style.FontSize(16), style.TextColor(k.muted))
 		in = keyboard(ui.TextInputBase(q), fieldFind).Key(key).Placeholder(k.sentence(placeholder)).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(label)
 		in.OnChange(func() {
-			*query = q.Peek()
-		})
-		in.OnShortcut(0, ui.KeyEscape, func() {
-			if q.Peek() != "" {
-				q.Set("")
-				*query = ""
-				clear()
+			if v := q.Peek(); v != *query {
+				*query = v
+				s.refreshPageView()
 			}
+		})
+		in.OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 || k.Key != ui.KeyEscape || q.Peek() == "" {
+				return false
+			}
+			q.Set("")
+			*query = ""
+			clear()
+			s.refreshPageView()
+			return true
 		})
 		if focus {
 			in.AutoFocus()

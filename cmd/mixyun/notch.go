@@ -248,16 +248,27 @@ func (n *notch) viewContent(c *ui.Context, m *playbackui.Model) {
 	open, big := &n.openSig, &n.bigSig
 	reduce := ui.NewMemo(func() bool { return c.Preferences().ReduceMotion })
 	grow := ui.NewAnimated(b2f(open.Peek()), pick(open.Peek(), notchGrow, notchShrink))
-	ui.Watch(open.Get, func(on, _ bool) {
-		if on {
-			grow.Animate(1, notchGrow)
-		} else {
-			grow.Animate(0, notchShrink)
-		}
-	})
 	ink := ui.NewAnimatedColor(pick(open.Peek(), notchWhite, notchClear), pick(open.Peek(), notchFadeIn, notchFade))
+	// moving is set from the moment open changes until its animations have
+	// begun, so the panel doesn't close before it starts to shrink.
+	moving := ui.NewSignal(false)
+	nextFrame := func(fn func()) {
+		ui.AfterFrame(func() { ui.AfterFrame(fn) })
+	}
 	ui.Watch(open.Get, func(on, _ bool) {
-		ink.Animate(pick(on, notchWhite, notchClear), pick(on, notchFadeIn, notchFade))
+		moving.Set(true)
+		nextFrame(func() {
+			if open.Peek() != on {
+				return
+			}
+			if on {
+				grow.Animate(1, notchGrow)
+			} else {
+				grow.Animate(0, notchShrink)
+			}
+			ink.Animate(pick(on, notchWhite, notchClear), pick(on, notchFadeIn, notchFade))
+			moving.Set(false)
+		})
 	})
 	fillTarget := func() style.Color {
 		if reduce.Get() && !open.Get() {
@@ -267,7 +278,12 @@ func (n *notch) viewContent(c *ui.Context, m *playbackui.Model) {
 	}
 	fill := ui.NewAnimatedColor(fillTarget(), pick(open.Peek(), notchFadeIn, notchFade))
 	ui.Watch(fillTarget, func(col, _ style.Color) {
-		fill.Animate(col, pick(open.Peek(), notchFadeIn, notchFade))
+		nextFrame(func() {
+			if fillTarget() != col {
+				return
+			}
+			fill.Animate(col, pick(open.Peek(), notchFadeIn, notchFade))
+		})
 	})
 	alpha := func() float32 { return float32(ink.Get().A) / 255 }
 	cw := float32(h.compact().Width)
@@ -339,14 +355,22 @@ func (n *notch) viewContent(c *ui.Context, m *playbackui.Model) {
 					style.Opacity(alpha),
 				).Disabled(func() bool { return !open.Get() })
 				body.Children(func() {
-					ui.DynamicOn(func() string {
+					type bodyKey struct {
+						id  string
+						rev uint64
+					}
+					ui.DynamicOn(func() bodyKey {
 						t := m.Track.Get()
-						if !t.Present {
-							return ""
+						k := bodyKey{}
+						if t.Present {
+							k.id = t.Track.ID
 						}
-						return t.Track.ID
-					}, func(id string) {
-						if id == "" {
+						if n.s.chromeRev != nil {
+							k.rev = n.s.chromeRev.Get()
+						}
+						return k
+					}, func(k bodyKey) {
+						if k.id == "" {
 							return
 						}
 						n.body(m, m.Track.Peek().Track)
@@ -358,7 +382,7 @@ func (n *notch) viewContent(c *ui.Context, m *playbackui.Model) {
 	// Once the panel shrank back, and wasn't opened again, the window
 	// takes the compact size.
 	ui.Watch(func() bool {
-		return big.Get() && !open.Get() && grow.Settled() && ink.Settled() && fill.Settled()
+		return big.Get() && !open.Get() && !moving.Get() && grow.Settled() && ink.Settled() && fill.Settled()
 	}, func(done, _ bool) {
 		if !done {
 			return
@@ -618,7 +642,6 @@ func (n *notch) cover(m *playbackui.Model, key string, side float32) ui.Element 
 		}),
 	)
 	box.Children(func() {
-		// TODO(mygo 1.0): artwork cache loads are not signals yet.
 		ui.Dynamic(func() {
 			if b := bmp(); b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(side))
@@ -720,8 +743,6 @@ func (n *notch) progress(m *playbackui.Model, t media.Track) {
 		})
 		ui.Watch(func() bool { return seek.FocusVisible() }, func(v, _ bool) { focus.Set(v) })
 		n.trackFocus(seek)
-		// TODO(mygo 1.0): markTip in seekparts.go reads s.st.Parts/Highlight
-		// through old pointer polling; playbackui needs part signals.
 		seek.Draw(func(p *ui.Painter, r ui.Rect) {
 			x, y, w := r.X+4, r.Y+r.H/2, r.W-8
 			d := durPeek()
@@ -766,6 +787,18 @@ func (n *notch) progress(m *playbackui.Model, t media.Track) {
 // say why, and a lookup that failed can be tried again. They come from
 // Catalog.Lyrics, which keeps them: opening the panel doesn't ask again.
 func (n *notch) lyrics(m *playbackui.Model, t media.Track) {
+	type lyricKey struct {
+		id  string
+		rev uint64
+	}
+	ui.DynamicOn(func() lyricKey {
+		return lyricKey{id: t.ID, rev: n.s.loadRev()}
+	}, func(lyricKey) { n.lyricsNow(m, t) })
+}
+
+// lyricsNow is lyrics for one answer of the lyrics load, remade as fetch's
+// answer lands.
+func (n *notch) lyricsNow(m *playbackui.Model, t media.Track) {
 	if t.IsEpisode() {
 		// An episode has its chapters in their place (episodedetails.go).
 		n.chapters(t)
@@ -776,7 +809,6 @@ func (n *notch) lyrics(m *playbackui.Model, t media.Track) {
 		ui.Text(text).Style(style.FontSize(12), style.TextColor(notchMuted), style.MaxLines(3))
 	}
 	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-	// TODO(mygo 1.0): fetch's loaded result is not a signal yet.
 	switch {
 	case !l.done:
 		note(locales.NotchPanelLyricsLooking())
@@ -794,6 +826,7 @@ func (n *notch) lyrics(m *playbackui.Model, t media.Track) {
 			again.Children(func() { ui.Text(locales.WidgetsTryAgain()).Style(style.FontSize(12), style.TextColor(notchWhite)) })
 			again.OnClick(func() {
 				s.forget("lyrics:" + t.ID)
+				s.refreshDialogs()
 			})
 		}
 		return
@@ -810,6 +843,7 @@ func (n *notch) lyrics(m *playbackui.Model, t media.Track) {
 	// (lyricsromanize.go).
 	latin, how := s.latinLines(t, ly)
 	at := ui.NewMemo(func() int {
+		s.watchLyricsTiming()
 		pos := playbackLyricsAt(s, m, t, ly)
 		return sort.Search(len(lines), func(i int) bool { return ms(lines[i].TimeMs) > pos }) - 1
 	})

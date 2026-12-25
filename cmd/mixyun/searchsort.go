@@ -75,7 +75,6 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 	if !slices.Contains(options, *chosen) {
 		*chosen = sortBestMatch
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.phone.on {
 		ui.Box().Style(style.Grow(1))
 		label := locales.TrackToolsSortBy() + " · " + sortLabel(*chosen)
@@ -84,9 +83,11 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 		opts.Placement.Side, opts.Placement.Align = ui.SideBottom, style.End
 		b.PopoverMenuButton(func(m *ui.Menu) {
 			for _, option := range options {
-				// TODO(mygo 1.0): s.searchSort is plain shell state; expose a signal in native.go for the results to update live.
 				m.Item(sortLabel(option)).Checked(option == *chosen).OnClick(func() {
-					*chosen = option
+					if *chosen != option {
+						*chosen = option
+						s.refreshPageView()
+					}
 				})
 			}
 		}, opts)
@@ -99,8 +100,9 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 	shown := sortLabel(*chosen)
 	sig := ui.NewSignal(shown)
 	s.pointerKeys(ui.Select(sig, labels)).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).OnChange(func() {
-		if i := slices.Index(labels, sig.Peek()); i >= 0 {
+		if i := slices.Index(labels, sig.Peek()); i >= 0 && *chosen != options[i] {
 			*chosen = options[i]
+			s.refreshPageView()
 		}
 	})
 	return *chosen

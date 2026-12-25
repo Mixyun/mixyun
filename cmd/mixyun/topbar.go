@@ -20,7 +20,6 @@ import (
 func (s *shell) topBar(edges playbackEdges) {
 	c := ui.Current()
 	k := &s.lk
-	// TODO(mygo 1.0): TitleBar changes with window style; read it through a binding once native.go exposes it reactively.
 	bar := c.TitleBar().Peek()
 	height := max(bar.Height, 48)
 	rowAttrs := []style.Attr{style.Height(height), style.NoShrink(true), style.Padding(0, bar.Right+16, 0, k.gutter), style.Gap(16)}
@@ -44,29 +43,30 @@ func (s *shell) topBar(edges playbackEdges) {
 		})
 		s.searchField()
 		type barKey struct {
-			rev  uint64
-			path string
+			rev, scroll uint64
+			path        string
 		}
+		fade := s.barHeadFade(k.spring(false))
 		ui.DynamicOn(func() barKey {
-			var rev uint64
+			var rev, scroll uint64
 			if s.pageHeadRev != nil {
 				rev = s.pageHeadRev.Get()
 			}
-			return barKey{rev: rev, path: s.router.Path()}
-		}, func(_ barKey) { s.topBarHead() })
+			if s.scrollRev != nil {
+				scroll = s.scrollRev.Get()
+			}
+			return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
+		}, func(_ barKey) { s.topBarHead(fade) })
 		if s.desktopPlaying() {
 			s.playbackExtras()
 		}
-		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): .Radius(k.round(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		palette := s.buttonBase().Style(
 			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
 			style.TextColor(k.muted),
 			style.Hover(style.Background(k.hover), style.TextColor(k.text)),
 		).Label(locales.TopbarPalette())
-		// TODO(mygo 1.0): paletteOpen is plain shell state in native.go; expose it as a signal for the command palette dialog.
 		palette.OnClick(func() {
-			s.paletteOpen = true
+			s.setPaletteOpen(true)
 		})
 		palette.Children(func() {
 			ui.Text(shortcutLabel("Mod+K")).Style(style.FontSize(k.captionSize()))
@@ -78,7 +78,6 @@ func (s *shell) topBar(edges playbackEdges) {
 // for suggestions.
 const suggestPause = 180 * time.Millisecond
 
-// TODO(mygo 1.0): move this per-shell signal into shell.query in native.go.
 var searchQuerySignals = map[*shell]*ui.Signal[string]{}
 
 func (s *shell) searchQuerySignal() *ui.Signal[string] {
@@ -88,6 +87,13 @@ func (s *shell) searchQuerySignal() *ui.Signal[string] {
 		searchQuerySignals[s] = sig
 	}
 	return sig
+}
+
+// setSearchQuery keeps the search box's text and the window's query alike,
+// as a search, a deep link or a test changes it.
+func (s *shell) setSearchQuery(q string) {
+	s.query = q
+	s.searchQuerySignal().Set(q)
 }
 
 // searchField is the 36px outlined box that searches both services, or,
@@ -103,8 +109,8 @@ func (s *shell) searchField() {
 	k := &s.lk
 	phone := s.phone.on
 	boxAttrs := []style.Attr{
-		style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160), style.Gap(8),
-		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText),
+		style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160),
+		style.Position(style.Relative), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText),
 		style.TextColor(k.muted),
 	}
 	if s.nowControls.active {
@@ -142,53 +148,81 @@ func (s *shell) searchField() {
 		}
 	}
 	box.Children(func() {
-		ui.Icon(icon("search")).Style(style.FontSize(18))
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Left(12), style.Top(9), style.Width(18), style.Height(18),
+		).PassThrough(true).IgnoreInput(true).Children(func() {
+			ui.Icon(icon("search")).Style(style.FontSize(18))
+		})
 		cb := ui.ComboboxBase(query)
-		if show := s.showSuggestions; show != nil && (s.searchBox.Focused() || !*show) {
-			cb.SetOpen(*show)
-			s.showSuggestions = nil
-		}
+		ui.Watch(func() uint64 {
+			if s.suggestRev != nil {
+				return s.suggestRev.Get()
+			}
+			return 0
+		}, func(_, _ uint64) {
+			if show := s.showSuggestions; show != nil {
+				cb.SetOpen(*show)
+				s.showSuggestions = nil
+			}
+		})
 		in := keyboard(cb.Input, fieldFind).OnChange(func() {
 			s.query = query.Peek()
 			s.queryAt = c.Now()
 		}).OnSubmit(func() {
 			search(query.Peek())
+		}).OnFocus(func(on bool) {
+			if s.searchFocused != nil {
+				s.searchFocused.Set(on)
+			}
 		})
-		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(locales.TopbarSearch()).Key("search")
+		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()), style.PaddingLeft(38), style.PaddingRight(12)).Label(locales.TopbarSearch()).Key("search")
 		if !s.phone.on { // a phone's box is the magnifier alone
 			input = input.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
 		}
 		s.searchBox = input
 		cb.Popup(func(panel ui.Element) {
 			panel.Style(
+				style.MarginLeft(func() float32 { return box.Bounds().X - input.Bounds().X }),
 				style.MinWidth(func() float32 { return box.Size().Get().Width }),
 				style.MaxWidth(func() float32 { return max(box.Size().Get().Width, 360) }),
 				style.Padding(4), style.Radius(k.radiusSm), style.Background(k.raised),
 				style.BorderWidth(1), style.BorderColor(k.border),
 				style.Shadow(style.BoxShadow{Y: 12, Blur: 32, Spread: -8, Color: style.RGBA(0, 0, 0, 0.55)}),
 			)
-			options, items := s.suggestions()
 			h := c.Size().Peek().Height
 			ui.ScrollView().Key("search-suggestions").Style(style.MaxHeight(max(h-160, 120))).Children(func() {
-				ui.For(options, func(q string) string { return q }, func(q string) {
-					item := cb.Item(q).Style(
-						style.Height(36), style.Padding(0, 12, 0, 12), style.Gap(12), style.Align(style.Center),
-						style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
-						style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
-					).OnClick(func() {
-						search(q)
+				type suggestKey struct {
+					q   string
+					rev uint64
+				}
+				ui.DynamicOn(func() suggestKey {
+					rev := uint64(0)
+					if s.suggestRev != nil {
+						rev = s.suggestRev.Get()
+					}
+					return suggestKey{q: query.Get(), rev: rev}
+				}, func(key suggestKey) {
+					options, items := s.suggestions(key.q)
+					ui.For(options, func(q string) string { return q }, func(q string) {
+						item := cb.Item(q).Style(
+							style.Height(36), style.Padding(0, 12, 0, 12), style.Gap(12), style.Align(style.Center),
+							style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
+							style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
+						).OnClick(func() {
+							search(q)
+						})
+						item.Children(func() {
+							ui.Icon(icon("search")).Style(style.FontSize(14))
+							ui.Text(q).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+						})
 					})
-					item.Children(func() {
-						ui.Icon(icon("search")).Style(style.FontSize(14))
-						ui.Text(q).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
-					})
+					if len(options) > 0 && len(items) > 0 {
+						ui.Divider().Style(style.Margin(4, 0, 4, 0), style.Background(k.border))
+					}
+					for _, it := range items {
+						s.suggestedItem(cb, it)
+					}
 				})
-				if len(options) > 0 && len(items) > 0 {
-					ui.Divider().Style(style.Margin(4, 0, 4, 0), style.Background(k.border))
-				}
-				for _, it := range items {
-					s.suggestedItem(cb, it)
-				}
 			})
 		})
 	})
@@ -213,16 +247,19 @@ func typedChoice(v, query string, changed bool) string {
 // then up to seven of YouTube Music's suggestions for it, and up to five
 // of its songs, albums, artists and playlists, asked once the typing
 // pauses; or the recent searches while nothing is typed.
-func (s *shell) suggestions() (searches []string, items []media.Item) {
+func (s *shell) suggestions(qv string) (searches []string, items []media.Item) {
 	c := ui.Current()
-	q := strings.TrimSpace(s.query)
+	q := strings.TrimSpace(qv)
 	if s.suggestContext == nil {
 		s.suggestContext, s.cancelSuggestions = context.WithCancel(context.Background())
 	}
 	sources := s.suggestContext
 	if wait := suggestPause - c.Now().Sub(s.queryAt); wait > 0 {
-		// TODO(mygo 1.0): suggestions state is plain shell state; drive its pause with a signal/timer in native.go.
-		c.After(wait, func() {})
+		c.After(wait, func() {
+			if s.suggestRev != nil {
+				s.suggestRev.Set(s.suggestRev.Peek() + 1)
+			}
+		})
 	} else if l := fetch(s, "suggest:"+q, func(ctx context.Context) (media.Suggestions, error) {
 		if sources.Err() != nil {
 			return media.Suggestions{}, sources.Err()
@@ -400,10 +437,17 @@ func suggestedKindName(kind string) string {
 // its suggestions showing, for capture mode.
 func (s *shell) typeSearch(text string) {
 	show := true
-	s.query, s.queryAt, s.showSuggestions = text, time.Now(), &show
+	s.query, s.queryAt, s.showSuggestions = text, time.Time{}, &show
 	s.searchQuerySignal().Set(text)
 	s.phone.search.reveal(s.pageY())
 	s.searchBox.Focus()
+	s.bumpSuggestions()
+}
+
+func (s *shell) bumpSuggestions() {
+	if s.suggestRev != nil {
+		s.suggestRev.Set(s.suggestRev.Peek() + 1)
+	}
 }
 
 // chooseSuggested chooses the first song, video, album, artist or
@@ -415,6 +459,7 @@ func (s *shell) chooseSuggested(kind string) {
 		if k == kind {
 			show := false
 			s.showSuggestions = &show
+			s.bumpSuggestions()
 			s.openSuggested(it)
 			return
 		}

@@ -42,7 +42,24 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 	c := ui.Current()
 	k := &s.lk
 	size := c.Size()
-	ui.DialogBase(open, func(back, panel ui.Element) {
+	shown := open
+	if o.alert {
+		// DialogBase closes on Escape or a press outside; an alert ignores
+		// the press outside, so a close that did not come from Escape is
+		// refused by setting the layer back while the app's open stays true.
+		shown = ui.NewSignal(open.Peek())
+		ui.Watch(open.Get, func(on, _ bool) {
+			if shown.Peek() != on {
+				shown.Set(on)
+			}
+		})
+		ui.Watch(shown.Get, func(on, _ bool) {
+			if !on && open.Peek() {
+				shown.Set(true)
+			}
+		})
+	}
+	ui.DialogBase(shown, func(back, panel ui.Element) {
 		back.Style(style.Background(style.RGBA(0, 0, 0, 0.4)))
 		if o.width > 0 {
 			panel.Style(style.Width(o.width))
@@ -62,6 +79,13 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 		).Label(o.title)
 		if o.alert {
 			panel.Role(ui.RoleAlertDialog).Description(o.message)
+			panel.OnKey(func(ev ui.KeyEvent) bool {
+				if ev.Key == ui.KeyEscape && ev.Mods == 0 {
+					open.Set(false)
+					return true
+				}
+				return false
+			})
 		}
 		fn(panel)
 	})
@@ -133,23 +157,28 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 		})
 		// The body keeps room for the focus ring, drawn outside it, which
 		// the panel would cut.
-		b := ui.ScrollView().Key(o.key + "-body").Style(style.Margin(0, 4, 0, 4)).TrackScroll(sc).Focusable().Label(locales.DialogMoreOf(o.title))
 		bottom := float32(32)
 		if actions != nil {
 			bottom = 0
 		}
-		b.Children(func() {
-			ui.Column().Style(
-				style.Gap(16),
-				style.Dynamic(func() style.Attr {
-					if pinned.Get() {
-						return style.Padding(0, 28, bottom)
-					}
-					return style.Padding(32, 28, bottom)
-				}),
-			).Children(func() {
-				ui.Show(func() bool { return !pinned.Get() }, title)
-				body()
+		ui.DynamicOn(over.Get, func(scrolls bool) {
+			b := ui.ScrollView().Key(o.key + "-body").Style(style.Margin(0, 4, 0, 4)).TrackScroll(sc)
+			if scrolls {
+				b.Focusable().Label(locales.DialogMoreOf(o.title))
+			}
+			b.Children(func() {
+				ui.Column().Style(
+					style.Gap(16),
+					style.Dynamic(func() style.Attr {
+						if pinned.Get() {
+							return style.Padding(0, 28, bottom)
+						}
+						return style.Padding(32, 28, bottom)
+					}),
+				).Children(func() {
+					ui.Show(func() bool { return !pinned.Get() }, title)
+					body()
+				})
 			})
 		})
 		if actions != nil {

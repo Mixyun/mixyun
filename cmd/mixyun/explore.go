@@ -82,7 +82,6 @@ func (s *shell) moods() {
 		return
 	}
 	n := 0
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for gi, g := range res.value {
 		s.sectionTitle(g.Title)
 		ui.Box().Key("moods-"+count(gi)).Style(style.Columns(style.Repeat(s.moodColumns(), style.Fr(1))), style.GapX(8), style.GapY(8), style.Margin(0, 0, 48)).Children(func() {

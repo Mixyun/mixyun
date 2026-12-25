@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -112,8 +113,30 @@ func themeEffects(th addons.Theme, chosen map[string]string) effects {
 // painted: the frames an animation asks for paint again without building
 // the view.
 func (s *shell) ground(root ui.Element) {
-	if paint := s.groundPaint(); paint != nil {
-		root.Draw(paint)
+	root.Draw(s.groundPaint())
+	s.groundRoots = append(s.groundRoots, root)
+	ui.OnCleanup(func() {
+		s.groundRoots = slices.DeleteFunc(s.groundRoots, func(e ui.Element) bool { return e == root })
+	})
+	if s.chromeRev != nil {
+		ui.Watch(func() uint64 { return s.chromeRev.Get() }, func(_, _ uint64) { root.Repaint() })
+	}
+	if s.playback != nil {
+		ui.Watch(func() string {
+			c := s.playback.Current.Get()
+			t := s.playback.Track.Get()
+			playing := "0"
+			if s.playback.Playing.Get() {
+				playing = "1"
+			}
+			return c.UID + t.Track.ID + playing
+		}, func(_, _ string) { root.Repaint() })
+	}
+}
+
+func (s *shell) repaintGrounds() {
+	for _, e := range s.groundRoots {
+		e.Repaint()
 	}
 }
 
@@ -122,72 +145,71 @@ func (s *shell) ground(root ui.Element) {
 // around it does.
 func (s *shell) groundOn(e ui.Element) {
 	c := ui.Current()
-	e.Style(style.Background(s.lk.bg))
+	e.Style(style.Background(func() style.Color { return s.lk.bg }))
 	paint := s.groundPaint()
-	if paint == nil {
-		return
-	}
 	sz := c.Size().Get()
 	window := ui.Rect{W: sz.Width, H: sz.Height}
 	e.Draw(func(p *ui.Painter, r ui.Rect) { p.Clip(r, 0, func() { paint(p, window) }) })
 }
 
-// groundPaint paints the theme's ground on the window's box, or is nil
-// for a theme of none.
+// groundPaint paints the theme's ground on the window's box. The look is
+// read at paint time so a theme change repaints in place without rebuilding
+// the view.
 func (s *shell) groundPaint() func(p *ui.Painter, r ui.Rect) {
-	c := ui.Current()
-	k := &s.lk
-	switch {
-	case k.fx.aurora:
-		bg, tint, accent, drift := k.bg, k.fx.tint, k.accent, k.fx.drift && !c.Preferences().ReduceMotion
-		return func(p *ui.Painter, r ui.Rect) { s.paintAurora(p, r, bg, tint, accent, drift) }
-	case k.fx.petals:
-		return paintPetals
-	case k.fx.wash:
-		t := s.coverTint(k.accent, groundTone(k.dark))
-		return func(p *ui.Painter, r ui.Rect) {
-			paintWash(p, r, t.color(p.Now()))
-			if t.changing(p.Now()) {
+	return func(p *ui.Painter, r ui.Rect) {
+		k := &s.lk
+		switch {
+		case k.fx.aurora:
+			drift := k.fx.drift && !p.Preferences().ReduceMotion
+			s.paintAurora(p, r, k.bg, k.fx.tint, k.accent, drift)
+		case k.fx.petals:
+			paintPetals(p, r)
+		case k.fx.wash:
+			now := p.Now()
+			t := s.coverTintAt(k.accent, groundTone(k.dark), now, p.Preferences().ReduceMotion)
+			paintWash(p, r, t.color(now))
+			if t.changing(now) {
 				p.AnimationFrame()
 			}
-		}
-	case k.fx.cover:
-		t := s.coverTint(k.accent, groundTone(k.dark))
-		// Without a cover, the accent's light is half as strong: the
-		// glass stays white.
-		bg, accent, strength := k.bg, k.accent, 1.0
-		if s.artColor == "" {
-			strength = 0.5
-		}
-		return func(p *ui.Painter, r ui.Rect) {
-			s.paintCover(p, r, bg, t.color(p.Now()), accent, strength)
-			if t.changing(p.Now()) {
+		case k.fx.cover:
+			now := p.Now()
+			t := s.coverTintAt(k.accent, groundTone(k.dark), now, p.Preferences().ReduceMotion)
+			// Without a cover, the accent's light is half as strong: the
+			// glass stays white.
+			strength := 1.0
+			if s.artColor == "" {
+				strength = 0.5
+			}
+			s.paintCover(p, r, k.bg, t.color(now), k.accent, strength)
+			if t.changing(now) {
 				p.AnimationFrame()
 			}
-		}
-	case k.fx.speedlines || k.fx.screentone:
-		lines, tone, ink, at := k.fx.speedlines, k.fx.screentone, k.text, s.burstAt()
-		return func(p *ui.Painter, r ui.Rect) {
-			if tone {
-				s.paintScreentone(p, r, ink)
+		case k.fx.speedlines || k.fx.screentone:
+			if k.fx.screentone {
+				s.paintScreentone(p, r, k.text)
 			}
-			if lines {
-				b := burst(at, p.Now())
-				paintSpeedlines(p, r, ink, b)
+			if k.fx.speedlines {
+				now := p.Now()
+				at := s.burstAtAt(now, p.Preferences().ReduceMotion)
+				b := burst(at, now)
+				paintSpeedlines(p, r, k.text, b)
 				if b > 0 {
 					p.AnimationFrame()
 				}
 			}
+		case k.fx.sparkles:
+			// They rise while something plays, and hold still where they are
+			// otherwise, as while the computer asks for less motion.
+			playing := false
+			if s.playback != nil {
+				playing = s.playback.Playing.Peek()
+			} else {
+				playing = s.p.State().Playing
+			}
+			s.rise.set(p.Now(), playing && !p.Preferences().ReduceMotion)
+			paintSparkles(p, r, sparkleInks(k), s.rise)
 		}
-	case k.fx.sparkles:
-		// They rise while something plays, and hold still where they are
-		// otherwise, as while the computer asks for less motion.
-		playing := s.playback != nil && s.playback.Playing.Peek()
-		s.rise.set(c.Now(), playing && !c.Preferences().ReduceMotion)
-		inks, rise := sparkleInks(k), s.rise
-		return func(p *ui.Painter, r ui.Rect) { paintSparkles(p, r, inks, rise) }
 	}
-	return nil
 }
 
 // frosted fills a dialog's panel with the surface, laid over the ground
@@ -254,11 +276,10 @@ func (s *shell) paintAurora(p *ui.Painter, r ui.Rect, bg, tint, accent style.Col
 		p.RepaintAfter(auroraFrame)
 	}
 	w, h := 1.4*r.W, 1.4*r.H
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	ground := s.lights.of(bg, [3]groundLight{
 		{0.15, 0.10, 0.60, 0.50, withAlpha(tint, 0.45)},
 		{0.85, 0.25, 0.50, 0.45, withAlpha(accent, 0.30)},
-		{0.50, 1, 0.70, 0.60, style.Color{R: 40, G: 90, B: 255, A: 64}},
+		{0.50, 1, 0.70, 0.60, style.RGBA(40, 90, 255, 64.0/255)},
 	})
 	p.Clip(r, 0, func() { p.Image(ground, ui.Rect{X: r.X - (w-r.W)*x, Y: r.Y - (h-r.H)*y, W: w, H: h}, ui.FillBox) })
 }
@@ -337,8 +358,7 @@ func paintPetals(p *ui.Painter, r ui.Rect) {
 		for x := r.X; x < r.X+r.W; x += size {
 			for _, pt := range petals {
 				cx, cy := x+pt.x*size, y+pt.y*size
-				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-				p.Fill(ui.Rect{X: cx - pt.r, Y: cy - pt.r, W: 2 * pt.r, H: 2 * pt.r}, style.Color{R: 224, G: 69, B: 123, A: pt.a}, pt.r)
+				p.Fill(ui.Rect{X: cx - pt.r, Y: cy - pt.r, W: 2 * pt.r, H: 2 * pt.r}, style.RGBA(224, 69, 123, float32(pt.a)/255), pt.r)
 			}
 		}
 	}
@@ -346,8 +366,7 @@ func paintPetals(p *ui.Painter, r ui.Rect) {
 
 // paintScanlines draws Terminal's scanlines: a dark line every third DIP.
 func paintScanlines(p *ui.Painter, r ui.Rect) {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	line := style.Color{A: 46} // black at 18%
+	line := style.RGBA(0, 0, 0, 46.0/255) // black at 18%
 	for y := r.Y; y < r.Y+r.H; y += 3 {
 		p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, line, 0)
 	}

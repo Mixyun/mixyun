@@ -57,28 +57,41 @@ func shownZoom(chosen, room float64) float64 {
 // percent writes a zoom as a percentage, rounded down, as "139%".
 func percent(z float64) string { return fmt.Sprintf("%d%%", int(math.Floor(z*100+1e-6))) }
 
+// zoomKey is what the main window's zoom follows: its window size in the
+// window's DIPs, the zoom chosen and the shell's chrome revision, which
+// settings changes bump.
+type zoomKey struct {
+	chrome uint64
+	w, h   float32
+	chosen float64
+}
+
 // applyZoom zooms the main window by the zoom chosen, as far as it has
-// room for, and shows the toast of a change. It runs first in the frame,
-// which then builds at the new size.
+// room for, and shows the toast of a change. It follows the window size,
+// the zoom chosen and settings changes through signals.
 func (s *shell) applyZoom() {
 	c := ui.Current()
-	// TODO(mygo 1.0): applyZoom runs once with the shell's view; follow the
-	// window size and the zoom setting through signals when the shell wires
-	// them, so the window re-applies its zoom on resize and setting changes.
-	sz := c.Size().Peek()
-	w, h := sz.Width, sz.Height
-	z := c.Zoom()
-	if z <= 0 {
-		z = 1
-	}
-	s.zoomRoom = s.room(w*z, h*z)
-	s.zoom = shownZoom(s.set.Zoom, s.zoomRoom)
-	c.SetZoom(float32(s.zoom))
-	if s.zoomToast {
-		s.zoomToast = false
-		c.AddToast(ui.Toast{ID: "zoom", Title: locales.MenuZoomTitle(percent(s.set.Zoom)), Description: s.zoomLimit(),
-			Action: locales.ZoomMenuReset(), OnAction: func() { s.setZoom(1) }})
-	}
+	ui.Watch(func() zoomKey {
+		var chrome uint64
+		if s.chromeRev != nil {
+			chrome = s.chromeRev.Get()
+		}
+		sz := c.Size().Get()
+		z := c.Zoom()
+		if z <= 0 {
+			z = 1
+		}
+		return zoomKey{chrome: chrome, w: sz.Width * z, h: sz.Height * z, chosen: s.set.Zoom}
+	}, func(k, _ zoomKey) {
+		s.zoomRoom = s.room(k.w, k.h)
+		s.zoom = shownZoom(k.chosen, s.zoomRoom)
+		c.SetZoom(float32(s.zoom))
+		if s.zoomToast {
+			s.zoomToast = false
+			c.AddToast(ui.Toast{ID: "zoom", Title: locales.MenuZoomTitle(percent(k.chosen)), Description: s.zoomLimit(),
+				Action: locales.ZoomMenuReset(), OnAction: func() { s.setZoom(1) }})
+		}
+	})
 }
 
 // zoomLimit tells, when the window shows less than the zoom chosen, how
@@ -128,8 +141,11 @@ func (s *shell) setZoom(z float64) {
 		s.miniChoose(z)
 	}
 	s.save()
+	// The zoom is shown from a signal the view follows; bumping the chrome
+	// revision tells every window's zoom binding of the new choice without
+	// rebuilding any page.
+	s.refreshChrome()
 	if s.win != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		s.win.Invalidate()
 	}
 }

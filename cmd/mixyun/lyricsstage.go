@@ -47,13 +47,11 @@ const stageFade = 600 * time.Millisecond
 // stageState is the stage's own.
 type stageState struct {
 	// open is set while the stage shows.
-	// TODO(mygo 1.0): cross-file blocker: shell.go (line ~102), motion.go
-	// (stageTransition, now unused by lyricStage) and orientation.go still
-	// read stage.open as a bool; they must use stageOpenSignal().Get()/Peek().
 	open *ui.Signal[bool]
 	// shown stays set while the stage is on screen, including while it
 	// animates out after open becomes false.
 	shown bool
+	modal bool
 	// entering counts initial builds after opening so the first frame starts
 	// at the hidden pose and the second launches the entrance animation.
 	entering int
@@ -150,12 +148,62 @@ type stageKey struct {
 	style                        settings.LyricStyle
 	size                         float64
 	ball                         bool
+	plain                        bool
+	data                         uint64
 }
 
 // lyricStage shows the stage over the window while it is open.
 func (s *shell) lyricStage(window ui.Element) {
 	c := ui.Current()
+	ui.Box().Key("lyric-hooks").Style(
+		mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0),
+		mygostyle.Width(1), mygostyle.Height(1), mygostyle.Invisible(true),
+	).Children(func() { s.hookFrame() })
 	open := s.stageOpenSignal()
+	st := &s.stage
+	shownSig := ui.NewSignal(false)
+	modalSig := ui.NewSignal(false)
+	progress := ui.NewAnimated(0, stageEnterAnim)
+	ui.Watch(func() bool { return open.Get() }, func(on, _ bool) {
+		if on {
+			shownSig.Set(true)
+			progress.Animate(1, stageEnterAnim)
+		} else {
+			modalSig.Set(false)
+			progress.Animate(0, stageExitAnim)
+		}
+	})
+	ui.Watch(func() bool { return open.Get() && progress.Settled() }, func(settled, _ bool) {
+		st.modal = settled
+		modalSig.Set(settled)
+	})
+	ui.Watch(func() bool { return !open.Get() && progress.Settled() }, func(closed, _ bool) {
+		if closed {
+			shownSig.Set(false)
+			st.shown = false
+			st.ball = ballRig{}
+			st.look = stageLook{}
+		}
+	})
+	ui.Watch(func() bool { return shownSig.Get() }, func(shown, _ bool) {
+		st.shown = shown
+	})
+	dataRev := ui.NewSignal(uint64(0))
+	lastLoad := ""
+	if cur, ok := s.currentTrackPeek(); ok {
+		lastLoad = s.stageLoadSig(cur.ID)
+	}
+	ui.AfterFrame(func() {
+		sig := ""
+		if cur, ok := s.currentTrackPeek(); ok {
+			sig = s.stageLoadSig(cur.ID)
+		}
+		if sig != lastLoad {
+			lastLoad = sig
+			dataRev.Set(dataRev.Peek() + 1)
+		}
+	})
+	window.Hidden(func() bool { return modalSig.Get() })
 	ui.Watch(func() bool {
 		cur, ok := s.currentTrack()
 		return ok && !cur.IsEpisode()
@@ -167,15 +215,20 @@ func (s *shell) lyricStage(window ui.Element) {
 	ui.Watch(func() bool { return open.Get() }, func(on, _ bool) {
 		if !on {
 			// Shown again, it centers the line sung at once.
-			s.stage.look = stageLook{}
-			s.stage.ball = ballRig{}
+			st.look = stageLook{}
+			st.ball = ballRig{}
 		}
 	})
-	ui.Show(func() bool { return open.Get() }, func() {
+	ui.Show(func() bool { return shownSig.Get() }, func() {
 		key := func() stageKey {
+			// Recompute the key when the chrome revision moves, so a setting
+			// change remakes the stage, while one that leaves the look and size
+			// the same alone leaves its reported plan and scroll.
+			_ = s.chromeRev.Get()
 			k := stageKey{
 				w: c.Size().Get().Width, h: c.Size().Get().Height,
-				style: s.set.LyricsStyle, size: s.set.LyricsSize, ball: s.lyricsBallOn(),
+				style: s.set.LyricsStyle, size: s.set.LyricsSize, ball: s.lyricsBallOn(), plain: s.set.LyricsPlain,
+				data: dataRev.Get(),
 			}
 			area := c.SafeArea().Get()
 			k.top, k.bottom = area.Top, area.Bottom
@@ -218,70 +271,85 @@ func (s *shell) lyricStage(window ui.Element) {
 			// Its lyrics refresh with the page.
 			s.collecting = true
 			defer func() { s.collecting = false }()
-			hidden := stageHiddenPose(w)
 			ui.Overlay(func() {
-				back := ui.Box().Key("lyric-stage-back").Style(
-					mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Right(0), mygostyle.Bottom(0),
-					mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
-					mygostyle.Enter(mygostyle.Opacity(0)), mygostyle.Exit(mygostyle.Opacity(0)),
-					ui.Animate(&ui.Transition{Animation: stageEnterAnim, Opacity: true, ExitDuration: motionBase}),
-				).Modal().OnClick(func() {
-					open.Set(false)
-				}).OverlayShortcut(0, ui.KeyEscape, func() {
-					open.Set(false)
-				})
-				back.Children(func() {
-					scrim := ui.Box().Key("lyric-stage-scrim").Style(
-						mygostyle.Position(mygostyle.Absolute), mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill),
-						mygostyle.Background(mygostyle.RGBA(0, 0, 0, 0.45)), mygostyle.ZIndex(-1),
-					).PassThrough(true)
-					panel := ui.Box().Key("lyric-stage-panel").Style(
-						mygostyle.Width(w), mygostyle.Height(h), mygostyle.Overflow(mygostyle.Clip),
-						mygostyle.Enter(mygostyle.Pose(hidden), mygostyle.Opacity(0)),
-						mygostyle.Exit(mygostyle.Pose(hidden), mygostyle.Opacity(0)),
-						ui.Animate(&ui.Transition{Animation: stageEnterAnim, Pose: true, Opacity: true, ExitDuration: motionBase}),
-					).Role(ui.RoleDialog).Label(locales.LyricsFullScreen())
-					panel.Children(func() {
-						ui.Box().Key("stage-focus").Style(
-							mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Width(1), mygostyle.Height(1),
-						).Label(locales.LyricsFullScreen()).Focusable().AutoFocus().FocusRing(false)
-						s.stageGround(panel, t, style)
-						s.stageKeys()
-						top, bottom := k.top, k.bottom
-						if w < phoneWidth {
-							s.stageUpright(t, w, h, top, bottom, style)
-							s.stageClose(top + 28)
-							return
-						}
-						margin := max(24, 0.03*w)
-						left := min(max(0.26*w, 190), 380)
-						cover := min(left, 0.42*h)
-						// A narrow window has room for the lyrics before the buttons and the
-						// covers of the queue.
-						controls, queue := w >= 600, w >= 760
-						ui.Row().Style(mygostyle.Width(w), mygostyle.Height(h), mygostyle.Align(mygostyle.Center), mygostyle.Padding(0, margin), mygostyle.Gap(max(20, 0.02*w))).Children(func() {
-							ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Start), mygostyle.Gap(16)).Children(func() {
-								if controls {
-									s.stageControls(cover)
-								}
-								ui.Column().Style(mygostyle.Width(left), mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Center), mygostyle.Gap(14)).Children(func() {
-									s.stageCover(t, cover, style)
-									ui.Text(t.Title).Style(mygostyle.FontSize(s.lk.size(1)), mygostyle.FontWeight(700), mygostyle.TextColor(stageInk), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(2))
-									ui.Text(names(t.Artists)).Style(mygostyle.FontSize(s.lk.smallSize()), mygostyle.TextColor(stageDim), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(1))
-								})
-							})
-							ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Height(h)).Children(func() {
-								s.stageLyrics(style)
-							})
-							if queue {
-								s.stageQueue(h)
-							}
-						})
-						s.stageClose(top + 20)
-						s.stageDrag()
+				type stageLayer struct{ modal, role bool }
+				ui.DynamicOn(func() stageLayer {
+					return stageLayer{modal: modalSig.Get(), role: open.Get()}
+				}, func(layer stageLayer) {
+					modal := layer.modal
+					back := ui.Box().Key("lyric-stage-back").Style(
+						mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Right(0), mygostyle.Bottom(0),
+						mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
+					).IgnoreInput(func() bool { return !layer.role }).AccessHidden(func() bool { return !layer.role })
+					if modal {
+						back.Modal()
+					}
+					back.OnClick(func() {
+						open.Set(false)
+					}).OverlayShortcut(0, ui.KeyEscape, func() {
+						open.Set(false)
 					})
-					scrim.Hidden(false)
-					_ = scrim
+					back.Style(ui.LiveOpacity(progress))
+					back.Children(func() {
+						scrim := ui.Box().Key("lyric-stage-scrim").Style(
+							mygostyle.Position(mygostyle.Absolute), mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill),
+							mygostyle.Background(mygostyle.RGBA(0, 0, 0, 0.45)), mygostyle.ZIndex(-1),
+						).PassThrough(true)
+						panel := ui.Box().Key("lyric-stage-panel").Style(
+							mygostyle.Width(w), mygostyle.Height(h), mygostyle.Overflow(mygostyle.Clip),
+						).Label(locales.LyricsFullScreen())
+						if layer.role {
+							panel.Role(ui.RoleDialog)
+						}
+						panel.Style(ui.LivePose(func() mygostyle.Transform {
+							p := progress.Get()
+							if onPhone || w < phoneWidth {
+								return mygostyle.Transform{YPercent: 10 * (1 - p), Scale: 0.95 + 0.05*p}
+							}
+							return mygostyle.Transform{Y: 20 * (1 - p), Scale: 0.96 + 0.04*p}
+						}))
+						panel.Children(func() {
+							ui.Box().Key("stage-focus").Style(
+								mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Width(1), mygostyle.Height(1),
+							).Label(locales.LyricsFullScreen()).Focusable().AutoFocus().FocusRing(false)
+							s.stageGround(panel, t, style)
+							s.stageKeys()
+							top, bottom := k.top, k.bottom
+							if w < phoneWidth {
+								s.stageUpright(t, w, h, top, bottom, style)
+								s.stageClose(top + 28)
+								return
+							}
+							margin := max(24, 0.03*w)
+							left := min(max(0.26*w, 190), 380)
+							cover := min(left, 0.42*h)
+							// A narrow window has room for the lyrics before the buttons and the
+							// covers of the queue.
+							controls, queue := w >= 600, w >= 760
+							ui.Row().Style(mygostyle.Width(w), mygostyle.Height(h), mygostyle.Align(mygostyle.Center), mygostyle.Padding(0, margin), mygostyle.Gap(max(20, 0.02*w))).Children(func() {
+								ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Start), mygostyle.Gap(16)).Children(func() {
+									if controls {
+										s.stageControls(cover)
+									}
+									ui.Column().Style(mygostyle.Width(left), mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Center), mygostyle.Gap(14)).Children(func() {
+										s.stageCover(t, cover, style)
+										ui.Text(t.Title).Style(mygostyle.FontSize(s.lk.size(1)), mygostyle.FontWeight(700), mygostyle.TextColor(stageInk), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(2))
+										ui.Text(names(t.Artists)).Style(mygostyle.FontSize(s.lk.smallSize()), mygostyle.TextColor(stageDim), mygostyle.TextAlign(mygostyle.Center), mygostyle.MaxLines(1))
+									})
+								})
+								ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Height(h)).Children(func() {
+									s.stageLyrics(style)
+								})
+								if queue {
+									s.stageQueue(h)
+								}
+							})
+							s.stageClose(top + 20)
+							s.stageDrag()
+						})
+						scrim.Hidden(false)
+						_ = scrim
+					})
 				})
 			})
 			_ = window
@@ -315,22 +383,34 @@ func (s *shell) stageUpright(t media.Track, w, h, top, bottom float32, style lyr
 func (s *shell) stageLyrics(style lyricStyle) {
 	view := &s.lyricsView.stage
 	cur, _ := s.currentTrackPeek()
-	var seek uint64
-	if s.playback != nil {
-		seek = s.playback.SeekRevision.Peek()
-	} else {
-		seek = s.st.SeekRevision
+	seek := func() uint64 {
+		if s.playback != nil {
+			return s.playback.SeekRevision.Get()
+		}
+		return s.st.SeekRevision
 	}
-	if view.track != cur.ID || view.seekRevision != seek {
+	seekPeek := seek()
+	if view.track != cur.ID || view.seekRevision != seekPeek {
 		s.stage.ball = ballRig{}
 	}
+	if !s.lyricsBallOn() {
+		s.stage.ball = ballRig{}
+	}
+	seekSeen := false
+	ui.Watch(seek, func(_, _ uint64) {
+		if !seekSeen {
+			seekSeen = true
+			return
+		}
+		s.stage.ball = ballRig{}
+	})
 	s.stage.ballLine = false
 	s.lyricsWith(lyricsOptions{stage: &style})
-	if !s.stage.ballLine {
+	if s.lyricsBallOn() {
+		ballOverlay(&s.stage.ball)
+	} else {
 		s.stage.ball = ballRig{}
-		return
 	}
-	ballOverlay(&s.stage.ball)
 }
 
 // currentTrackPeek reads the current track without subscribing.

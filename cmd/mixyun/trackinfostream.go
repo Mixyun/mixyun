@@ -56,13 +56,10 @@ func (s *shell) streamCopy(st *app.TrackStream) {
 	}
 	k := &s.lk
 	ui.Row().Style(style.Gap(16), style.Align(style.Center), style.Margin(8, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		s.button("track-info-copy-url", locales.TrackInfoCopyURL(), false).OnClick(func() {
 			copyText(st.URL)
 			s.pushNote(notice(locales.TrackInfoCopied()))
 		})
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.TrackInfoStreamNote()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 	})
 }

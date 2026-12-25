@@ -30,6 +30,7 @@ func (s *shell) syncDownload(d *downloadHead) {
 	if !s.set.DownloadAdded || len(d.tracks) == 0 {
 		return
 	}
+	s.watchDownloads()
 	v, held := s.kept.Collection(d.c.ID)
 	if !held {
 		return
@@ -62,6 +63,7 @@ func (s *shell) syncDownload(d *downloadHead) {
 		return
 	}
 	if n := s.svc.Downloads.SyncCollection(d.c, tracks); n > 0 {
+		s.syncKept()
 		s.pushNote(notice(locales.DownloadSyncStarted(n, shownTitle(d.c.ID, d.c.Title))))
 	}
 }

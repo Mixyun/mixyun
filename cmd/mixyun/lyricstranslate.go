@@ -199,9 +199,6 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	if x.translate {
 		waiting, failed = locales.LyricsTranslationWaiting(), locales.LyricsTranslationFailed()
 	}
-	// TODO(mygo 1.0): cross-file blocker: fetch loads are plain loads map
-	// state, not signals; move this to Show/Dynamic when lyrics loads are
-	// reactive (panel.go fetch).
 	switch {
 	case !tr.done && (x.translate || x.roman == nil):
 		s.lyricsNote(waiting)
@@ -237,6 +234,10 @@ func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, transla
 			if lines.Synced {
 				menu.Item(locales.LyricsPlainText()).Checked(s.set.LyricsPlain).OnClick(func() {
 					s.set.LyricsPlain = !s.set.LyricsPlain
+					if s.set.LyricsPlain {
+						s.phone.timingTrack = ""
+						timing.Set(false)
+					}
 					s.save()
 				})
 				menu.Item(locales.LyricsTimingTitle()).Checked(s.phone.timingTrack != "").OnClick(func() {
@@ -312,7 +313,7 @@ const lyricsRailWidth = 40
 // shortcut: every button the track allows shows; a choice of synced, translate, romanize and share once users ask to trim it (#6).
 func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTranslate, canRomanize bool, x *lyricsExtra) {
 	c := ui.Current()
-	rail := ui.Column().Key("lyrics-rail").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(lyricsRailWidth), style.Gap(8), style.Justify(style.Center), style.Align(style.Center))
+	rail := ui.Column().Key("lyrics-rail").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(lyricsRailWidth), style.Gap(8), style.Justify(style.Center), style.Align(style.Center), style.ZIndex(2))
 	if s.nowControls.active {
 		opacity := ui.AnimateTo(func() float32 {
 			visible := s.nowControls.visible || rail.FocusWithin() || s.lyricPick.picking(t.ID)
@@ -334,6 +335,8 @@ func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTran
 				s.set.LyricsPlain = !s.set.LyricsPlain
 				plain.Set(s.set.LyricsPlain)
 				s.save()
+				s.refreshPageView()
+				s.refreshChrome()
 			})
 		}
 		if canTranslate {
@@ -377,6 +380,8 @@ func (s *shell) setTranslate(x *lyricsExtra, lang string, on bool) {
 		s.set.LyricsTranslate = append(s.set.LyricsTranslate, lang)
 	}
 	s.save()
+	s.refreshPageView()
+	s.refreshChrome()
 }
 
 // romanizeAs returns the language whose lyrics x shows in Latin letters,
@@ -419,6 +424,8 @@ func (s *shell) setRomanize(lang, how string) {
 	}
 	s.set.LyricsRomanize = m
 	s.save()
+	s.refreshPageView()
+	s.refreshChrome()
 }
 
 func (s *shell) lyricsNote(text string) {
@@ -519,7 +526,7 @@ func (s *shell) lyricsSettings() {
 						urlText.Set(s.set.LyricsLLMURL)
 					}
 				}
-				in := ui.TextInput(urlText)
+				in := keyboard(ui.TextInput(urlText), fieldURL)
 				in.Key("lyrics-llm-url").Placeholder("https://api.openai.com/v1").Label(locales.LyricsSettingsLLMURL()).Style(style.Width(260))
 				in.OnSubmit(func() { commit(false) })
 				in.OnFocus(func(on bool) {
@@ -538,7 +545,7 @@ func (s *shell) lyricsSettings() {
 						s.save()
 					}
 				}
-				in := ui.TextInput(modelText)
+				in := keyboard(ui.TextInput(modelText), fieldCode)
 				in.Key("lyrics-llm-model").Placeholder("gpt-4o-mini").Label(locales.LyricsSettingsLLMModel()).Style(style.Width(260))
 				in.OnSubmit(func() { commit() })
 				in.OnFocus(func(on bool) {
@@ -570,7 +577,7 @@ func (s *shell) lyricsSettings() {
 					keyText.Set("")
 					hasKey.Set(s.svc.System.HasLyricsLLMKey())
 				}
-				in := ui.TextInput(keyText)
+				in := keyboard(ui.TextInput(keyText), fieldCode)
 				in.Password(true).Placeholder(placeholder)
 				in.Key("lyrics-llm-key").Label(locales.AccountSettingsAPIKey()).Style(style.Width(260))
 				in.OnSubmit(func() { commit() })

@@ -81,6 +81,9 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 	rtl := ui.NewMemo(func() bool { return c.Direction() == ui.RightToLeft })
 	still := ui.NewMemo(func() bool { return c.Preferences().ReduceMotion })
 	rise := ui.AnimateTo(func() float32 {
+		if s.chromeRev != nil {
+			_ = s.chromeRev.Get()
+		}
 		if !s.set.WavyProgress {
 			return 0
 		}
@@ -126,8 +129,6 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 			if !waving {
 				p.Fill(ui.Rect{X: x, Y: y, W: part, H: 2}, rest, 0)
 			}
-			// TODO(mygo 1.0): seekparts.go still reads s.st.Parts/Highlight;
-			// playbackui needs sponsorblock parts and highlight signals.
 			s.paintMarks(p, ui.Rect{X: r.X, Y: y, W: r.W, H: 2}, d, rightToLeft)
 			return
 		}
@@ -144,6 +145,9 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 		p.Fill(ui.Rect{X: knob - 5, Y: y - 3, W: 10, H: 10}, rest, 5)
 	})
 	ui.Effect(func() {
+		if s.chromeRev != nil {
+			_ = s.chromeRev.Get()
+		}
 		seekVal.Get()
 		held.Get()
 		over.Get()
@@ -177,7 +181,6 @@ func (s *shell) miniSeek(w func() float32, m *playbackui.Model) {
 			tw := float32(52)
 			label := clock(tipTime)
 			// Over a part the player passes over, its kind too.
-			// TODO(mygo 1.0): markAt still reads s.st.Parts/Highlight.
 			if mark, ok := s.markAt(float64(tipTime)/float64(max(d, 1)), d, float64(6/max(w(), 1))); ok {
 				label, tw = mark, max(min(220, w()-4), tw)
 			}

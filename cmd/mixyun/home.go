@@ -56,18 +56,10 @@ func (s *shell) discoveryHeader(title string, actions func()) {
 	k := &s.lk
 	tok := k.tokens()
 	s.headTitle = title
-	// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(tok.Space4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.Gap(tok.Space3), style.Padding(tok.Space4, 0)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !tabBarNames(s) {
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontSize(tok.TypeTitle) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(style.Weight(k.displayWeight())), style.FontSize(tok.TypeTitle), style.TextColor(k.text))
 		}
-		// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(actions)
 	})
 }
@@ -188,7 +180,6 @@ func (s *shell) homePage() {
 			source := pivots[pickIdx].source
 			layout := s.set.HomeShelves
 			shown, pending, failed := 0, false, false
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
 				g := p.group
 				switch {
@@ -289,6 +280,7 @@ func (s *shell) pageScroll(content func()) {
 		track = s.showPage(page)
 		s.scrollBack(track)
 	}
+	s.trackPageScroll()
 	page.Children(func() {
 		if track != nil && !onPhone {
 			s.pullStrip()
@@ -306,11 +298,11 @@ func (s *shell) pageScroll(content func()) {
 		if track != nil {
 			s.takeContent(page, col)
 		}
-		if track != nil && s.here.room > 0 {
-			colAttrs = append(colAttrs, style.MinHeight(s.here.room))
-		}
 		col.Style(colAttrs...)
 		col.Children(content)
+		if track != nil && s.here.room > 0 {
+			col.Style(style.MinHeight(s.here.room))
+		}
 	})
 	// Once the content took where the page is: it may have moved it.
 	switch {

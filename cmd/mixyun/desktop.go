@@ -29,7 +29,7 @@ func (s *shell) desktopSettings() {
 		toggle("media-keys", locales.DesktopSettingsMediaKeysTitle(), locales.DesktopSettingsMediaKeysAbout(), &s.set.MediaKeys)
 		toggle("notifications", locales.DesktopSettingsNotificationsTitle(), locales.DesktopSettingsNotificationsAbout(), &s.set.Notifications)
 		toggle("title", locales.DesktopSettingsTitleTitle(), locales.DesktopSettingsTitleAbout(), &s.set.ShowInTitle)
-		discord := ui.NewSignal(s.set.DiscordPresence)
+		discord := s.settingsFlag("discord-presence", s.set.DiscordPresence)
 		s.row(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
 			el := s.pointerKeys(ui.Switch(discord, "").Label(locales.DesktopSettingsDiscordTitle()))
 			el.Key("discord")
@@ -98,6 +98,10 @@ func (s *shell) startSettings() {
 }
 
 func init() { addSettings(advancedOf("general"), 10, (*shell).settingsFileSettings) }
+
+func (s *shell) openResetSettingsDialog() {
+	s.settingsFlag("reset-settings", s.resetting).Set(true)
+}
 
 // settingsFileSettings open settings.json, and put the settings back as
 // they come.
@@ -584,6 +588,11 @@ func replaceHint(u app.UpdateStatus, rel app.Release) string {
 // updateOffer offers a new version: to install it, where this copy
 // replaces itself and the release has an update manifest, or else to
 // download the file that replaces it.
+func (s *shell) setOffer(o *app.Release) {
+	s.offer = o
+	s.refreshDialogs()
+}
+
 func (s *shell) updateOffer() {
 	s.updateOfferWith(s.svc.System.Updates())
 }

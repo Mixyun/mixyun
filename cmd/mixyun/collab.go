@@ -337,6 +337,7 @@ func (s *shell) moveOnSpotifyPlaylist(key string, r *playlistRead, p media.Playl
 	r.p.Tracks = movedTo(r.p.Tracks, from, to)
 	busy := collabKey(p.ID)
 	s.keeping[busy] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), collabWait)
 		defer cancel()

@@ -33,18 +33,12 @@ const (
 	waveStep = 2
 )
 
-// TODO(mygo 1.0): cross-file blocker: playerbar.go, float.go and notch.go
-// still pass &seekTo (*float64) here and to SliderBase; shell.seekTo (and
-// notch.seekTo) must become *ui.Signal[float64].
 // seekSlider is the seek bar's slider of at, from 0 to most seconds: the
 // theme's, or the wavy one while the settings ask for it, which waves
 // while the track plays, and which marks the parts the player passes over
 // (seekparts.go), flat unless it waves.
 func (s *shell) seekSlider(at *ui.Signal[float64], most float64, deck bool) ui.Element {
 	c := ui.Current()
-	// TODO(mygo 1.0): s.set.WavyProgress and hasMarks are not signals yet;
-	// when settings and playback marks are reactive, wrap this choice in
-	// ui.Dynamic or ui.Show.
 	if !s.set.WavyProgress && !s.hasMarks() {
 		if deck {
 			return s.deckSeek(at, most)
@@ -53,13 +47,7 @@ func (s *shell) seekSlider(at *ui.Signal[float64], most float64, deck bool) ui.E
 	}
 	dur := time.Duration(most * float64(time.Second))
 	marks := func(p *ui.Painter, line ui.Rect, rtl bool) { s.paintMarks(p, line, dur, rtl) }
-	moving := func() bool {
-		if s.playback != nil {
-			return s.set.WavyProgress && s.playback.Playing.Get() && !s.playback.Loading.Get()
-		}
-		return s.set.WavyProgress && s.st.Playing && !s.st.Loading
-	}
-	sl := wavySliderMarked(at, 0, most, moving, marks)
+	sl := s.wavySliderRise(at, 0, most, s.waveProgress(), marks)
 	s.markTip(sl, dur, c.Theme().Space(5)/2, c.Direction() == ui.RightToLeft)
 	return sl
 }
@@ -77,6 +65,22 @@ func wavySlider(v *ui.Signal[float64], lo, hi float64, moving func() bool) ui.El
 // and under its knob: line is where the knob's centre goes, from lo to
 // hi.
 func wavySliderMarked(v *ui.Signal[float64], lo, hi float64, moving func() bool, marks func(p *ui.Painter, line ui.Rect, rtl bool)) ui.Element {
+	rise := ui.AnimateTo(func() float32 {
+		if moving != nil && moving() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: waveEase})
+	return wavySliderView(v, lo, hi, rise, marks)
+}
+
+// wavySliderRise is wavySliderMarked with the wave's rise animated by the
+// shell's long-lived value, so that it carries across the window's remakes.
+func (s *shell) wavySliderRise(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, marks func(p *ui.Painter, line ui.Rect, rtl bool)) ui.Element {
+	return wavySliderView(v, lo, hi, rise, marks)
+}
+
+func wavySliderView(v *ui.Signal[float64], lo, hi float64, rise *ui.Animated, marks func(p *ui.Painter, line ui.Rect, rtl bool)) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	kw := t.Space(5)
@@ -84,15 +88,8 @@ func wavySliderMarked(v *ui.Signal[float64], lo, hi float64, moving func() bool,
 	// padding on each side, as the theme's slider has it.
 	sl := ui.SliderBase(v, lo, hi).Style(style.Height(t.Space(5)), style.MinWidth(t.Space(20)), style.Padding(0, kw/2, 0, kw/2)).FocusRing(false)
 	rtl := c.Direction() == ui.RightToLeft
-	still := c.Preferences().ReduceMotion
 	pressed := ui.NewSignal(false)
 	sl.OnPress(func(down bool) { pressed.Set(down) })
-	rise := ui.AnimateTo(func() float32 {
-		if moving != nil && moving() {
-			return 1
-		}
-		return 0
-	}, ui.Animation{Duration: waveEase})
 	held := ui.AnimateTo(func() float32 {
 		if pressed.Get() {
 			return 1
@@ -107,6 +104,7 @@ func wavySliderMarked(v *ui.Signal[float64], lo, hi float64, moving func() bool,
 			frac = float32(min(max((val-lo)/(hi-lo), 0), 1))
 		}
 		riseNow, heldNow := rise.Peek(), held.Peek()
+		still := p.Preferences().ReduceMotion
 		h := t.Space(1.5)
 		cy := r.Y + t.Space(2.5)
 		track := ui.Rect{X: r.X, Y: cy - h/2, W: r.W, H: h}
@@ -160,6 +158,7 @@ func strokeWave(p *ui.Painter, points *[][2]float32, x0, x1, cy, thick, height f
 	if !still {
 		phase = wavePhase(p.Now())
 		p.AnimationFrameRate(waveRate)
+		p.AnimationFrame()
 	}
 	*points = wavePoints((*points)[:0], x0, x1, cy, height, phase)
 	for i := range *points {

@@ -37,6 +37,7 @@ func (s *shell) setHomeShelves(layout []settings.HomeShelf) {
 	}
 	s.set.HomeShelves = layout
 	s.save()
+	s.refreshPageView()
 }
 
 // homeArrangement returns the arrangement an edit of Home starts from,
@@ -194,15 +195,14 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 	})
 	step := func(to int) {
 		if to >= 0 && to < len(shown) {
-			s.setHomeShelves(movedOnto(full, e.Key, shown[to].Key))
 			s.home.focus = e.Key
+			s.setHomeShelves(movedOnto(full, e.Key, shown[to].Key))
 		}
 	}
 	row.OnShortcut(ui.Alt, ui.KeyUp, func() { step(i - 1) })
 	row.OnShortcut(ui.Alt, ui.KeyDown, func() { step(i + 1) })
 	if s.home.focus == e.Key {
 		s.home.focus = ""
-		// TODO(mygo 1.0): s.home.focus is plain shell state; use a signal so the moved row focuses itself after rebuild.
 		row.Focus()
 		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
@@ -211,10 +211,7 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 		grip = s.gripDrag("home-grip-"+e.Key, homeShelfDrag{e.Key})
 		grip.OnDragging(dragging.Set)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 12, 0, 2), style.Gap(2)).IgnoreInput(true).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(from).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 		if addedKind(e.Key) {
@@ -236,11 +233,7 @@ func (s *shell) homeHiddenRow(e settings.HomeShelf, full []settings.HomeShelf) {
 	k := &s.lk
 	ui.Row().Key("home-hidden-"+e.Key).Style(style.Height(56), style.Padding(0, 8, 0, 16), style.Gap(12)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(homeSourceLabel(keySource(e.Key))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 		s.button("home-show-"+e.Key, locales.HomeEditShow(), false).Label(locales.HomeEditShowTitle(e.Title)).OnClick(func() {

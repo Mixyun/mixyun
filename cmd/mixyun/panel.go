@@ -12,33 +12,43 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // The queue keeps its width while the panel slides open.
-func (s *shell) sidePanel(open float32) {
+func (s *shell) sidePanel(open *ui.Animated) {
 	k := &s.lk
 	w := s.panelWidth()
-	panelAttrs := []mygostyle.Attr{mygostyle.Width(w * open), mygostyle.NoShrink(true), mygostyle.Background(k.surface)}
-	if k.floating || open < 1 {
-		panelAttrs = append(panelAttrs, mygostyle.Overflow(mygostyle.Clip))
-	}
+	panelAttrs := []mygostyle.Attr{mygostyle.NoShrink(true), mygostyle.Background(k.surface)}
 	if k.floating {
 		panelAttrs = append(panelAttrs, mygostyle.Margin(0, floatMargin, floatMargin, 0), mygostyle.Radius(k.radius))
 	} else {
 		panelAttrs = append(panelAttrs, mygostyle.BorderWidth(0, 0, 0, 1), mygostyle.BorderColor(k.border))
 	}
 	panel := ui.Column().Style(panelAttrs...)
-	panel.Children(func() {
-		shownAttrs := []mygostyle.Attr{mygostyle.Grow(1), mygostyle.MinHeight(0)}
-		if open < 1 {
-			// shortcut: the panel closing still takes clicks and the focus
-			// for its few frames, as mygo makes no element inert; mark it
-			// so once it does.
-			shownAttrs = append(shownAttrs, mygostyle.Width(w), mygostyle.Shrink(0), ui.LiveOpacity(max(open, 0)))
+	panel.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+		o := open.Get()
+		attrs := mygostyle.Of(mygostyle.Width(w * o))
+		if k.floating || o < 1 {
+			attrs = mygostyle.Of(attrs, mygostyle.Overflow(mygostyle.Clip))
 		}
-		shown := ui.Column().Key("queue").Style(shownAttrs...)
+		return attrs
+	}))
+	panel.Children(func() {
+		shown := ui.Column().Key("queue")
+		shown.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			o := open.Get()
+			attrs := mygostyle.Of(mygostyle.Grow(1), mygostyle.MinHeight(0))
+			if o < 1 {
+				// shortcut: the panel closing still takes clicks and the focus
+				// for its few frames, as mygo makes no element inert; mark it
+				// so once it does.
+				attrs = mygostyle.Of(attrs, mygostyle.Width(w), mygostyle.Shrink(0), mygostyle.Opacity(max(o, 0)))
+			}
+			return attrs
+		}))
 		shown.Children(func() { s.queuePanel() })
 	})
 }
@@ -52,10 +62,6 @@ func (s *shell) panelHead(title string, actions func()) {
 		size = 22 * k.scale
 	}
 	ui.Row().Style(mygostyle.Padding(16, 16, 12, 24), mygostyle.Gap(8), mygostyle.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(title).Style(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.Font(k.display), mygostyle.LetterSpacing(k.tracking(-0.02, size)), mygostyle.SingleLine(true), mygostyle.Grow(1), mygostyle.MinWidth(0))
 		if actions != nil {
 			actions()
@@ -84,13 +90,8 @@ func (s *shell) playbackQueue(stacked bool) {
 	panel.Children(func() {
 		title := k.words(locales.PanelUpNext())
 		ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.size(1.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(mygostyle.FontSize(k.size(1.1)), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if w >= 800 {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(withAlpha(k.text, 0.68)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.LibraryTrackCount(s.upcoming())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(withAlpha(k.text, 0.68)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 			}
 			ui.Spacer()
@@ -121,7 +122,6 @@ func (s *shell) clearQueueButton() {
 	if s.upcoming() == 0 {
 		return
 	}
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 	ink := k.accent
 	if s.desktopPlaying() {
 		ink = withAlpha(k.text, 0.8)
@@ -149,26 +149,33 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	if upcomingOnly {
 		scrollAttrs = append(scrollAttrs, mygostyle.Padding(0, 0, 16, 0))
 	}
-	scroll := ui.ScrollView().Style(scrollAttrs...)
+	scrollState := ui.NewScrollState()
+	scroll := ui.ScrollView().Style(scrollAttrs...).TrackScroll(scrollState)
+	seen := false
+	ui.Watch(func() float32 { return scrollState.Y() }, func(y, _ float32) {
+		if !seen {
+			seen = true
+			return
+		}
+		if s.scrollRev == nil {
+			return
+		}
+		c := ui.Current()
+		c.Post(func() { s.scrollRev.Set(s.scrollRev.Peek() + 1) })
+	})
 	scroll.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cur, ok := s.st.Current(); ok && !upcomingOnly {
 			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
 			s.queueRow(at, cur, true)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if upcoming == 0 {
 			text := locales.PanelQueueEmpty()
 			if at < 0 {
 				text = locales.PanelQueueStart()
 			}
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(text).Style(mygostyle.FontSize(k.bodySize()), mygostyle.TextColor(k.muted), mygostyle.Padding(16, 8))
 			return
 		}
-		// The queue of a long playlist holds thousands of entries: those
-		// near the view are built, and the others take their room.
 		if upcomingOnly {
 			at++
 			s.queueRow(at, q[at], false)
@@ -180,21 +187,23 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 			listAttrs = append(listAttrs, mygostyle.Margin(12, 0, 0, 0))
 		}
 		list := ui.Column().Key("queue-upcoming").Style(listAttrs...)
-		from, to := s.nearRows("queue-upcoming", list, upcoming, queueRowHeight)
 		list.Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if from > 0 {
-				// TODO(mygo 1.0): .Height(float32(from) * queueRowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(mygostyle.Height(float32(from) * queueRowHeight))
-			}
-			for i := at + 1 + from; i < at+1+to; i++ {
-				s.queueRow(i, q[i], false)
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if to < upcoming {
-				// TODO(mygo 1.0): .Height(float32(upcoming-to) * queueRowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(mygostyle.Height(float32(upcoming-to) * queueRowHeight))
-			}
+			type rowRange struct{ from, to int }
+			ui.DynamicOn(func() rowRange {
+				_ = s.pageViewKey()
+				from, to := s.nearRows("queue-upcoming", list, upcoming, queueRowHeight)
+				return rowRange{from, to}
+			}, func(rg rowRange) {
+				if rg.from > 0 {
+					ui.Box().Style(mygostyle.Height(float32(rg.from) * queueRowHeight))
+				}
+				for i := at + 1 + rg.from; i < at+1+rg.to; i++ {
+					s.queueRow(i, q[i], false)
+				}
+				if rg.to < upcoming {
+					ui.Box().Style(mygostyle.Height(float32(upcoming-rg.to) * queueRowHeight))
+				}
+			})
 		})
 	})
 }
@@ -255,7 +264,6 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 		s.reorderable(row, it.UID, i)
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 		art := s.buttonBase().Style(mygostyle.Width(artSize), mygostyle.Height(artSize), mygostyle.NoShrink(true), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PanelPlayTrack(t.Title))
 		art.OnClick(func() {
 			if current {
@@ -265,7 +273,6 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			}
 		})
 		art.Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if playback && !lead {
 				ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
 					ui.Show(func() bool { return hovered.Get() || art.FocusVisible() }, func() {
@@ -280,11 +287,8 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 				})
 				return
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if playback && len(t.Artwork) == 0 {
-				// TODO(mygo 1.0): .Background(withAlpha(k.text, 0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(mygostyle.Width(artSize), mygostyle.Height(artSize), mygostyle.Radius(6), mygostyle.Background(withAlpha(k.text, 0.06)), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(icon("disc")).Style(mygostyle.FontSize(artSize/2), mygostyle.TextColor(k.muted))
 				})
 			} else {
@@ -297,7 +301,6 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			})
 		})
 		ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if playback && !skipped {
 				size, weight := k.size(1.03), k.leadWeight()
 				if narrow {
@@ -341,8 +344,6 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 				case skipped:
 					line = locales.PanelSkipped(line)
 				}
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(sub) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(line).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(sub), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 			})
 		})
@@ -430,6 +431,12 @@ type lyricsState struct {
 	room float32
 	// The current line can rewrap without the song advancing.
 	pageLayout lyricPageLayout
+	// frameSnap is what the root frame hook last saw, and waveRise the
+	// wave's persistent rise in each window, shared across its remakes.
+	frameSnap    uiFrameSnap
+	frameSeeded  bool
+	waveByWindow map[*ui.Context]*ui.Animated
+	ptrCancel    map[*ui.Context]func()
 }
 
 type lyricPageLayout struct {
@@ -438,20 +445,39 @@ type lyricPageLayout struct {
 	text, roman, meaning string
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // lyricsScroll is where a lyrics view scrolled, the line it last scrolled
 // to, and when the user last scrolled it (lyricsNow).
 type lyricsScroll struct {
 	track        string
 	list         *ui.ListElement[int, int]
+	scroll       *ui.ScrollState
 	scrolled     int
 	userAt       time.Time
 	seekRevision uint64
+	// autoFrames counts frames in which a programmatic scroll may still move
+	// the list, so it isn't taken for the user reading back.
+	autoFrames int
+	// pendingRepeat asks for the last programmatic scroll to be asked again
+	// after the frame lays out: a list just rebuilt may not have taken it.
+	pendingRepeat bool
+	pendingIndex  int
+	pendingAlign  mygostyle.Alignment
+	pendingAnim   *ui.Animation
 }
 
 func (v *lyricsScroll) scrollTo(i int, align mygostyle.Alignment) {
 	if v.list != nil {
+		v.autoFrames = 12
 		v.list.ScrollTo(i, align)
+		v.pendingRepeat, v.pendingIndex, v.pendingAlign, v.pendingAnim = true, i, align, nil
+	}
+}
+
+func (v *lyricsScroll) scrollToAnim(i int, align mygostyle.Alignment, a ui.Animation) {
+	if v.list != nil {
+		v.autoFrames = 90
+		v.list.ScrollTo(i, align, a)
+		v.pendingRepeat, v.pendingIndex, v.pendingAlign, v.pendingAnim = true, i, align, &a
 	}
 }
 
@@ -507,7 +533,6 @@ func lineRank(line ui.Element, on bool, i, active int, padX float32) {
 			opacity = restOpacity
 		}
 	}
-	// TODO(mygo 1.0): the active lyric line is plain playback state; animate rank/pose from a shared signal with ui.Animate.
 	if scale != 1 {
 		x, dx := float32(0), padX*(1-scale)
 		if c.Direction() == ui.RightToLeft {
@@ -547,12 +572,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	case o.sheet:
 		view, where = &ls.sheet, "sheet"
 	}
-	cur, ok := s.st.Current()
+	cur, ok := s.currentTrack()
 	if !ok {
 		s.lyricsEmpty(o, locales.LyricsPlayToSee())
 		return
 	}
-	t := cur.Track
+	t := cur
 	if t.IsEpisode() {
 		// An episode has its details in their place (episodedetails.go); the
 		// full-screen lyrics close for it (lyricsstage.go).
@@ -562,12 +587,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		return
 	}
 	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	switch {
-	case !l.done:
+	if !l.done {
 		s.lyricsEmpty(o, locales.LyricsLooking())
 		return
-	case l.err != nil:
+	}
+	if l.err != nil {
 		if where == "page" {
 			if errors.Is(l.err, lyrics.ErrNotFound) {
 				s.pageLyricsStatus(t, locales.LyricsNotFound(), nil)
@@ -587,17 +611,29 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			})
 		}
 		return
-	case l.value.Instrumental:
+	}
+	if l.value.Instrumental {
 		s.lyricsEmpty(o, locales.LyricsInstrumental())
 		return
 	}
 	ly := l.value
 	synced := ly.Synced && !s.set.LyricsPlain
-	seeked := view.seekRevision != s.st.SeekRevision
-	view.seekRevision = s.st.SeekRevision
+	seekPeek := func() uint64 {
+		if s.playback != nil {
+			return s.playback.SeekRevision.Peek()
+		}
+		return s.st.SeekRevision
+	}
+	seekGet := func() uint64 {
+		if s.playback != nil {
+			return s.playback.SeekRevision.Get()
+		}
+		return s.st.SeekRevision
+	}
+	seeked := view.seekRevision != seekPeek()
+	view.seekRevision = seekPeek()
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
-		view.scrollTo(0, mygostyle.Start)
 	}
 	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil})
 	if o.stage == nil {
@@ -608,9 +644,55 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	}
 	// The lyrics' time is the song's, moved by their timing (lyricsoffset.go).
 	shift := s.lyricsShift(t, ly)
-	active := -1
-	if synced {
-		active = activeLyric(ly.Lines, s.lyricsAt(t, ly))
+	active := ui.NewMemo(func() int {
+		s.watchLyricsTiming()
+		if !synced {
+			return -1
+		}
+		return activeLyric(ly.Lines, s.lyricsAt(t, ly))
+	})
+	// Whether the user scrolled the lyrics to read back, which keeps them
+	// where they scrolled for a while.
+	reading := ui.NewSignal(readingLyrics(view))
+	var cancelRead func()
+	armRead := func() {
+		if cancelRead != nil {
+			cancelRead()
+			cancelRead = nil
+		}
+		rem := lyricsPause() - lyricsNow().Sub(view.userAt)
+		if rem < 0 {
+			rem = 0
+		}
+		cancelRead = c.After(rem, func() {
+			cancelRead = nil
+			view.userAt = time.Time{}
+			reading.Set(false)
+		})
+	}
+	clearRead := func() {
+		if cancelRead != nil {
+			cancelRead()
+			cancelRead = nil
+		}
+		view.userAt = time.Time{}
+		if reading.Peek() {
+			reading.Set(false)
+		}
+	}
+	ui.OnCleanup(func() {
+		if cancelRead != nil {
+			cancelRead()
+			cancelRead = nil
+		}
+	})
+	if readingLyrics(view) {
+		armRead()
+	}
+	markRead := func() {
+		view.userAt = lyricsNow()
+		reading.Set(true)
+		armRead()
 	}
 	size, sub, weight := k.bodySize(), k.smallSize(), k.leadWeight()
 	largePage := where == "page"
@@ -628,34 +710,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		sub = k.bodySize() * size / k.size(2)
 		weight = lyricsPageWeight
 	}
-	// Followed lyrics glide to the line sung now, as Apple Music's do: a
-	// row the list has built glides there, one far off shows at once, as
-	// do a new track's. The full-screen lyrics glide their own way, below.
-	if synced && active < 0 && !readingLyrics(view) {
-		view.scrollTo(0, mygostyle.Start)
-		view.scrolled = -1
-	}
-	following := synced && active >= 0 && !readingLyrics(view)
-	glideTo := -1
-	if o.stage == nil && following && active != view.scrolled {
-		first, last := view.visible()
-		if view.scrolled >= 0 && active >= first && active <= last {
-			glideTo = active
-		} else {
-			view.scrollTo(active, mygostyle.Center)
-		}
-		view.scrolled = active
-	}
 	origin := float32(0)
 	if c.Direction() == ui.RightToLeft {
 		origin = 1
-	}
-	// The full-screen lyrics glide to the line sung when the song goes on to
-	// it from a line near; from afar, or at first, they jump (lyricsstage.go).
-	glide := false
-	reading := readingLyrics(view)
-	if d := active - view.scrolled; o.stage != nil && active >= 0 && view.scrolled >= 0 && d != 0 && d >= -4 && d <= 4 && !reading {
-		glide = true
 	}
 	// The ball, and the room each line keeps for it, are for synced lyrics with
 	// words timed: the others have no ball to keep room for.
@@ -665,7 +722,13 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	for i := range items {
 		items[i] = i
 	}
+	rankAnim := lyricsSpring
+	if o.sheet {
+		rankAnim = ui.Animation{Duration: rankMotion}
+	}
 	list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
+		if where == "page" {
+		}
 		if i == len(ly.Lines) {
 			if o.stage != nil {
 				s.stageCredit(ly)
@@ -679,28 +742,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if text == "" {
 			text = "♪"
 		}
-		ink := k.text
-		switch {
-		case synced && i == active:
-			ink = k.accent
-		case synced && i < active:
-			ink = k.muted
-		}
-		// The line sung now lights word by word, when its words have times
-		// (lyricswords.go), and so does its romanization made on the
-		// computer (lyricsromanize.go).
-		var words, romanWords []lyrics.Word
-		if synced && i == active {
-			words, romanWords = x.words(i, line, text, roman)
-			if largePage && len(words) == 0 && s.onBackdrop() && len(t.Artwork) > 0 {
-				ink = mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
-			}
-		}
 		if o.stage != nil {
+			words, romanWords := x.words(i, line, text, roman)
 			// The ball goes on from the line sung to the next, if its words have
 			// times.
 			var next ballNext
-			if ball && synced && i == active && i+1 < len(ly.Lines) {
+			if ball && synced && i+1 < len(ly.Lines) {
 				nl := ly.Lines[i+1]
 				ntext, nroman, _ := x.line(i+1, nl.Text)
 				if ntext == "" {
@@ -718,14 +765,75 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					next = ballNext{ok: true, text: ntext, word: first}
 				}
 			}
-			s.stageLine(stageLine{style: *o.stage, index: i, active: active, line: line, text: text, roman: roman, meaning: meaning,
-				words: words, romanWords: romanWords, synced: synced, reading: reading, glide: glide, ball: ball, next: next, shift: shift})
+			live := &stageLineLive{index: i, style: *o.stage, scale: s.stage.lineScale(), synced: synced, active: active, read: reading}
+			s.stageLine(stageLine{style: *o.stage, index: i, active: -1, line: line, text: text, roman: roman, meaning: meaning,
+				words: words, romanWords: romanWords, synced: synced, reading: false, ball: ball, next: next, shift: shift, live: live,
+				motionFn: func() settings.LyricBallMotion { return s.set.LyricsBallMotion }})
 			return
 		}
 		// The line, then in Latin letters, then its translation, which
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
-		p := ui.Column()
+		scaleAnim := ui.AnimateTo(func() float32 {
+			if o.sheet {
+				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
+					return 1
+				}
+				if i == active.Get() {
+					return 1
+				}
+				return restScale
+			}
+			if synced && i != active.Get() {
+				return lyricsAside
+			}
+			return 1
+		}, rankAnim)
+		opacityAnim := ui.AnimateTo(func() float32 {
+			if o.sheet {
+				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
+					return 1
+				}
+				if i > active.Get() {
+					return restOpacity
+				}
+				return 1
+			}
+			if synced && largePage && active.Get() >= 0 && !reading.Get() && i != active.Get() {
+				a := active.Get()
+				distance := min(max(i-a, a-i), 5)
+				op := [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
+				if i < a {
+					op = min(1, op*1.25)
+				}
+				return op
+			}
+			return 1
+		}, lyricsFade)
+		blurAnim := ui.AnimateTo(func() float32 {
+			if o.sheet {
+				if !synced || reading.Get() || s.lyricPick.picking(t.ID) {
+					return 0
+				}
+				dist := i + 1
+				if a := active.Get(); a >= 0 {
+					dist = max(i-a, a-i)
+				}
+				if dist > 0 {
+					return sheetLyricsBlur * float32(min(dist, 4))
+				}
+				return 0
+			}
+			if !synced || !largePage || active.Get() < 0 || reading.Get() {
+				return 0
+			}
+			a := active.Get()
+			if i == a {
+				return 0
+			}
+			distance := min(max(i-a, a-i), 5)
+			return lyricsBlur * float32(distance-1)
+		}, lyricsFade)
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
 			vertical := size * 0.34
@@ -736,90 +844,134 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		} else if !plain {
 			pAttrs = append(pAttrs, mygostyle.Padding(4, padX))
 		}
-		// Lines fade between their colours, the line sung now grows a
-		// little, and on the now playing page and phone sheet the lines
-		// around it blur the farther they are, while the lyrics follow the
-		// song.
-		// TODO(mygo 1.0): active lyric changes are plain playback state; drive these ink/pose/blur transitions from a shared signal.
-		blur := float32(0)
-		if o.sheet {
-			// In the phone's now playing sheet, the line sung stands out by its
-			// size too (#1057), and lines away from it blur progressively.
-			lineRank(p, synced && active >= 0 && !s.lyricPick.picking(t.ID), i, active, 24)
-			if synced && !readingLyrics(view) && !s.lyricPick.picking(t.ID) {
-				dist := i + 1
-				if active >= 0 {
-					dist = max(i-active, active-i)
-				}
-				if dist > 0 {
-					blur = sheetLyricsBlur * float32(min(dist, 4))
+		p := ui.Column().Style(pAttrs...)
+		p.Style(ui.LivePose(func() mygostyle.Transform {
+			sc := scaleAnim.Get()
+			dx := float32(0)
+			if o.sheet {
+				dx = 24 * (1 - sc)
+				if origin == 1 {
+					dx = -dx
 				}
 			}
-		} else if synced {
-			scale := float32(lyricsAside)
-			if i == active {
-				scale = 1
+			return mygostyle.Transform{X: dx, Scale: sc, OriginX: mygostyle.Frac(origin), OriginY: mygostyle.Frac(0.5)}
+		}), ui.LiveOpacity(opacityAnim))
+		p.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			if s.lyricPick.has(i) {
+				return mygostyle.Of(mygostyle.Background(k.accent.Alpha(0.2)), mygostyle.Radius(k.radiusSm))
 			}
-			opacity := float32(1)
-			if largePage && following && i != active {
-				distance := min(max(i-active, active-i), 5)
-				blur = lyricsBlur * float32(distance-1)
-				opacity = [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
-				if i < active {
-					opacity = min(1, opacity*1.25)
-				}
+			return mygostyle.Attr{}
+		}))
+		p.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			if synced || s.lyricPick.picking(t.ID) {
+				return mygostyle.Cursor(mygostyle.CursorPointer)
 			}
-			pAttrs = append(pAttrs, mygostyle.Pose(mygostyle.Transform{Scale: scale, OriginX: mygostyle.Frac(origin), OriginY: mygostyle.Frac(0.5)}), mygostyle.Opacity(opacity))
-		}
-		p.Style(pAttrs...)
-		if i == glideTo {
-			p.ScrollIntoView(ui.ScrollIntoViewOptions{Align: mygostyle.Center, Animation: &lyricsSpring})
-		}
-		drawLine := func(line ui.Element) {
-			line.Style(mygostyle.Gap(gap)).Children(func() {
-				if plain && !largePage {
-					s.lyricsText(text, size, weight, ink, words, shift, 24, 4)
-					return
+			return mygostyle.Attr{}
+		}))
+		p.Children(func() {
+			ui.Dynamic(func() {
+				s.watchLyricsTiming()
+				lineShift := s.lyricsShift(t, ly)
+				a := active.Get()
+				isActive := synced && i == a
+				_ = reading.Get()
+				_ = s.lyricPick.picking(t.ID)
+				ink := k.text
+				switch {
+				case synced && i == a:
+					ink = k.accent
+				case synced && i < a:
+					ink = k.muted
 				}
-				s.lyricsText(text, size, weight, ink, words, shift, 0, 0)
-				if roman != "" {
-					s.lyricsRoman(roman, sub, romanWords, shift)
-				}
-				if meaning != "" {
-					translationInk := k.muted
-					if largePage && i == active {
-						translationInk = k.text
+				// The line sung now lights word by word, when its words have times
+				// (lyricswords.go), and so does its romanization made on the
+				// computer (lyricsromanize.go).
+				var words, romanWords []lyrics.Word
+				if isActive {
+					words, romanWords = x.words(i, line, text, roman)
+					if largePage && len(words) == 0 && s.onBackdrop() && len(t.Artwork) > 0 {
+						ink = mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
 					}
-					ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(translationInk))
 				}
-			})
-		}
-		if o.large {
-			p.Children(func() {
+				drawLine := func(el ui.Element) {
+					el.Style(mygostyle.Gap(gap)).Children(func() {
+						if plain && !largePage {
+							s.lyricsText(text, size, weight, ink, words, lineShift, 24, 4)
+							return
+						}
+						s.lyricsText(text, size, weight, ink, words, lineShift, 0, 0)
+						if roman != "" {
+							s.lyricsRoman(roman, sub, romanWords, lineShift)
+						}
+						if meaning != "" {
+							translationInk := k.muted
+							if largePage && isActive {
+								translationInk = k.text
+							}
+							ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(translationInk))
+						}
+					})
+				}
 				lineAttrs := []mygostyle.Attr{}
 				if largePage {
 					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start))
 				}
-				line := ui.Column().Style(lineAttrs...)
-				lyricLineBlur(line, blur, i == active, drawLine)
+				lineEl := ui.Column().Style(lineAttrs...)
+				lineEl.Blur(func() float64 { return float64(blurAnim.Get()) })
+				drawLine(lineEl)
 			})
-		} else {
-			drawLine(p)
-		}
+		})
 		// A line plays the song from there, once it plays: a song that
 		// loads isn't moved. While lines are chosen to share, it is chosen.
-		if s.lyricPick.picking(t.ID) {
-			s.pickLine(p, i, text)
-		} else if synced && !s.st.Loading {
-			p.Style(mygostyle.Cursor(mygostyle.CursorPointer))
-			p.OnClick(func() {
+		p.OnClick(func() {
+			if s.lyricPick.picking(t.ID) {
+				s.lyricPick.toggle(i, text)
+				return
+			}
+			if !synced {
+				return
+			}
+			loading := s.st.Loading
+			if s.playback != nil {
+				loading = s.playback.Loading.Peek()
+			}
+			if !loading {
 				s.tick(feelSelection)
-				s.seekLine(line, shift)
-			})
-		}
+				s.seekLine(line, s.lyricsShift(t, ly))
+			}
+		})
 	})
 	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
 	view.list = list
+	if view.scroll == nil {
+		view.scroll = ui.NewScrollState()
+	}
+	list.TrackScroll(view.scroll)
+	seenScroll := false
+	ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
+		if !seenScroll {
+			seenScroll = true
+			return
+		}
+		if y != prev && view.autoFrames == 0 && !view.scroll.Scrolling() {
+			markRead()
+		}
+	})
+	ui.AfterFrame(func() {
+		if view.autoFrames > 0 {
+			view.autoFrames--
+		}
+		if view.pendingRepeat {
+			view.pendingRepeat = false
+			if l := view.list; l != nil {
+				if a := view.pendingAnim; a != nil {
+					l.ScrollTo(view.pendingIndex, view.pendingAlign, *a)
+				} else {
+					l.ScrollTo(view.pendingIndex, view.pendingAlign)
+				}
+			}
+		}
+	})
 	if o.stage != nil {
 		// Room above the first line and below the last, so that the line sung
 		// can sit in the middle of the window even at the song's ends.
@@ -829,47 +981,143 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if where == "page" {
 		// Clear of the choices at their side (lyricsRail), which leave no room
 		// for a scrollbar: the lyrics follow the song, and scroll all the same.
-		pad := float32(0)
-		if synced && !s.lyricPick.picking(t.ID) {
-			pad = max(0, list.LayoutBounds().H/2-size)
+		initialPad := float32(0)
+		if ls.room > 0 {
+			initialPad = max(0, ls.room/2-size)
+		} else {
+			initialPad = max(0, list.LayoutBounds().H/2-size)
 		}
-		list.Style(mygostyle.Padding(pad, lyricsRailWidth, pad, 0)).Scrollbars(false)
-		if following && !s.lyricPick.picking(t.ID) {
-			list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: lyricEdges}})
-		}
-		if following {
-			bounds := list.LayoutBounds()
-			text, roman, meaning := x.line(active, ly.Lines[active].Text)
-			layout := lyricPageLayout{active, bounds.W, bounds.H, size, text, roman, meaning}
-			// Recenter the same line on resize or when extra lines arrive.
-			// A new line already has its own scroll animation above.
-			if ls.pageLayout.index == active && ls.pageLayout != layout {
-				view.scrollTo(active, mygostyle.Center)
+		padSig := ui.NewSignal(initialPad)
+		list.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			pad := padSig.Get()
+			return mygostyle.Padding(pad, lyricsRailWidth, pad, 0)
+		}))
+		list.Scrollbars(false)
+		ui.AfterFrame(func() {
+			if !s.lyricPick.picking(t.ID) {
+				pad := max(0, list.LayoutBounds().H/2-size)
+				if pad != padSig.Peek() {
+					padSig.Set(pad)
+					if !reading.Peek() {
+						if a := ui.Untrack(active.Get); a >= 0 {
+							view.scrollTo(a, mygostyle.Center)
+						}
+					}
+				}
+				if a := ui.Untrack(active.Get); synced && a >= 0 && !reading.Peek() {
+					bounds := list.LayoutBounds()
+					text, roman, meaning := x.line(a, ly.Lines[a].Text)
+					ls.pageLayout = lyricPageLayout{a, bounds.W, bounds.H, size, text, roman, meaning}
+				}
 			}
-			ls.pageLayout = layout
-		}
+		})
+		mask := ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: lyricEdges}}
+		ui.Effect(func() {
+			a := active.Get()
+			rd := reading.Get()
+			pick := s.lyricPick.picking(t.ID)
+			if synced && a >= 0 && !rd && !pick {
+				list.Mask(mask)
+			} else {
+				list.Mask()
+			}
+		})
+	}
+	if o.stage != nil && ball {
+		ui.Watch(func() int { return active.Get() }, func(cur, _ int) {
+			if cur < 0 || cur >= len(ly.Lines) || len(ly.Lines[cur].Words) == 0 {
+				s.stage.ball = ballRig{}
+			}
+		})
 	}
 	// Lyrics the user scrolls, to read back say, stop following the song
 	// for a while, and never pull the page they're on.
 	list.OnScroll(func(ev ui.ScrollEvent) bool {
 		if !o.sheet || ev.DY != 0 {
-			view.userAt = lyricsNow()
+			markRead()
 		}
 		return s.scrollsInside(ev)
-	}).OnPointer(func(ev ui.PointerEvent) {
-		if !o.sheet && ev.Kind == ui.PointerMove {
-			view.userAt = lyricsNow()
-		}
 	})
-	if o.stage != nil && synced && active >= 0 && active != view.scrolled && !readingLyrics(view) {
-		view.scrolled = active
-		// The line sung asked the full-screen lyrics to glide to it: they
-		// don't jump there too.
-		if !s.stage.glided {
-			view.scrollTo(active, mygostyle.Center)
-		}
+	if !o.sheet {
+		list.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerMove {
+				markRead()
+			}
+		})
 	}
-	s.stage.glided = false
+	firstFollow := true
+	ui.Watch(func() lyricFollow {
+		return lyricFollow{active: active.Get(), seek: seekGet(), reading: reading.Get(), picking: s.lyricPick.picking(t.ID)}
+	}, func(kf, _ lyricFollow) {
+		if firstFollow {
+			firstFollow = false
+			if synced {
+				if kf.active >= 0 && !kf.reading {
+					view.scrollTo(kf.active, mygostyle.Center)
+					view.scrolled = kf.active
+					return
+				}
+				if kf.active < 0 && !kf.reading {
+					view.scrollTo(0, mygostyle.Start)
+					view.scrolled = -1
+					return
+				}
+			}
+		}
+		if kf.seek != view.seekRevision {
+			view.seekRevision = kf.seek
+			view.scrolled = -1
+			clearRead()
+			view.scrollTo(0, mygostyle.Start)
+		}
+		if !synced {
+			return
+		}
+		if kf.active < 0 {
+			if !kf.reading {
+				view.scrollTo(0, mygostyle.Start)
+				view.scrolled = -1
+			}
+			return
+		}
+		if kf.reading {
+			return
+		}
+		if kf.active == view.scrolled {
+			return
+		}
+		if o.stage != nil {
+			if view.scrolled >= 0 {
+				d := kf.active - view.scrolled
+				if d < 0 {
+					d = -d
+				}
+				if d >= 1 && d <= 4 {
+					view.scrollToAnim(kf.active, mygostyle.Center, stageGlide)
+					view.scrolled = kf.active
+					return
+				}
+			}
+			view.scrollTo(kf.active, mygostyle.Center)
+			view.scrolled = kf.active
+			return
+		}
+		first, last := view.visible()
+		if view.scrolled >= 0 && kf.active >= first && kf.active < last {
+			view.scrollToAnim(kf.active, mygostyle.Center, lyricsSpring)
+		} else {
+			view.scrollTo(kf.active, mygostyle.Center)
+		}
+		view.scrolled = kf.active
+	})
+}
+
+// lyricFollow is what the lyrics' scroll following reads.
+type lyricFollow struct {
+	active  int
+	seek    uint64
+	reading bool
+	picking bool
 }
 
 // How the lines of synced lyrics move: the list glides, and a line grows,
@@ -902,8 +1150,6 @@ func lyricsLead(speed float64) time.Duration {
 // creditParts says.
 func (s *shell) lyricsCredit(ly lyrics.Lyrics) {
 	k := &s.lk
-	// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.RichText(func() {
 		s.creditParts(ly)
 	}).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(k.muted), mygostyle.Padding(16, 24))
@@ -933,8 +1179,6 @@ func (s *shell) creditParts(ly lyrics.Lyrics) {
 }
 
 func (s *shell) emptyIn(text string) {
-	// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(text).Style(mygostyle.FontSize(s.lk.bodySize()), mygostyle.TextColor(s.lk.muted), mygostyle.Padding(8, 24))
 }
 
@@ -1036,7 +1280,6 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 	s.copySongItems(m, t)
 	s.shareItem(m, s.songShare(t))
 	if t.Source == media.SourceSpotify && !t.IsEpisode() {
-		// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.PanelFindMatch()).OnClick(func() {
 			if err := s.svc.Player.ForgetMatch(t.ID); err != nil {
 				s.pushNote(noticeOf(err))

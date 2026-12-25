@@ -38,6 +38,7 @@ type nowPageKey struct {
 	w, h                                         float32
 	desktop, roaming                             bool
 	queue                                        bool
+	duration                                     int64
 }
 
 func (s *shell) nowPlayingContent() {
@@ -57,6 +58,9 @@ func (s *shell) nowPlayingContent() {
 			if cur.Album != nil {
 				ck.album, ck.albumID = cur.Album.Name, cur.Album.ID
 			}
+		}
+		if s.playback != nil {
+			ck.duration = int64(s.playback.Duration.Get())
 		}
 		if s.p != nil {
 			ck.roaming = s.p.State().Roaming
@@ -94,13 +98,10 @@ func (s *shell) nowPlayingContent() {
 		sleeve := float32(int(lay.Sleeve))
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
 			grid := ui.Row().Key("now-grid").Style(gridAttrs...)
-			// Lyrics spacing uses the measured height from the previous frame.
-			size := grid.Size()
-			ui.Watch(func() float32 { return size.Get().Height }, func(room, _ float32) {
-				if room != s.lyricsView.room {
-					s.lyricsView.room = room
-				}
-			})
+			// Lyrics spacing follows the page's height, which is the grid's.
+			if room := h - lay.PadTop - lay.PadBottom; room != s.lyricsView.room {
+				s.lyricsView.room = room
+			}
 			grid.Children(func() {
 				deckAttrs := []style.Attr{style.NoShrink(true), style.Gap(12)}
 				if !lay.Stack {
@@ -183,37 +184,34 @@ func (s *shell) nowPlayingContent() {
 							}
 						}
 					})
+					if desktop {
+						ui.Column().Style(style.Width(style.Fill)).Children(func() {
+							if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
+								ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
+							}
+							s.progressRow(true)
+						})
+						s.transportRow(true)
+					}
 				})
-				if desktop {
-					ui.Column().Style(style.Width(style.Fill)).Children(func() {
-						if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
-							ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
-						}
-						s.progressRow(true)
-					})
-					s.transportRow(true)
+				rightAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.AlignSelf(style.Stretch), style.Gap(tok.Space5)}
+				if !lay.Stack {
+					rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))
 				}
-			})
-			// TODO(mygo 1.0): cross-file blocker: playbackui.Model has no
-			// Roaming signal, and s.nowControls/nowQueue are still plain shell
-			// fields; migrate these when the shell state layer does.
-			rightAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.AlignSelf(style.Stretch), style.Gap(tok.Space5)}
-			if !lay.Stack {
-				rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))
-			}
-			right := ui.Column().Style(rightAttrs...)
-			right.Children(func() {
-				if desktop && s.nowQueue {
-					s.playbackQueue(lay.Stack)
-					return
-				}
-				width := lay.LyricsMax
-				if lay.Stack {
-					width = w - left - lay.PadX
-				}
-				lyrics := ui.Column().Style(style.Grow(1), style.MinHeight(0))
-				lyrics.Children(func() { s.lyricsWith(lyricsOptions{large: true, pageWidth: width}) })
-				s.pluginWidgets()
+				right := ui.Column().Style(rightAttrs...)
+				right.Children(func() {
+					if desktop && s.nowQueue {
+						s.playbackQueue(lay.Stack)
+						return
+					}
+					width := lay.LyricsMax
+					if lay.Stack {
+						width = w - left - lay.PadX
+					}
+					lyrics := ui.Column().Style(style.Grow(1), style.MinHeight(0))
+					lyrics.Children(func() { s.lyricsWith(lyricsOptions{large: true, pageWidth: width}) })
+					s.pluginWidgets()
+				})
 			})
 		})
 	})

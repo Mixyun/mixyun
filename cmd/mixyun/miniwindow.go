@@ -57,9 +57,6 @@ func (n nativeMini) limit(minW, minH, maxH int) {
 }
 func (n nativeMini) place(r mygo.Rectangle) { n.win.SetContentBounds(r) }
 func (n nativeMini) invalidate() {
-	// TODO(mygo 1.0): Invalidate repaints only in 1.0 and runs no view again;
-	// the mini player's panel size needs a signal in mini.go's view so the
-	// window layout follows it.
 	n.win.Invalidate()
 }
 
@@ -165,11 +162,12 @@ func (s *shell) growMini(part float32) {
 		panel := int(math.Round(miniPanelHeight * z))
 		work := m.win.workArea(from)
 		if !reverse {
-			m.below = panelBelow(from, work, panel)
+			s.setMiniBelow(panelBelow(from, work, panel))
 		}
 		to := grownFor(shrunkFrom(from, int(math.Round(float64(m.part)*z)), m.below), work, panel, m.below)
 		m.move = &miniMove{from: from, to: to, opening: true, placed: from}
 		s.limitMini()
+		s.wakeMiniMove()
 		m.win.invalidate()
 	})
 }
@@ -190,6 +188,7 @@ func (s *shell) shrinkMini() {
 		to := shrunkFrom(from, int(math.Round(float64(m.part*s.zoomOf()))), m.below)
 		m.move = &miniMove{from: from, to: to, placed: from}
 		s.limitMini()
+		s.wakeMiniMove()
 		m.win.invalidate()
 	})
 }
@@ -199,14 +198,9 @@ func (s *shell) shrinkMini() {
 // panel goes. Under Reduce Motion, the window takes its size at once.
 func (s *shell) moveMini() {
 	m := &s.mini
-	if m.move == nil {
-		return
-	}
-	c := ui.Current()
-	reduce := c.Preferences().ReduceMotion
-	// Drive the window's move on the window's frame clock while it runs.
-	// moveMini starts the loop once for the move in progress.
-	ui.OnFrame(func(f ui.Frame) bool {
+	// One frame loop for the view's lifetime; it rests between moves and is
+	// started again by wakeMiniMove as a move begins.
+	m.moveLoop = ui.OnFrame(func(f ui.Frame) bool {
 		mv := m.move
 		if mv == nil {
 			return false
@@ -216,14 +210,15 @@ func (s *shell) moveMini() {
 			mv.start = now
 		}
 		t := 1.0
-		if !reduce {
+		if !ui.Current().Preferences().ReduceMotion {
 			t = min(float64(now.Sub(mv.start))/float64(miniGrow), 1)
 		}
 		r := between(mv.from, mv.to, float64(ui.EaseOut(float32(t))))
 		if r != mv.placed {
 			mv.placed = r
 			if m.win != nil {
-				m.win.later(func() { m.win.place(r) })
+				placed := r
+				m.win.later(func() { m.win.place(placed) })
 			}
 		}
 		if t < 1 {
@@ -237,9 +232,17 @@ func (s *shell) moveMini() {
 		if m.win != nil {
 			m.win.later(s.limitMini)
 		}
-		c.Root().Repaint()
+		ui.Current().Root().Repaint()
 		return false
 	})
+}
+
+// wakeMiniMove starts the window's move loop when a move begins.
+func (s *shell) wakeMiniMove() {
+	m := &s.mini
+	if m.move != nil && m.moveLoop != nil {
+		m.moveLoop.Start()
+	}
 }
 
 // compactMini takes the panel out of the window at once, as it closes: the

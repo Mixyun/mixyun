@@ -16,10 +16,10 @@ import (
 
 const pluginAccountLoad = "plugin-account:"
 
-func (s *shell) syncPluginSourceLoads() {
+func (s *shell) syncPluginSourceLoads() bool {
 	revision := s.a.PluginSources().Revision()
 	if s.pluginSourceRevision == revision {
-		return
+		return false
 	}
 	s.pluginSourceRevision = revision
 	for key := range s.loads {
@@ -27,6 +27,7 @@ func (s *shell) syncPluginSourceLoads() {
 			delete(s.loads, key)
 		}
 	}
+	return true
 }
 
 func (s *shell) pluginAccountStatus(source media.Source) *loaded[pluginsources.AccountStatus] {
@@ -55,12 +56,10 @@ func (s *shell) pluginAccount(entry pluginsources.Entry) {
 		}
 		if res.err != nil {
 			s.found(entry.Name, res.err.Error(), func() {
-				// TODO(mygo 1.0): problem no longer takes a context: give the key to the element it makes with .Key
 				s.problem(res.err, func() { s.forget(pluginAccountLoad + string(entry.Source)) })
 			})
 		}
 		st := res.value
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.SignedIn {
 			who := locales.AccountSettingsSignedIn()
 			if st.Name != "" {
@@ -74,11 +73,8 @@ func (s *shell) pluginAccount(entry pluginsources.Entry) {
 								s.cover(key+"-avatar", []media.Image{{URL: st.Avatar}}, 40, true).Style(style.NoShrink(true))
 							}
 							ui.Column().Style(style.MinWidth(0), style.Gap(4)).Children(func() {
-								// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Text(who).Style(style.FontSize(s.lk.bodySize()))
 								if st.Benefit != "" {
-									// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-									// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 									ui.Text(st.Benefit).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
 								}
 							})
@@ -183,6 +179,8 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 			}
 			if result.Status == pluginsources.QRSignedIn && err == nil {
 				s.cancelPluginQR()
+				s.forget(pluginAccountLoad + string(entry.Source))
+				s.refreshPageView()
 				return
 			}
 			q.err, q.result = err, result
@@ -196,9 +194,6 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 }
 
 func (s *shell) pluginSignInDialog() {
-	// TODO(mygo 1.0): cross-file blocker: the shell calls dialogs once in its
-	// retained view; s.pluginQR needs a signal on the shell (or a Show
-	// around this dialog) so starting a QR sign-in from Settings opens it.
 	c := ui.Current()
 	q := s.pluginQR
 	if q == nil {

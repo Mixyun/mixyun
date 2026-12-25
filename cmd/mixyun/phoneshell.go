@@ -47,7 +47,7 @@ type phoneTabDrag struct {
 	pressX   float32
 	pressY   float32
 	lastX    float32
-	lastT    float64
+	lastT    time.Time
 	vx       float32
 	dx, dy   float32
 	pos      float32
@@ -130,11 +130,22 @@ func tabOf(path string) int {
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
 func (s *shell) usePhone() {
 	c := ui.Current()
-	// TODO(mygo 1.0): the layout switches between phone and computer when
-	// the window crosses phoneWidth; the shell's view needs to follow
-	// c.Size() with Show/Dynamic rather than reading its first value once.
-	sz := c.Size().Peek()
-	w, h := sz.Width, sz.Height
+	sz := c.Size().Get()
+	s.applyPhoneSize(sz.Width, sz.Height)
+	ui.Watch(func() ui.Size { return c.Size().Get() }, func(sz, prev ui.Size) {
+		if sz == prev {
+			return
+		}
+		s.applyPhoneSize(sz.Width, sz.Height)
+		s.refreshChrome()
+	})
+	ui.Watch(func() bool { return s.stageOpenSignal().Get() }, func(_, _ bool) {
+		sz := c.Size().Peek()
+		s.turnScreen(sz.Width, sz.Height)
+	})
+}
+
+func (s *shell) applyPhoneSize(w, h float32) {
 	on := w < phoneWidth
 	s.phone.on = on
 	s.phoneLook(on)
@@ -147,6 +158,12 @@ func (s *shell) usePhone() {
 	} else {
 		// A window that widens shows the computer's now playing.
 		s.phone.sheet = false
+	}
+	if (w <= narrowWidth) != s.narrow {
+		s.narrow, s.narrowFold = w <= narrowWidth, nil
+	}
+	if s.narrow && !s.canExpandRail() {
+		s.narrowFold = nil
 	}
 	s.turnScreen(w, h)
 	if t := tabOf(s.router.Path()); t >= 0 {
@@ -172,7 +189,6 @@ func (s *shell) phoneShell() {
 	}
 	sec := section(s.router.Path())
 	search := sec == "home" || sec == "search"
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if search && !onPhone {
 		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(func() { s.searchField() })
 	}
@@ -239,11 +255,12 @@ func (s *shell) phoneGlassOverContent() bool {
 // phoneTopBar is the bar over a page that the user went to from another:
 // the way back, and once the page scrolled its head away, the head, small.
 func (s *shell) phoneTopBar() {
+	fade := s.barHeadFade(s.lk.spring(false))
 	ui.Row().Key("phone-top").Style(mygostyle.Height(48), mygostyle.NoShrink(true), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).Children(func() {
 		s.iconButton("back", "back", locales.TopbarBack(), false, 18).OnClick(func() {
 			s.router.Back()
 		})
-		s.topBarHead()
+		s.topBarHead(fade)
 	})
 }
 
@@ -268,13 +285,13 @@ func (s *shell) phoneTabBar() {
 	})
 	n := len(phoneTabs)
 	const pad = float32(4)
-	innerW := ui.NewMemo(func() float32 { return bar.Size().Get().Width - 2*pad })
-	slotW := ui.NewMemo(func() float32 {
-		if innerW.Get() <= 0 {
+	slot := func() float32 {
+		w := bar.Bounds().W - 2*pad
+		if w <= 0 {
 			return 0
 		}
-		return innerW.Get() / float32(n)
-	})
+		return w / float32(n)
+	}
 
 	tabSig := ui.NewSignal(s.phone.tab)
 	draggingSig := ui.NewSignal(d.dragging)
@@ -310,11 +327,11 @@ func (s *shell) phoneTabBar() {
 					d.dx, d.dy = 0, 0
 					d.pos = float32(tabSig.Peek())
 					d.hover = tabSig.Peek()
-					if width := slotW.Peek(); width > 0 {
+					if width := slot(); width > 0 {
 						d.startX = float32(i)*width + ev.X
 					}
 					d.pressX, d.pressY = ev.X, ev.Y
-					d.lastX, d.lastT = ev.X, ev.Time
+					d.lastX, d.lastT = ev.X, ui.Current().Now()
 					d.vx = 0
 					draggingSig.Set(false)
 				case ui.PointerMove:
@@ -323,13 +340,12 @@ func (s *shell) phoneTabBar() {
 					}
 					d.dx = ev.X - d.pressX
 					d.dy = ev.Y - d.pressY
-					if ev.Time > d.lastT {
-						if dt := float32((ev.Time - d.lastT) / 1000); dt > 0 {
-							d.vx = (ev.X - d.lastX) / dt
-						}
-						d.lastX, d.lastT = ev.X, ev.Time
+					now := ui.Current().Now()
+					if dt := float32(now.Sub(d.lastT).Seconds()); dt > 0 {
+						d.vx = (ev.X - d.lastX) / dt
+						d.lastX, d.lastT = ev.X, now
 					}
-					width := slotW.Peek()
+					width := slot()
 					if !d.dragging && width > 0 && abs32(d.dx) >= phoneTabDragSlop && abs32(d.dx) >= abs32(d.dy) {
 						d.dragging = true
 						draggingSig.Set(true)
@@ -377,7 +393,7 @@ func (s *shell) phoneTabBar() {
 								target--
 							}
 						}
-						if width := slotW.Peek(); width > 0 && !canceled {
+						if width := slot(); width > 0 && !canceled {
 							d.releaseV = max(-phoneTabMaxSpring, min(vx/width, phoneTabMaxSpring))
 						} else {
 							d.releaseV = 0
@@ -513,14 +529,10 @@ func (s *shell) phonePlayerBar() {
 	bar := s.floatingPill(ui.Row().Key("phone-player"), phoneBar).Style(mygostyle.PaddingStart(8), mygostyle.PaddingEnd(4), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center))
 	cur, playing := s.st.Current()
 	bar.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !playing {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(locales.PlayerPickSomething())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Padding(0, 8, 0, 8), mygostyle.SingleLine(true))
 		} else {
 			t := cur.Track
-			// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 			open := s.buttonBase().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 			open.OnClick(func() {
@@ -601,15 +613,9 @@ func (s *shell) phoneMoreGroup() {
 // to match the phone's cards and floating controls.
 func (s *shell) phoneMenuButton(key, text, label string, build func(m *ui.Menu)) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): .Radius(k.round(44)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(k.selected) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	button := s.buttonBase().Style(mygostyle.Height(44), mygostyle.MinWidth(0), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(8), mygostyle.Radius(k.round(44)), mygostyle.Background(k.selected), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label)
 	button.Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.selectedText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		k.labelWeight(ui.Text(k.sentence(text)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.selectedText), mygostyle.MinWidth(0), mygostyle.SingleLine(true)))
-		// TODO(mygo 1.0): .TextColor(k.selectedText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon("chevronDown")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
 	})
 	return button.PopoverMenuButton(build, s.phoneMenuOptions(button))
@@ -627,7 +633,7 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 	itemRadius := max(k.radiusSm, panelRadius-6)
 	return ui.PopoverMenuButtonOptions{
 		Panel: mygostyle.Of(
-			mygostyle.MinWidth(func() float32 { return max(anchor.Size().Get().Width, 180) }),
+			mygostyle.MinWidth(max(anchor.Size().Peek().Width, 180)),
 			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(panelRadius),
 			mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
 			mygostyle.BorderWidth(1), mygostyle.BorderColor(k.border),
@@ -649,7 +655,6 @@ func (s *shell) listGroup(rows func()) {
 // icon, bare as the rail's, its label, and a chevron.
 func (s *shell) listRow(key, label string, svg *ui.SVG, path string) {
 	k := &s.lk
-	// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 	row := s.buttonBase().Style(mygostyle.Height(max(k.row, 52)), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(14), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label))
 	row.OnClick(func() {
 		s.navigate(path)

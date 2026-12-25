@@ -128,8 +128,6 @@ func floatLayoutOf(w, h float32) floatLayout {
 func (s *shell) floatView() {
 	c := ui.Current()
 	m := s.usePlayback(c)
-	// TODO(mygo 1.0): followArtwork still reads s.st.Current; it needs the
-	// artwork accent state to follow playbackui signals.
 	s.followArtwork()
 	k := &s.lk
 	t := k.theme
@@ -324,13 +322,19 @@ func floatLyricNote(text string) floatLyric {
 // scrolls across it as it is sung (floatScrollBy).
 func (s *shell) floatLyricView(m *playbackui.Model, layout *ui.Memo[floatLayout], bar *ui.Animated, seeking *ui.Signal[bool], reduce *ui.Memo[bool]) {
 	k := &s.lk
-	ui.DynamicOn(func() string {
+	type floatLoadKey struct {
+		id  string
+		rev uint64
+	}
+	ui.DynamicOn(func() floatLoadKey {
 		t := m.Track.Get()
-		if !t.Present {
-			return ""
+		id := ""
+		if t.Present {
+			id = t.Track.ID
 		}
-		return t.Track.ID
-	}, func(id string) {
+		return floatLoadKey{id: id, rev: s.loadRev()}
+	}, func(load floatLoadKey) {
+		id := load.id
 		if id == "" {
 			f := floatLyricNote("♪")
 			s.floatLyricBlock(m, media.Track{}, nil, nil, &f, layout, bar, reduce)
@@ -343,8 +347,6 @@ func (s *shell) floatLyricView(m *playbackui.Model, layout *ui.Memo[floatLayout]
 			return
 		}
 		l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-		// TODO(mygo 1.0): fetch's loaded result is not a signal yet; an
-		// asynchronous lyrics answer does not update this branch by itself.
 		note := ""
 		switch {
 		case !l.done:
@@ -369,15 +371,16 @@ func (s *shell) floatLyricView(m *playbackui.Model, layout *ui.Memo[floatLayout]
 			return sort.Search(len(lines), func(i int) bool { return ms(lines[i].TimeMs) > pos }) - 1
 		})
 		shift := lyricsTimingShift(s, m.Source.Peek().Speed, t, ly)
-		type lineKey struct {
-			id   string
-			at   int
-			size float32
+		type lineItem struct {
+			key floatLineKey
+			f   floatLyric
 		}
-		ui.DynamicOn(func() lineKey {
-			return lineKey{id: id, at: at.Get(), size: layout.Get().size}
-		}, func(key lineKey) {
-			f := floatLyricAt(lines, latin, how, key.at, shift)
+		items := func() []lineItem {
+			k := floatLineKey{id: id, at: at.Get()}
+			return []lineItem{{key: k, f: floatLyricAt(lines, latin, how, k.at, shift)}}
+		}
+		ui.For(items, func(it lineItem) floatLineKey { return it.key }, func(it lineItem) {
+			f := it.f
 			s.floatLyricBlock(m, t, &ly, lines, &f, layout, bar, reduce)
 		})
 		_ = k
@@ -392,24 +395,26 @@ func (s *shell) floatLyricBlock(m *playbackui.Model, t media.Track, ly *lyrics.L
 	text := lyric.first
 	small := func() float32 { return max(11, layout.Get().size*0.62) }
 	down := func() float32 { return (layout.Get().size+small())*0.6 + 2 }
-	ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
+	ui.Column().Key(floatLineKey{id: t.ID, at: lyric.at}).Style(
+		style.Gap(2), style.MinWidth(0), style.Origin(0, 0.5),
+		style.Dynamic(func() style.Attr {
+			if reduce.Get() {
+				return style.Attr{}
+			}
+			size := layout.Get().size
+			downV := down()
+			return style.Of(
+				ui.Animate(&ui.Transition{Animation: lyricsSpring, Pose: true, Opacity: true}),
+				style.Enter(style.Y(downV), style.Scale(small()/size), style.Opacity(0.5)),
+				style.Exit(style.Y(-downV), style.Scale(0.9), style.Opacity(0)),
+			)
+		}),
+	).Children(func() {
 		// No ground under them: the cover's colours could be the wallpaper's.
 		white := style.RGB(255, 255, 255)
 		second := white.Alpha(0.85)
 		view := ui.Box().Style(
 			style.MinWidth(0), style.Align(style.Start), style.Origin(0, 0.5),
-			style.Dynamic(func() style.Attr {
-				if reduce.Get() {
-					return style.Attr{}
-				}
-				size := layout.Get().size
-				downV := down()
-				return style.Of(
-					ui.Animate(&ui.Transition{Animation: lyricsSpring, Pose: true, Opacity: true}),
-					style.Enter(style.Y(downV), style.Scale(small()/size), style.Opacity(0.5)),
-					style.Exit(style.Y(-downV), style.Scale(0.9), style.Opacity(0)),
-				)
-			}),
 		)
 		var line ui.Element
 		view.Children(func() {
@@ -427,9 +432,6 @@ func (s *shell) floatLyricBlock(m *playbackui.Model, t media.Track, ly *lyrics.L
 				// behind it, and it takes none.
 				line = ui.Box().Children(func() {
 					textEl().Style(style.TextColor(style.Transparent))
-					// TODO(mygo 1.0): sungText/lyricswords.go still uses
-					// ui.Local and reads s.st for the song clock; it needs its
-					// own signal-based migration.
 					s.sungText(textEl(), text,
 						ui.Font{Family: k.body, Size: layout.Peek().size, Weight: 700},
 						white, white.Alpha(0.55), lyric.words, lyric.shift, 0, 0).
@@ -463,8 +465,6 @@ func (s *shell) floatLyricBlock(m *playbackui.Model, t media.Track, ly *lyrics.L
 				return style.Attr{}
 			}))
 			if lines != nil && ly != nil && lyric.to > lyric.from {
-				// TODO(mygo 1.0): scroll uses the time-fraction position; the
-				// word-based sungX needs persuade from migrated lyricswords.
 				scroll := ui.AnimateTo(func() float32 {
 					lw, vw := lineW.Get(), viewW.Get()
 					if lw <= vw {
@@ -478,7 +478,7 @@ func (s *shell) floatLyricBlock(m *playbackui.Model, t media.Track, ly *lyrics.L
 			}
 		})
 		ui.Show(func() bool { return layout.Get().second && lyric.second != "" }, func() {
-			ui.Text(lyric.second).Style(
+			ui.Text(lyric.second).Key(floatUnderKey{id: t.ID, at: lyric.at}).Style(
 				style.FontSize(small), style.TextColor(second), style.SingleLine(true), style.MinWidth(0),
 				style.Opacity(func() float32 { return 1 - bar.Get() }),
 				style.Dynamic(func() style.Attr {
@@ -528,7 +528,6 @@ func (s *shell) floatCover(m *playbackui.Model, layout *ui.Memo[floatLayout]) {
 		}),
 	)
 	art.Children(func() {
-		// TODO(mygo 1.0): artwork cache loads are not signals yet.
 		ui.Dynamic(func() {
 			if b := bmp(); b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
@@ -619,6 +618,9 @@ func (s *shell) floatProgress(m *playbackui.Model, layout *ui.Memo[floatLayout],
 		ui.Watch(func() bool { return seek.FocusVisible() }, func(v, _ bool) { focus.Set(v) })
 		rtl := ui.NewMemo(func() bool { return c.Direction() == ui.RightToLeft })
 		rise := ui.AnimateTo(func() float32 {
+			if s.chromeRev != nil {
+				_ = s.chromeRev.Get()
+			}
 			if !s.set.WavyProgress {
 				return 0
 			}
@@ -669,11 +671,13 @@ func (s *shell) floatProgress(m *playbackui.Model, layout *ui.Memo[floatLayout],
 				p.Fill(rest, style.Palette.Border, h/2)
 				strokeWave(p, &points, track.X+h/2, x-h/2, cy, h, riseV*waveHeight, still, mirror, style.Palette.Accent)
 			}
-			// TODO(mygo 1.0): paintMarks still reads s.st.Parts/Highlight.
 			s.paintMarks(p, ui.Rect{X: r.X + kw/2, Y: track.Y, W: r.W - kw, H: h}, d, rightToLeft)
 			floatKnobStyle(t, knob, held, focus.Peek())(p)
 		})
 		ui.Effect(func() {
+			if s.chromeRev != nil {
+				_ = s.chromeRev.Get()
+			}
 			seekVal.Get()
 			seeking.Get()
 			focus.Get()

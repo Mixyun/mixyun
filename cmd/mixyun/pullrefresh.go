@@ -192,6 +192,28 @@ func (s *shell) touchPull(page ui.Element) {
 	pull := &s.pull
 	pull.ensure()
 	r := pull.touch
+	sc := s.pageScrolled()
+	firstScroll := true
+	ui.Watch(func() float32 { return sc.Y() }, func(y, prev float32) {
+		if firstScroll {
+			firstScroll = false
+			if y > 0 {
+				pull.held = true
+			}
+			return
+		}
+		if y != prev && (y > 0 || prev > 0) {
+			pull.held = true
+			pull.last = ui.Current().Now()
+		}
+	})
+	if s.refreshRev != nil {
+		ui.Watch(s.refreshRev.Get, func(_, _ uint64) {
+			if r.Peek() && !s.refreshing() {
+				r.Set(false)
+			}
+		})
+	}
 	pullToRefresh(page, r, func() {
 		if !pull.held && s.pageY() == 0 && !s.nothingToRefresh() && !s.refreshing() {
 			s.refreshPage()

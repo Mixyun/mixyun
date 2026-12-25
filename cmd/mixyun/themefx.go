@@ -54,15 +54,19 @@ func groundTone(dark bool) toning {
 // motion.
 func (s *shell) coverTint(fallback style.Color, tone toning) tint {
 	c := ui.Current()
+	return s.coverTintAt(fallback, tone, c.Now(), c.Preferences().ReduceMotion)
+}
+
+func (s *shell) coverTintAt(fallback style.Color, tone toning, now time.Time, reduce bool) tint {
 	from := nrgba(fallback)
 	if art, ok := parseColor(s.artColor); ok && s.artColor != "" {
 		from = art
 	}
 	want := col(toned(from, tone.lo, tone.hi, tone.sat))
-	now, t := c.Now(), &s.tint
+	t := &s.tint
 	switch {
 	// A clock set back would hold the change halfway.
-	case t.at.IsZero(), c.Preferences().ReduceMotion, now.Before(t.at):
+	case t.at.IsZero(), reduce, now.Before(t.at):
 		t.from, t.to, t.at = want, want, now.Add(-tintFade)
 	case want != t.to:
 		t.from, t.to, t.at = t.color(now), want, now
@@ -84,8 +88,7 @@ func (t tint) color(now time.Time) style.Color {
 	}
 	e := float64(ui.EaseOut(max(f, 0)))
 	m := func(a, b uint8) uint8 { return uint8(math.Round(float64(a) + (float64(b)-float64(a))*e)) }
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return style.Color{R: m(t.from.R, t.to.R), G: m(t.from.G, t.to.G), B: m(t.from.B, t.to.B), A: m(t.from.A, t.to.A)}
+	return style.RGBA(m(t.from.R, t.to.R), m(t.from.G, t.to.G), m(t.from.B, t.to.B), float32(m(t.from.A, t.to.A))/255)
 }
 
 // paintWash washes the top of Greenroom's ground in c, strongest at the
@@ -121,19 +124,30 @@ type impact struct {
 // that comes while paused, bursts them when it plays.
 func (s *shell) burstAt() time.Time {
 	c := ui.Current()
-	id := ""
-	if cur, ok := s.st.Current(); ok {
-		id = cur.Track.ID
+	return s.burstAtAt(c.Now(), c.Preferences().ReduceMotion)
+}
+
+func (s *shell) burstAtAt(now time.Time, reduce bool) time.Time {
+	id, playing := "", false
+	if s.playback != nil {
+		if t := s.playback.Track.Peek(); t.Present {
+			id = t.Track.ID
+		}
+		playing = s.playback.Playing.Peek()
+	} else if st := s.p.State(); true {
+		if cur, ok := st.Current(); ok {
+			id = cur.Track.ID
+		}
+		playing = st.Playing
 	}
-	now := c.Now()
 	switch {
-	case s.st.Playing && id != s.impact.track:
+	case playing && id != s.impact.track:
 		s.impact = impact{track: id, at: now}
 	case now.Before(s.impact.at):
 		// A clock set back would hold the burst.
 		s.impact.at = now.Add(-burstFor)
 	}
-	if id == "" || c.Preferences().ReduceMotion {
+	if id == "" || reduce {
 		return time.Time{}
 	}
 	return s.impact.at

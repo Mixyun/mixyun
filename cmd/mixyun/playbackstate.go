@@ -19,7 +19,7 @@ func (s *shell) usePlayback(c *ui.Context) *playbackui.Model {
 	if !s.stateBound {
 		s.stateBound = true
 		s.st = s.p.State()
-		ui.Watch(func() uint64 {
+		ui.WatchFunc(func() struct{} {
 			m.Current.Get()
 			m.Track.Get()
 			m.Queue.Get()
@@ -33,8 +33,8 @@ func (s *shell) usePlayback(c *ui.Context) *playbackui.Model {
 			m.Duration.Get()
 			m.Volume.Get()
 			m.Source.Get()
-			return 0
-		}, func(_, _ uint64) { s.st = s.p.State() })
+			return struct{}{}
+		}, func(_, _ struct{}) { s.st = s.p.State() }, nil)
 	}
 	ui.OnCleanup(func() { s.closePlaybackModel(m) })
 	return m

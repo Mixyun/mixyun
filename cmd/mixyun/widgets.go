@@ -292,13 +292,9 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 	heading := func(glow bool) ui.Element {
 		// The space after the prompt takes no room at the end of its text:
 		// the gap stands for it.
-		// TODO(mygo 1.0): .Gap(0.5 * size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		row := ui.Row().Style(style.Align(style.Start), style.Gap(0.5*size*fit))
 		row.Children(func() {
 			text := func(s string, ink style.Color) ui.Element {
-				// TODO(mygo 1.0): .FontSize(size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .LetterSpacing(-0.045 * size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				attrs := []style.Attr{style.FontSize(size * fit), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.045 * size * fit), style.LineHeight(0.86), style.TextColor(ink)}
 				if glow {
 					attrs = append(attrs, style.TextColor(withAlpha(k.accent, 0.45)))
@@ -321,7 +317,6 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 		return row
 	}
 	ui.Column().Style(style.Padding(8, 0, 32), style.Gap(12)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case title == "":
 		case k.fx.glow > 0:
@@ -334,9 +329,7 @@ func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, se
 		default:
 			heading(false)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(pivots) > 0 && selected != nil {
-			// TODO(mygo 1.0): .Gap(0.66 * k.pivotSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Gap(0.66*k.pivotSize()), style.Wrap(true)).Children(func() {
 				for i, p := range pivots {
 					p := k.words(p)
@@ -397,11 +390,6 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 	}
 	header.Children(func() {
 		if title != "" {
-			// TODO(mygo 1.0): .FontSize(size * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.displayWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, size*fit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			t := ui.Text(title).Style(style.FontSize(size*fit), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, size*fit)), style.LineHeight(leading), style.TextColor(k.text), style.MinWidth(0))
 			if !wrap {
 				t.Style(style.SingleLine(true))
@@ -463,18 +451,12 @@ func (s *shell) sectionTitle(title string) { s.sectionHead(title, nil) }
 // without one, in the others.
 func (s *shell) sectionHead(title string, links func()) {
 	k := &s.lk
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if k.headings != headingsLight {
 		size := 22 * k.scale
 		if k.headings == headingsBold {
 			size = 24 * k.scale
 		}
 		ui.Row().Style(style.Margin(0, 0, 12), style.Gap(16)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .LetterSpacing(k.tracking(-0.02, size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			if links != nil {
 				ui.Row().Style(style.Gap(16), style.NoShrink(true)).Children(links)
@@ -483,12 +465,7 @@ func (s *shell) sectionHead(title string, links func()) {
 		return
 	}
 	ui.Row().Style(style.Margin(0, 0, 16), style.Padding(0, 0, 8), style.Gap(16), style.Align(style.End), style.BorderColor(k.rule), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .LetterSpacing(-0.02 * k.titleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LetterSpacing(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(k.words(title)).Style(style.FontSize(k.titleSize()), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.02*k.titleSize()), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if links != nil {
 			ui.Row().Style(style.Gap(16), style.NoShrink(true), style.Padding(0, 0, 4)).Children(links)
 		}
@@ -503,18 +480,11 @@ func (s *shell) link(key, label string) ui.Element {
 // alert tells of a problem in a coral panel, with what to do about it.
 func (s *shell) alert(title, message string, actions func()) ui.Element {
 	k := &s.lk
-	// TODO(mygo 1.0): .Background(k.danger.Alpha(0.12).Over(k.bg)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(k.danger.Alpha(0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Column().Style(style.Padding(16), style.Gap(12), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.BorderWidth(1), style.BorderColor(k.danger.Alpha(0.45)), style.Radius(k.radiusSm)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.subtitleSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(title).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		if message != "" {
-			// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(message).Style(style.FontSize(k.bodySize()), style.MaxWidth(720))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if actions != nil {
 			ui.Row().Style(style.Gap(8)).Children(actions)
 		}
@@ -601,6 +571,57 @@ func (s *shell) inView(e ui.Element) bool {
 	return false
 }
 
+// pageViewKey is what the virtualized rows and shelves follow: where the
+// page scrolled and the window's size, so that rows near the view rebuild
+// as it moves.
+type pageViewKey struct {
+	rev, w, h uint64
+}
+
+func (s *shell) pageViewKey() pageViewKey {
+	c := ui.Current()
+	sz := c.Size().Get()
+	var rev uint64
+	if s.scrollRev != nil {
+		rev = s.scrollRev.Get()
+	}
+	return pageViewKey{rev, uint64(sz.Width), uint64(sz.Height)}
+}
+
+// trackPageScroll wakes the virtualized rows and shelves in the next
+// frame after the page scrolls, before it lays them out.
+func (s *shell) trackPageScroll() {
+	c := ui.Current()
+	sc := s.pageScrolled()
+	type pos struct{ x, y float32 }
+	first := true
+	ui.Watch(func() pos { return pos{sc.X(), sc.Y()} }, func(v, prev pos) {
+		if first {
+			first = false
+			return
+		}
+		if s.scrollRev == nil {
+			return
+		}
+		c.Post(func() {
+			s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		})
+	})
+}
+
+// shelfViewKey is what the rows of a horizontal shelf follow.
+type shelfViewKey struct {
+	x, w float32
+}
+
+func (s *shell) shelfViewKey(at string) shelfViewKey {
+	x := float32(0)
+	if st := s.shelfScroll[at]; st != nil {
+		x = st.X()
+	}
+	return shelfViewKey{x, ui.Current().Size().Get().Width}
+}
+
 func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
 	c := ui.Current()
 	h := c.Size().Get().Height
@@ -673,6 +694,10 @@ func (s *shell) pixelsOf() float32 {
 // window moves to a display of another scale.
 func (s *shell) notePixels(p *ui.Painter, _ ui.Rect) {
 	if sc := p.Scale(); sc != s.pixelScale {
+		if s.win == nil {
+			s.pixelScale = sc
+			return
+		}
 		s.update(func() { s.pixelScale = sc })
 	}
 }
@@ -694,12 +719,7 @@ func (s *shell) loading() {
 // to try again.
 func (s *shell) problem(err error, retry func()) {
 	k := &s.lk
-	// TODO(mygo 1.0): .Background(k.danger.Alpha(0.12).Over(k.bg)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(k.danger.Alpha(0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radiusSm) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Padding(16), style.Gap(12), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.BorderWidth(1), style.BorderColor(k.danger.Alpha(0.45)), style.Radius(k.radiusSm), style.AlignSelf(style.Stretch)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(err.Error()).Style(style.FontSize(k.bodySize()), style.TextColor(k.text))
 		if retry != nil {
 			s.button("retry", locales.WidgetsTryAgain(), false).OnClick(retry)
@@ -709,8 +729,6 @@ func (s *shell) problem(err error, retry func()) {
 
 // emptyLine is a muted line that tells a list has nothing.
 func (s *shell) emptyLine(text string) {
-	// TODO(mygo 1.0): .FontSize(s.lk.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(text).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(8, 0, 8, 0))
 }
 
@@ -817,9 +835,13 @@ func (s *shell) choicesOf(key, label string, selected *ui.Signal[int], options [
 // segmented chooses one of a few options in a segmented control, the
 // chosen one flooded with the accent; -1 chooses none. onChange runs with
 // the chosen index.
+func (s *shell) segmentedParts(selected *ui.Signal[int]) *ui.SegmentedParts {
+	return ui.SegmentedBase(selected)
+}
+
 func (s *shell) segmented(key, label string, selected *ui.Signal[int], onChange func(int), labels ...string) ui.Element {
 	k := &s.lk
-	seg := ui.SegmentedBase(selected)
+	seg := s.segmentedParts(selected)
 	attrs := []style.Attr{
 		style.Height(34), style.Radius(k.round(34)), style.Overflow(style.Clip), style.NoShrink(true),
 	}

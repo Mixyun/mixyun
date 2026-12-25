@@ -33,10 +33,11 @@ type refresher interface {
 // first answer or a refresh's is still to come: it tells whether fetch
 // will.
 func (l *loaded[T]) refresh() bool {
-	if !l.done || l.refreshing {
+	if !l.done || l.refreshing || l.start == nil {
 		return false
 	}
-	l.again, l.refreshing = true, true
+	l.refreshing = true
+	l.start()
 	return true
 }
 
@@ -62,6 +63,18 @@ func (s *shell) refreshPage() {
 	}
 	if asked {
 		s.refreshAt, s.refreshTold = s.router.Location(), false
+		s.syncRefreshState()
+	}
+}
+
+func (s *shell) syncRefreshState() {
+	off, busy := s.nothingToRefresh(), s.refreshing()
+	if off == s.refreshOff && busy == s.refreshBusy {
+		return
+	}
+	s.refreshOff, s.refreshBusy = off, busy
+	if s.refreshRev != nil {
+		s.refreshRev.Set(s.refreshRev.Peek() + 1)
 	}
 }
 
@@ -102,14 +115,12 @@ func (s *shell) nothingToRefresh() bool { return len(s.shown) == 0 && len(s.moun
 // the page, shows what this frame found in the next, which it asks for.
 func (s *shell) keepShown() {
 	c := ui.Current()
-	s.shown, s.showing = s.showing, s.shown
-	clear(s.showing)
-	// It keeps what it found too: a phone builds no refresh button, and a
-	// frame asked for each frame would never let the window rest.
-	// TODO(mygo 1.0): refreshOff/refreshBusy are plain shell state; make them signals in native.go so the refresh button follows them.
-	if off, busy := s.nothingToRefresh(), s.refreshing(); off != s.refreshOff || busy != s.refreshBusy {
-		s.refreshOff, s.refreshBusy = off, busy
+	if s.collectGen != s.shownGen {
+		s.shown, s.showing = s.showing, s.shown
+		clear(s.showing)
+		s.shownGen = s.collectGen
 	}
+	s.syncRefreshState()
 	if s.refreshAt == "" || s.refreshing() {
 		return
 	}
@@ -124,6 +135,15 @@ func (s *shell) keepShown() {
 // dimmed on a page that shows only what is always current, as the liked
 // songs: there, it keeps its place.
 func (s *shell) refreshButton() {
+	ui.DynamicOn(func() uint64 {
+		if s.refreshRev != nil {
+			return s.refreshRev.Get()
+		}
+		return 0
+	}, func(_ uint64) { s.refreshButtonContent() })
+}
+
+func (s *shell) refreshButtonContent() {
 	k := &s.lk
 	busy, off := s.refreshing(), s.nothingToRefresh()
 	s.refreshBusy, s.refreshOff = busy, off
@@ -135,7 +155,6 @@ func (s *shell) refreshButton() {
 			s.refreshTip = locales.RefreshTipShortcut(label)
 		}
 	}
-	// TODO(mygo 1.0): busy/off/tip are plain shell state (refresh.go/native.go); bind them to signals for the refresh button to update.
 	b := s.buttonBase().Style(
 		style.Width(32), style.Height(32), style.Radius(k.radiusSm), style.Cursor(style.CursorPointer),
 		style.TextColor(k.muted),
@@ -150,7 +169,6 @@ func (s *shell) refreshButton() {
 	})
 	// The same button, either way: the keyboard's focus stays on it.
 	b.Children(func() {
-		// TODO(mygo 1.0): busy is plain shell state; use ui.Show on a refresh-busy signal when native.go exposes it.
 		if busy {
 			ui.Spinner().Style(style.Width(16), style.Height(16)).Label(locales.RefreshRefreshing())
 			return

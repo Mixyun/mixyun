@@ -118,8 +118,7 @@ func backdropFallback(a ambient, themeBg s.Color, t float32) s.Color {
 }
 
 func colRGBA(c color.RGBA) s.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return s.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 func clamp01f(v float32) float32 { return min(max(v, 0), 1) }

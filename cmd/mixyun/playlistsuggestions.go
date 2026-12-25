@@ -106,7 +106,6 @@ func (s *shell) playlistSuggestions(key string, p media.Playlist) {
 	k := &s.lk
 	ui.Column().Key("suggestions").Style(style.Margin(48, 0, 0)).Children(func() {
 		s.sectionHead(locales.SuggestionsTitle(), func() {
-			// TODO(mygo 1.0): the suggested load state is updated in shell.loads without a signal; make it reactive when native.go moves loads to signals.
 			switch {
 			case st.asking:
 				ui.Spinner().Style(style.Width(16), style.Height(16)).Label(locales.SuggestionsLoading())
@@ -115,25 +114,23 @@ func (s *shell) playlistSuggestions(key string, p media.Playlist) {
 					Style(style.FontSize(k.smallSize())).Label(locales.SuggestionsRefreshLabel())
 				refresh.OnClick(func() {
 					s.askSuggestions(st, st.refresh)
+					s.refreshPageView()
 				})
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.err != nil {
 			ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(locales.SuggestionsLoadFailed(st.err.Error())).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Shrink(1), style.MinWidth(0))
 				if !st.asking {
 					link := s.linkOf(k.sentence(locales.SuggestionsTryAgain()), "").Style(style.FontSize(k.smallSize()))
 					link.OnClick(func() {
 						s.askSuggestions(st, p.Suggest)
+						s.refreshPageView()
 					})
 				}
 			})
 			return
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, t := range st.tracks {
 			if s.hides(t) {
 				continue // the settings hide it (explicit.go)
@@ -158,6 +155,7 @@ func (s *shell) playlistSuggestions(key string, p media.Playlist) {
 // ones come when it was the last, and it joins the playlist's tracks.
 func (s *shell) addSuggestion(key string, st *suggested, p media.Playlist, t media.Track) {
 	st.adding[t.ID] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

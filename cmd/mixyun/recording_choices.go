@@ -16,7 +16,6 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 	if s.a.RecordingChoice(t.ID).Preferred {
 		label, preferred = locales.SearchGroupClearPreference(), ""
 	}
-	// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	m.Item(label).OnClick(func() {
 		ids := make([]string, len(g.platforms))
 		for i, p := range g.platforms {
@@ -31,6 +30,8 @@ func (s *shell) recordingMenu(m *ui.Menu, g searchSongGroup, t media.Track) {
 				delete(s.searchGroups.picked, key)
 				delete(s.searchGroups.primary, key)
 			}
+			s.searchGroups.rowKey = nil
+			s.refreshPageView()
 		}
 	})
 	m.Item(locales.SearchGroupSeparate()).OnClick(func() {
@@ -47,6 +48,7 @@ func (s *shell) separateRecording(id string, separate bool) {
 	// Former members shared one row key. Reusing it after a split would give
 	// two independent controls the same identity.
 	s.searchGroups.rowKey = nil
+	s.refreshPageView()
 	if separate {
 		s.pushNote(player.Notice{Message: locales.SearchGroupSeparated(), Undo: func() { s.separateRecording(id, false) }})
 	}

@@ -465,6 +465,7 @@ func (s *shell) palette() {
 	k := &s.lk
 	open, query, at, _ := s.paletteSignals()
 	ui.Watch(open.Get, func(on, prev bool) {
+		s.paletteOpen = on
 		if on || !prev {
 			return
 		}

@@ -84,6 +84,7 @@ func (s *shell) shortLine(r *playlistRead, noun string) {
 		ui.Text(text).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(640))
 		s.button("retry", locales.WidgetsTryAgain(), false).OnClick(func() {
 			s.refetch(strings.TrimSuffix(r.key, " read"))
+			s.refreshPageView()
 		})
 	})
 }

@@ -31,17 +31,18 @@ func (s *shell) marketplacePage(tab string) {
 	selected := max(slices.Index(marketTabs, tab), 0)
 	// A refresh asks the registry itself, past the answer the app keeps
 	// for ten minutes.
-	fresh := s.refreshingKey("registry")
 	var reg *loaded[addons.Registry]
 	getRegistry := func() *loaded[addons.Registry] {
 		if reg == nil {
-			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) {
+				return s.svc.Addons.Registry(ctx, s.refreshingKey("registry"))
+			})
 		}
 		return reg
 	}
-	confirming := ui.NewSignal(false)
-	pending := ui.NewSignalFunc(addons.Entry{}, nil)
-	pendingSource := ui.NewSignal("")
+	confirming := s.pluginConfirmingSignal()
+	pending := s.pluginPendingSignal()
+	pendingSource := s.pluginSourceSignal()
 	sel := ui.NewSignal(selected)
 	ui.Watch(sel.Get, func(v, prev int) {
 		if v != prev && v >= 0 && v < len(marketTabs) {
@@ -120,6 +121,36 @@ func (s *shell) marketplacePage(tab string) {
 	})
 }
 
+func (s *shell) pluginConfirmingSignal() *ui.Signal[bool] {
+	if s.pluginConfirm == nil {
+		s.pluginConfirm = ui.NewSignal(false)
+		ui.Watch(s.pluginConfirm.Get, func(on, _ bool) { s.confirmingPlugin = on })
+	}
+	return s.pluginConfirm
+}
+
+func (s *shell) pluginPendingSignal() *ui.Signal[addons.Entry] {
+	if s.pluginPending == nil {
+		s.pluginPending = ui.NewSignalFunc(addons.Entry{}, nil)
+		ui.WatchFunc(s.pluginPending.Get, func(v, _ addons.Entry) { s.pluginToInstall = v }, nil)
+	}
+	return s.pluginPending
+}
+
+func (s *shell) pluginSourceSignal() *ui.Signal[string] {
+	if s.pluginSourceSig == nil {
+		s.pluginSourceSig = ui.NewSignal("")
+		ui.Watch(s.pluginSourceSig.Get, func(v, _ string) { s.pluginSource = v })
+	}
+	return s.pluginSourceSig
+}
+
+func (s *shell) promptPluginInstall(e addons.Entry, source string) {
+	s.pluginPendingSignal().Set(e)
+	s.pluginSourceSignal().Set(source)
+	s.pluginConfirmingSignal().Set(true)
+}
+
 // warningOf is what installing a plugin asks, with what it asks for.
 func warningOf(e addons.Entry) string {
 	if len(e.Permissions) == 0 {
@@ -152,8 +183,6 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 	k := &s.lk
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
-	// TODO(mygo 1.0): .Border(k.border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(k.radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(300), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
 		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
@@ -209,37 +238,24 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 			}
 		})
 		ui.Column().Style(style.Padding(16), style.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.size(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontWeight(k.titleWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Font(k.display) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(e.Name)).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(locales.MarketplaceByAuthor(e.Version, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			if e.Description != "" {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(e.Description).Style(style.FontSize(k.smallSize()), style.MaxLines(3))
 			}
 			if len(e.Permissions) > 0 {
-				// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
 			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case builtin:
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				case has && !outdated:
 					s.button("remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(func() bool { return busy }).OnClick(func() {
 						s.uninstall(kind, e)
 					})
 				case kind == addons.KindPlugin && !e.APICompatible(addons.PluginAPI):
-					// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(k.sentence(locales.MarketplaceOlder())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				default:
 					label := locales.MarketplaceInstall()
@@ -249,7 +265,6 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 					case outdated:
 						label = locales.MarketplaceUpdateTo(e.Version)
 					}
-					// TODO(mygo 1.0): this handler changes s.pluginToInstall, s.pluginSource, s.confirmingPlugin, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					s.button("install-"+e.ID, label, true).Disabled(func() bool { return busy }).OnClick(func() {
 						if kind == addons.KindPlugin && !outdated {
 							pending.Set(e)
@@ -262,16 +277,12 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				}
 				// The theme shown, which, while the themes follow the system,
 				// is the light or the dark one.
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if has && kind == addons.KindTheme && s.set.ActiveTheme(s.lk.systemDark) != e.ID {
-					// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 					use := s.buttonBase().Label(locales.MarketplaceUse(e.Name)).Style(style.Cursor(style.CursorPointer))
 					use.OnClick(func() {
 						s.chooseTheme(e.ID)
 					})
 					use.Children(func() {
-						// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(k.sentence(locales.MarketplaceUseIt())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent))
 					})
 				}

@@ -86,7 +86,6 @@ func (s *shell) startNASScan(account app.NASAccount, scan func(context.Context, 
 
 func (s *shell) nasLibrary(index *app.NASLibrary) {
 	ui.Row().Style(style.Gap(12)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.nasScanCancel != nil {
 			ui.Text(locales.ComputerScanningTitle())
 		}

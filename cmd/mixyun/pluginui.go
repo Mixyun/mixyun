@@ -125,9 +125,11 @@ func (u pluginUI) Toast(message, tone string) {
 func (u pluginUI) Navigate(path string) { u.s.update(func() { u.s.open(path) }) }
 
 func (u pluginUI) Changed() {
-	if u.s.win != nil {
-		u.s.win.Invalidate()
-	}
+	u.s.update(func() {
+		if u.s.pluginsRev != nil {
+			u.s.pluginsRev.Set(u.s.pluginsRev.Peek() + 1)
+		}
+	})
 }
 
 // usePlugins has the main window show the plugins of its app, until it
@@ -211,7 +213,6 @@ func (s *shell) pluginPage(path string) {
 
 // pluginWidgets are the widgets plugins add to the now playing page.
 func (s *shell) pluginWidgets() {
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, w := range s.plugins.Widgets() {
 		ui.Column().Key("widget-" + w.ID).Children(func() {
 			s.sectionTitle(w.Title)
@@ -223,15 +224,19 @@ func (s *shell) pluginWidgets() {
 // pluginView shows a view of a plugin: the elements it set last, in the
 // interface's own styles, which follow the theme.
 func (s *shell) pluginView(key string, v *plugins.View) {
-	// TODO(mygo 1.0): cross-file blocker: plugins.View's Nodes snapshot is
-	// read once; it needs a reactive node signal for retained views to
-	// update when a plugin sets new nodes.
-	s.showView(v)
-	nodes := v.Nodes()
-	ui.Column().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
-		for i, n := range nodes {
-			s.pluginNode(key+"-"+count(i), v, n)
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
 		}
+		return 0
+	}, func(_ uint64) {
+		s.showView(v)
+		nodes := v.Nodes()
+		ui.Column().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
+			for i, n := range nodes {
+				s.pluginNode(key+"-"+count(i), v, n)
+			}
+		})
 	})
 }
 
@@ -288,10 +293,8 @@ func (s *shell) pluginNode(key string, v *plugins.View, n plugins.Node) {
 	case "tile":
 		s.pluginTile(key, v, n)
 	case "row":
-		// TODO(mygo 1.0): .Gap(gap(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Wrap(true), style.Gap(gap(8)), style.Align(style.Center)).Children(func() { children(n.Children) })
 	case "column":
-		// TODO(mygo 1.0): .Gap(gap(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Gap(gap(12))).Children(func() { children(n.Children) })
 	case "canvas":
 		s.pluginCanvas(key, v, n)
@@ -300,21 +303,17 @@ func (s *shell) pluginNode(key string, v *plugins.View, n plugins.Node) {
 		if size == 0 {
 			size = 160
 		}
-		// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		radius := k.radiusSm
 		if n.Round {
 			radius = size / 2
 		}
 		frame := ui.Box().Key(key).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(radius), style.Overflow(style.Clip), style.Background(k.surface3))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if b := s.art.get(n.URL, s.artPixels(size)); b != nil {
 			frame.Children(func() {
-				// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
 			})
 		}
 	case "spacer":
-		// TODO(mygo 1.0): .Height(n.Height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Height(n.Height), style.Width(1))
 	case "toggle":
 		// The plugin holds what it shows: a toggle shows the state the
@@ -361,7 +360,6 @@ func (s *shell) pluginTile(key string, v *plugins.View, n plugins.Node) {
 		}
 	})
 	t.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if texture, ink := k.fx.texture, k.tileText; texture != "" {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true).
 				Draw(func(p *ui.Painter, r ui.Rect) { paintTexture(p, r, texture, ink) })
@@ -380,7 +378,6 @@ func (s *shell) pluginTile(key string, v *plugins.View, n plugins.Node) {
 func (s *shell) pluginCanvas(key string, v *plugins.View, n plugins.Node) {
 	c := ui.Current()
 	cv := v.Canvas(n.Canvas)
-	// TODO(mygo 1.0): .Height(n.Height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	box := ui.Box().Key(key).Style(style.Height(n.Height), style.Width(style.Fill)).Label(locales.PluginUIDrawing())
 	if n.Width > 0 {
 		box.Style(style.MaxWidth(n.Width))

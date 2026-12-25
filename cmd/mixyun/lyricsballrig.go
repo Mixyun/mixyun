@@ -29,6 +29,9 @@ type ballFeed struct {
 	// chose between lines.
 	line   int
 	motion settings.LyricBallMotion
+	// motionFn, when set, reads the motion to take now, so a line that stays
+	// built follows the setting as it changes.
+	motionFn func() settings.LyricBallMotion
 	// hasNext is set where the line after has its words timed: the text it
 	// shows, and its first word, which the ball goes on to.
 	hasNext  bool
@@ -63,6 +66,9 @@ type ballRig struct {
 	// as the line does, since a frame that only paints again runs the drawings
 	// that asked for it, and no other.
 	wakeIn time.Duration
+	// overlay is the element that paints the ball; a line that publishes a
+	// new plan marks it to paint again with the line.
+	overlay ui.Element
 }
 
 // publish gives the rig the plan of a line, as it is painted at now.
@@ -185,7 +191,13 @@ func (r *ballRig) paint(p *ui.Painter, field ui.Rect) {
 // ballOverlay lays the overlay over its parent, which paints the ball of the
 // rig. It takes no pointer.
 func ballOverlay(rig *ballRig) {
-	ui.Box().Key("ball-overlay").Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { rig.paint(p, r) })
+	box := ui.Box().Key("ball-overlay").Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { rig.paint(p, r) })
+	rig.overlay = box
+	ui.OnCleanup(func() {
+		if rig.overlay == box {
+			rig.overlay = ui.Element{}
+		}
+	})
 }
 
 // publishBall tells the rig where the words of the line sung lie, with the text
@@ -212,7 +224,11 @@ func (l *sungLine) publishBall(p *ui.Painter, g *sungLayout, x, y float32, font 
 		if len(l.nextSpots) > 0 && l.nextSpots[0].x >= 0 {
 			first, at := l.nextSpots[0], ms(f.nextWord.StartMs)
 			room := at - (ms(stops[len(stops)-1].StartMs) + ballRest)
-			if m := resolveBallMotion(f.motion, f.line, room); m != nil {
+			motion := f.motion
+			if f.motionFn != nil {
+				motion = f.motionFn()
+			}
+			if m := resolveBallMotion(motion, f.line, room); m != nil {
 				pl.motion, pl.hasNext = m, true
 				pl.next = ballArrival{at: at, spot: ballPoint{x + first.x, col.Y + col.H + f.top + first.y}}
 			}
@@ -222,5 +238,8 @@ func (l *sungLine) publishBall(p *ui.Painter, g *sungLayout, x, y float32, font 
 	f.rig.publish(now, &pl, clock, f.look, still)
 	wake := f.rig.wake(clock.at(now), still)
 	f.rig.wakeIn = wake
+	if f.rig.overlay.Valid() {
+		f.rig.overlay.Repaint()
+	}
 	return wake
 }

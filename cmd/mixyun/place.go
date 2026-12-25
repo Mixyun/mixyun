@@ -70,7 +70,7 @@ func (s *shell) comeBack(data []byte) {
 		s.router.Replace(p.Location)
 	}
 	if p.Y > 0 {
-		s.back = &backTo{place: p, until: time.Now().Add(placeWait)}
+		s.back = &backTo{place: p}
 	}
 }
 
@@ -84,6 +84,9 @@ func (s *shell) scrollBack(sc *ui.ScrollState) {
 	b := s.back
 	if b == nil {
 		return
+	}
+	if b.until.IsZero() {
+		b.until = c.Now().Add(placeWait)
 	}
 	apply := func() bool {
 		if s.back != b {
@@ -108,18 +111,18 @@ func (s *shell) scrollBack(sc *ui.ScrollState) {
 	if apply() {
 		return
 	}
-	ui.Watch(sc.MaxY, func(maxY, _ float32) {
-		if apply() || maxY >= b.Y {
+	ui.Watch(func() [2]float32 { return [2]float32{sc.Y(), sc.MaxY()} }, func(pos, _ [2]float32) {
+		if apply() || pos[1] >= b.Y {
 			if s.back == b {
 				s.back = nil
 				sc.ScrollTo(0, b.Y)
 			}
 		}
 	})
-	ui.OnCleanup(c.After(max(b.until.Sub(c.Now()), 0), func() {
+	c.After(max(b.until.Sub(c.Now()), 0), func() {
 		if s.back == b && s.router.Location() == b.Location {
 			s.back = nil
 			sc.ScrollTo(0, sc.MaxY())
 		}
-	}))
+	})
 }

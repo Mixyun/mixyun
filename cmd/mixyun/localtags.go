@@ -326,14 +326,17 @@ func (s *shell) tagDialog() {
 			s.dialogButton("tags-cancel", locales.LibraryCancel(), false).Disabled(func() bool { return e.saving.Get() }).OnClick(func() {
 				e.open.Set(false)
 			})
-			label := locales.LibrarySave()
-			if e.saving.Get() {
-				label = locales.LocalTagsSaving()
-				if len(e.ids) > 1 {
-					label = locales.LocalTagsSavingCount(e.done.Get()+1, len(e.ids))
+			ui.DynamicOn(func() string {
+				if e.saving.Get() {
+					if len(e.ids) > 1 {
+						return locales.LocalTagsSavingCount(e.done.Get()+1, len(e.ids))
+					}
+					return locales.LocalTagsSaving()
 				}
-			}
-			s.dialogButton("tags-save", label, true).Disabled(func() bool { return e.saving.Get() }).OnClick(save)
+				return locales.LibrarySave()
+			}, func(label string) {
+				s.dialogButton("tags-save", label, true).Disabled(func() bool { return e.saving.Get() }).OnClick(save)
+			})
 		})
 	})
 }
@@ -613,14 +616,17 @@ func (s *shell) moveDialog() {
 			s.dialogButton("move-album-cancel", locales.LibraryCancel(), false).Disabled(func() bool { return mv.saving.Get() }).OnClick(func() {
 				mv.open.Set(false)
 			})
-			label := locales.LocalTagsMoveNew()
-			if mv.chosen.Get() != "" {
-				label = locales.LocalTagsMove()
-			}
-			if mv.saving.Get() {
-				label = locales.LocalTagsMoving()
-			}
-			s.dialogButton("move-album-ok", label, true).Disabled(func() bool { return !ready() }).OnClick(move)
+			ui.DynamicOn(func() string {
+				if mv.saving.Get() {
+					return locales.LocalTagsMoving()
+				}
+				if mv.chosen.Get() != "" {
+					return locales.LocalTagsMove()
+				}
+				return locales.LocalTagsMoveNew()
+			}, func(label string) {
+				s.dialogButton("move-album-ok", label, true).Disabled(func() bool { return !ready() }).OnClick(move)
+			})
 		})
 	})
 }

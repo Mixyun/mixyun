@@ -173,7 +173,7 @@ func (s *shell) captureFromEnv() {
 					time.Sleep(d)
 				}
 			case "palette":
-				s.win.Update(func() { s.paletteOpen = true })
+				s.win.Update(func() { s.setPaletteOpen(true) })
 			case "search":
 				s.win.Update(func() { s.typeSearch(arg) })
 			case "suggested":
@@ -213,7 +213,7 @@ func (s *shell) captureFromEnv() {
 					if s.capScroll != nil {
 						s.capScroll.ScrollTo(0, 0)
 					}
-					s.paletteOpen = false
+					s.setPaletteOpen(false)
 					s.open(step)
 				})
 				time.Sleep(wait)

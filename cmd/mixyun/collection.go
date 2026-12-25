@@ -91,12 +91,9 @@ func (s *shell) collectionHead(h headProps) {
 		} else {
 			s.cover("head-cover", h.art, size, h.round)
 		}
-		// TODO(mygo 1.0): .Gap(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(tok.Space3)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 				s.sourceMark(h.source, false)
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.RichText(func() {
 					ui.Text(sourceName(h.source))
 					for _, f := range h.facts {
@@ -124,11 +121,8 @@ func (s *shell) collectionHead(h headProps) {
 				if len([]rune(d)) > 320 {
 					d = string([]rune(d)[:320]) + "…"
 				}
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(d).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(3), style.MaxWidth(640))
 			}
-			// TODO(mygo 1.0): .Gap(tok.Space2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(func() {
 				if h.play != nil {
 					label := h.playLabel
@@ -230,6 +224,7 @@ func (s *shell) edit(key string, do func(ctx context.Context) error) {
 func (s *shell) keep(key, list, what string, kept *bool, on bool, do func(ctx context.Context) error) {
 	*kept = on
 	s.keeping[key] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -362,16 +357,11 @@ func (s *shell) playlistPage(id string) {
 				base(m)
 				m.Separator()
 				m.Item(locales.LibraryRenameItem()).OnClick(func() {
-					st := s.mixDialogState()
-					st.renameID = p.ID
-					st.renameTo.Set(p.Title)
-					st.renaming.Set(true)
+					s.openRenameMix(p.ID, p.Title)
 				})
 				s.changeCoverItem(m, p)
 				m.Item(locales.LibraryDeleteItem()).OnClick(func() {
-					st := s.mixDialogState()
-					st.deleteID, st.deleteTitle = p.ID, p.Title
-					st.deleting.Set(true)
+					s.openDeleteMix(p.ID, p.Title)
 				})
 			}
 		}
@@ -422,7 +412,6 @@ func (s *shell) playlistPage(id string) {
 		case local:
 			o.menu = func(m *ui.Menu, i int, t media.Track) {
 				m.Separator()
-				// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item(locales.CollectionRemoveFromMix()).OnClick(func() {
 					// The list shown may be sorted or searched: the mix's own
 					// place of the track is what goes.
@@ -430,6 +419,7 @@ func (s *shell) playlistPage(id string) {
 						s.pushNote(noticeOf(err))
 					}
 					s.forget(key)
+					s.refreshPageView()
 				})
 			}
 		case p.Source == media.SourceYouTube && p.Editable && s.signedIn(media.SourceYouTube):
@@ -450,7 +440,12 @@ func (s *shell) playlistPage(id string) {
 				})
 			}
 		}
-		o.move = s.playlistMove(key, r, p)
+		if move := s.playlistMove(key, r, p); move != nil {
+			o.move = func(from, to int) {
+				move(from, to)
+				s.refreshPageView()
+			}
+		}
 		// A playlist whose first page was empty may have more: the line
 		// above says they load.
 		if len(tracks) > 0 || !r.reading {
@@ -461,7 +456,19 @@ func (s *shell) playlistPage(id string) {
 	s.mixDialogs(key)
 }
 
-// TODO(mygo 1.0): move this per-shell signal state into native.go's renaming/deleting fields.
+func (s *shell) openRenameMix(id, title string) {
+	st := s.mixDialogState()
+	st.renameID = id
+	st.renameTo.Set(title)
+	st.renaming.Set(true)
+}
+
+func (s *shell) openDeleteMix(id, title string) {
+	st := s.mixDialogState()
+	st.deleteID, st.deleteTitle = id, title
+	st.deleting.Set(true)
+}
+
 type mixDialogState struct {
 	renaming, deleting    ui.Signal[bool]
 	renameTo              ui.Signal[string]
@@ -490,6 +497,7 @@ func (s *shell) mixDialogs(key string) {
 					s.pushNote(noticeOf(err))
 				}
 				s.forget(key)
+				s.refreshPageView()
 			}
 			st.renaming.Set(false)
 		}
@@ -507,6 +515,7 @@ func (s *shell) mixDialogs(key string) {
 			s.pushNote(noticeOf(err))
 		} else {
 			s.pushNote(player.Notice{Message: locales.LibraryDeleted(st.deleteTitle)})
+			s.refreshPageView()
 			s.navigate("/library/mixes")
 		}
 	})
@@ -646,7 +655,6 @@ func (s *shell) keepPlaylist(key string, p media.Playlist) {
 func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string, source media.Source, importID string) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		if len(tracks) > 0 {
-			// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.LibraryPlayNext()).OnClick(func() {
 				s.p.PlayNext(tracks)
 				s.pushNote(player.Notice{Message: locales.LibraryPlaysNext(title)})
@@ -667,6 +675,7 @@ func (s *shell) collectionMenu(title string, tracks []media.Track, rawURL string
 						s.pushNote(noticeOf(err))
 						return
 					}
+					s.refreshPageView()
 					s.pushNote(notice(locales.LibraryCreated(p.Title)))
 				})
 			})
@@ -837,7 +846,6 @@ func (s *shell) relatedArtists(related []media.Ref) {
 				s.navigate(artistPath(r.ID))
 			})
 			chip.Children(func() {
-				// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(r.Name).Style(style.FontSize(s.lk.smallSize()), style.SingleLine(true))
 			})
 		}

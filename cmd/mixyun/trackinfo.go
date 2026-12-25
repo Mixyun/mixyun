@@ -82,6 +82,7 @@ func (s *shell) showTrackInfo(t media.Track) {
 		sig.Set(true)
 	}
 	s.forget(trackInfoKey(t))
+	s.refreshDialogs()
 }
 
 func trackInfoKey(t media.Track) string { return "track-info:" + t.ID }
@@ -105,33 +106,51 @@ func (s *shell) trackInfoDialog() {
 	if v.openSig == nil {
 		v.openSig = ui.NewSignal(v.open)
 	}
+	if !v.open && !v.openSig.Peek() {
+		return
+	}
 	open := v.openSig
 	ui.Watch(open.Get, func(on, _ bool) { v.open = on })
 	s.dialog(open, dialogOptions{key: "track-info", title: locales.TrackInfoTitle(), width: 560}, func() {
-		t := v.track
-		key := trackInfoKey(t)
-		if playback := s.playbackOf(t); v.playback != playback {
-			v.playback = playback
-			v.opened = time.Time{}
-			s.forget(key)
-		}
-		now := s.playingSource(t)
-		l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
-		at := c.Now()
-		if v.opened.IsZero() {
-			v.opened, v.asked = at, at
-		}
-		// The track started or stopped playing, or the engine opens it a
-		// moment after it's asked to: what the dialog shows is asked again.
-		// TODO(mygo 1.0): fetch's loaded result is not a signal yet; once it
-		// is, watch it (and the wait below through c.After) so the dialog
-		// follows the engine's readiness.
-		if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
-			at.Sub(v.asked) >= time.Second && at.Sub(v.opened) < trackInfoWait {
-			v.asked = at
-			s.refetch(key)
-		}
-		s.trackInfoBody(t, l)
+		ui.DynamicOn(func() playbackIdentity {
+			if m := s.playback; m != nil {
+				m.Current.Get()
+				m.Track.Get()
+				m.Source.Get()
+			}
+			return s.playbackOf(v.track)
+		}, func(playback playbackIdentity) {
+			t := v.track
+			key := trackInfoKey(t)
+			if v.playback != playback {
+				v.playback = playback
+				v.opened = time.Time{}
+				s.forget(key)
+			}
+			now := s.playingSource(t)
+			l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
+			at := c.Now()
+			if v.opened.IsZero() {
+				v.opened, v.asked = at, at
+			}
+			// The track started or stopped playing, or the engine opens it a
+			// moment after it's asked to: what the dialog shows is asked again.
+			if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
+				at.Sub(v.opened) < trackInfoWait {
+				if at.Sub(v.asked) >= time.Second {
+					v.asked = at
+					s.refetch(key)
+				} else {
+					opened := v.opened
+					c.After(time.Second-at.Sub(v.asked), func() {
+						if s.trackInfo.open && s.trackInfo.opened.Equal(opened) {
+							s.refreshDialogs()
+						}
+					})
+				}
+			}
+			s.trackInfoBody(t, l)
+		})
 	}, func() {
 		t := v.track
 		key := trackInfoKey(t)
@@ -177,36 +196,22 @@ func showInFolderLabel() string {
 func (s *shell) trackInfoBody(t media.Track, l *loaded[app.TrackInfo]) {
 	k := &s.lk
 	ui.Column().Style(style.Gap(4)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.bodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if line := trackByline(t); line != "" {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 		}
 	})
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case !l.done:
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(locales.TrackInfoReading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		return
 	case l.err != nil:
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(l.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
 		return
 	}
 	s.infoRows(trackFacts(t, l.value))
 	s.streamCopy(l.value.Stream)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if rows := tagRows(l.value); len(rows) > 0 {
-		// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(k.leadWeight()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Text(k.sentence(locales.TrackInfoTags())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
 		s.infoRows(rows)
 	}
@@ -240,10 +245,7 @@ func (s *shell) infoRows(rows []infoRow) {
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		for _, r := range rows {
 			ui.Row().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(r.label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				v := ui.Text(r.value).Style(style.FontSize(k.smallSize()), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Selectable()
 				if r.problem {
 					v.Style(style.TextColor(k.danger))

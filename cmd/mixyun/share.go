@@ -129,7 +129,6 @@ func (s *shell) shareItem(m *ui.Menu, t shareTarget) {
 			if len(t.links) > 1 {
 				label = locales.ShareCopyOn(l.service)
 			}
-			// TODO(mygo 1.0): this handler changes s.notes, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(label).OnClick(func() {
 				copyText(l.url)
 				s.pushNote(notice(locales.ShareCopied()))

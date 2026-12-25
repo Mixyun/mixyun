@@ -77,17 +77,15 @@ func (s *shell) lyricsSourcesRow() {
 						})
 				})
 			})
-			ui.DynamicOnFunc(orderSig.Get, func(order []settings.LyricsSource) {
+			ui.For(orderSig, func(src settings.LyricsSource) string { return src.Key }, func(src settings.LyricsSource) {
 				on := 0
-				for _, o := range order {
+				for _, o := range orderSig.Peek() {
 					if !o.Off {
 						on++
 					}
 				}
-				for _, src := range order {
-					s.lyricsSourceRow(src, orderSig, on, focusKey, overKey, setOrder, rowsByKey)
-				}
-			}, slices.Equal)
+				s.lyricsSourceRow(src, orderSig, on, focusKey, overKey, setOrder, rowsByKey)
+			})
 		})
 	})
 }
@@ -273,7 +271,7 @@ func (s *shell) setLyricsSources(order []settings.LyricsSource) {
 		order = []settings.LyricsSource{}
 	}
 	s.set.LyricsSources = order
-	s.save()
+	s.persistSettings()
 	s.lyricsAgain()
 }
 

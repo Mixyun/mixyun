@@ -25,8 +25,6 @@ import (
 // to fit, and past this the words would be too small to read.
 const lyricsPickMax = 12
 
-// TODO(mygo 1.0): tests still read lyricsPick.on/lines as fields; update
-// share_test.go and nowsheet_test.go to inspect state or the UI.
 // lyricsPickState is the snapshot a lyricsPick holds in its signal.
 type lyricsPickState struct {
 	on    bool
@@ -104,8 +102,14 @@ func (p *lyricsPick) chosen() []string {
 func (s *shell) lyricsShareBar(t media.Track, ly lyrics.Lyrics, where string) {
 	k := &s.lk
 	pick := &s.lyricPick
+	// While the playback controls show over the page, the bar sits below them,
+	// offset without taking room from the lyrics under it.
+	lift := float32(0)
+	if s.nowControls.active && s.nowControls.visible {
+		lift = 56
+	}
 	ui.Show(func() bool { return pick.picking(t.ID) }, func() {
-		ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Padding(0, 24, 8)).Children(func() {
+		ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Padding(0, 24, 8), style.Position(style.Relative), style.Top(lift), style.ZIndex(2)).Children(func() {
 			hint := func() string {
 				n := pick.count()
 				if n > 0 {

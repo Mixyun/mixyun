@@ -60,6 +60,7 @@ func sourceAccount(key string) bool {
 // removable, and the last one on can't go.
 func (s *shell) sourceSettings() {
 	k := &s.lk
+	changed := ui.NewSignal(0)
 	s.group(locales.SourcesGroup(), func() {
 		s.hint(locales.SourcesAbout())
 		for _, key := range settings.MusicSources {
@@ -78,11 +79,13 @@ func (s *shell) sourceSettings() {
 						s.navigate("/settings/accounts")
 					})
 				}
-				// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				onSig := ui.NewSignal(on)
-				s.switchOf(onSig).Key("source-switch-" + key).Label(name).Disabled(last).OnChange(func() {
+				_ = last
+				s.switchOf(onSig).Key("source-switch-" + key).Label(name).Disabled(func() bool {
+					changed.Get()
+					return s.set.SourceOn(key) && s.set.SourcesOffCount() == len(settings.MusicSources)-1
+				}).OnChange(func() {
 					on := onSig.Peek()
 					off := slices.DeleteFunc(slices.Clone(s.set.SourcesOff), func(k string) bool { return k == key })
 					if !on {
@@ -93,6 +96,7 @@ func (s *shell) sourceSettings() {
 						s.stopNASRequests()
 					}
 					s.save()
+					changed.Set(changed.Peek() + 1)
 				})
 			}, "source", "service", "built in", "built-in", "accounts")
 		}

@@ -138,7 +138,6 @@ func (x lyricsExtra) words(i int, line lyrics.Line, text, roman string) (shown, 
 // sung, by the lyrics' time, which shift moves (lyricsShift).
 func (s *shell) lyricsRoman(text string, size float32, words []lyrics.Word, shift time.Duration) {
 	k := &s.lk
-	// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	e := ui.Text(text).Style(style.FontSize(size), style.TextColor(k.muted))
 	if len(words) > 0 {
 		s.sungText(e, text, ui.Font{Family: k.body, Size: size, Weight: 400}, k.accent, k.muted, words, shift, 0, 0)

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -147,7 +148,11 @@ func (s *shell) coverBackdrop() {
 			if !ok {
 				return ""
 			}
-			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels)
+			rev := uint64(0)
+			if s.art.rev != nil {
+				rev = s.art.rev.Get()
+			}
+			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels) + "\x00" + strconv.FormatUint(rev, 10)
 		}, func(string) {
 			s.coverBackdropView()
 		})
@@ -283,7 +288,12 @@ func (s *shell) fadeBackdrop(prevURL string, tok designTokens) float32 {
 	// The first frame opens the fade at full opacity and the next heads it
 	// for zero.
 	ui.AfterFrame(func() { op.Set(0) })
+	started := false
 	ui.Watch(op.Settled, func(done, _ bool) {
+		if !started {
+			started = true
+			return
+		}
 		if done && s.backdrop.prevURL == prevURL {
 			s.backdrop.prevURL = ""
 		}

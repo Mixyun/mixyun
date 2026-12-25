@@ -116,15 +116,21 @@ func (s *shell) settingsPage(tab, q string) {
 		}
 		return ""
 	}
+	showSelected := !s.phone.on || tab != ""
+	searchingAtBuild := pg.searchingQ(pg.query.Peek())
 	buildSections := func(section string) {
 		pg.section = section
+		prev := s.collecting
+		if prev && !searchingAtBuild && (!showSelected || section != tabs[selected]) {
+			s.collecting = false
+		}
 		s.sectionSettings(section)
+		s.collecting = prev
 		pg.section = ""
 	}
 	// Every section is made once; the query and the section shown decide
 	// which wrappers show. The body keeps its layout across searches and
 	// navigation of the same path.
-	showSelected := !s.phone.on || tab != ""
 	body := func() {
 		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.MaxWidth(880)).Children(func() {
 			s.settingsFileProblem()
@@ -233,9 +239,7 @@ func (s *shell) settingsPage(tab, q string) {
 
 func (s *shell) settingsHeading(title func() string) {
 	k := &s.lk
-	if s.phone.on {
-		s.headTitle = k.sentence(title())
-	}
+	s.headTitle = k.sentence(title())
 	if !tabBarNames(s) {
 		attrs := []style.Attr{style.FontSize(k.size(1.875)), style.FontWeight(650), style.Padding(12, 0, 20)}
 		if !s.phone.on {
@@ -471,13 +475,32 @@ func (s *shell) settingsOf(place string) {
 // that an edit of settings.json that applied since refresh read them, which
 // the window doesn't show until its refresh runs, stays.
 func (s *shell) save() {
+	if !s.persistSettings() {
+		return
+	}
+	if f := &s.find; f.boolSigs != nil {
+		if sig := f.boolSigs["discord-presence"]; sig != nil && sig.Peek() != s.set.DiscordPresence {
+			sig.Set(s.set.DiscordPresence)
+		}
+	}
+}
+
+// persistSettings keeps what the controls changed of the settings, without
+// redrawing the window: a view that keeps its own state from them redraws
+// what changed itself.
+func (s *shell) persistSettings() bool {
+	prevTiming := s.set.LyricsOffset
+	if s.base.LyricsOffset != prevTiming {
+		s.bumpLyricsTiming()
+	}
 	next := s.set.Clean()
 	if _, err := s.svc.Preferences.Change(s.base, next); err != nil {
 		s.pushNote(noticeOf(err))
-		return
+		return false
 	}
 	s.resetSuggestionSources(s.base, next)
 	s.base = next
+	return true
 }
 
 // group titles a set of rows.

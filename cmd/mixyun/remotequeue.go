@@ -36,14 +36,11 @@ func (s *shell) remoteQueue(id string, v app.RemoteView) {
 		if !v.CanQueue {
 			return
 		}
-		// TODO(mygo 1.0): buttonBase no longer takes a context: give the key to the element it makes with .Key
 		clear := s.buttonBase().Label(locales.RemoteQueueClearLabel(name)).Style(style.Cursor(style.CursorPointer))
 		clear.OnClick(func() {
 			s.remoteDo(id, remote.Command{Op: remote.OpClear})
 		})
 		clear.Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.words(locales.RemoteQueueClear())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent))
 		})
 	})
@@ -57,7 +54,6 @@ func (s *shell) remoteQueue(id string, v app.RemoteView) {
 			if len(t.Artists) > 0 {
 				line = locales.RemoteQueueLine(t.Title, strings.Join(t.Artists, ", "))
 			}
-			// TODO(mygo 1.0): .FontSize(k.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(line).Style(style.FontSize(k.smallSize()), style.SingleLine(true), style.MinWidth(0))
 		}
 	})
@@ -140,8 +136,6 @@ func (s *shell) remoteOlder(v app.RemoteView) {
 	if v.CanQueue && v.CanHandOver {
 		return
 	}
-	// TODO(mygo 1.0): .FontSize(s.lk.smallSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(s.lk.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(locales.RemoteQueueOlder(v.Computer.Name)).
 		Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.MaxWidth(640))
 }

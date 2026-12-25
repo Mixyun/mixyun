@@ -37,6 +37,9 @@ type remoteView struct {
 	turning *bool
 	// handing is set while what plays here moves to another computer.
 	handing bool
+	// castShown is whether the cast button showed, for remote changes
+	// that show or hide it.
+	castShown bool
 	// Signals mirror the fields for the retained page's bindings.
 	codeSig    *ui.Signal[string]
 	seekSig    *ui.Signal[float64]
@@ -95,6 +98,10 @@ func (s *shell) followRemote() func() {
 		s.update(func() {
 			if note != "" {
 				s.pushNote(notice(note))
+			}
+			if shown := s.castShown(); shown != s.remote.castShown {
+				s.remote.castShown = shown
+				s.refreshChrome()
 			}
 		})
 	})

@@ -50,7 +50,11 @@ func (s *phoneSearchScroll) follow(y float32, focused bool) {
 // user edits the query.
 func (s *shell) phoneSearchBar(newSearch bool) {
 	state := &s.phone.search
-	focused := s.searchBox.Focused()
+	focus := s.searchFocused
+	if focus == nil {
+		focus = ui.NewSignal(false)
+	}
+	focused := focus.Peek()
 	sc := s.pageScrolled()
 	target := float32(0)
 	if newSearch || strings.TrimSpace(s.router.Query("q")) == "" {
@@ -63,11 +67,14 @@ func (s *shell) phoneSearchBar(newSearch bool) {
 	}
 	slide := ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}
 	offset := ui.NewAnimated(target, slide)
-	// TODO(mygo 1.0): follow focus changes from the search field through a
-	// signal once topbar.go keeps its element; the scroll itself follows
-	// the page's ScrollState here.
-	ui.Watch(func() [2]float32 { return [2]float32{sc.Y(), sc.MaxY()} }, func(v, _ [2]float32) {
-		state.follow(min(s.pageY(), v[1]), focused)
+	type followKey struct {
+		y, max  float32
+		focused bool
+	}
+	ui.Watch(func() followKey {
+		return followKey{sc.Y(), sc.MaxY(), focus.Get()}
+	}, func(v, _ followKey) {
+		state.follow(min(s.pageY(), v.max), v.focused)
 		next := float32(0)
 		if state.hidden {
 			next = -phoneSearchHeight

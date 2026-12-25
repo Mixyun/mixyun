@@ -39,9 +39,6 @@ func (s *shell) tileGrid(tiles func(columns int)) {
 	if width < 2*k.size(9)+tok.Space3 {
 		columns = 1
 	}
-	// TODO(mygo 1.0): .GapX(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapX(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .GapY(tok.Space3) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.GapY(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Box().Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(tok.Space3), style.GapY(tok.Space3), style.MaxWidth(tileGridMax), style.Margin(0, 0, tok.Space6)).Children(func() { tiles(columns) })
 }
 
@@ -353,33 +350,44 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	at := s.pagePath + " " + key
 	st := s.shelfScroll[at]
 	if st == nil {
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		st = ui.NewScrollState()
 		s.shelfScroll[at] = st
 	}
 	step := 0.8 * (s.paneWidth() - 2*k.gutter)
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	col := ui.Column().Key(key).Style(style.Margin(0, 0, k.sections()))
-	if h, far := s.farFromView("shelf "+at, col); far {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		col.Style(style.Height(h)) // its tiles build once it nears the view
-		return
-	}
+	colSize := col.Size()
 	col.Children(func() {
-		s.sectionHead(title, func() {
-			if links != nil {
-				links()
+		ui.DynamicOn(func() struct {
+			pageViewKey
+			colW, colH float32
+		} {
+			sz := colSize.Get()
+			return struct {
+				pageViewKey
+				colW, colH float32
+			}{s.pageViewKey(), sz.Width, sz.Height}
+		}, func(_ struct {
+			pageViewKey
+			colW, colH float32
+		}) {
+			if h, far := s.farFromView("shelf "+at, col); far {
+				// Its tiles build once it nears the view.
+				ui.Box().Style(style.Height(h))
+				return
 			}
-			s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
-				st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
+			s.sectionHead(title, func() {
+				if links != nil {
+					links()
+				}
+				s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
+					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
+				})
+				s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
+					st.ScrollTo(min(st.X()+step, st.MaxX()), 0, ui.Smooth)
+				})
 			})
-			s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
-				st.ScrollTo(min(st.X()+step, st.MaxX()), 0, ui.Smooth)
-			})
+			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(0, 0, 12)).TrackScroll(st).Children(tiles)
 		})
-		// TODO(mygo 1.0): .Gap(k.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Gap(k.gap), style.Padding(0, 0, 12)).TrackScroll(st).Children(tiles)
 	})
 }
 
@@ -588,24 +596,23 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 			}
 		}
 	}
+	at := s.pagePath + " " + key
 	s.shelfWith(key, sh.Title, links, func() {
-		// The tiles far to either side take their room, and build nothing.
-		n := len(sh.Items)
-		from, to := s.nearTiles(key, n)
-		step := s.lk.tileWidth() + s.lk.gap
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if from > 0 {
-			// TODO(mygo 1.0): .Width(float32(from)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
-		}
-		for j := from; j < to; j++ {
-			s.itemTile(key+"-"+count(j), sh.Items[j], tracks)
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if to < n {
-			// TODO(mygo 1.0): .Width(float32(n-to)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
-		}
+		ui.DynamicOn(func() shelfViewKey { return s.shelfViewKey(at) }, func(_ shelfViewKey) {
+			// The tiles far to either side take their room, and build nothing.
+			n := len(sh.Items)
+			from, to := s.nearTiles(key, n)
+			step := s.lk.tileWidth() + s.lk.gap
+			if from > 0 {
+				ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
+			}
+			for j := from; j < to; j++ {
+				s.itemTile(key+"-"+count(j), sh.Items[j], tracks)
+			}
+			if to < n {
+				ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
+			}
+		})
 	})
 }
 
@@ -629,19 +636,18 @@ func (s *shell) nearTiles(key string, n int) (from, to int) {
 // near the view (nearTiles) with tile, which is given each one's place:
 // those far to either side take their room, and build nothing.
 func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
-	from, to := s.nearTiles(key, n)
-	step := s.lk.tileWidth() + s.lk.gap
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if from > 0 {
-		// TODO(mygo 1.0): .Width(float32(from)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
-	}
-	for i := from; i < to; i++ {
-		tile(i)
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if to < n {
-		// TODO(mygo 1.0): .Width(float32(n-to)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
-	}
+	at := s.pagePath + " " + key
+	ui.DynamicOn(func() shelfViewKey { return s.shelfViewKey(at) }, func(_ shelfViewKey) {
+		from, to := s.nearTiles(key, n)
+		step := s.lk.tileWidth() + s.lk.gap
+		if from > 0 {
+			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
+		}
+		for i := from; i < to; i++ {
+			tile(i)
+		}
+		if to < n {
+			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
+		}
+	})
 }

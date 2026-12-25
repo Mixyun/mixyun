@@ -73,7 +73,6 @@ func (s *shell) movable(row, lead ui.Element, key string, i, n int, move func(fr
 	step := func(to int) {
 		if to >= 0 && to < n {
 			move(i, to)
-			// TODO(mygo 1.0): rowMoves focus is plain shell state; wire focus/scroll to the target row with a shared signal in native.go.
 			s.moves.list, s.moves.index, s.moves.focus = key, to, true
 		}
 	}

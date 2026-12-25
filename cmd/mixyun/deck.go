@@ -50,8 +50,6 @@ func (s *shell) deckButton(key, name, label string, main, disabled bool) ui.Elem
 	return b
 }
 
-// TODO(mygo 1.0): cross-file blocker: deckSeek takes a signal; its caller
-// seekSlider also waits on the shell's seekTo being a *ui.Signal[float64].
 // Give the fine progress line a full-height hit target. Keep the custom
 // waveform and chapter markers when the user has enabled them.
 func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {

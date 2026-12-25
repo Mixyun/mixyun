@@ -38,14 +38,10 @@ func (s *shell) playerBar() {
 	c := ui.Current()
 	k := &s.lk
 	w := s.playerWidth()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
 		// Keep the strip reserved while paused so page content never jumps.
-		// TODO(mygo 1.0): .Margin(k.gutter) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Margin(0, k.gutter), style.Height(12), style.NoShrink(true)).Children(func() { s.visualizer(12) })
 	}
-	// TODO(mygo 1.0): .Height(k.player) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin(k.gutter) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	bar := ui.Row().Style(style.Height(k.player), style.NoShrink(true), style.Margin(0, k.gutter), style.Padding(0, 9), style.Gap(8))
 	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
 	bare := s.onBackdrop()
@@ -69,14 +65,12 @@ func (s *shell) playerBar() {
 	// Five 32-wide buttons, their gaps and the fixed volume control.
 	const side = 5*36 + 140
 	transport := max(float32(transportMin), min(inner-2*side, inner*0.30))
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if extra := s.playerExtra(); extra > 0 {
 		// Give the auxiliary controls their own row so the title stays readable.
 		bar.Style(style.Height(k.player + extra)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 				ui.Row().Style(style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8)).Children(func() { s.nowPlayingInfo(true) })
-					// TODO(mygo 1.0): .Width(max(float32(transportMin), w/2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Column().Style(style.Width(max(float32(transportMin), w/2)), style.NoShrink(true), style.Align(style.Center)).Children(func() {
 						s.transport()
 						s.progress()
@@ -89,7 +83,6 @@ func (s *shell) playerBar() {
 	}
 	bar.Children(func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(72), style.Gap(12)).Children(func() { s.nowPlayingInfo(w < 800) })
-		// TODO(mygo 1.0): .Width(transport) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(transport), style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
 			s.transport()
 			s.progress()
@@ -454,12 +447,9 @@ func (s *shell) progress() {
 
 func (s *shell) progressRow(deck bool) {
 	k := &s.lk
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.st.Live {
 		s.seeking = false
 		ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640)).Children(func() {
-			// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(k.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(k.sentence(locales.PlayerLive())).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.Width(44), style.TextAlign(style.End))
 			ui.Slider(ui.NewSignal(1.0), 0, 1).Key("seek").Style(style.Grow(1), style.MinWidth(0)).Label(locales.PlayerNoSeeking()).Disabled(true)
 			ui.Box().Style(style.Width(44))
@@ -513,8 +503,6 @@ func (s *shell) progressRow(deck bool) {
 		width = max(width, layout.Width+2)
 	}
 	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(k.captionSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(k.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		if s.playback != nil {
 			playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
 		} else {
@@ -605,7 +593,6 @@ func (s *shell) sideControls(deck bool) {
 		slot.Style(style.Margin(0, -4, 0, 0))
 	} else {
 		slot.Children(func() {
-			// TODO(mygo 1.0): this handler changes s.set.StatusBarLyrics, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			s.iconButton("statuslyrics", "statuslyrics", locales.PlayerStatusBarLyrics(), s.set.StatusBarLyrics, 18).OnClick(func() {
 				s.set.StatusBarLyrics = !s.set.StatusBarLyrics
 				s.save()
@@ -656,34 +643,37 @@ func hasSurround(st player.State) bool {
 // when on, of the layout's shape and press, as iconButton.
 func (s *shell) surroundButton() {
 	k := &s.lk
-	on := s.set.Surround
-	label := locales.PlayerSurroundOff()
-	if on {
-		label = locales.PlayerSurroundOn()
-	}
-	ink := k.muted
-	if on {
-		ink = k.accent
-	}
-	b := s.buttonBase().Key("surround").Style(
-		style.Height(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
-		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
-		style.Pressed(style.Background(k.press)),
-	).Label(label).Tooltip(label)
-	s.pressMotion(b, 0.9)
-	b.Children(func() {
-		ui.Text("5.1").Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
-	})
-	// TODO(mygo 1.0): this handler changes s.set.Surround, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	b.OnClick(func() {
-		s.set.Surround = !on
-		s.save()
+	onSig := ui.NewSignal(s.set.Surround)
+	ui.DynamicOn(onSig.Get, func(on bool) {
+		label := locales.PlayerSurroundOff()
+		if on {
+			label = locales.PlayerSurroundOn()
+		}
+		ink := k.muted
+		if on {
+			ink = k.accent
+		}
+		b := s.buttonBase().Key("surround").Style(
+			style.Height(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+			style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.press)),
+		).Label(label).Tooltip(label)
+		s.pressMotion(b, 0.9)
+		b.Children(func() {
+			ui.Text("5.1").Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
+		})
+		b.OnClick(func() {
+			s.set.Surround = !on
+			onSig.Set(!on)
+			s.save()
+		})
 	})
 }
 
 func (s *shell) togglePanel(p string) {
 	if s.desktopPlaying() {
 		s.nowQueue = !s.nowQueue
+		s.refreshChrome()
 		return
 	}
 	if s.panel == p {
@@ -703,7 +693,7 @@ func (s *shell) showPanel(p string) {
 	if p == "" {
 		s.set.Panel = "none"
 	}
-	s.refreshChrome()
+	s.panelOpenSignal().Set(p != "")
 	s.save()
 }
 

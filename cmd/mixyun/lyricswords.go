@@ -97,7 +97,9 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 		}
 	}
 	ui.Effect(func() {
-		l.follow(state(), ui.Current().Now())
+		st := state()
+		st.Position += o.shift
+		l.follow(st, ui.Current().Now())
 		e.Repaint()
 	})
 	return e.Style(style.Font(font.Family), style.FontWeight(style.Weight(font.Weight)), style.TextColor(lit.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -187,6 +189,7 @@ func (c songClock) repaint(p *ui.Painter, wake time.Duration) {
 	}
 	if wake == 0 {
 		p.AnimationFrameRate(60)
+		p.AnimationFrame()
 	} else if delay := time.Duration(float64(wake) / c.speed); delay <= glide-now.Sub(c.seen) {
 		p.RepaintAfter(delay)
 	}

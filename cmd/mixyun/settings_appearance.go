@@ -278,6 +278,7 @@ func (s *shell) chooseTheme(id string) {
 		s.set.LightTheme = id
 	}
 	s.save()
+	s.refreshPageView()
 }
 
 // themeSelect chooses the theme of a mode of the computer, among the

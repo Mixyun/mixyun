@@ -45,18 +45,14 @@ func (s *shell) releasesShelf(key string, source media.Source) int {
 		n := len(shown)
 		from, to := s.nearTiles(key, n)
 		step := s.lk.tileWidth() + s.lk.gap
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if from > 0 {
-			// TODO(mygo 1.0): .Width(float32(from)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
 		}
 		now := time.Now()
 		for i := from; i < to; i++ {
 			s.releaseTile(key+"-"+count(i), shown[i], now)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if to < n {
-			// TODO(mygo 1.0): .Width(float32(n-to)*step - s.lk.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
 		}
 	})

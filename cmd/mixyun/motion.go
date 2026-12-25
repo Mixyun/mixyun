@@ -70,45 +70,21 @@ func (s *shell) followPage() {
 
 // movePage poses el, the page shown, as its move has it.
 func (s *shell) movePage(el ui.Element) {
-	c := ui.Current()
 	m := &s.move
 	if !m.posing {
 		return
 	}
-	_ = c
-	p := style.Transform{}
-	if m.starting {
-		// Posed where it starts in its first frame, it shows there at
-		// once, and moves to its place from the next.
-		p, m.starting = m.from, false
-	}
-	el.Style(style.Pose(p), ui.Animate(&ui.Transition{Animation: s.lk.spring(true), Pose: true}))
-	if m.frames++; m.frames > 2 && !el.Transitioning().Get() {
-		m.posing = false
-	}
+	m.posing = false
+	from := m.from
+	el.Style(style.Pose(from), ui.Animate(&ui.Transition{Animation: s.lk.spring(true), Pose: true}))
+	ui.AfterFrame(func() { el.Style(style.Pose(style.Transform{})) })
 }
 
-// panelOpen is how far the side panel is open, from 0 to 1, row being
-// the row that holds it: it opens on the theme's spring, and closes on a
-// quicker curve, a press on the way turning it around. A panel there from
-// the window's first frame shows open at once, as one does in the themes
-// that move nothing; as a fraction of its width, it follows the window
-// resizing at once.
-func (s *shell) panelOpen(row ui.Element) float32 {
-	target := float32(0)
-	if s.panel != "" {
-		target = 1
+func (s *shell) panelOpenSignal() *ui.Signal[bool] {
+	if s.panelOpenSig == nil {
+		s.panelOpenSig = ui.NewSignal(s.panel != "")
 	}
-	k := &s.lk
-	if !k.moves() {
-		return target
-	}
-	a := k.spring(true)
-	if target == 0 {
-		a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
-	}
-	_ = row
-	return ui.AnimateTo(func() float32 { return target }, a).Get()
+	return s.panelOpenSig
 }
 
 var (
@@ -124,9 +100,7 @@ var (
 // return as they close.
 func stageHiddenPose(w float32) style.Transform {
 	if onPhone || w < phoneWidth {
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
 		return style.Transform{YPercent: 10, Scale: 0.95}
 	}
-	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
 	return style.Transform{Y: 20, Scale: 0.96}
 }
