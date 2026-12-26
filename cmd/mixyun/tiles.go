@@ -361,22 +361,23 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	col := ui.Column().Key(key).Style(style.Margin(0, 0, k.sections()))
 	colSize := col.Size()
 	col.Children(func() {
-		ui.DynamicOn(func() struct {
-			pageViewKey
-			colW, colH float32
-		} {
-			sz := colSize.Get()
-			return struct {
-				pageViewKey
-				colW, colH float32
-			}{s.pageViewKey(), sz.Width, sz.Height}
-		}, func(_ struct {
-			pageViewKey
-			colW, colH float32
-		}) {
-			if h, far := s.farFromView("shelf "+at, col); far {
+		// Keep this row mounted until it crosses the virtualization boundary.
+		type shelfState struct {
+			height float32
+			far    bool
+		}
+		ui.DynamicOn(func() shelfState {
+			_ = s.pageViewKey()
+			_ = colSize.Get()
+			h, far := s.farFromView("shelf "+at, col)
+			if far {
+				return shelfState{h, true}
+			}
+			return shelfState{}
+		}, func(state shelfState) {
+			if state.far {
 				// Its tiles build once it nears the view.
-				ui.Box().Style(style.Height(h))
+				ui.Box().Style(style.Height(state.height))
 				return
 			}
 			s.sectionHead(title, func() {
@@ -600,36 +601,17 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 			}
 		}
 	}
-	at := s.pagePath + " " + key
 	s.shelfWith(key, sh.Title, links, func() {
-		ui.DynamicOn(func() shelfViewKey { return s.shelfViewKey(at) }, func(_ shelfViewKey) {
-			// The tiles far to either side take their room, and build nothing.
-			n := len(sh.Items)
-			from, to := s.nearTiles(key, n)
-			step := s.lk.tileWidth() + s.lk.gap
-			if from > 0 {
-				ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
-			}
-			for j := from; j < to; j++ {
-				s.itemTile(key+"-"+count(j), sh.Items[j], tracks)
-			}
-			if to < n {
-				ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
-			}
-		})
+		s.nearShelfTiles(key, len(sh.Items), func(j int) { s.itemTile(key+"-"+count(j), sh.Items[j], tracks) })
 	})
 }
 
-// nearTiles returns the tiles, of the n art tiles of the shelf keyed key,
-// that showed in the frame before, or within the pane's width of them. A
-// shelf that scrolled since asks for another frame, as followMoves does.
-func (s *shell) nearTiles(key string, n int) (from, to int) {
-	at := s.pagePath + " " + key
+// tileRange includes a pane's width on either side of the visible cards.
+func (s *shell) tileRange(at string, n int) (from, to int) {
 	x := float32(0)
 	if st := s.shelfScroll[at]; st != nil {
 		x = st.X()
 	}
-	s.moved("tiles "+at, x)
 	w, step := s.paneWidth(), s.lk.tileWidth()+s.lk.gap
 	from = min(max(int((x-w)/step), 0), n)
 	to = min(max(int(math.Ceil(float64((x+2*w)/step))), from), n)
@@ -637,21 +619,31 @@ func (s *shell) nearTiles(key string, n int) (from, to int) {
 }
 
 // nearShelfTiles builds, of the n art tiles of the shelf keyed key, those
-// near the view (nearTiles) with tile, which is given each one's place:
+// near the view (tileRange) with tile, which is given each one's place:
 // those far to either side take their room, and build nothing.
 func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
 	at := s.pagePath + " " + key
-	ui.DynamicOn(func() shelfViewKey { return s.shelfViewKey(at) }, func(_ shelfViewKey) {
-		from, to := s.nearTiles(key, n)
-		step := s.lk.tileWidth() + s.lk.gap
-		if from > 0 {
-			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
-		}
-		for i := from; i < to; i++ {
-			tile(i)
-		}
-		if to < n {
-			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
-		}
+	type span struct{ from, to int }
+	visible := ui.NewMemo(func() span {
+		from, to := s.tileRange(at, n)
+		return span{from, to}
 	})
+	// Keep overlapping cards mounted when either end of the range changes.
+	// Spacer widths include the gaps within the omitted run.
+	step := s.lk.tileWidth() + s.lk.gap
+	spacer := func(count int) {
+		if count > 0 {
+			ui.Box().Style(style.Width(float32(count)*step-s.lk.gap), style.NoShrink(true))
+		}
+	}
+	ui.DynamicOn(func() int { return visible.Get().from }, spacer)
+	ui.For(func() []int {
+		r := visible.Get()
+		indices := make([]int, r.to-r.from)
+		for i := range indices {
+			indices[i] = r.from + i
+		}
+		return indices
+	}, func(i int) int { return i }, tile)
+	ui.DynamicOn(func() int { return n - visible.Get().to }, spacer)
 }

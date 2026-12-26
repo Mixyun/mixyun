@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 func TestPhoneRouteSelection(t *testing.T) {
@@ -123,5 +125,62 @@ func TestArtworkSharedBuckets(t *testing.T) {
 	a.trim()
 	if len(a.m) != 0 || a.bytes != 0 {
 		t.Fatal("shared pixels retained after close")
+	}
+}
+
+// Scrolling a shelf must not detach the visible covers. Even a cache hit
+// would otherwise show a placeholder until InView runs after layout.
+func TestShelfRetainsVisibleCovers(t *testing.T) {
+	s := newTestShell(t)
+	s.pagePath = "/"
+	src := &scriptedArt{}
+	s.art.src = src
+	mounts, releases := 0, 0
+	tt := ui.NewTester(func() {
+		s.shelf("albums", "Albums", func() {
+			s.nearShelfTiles("albums", 40, func(i int) {
+				if i == 1 {
+					mounts++
+					ui.OnCleanup(func() { releases++ })
+				}
+				s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+			})
+		})
+	}, 1280, 820)
+	defer tt.Close()
+	until(t, s, tt, "second cover", func() bool {
+		for k, e := range s.art.m {
+			if k.url == "fixture:1" && e.bmp != nil && e.refs > 0 {
+				return true
+			}
+		}
+		return false
+	})
+	for range 3 {
+		tt.Frame()
+	}
+	before := mounts
+	for range 4 {
+		s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		tt.Frame()
+	}
+	if mounts != before {
+		t.Errorf("vertical scrolling remounted a visible tile %d times", mounts-before)
+	}
+	st := s.shelfScroll["/ albums"]
+	before = mounts
+	for _, x := range []float32{10, 40, 100, s.lk.tileWidth(), 0} {
+		st.ScrollTo(x, 0)
+		tt.Frame()
+		tt.Frame()
+	}
+	if st.MaxX() <= 0 || mounts != before || src.count("fixture:1") != 1 {
+		t.Errorf("horizontal scroll: max %v, remounts %d, loads %d", st.MaxX(), mounts-before, src.count("fixture:1"))
+	}
+	st.ScrollTo(st.MaxX(), 0)
+	tt.Frame()
+	tt.Frame()
+	if releases != mounts {
+		t.Error("distant tile still mounted")
 	}
 }

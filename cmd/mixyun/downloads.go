@@ -488,20 +488,7 @@ func (s *shell) downloadsLibrary() {
 	}
 	if cols := s.kept.Collections(); len(cols) > 0 {
 		s.shelf("downloaded", locales.DownloadsShelfAlbums(), func() {
-			// The tiles far to either side take their room, and build
-			// nothing.
-			n := len(cols)
-			from, to := s.nearTiles("downloaded", n)
-			step := k.tileWidth() + k.gap
-			if from > 0 {
-				ui.Box().Style(style.Width(float32(from)*step-k.gap), style.NoShrink(true))
-			}
-			for i := from; i < to; i++ {
-				s.downloadedTile("downloaded-"+count(i), cols[i])
-			}
-			if to < n {
-				ui.Box().Style(style.Width(float32(n-to)*step-k.gap), style.NoShrink(true))
-			}
+			s.nearShelfTiles("downloaded", len(cols), func(i int) { s.downloadedTile("downloaded-"+count(i), cols[i]) })
 		})
 	}
 	tracks := s.downloadedTracks()

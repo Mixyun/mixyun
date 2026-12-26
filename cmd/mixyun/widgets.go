@@ -608,19 +608,6 @@ func (s *shell) trackPageScroll() {
 	})
 }
 
-// shelfViewKey is what the rows of a horizontal shelf follow.
-type shelfViewKey struct {
-	x, w float32
-}
-
-func (s *shell) shelfViewKey(at string) shelfViewKey {
-	x := float32(0)
-	if st := s.shelfScroll[at]; st != nil {
-		x = st.X()
-	}
-	return shelfViewKey{x, ui.Current().Size().Get().Width}
-}
-
 func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
 	c := ui.Current()
 	h := c.Size().Peek().Height

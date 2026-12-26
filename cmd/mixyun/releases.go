@@ -8,9 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -41,20 +38,8 @@ func (s *shell) releasesShelf(key string, source media.Source) int {
 		return 0
 	}
 	s.shelf(key, locales.ReleasesNewFrom(), func() {
-		// The tiles far to either side take their room, and build nothing.
-		n := len(shown)
-		from, to := s.nearTiles(key, n)
-		step := s.lk.tileWidth() + s.lk.gap
-		if from > 0 {
-			ui.Box().Style(style.Width(float32(from)*step-s.lk.gap), style.NoShrink(true))
-		}
 		now := time.Now()
-		for i := from; i < to; i++ {
-			s.releaseTile(key+"-"+count(i), shown[i], now)
-		}
-		if to < n {
-			ui.Box().Style(style.Width(float32(n-to)*step-s.lk.gap), style.NoShrink(true))
-		}
+		s.nearShelfTiles(key, len(shown), func(i int) { s.releaseTile(key+"-"+count(i), shown[i], now) })
 	})
 	return len(shown)
 }
