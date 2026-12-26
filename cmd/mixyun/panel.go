@@ -916,6 +916,7 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 	if m.Item(label).Chosen() {
 		s.setLiked(t, !liked)
 	}
+	s.pluginLikeMenu(m, t)
 	disliked := s.a.IsDisliked(t.ID)
 	label = locales.PlayerDislike()
 	if disliked {

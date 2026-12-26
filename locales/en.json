@@ -4899,6 +4899,61 @@
       }
     }
   },
+  "pluginLikeAdd": "Add to favorites on {service}",
+  "@pluginLikeAdd": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginLikeConfirm": "{action} — “{song}”\nAccount: {account}\nAllow this change once? Your local likes will stay the same.",
+  "@pluginLikeConfirm": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "song": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginLikeDone": "Updated favorites on {service}.",
+  "@pluginLikeDone": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginLikeFailed": "Could not confirm the change on {service}. Refresh favorites before trying again.",
+  "@pluginLikeFailed": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginLikeOnce": "Allow once",
+  "pluginLikeRemove": "Remove from favorites on {service}",
+  "@pluginLikeRemove": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginLikeSignIn": "Sign in to {service} in Accounts with a plugin that provides a stable account ID.",
+  "@pluginLikeSignIn": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSettingsDescribed": "{description} by {author}",
   "@pluginSettingsDescribed": {
     "placeholders": {
