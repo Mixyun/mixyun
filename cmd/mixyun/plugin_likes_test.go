@@ -56,11 +56,17 @@ func TestPluginLikeMenu(t *testing.T) {
 		t.Fatal("cancel wrote to service")
 	}
 	for i, label := range []string{add, removeLabel} {
+		likedKey, listsKey := "plugin-liked:"+string(src), "plugin-lists:"+string(src)
+		s.loads[likedKey] = &loaded[[]media.Track]{done: true}
+		s.loads[listsKey] = &loaded[[]media.Playlist]{done: true}
 		choose(label)
 		click(t, s, tt, locales.PluginLikeOnce())
 		until(t, s, tt, "favorite change", func() bool { return !s.pluginLikeBusy && writes.Load() == int32(i+1) })
 		if s.a.IsLiked(song.ID) {
 			t.Fatal("local heart changed")
+		}
+		if s.loads[likedKey] != nil || s.loads[listsKey] != nil {
+			t.Fatal("remote favorites or playlist counts still cached")
 		}
 	}
 	choose(add)
