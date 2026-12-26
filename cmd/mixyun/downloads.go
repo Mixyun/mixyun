@@ -43,15 +43,22 @@ func (s *shell) watchDownloads() {
 	}
 	downloadsWatched[s] = true
 	cancel := s.svc.Downloads.Watch(func() {
+		var before downloads.Status
 		s.updateWith(func() {
+			before = s.kept.Status()
 			s.syncKept()
 			s.touchPicks()
 		}, func() bool {
 			// Only Storage and search show downloads in Settings. Rebuilding
 			// other tabs closes their open selectors on a progress tick.
 			path := s.router.Path()
-			return !(path == "/settings" || strings.HasPrefix(path, "/settings/")) ||
-				path == "/settings/storage" || s.find.query != ""
+			if path != "/settings" && !strings.HasPrefix(path, "/settings/") {
+				return true
+			}
+			after := s.kept.Status()
+			return (path == "/settings/storage" || s.find.query != "") &&
+				(before.Tracks != after.Tracks || before.Bytes != after.Bytes ||
+					before.Folder != after.Folder || before.Problem != after.Problem)
 		})
 	})
 	s.stop = append(s.stop, func() {
@@ -708,6 +715,7 @@ func init() { addSettings("storage", 10, (*shell).downloadSettings) }
 // hold, their folder, and whether they go on over a metered connection.
 func (s *shell) downloadSettings() {
 	s.watchDownloads()
+	s.syncKept()
 	s.group(locales.DownloadSettingsTitle(), func() {
 		st := s.kept.Status()
 		s.row(locales.DownloadSettingsTitle(), locales.DownloadSettingsLine(st.Tracks, byteSize(st.Bytes)), func() {

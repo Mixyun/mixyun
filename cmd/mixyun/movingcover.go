@@ -279,14 +279,19 @@ func (s *shell) movingCover(key string, images []media.Image, size float32, play
 	url := s.artAt(images, size)
 	current := ui.NewSignal(s.moving.m[url])
 	laidOut := frame.Size()
-	ui.Effect(func() {
+	type visibility struct{ visible, clear bool }
+	ui.Watch(func() visibility {
 		if !s.movingOn() {
-			current.Set(nil)
-			return
+			return visibility{clear: true}
 		}
 		if inView.Get() {
+			return visibility{visible: true}
+		}
+		return visibility{clear: laidOut.Get().Width > 0}
+	}, func(v, _ visibility) {
+		if v.visible {
 			current.Set(s.gifOf(url))
-		} else if laidOut.Get().Width > 0 {
+		} else if v.clear {
 			current.Set(nil)
 		}
 	})
