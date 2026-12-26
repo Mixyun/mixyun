@@ -1,0 +1,1 @@
+- Keep visible track rows mounted while scrolling a playlist to reduce loading and allocations.
