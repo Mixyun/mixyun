@@ -33,6 +33,7 @@ func TestThemeEffectsOptions(t *testing.T) {
 		{"glasshouse", map[string]string{"cover": "false", "blur": "0"}, effects{white: true}},
 		{"anime", nil, effects{speedlines: true, screentone: true}},
 		{"anime", map[string]string{"speedlines": "false"}, effects{screentone: true}},
+		{"litomore", nil, effects{litomore: true}},
 		{"mochi", nil, effects{sparkles: true}},
 		{"mochi", map[string]string{"sparkles": "false"}, effects{}},
 		{"material", nil, effects{material: true}},
@@ -284,6 +285,23 @@ func wear(s *shell, id string, options map[string]string) {
 	s.set.FollowSystem, s.set.Theme = false, id
 	s.set.ThemeOptions = map[string]map[string]string{id: options}
 	s.restyle()
+}
+
+func TestLitoMoreSelection(t *testing.T) {
+	s := newTestShell(t)
+	wear(s, "litomore", nil)
+	if s.lk.dark || s.lk.selected != ui.RGB(197, 166, 255) || s.lk.selectedText != s.lk.text || s.lk.accent == s.lk.selected {
+		t.Fatal("expected lavender selection with dark ink and a separate violet accent")
+	}
+	s.set.Accent = "#005599"
+	s.restyle()
+	if s.lk.selected == s.lk.tiles[0] || s.lk.accent != ui.RGB(0, 85, 153) {
+		t.Fatal("custom accent was overridden")
+	}
+	wear(s, "mix", nil)
+	if s.lk.fx.litomore {
+		t.Fatal("ink frames survived a theme change")
+	}
 }
 
 // TestGroundSettles moves the grounds of Greenroom, Glasshouse and Anime

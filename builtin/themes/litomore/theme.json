@@ -1,0 +1,32 @@
+{
+  "id": "litomore",
+  "name": "LitoMore",
+  "version": "1.0.0",
+  "author": "Mixyun",
+  "description": "Pastel tiles, ink shadows and a pixel heart, inspired by LitoMore Live UI.",
+  "scheme": "light",
+  "colors": {
+    "bg": "#f5efff",
+    "surface": "#ffffff",
+    "surface-2": "#fbf8ff",
+    "surface-3": "#e9dcff",
+    "border": "#d6c4ed",
+    "text": "#30203e",
+    "text-muted": "#695578",
+    "accent": "#7943c6",
+    "accent-text": "#ffffff",
+    "danger": "#b02454",
+    "success": "#146d57",
+    "youtube": "#c32954",
+    "spotify": "#147050",
+    "tile-1": "#c5a6ff",
+    "tile-2": "#ffb9d4",
+    "tile-3": "#b6eddb",
+    "tile-4": "#ffe483",
+    "tile-text": "#30203e"
+  },
+  "fonts": {
+    "body": "Selawik, system-ui, sans-serif"
+  },
+  "radius": "10px"
+}

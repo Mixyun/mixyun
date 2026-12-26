@@ -58,6 +58,8 @@ func (s *shell) round(c *ui.Context, key, name, label string, main, disabled boo
 		Cursor(ui.CursorPointer).Disabled(disabled)
 	ink := k.text
 	switch {
+	case k.fx.litomore:
+		ink = k.inkButton(c, b, main)
 	case k.tonal:
 		ink = s.tonalRound(b, main, disabled)
 	case disabled:
@@ -83,6 +85,8 @@ func (s *shell) round(c *ui.Context, key, name, label string, main, disabled boo
 		b.Border(2, k.outline)
 	}
 	switch {
+	case k.fx.litomore:
+		// inkButton handles the press.
 	case k.motion == motionExpressive:
 		// The shape follows what the button does: the play button, round
 		// while paused, squares off while it plays, as Material's toggles
@@ -218,6 +222,8 @@ func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary 
 	b.Height(40).PaddingX(24).Radius(k.round(40)).Label(label).Cursor(ui.CursorPointer).AlignSelf(ui.Start)
 	ink := k.text
 	switch {
+	case k.fx.litomore:
+		ink = k.inkButton(c, b, primary)
 	case k.tonal && !primary && b.Pressed():
 		b.Background(k.tonalFill.Mix(k.tonalInk, 0.18))
 		ink = k.tonalInk
@@ -241,10 +247,12 @@ func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary 
 	default:
 		b.Border(2, k.outline)
 	}
-	if k.moves() {
-		s.pressMotion(b, 0.94)
-	} else if b.Pressed() {
-		b.Scale(0.97, 0.97)
+	if !k.fx.litomore {
+		if k.moves() {
+			s.pressMotion(b, 0.94)
+		} else if b.Pressed() {
+			b.Scale(0.97, 0.97)
+		}
 	}
 	// The label keeps its width: the button's, made of it, may round a
 	// fraction of a pixel short of it, and cut its last letter.
