@@ -1,0 +1,1 @@
+- Expand or collapse the sidebar without switching pages. The folded sidebar now has a Your mixes menu for opening playlists, liked songs and downloads or creating a mix.

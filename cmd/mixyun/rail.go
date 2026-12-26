@@ -91,9 +91,14 @@ func (s *shell) toggleRail() {
 		s.narrowFold = &folded
 		return
 	}
-	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SidebarCollapsed = folded }); err != nil {
+	saved, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SidebarCollapsed = folded })
+	if err != nil {
 		s.notes = append(s.notes, noticeOf(err))
+		return
 	}
+	// Keep the next frame and settings edits in sync before refresh runs.
+	s.set.SidebarCollapsed = saved.SidebarCollapsed
+	s.base.SidebarCollapsed = saved.SidebarCollapsed
 }
 
 // The rail's parts are railGap apart,
@@ -101,9 +106,10 @@ func (s *shell) toggleRail() {
 // half. In a short window the entries of tonal controls tighten as far as
 // tightEntry, the least height Apple's guidelines give what is clicked.
 const (
-	railGap    = 24
-	mixesLeast = 88
-	tightEntry = 44
+	railGap         = 24
+	mixesLeast      = 88
+	mixesButtonSize = 42
+	tightEntry      = 44
 )
 
 // rail is the sidebar with navigation and the user's mixes.
@@ -138,7 +144,9 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
 			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
 			_, h := c.Size()
-			if !collapsed {
+			if collapsed {
+				least += railGap + mixesButtonSize
+			} else {
 				least += railGap + mixesLeast
 			}
 			// Where the rail is short, and only there, as the mixes grow from
@@ -157,20 +165,23 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 			}
 			// Keep the brand fixed and the mixes reachable even with extra plugin
 			// entries. Only introduce a scroll area when the minimum heights overflow.
-			if h-k.barRoom()-extra < least {
+			short := h-k.barRoom()-extra < least
+			if short {
 				scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
 				last := ui.Local(scroll, "path", func() string { return "" })
 				reveal, *last = *last != path, path
 				scroll.Children(func() {
 					ui.Column(c).Gap(4).Children(buildEntries)
 				})
-				if !collapsed {
-					ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
-				}
-				return
+			} else {
+				ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
 			}
-			ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
-			if !collapsed {
+			switch {
+			case collapsed:
+				s.mixesButton(c, path)
+			case short:
+				ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+			default:
 				s.mixes(c, path)
 			}
 		})
@@ -273,6 +284,7 @@ func (s *shell) railButton(c *ui.Context, collapsed bool) {
 	}
 	if s.iconButton(c, "collapse", "sidebar", label, false, 18).Clicked() {
 		s.toggleRail()
+		c.Invalidate()
 	}
 }
 
@@ -425,6 +437,29 @@ func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SV
 			k.labelWeight(t)
 		}
 	})
+}
+
+// mixesButton keeps playlists reachable below the folded navigation.
+func (s *shell) mixesButton(c *ui.Context, path string) {
+	b := s.iconButton(c, "rail-mixes", "mixes", locales.RailYourMixes(), false, 22).Size(mixesButtonSize, mixesButtonSize).Shrink(0)
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item(locales.RailNewMix()).Chosen() {
+			s.newMix()
+		}
+		m.Separator()
+		link := func(title, to string) {
+			if m.Item(title).Checked(path == to).Chosen() {
+				s.navigate(to)
+			}
+		}
+		link(locales.RailLikedSongs(), "/library/liked")
+		if s.kept.Any() {
+			link(locales.RailDownloads(), "/library/downloads")
+		}
+		for _, mix := range s.svc.Collection.Playlists() {
+			link(mix.Title, playlistPath(mix.ID))
+		}
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorTopEnd, Self: ui.AnchorTopStart})
 }
 
 // mixes lists liked songs and the user's mixes, with their counts.
