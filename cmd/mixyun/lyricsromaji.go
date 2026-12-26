@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -53,13 +54,13 @@ func romajiKey(t media.Track) string { return "lyrics-romaji:" + t.ID }
 // their kanji download, or that they couldn't, with try again. Where quiet is
 // set, as for the full-screen lyrics, it says nothing: kanji show as they
 // are until the readings come.
-func (s *shell) lyricsRomaji(c *ui.Context, t media.Track, ly lyrics.Lyrics, where string, quiet bool) []string {
+func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, quiet bool) []string {
 	key := romajiKey(t)
 	r := fetch(s, key, func(ctx context.Context) (romaji.Lines, error) { return s.svc.Catalog.LyricsRomaji(ctx, ly) })
 	switch {
 	case !r.done:
 		if !quiet {
-			s.lyricsNote(c, locales.LyricsRomajiWaiting())
+			s.lyricsNote(locales.LyricsRomajiWaiting())
 		}
 		return nil
 	case r.err != nil || len(r.value.Romaji) != len(ly.Lines):
@@ -75,7 +76,7 @@ func (s *shell) lyricsRomaji(c *ui.Context, t media.Track, ly lyrics.Lyrics, whe
 	switch r.value.Readings {
 	case romaji.Downloading:
 		if !quiet {
-			s.lyricsNote(c, locales.LyricsKanjiDownloading())
+			s.lyricsNote(locales.LyricsKanjiDownloading())
 		}
 		s.awaitRomaji(key)
 	case romaji.Unavailable:
@@ -83,12 +84,12 @@ func (s *shell) lyricsRomaji(c *ui.Context, t media.Track, ly lyrics.Lyrics, whe
 			break
 		}
 		k := &s.lk
-		ui.Row(c).Padding(0, 24, 8).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.Text(c, locales.LyricsKanjiUnavailable()).FontSize(k.smallSize()).TextColor(k.muted)
-			if s.link(c, "lyrics-romaji-again-"+where, locales.WidgetsTryAgain()) {
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
+			ui.Text(locales.LyricsKanjiUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			s.linkButton("lyrics-romaji-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.RomajiAgain()
 				s.refetch(key)
-			}
+			})
 		})
 	}
 	return r.value.Romaji

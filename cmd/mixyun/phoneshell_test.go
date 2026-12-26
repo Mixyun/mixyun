@@ -57,7 +57,7 @@ func TestPhoneGlassShowsContentUnderBars(t *testing.T) {
 	if r := row(locales.RailDownloads()); r.Y+r.H <= barTop {
 		t.Fatalf("Downloads at %v should extend behind the bars starting at %v", r, barTop)
 	}
-	tt.Scroll(w/2, 160, 0, 10_000)
+	tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10_000)
 	tt.Advance(time.Second)
 	if r := row(locales.LibraryHistory()); r.Y+r.H > barTop {
 		t.Fatalf("History at %v did not scroll clear of the bars at %v", r, barTop)
@@ -99,7 +99,7 @@ func TestPhonePlainBarsFloatOverThePage(t *testing.T) {
 	// The room between the player bar and the tabs, over the page.
 	gapTop, gapBottom := float32(h)-phoneTabH-2*phoneFloat, float32(h)-phoneTabH-phoneFloat
 	before := tt.Image()
-	tt.Scroll(w/2, 200, 0, 120)
+	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 120)
 	tt.Advance(time.Second)
 	after := tt.Image()
 	changed := 0
@@ -115,7 +115,7 @@ func TestPhonePlainBarsFloatOverThePage(t *testing.T) {
 	}
 	// The last item scrolls clear of the bars.
 	barTop := float32(h - phoneFoot)
-	tt.Scroll(w/2, 200, 0, 10_000)
+	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 10_000)
 	tt.Advance(time.Second)
 	r, ok := tt.Find(locales.LibraryHistory())
 	if !ok {
@@ -199,8 +199,8 @@ func tapTab(s *shell, tt *ui.Tester, w, h int, bottom float32, i int) {
 // tap taps the window at (x, y) with a finger, and lets what it started
 // end.
 func tap(s *shell, tt *ui.Tester, x, y float32) {
-	tt.FingerDown(x, y)
-	tt.FingerUp(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
+	tt.FingerUp(ui.Point{X: x, Y: y})
 	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -228,7 +228,7 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 		w, h  int
 		phone bool
 	}{{390, 844, true}, {360, 800, true}, {599, 900, true}, {600, 900, false}, {1280, 820, false}, {390, 844, true}} {
-		tt.SetSize(c.w, c.h)
+		tt.Resize(float32(c.w), float32(c.h))
 		show(s, tt, "/library")
 		_, palette := tt.Find(locales.TopbarPalette())
 		switch {
@@ -297,7 +297,7 @@ func TestPhoneTabs(t *testing.T) {
 		if s.router.Path() != "/settings" {
 			t.Fatalf("%dx%d: back from Playback went to %q", w, h, s.router.Path())
 		}
-		tt.Scroll(float32(w)/2, 160, 0, 10_000)
+		tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 10_000)
 		tt.Advance(time.Second)
 		tapOn(t, s, tt, "stats")
 		if s.router.Path() != "/stats" || s.phone.tab != 3 {
@@ -376,7 +376,7 @@ func TestPhoneSettingsStacksMorePages(t *testing.T) {
 				t.Fatalf("More group at %v should sit below Settings group ending at %v", explore, about)
 			}
 			{
-				tt.Scroll(float32(tc.w)/2, 160, 0, 10_000)
+				tt.Scroll(ui.Point{X: float32(tc.w) / 2, Y: 160}, 0, 10_000)
 				tt.Advance(time.Second)
 				playerTop := float32(tc.h - bottom - phoneFoot)
 				market := find(s.lk.words(locales.RailMarketplace()))
@@ -391,7 +391,7 @@ func TestPhoneSettingsStacksMorePages(t *testing.T) {
 				{locales.RailMarketplace(), "/marketplace"},
 			} {
 				tapTab(s, tt, tc.w, tc.h, bottom, 3)
-				tt.Scroll(float32(tc.w)/2, 160, 0, 10_000)
+				tt.Scroll(ui.Point{X: float32(tc.w) / 2, Y: 160}, 0, 10_000)
 				tt.Advance(time.Second)
 				label := s.lk.words(dest.label)
 				tapOn(t, s, tt, label)
@@ -426,10 +426,11 @@ func TestPhoneHeadsUnderTheTabs(t *testing.T) {
 		return n
 	}
 	bar := func(on bool) {
-		tabBarNames = func(*shell, *ui.Context) bool { return on }
+		tabBarNames = func(*shell) bool { return on }
+		s.refreshPageView()
 		tt.Frame()
 	}
-	defer func(was func(*shell, *ui.Context) bool) { tabBarNames = was }(tabBarNames)
+	defer func(was func(*shell) bool) { tabBarNames = was }(tabBarNames)
 	for _, page := range []struct{ path, title string }{
 		{"/settings", locales.SettingsTitle()},
 		{"/roam", locales.RoamTitle()},
@@ -631,13 +632,13 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	dragTabs := func(from, to int) {
 		x0, y := tabCenter(from)
 		x1, _ := tabCenter(to)
-		tt.FingerDown(x0, y)
+		tt.FingerDown(ui.Point{X: x0, Y: y})
 		tt.Frame()
 		for step := float32(1); step <= 8; step++ {
-			tt.FingerMove(x0+(x1-x0)*step/8, y)
+			tt.FingerMove(ui.Point{X: x0 + (x1-x0)*step/8, Y: y})
 			tt.Frame()
 		}
-		tt.FingerUp(x1, y)
+		tt.FingerUp(ui.Point{X: x1, Y: y})
 		s.drain()
 		tt.Frame()
 		tt.Frame()
@@ -664,17 +665,17 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	}
 	x3, y := tabCenter(3)
 	x1, _ := tabCenter(1)
-	tt.FingerDown(x3, y)
+	tt.FingerDown(ui.Point{X: x3, Y: y})
 	tt.Frame()
 	for step := float32(1); step <= 4; step++ {
-		tt.FingerMove(x3+(x1-x3)*step/4, y)
+		tt.FingerMove(ui.Point{X: x3 + (x1-x3)*step/4, Y: y})
 		tt.Frame()
 	}
 	for step := float32(1); step <= 4; step++ {
-		tt.FingerMove(x1+(x3-x1)*step/4, y)
+		tt.FingerMove(ui.Point{X: x1 + (x3-x1)*step/4, Y: y})
 		tt.Frame()
 	}
-	tt.FingerUp(x3, y)
+	tt.FingerUp(ui.Point{X: x3, Y: y})
 	s.drain()
 	tt.Frame()
 	tt.Frame()
@@ -691,10 +692,10 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	// A canceled drag mid-way leaves the current tab untouched.
 	x0, _ := tabCenter(0)
 	x2, _ := tabCenter(2)
-	tt.FingerDown(x0, y)
+	tt.FingerDown(ui.Point{X: x0, Y: y})
 	tt.Frame()
 	for step := float32(1); step <= 6; step++ {
-		tt.FingerMove(x0+(x2-x0)*step/6, y)
+		tt.FingerMove(ui.Point{X: x0 + (x2-x0)*step/6, Y: y})
 		tt.Frame()
 	}
 	tt.FingerCancel()
@@ -706,15 +707,12 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	}
 
 	// A quick short flick right on Home advances to Roam.
-	tt.FingerDown(x0, y)
-	tt.Frame()
+	tt.FingerDown(ui.Point{X: x0, Y: y})
 	tt.Advance(10 * time.Millisecond)
-	tt.FingerMove(x0+14, y)
-	tt.Frame()
+	tt.FingerMove(ui.Point{X: x0 + 14, Y: y})
 	tt.Advance(10 * time.Millisecond)
-	tt.FingerMove(x0+28, y)
-	tt.Frame()
-	tt.FingerUp(x0+28, y)
+	tt.FingerMove(ui.Point{X: x0 + 28, Y: y})
+	tt.FingerUp(ui.Point{X: x0 + 28, Y: y})
 	s.drain()
 	tt.Frame()
 	tt.Frame()
@@ -724,13 +722,13 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	}
 
 	// Mouse dragging across the bar in a narrow window also switches tabs.
-	tt.Press(x1, y)
+	tt.Press(ui.Point{X: x1, Y: y}, 0)
 	tt.Frame()
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(x1+(x3-x1)*step/8, y)
+		tt.MoveTo(ui.Point{X: x1 + (x3-x1)*step/8, Y: y})
 		tt.Frame()
 	}
-	tt.Release(x3, y)
+	tt.Release(ui.Point{X: x3, Y: y})
 	s.drain()
 	tt.Frame()
 	tt.Frame()

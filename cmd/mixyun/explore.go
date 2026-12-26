@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -27,109 +28,114 @@ func moodPath(params string) string { return "/mood/" + url.PathEscape(params) }
 
 // explorePage shows what is new on YouTube Music, its charts, and its
 // moods and genres, each opening on playlists of its own.
-func (s *shell) explorePage(c *ui.Context, tab string) {
+func (s *shell) explorePage(tab string) {
 	selected := 0
 	for i, t := range exploreTabs {
 		if t == tab {
 			selected = i
 		}
 	}
-	s.pageScroll(c, func() {
-		before := selected
-		s.pageHeader(c, locales.ExploreTitle(), exploreTabLabels(), &selected)
-		if selected != before {
-			s.router.Replace("/explore/" + exploreTabs[selected])
+	sel := ui.NewSignal(selected)
+	ui.Watch(sel.Get, func(v, prev int) {
+		if v != prev && v >= 0 && v < len(exploreTabs) {
+			s.router.Replace("/explore/" + exploreTabs[v])
 		}
+	})
+	s.pageScroll(func() {
+		s.pageHeader(locales.ExploreTitle(), exploreTabLabels(), sel)
 		switch exploreTabs[selected] {
 		case "new":
-			s.shelvesOf(c, "explore", "what is new", s.svc.Catalog.Explore)
+			s.shelvesOf("explore", "what is new", s.svc.Catalog.Explore)
 		case "charts":
-			s.shelvesOf(c, "charts", "the charts", s.svc.Catalog.Charts)
+			s.shelvesOf("charts", "the charts", s.svc.Catalog.Charts)
 		case "moods":
-			s.moods(c)
+			s.moods()
 		}
 	})
 }
 
 // shelvesOf shows the shelves load gives.
-func (s *shell) shelvesOf(c *ui.Context, key, what string, load func(ctx context.Context) ([]media.Shelf, error)) {
+func (s *shell) shelvesOf(key, what string, load func(ctx context.Context) ([]media.Shelf, error)) {
 	res := fetch(s, key, load)
 	switch {
 	case !res.done:
-		s.loading(c)
+		s.loading()
 	case res.err != nil:
-		s.problem(c, res.err, func() { s.forget(key) })
+		s.problem(res.err, func() { s.forget(key) })
 	case len(res.value) == 0:
-		s.emptyLine(c, locales.ExploreNothingHere())
+		s.emptyLine(locales.ExploreNothingHere())
 	default:
-		s.shelves(c, key, res.value)
+		s.shelves(key, res.value)
 	}
 	_ = what
 }
 
 // moods shows the moods and genres as flat tiles, by group.
-func (s *shell) moods(c *ui.Context) {
+func (s *shell) moods() {
 	res := fetch(s, "moods", s.svc.Catalog.Moods)
 	switch {
 	case !res.done:
-		s.loading(c)
+		s.loading()
 		return
 	case res.err != nil:
-		s.problem(c, res.err, func() { s.forget("moods") })
+		s.problem(res.err, func() { s.forget("moods") })
 		return
 	}
 	n := 0
 	for gi, g := range res.value {
-		s.sectionTitle(c, g.Title)
-		ui.Grid(c.Key("moods-"+count(gi))).Columns(s.moodColumns(c)).GapX(8).GapY(8).Margin(0, 0, 48).Children(func() {
+		s.sectionTitle(g.Title)
+		ui.Box().Key("moods-"+count(gi)).Style(style.Columns(style.Repeat(s.moodColumns(), style.Fr(1))), style.GapX(8), style.GapY(8), style.Margin(0, 0, 48)).Children(func() {
 			for mi, m := range g.Moods {
 				tone := n % 4
 				n++
-				if s.moodTile(c, "mood-"+count(gi)+"-"+count(mi), tone, m.Title, locales.ExploreMoodPlaylists(m.Title)) {
-					s.navigate(moodPath(m.Params))
-				}
+				params := m.Params
+				s.moodTile("mood-"+count(gi)+"-"+count(mi), tone, m.Title, locales.ExploreMoodPlaylists(m.Title), func() {
+					s.navigate(moodPath(params))
+				})
 			}
 		})
 	}
 }
 
-func (s *shell) moodColumns(c *ui.Context) int {
-	return max(2, int(s.paneWidth(c)-2*s.lk.gutter)/180)
+func (s *shell) moodColumns() int {
+	return max(2, int(s.paneWidth()-2*s.lk.gutter)/180)
 }
 
 // moodTile is a flat tile of title, label telling what it opens.
-func (s *shell) moodTile(c *ui.Context, key string, tone int, title, label string) bool {
+func (s *shell) moodTile(key string, tone int, title, label string, open func()) {
 	k := &s.lk
-	t := s.buttonBase(c.Key(key)).Height(96).Padding(12).AlignItems(ui.Start).Justify(ui.Start).Background(k.tile(tone)).
-		Radius(k.radius).Label(label).Cursor(ui.CursorPointer)
-	if k.moves() {
-		s.pressMotion(t, 0.97)
-	} else if t.Pressed() {
-		t.Scale(0.97, 0.97)
+	attrs := []style.Attr{
+		style.Height(96), style.Padding(12), style.Align(style.Start), style.Justify(style.Start),
+		style.Background(k.tile(tone)), style.Radius(k.radius), style.Cursor(style.CursorPointer),
+		style.Pressed(style.Scale(0.97)),
 	}
+	if k.moves() {
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
+	}
+	t := s.buttonBase().Style(attrs...).Label(label)
+	t.OnClick(open)
 	t.Children(func() {
-		ui.Text(c, k.words(title)).FontSize(k.size(1.375)).FontWeight(k.titleWeight()).Font(k.display).TextColor(k.tileText).MaxLines(2)
+		ui.Text(k.words(title)).Style(style.FontSize(k.size(1.375)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.TextColor(k.tileText), style.MaxLines(2))
 	})
-	return t.Clicked()
 }
 
 // moodPage shows the playlists of a mood or a genre.
-func (s *shell) moodPage(c *ui.Context, params string) {
+func (s *shell) moodPage(params string) {
 	key := "mood:" + params
 	res := fetch(s, key, func(ctx context.Context) (app.MoodPage, error) { return s.svc.Catalog.Mood(ctx, params) })
-	s.pageScroll(c, func() {
+	s.pageScroll(func() {
 		title := locales.ExploreMood()
 		if res.done && res.err == nil && res.value.Title != "" {
 			title = res.value.Title
 		}
-		s.pageHeader(c, title, nil, nil)
+		s.pageHeader(title, nil, nil)
 		switch {
 		case !res.done:
-			s.loading(c)
+			s.loading()
 		case res.err != nil:
-			s.problem(c, res.err, func() { s.forget(key) })
+			s.problem(res.err, func() { s.forget(key) })
 		default:
-			s.shelves(c, key, res.value.Shelves)
+			s.shelves(key, res.value.Shelves)
 		}
 	})
 }
@@ -147,15 +153,17 @@ func (s *shell) youtubePlaylists() *loaded[[]media.Playlist] {
 	return wholeList(s, "youtube:playlists", func(ctx context.Context) ([]media.Playlist, error) { return list(s, ctx) })
 }
 
-// keepYouTubePlaylists fetches the user's playlists on YouTube Music once
-// they're signed in, before any track menu opens: the system's menus show
-// what they held as they opened, so a menu that asked for them itself
-// said "Loading your playlists…" until it opened again (#260). Signed
-// out, nothing is asked; signing in or out, or choosing another channel,
-// forgets them, and they're asked for again.
-func (s *shell) keepYouTubePlaylists() {
-	if s.accounts().YouTube.SignedIn {
+// keepMenuLists primes track menus when account results arrive or a page
+// is built after an invalidation. System menus keep their initial contents: a
+// fetch started on open would leave the menu showing Loading (#260).
+func (s *shell) keepMenuLists() {
+	accounts := s.accounts()
+	if accounts.YouTube.SignedIn {
 		s.youtubePlaylists()
+		s.youtubeSongs()
+	}
+	if accounts.Spotify.SignedIn {
+		s.spotifyPlaylists()
 	}
 }
 
@@ -168,11 +176,11 @@ func (s *shell) addToMenus(m *ui.Menu, tracks []media.Track) {
 	}
 	t := tracks[0]
 	m.Submenu(locales.ExploreAddToYouTube(), func(m *ui.Menu) {
-		if m.Item(locales.ExploreNewPlaylist()).Chosen() {
+		m.Item(locales.ExploreNewPlaylist()).OnClick(func() {
 			s.promptName(locales.ExploreNewYouTubePlaylist(), locales.RailName(), t.Title, locales.RailCreate(), func(name string) {
 				s.createYouTubePlaylist(name, []media.Track{t}, nil)
 			})
-		}
+		})
 		own := s.youtubePlaylists()
 		switch {
 		case !own.done:
@@ -196,9 +204,9 @@ func (s *shell) addToMenus(m *ui.Menu, tracks []media.Track) {
 			if p.Collaborative && !p.Mine && p.Owner != "" {
 				label += " · " + p.Owner
 			}
-			if m.Item(label).Chosen() {
+			m.Item(label).OnClick(func() {
 				s.addToYouTubePlaylist(p, t)
-			}
+			})
 		}
 		if len(editable) == 0 {
 			m.Item(locales.ExploreNoPlaylists()).Disabled(true)
@@ -211,17 +219,17 @@ func (s *shell) addToMenus(m *ui.Menu, tracks []media.Track) {
 // mixItems are the items of Add to mix, of a track's menu or of the bar
 // of the tracks selected: New mix…, then the user's mixes.
 func (s *shell) mixItems(m *ui.Menu, tracks []media.Track) {
-	if m.Item(locales.ExploreNewMixItem()).Chosen() {
+	m.Item(locales.ExploreNewMixItem()).OnClick(func() {
 		s.newMixOf(tracks)
-	}
+	})
 	mixes := s.svc.Collection.Playlists()
 	if len(mixes) > 0 {
 		m.Separator()
 	}
 	for _, p := range mixes {
-		if m.Item(p.Title).Chosen() {
+		m.Item(p.Title).OnClick(func() {
 			s.addToMix(p, tracks)
-		}
+		})
 	}
 }
 
@@ -238,7 +246,7 @@ func (s *shell) addToMix(p media.Playlist, tracks []media.Track) {
 // title, and runs done with it, if any.
 func (s *shell) createYouTubePlaylist(title string, tracks []media.Track, done func(media.Playlist)) {
 	if slices.ContainsFunc(tracks, func(t media.Track) bool { return t.Source != media.SourceYouTube }) {
-		s.notes = append(s.notes, notice(locales.ExploreFinding()))
+		s.pushNote(notice(locales.ExploreFinding()))
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -246,11 +254,11 @@ func (s *shell) createYouTubePlaylist(title string, tracks []media.Track, done f
 		p, err := s.svc.Collection.CreateYouTubePlaylist(ctx, title, tracks)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, player.Notice{Message: locales.ExploreCouldntCreate(title, err.Error()), Error: true})
+				s.pushNote(player.Notice{Message: locales.ExploreCouldntCreate(title, err.Error()), Error: true})
 				return
 			}
 			s.keepPlaylist("youtube:playlists", p)
-			s.notes = append(s.notes, notice(locales.ExploreCreatedOnYouTube(p.Title)))
+			s.pushNote(notice(locales.ExploreCreatedOnYouTube(p.Title)))
 			if done != nil {
 				done(p)
 			}
@@ -268,9 +276,9 @@ func (s *shell) newMixOf(tracks []media.Track) {
 	s.promptName(locales.RailNewMix(), locales.RailName(), value, locales.RailCreate(), func(name string) {
 		p, err := s.svc.Collection.CreatePlaylist(name, "", tracks)
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, notice(locales.ExploreCreated(p.Title)))
+		s.pushNote(notice(locales.ExploreCreated(p.Title)))
 	})
 }

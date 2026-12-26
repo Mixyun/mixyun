@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -15,42 +16,44 @@ import (
 func init() { addSettings("about", 10, (*shell).mixmusicSettings) }
 
 // mixmusicSettings tell of this copy of MixMusic, and of a newer one.
-func (s *shell) mixmusicSettings(c *ui.Context) {
+func (s *shell) mixmusicSettings() {
 	k := &s.lk
 	info := s.svc.System.Info()
 	u := s.svc.System.Updates()
-	s.group(c, "Mixyun", func() {
+	s.group("Mixyun", func() {
 		version := "Mixyun " + info.Version + " · " + info.Platform + " " + info.Arch
 		if build, ok := buildName(u.Kind); ok {
 			version += " · " + build
 		}
-		s.row(c, locales.AboutVersion(), version, func() {})
-		s.releaseRow(c, u)
+		s.row(locales.AboutVersion(), version, func() {})
+		s.releaseRow(u)
 		// Its links go under it, as they are many.
 		about := locales.AboutDescription(info.DataDir)
-		s.found(c, "Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
-			ui.Column(c).Gap(4).Padding(14, 0).Children(func() {
-				ui.Text(c, "Mixyun").FontSize(k.bodySize())
-				ui.Text(c, about).FontSize(k.smallSize()).TextColor(k.muted)
-				ui.Row(c).Gap(8).Wrap().Margin(12, 0, 0).Children(func() {
+		s.found("Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
+			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
+				ui.Text("Mixyun").Style(style.FontSize(k.bodySize()))
+				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+				ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(12, 0, 0, 0)).Children(func() {
 					// Mixyun's, and MixMusic, which it comes from and credits.
 					const repo, upstream = "https://github.com/Mixyun/mixyun", "https://github.com/fzn0x/mixmusic"
-					if s.button(c, "source", locales.AboutSourceCode(), false).Clicked() {
+					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo)
-					}
-					if s.button(c, "upstream", locales.AboutUpstream(), false).Clicked() {
+					})
+					s.button("upstream", locales.AboutUpstream(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(upstream)
-					}
-					if s.button(c, "contribute", locales.AboutContribute(), false).Clicked() {
+					})
+					s.button("contribute", locales.AboutContribute(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo + "/blob/main/CONTRIBUTING.md")
-					}
-					if s.button(c, "report", locales.AboutReport(), false).Clicked() {
+					})
+					s.button("report", locales.AboutReport(), false).OnClick(func() {
 						go func() { _ = s.svc.System.OpenExternal(s.svc.System.ReportURL(context.Background())) }()
-					}
-					if opensFolders() && s.button(c, "logs", locales.AboutOpenLogs(), false).Clicked() {
-						if err := s.svc.System.OpenLogsFolder(); err != nil {
-							s.notes = append(s.notes, noticeOf(err))
-						}
+					})
+					if opensFolders() {
+						s.button("logs", locales.AboutOpenLogs(), false).OnClick(func() {
+							if err := s.svc.System.OpenLogsFolder(); err != nil {
+								s.pushNote(noticeOf(err))
+							}
+						})
 					}
 				})
 			})
@@ -62,44 +65,71 @@ func init() { addSettings("about", 30, (*shell).licenseSettings) }
 
 // licenseSettings show the licenses of what MixMusic is made of: on a
 // phone, under a row that unfolds them, unless the search looks in them.
-func (s *shell) licenseSettings(c *ui.Context) {
+func (s *shell) licenseSettings() {
 	k := &s.lk
-	s.group(c, locales.AboutLicenses(), func() {
-		if onPhone && !s.find.on() {
-			label := locales.AboutShow()
-			if s.licensesShown {
-				label = locales.AboutHide()
-			}
-			s.row(c, locales.AboutLicenses(), "", func() {
-				if s.button(c, "licenses", label, false).Clicked() {
-					s.licensesShown = !s.licensesShown
-				}
-			})
-			if !s.licensesShown {
-				return
-			}
+	pg := s.find.building
+	shown := ui.NewSignal(s.licensesShown)
+	open := ui.NewSignal(s.licenseOpen)
+	searching := func() bool {
+		if pg == nil {
+			return false
 		}
-		for i, n := range append(s.svc.System.Notices(), fontNotices()...) {
-			open := s.licenseOpen == i
-			// A license's text shows with its row.
-			s.found(c, noticeName(n), "", func() {
-				s.row(c, noticeName(n), "", func() {
-					label := locales.AboutShow()
-					if open {
-						label = locales.AboutHide()
+		return pg.searchingQ(pg.query.Get())
+	}
+	s.group(locales.AboutLicenses(), func() {
+		if onPhone {
+			s.row(locales.AboutLicenses(), "", func() {
+				label := func() string {
+					if shown.Get() {
+						return locales.AboutHide()
 					}
-					if s.button(c, "license-"+count(i), label, false).Clicked() {
-						if open {
-							s.licenseOpen = -1
-						} else {
-							s.licenseOpen = i
-						}
-					}
-				})
-				if open {
-					ui.Text(c, n.Text).FontSize(k.captionSize()).Font(monospace()).TextColor(k.muted).Padding(8, 0).Selectable()
+					return locales.AboutShow()
 				}
+				s.button("licenses", "", false).Label(func() string { return label() }).OnClick(func() {
+					next := !shown.Peek()
+					shown.Set(next)
+					s.licensesShown = next
+				}).Children(func() {
+					ui.Text(label()).Style(style.FontSize(k.bodySize()))
+				})
 			})
+		}
+		list := ui.Column()
+		list.Children(func() {
+			for i, n := range append(s.svc.System.Notices(), fontNotices()...) {
+				i, n := i, n
+				name := noticeName(n)
+				s.found(name, "", func() {
+					s.row(name, "", func() {
+						label := func() string {
+							if open.Get() == i {
+								return locales.AboutHide()
+							}
+							return locales.AboutShow()
+						}
+						s.button("license-"+count(i), "", false).Label(func() string { return label() }).OnClick(func() {
+							if open.Peek() == i {
+								open.Set(-1)
+								s.licenseOpen = -1
+							} else {
+								open.Set(i)
+								s.licenseOpen = i
+							}
+						}).Children(func() {
+							ui.Text(label()).Style(style.FontSize(k.bodySize()))
+						})
+					})
+					ui.Show(func() bool { return open.Get() == i }, func() {
+						ui.Text(n.Text).Style(
+							style.FontSize(k.captionSize()), style.Font(monospace()),
+							style.TextColor(k.muted), style.Padding(8, 0, 8, 0),
+						).Selectable()
+					})
+				})
+			}
+		})
+		if onPhone {
+			list.Hidden(func() bool { return !shown.Get() && !searching() })
 		}
 	})
 }

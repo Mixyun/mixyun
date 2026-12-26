@@ -55,11 +55,12 @@ func clipShell(t *testing.T) (*shell, *ui.Tester, *fakePage, *testClips) {
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	page := newFakePage()
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
 	s.video.link = newVideoLink(page.call, func() time.Duration { return 0 }, func(st videoStatus) {
-		s.update(func() { s.videoTold(st) })
+		s.updateNoPage(func() { s.videoTold(st) })
 	})
 	t.Cleanup(s.video.link.close)
 	s.p.PlayTracks([]media.Track{testTracks[0]}, 0)
@@ -93,7 +94,7 @@ func TestNowPlayingClip(t *testing.T) {
 	if _, ok := tt.Find("Visualizer"); ok {
 		t.Error("the visualizer draws over the clip")
 	}
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if !slices.Contains(tt.Menu(), "Find the moving cover again") {
 		t.Errorf("right-clicking the clip opens %q", tt.Menu())
 	}
@@ -125,8 +126,9 @@ func TestNowPlayingClipFails(t *testing.T) {
 		page.mu.Lock()
 		page.status = videoStatus{Src: src, Failed: "the clip showed no new frame for 5 seconds"}
 		page.mu.Unlock()
+		was := s.p.State().Playing
 		s.p.Toggle()
-		s.settle(t, func(st player.State) bool { return st.Playing == !s.st.Playing })
+		s.settle(t, func(st player.State) bool { return st.Playing != was })
 		tt.Frame()
 	}
 	fail(first)
@@ -224,7 +226,7 @@ func TestPhoneSheetClip(t *testing.T) {
 	onPhone = true
 	s, tt, page, _ := clipShell(t)
 	track := testTracks[0]
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	show(s, tt, "/")
 	click(t, s, tt, "Open now playing")
 	framesUntil(t, s, tt, page, "playing: true, active: true")
@@ -233,10 +235,10 @@ func TestPhoneSheetClip(t *testing.T) {
 	if !ok {
 		t.Fatalf("the sheet shows no clip: %q", tt.Texts())
 	}
-	if r.W != r.H || r.W > 390 {
+	if max(r.W-r.H, r.H-r.W) > 0.001 || r.W > 390 {
 		t.Errorf("the sheet's clip is %v × %v", r.W, r.H)
 	}
-	if v := tt.WebViewAt(r.X+r.W/2, r.Y+r.H/2); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}); v != nil {
 		t.Error("the page takes the finger")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -47,22 +48,44 @@ func (s *phoneSearchScroll) follow(y float32, focused bool) {
 // it, and the page shows in the room around it. It slides away as the page
 // scrolls through results, and comes back as it scrolls up, unless the
 // user edits the query.
-func (s *shell) phoneSearchBar(c *ui.Context, newSearch bool) {
+func (s *shell) phoneSearchBar(newSearch bool) {
 	state := &s.phone.search
-	bar := ui.Row(c.Key("phone-search")).Absolute().Top(0).Left(0).Right(0).
-		Height(phoneSearchHeight).Padding(phoneSearchPadding, phoneGutter).PassThrough()
-	focused := s.searchBox.Focused(c)
+	focus := s.searchFocused
+	if focus == nil {
+		focus = ui.NewSignal(false)
+	}
+	focused := focus.Peek()
+	sc := s.pageScrolled()
 	target := float32(0)
-	if newSearch || strings.TrimSpace(s.router.Query("q")) == "" {
+	if newSearch || strings.TrimSpace(ui.Untrack(func() string { return s.router.Query("q") })) == "" {
 		state.reveal(s.pageY())
-		bar.Jump("slide", 0)
-	} else if s.here.built && s.here.path == s.router.Path() {
-		sc := s.pageScrolled()
-		state.follow(min(s.pageY(), sc.MaxY), focused)
+	} else if s.here.built && s.here.path == ui.Untrack(s.router.Path) {
+		state.follow(min(s.pageY(), sc.MaxY()), focused)
 		if state.hidden {
 			target = -phoneSearchHeight
 		}
 	}
-	offset := bar.AnimateTo("slide", target, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut})
-	bar.Translate(0, offset).Hidden(offset <= -phoneSearchHeight).Children(func() { s.searchField(c) })
+	slide := ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}
+	offset := ui.NewAnimated(target, slide)
+	type followKey struct {
+		y, max  float32
+		focused bool
+	}
+	ui.Watch(func() followKey {
+		return followKey{sc.Y(), sc.MaxY(), focus.Get()}
+	}, func(v, _ followKey) {
+		state.follow(min(s.pageY(), v.max), v.focused)
+		next := float32(0)
+		if state.hidden {
+			next = -phoneSearchHeight
+		}
+		offset.Set(next)
+	})
+	bar := ui.Row().Key("phone-search").Style(
+		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0),
+		style.Height(phoneSearchHeight), style.Padding(phoneSearchPadding, phoneGutter),
+	).PassThrough(true).Style(ui.LivePose(ui.AnimatedPose{Y: offset})).Hidden(func() bool {
+		return offset.Get() <= -phoneSearchHeight
+	}).Children(func() { s.searchField() })
+	_ = bar
 }

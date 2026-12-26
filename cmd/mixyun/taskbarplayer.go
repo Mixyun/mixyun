@@ -1,9 +1,13 @@
 package main
 
 import (
+	"time"
+
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -61,57 +65,151 @@ func OpenTaskbarPlayer(a *app.App) *mygo.Window {
 }
 
 // taskbarPlayerView builds the player above the taskbar.
-func (s *shell) taskbarPlayerView(c *ui.Context) {
-	s.st = s.p.State()
+func (s *shell) taskbarPlayerView() {
+	c := ui.Current()
+	m := s.usePlayback(c)
 	s.followArtwork()
 	c.SetTheme(&s.lk.theme)
-	if c.Shortcut(0, ui.KeyEscape) {
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		go s.win.Close()
-	}
+	})
 	k := &s.lk
-	cur, ok := s.st.Current()
-	ui.Column(c).Fill().Background(k.bg).TextColor(k.text).Font(k.body).Padding(16).Gap(10).Children(func() {
-		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-			art := ui.Box(c.Key("art")).Size(taskbarPlayerArt, taskbarPlayerArt).Shrink(0).Radius(8).Clip()
-			var b *ui.Bitmap
-			if ok {
-				b = s.art.get(c, s.artAt(cur.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
-			}
-			if b == nil {
-				art.Background(k.surface3)
-			}
+	ui.Column().Style(
+		style.Width(style.Fill), style.Height(style.Fill),
+		style.Background(k.bg), style.TextColor(k.text), style.Font(k.body),
+		style.Padding(16), style.Gap(10),
+	).Children(func() {
+		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+			artBmp := ui.NewMemo(func() *ui.Bitmap {
+				t := m.Track.Get()
+				if !t.Present {
+					return nil
+				}
+				return s.art.watch(s.artAt(t.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
+			}).Get
+			art := ui.Box().Key("art").Style(
+				style.Width(taskbarPlayerArt), style.Height(taskbarPlayerArt),
+				style.NoShrink(true), style.Radius(8), style.Overflow(style.Clip),
+				style.Dynamic(func() style.Attr {
+					if artBmp() == nil {
+						return style.Background(k.surface3)
+					}
+					return style.Attr{}
+				}),
+			)
 			art.Children(func() {
-				if b != nil {
-					ui.Image(c, b).Size(taskbarPlayerArt, taskbarPlayerArt).Fit(ui.Cover)
-				}
+				ui.Dynamic(func() {
+					if b := artBmp(); b != nil {
+						ui.Image(b).Fit(ui.Cover).Style(
+							style.Width(taskbarPlayerArt), style.Height(taskbarPlayerArt),
+						)
+					}
+				})
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				title, line := k.words(locales.MiniRowNothingPlaying()), locales.MiniRowPlaySomething()
-				if ok {
-					title, line = cur.Track.Title, names(cur.Track.Artists)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+				title := func() string {
+					if t := m.Track.Get(); t.Present {
+						return t.Track.Title
+					}
+					return k.words(locales.MiniRowNothingPlaying())
 				}
-				ui.Text(c, title).FontSize(k.size(1.15)).FontWeight(k.titleWeight()).Font(k.display).SingleLine()
-				ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
-				if ok {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						s.sourceMark(c, cur.Track.Source, false)
-						ui.Text(c, sourceName(cur.Track.Source)).FontSize(k.captionSize()).TextColor(k.muted).SingleLine()
+				line := func() string {
+					if t := m.Track.Get(); t.Present {
+						return names(t.Track.Artists)
+					}
+					return locales.MiniRowPlaySomething()
+				}
+				ui.Text(title).Style(
+					style.FontSize(k.size(1.15)), style.FontWeight(style.Weight(k.titleWeight())),
+					style.Font(k.display), style.SingleLine(true),
+				)
+				ui.Text(line).Style(
+					style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true),
+				)
+				ui.Show(func() bool { return m.Track.Get().Present }, func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						ui.Dynamic(func() {
+							if t := m.Track.Get(); t.Present {
+								s.sourceMark(t.Track.Source, false)
+							}
+						})
+						ui.Text(func() string {
+							if t := m.Track.Get(); t.Present {
+								return sourceName(t.Track.Source)
+							}
+							return ""
+						}).Style(
+							style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true),
+						)
 					})
-				}
+				})
 			})
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if s.roundButton(c, "previous", "previous", locales.PlayerPrevious(), false, !ok).Clicked() {
-					s.prevTrack()
-				}
-				name, label := toggleOf(s.st)
-				if s.roundButton(c, "toggle", name, label, true, s.st.Loading || !ok && len(s.st.Queue) == 0).Clicked() {
-					s.p.Toggle()
-				}
-				if s.roundButton(c, "next", "next", locales.PlayerNext(), false, !ok).Clicked() {
-					s.nextTrack()
-				}
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				bo := s.barOptions()
+				playbackui.PreviousButton(m, bo).Style(style.Width(38), style.Height(38), style.Radius(19))
+				playbackui.ToggleButton(m, bo).Style(style.Width(48), style.Height(48), style.Radius(24))
+				playbackui.NextButton(m, bo).Style(style.Width(38), style.Height(38), style.Radius(19))
 			})
 		})
-		s.progress(c)
+		s.taskbarProgress(m)
+	})
+}
+
+// taskbarProgress is the taskbar player's progress: where the track is,
+// between its time and its length, and seeks once the user lets go.
+func (s *shell) taskbarProgress(m *playbackui.Model) {
+	k := &s.lk
+	seekVal := ui.NewSignal(m.Position.Peek().Seconds())
+	held := ui.NewSignal(false)
+	ui.Watch(func() float64 { return m.Position.Get().Seconds() }, func(pos, _ float64) {
+		if !held.Peek() {
+			seekVal.Set(pos)
+		}
+	})
+	ui.Show(func() bool { return m.Source.Get().Live }, func() {
+		ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640)).Children(func() {
+			ui.Text(k.sentence(locales.PlayerLive())).Style(
+				style.FontSize(k.captionSize()), style.TextColor(k.accent), style.Width(44), style.TextAlign(style.End),
+			)
+			ui.Slider(ui.NewSignal(1.0), 0, 1).Key("seek").Style(style.Grow(1), style.MinWidth(0)).
+				Label(locales.PlayerNoSeeking()).Disabled(true)
+			ui.Box().Style(style.Width(44))
+		})
+	}, func() {
+		ui.DynamicOn(func() time.Duration { return playbackDuration(m) }, func(dur time.Duration) {
+			hi := max(dur.Seconds(), 1)
+			ui.Row().Style(
+				style.Gap(8), style.Width(style.Fill), style.MaxWidth(640), style.Align(style.Center),
+			).Children(func() {
+				ui.Text(func() string {
+					return clock(time.Duration(seekVal.Get() * float64(time.Second)))
+				}).Style(
+					style.FontSize(k.captionSize()), style.TextColor(k.muted),
+					style.FontFeatures("tnum"), style.Width(44), style.SingleLine(true), style.TextAlign(style.End),
+				)
+				seek := ui.Slider(seekVal, 0, hi).Key("seek").Style(style.Grow(1), style.MinWidth(0)).
+					KeepFocus().Label(locales.PlayerSeek()).Disabled(func() bool { return m.Loading.Get() })
+				seek.OnPointer(func(ev ui.PointerEvent) {
+					switch ev.Kind {
+					case ui.PointerPress:
+						held.Set(true)
+					case ui.PointerRelease, ui.PointerCancel:
+						if held.Peek() {
+							held.Set(false)
+							m.Seek(time.Duration(seekVal.Peek() * float64(time.Second)))
+						}
+					}
+				})
+				seek.OnChange(func() {
+					if !held.Peek() {
+						m.Seek(time.Duration(seekVal.Peek() * float64(time.Second)))
+					}
+				})
+				playbackui.Length(m).Style(
+					style.FontSize(k.captionSize()), style.TextColor(k.muted),
+					style.FontFeatures("tnum"), style.Width(44), style.SingleLine(true),
+				)
+			})
+		})
 	})
 }

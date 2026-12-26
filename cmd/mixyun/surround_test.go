@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/player"
 )
 
@@ -59,7 +61,7 @@ func TestSurroundSetting(t *testing.T) {
 		for x := title.X + title.W; x < 1280 && s.svc.Preferences.Get().Surround != want; x += 6 {
 			for _, y := range []float32{title.Y + title.H/2, (title.Y + desc.Y + desc.H) / 2} {
 				if s.svc.Preferences.Get().Surround != want {
-					tt.ClickAt(x, y)
+					tt.ClickAt(ui.Point{X: x, Y: y})
 					s.drain()
 					tt.Frame()
 				}

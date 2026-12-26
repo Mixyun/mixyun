@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/brand"
@@ -48,8 +49,9 @@ func section(path string) string {
 const narrowWidth = 1180
 
 // Keep enough space for the transport and song when the sidebar unfolds.
-func (s *shell) canExpandRail(c *ui.Context) bool {
-	w, _ := c.Size()
+func (s *shell) canExpandRail() bool {
+	c := ui.Current()
+	w := c.Size().Peek().Width
 	return w-s.lk.rail-2*s.lk.gutter >= 440
 }
 
@@ -92,7 +94,7 @@ func (s *shell) toggleRail() {
 		return
 	}
 	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SidebarCollapsed = folded }); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
@@ -107,10 +109,22 @@ const (
 )
 
 // rail is the sidebar with navigation and the user's mixes.
-func (s *shell) rail(c *ui.Context, edges playbackEdges) {
+func (s *shell) rail(edges playbackEdges) {
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
+		}
+		return 0
+	}, func(_ uint64) {
+		s.railContent(edges)
+	})
+}
+
+func (s *shell) railContent(edges playbackEdges) {
+	c := ui.Current()
 	k := &s.lk
 	collapsed := s.railFolded()
-	path := s.router.Path()
+	path := ui.Untrack(s.router.Path)
 	current := section(path)
 	pad := float32(16)
 	if collapsed {
@@ -126,18 +140,19 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 		// The expanded playlist labels overlap the artwork.
 		railGround = withAlpha(k.bg, 0.96)
 	} else if edges.active || s.onBackdrop() {
-		railGround = ui.Color{} // the cover's backdrop shows through
+		railGround = style.Color{} // the cover's backdrop shows through
 	}
-	extra := s.playerExtra(c)
-	rail := ui.Column(c).Width(s.railWidth()).Shrink(0).Padding(0, pad, k.barRoom()-k.player).Background(railGround).Clip()
+	extra := s.playerExtra()
+	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Overflow(style.Clip), style.Padding(0, pad, k.barRoom()-k.player)}
 	if edges.active {
-		rail.Absolute().Top(0).Left(0).Bottom(0).ZIndex(2)
+		railAttrs = append(railAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.ZIndex(2))
 	}
-	edges.slide(c, rail, s.railWidth(), 0)
+	rail := ui.Column().Style(railAttrs...)
+	edges.slide(rail, s.railWidth(), 0)
 	rail.Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).Gap(railGap).Children(func() {
-			least := s.brand(c, collapsed, s.railWidth()-2*pad) + railGap + navLeast
-			_, h := c.Size()
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(railGap)).Children(func() {
+			least := s.brand(collapsed, s.railWidth()-2*pad) + railGap + navLeast
+			h := c.Size().Peek().Height
 			if !collapsed {
 				least += railGap + mixesLeast
 			}
@@ -149,33 +164,32 @@ func (s *shell) rail(c *ui.Context, edges playbackEdges) {
 					if n.id == "settings" {
 						continue
 					}
-					s.navEntry(c, "nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
+					s.navEntry("nav-"+n.id, k.words(n.label()), icon(n.icon), n.path, n.id == current, reveal)
 				}
 				for _, it := range items {
-					s.navEntry(c, "plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
+					s.navEntry("plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
 				}
 			}
 			// Keep the brand fixed and the mixes reachable even with extra plugin
 			// entries. Only introduce a scroll area when the minimum heights overflow.
 			if h-k.barRoom()-extra < least {
-				scroll := ui.Scroll(c.Key("rail-pages")).Grow(1).MinHeight(0)
-				last := ui.Local(scroll, "path", func() string { return "" })
-				reveal, *last = *last != path, path
+				scroll := ui.ScrollView().Key("rail-pages").Style(style.Grow(1), style.MinHeight(0))
+				reveal = false
 				scroll.Children(func() {
-					ui.Column(c).Gap(4).Children(buildEntries)
+					ui.Column().Style(style.Gap(4)).Children(buildEntries)
 				})
 				if !collapsed {
-					ui.Column(c).Height(mixesLeast).Shrink(0).Children(func() { s.mixes(c, path) })
+					ui.Column().Style(style.Height(mixesLeast), style.NoShrink(true)).Children(func() { s.mixes(path) })
 				}
 				return
 			}
-			ui.Column(c).Gap(4).MinHeight(navLeast).Children(buildEntries)
+			ui.Column().Style(style.Gap(4), style.MinHeight(navLeast)).Children(buildEntries)
 			if !collapsed {
-				s.mixes(c, path)
+				s.mixes(path)
 			}
 		})
-		ui.Column(c).Height(k.player + extra).Shrink(0).Justify(ui.Center).Children(func() {
-			s.navEntry(c, "nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
+		ui.Column().Style(style.Height(k.player+extra), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+			s.navEntry("nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
 		})
 	})
 }
@@ -201,11 +215,12 @@ func mustSVG(data []byte) *ui.SVG {
 // the left of that row, where the name doesn't fit beside them, nor the
 // button in the folded rail (#247): the row keeps them, and the button
 // where it fits, and the mark and name go under it. It tells its height.
-func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
-	bar := c.TitleBar()
+func (s *shell) brand(collapsed bool, inner float32) float32 {
+	c := ui.Current()
+	bar := c.TitleBar().Peek()
 	tall := max(bar.Height, 48)
 	band := func(children func()) {
-		row := ui.Row(c).Height(tall).Shrink(0).Padding(0, 0, 0, bar.Left).Gap(12)
+		row := ui.Row().Style(style.Height(tall), style.NoShrink(true), style.Padding(0, 0, 0, bar.Left), style.Gap(12))
 		if bar.Height > 0 {
 			row.DragWindow()
 		}
@@ -216,33 +231,33 @@ func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
 			if !collapsed {
 				// The mark, the two gaps and the button leave the name the
 				// rest.
-				s.logo(c, inner-26-2*12-32)
+				s.logo(inner - 26 - 2*12 - 32)
 			}
-			s.railButton(c, collapsed)
+			s.railButton(collapsed)
 		})
 		return tall
 	}
 	beside := inner-bar.Left >= 12+32
-	ui.Column(c).Shrink(0).Children(func() {
+	ui.Column().Style(style.NoShrink(true)).Children(func() {
 		band(func() {
 			if beside {
-				ui.Spacer(c)
-				s.railButton(c, collapsed)
+				ui.Spacer()
+				s.railButton(collapsed)
 			}
 		})
 		if collapsed && beside {
 			return
 		}
-		ui.Row(c).Height(40).Shrink(0).Gap(12).Children(func() {
+		ui.Row().Style(style.Height(40), style.NoShrink(true), style.Gap(12)).Children(func() {
 			if !collapsed {
 				room := inner - 26 - 12
 				if !beside {
 					room -= 12 + 32
 				}
-				s.logo(c, room)
+				s.logo(room)
 			}
 			if !beside {
-				s.railButton(c, collapsed)
+				s.railButton(collapsed)
 			}
 		})
 	})
@@ -253,27 +268,26 @@ func (s *shell) brand(c *ui.Context, collapsed bool, inner float32) float32 {
 }
 
 // logo is MixMusic's mark, and its name in what is left of room DIPs.
-func (s *shell) logo(c *ui.Context, room float32) {
+func (s *shell) logo(room float32) {
 	k := &s.lk
 	// The mark keeps its pink in every theme, as the app's icon does.
-	ui.Image(c, brandRailImage).Size(26, 26).Shrink(0)
-	size := s.wordmarkSize(c, room)
-	ui.Text(c, "mixyun").FontSize(size).FontWeight(k.displayWeight()).Font(k.display).LetterSpacing(k.tracking(-0.03, size)).
-		SingleLine().Grow(1).MinWidth(0)
+	ui.Image(brandRailImage).Style(style.Width(26), style.Height(26), style.NoShrink(true))
+	size := s.wordmarkSize(room)
+	ui.Text("mixyun").Style(style.FontSize(size), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.03, size)), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 }
 
 // railButton folds or unfolds the rail.
-func (s *shell) railButton(c *ui.Context, collapsed bool) {
-	if collapsed && !s.canExpandRail(c) {
+func (s *shell) railButton(collapsed bool) {
+	if collapsed && !s.canExpandRail() {
 		return
 	}
 	label := locales.RailCollapse()
 	if collapsed {
 		label = locales.RailExpand()
 	}
-	if s.iconButton(c, "collapse", "sidebar", label, false, 18).Clicked() {
+	s.iconButton("collapse", "sidebar", label, false, 18).OnClick(func() {
 		s.toggleRail()
-	}
+	})
 }
 
 // wordmarkFit is the size of MixMusic's name in the rail, the face, weight
@@ -290,13 +304,15 @@ type wordmarkFit struct {
 // when the theme's face is too wide for it there, as Sakura's Georgia is,
 // so that the name never shows cut. It measures the name once for each
 // face, weight and room, not every frame.
-func (s *shell) wordmarkSize(c *ui.Context, room float32) float32 {
+func (s *shell) wordmarkSize(room float32) float32 {
+	c := ui.Current()
 	k := &s.lk
 	f := wordmarkFit{font: k.display, weight: k.displayWeight(), room: room}
 	if s.wordmark.size > 0 && s.wordmark.font == f.font && s.wordmark.weight == f.weight && s.wordmark.room == f.room {
 		return s.wordmark.size
 	}
-	f.width, _ = c.MeasureText(0, ui.Span{Text: "mixyun", Font: f.font, Size: 24, Weight: f.weight, LetterSpacing: k.tracking(-0.03, 24)})
+	layout := c.ShapeText("mixyun", style.Of(style.Font(f.font), style.FontSize(24), style.FontWeight(style.Weight(f.weight)), style.LetterSpacing(k.tracking(-0.03, 24))), 1e9)
+	f.width = layout.Width
 	f.size = fitSize(24, f.width, room)
 	s.wordmark = f
 	return f.size
@@ -316,40 +332,40 @@ func fitSize(size, w, room float32) float32 {
 // navEntry is an outlined box of an icon with its lowercase label; the
 // current page floods its box with the accent. Tonal controls show it as
 // an icon and its label on an indicator (tonalNav).
-func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path string, current, reveal bool) {
+func (s *shell) navEntry(key, label string, svg *ui.SVG, path string, current, reveal bool) {
 	k := &s.lk
-	row := s.buttonBase(c.Key(key)).Label(label).Cursor(ui.CursorPointer)
+	row := s.buttonBase().Label(label).Style(style.Cursor(style.CursorPointer))
 	if current && reveal {
-		row.ScrollIntoView()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
 	if k.tonal {
-		s.tonalNav(c, row, label, svg, path, current)
+		s.tonalNav(row, label, svg, path, current)
 		return
 	}
-	row.Gap(12).Justify(ui.Start)
+	rowAttrs := []style.Attr{style.Cursor(style.CursorPointer), style.Gap(12), style.Justify(style.Start)}
+	row.Style(rowAttrs...)
 	if s.railFolded() {
 		row.Tooltip(label)
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		s.navigate(path)
-	}
-	hovered, pressed := row.Hovered(), row.Pressed()
+	})
 	row.Children(func() {
-		box := ui.Box(c).Size(42, 42).Shrink(0).Center().Radius(k.radiusSm)
+		boxAttrs := []style.Attr{style.Width(42), style.Height(42), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(k.radiusSm), style.BorderWidth(2), style.BorderColor(k.outline)}
 		ink := k.text
-		switch {
-		case current:
-			box.Background(k.accent).Border(2, k.accent)
+		if current {
+			boxAttrs = append(boxAttrs, style.Background(k.accent), style.BorderColor(k.accent))
 			ink = k.accentText
-		case pressed:
-			box.Background(k.text).Border(2, k.text)
-			ink = k.bg
-		case hovered:
-			box.Background(k.hover).Border(2, k.outline)
-		default:
-			box.Border(2, k.outline)
+		} else {
+			boxAttrs = append(boxAttrs,
+				style.Hover(style.Background(k.hover), style.BorderColor(k.outline)),
+				style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
+			)
 		}
-		box.Children(func() { ui.Icon(c, svg).FontSize(20).TextColor(ink) })
+		box := ui.Box().Style(boxAttrs...).Style(style.TextColor(ink))
+		box.Children(func() {
+			ui.Icon(svg).Style(style.FontSize(20))
+		})
 		if !s.railFolded() {
 			ink := k.text
 			if current {
@@ -361,7 +377,7 @@ func (s *shell) navEntry(c *ui.Context, key, label string, svg *ui.SVG, path str
 			if k.body != face {
 				font = k.body
 			}
-			ui.Text(c, label).FontSize(17 * k.scale).Font(font).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
+			ui.Text(label).Style(style.FontSize(17*k.scale), style.Font(font), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(label)
 		}
 	})
 }
@@ -383,92 +399,101 @@ func (s *shell) leastEntry() float32 {
 // tonalNav is a page of the rail as tonal controls show it: its icon and
 // label, the current one on an indicator in the fill of what is chosen,
 // which grows from the middle on the theme's spring as it becomes current.
-func (s *shell) tonalNav(c *ui.Context, row ui.Element, label string, svg *ui.SVG, path string, current bool) {
+func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string, current bool) {
 	k := &s.lk
 	folded := s.railFolded()
 	h := k.tonalEntry()
-	row.Height(h).MinHeight(s.leastEntry()).Shrink(1).Gap(14).Padding(0, 16).Justify(ui.Start)
+	rowAttrs := []style.Attr{style.Height(h), style.MinHeight(s.leastEntry()), style.Shrink(1), style.Gap(14), style.Padding(0, 16), style.Justify(style.Start), style.Radius(k.round(h))}
 	if folded {
-		row.Tooltip(label).Padding(0).Justify(ui.Center)
+		rowAttrs = append(rowAttrs, style.Padding(0), style.Justify(style.Center))
+		row.Tooltip(label)
 	}
-	if row.Clicked() {
+	if !current {
+		rowAttrs = append(rowAttrs,
+			style.Hover(style.Background(k.hover)),
+			style.Pressed(style.Background(k.press)),
+		)
+	}
+	row.Style(rowAttrs...)
+	row.OnClick(func() {
 		s.navigate(path)
-	}
-	switch {
-	case row.Pressed() && !current:
-		row.Background(k.press).Radius(k.round(h))
-	case row.Hovered() && !current:
-		row.Background(k.hover).Radius(k.round(h))
-	}
-	grown := float32(0)
+	})
 	if current {
-		grown = 1
-	}
-	if k.moves() {
-		grown = row.AnimateTo("indicator", grown, k.spring(true))
-	}
-	if grown > 0.01 {
 		fill, radius := k.selected, k.round(h)
-		row.Draw(func(p *ui.Painter, r ui.Rect) {
-			w := r.W * (0.5 + 0.5*grown)
-			p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y, W: w, H: r.H}, withAlpha(fill, float64(min(1, 2*grown))), min(radius, w/2))
-		})
+		if s.move.posing {
+			grow := ui.NewAnimated(0, k.spring(true))
+			row.Draw(func(p *ui.Painter, r ui.Rect) {
+				grown := grow.Peek()
+				w := r.W * (0.5 + 0.5*grown)
+				p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y, W: w, H: r.H}, withAlpha(fill, float64(min(1, 2*grown))), min(radius, w/2))
+			})
+			ui.Effect(func() {
+				grow.Get()
+				row.Repaint()
+			})
+			ui.AfterFrame(func() { grow.Set(1) })
+		} else {
+			row.Draw(func(p *ui.Painter, r ui.Rect) {
+				p.Fill(r, fill, radius)
+			})
+		}
 	}
 	ink := k.text
 	if current {
 		ink = k.selectedText
 	}
 	row.Children(func() {
-		ui.Icon(c, svg).FontSize(22).TextColor(ink).Shrink(0)
+		ui.Icon(svg).Style(style.FontSize(22), style.TextColor(ink), style.NoShrink(true))
 		if !folded {
-			t := ui.Text(c, label).FontSize(k.size(0.875)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(label)
+			t := ui.Text(label).Style(style.FontSize(k.size(0.875)), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(label)
 			k.labelWeight(t)
 		}
 	})
 }
 
 // mixes lists liked songs and the user's mixes, with their counts.
-func (s *shell) mixes(c *ui.Context, path string) {
+func (s *shell) mixes(path string) {
 	k := &s.lk
-	ui.Column(c).Grow(1).MinHeight(mixesLeast).Children(func() {
-		ui.Row(c).Justify(ui.SpaceBetween).Margin(0, 0, 8).Children(func() {
-			ui.Text(c, k.words(locales.RailYourMixes())).FontSize(k.bodySize()).TextColor(k.accent)
-			if s.iconButton(c, "new-mix", "plus", locales.RailNewMix(), false, 18).Clicked() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(mixesLeast)).Children(func() {
+		ui.Row().Style(style.Justify(style.SpaceBetween), style.Margin(0, 0, 8)).Children(func() {
+			ui.Text(k.words(locales.RailYourMixes())).Style(style.FontSize(k.bodySize()), style.TextColor(k.accent))
+			s.iconButton("new-mix", "plus", locales.RailNewMix(), false, 18).OnClick(func() {
 				s.newMix()
-			}
+			})
 		})
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			s.sideLink(c, "liked", k.words(locales.RailLikedSongs()), len(s.svc.Collection.Liked()), "/library/liked", path)
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			s.sideLink("liked", k.words(locales.RailLikedSongs()), len(s.svc.Collection.Liked()), "/library/liked", path)
 			if s.kept.Any() {
-				s.sideLink(c, "downloads", k.words(locales.RailDownloads()), s.kept.Status().Tracks, "/library/downloads", path)
+				s.sideLink("downloads", k.words(locales.RailDownloads()), s.kept.Status().Tracks, "/library/downloads", path)
 			}
 			for _, m := range s.svc.Collection.Playlists() {
-				s.sideLink(c, "mix-"+m.ID, m.Title, m.TrackCount, playlistPath(m.ID), path)
+				s.sideLink("mix-"+m.ID, m.Title, m.TrackCount, playlistPath(m.ID), path)
 			}
 		})
 	})
 }
 
-func (s *shell) sideLink(c *ui.Context, key, title string, n int, to, path string) {
+func (s *shell) sideLink(key, title string, n int, to, path string) {
 	k := &s.lk
 	tok := k.tokens()
-	link := s.buttonBase(c.Key(key)).Justify(ui.SpaceBetween).Gap(tok.Space2).Padding(tok.Space2).Radius(tok.RadiusSm).Label(title).Tooltip(title).Cursor(ui.CursorPointer)
-	if link.Clicked() {
-		s.navigate(to)
-	}
+	linkAttrs := []style.Attr{style.Justify(style.SpaceBetween), style.Gap(tok.Space2), style.Padding(tok.Space2), style.Radius(tok.RadiusSm), style.Cursor(style.CursorPointer)}
 	ink, sub := k.text, k.muted
-	switch {
-	case path == to:
-		link.Background(k.selected)
+	if path == to {
+		linkAttrs = append(linkAttrs, style.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
-	case link.Pressed():
-		link.Background(k.press)
-	case link.Hovered():
-		link.Background(k.hover)
+	} else {
+		linkAttrs = append(linkAttrs,
+			style.Hover(style.Background(k.hover)),
+			style.Pressed(style.Background(k.press)),
+		)
 	}
+	link := s.buttonBase().Style(linkAttrs...).Label(title).Tooltip(title)
+	link.OnClick(func() {
+		s.navigate(to)
+	})
 	link.Children(func() {
-		ui.Text(c, title).FontSize(k.bodySize()).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-		ui.Text(c, count(n)).FontSize(tok.TypeSmall).TextColor(sub).FontFeatures("tnum").Shrink(0)
+		ui.Text(title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		ui.Text(count(n)).Style(style.FontSize(tok.TypeSmall), style.TextColor(sub), style.FontFeatures("tnum"), style.NoShrink(true))
 	})
 }
 
@@ -477,10 +502,10 @@ func (s *shell) newMix() {
 	s.promptName(locales.RailNewMix(), locales.RailName(), "", locales.RailCreate(), func(name string) {
 		p, err := s.svc.Collection.CreatePlaylist(name, "", nil)
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, player.Notice{Message: locales.RailMixCreated(p.Title)})
+		s.pushNote(player.Notice{Message: locales.RailMixCreated(p.Title)})
 		s.navigate(playlistPath(p.ID))
 	})
 }
