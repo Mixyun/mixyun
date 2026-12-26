@@ -12,7 +12,7 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-// topBar holds the history arrows, the refresh button and the search box,
+// topBar holds the history arrows and the refresh button,
 // then the head of the page shown once the page scrolled it away
 // (topBarHead). Under a hidden title bar, it keeps clear of the window's
 // controls and drags the window.
@@ -38,7 +38,6 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 			}
 			s.refreshButton(c)
 		})
-		s.searchField(c)
 		s.topBarHead(c)
 		if s.desktopPlaying() {
 			s.playbackExtras(c)
@@ -60,8 +59,8 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 // for suggestions.
 const suggestPause = 180 * time.Millisecond
 
-// searchField is the 36px outlined box that searches both services, or,
-// with tonal controls, a filled one, outlined in the accent while focused.
+// searchField sits above the rail's pages. In a folded rail the same
+// input shows just its magnifier until focused, then opens over the page.
 // A phone's is a pill over the page, frosted as the bars at the foot are.
 // It suggests searches below it: what was typed, which Enter searches, then
 // YouTube Music's suggestions for it, or the recent searches while it is
@@ -71,41 +70,28 @@ const suggestPause = 180 * time.Millisecond
 func (s *shell) searchField(c *ui.Context) {
 	k := &s.lk
 	phone := s.phone.on
-	box := ui.Row(c).Height(36).MaxWidth(520).Grow(1).Shrink(1).MinWidth(160).Gap(8).PaddingX(12).
-		Radius(k.round(36)).Background(k.bg).Cursor(ui.CursorText)
-	if s.nowControls.active {
-		box.MinWidth(64)
-	}
+	focused := s.searchBox.Focused(c)
+	folded := !phone && s.railFolded()
+	box := ui.Row(c.Key("search-field")).Cursor(ui.CursorText)
 	if phone {
+		box.MaxWidth(520).Grow(1).MinWidth(160).Gap(8).PaddingX(12)
 		s.floatingPill(box, phoneSearchFieldHeight)
-	}
-	if k.pill {
-		box.PaddingX(16)
+		if k.pill {
+			box.PaddingX(16)
+		}
+	} else {
+		box.Height(railSearchHeight).Shrink(0).Radius(k.radiusSm).Background(k.surface2).Border(1, k.border)
+		if folded && focused {
+			box.Width(k.rail - 2*railPadding).Background(k.raised)
+		}
 	}
 	if box.Clicked() {
 		s.searchBox.Focus()
 	}
-	focused := s.searchBox.Focused(c)
 	ink := k.muted
-	switch {
-	case focused:
+	if focused {
 		box.Border(2, k.accent)
 		ink = k.text
-	case s.nowControls.active:
-		box.Background(ui.Transparent)
-	case phone:
-		// The pill's ground, which the blur shows the page through.
-	case k.tonal:
-		box.Background(k.surface2)
-	default:
-		box.Border(2, k.outline)
-	}
-	if focused && k.tonal && !phone {
-		box.Background(k.surface2)
-	}
-	if s.onBackdrop() && !phone && (!s.nowControls.active || focused) {
-		// Over the cover's backdrop, the field is a shade of it, as the player bar.
-		box.Background(withAlpha(k.bg, 0.3))
 	}
 	search := func(q string) {
 		if q = strings.TrimSpace(q); q != "" {
@@ -119,7 +105,11 @@ func (s *shell) searchField(c *ui.Context) {
 		}
 	}
 	box.Children(func() {
-		ui.Icon(c, icon("search")).FontSize(18).TextColor(ink)
+		if phone {
+			ui.Icon(c, icon("search")).FontSize(18).TextColor(ink)
+		} else {
+			ui.Icon(c, icon("search")).Absolute().Left(12).Top(9).FontSize(16).TextColor(ink).IgnoreInput(true)
+		}
 		cb := ui.ComboboxBase(c.Key("search"), &s.query)
 		if show := s.showSuggestions; show != nil && (focused || !*show) {
 			cb.SetOpen(*show)
@@ -127,8 +117,13 @@ func (s *shell) searchField(c *ui.Context) {
 		}
 		in := keyboard(cb.Input, fieldFind).Grow(1).MinWidth(0).Bind(&s.searchBox).
 			Label(locales.TopbarSearch()).FontSize(k.bodySize())
-		if !s.phone.on { // a phone's box is the magnifier alone
-			in.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
+		if !phone {
+			in.AlignSelf(ui.Stretch)
+			if folded && !focused {
+				in.Opacity(0)
+			} else {
+				in.Padding(0, 12, 0, 34).Placeholder(k.words(locales.RailSearch()))
+			}
 		}
 		changed := in.Changed()
 		if changed {
@@ -172,7 +167,13 @@ func (s *shell) searchField(c *ui.Context) {
 				}
 			})
 		})
-		if v, ok := cb.Chosen(); ok {
+		v, chosen := cb.Chosen()
+		if folded && (chosen || in.Submitted() || in.Shortcut(0, ui.KeyEscape)) {
+			// Release the editor so it folds away from the result title.
+			box.Focus()
+			c.Invalidate()
+		}
+		if chosen {
 			v = typedChoice(v, s.query, changed)
 			// The choice comes as the popup closes, which then built no rows.
 			if it, ok := suggestedOf(s.suggested.Items, v); ok {

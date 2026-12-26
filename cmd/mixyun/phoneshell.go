@@ -478,7 +478,7 @@ func (s *shell) morePages() []navItem {
 	var pages []navItem
 	for _, n := range s.railPages() {
 		switch n.id {
-		case "home", "search", "roam", "library", "settings":
+		case "home", "roam", "library", "settings":
 			continue
 		case "stats":
 			if !s.set.SourceOn(settings.SourcePodcasts) {
