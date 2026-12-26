@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"time"
@@ -262,7 +263,14 @@ func (pl *plugin) natives() *sobek.Object {
 		opts := pluginsources.Options{SelectQuality: selectQuality}
 		if status := optional(12, "auth.status"); status != nil {
 			opts.Auth.Status = func(ctx context.Context) (pluginsources.AccountStatus, error) {
-				return sourceJSON[pluginsources.AccountStatus](pl, ctx, status)
+				// Older sources may return non-string IDs. Keep their profile usable
+				// without treating a rounded number as a stable identity.
+				result, err := sourceJSON[struct {
+					pluginsources.AccountStatus
+					ID json.RawMessage `json:"id"`
+				}](pl, ctx, status)
+				_ = json.Unmarshal(result.ID, &result.AccountStatus.ID)
+				return result.AccountStatus, err
 			}
 		}
 		if signOut := optional(13, "auth.signOut"); signOut != nil {
@@ -289,6 +297,13 @@ func (pl *plugin) natives() *sobek.Object {
 		if liked := optional(17, "library.liked"); liked != nil {
 			opts.Liked = func(ctx context.Context) ([]media.Track, error) {
 				return sourceJSON[[]media.Track](pl, ctx, liked)
+			}
+		}
+		if write := optional(24, "library.setLiked"); write != nil {
+			pl.requirePermission("library.likes.write")
+			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) error {
+				_, err := pl.callJSON(ctx, write, id, liked, account)
+				return err
 			}
 		}
 		if tags := optional(18, "roamTags"); tags != nil {

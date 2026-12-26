@@ -36,6 +36,8 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	const songID = "186016"
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
+	var changes atomic.Int32
+	var confirmations atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method", http.StatusMethodNotAllowed)
@@ -64,11 +66,33 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 				return
 			}
 			fmt.Fprint(w, `{"code":200,"profile":{"userId":7,"nickname":"Listener","vipType":1,"avatarUrl":"https://p1.music.126.net/avatar.jpg"}}`)
+		case "/weapi/radio/like":
+			if c, err := r.Cookie("MUSIC_U"); err != nil || c.Value != "mock-session" {
+				fmt.Fprint(w, `{"code":301}`)
+				return
+			}
+			changes.Add(1)
+			fmt.Fprint(w, `{"code":200}`)
+		case "/weapi/song/like/get":
+			if c, err := r.Cookie("MUSIC_U"); err != nil || c.Value != "mock-session" {
+				fmt.Fprint(w, `{"code":301}`)
+				return
+			}
+			confirmations.Add(1)
+			if changes.Load() == 1 {
+				fmt.Fprint(w, `{"code":200,"ids":[]}`)
+			} else {
+				fmt.Fprintf(w, `{"code":200,"ids":[%s]}`, songID)
+			}
 		case "/weapi/user/playlist":
 			fmt.Fprint(w, `{"code":200,"playlist":[{"id":100,"name":"Favorites","trackCount":1,"creator":{"userId":7,"nickname":"Listener"}}]}`)
 		case "/weapi/playlist/list":
 			fmt.Fprint(w, `{"code":200,"playlists":[{"id":100}]}`)
 		case "/weapi/v6/playlist/detail":
+			if changes.Load() == 1 {
+				fmt.Fprint(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":0,"trackIds":[]}}`)
+				return
+			}
 			fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":1,"trackIds":[{"id":%s}]}}`, songID)
 		case "/weapi/v3/song/detail":
 			fmt.Fprintf(w, `{"code":200,"songs":[{"id":%s,"name":"晴天","ar":[{"name":"周杰伦"}],"dt":269000}],"privileges":[{"id":%s,"pl":320000}]}`, songID, songID)
@@ -179,6 +203,33 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	suggestions, err := h.a.PluginSources().Suggestions(t.Context(), source, "晴天")
 	if err != nil || !gotSuggestion.Load() || len(suggestions.Searches) != 2 || len(suggestions.Items) != 1 {
 		t.Fatalf("suggestions = %+v, %v, asked=%v", suggestions, err, gotSuggestion.Load())
+	}
+	// Older external fixtures expose only the read-only library.
+	if entry.CanSetLiked {
+		shown, err := reg.Account(ctx, source)
+		if err != nil || shown.ID != "7" {
+			t.Fatalf("account identity: %v", err)
+		}
+		for _, liked := range []bool{false, true} {
+			grant, err := reg.AllowLikes(source, shown)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := reg.SetLiked(ctx, grant, track, liked); err != nil {
+				t.Fatal(err)
+			}
+			reg.ReleaseLikes(grant)
+			got, err := reg.Liked(ctx, source)
+			if err != nil || (liked && (len(got) != 1 || got[0].ID != id)) || (!liked && len(got) != 0) {
+				t.Fatalf("refresh after liked=%v: %+v, %v", liked, got, err)
+			}
+			if err := reg.SetLiked(ctx, grant, track, liked); err != pluginsources.ErrLikeConsent {
+				t.Fatalf("reused approval: %v", err)
+			}
+		}
+		if changes.Load() != 2 || confirmations.Load() != 2 {
+			t.Fatalf("got %d favorite requests and %d confirmations", changes.Load(), confirmations.Load())
+		}
 	}
 	resolvedBeforeSignOut, err := reg.Resolve(ctx, track)
 	if err != nil {
