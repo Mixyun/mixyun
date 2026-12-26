@@ -15,6 +15,7 @@ package main
 // nothing, and macOS with the momentum that starts.
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -257,11 +258,41 @@ func (s *shell) pullInput(ev ui.ScrollEvent) bool {
 	p := &s.pull
 	s.pullAt()
 	sc := s.pageScrolled()
+	inside := p.inside
 	taken, refresh := p.take(ev, ui.Current().Now(), sc.Y() <= 0 && !sc.Scrolling(), s.nothingToRefresh() || s.refreshing())
 	if refresh {
 		s.refreshPage()
 	}
-	return taken
+	if taken || inside || ev.Mods != 0 || ev.DY == 0 || abs32(ev.DX) >= abs32(ev.DY) {
+		return taken
+	}
+	if s.pagePath == "/library/liked" || strings.HasPrefix(s.pagePath, "/playlist/") {
+		return scrollPlaylist(sc, ev)
+	}
+	return false
+}
+
+// Accumulate notches that arrive before the previous glide finishes. A
+// reversal starts at the displayed position so it takes effect immediately.
+func scrollPlaylist(sc *ui.ScrollState, ev ui.ScrollEvent) bool {
+	y := sc.Y()
+	dy := 2 * ev.DY
+	if ev.Precise {
+		dy = 1.5 * ev.DY
+	}
+	if _, target, ok := sc.Target(); ok && (target-y)*dy > 0 && target <= sc.MaxY() {
+		y = target
+	}
+	to := min(max(y+dy, 0), sc.MaxY())
+	if to == y && y == sc.Y() {
+		return false
+	}
+	if ev.Precise || ui.Current().Preferences().ReduceMotion {
+		sc.ScrollTo(sc.X(), to)
+	} else {
+		sc.ScrollTo(sc.X(), to, ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut})
+	}
+	return true
 }
 
 // scrollsInside is the input handler of a scroller inside a page, as the
