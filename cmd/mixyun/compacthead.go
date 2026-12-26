@@ -166,7 +166,7 @@ func (s *shell) shownHead() (*barHead, bool) {
 // button: narrower, the download is in its menu.
 const barRoom = 300
 
-// topBarHead takes the room of the top bar between the search box and the
+// topBarHead takes the room of the top bar between the refresh button and the
 // command palette's button. Once the page shown scrolled its head away, it
 // shows the head there, small: the artwork, the title, which an ellipsis
 // ends where it's long, and the head's play, shuffle and download, which
