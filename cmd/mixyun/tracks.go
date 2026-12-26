@@ -49,24 +49,31 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 	s.pickList(list, key, tracks)
 	type rowRange struct{ from, to int }
 	list.Children(func() {
-		ui.DynamicOn(func() rowRange {
+		visible := ui.NewMemo(func() rowRange {
 			_ = s.pageViewKey()
 			from, to := s.nearRows(key, list, len(tracks), s.lk.row)
 			return rowRange{from, to}
-		}, func(rg rowRange) {
-			from, to := rg.from, rg.to
-			// The rows far from the view take their room, and build nothing.
-			if from > 0 {
-				ui.Box().Style(style.Height(float32(from) * s.lk.row))
-			}
-			for i := from; i < to; i++ {
-				t := tracks[i]
-				s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
-			}
-			if to < len(tracks) {
-				ui.Box().Style(style.Height(float32(len(tracks)-to) * s.lk.row))
-			}
 		})
+		// This list owns one snapshot of tracks. Use positions so duplicate
+		// songs have distinct rows and scrolling retains the overlap.
+		spacer := func(n int) {
+			if n > 0 {
+				ui.Box().Style(style.Height(float32(n) * s.lk.row))
+			}
+		}
+		ui.DynamicOn(func() int { return visible.Get().from }, spacer)
+		ui.For(func() []int {
+			r := visible.Get()
+			indices := make([]int, r.to-r.from)
+			for i := range indices {
+				indices[i] = r.from + i
+			}
+			return indices
+		}, func(i int) int { return i }, func(i int) {
+			t := tracks[i]
+			s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
+		})
+		ui.DynamicOn(func() int { return len(tracks) - visible.Get().to }, spacer)
 	})
 }
 
