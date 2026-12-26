@@ -16,7 +16,7 @@ func init() { addSettings(audioRows, 20, (*shell).loudnessRow) }
 func (s *shell) loudnessRow() {
 	rev := ui.NewSignal(0)
 	stop := s.a.Watch(func() {
-		s.update(func() { rev.Set(rev.Peek() + 1) })
+		s.postUI(func() { rev.Set(rev.Peek() + 1) })
 	})
 	ui.OnCleanup(stop)
 	desc := func() string {

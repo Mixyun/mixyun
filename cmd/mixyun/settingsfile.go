@@ -147,7 +147,7 @@ func sentence(text string) string {
 func (s *shell) settingsFileProblem() {
 	problem := ui.NewSignal(s.file.Problem)
 	stop := s.a.Watch(func() {
-		s.update(func() { problem.Set(s.file.Problem) })
+		s.postUI(func() { problem.Set(s.file.Problem) })
 	})
 	ui.OnCleanup(stop)
 	ui.DynamicOn(problem.Get, func(p string) {
