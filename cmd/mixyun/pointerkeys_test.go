@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -19,7 +20,9 @@ import (
 // pressSpace presses Space as a keyboard types it: the key goes down, its
 // text comes, and the key goes up.
 func pressSpace(s *shell, tt *ui.Tester) {
-	tt.TypeKey(0, ui.KeySpace, " ")
+	tt.KeyPress(0, ui.KeySpace)
+	tt.Type(" ")
+	tt.KeyRelease(0, ui.KeySpace)
 	s.drain()
 	tt.Frame()
 }
@@ -84,22 +87,23 @@ func tabTo(t *testing.T, tt *ui.Tester, label, other string) {
 func TestPointerKeys(t *testing.T) {
 	s := playing(t)
 	pressed, linked := 0, 0
-	on, chosen, segment, field := false, "alpha", 0, ""
-	view := func(c *ui.Context) {
+	on, chosen, segment, field := ui.NewSignal(false), ui.NewSignal("alpha"), ui.NewSignal(0), ui.NewSignal("")
+	view := func() {
+		c := ui.Current()
 		s.st = s.p.State()
 		c.SetTheme(&s.lk.theme)
-		s.runShortcuts(c)
-		ui.Column(c).Gap(12).Padding(16).AlignItems(ui.Start).Children(func() {
-			if s.buttonBase(c.Key("button")).Size(120, 32).Label("the button").Clicked() {
+		s.runShortcuts()
+		ui.Column().Style(style.Gap(12), style.Padding(16), style.Align(style.Start)).Children(func() {
+			s.buttonBase().Style(style.Width(120), style.Height(32)).Label("the button").OnClick(func() {
 				pressed++
-			}
-			s.switchOf(c.Key("switch"), &on).Label("the switch")
-			s.selectOf(c.Key("select"), &chosen, []string{"alpha", "beta", "gamma"}).Label("the select")
-			s.segmented(c, "segments", "the segments", &segment, "one", "two", "three")
-			if s.linkOf(c.Key("link"), "the link", "").Clicked() {
+			})
+			s.switchOf(on).Label("the switch")
+			s.selectOf(chosen, []string{"alpha", "beta", "gamma"}).Label("the select")
+			s.segmented("segments", "the segments", segment, nil, "one", "two", "three")
+			s.linkOf("the link", "").OnClick(func() {
 				linked++
-			}
-			ui.TextInput(c.Key("field"), &field).Label("the field").Width(200)
+			})
+			ui.TextInput(field).Key("field").Label("the field").Style(style.Width(200))
 		})
 	}
 	tt := ui.NewTester(view, 640, 480)
@@ -116,15 +120,15 @@ func TestPointerKeys(t *testing.T) {
 	spacePlays(t, s, tt, "a click on a segment")
 	click(t, s, tt, "the link")
 	spacePlays(t, s, tt, "a click on a link")
-	if pressed != 1 || !on || chosen != "beta" || tt.HasText("gamma") || segment != 1 || linked != 1 {
+	if pressed != 1 || !on.Get() || chosen.Get() != "beta" || tt.HasText("gamma") || segment.Get() != 1 || linked != 1 {
 		t.Errorf("Space acted on what was clicked: button %d, switch %v, select %q (open %v), segment %d, link %d",
-			pressed, on, chosen, tt.HasText("gamma"), segment, linked)
+			pressed, on.Get(), chosen.Get(), tt.HasText("gamma"), segment.Get(), linked)
 	}
 
 	click(t, s, tt, "the field")
 	spaceStays(t, s, tt, "a click in a text field")
-	if field != " " {
-		t.Errorf("Space typed %q in the text field", field)
+	if field.Get() != " " {
+		t.Errorf("Space typed %q in the text field", field.Get())
 	}
 
 	// A focus from Tab keeps Space for what it reached.
@@ -134,8 +138,8 @@ func TestPointerKeys(t *testing.T) {
 	spaceStays(t, s, tt, "Tab to a switch")
 	tabTo(t, tt, "the select", "")
 	spaceStays(t, s, tt, "Tab to a select")
-	if pressed != 2 || on || !tt.HasText("gamma") {
-		t.Errorf("Space after Tab: button %d, switch %v, select open %v", pressed, on, tt.HasText("gamma"))
+	if pressed != 2 || on.Get() || !tt.HasText("gamma") {
+		t.Errorf("Space after Tab: button %d, switch %v, select open %v", pressed, on.Get(), tt.HasText("gamma"))
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -153,6 +157,7 @@ func TestPointerKeys(t *testing.T) {
 	// does; on Enter, it takes Enter after a click. A click hides the ring
 	// as it moves the focus, from the field.
 	s.set.Shortcuts = map[string]string{"player.toggle": "K"}
+	s.shortcutsChanged()
 	tt.Frame()
 	click(t, s, tt, "the field")
 	click(t, s, tt, "the button")
@@ -161,6 +166,7 @@ func TestPointerKeys(t *testing.T) {
 		t.Errorf("Space doesn't press a clicked button with play or pause on K: pressed %d", pressed)
 	}
 	s.set.Shortcuts = map[string]string{"player.toggle": "Enter"}
+	s.shortcutsChanged()
 	tt.Frame()
 	click(t, s, tt, "the field")
 	click(t, s, tt, "the button")
@@ -174,7 +180,8 @@ func TestPointerKeys(t *testing.T) {
 
 	// While a shortcut is being recorded, the keys are the shortcut's.
 	s.set.Shortcuts = nil
-	s.recording = "player.mute"
+	s.shortcutsChanged()
+	s.setSettingsRecording("player.mute")
 	tt.Frame()
 	click(t, s, tt, "the field")
 	click(t, s, tt, "the button")
@@ -190,8 +197,10 @@ func TestSpaceAfterClicks(t *testing.T) {
 	t.Run("jump back in", func(t *testing.T) {
 		s := playing(t)
 		tt := testerOf(t, s, 1600, 1000)
+		// The previous queue can still be playing while the tile starts its own.
+		previous := s.p.State().Queue[0].UID
 		click(t, s, tt, "Play "+testTracks[0].Title+" again")
-		s.settle(t, func(st player.State) bool { return st.Playing })
+		s.settle(t, func(st player.State) bool { return st.Playing && len(st.Queue) == 1 && st.Queue[0].UID != previous })
 		s.p.Seek(42 * time.Second)
 		s.settle(t, func(st player.State) bool { return st.Position >= 42*time.Second })
 		tt.Frame()
@@ -299,7 +308,9 @@ func TestSpaceAfterSearch(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return !st.Playing })
 	tt.Frame()
 	spacePlays(t, s, tt, "searching a list, then a click on a track's Pause")
-	tt.TypeKey(0, ui.KeyM, "m")
+	tt.KeyPress(0, ui.KeyM)
+	tt.Type("m")
+	tt.KeyRelease(0, ui.KeyM)
 	s.settle(t, func(st player.State) bool { return st.Muted })
 	if q := s.tools["liked"].query; q != "m" {
 		t.Errorf("the keys went into the list's search: %q", q)
@@ -386,7 +397,7 @@ func TestControlsLeaveSpace(t *testing.T) {
 			case raw.MatchString(line) && !allowedRaw(name, line):
 				t.Errorf("%s builds a control without pointerKeys: %s", at, strings.TrimSpace(line))
 			case strings.Contains(line, ".KeepFocus()") && name != "mini.go" && !strings.Contains(line, "ui.Slider(") &&
-				!strings.Contains(line, "s.seekSlider("):
+				!strings.Contains(line, "ui.StepSlider(") && !strings.Contains(line, "s.seekSlider("):
 				t.Errorf("%s keeps the focus off a control: %s", at, strings.TrimSpace(line))
 			}
 		}
@@ -396,7 +407,7 @@ func TestControlsLeaveSpace(t *testing.T) {
 // allowedRaw tells the lines that may build MyGo's controls as they come.
 func allowedRaw(name, line string) bool {
 	switch {
-	case name == "widgets.go" && strings.Contains(line, "s.pointerKeys(ui."):
+	case strings.Contains(line, "s.pointerKeys(ui."):
 		return true
 	case name == "widgets.go" && strings.Contains(line, "s.styledButton(ui.ButtonBase("):
 		return true
@@ -404,7 +415,7 @@ func allowedRaw(name, line string) bool {
 		return true
 	case name == "stats.go" && strings.Contains(line, "ui.CollapsibleBase("):
 		return true
-	case name == "commands.go" && strings.Contains(line, `c.Key("palette-" + cmd.id)`):
+	case name == "commands.go" && strings.Contains(line, `ui.ButtonBase().Key("palette-"+cmd.id)`):
 		return true
 	}
 	return false

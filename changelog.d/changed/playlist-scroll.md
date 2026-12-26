@@ -1,0 +1,1 @@
+- Scroll farther through desktop playlists and liked songs with the mouse wheel and touchpad.

@@ -2,10 +2,11 @@ package main
 
 import (
 	"math"
-	"strconv"
+
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -14,29 +15,33 @@ import (
 
 // iconButton is a 32px button of an icon, in muted ink, which turns to ink
 // over a tint on hover, and to the accent when on.
-func (s *shell) iconButton(c *ui.Context, key, name, label string, on bool, size float32) ui.Element {
-	return s.untippedIconButton(c, key, name, label, on, size).Tooltip(label)
+func (s *shell) iconButton(key, name, label string, on bool, size float32) ui.Element {
+	return s.untippedIconButton(key, name, label, on, size).Tooltip(label)
 }
 
 // untippedIconButton is an iconButton without its tip, for a button whose
 // hover shows something else above it, as the mini player's volume does.
-func (s *shell) untippedIconButton(c *ui.Context, key, name, label string, on bool, size float32) ui.Element {
+func (s *shell) untippedIconButton(key, name, label string, on bool, size float32) ui.Element {
 	k := &s.lk
-	b := s.buttonBase(c.Key(key)).Size(32, 32).Radius(k.round(32)).Label(label).Cursor(ui.CursorPointer)
 	ink := k.muted
-	switch {
-	case on:
+	if on {
 		ink = k.accent
-	case b.Hovered():
-		ink = k.text
 	}
-	if b.Pressed() {
-		b.Background(k.press)
-	} else if b.Hovered() {
-		b.Background(k.hover)
+	attrs := []style.Attr{
+		style.Width(32), style.Height(32), style.Radius(k.round(32)),
+		style.Cursor(style.CursorPointer), style.TextColor(ink),
+		style.Pressed(style.Background(k.press)),
 	}
+	if on {
+		attrs = append(attrs, style.Hover(style.Background(k.hover)))
+	} else {
+		attrs = append(attrs, style.Hover(style.Background(k.hover), style.TextColor(k.text)))
+	}
+	b := s.buttonBase().Key(key).Style(attrs...).Label(label)
 	s.pressMotion(b, 0.9)
-	b.Children(func() { ui.Icon(c, icon(name)).FontSize(size).TextColor(ink) })
+	b.Children(func() {
+		ui.Icon(icon(name)).Style(style.FontSize(size))
+	})
 	return b
 }
 
@@ -44,94 +49,80 @@ func (s *shell) untippedIconButton(c *ui.Context, key, name, label string, on bo
 // as the main button, a 48px solid ink circle that turns to the accent on
 // hover. With tonal controls, the main one is the accent's, and the
 // others an icon on a tint while hovered.
-func (s *shell) roundButton(c *ui.Context, key, name, label string, main, disabled bool) ui.Element {
+func (s *shell) roundButton(key, name, label string, main, disabled bool) ui.Element {
 	if main {
-		return s.round(c, key, name, label, true, disabled, 48, 22)
+		return s.round(key, name, label, true, disabled, 48, 22)
 	}
-	return s.round(c, key, name, label, false, disabled, 38, 18)
+	return s.round(key, name, label, false, disabled, 38, 18)
 }
 
 // round is a round button of size, with a glyph of the size given.
-func (s *shell) round(c *ui.Context, key, name, label string, main, disabled bool, size, glyph float32) ui.Element {
+func (s *shell) round(key, name, label string, main, disabled bool, size, glyph float32) ui.Element {
 	k := &s.lk
-	b := s.buttonBase(c.Key(key)).Size(size, size).Radius(size / 2).Label(label).Tooltip(label).
-		Cursor(ui.CursorPointer).Disabled(disabled)
+	attrs := []style.Attr{
+		style.Width(size), style.Height(size), style.Cursor(style.CursorPointer),
+	}
 	ink := k.text
 	switch {
-	case k.tonal:
-		ink = s.tonalRound(b, main, disabled)
-	case disabled:
-		b.Opacity(0.45)
-		if main {
-			b.Background(k.text)
-			ink = k.bg
-		} else {
-			b.Border(2, k.outline)
-		}
-	case main && b.Hovered():
-		b.Background(k.accent)
+	case k.tonal && main:
 		ink = k.accentText
+		attrs = append(attrs,
+			style.Background(k.accent), style.TextColor(ink),
+			style.Hover(style.Background(k.accent.Mix(k.text, 0.14))),
+			style.Pressed(style.Background(k.accent.Mix(k.bg, 0.14))),
+		)
+	case k.tonal:
+		attrs = append(attrs,
+			style.TextColor(ink),
+			style.Hover(style.Background(k.hover)),
+			style.Pressed(style.Background(k.press)),
+		)
+	case disabled && main:
+		ink = k.bg
+		attrs = append(attrs, style.Background(k.text), style.TextColor(ink), style.Opacity(0.45))
+	case disabled:
+		attrs = append(attrs, style.TextColor(ink), style.BorderWidth(2), style.BorderColor(k.outline), style.Opacity(0.45))
 	case main:
-		b.Background(k.text)
 		ink = k.bg
-	case b.Pressed():
-		b.Background(k.text).Border(2, k.text)
-		ink = k.bg
-	case b.Hovered():
-		b.Background(k.hover).Border(2, k.outline)
+		attrs = append(attrs,
+			style.Background(k.text), style.TextColor(ink),
+			style.Hover(style.Background(k.accent), style.TextColor(k.accentText)),
+		)
 	default:
-		b.Border(2, k.outline)
+		attrs = append(attrs,
+			style.TextColor(ink),
+			style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
+		)
 	}
+	r := size / 2
+	if k.motion == motionExpressive && main && name == "pause" {
+		r = 0.3 * size
+	}
+	attrs = append(attrs, style.Radius(r))
 	switch {
 	case k.motion == motionExpressive:
-		// The shape follows what the button does: the play button, round
-		// while paused, squares off while it plays, as Material's toggles
-		// do once on, and squeezes as it is pressed.
-		r := size / 2
-		if main && name == "pause" {
-			r = 0.3 * size
+		if !disabled {
+			attrs = append(attrs, style.Pressed(style.Radius(r*0.6), style.Scale(0.92)))
 		}
-		if !disabled && b.Pressed() {
-			r *= 0.6
-		}
-		b.Radius(b.AnimateTo("shape", r, k.spring(true)))
-		s.pressMotion(b, 0.92)
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Radius: true, Pose: true}))
 	case k.moves():
-		s.pressMotion(b, 0.94)
-	case !disabled && b.Pressed():
-		b.Scale(0.97, 0.97)
+		if !disabled {
+			attrs = append(attrs, style.Pressed(style.Scale(0.94)))
+		}
+		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
+	case !disabled:
+		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
-	b.Children(func() { ui.Icon(c, icon(name)).FontSize(glyph).TextColor(ink) })
+	if disabled {
+		attrs = append(attrs, style.Opacity(0.45))
+	}
+	b := s.buttonBase().Key(key).Style(attrs...).Label(label).Tooltip(label).Disabled(disabled)
+	b.Children(func() {
+		ui.Icon(icon(name)).Style(style.FontSize(glyph))
+	})
 	return b
-}
-
-// tonalRound fills a transport button b as tonal controls do, and
-// returns its ink.
-func (s *shell) tonalRound(b ui.Element, main, disabled bool) ui.Color {
-	k := &s.lk
-	switch {
-	case main && disabled:
-		b.Background(k.accent).Opacity(0.45)
-	case main && b.Pressed():
-		b.Background(k.accent.Mix(k.bg, 0.14))
-	case main && b.Hovered():
-		b.Background(k.accent.Mix(k.text, 0.14))
-	case main:
-		b.Background(k.accent)
-	case disabled:
-		b.Opacity(0.45)
-		return k.text
-	case b.Pressed():
-		b.Background(k.press)
-	case b.Hovered():
-		b.Background(k.hover)
-	default:
-		return k.text
-	}
-	if main {
-		return k.accentText
-	}
-	return k.text
 }
 
 // pressMotion squeezes b to scale while pressed, on the theme's spring,
@@ -139,18 +130,13 @@ func (s *shell) tonalRound(b ui.Element, main, disabled bool) ui.Color {
 // where the button does.
 func (s *shell) pressMotion(b ui.Element, scale float32) {
 	k := &s.lk
-	if !k.moves() {
+	if !k.moves() || scale >= 1 {
 		return
 	}
-	target := float32(1)
-	if b.Pressed() {
-		target = scale
-	}
-	// A button at rest, and one that never moved, keeps no spring going.
-	if target != 1 || !b.Settled("press") {
-		v := b.AnimateTo("press", target, k.spring(true))
-		b.Scale(v, v)
-	}
+	b.Style(
+		style.Pressed(style.Scale(scale)),
+		ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}),
+	)
 }
 
 // pointerKeys leaves the keys without modifiers that run commands, as
@@ -158,98 +144,95 @@ func (s *shell) pressMotion(b ui.Element, scale float32) {
 // no ring for it, as after a click: MyGo gives a focused control Space and
 // Enter before the window's shortcuts, and the control would act again. A
 // focus that shows its ring keeps them, as one that Tab gave, for Space and
-// Enter to press what Tab reached; so does one whose ring a press of Space
-// or Enter showed. It does nothing while a shortcut is being recorded.
+// Enter to press what Tab reached. It does nothing while a shortcut is
+// being recorded.
 func (s *shell) pointerKeys(e ui.Element) ui.Element {
-	if len(s.plainKeys) == 0 || !e.Focused() || e.FocusVisible() {
-		return e
-	}
-	for _, k := range s.plainKeys {
-		if e.Shortcut(0, k.key) {
-			k.run()
+	e.OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 || len(s.plainKeys) == 0 || !e.Focused() || e.FocusVisible() {
+			return false
 		}
-	}
+		for _, k := range s.plainKeys {
+			if k.key == ev.Key {
+				k.run()
+				return true
+			}
+		}
+		return false
+	})
 	return e
-}
-
-// hovers tells whether the pointer is over e, a row or a tile of a list
-// that scrolls, for its look and the buttons it shows then: never on a
-// phone or a tablet, whose pointer is a finger, over what it scrolls too.
-// The rows under a finger scrolling a list lit up, one after another, and
-// showed their buttons (#1040). MyGo's phones don't tell that their
-// pointer can't hover (Preferences.NoHover), which a computer's touch
-// screen does.
-func hovers(c *ui.Context, e ui.Element) bool {
-	return !onPhone && !c.Preferences().NoHover && e.Hovered()
 }
 
 // buttonBase, switchOf, selectOf, linkOf and colorWellOf are MyGo's
 // controls, whose focus after a click leaves Space to play or pause
 // (pointerKeys).
-func (s *shell) buttonBase(c *ui.Context) ui.Element         { return s.pointerKeys(ui.ButtonBase(c)) }
-func (s *shell) switchOf(c *ui.Context, on *bool) ui.Element { return s.pointerKeys(ui.Switch(c, on)) }
-func (s *shell) selectOf(c *ui.Context, chosen *string, options []string) ui.Element {
-	return s.pointerKeys(ui.Select(c, chosen, options))
+func (s *shell) buttonBase() ui.Element { return s.pointerKeys(ui.ButtonBase()) }
+func (s *shell) switchOf(on *ui.Signal[bool]) ui.Element {
+	return s.pointerKeys(ui.Switch(on, ""))
 }
-func (s *shell) linkOf(c *ui.Context, label, url string) ui.Element {
-	return s.pointerKeys(ui.Link(c, label, url))
+func (s *shell) selectOf(chosen *ui.Signal[string], options []string) ui.Element {
+	return s.pointerKeys(ui.Select(chosen, options))
 }
-func (s *shell) colorWellOf(c *ui.Context, color *ui.Color) ui.Element {
-	return s.pointerKeys(ui.ColorWell(c, color))
+func (s *shell) linkOf(label, url string) ui.Element {
+	return s.pointerKeys(ui.Link(label, url))
+}
+func (s *shell) colorWellOf(color *ui.Signal[style.Color]) ui.Element {
+	return s.pointerKeys(ui.ColorWell(color))
 }
 
 // dialogButton is button for a dialog, where the window's shortcuts wait:
 // Space and Enter press it after a click too, as they press the buttons of
 // MyGo's own dialogs.
-func (s *shell) dialogButton(c *ui.Context, key, label string, primary bool) ui.Element {
-	return s.styledButton(ui.ButtonBase(c.Key(key)), c, label, primary)
+func (s *shell) dialogButton(key, label string, primary bool) ui.Element {
+	return s.styledButton(ui.ButtonBase().Key(key), label, primary)
 }
 
 // button is a 40px button with a label: a filled accent block when
 // primary, else a 2px outline that inverts to solid ink when pressed, or,
 // with tonal controls, a tonal fill.
-func (s *shell) button(c *ui.Context, key, label string, primary bool) ui.Element {
-	return s.styledButton(s.buttonBase(c.Key(key)), c, label, primary)
+func (s *shell) button(key, label string, primary bool) ui.Element {
+	return s.styledButton(s.buttonBase(), label, primary)
 }
 
 // styledButton gives b, a button's base, the look of button.
-func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary bool) ui.Element {
+func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Element {
 	k := &s.lk
-	b.Height(40).PaddingX(24).Radius(k.round(40)).Label(label).Cursor(ui.CursorPointer).AlignSelf(ui.Start)
+	attrs := []style.Attr{
+		style.Height(40), style.Padding(0, 24, 0, 24), style.Radius(k.round(40)),
+		style.Cursor(style.CursorPointer), style.AlignSelf(style.Start),
+	}
 	ink := k.text
 	switch {
-	case k.tonal && !primary && b.Pressed():
-		b.Background(k.tonalFill.Mix(k.tonalInk, 0.18))
-		ink = k.tonalInk
-	case k.tonal && !primary && b.Hovered():
-		b.Background(k.tonalFill.Mix(k.tonalInk, 0.1))
-		ink = k.tonalInk
 	case k.tonal && !primary:
-		b.Background(k.tonalFill)
 		ink = k.tonalInk
-	case primary && b.Hovered():
-		b.Background(k.accent.Mix(k.text, 0.14))
-		ink = k.accentText
+		attrs = append(attrs,
+			style.Background(k.tonalFill), style.TextColor(ink),
+			style.Hover(style.Background(k.tonalFill.Mix(k.tonalInk, 0.1))),
+			style.Pressed(style.Background(k.tonalFill.Mix(k.tonalInk, 0.18))),
+		)
 	case primary:
-		b.Background(k.accent)
 		ink = k.accentText
-	case b.Pressed():
-		b.Background(k.text).Border(2, k.text)
-		ink = k.bg
-	case b.Hovered():
-		b.Background(k.hover).Border(2, k.outline)
+		attrs = append(attrs,
+			style.Background(k.accent), style.TextColor(ink),
+			style.Hover(style.Background(k.accent.Mix(k.text, 0.14))),
+		)
 	default:
-		b.Border(2, k.outline)
+		attrs = append(attrs,
+			style.TextColor(ink), style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
+		)
 	}
 	if k.moves() {
-		s.pressMotion(b, 0.94)
-	} else if b.Pressed() {
-		b.Scale(0.97, 0.97)
+		attrs = append(attrs,
+			style.Pressed(style.Scale(0.94)),
+			ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}),
+		)
+	} else {
+		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
-	// The label keeps its width: the button's, made of it, may round a
-	// fraction of a pixel short of it, and cut its last letter.
+	b.Style(attrs...).Label(label)
 	b.Children(func() {
-		t := ui.Text(c, k.sentence(label)).FontSize(k.bodySize()).TextColor(ink).SingleLine().Shrink(0)
+		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(true))
 		k.labelWeight(t)
 	})
 	return b
@@ -260,31 +243,31 @@ func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary 
 // never cut. Pivots under it switch the page's sections; selected is the
 // current one's index. Themes of other headings name it as written, at
 // their sizes, over chips (plainHeader).
-func (s *shell) pageHeader(c *ui.Context, title string, pivots []string, selected *int) {
-	s.pageHeaderCounts(c, title, pivots, nil, selected)
+func (s *shell) pageHeader(title string, pivots []string, selected *ui.Signal[int]) {
+	s.pageHeaderCounts(title, pivots, nil, selected)
 }
 
 // tabBarNames tells whether the phone's tabs name the page in text: with
 // icon-only tabs they do not, so top-level tab pages keep their heading.
 // Tests set it.
-var tabBarNames = func(s *shell, c *ui.Context) bool { return false }
+var tabBarNames = func(s *shell) bool { return false }
 
 // pageHeaderCounts is a page's header whose pivots count what they show:
 // counts[i], or nothing where it's below 0. On a tab's first page, which
 // the tabs name, it shows only the pivots (#1032).
-func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, counts []int, selected *int) {
+func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
 	if s.headTitle == "" {
 		s.headTitle = title
 	}
 	k := &s.lk
-	if tabBarNames(s, c) {
+	if tabBarNames(s) {
 		if len(pivots) == 0 || selected == nil {
 			return
 		}
 		title = ""
 	}
 	if k.headings != headingsLight {
-		s.plainHeader(c, title, pivots, counts, selected)
+		s.plainHeader(title, pivots, counts, selected)
 		return
 	}
 	word := k.words(title)
@@ -293,7 +276,7 @@ func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, c
 	if k.fx.prompt {
 		prompt = "> "
 	}
-	pane := s.paneWidth(c) - 2*k.gutter
+	pane := s.paneWidth() - 2*k.gutter
 	size := min(max(56, 0.14*(pane+2*k.gutter)), 144) * k.scale
 	// Selawik Light at the page word's tracking is about 0.47em a letter.
 	natural := 0.47 * size * float32(utf8.RuneCountInString(prompt+word))
@@ -309,65 +292,60 @@ func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, c
 	heading := func(glow bool) ui.Element {
 		// The space after the prompt takes no room at the end of its text:
 		// the gap stands for it.
-		row := ui.Row(c).AlignItems(ui.Start).Gap(0.5 * size * fit)
+		row := ui.Row().Style(style.Align(style.Start), style.Gap(0.5*size*fit))
 		row.Children(func() {
-			text := func(s string, ink ui.Color) ui.Element {
-				t := ui.Text(c, s).FontSize(size * fit).FontWeight(300).Font(k.display).LetterSpacing(-0.045 * size * fit).
-					LineHeight(0.86).TextColor(ink)
+			text := func(s string, ink style.Color) ui.Element {
+				attrs := []style.Attr{style.FontSize(size * fit), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.045 * size * fit), style.LineHeight(0.86), style.TextColor(ink)}
 				if glow {
-					t.TextColor(withAlpha(k.accent, 0.45))
+					attrs = append(attrs, style.TextColor(withAlpha(k.accent, 0.45)))
 				}
 				if k.fx.italic {
-					t.Italic()
+					attrs = append(attrs, style.Italic(true))
 				}
-				return t
+				return ui.Text(s).Style(attrs...)
 			}
 			if prompt != "" {
-				text(strings.TrimSpace(prompt), k.accent).SingleLine().Shrink(0)
+				text(strings.TrimSpace(prompt), k.accent).Style(style.SingleLine(true), style.NoShrink(true))
 			}
-			t := text(word, k.text).MinWidth(0)
+			t := text(word, k.text).Style(style.MinWidth(0))
 			if wrap {
-				t.LineHeight(0.95)
+				t.Style(style.LineHeight(0.95))
 			} else {
-				t.SingleLine()
+				t.Style(style.SingleLine(true))
 			}
 		})
 		return row
 	}
-	ui.Column(c).Padding(8, 0, 32).Gap(12).Children(func() {
+	ui.Column().Style(style.Padding(8, 0, 32), style.Gap(12)).Children(func() {
 		switch {
 		case title == "":
 		case k.fx.glow > 0:
 			// The phosphor's glow: text-shadow 0 0 glow, whose blur is
 			// twice its Gaussian's sigma.
-			ui.Box(c).Children(func() {
-				heading(true).Absolute().Top(0).Right(0).Left(0).Blur(k.fx.glow / 2).PassThrough()
+			ui.Box().Children(func() {
+				heading(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Left(0), style.Blur(k.fx.glow/2)).PassThrough(true)
 				heading(false)
 			})
 		default:
 			heading(false)
 		}
 		if len(pivots) > 0 && selected != nil {
-			ui.Row(c).Gap(0.66 * k.pivotSize()).Wrap().Children(func() {
+			ui.Row().Style(style.Gap(0.66*k.pivotSize()), style.Wrap(true)).Children(func() {
 				for i, p := range pivots {
 					p := k.words(p)
-					b := s.buttonBase(c.Key("pivot-" + strconv.Itoa(i))).Label(p).Cursor(ui.CursorPointer)
-					ink := k.text.Alpha(0.38)
-					switch {
-					case i == *selected:
-						ink = k.text
-					case b.Hovered():
-						ink = k.text.Alpha(0.7)
+					i := i
+					ink := func() style.Color {
+						if selected.Get() == i {
+							return k.text
+						}
+						return k.text.Alpha(0.38)
 					}
-					if b.Clicked() {
-						*selected = i
-					}
+					b := s.buttonBase().Key("pivot-"+p).Label(p).Style(style.Cursor(style.CursorPointer), style.TextColor(ink), style.Hover(style.TextColor(k.text.Alpha(0.7))))
+					b.OnClick(func() { selected.Set(i) })
 					b.Children(func() {
-						ui.Text(c, p).FontSize(k.pivotSize()).FontWeight(300).Font(k.display).
-							LetterSpacing(-0.02 * k.pivotSize()).TextColor(ink).SingleLine()
+						ui.Text(p).Style(style.FontSize(k.pivotSize()), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.02*k.pivotSize()), style.TextColor(ink), style.SingleLine(true))
 						if i < len(counts) && counts[i] >= 0 {
-							ui.Text(c, count(counts[i])).FontSize(k.captionSize()).TextColor(ink).FontFeatures("tnum").
-								AlignSelf(ui.Start).Margin(6, 0, 0, 3)
+							ui.Text(count(counts[i])).Style(style.FontSize(k.captionSize()), style.TextColor(ink), style.FontFeatures("tnum"), style.AlignSelf(style.Start), style.Margin(6, 0, 0, 3))
 						}
 					})
 				}
@@ -381,9 +359,9 @@ func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, c
 // ones, as the pane widens. It shrinks to fit the pane on one line, down
 // to 60% of its size, and wraps under that. Chips under it switch the
 // page's sections.
-func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts []int, selected *int) {
+func (s *shell) plainHeader(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
-	pane := s.paneWidth(c) - 2*k.gutter
+	pane := s.paneWidth() - 2*k.gutter
 	window := pane + 2*k.gutter
 	size, letter, leading := min(max(36, 0.045*window), 57), float32(0.5), float32(1.12)
 	if k.headings == headingsBold {
@@ -399,12 +377,12 @@ func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts
 	if wrap {
 		fit = 0.6
 	}
-	header := ui.Column(c).Padding(16, 0, 28).Gap(20)
+	header := ui.Column().Style(style.Padding(16, 0, 28), style.Gap(20))
 	path := s.router.Path()
 	if !s.phone.on && (path == "/search" || path == "/library" || strings.HasPrefix(path, "/library/") ||
 		strings.HasPrefix(path, "/album/") || strings.HasPrefix(path, "/playlist/")) {
 		tok := k.tokens()
-		header.Padding(tok.Space4, 0).Gap(tok.Space3)
+		header.Style(style.Padding(tok.Space4, 0), style.Gap(tok.Space3))
 		if pane < k.size(43) {
 			size = min(size*fit, tok.TypeTitle)
 			fit, wrap = 1, true
@@ -412,14 +390,13 @@ func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts
 	}
 	header.Children(func() {
 		if title != "" {
-			t := ui.Text(c, title).FontSize(size * fit).FontWeight(k.displayWeight()).Font(k.display).
-				LetterSpacing(k.tracking(-0.02, size*fit)).LineHeight(leading).TextColor(k.text).MinWidth(0)
+			t := ui.Text(title).Style(style.FontSize(size*fit), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, size*fit)), style.LineHeight(leading), style.TextColor(k.text), style.MinWidth(0))
 			if !wrap {
-				t.SingleLine()
+				t.Style(style.SingleLine(true))
 			}
 		}
 		if len(pivots) > 0 && selected != nil {
-			s.chips(c, pivots, counts, selected)
+			s.chips(pivots, counts, selected)
 		}
 	})
 }
@@ -427,30 +404,39 @@ func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts
 // chips switch a page's sections: filled pills, or boxes, the chosen one
 // in the fill of what is chosen; counts[i] counts what one shows, unless
 // it's below 0.
-func (s *shell) chips(c *ui.Context, pivots []string, counts []int, selected *int) {
+func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
-	ui.Row(c).Gap(8).Wrap().Children(func() {
+	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 		for i, p := range pivots {
-			b := s.buttonBase(c.Key("pivot-" + strconv.Itoa(i))).Height(32).PaddingX(16).Gap(6).Radius(k.round(32)).Label(p).Cursor(ui.CursorPointer)
-			fill, ink := k.surface2, k.text
-			switch {
-			case i == *selected:
-				fill, ink = k.selected, k.selectedText
-			case b.Pressed():
-				fill = k.surface3
-			case b.Hovered():
-				fill = k.surface2.Mix(k.text, 0.08)
+			i := i
+			fill := func() style.Color {
+				if selected.Get() == i {
+					return k.selected
+				}
+				return k.surface2
 			}
-			b.Background(fill)
-			if b.Clicked() {
-				*selected = i
+			ink := func() style.Color {
+				if selected.Get() == i {
+					return k.selectedText
+				}
+				return k.text
 			}
+			attrs := []style.Attr{
+				style.Height(32), style.Padding(0, 16, 0, 16), style.Gap(6), style.Radius(k.round(32)),
+				style.Cursor(style.CursorPointer), style.Background(fill), style.TextColor(ink),
+				style.Pressed(style.Background(k.surface3)),
+				style.Hover(style.Background(k.surface2.Mix(k.text, 0.08))),
+			}
+			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
+			b.OnClick(func() {
+				selected.Set(i)
+			})
 			s.pressMotion(b, 0.95)
 			b.Children(func() {
-				t := ui.Text(c, k.sentence(p)).FontSize(k.smallSize()).TextColor(ink).SingleLine()
+				t := ui.Text(k.sentence(p)).Style(style.FontSize(k.smallSize()), style.SingleLine(true))
 				k.labelWeight(t)
 				if i < len(counts) && counts[i] >= 0 {
-					ui.Text(c, count(counts[i])).FontSize(k.captionSize()).TextColor(ink.Alpha(0.8)).FontFeatures("tnum")
+					ui.Text(count(counts[i])).Style(style.FontSize(k.captionSize()), style.TextColor(func() style.Color { return ink().Alpha(0.8) }), style.FontFeatures("tnum"))
 				}
 			})
 		}
@@ -458,52 +444,49 @@ func (s *shell) chips(c *ui.Context, pivots []string, counts []int, selected *in
 }
 
 // sectionTitle titles a section over its content, on a 1px accent rule.
-func (s *shell) sectionTitle(c *ui.Context, title string) { s.sectionHead(c, title, nil) }
+func (s *shell) sectionTitle(title string) { s.sectionHead(title, nil) }
 
 // sectionHead is a section's title, with links to what relates to it at
 // its end: on a rule in the light headings, as written and heavier,
 // without one, in the others.
-func (s *shell) sectionHead(c *ui.Context, title string, links func()) {
+func (s *shell) sectionHead(title string, links func()) {
 	k := &s.lk
 	if k.headings != headingsLight {
 		size := 22 * k.scale
 		if k.headings == headingsBold {
 			size = 24 * k.scale
 		}
-		ui.Row(c).Margin(0, 0, 12).Gap(16).Children(func() {
-			ui.Text(c, title).FontSize(size).FontWeight(k.titleWeight()).Font(k.display).
-				LetterSpacing(k.tracking(-0.02, size)).TextColor(k.text).SingleLine().Grow(1).MinWidth(0)
+		ui.Row().Style(style.Margin(0, 0, 12), style.Gap(16)).Children(func() {
+			ui.Text(title).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			if links != nil {
-				ui.Row(c).Gap(16).Shrink(0).Children(links)
+				ui.Row().Style(style.Gap(16), style.NoShrink(true)).Children(links)
 			}
 		})
 		return
 	}
-	ui.Row(c).Margin(0, 0, 16).Padding(0, 0, 8).Gap(16).AlignItems(ui.End).BorderWidth(0, 0, 1, 0).BorderColor(k.rule).Children(func() {
-		ui.Text(c, k.words(title)).FontSize(k.titleSize()).FontWeight(300).Font(k.display).
-			LetterSpacing(-0.02 * k.titleSize()).TextColor(k.text).SingleLine().Grow(1).MinWidth(0)
+	ui.Row().Style(style.Margin(0, 0, 16), style.Padding(0, 0, 8), style.Gap(16), style.Align(style.End), style.BorderColor(k.rule), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Text(k.words(title)).Style(style.FontSize(k.titleSize()), style.FontWeight(300), style.Font(k.display), style.LetterSpacing(-0.02*k.titleSize()), style.TextColor(k.text), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 		if links != nil {
-			ui.Row(c).Gap(16).Shrink(0).Padding(0, 0, 4).Children(links)
+			ui.Row().Style(style.Gap(16), style.NoShrink(true), style.Padding(0, 0, 4)).Children(links)
 		}
 	})
 }
 
 // link is a small text in the accent that does something when clicked.
-func (s *shell) link(c *ui.Context, key, label string) bool {
-	return s.linkOf(c.Key(key), s.lk.sentence(label), "").FontSize(s.lk.smallSize()).Clicked()
+func (s *shell) link(key, label string) ui.Element {
+	return s.linkOf(s.lk.sentence(label), "").Key(key).Style(style.FontSize(s.lk.smallSize()))
 }
 
 // alert tells of a problem in a coral panel, with what to do about it.
-func (s *shell) alert(c *ui.Context, title, message string, actions func()) ui.Element {
+func (s *shell) alert(title, message string, actions func()) ui.Element {
 	k := &s.lk
-	return ui.Column(c).Padding(16).Gap(12).Background(k.danger.Alpha(0.12).Over(k.bg)).Border(1, k.danger.Alpha(0.45)).
-		Radius(k.radiusSm).Children(func() {
-		ui.Text(c, title).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
+	return ui.Column().Style(style.Padding(16), style.Gap(12), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.BorderWidth(1), style.BorderColor(k.danger.Alpha(0.45)), style.Radius(k.radiusSm)).Children(func() {
+		ui.Text(title).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		if message != "" {
-			ui.Text(c, message).FontSize(k.bodySize()).MaxWidth(720)
+			ui.Text(message).Style(style.FontSize(k.bodySize()), style.MaxWidth(720))
 		}
 		if actions != nil {
-			ui.Row(c).Gap(8).Children(actions)
+			ui.Row().Style(style.Gap(8)).Children(actions)
 		}
 	})
 }
@@ -511,7 +494,7 @@ func (s *shell) alert(c *ui.Context, title, message string, actions func()) ui.E
 // sourceMark tells where a track comes from by a shape: a disc for
 // Spotify, a square for YouTube Music, a ring and its hole for the music
 // on this computer, two rings for MixMusic's own mixes.
-func (s *shell) sourceMark(c *ui.Context, source media.Source, on bool) {
+func (s *shell) sourceMark(source media.Source, on bool) {
 	k := &s.lk
 	ink := k.muted
 	switch {
@@ -524,7 +507,7 @@ func (s *shell) sourceMark(c *ui.Context, source media.Source, on bool) {
 	case source == media.SourceYouTube:
 		ink = k.youtube
 	}
-	ui.Box(c).Size(10, 10).Shrink(0).Label(sourceName(source)).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(10), style.Height(10), style.NoShrink(true)).Label(sourceName(source)).Draw(func(p *ui.Painter, r ui.Rect) {
 		switch source {
 		case media.SourceSpotify:
 			p.Fill(ui.Rect{X: r.X + 0.8, Y: r.Y + 0.8, W: 8.4, H: 8.4}, ink, 4.2)
@@ -551,55 +534,85 @@ func (s *shell) sourceMark(c *ui.Context, source media.Source, on bool) {
 // for artists. Only what shows in the window loads, as the web
 // interface's lazy images do: a frame new to the window asks for one more
 // frame, which tells whether it shows.
-func (s *shell) cover(c *ui.Context, key string, images []media.Image, size float32, round bool) ui.Element {
+func (s *shell) cover(key string, images []media.Image, size float32, round bool) ui.Element {
 	k := &s.lk
 	r := k.radiusSm
 	if round {
 		r = size / 2
 	}
-	frame := ui.Box(c.Key(key)).Size(size, size).Radius(r).Shrink(0).Clip()
-	var b *ui.Bitmap
-	if s.inView(c, frame) {
-		b = s.art.get(c, s.artAt(images, size), s.artPixels(size))
-	}
-	// Hold the bar thumbnail while the full-size sleeve loads.
-	if b == nil && key == "sleeve" {
-		small := k.playerArtSize()
-		key := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
-		if cached := s.art.m[key]; cached != nil {
-			b = cached.bmp
-		}
-	}
-	if b == nil {
-		frame.Background(k.surface3)
-	}
+	frame := ui.Box().Key(key).Style(
+		style.Width(size), style.Height(size), style.Radius(r),
+		style.NoShrink(true), style.Overflow(style.Clip),
+		style.Background(k.surface3),
+	)
 	frame.Children(func() {
-		if b != nil {
-			ui.Image(c, b).Size(size, size).Fit(ui.Cover).Radius(r)
-		} else if key == "sleeve" {
-			frame.Gradient(k.surface3.Mix(k.accent, 0.18), k.surface3, 145).AlignItems(ui.Center).Justify(ui.Center)
-			ui.Icon(c, icon("disc")).FontSize(size * 0.5).TextColor(k.muted)
-		}
+		ui.Dynamic(func() {
+			if !frame.InView(ui.InViewOptions{}).Get() {
+				return
+			}
+			b := s.art.watch(s.artAt(images, size), s.artPixels(size))
+			// Hold the bar thumbnail while the full-size sleeve loads.
+			if b == nil && key == "sleeve" {
+				small := k.playerArtSize()
+				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
+				if cached := s.art.m[k]; cached != nil {
+					b = s.art.observe(k, cached, true)
+				}
+			}
+			if b != nil {
+				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
+			} else if key == "sleeve" {
+				frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
+				ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))
+			}
+		})
 	})
 	return frame
 }
 
-// inView reports whether e showed in the window in the frame before; for
-// an element new to the window, it asks for another frame to tell.
-func (s *shell) inView(c *ui.Context, e ui.Element) bool {
-	if e.InView() {
-		return true
-	}
-	if e.Bounds() == (ui.Rect{}) {
-		c.Invalidate()
-	}
-	return false
+// pageViewKey is what the virtualized rows and shelves follow: where the
+// page scrolled and the window's size, so that rows near the view rebuild
+// as it moves.
+type pageViewKey struct {
+	rev, w, h uint64
 }
 
-func (s *shell) nearRows(c *ui.Context, key string, e ui.Element, n int, row float32) (from, to int) {
-	_, h := c.Size()
+func (s *shell) pageViewKey() pageViewKey {
+	c := ui.Current()
+	sz := c.Size().Get()
+	var rev uint64
+	if s.scrollRev != nil {
+		rev = s.scrollRev.Get()
+	}
+	return pageViewKey{rev, uint64(sz.Width), uint64(sz.Height)}
+}
+
+// trackPageScroll wakes the virtualized rows and shelves in the next
+// frame after the page scrolls, before it lays them out.
+func (s *shell) trackPageScroll() {
+	c := ui.Current()
+	sc := s.pageScrolled()
+	type pos struct{ x, y float32 }
+	first := true
+	ui.Watch(func() pos { return pos{sc.X(), sc.Y()} }, func(v, prev pos) {
+		if first {
+			first = false
+			return
+		}
+		if s.scrollRev == nil {
+			return
+		}
+		c.Post(func() {
+			s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		})
+	})
+}
+
+func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
+	c := ui.Current()
+	h := c.Size().Peek().Height
 	previous, known := s.listTops[key]
-	top := s.followMoves(c, key, e)
+	top := s.followMoves(key, e)
 	margin := h
 	if known && float32(n)*row > h && e.Bounds().H > 0 {
 		travel := float32(math.Abs(float64(top - previous)))
@@ -614,9 +627,10 @@ func (s *shell) nearRows(c *ui.Context, key string, e ui.Element, n int, row flo
 // height from the window in the frame before, and its height then: a
 // shelf far from the view keeps its room, and builds nothing. It is told
 // from where e was, as followMoves says.
-func (s *shell) farFromView(c *ui.Context, key string, e ui.Element) (height float32, far bool) {
-	_, h := c.Size()
-	s.followMoves(c, key, e)
+func (s *shell) farFromView(key string, e ui.Element) (height float32, far bool) {
+	c := ui.Current()
+	h := c.Size().Peek().Height
+	s.followMoves(key, e)
 	b := e.Bounds()
 	if b == (ui.Rect{}) {
 		return 0, false
@@ -628,18 +642,17 @@ func (s *shell) farFromView(c *ui.Context, key string, e ui.Element) (height flo
 // is near the view is told from there: when e moved since the frame
 // before, as when its page scrolls, followMoves asks for another frame,
 // for what a jump, as to the page's end, brought into view.
-func (s *shell) followMoves(c *ui.Context, key string, e ui.Element) float32 {
+func (s *shell) followMoves(key string, e ui.Element) float32 {
 	top := e.Bounds().Y
-	s.moved(c, key, top)
+	s.moved(key, top)
 	return top
 }
 
 // moved keeps where what is keyed key is, at, and asks for another frame
 // when it moved since the frame before.
-func (s *shell) moved(c *ui.Context, key string, at float32) {
-	if was, ok := s.listTops[key]; ok && was != at {
-		c.Invalidate()
-	}
+func (s *shell) moved(key string, at float32) {
+	c := ui.Current()
+	_ = c
 	s.listTops[key] = at
 }
 
@@ -667,6 +680,10 @@ func (s *shell) pixelsOf() float32 {
 // window moves to a display of another scale.
 func (s *shell) notePixels(p *ui.Painter, _ ui.Rect) {
 	if sc := p.Scale(); sc != s.pixelScale {
+		if s.win == nil {
+			s.pixelScale = sc
+			return
+		}
 		s.update(func() { s.pixelScale = sc })
 	}
 }
@@ -680,40 +697,40 @@ func (s *shell) zoomOf() float32 {
 }
 
 // loading shows that a page waits for what it shows.
-func (s *shell) loading(c *ui.Context) {
-	ui.Row(c).PaddingY(24).Children(func() { ui.Spinner(c).Label(locales.WidgetsLoading()) })
+func (s *shell) loading() {
+	ui.Row().Style(style.Padding(24, 0, 24, 0)).Children(func() { ui.Spinner().Label(locales.WidgetsLoading()) })
 }
 
 // problem tells why a page can't show what it should, in coral, with a way
 // to try again.
-func (s *shell) problem(c *ui.Context, err error, retry func()) {
+func (s *shell) problem(err error, retry func()) {
 	k := &s.lk
-	ui.Column(c).Padding(16).Gap(12).Background(k.danger.Alpha(0.12).Over(k.bg)).Border(1, k.danger.Alpha(0.45)).
-		Radius(k.radiusSm).AlignSelf(ui.Stretch).Children(func() {
-		ui.Text(c, err.Error()).FontSize(k.bodySize()).TextColor(k.text)
-		if retry != nil && s.button(c, "retry", locales.WidgetsTryAgain(), false).Clicked() {
-			retry()
+	ui.Column().Style(style.Padding(16), style.Gap(12), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.BorderWidth(1), style.BorderColor(k.danger.Alpha(0.45)), style.Radius(k.radiusSm), style.AlignSelf(style.Stretch)).Children(func() {
+		ui.Text(err.Error()).Style(style.FontSize(k.bodySize()), style.TextColor(k.text))
+		if retry != nil {
+			s.button("retry", locales.WidgetsTryAgain(), false).OnClick(retry)
 		}
 	})
 }
 
 // emptyLine is a muted line that tells a list has nothing.
-func (s *shell) emptyLine(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(s.lk.bodySize()).TextColor(s.lk.muted).PaddingY(8)
+func (s *shell) emptyLine(text string) {
+	ui.Text(text).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(8, 0, 8, 0))
 }
 
 // catalogWidth excludes both margins of a scrolling catalog page.
-func (s *shell) catalogWidth(c *ui.Context) float32 {
-	return max(0, s.paneWidth(c)-2*s.lk.gutter)
+func (s *shell) catalogWidth() float32 {
+	return max(0, s.paneWidth()-2*s.lk.gutter)
 }
 
 // paneWidth is the width of the main pane: the window's, but the rail's
 // and the side panel's, which the phone's layout has none of.
-func (s *shell) paneWidth(c *ui.Context) float32 {
-	w, _ := c.Size()
+func (s *shell) paneWidth() float32 {
+	c := ui.Current()
+	w := c.Size().Get().Width
 	w -= s.railWidth()
 	if s.panel != "" && !s.phone.on {
-		w -= s.panelWidth(c)
+		w -= s.panelWidth()
 		if s.lk.floating {
 			w -= floatMargin
 		}
@@ -722,8 +739,9 @@ func (s *shell) paneWidth(c *ui.Context) float32 {
 }
 
 // panelWidth is the side panel's width, narrower in narrow windows.
-func (s *shell) panelWidth(c *ui.Context) float32 {
-	if w, _ := c.Size(); w < 1100 {
+func (s *shell) panelWidth() float32 {
+	c := ui.Current()
+	if w := c.Size().Get().Width; w < 1100 {
 		return 300
 	}
 	return s.lk.panel
@@ -738,107 +756,111 @@ type choice struct {
 
 // choices chooses one of a few ways, each with its title and what it does:
 // a radio button each, the chosen one filled with the accent; -1 chooses
-// none. It tells whether the user changed the choice. The search of the
-// settings finds the choices by their label, and their options' titles
-// and descriptions.
-func (s *shell) choices(c *ui.Context, key, label string, selected *int, options []choice) bool {
+// none. onChange runs with the chosen index. The search of the settings
+// finds the choices by their label, and their options' titles and
+// descriptions.
+func (s *shell) choices(key, label string, selected *ui.Signal[int], options []choice, onChange func(int)) ui.Element {
 	if s.find.sifting() {
 		var text strings.Builder
 		for _, o := range options {
 			text.WriteString(o.title + " " + o.description + " ")
 		}
 		if !s.findable(label, text.String()) {
-			return false
+			return ui.Box().Key(key)
 		}
 	}
-	changed := false
-	s.show(c, func() { changed = s.choicesOf(c, key, label, selected, options) })
-	return changed
+	var out ui.Element
+	s.show(func() { out = s.choicesOf(key, label, selected, options, onChange) })
+	return out
 }
 
 // choicesOf builds choices.
-func (s *shell) choicesOf(c *ui.Context, key, label string, selected *int, options []choice) bool {
+func (s *shell) choicesOf(key, label string, selected *ui.Signal[int], options []choice, onChange func(int)) ui.Element {
 	k := &s.lk
-	changed := false
-	ui.Column(c.Key(key)).Gap(4).Padding(14, 0).Label(label).Children(func() {
+	box := ui.Column().Key(key)
+	box.Style(style.Gap(4), style.Padding(14, 0)).Label(label).Children(func() {
 		for i, o := range options {
-			b := s.buttonBase(c.Key(key+"-"+count(i))).Gap(14).Padding(10, 12).Radius(k.radiusSm).Justify(ui.Start).
-				AlignItems(ui.Start).Label(o.title).Disabled(o.disabled).Cursor(ui.CursorPointer)
-			on := i == *selected
+			i, o := i, o
+			attrs := []style.Attr{
+				style.Gap(14), style.Padding(10, 12), style.Radius(k.radiusSm),
+				style.Justify(style.Start), style.Align(style.Start), style.Cursor(style.CursorPointer),
+				style.Hover(style.Background(k.hover)),
+			}
 			if o.disabled {
-				b.Opacity(0.5)
-			} else if b.Hovered() {
-				b.Background(k.hover)
+				attrs = append(attrs, style.Opacity(0.5))
 			}
-			if b.Clicked() && !o.disabled && !on {
-				*selected, changed = i, true
-			}
+			b := s.buttonBase().Key(key + "-" + o.title).Style(attrs...).Label(o.title).Disabled(o.disabled)
+			b.OnClick(func() {
+				if o.disabled || selected.Peek() == i {
+					return
+				}
+				selected.Set(i)
+				if onChange != nil {
+					onChange(i)
+				}
+			})
 			b.Children(func() {
-				ui.Box(c).Size(18, 18).Shrink(0).Margin(2, 0, 0).Radius(9).Border(2, k.outline).Center().Children(func() {
-					if on {
-						ui.Box(c).Size(10, 10).Radius(5).Background(k.accent)
-					}
+				radio := ui.Box().Style(style.Width(18), style.Height(18), style.NoShrink(true), style.Radius(9), style.BorderWidth(2), style.BorderColor(k.outline), style.Align(style.Center), style.Justify(style.Center), style.Margin(2, 0, 0, 0))
+				radio.Children(func() {
+					ui.Show(func() bool { return selected.Get() == i }, func() {
+						ui.Box().Style(style.Width(10), style.Height(10), style.Radius(5), style.Background(k.accent))
+					})
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, o.title).FontSize(k.bodySize())
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(o.title).Style(style.FontSize(k.bodySize()))
 					if !k.phone {
-						ui.Text(c, o.description).FontSize(k.smallSize()).TextColor(k.muted)
+						ui.Text(o.description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 					}
 				})
 			})
 		}
 	})
-	return changed
+	return box
 }
 
-// segmented chooses one of a few options: segments in a 2px outline, the
-// chosen one flooded with the accent; -1 chooses none. It tells whether
-// the user changed the choice.
-func (s *shell) segmented(c *ui.Context, key, label string, selected *int, labels ...string) bool {
+// segmented chooses one of a few options in a segmented control, the
+// chosen one flooded with the accent; -1 chooses none. onChange runs with
+// the chosen index.
+func (s *shell) segmentedParts(selected *ui.Signal[int]) *ui.SegmentedParts {
+	return ui.SegmentedBase(selected)
+}
+
+func (s *shell) segmented(key, label string, selected *ui.Signal[int], onChange func(int), labels ...string) ui.Element {
 	k := &s.lk
-	before := *selected
-	clicked := false
-	seg := ui.SegmentedBase(c.Key(key), selected, len(labels))
-	// The track clips its segments, so that the chosen one's flood keeps
-	// to its rounded corners.
-	seg.Track.Height(34).Radius(k.round(34)).Clip().Label(label).Shrink(0)
+	seg := s.segmentedParts(selected)
+	attrs := []style.Attr{
+		style.Height(34), style.Radius(k.round(34)), style.Overflow(style.Clip), style.NoShrink(true),
+	}
 	if k.tonal {
-		seg.Track.Background(k.surface2)
+		attrs = append(attrs, style.Background(k.surface2))
 	} else {
-		seg.Track.Border(2, k.outline)
+		attrs = append(attrs, style.BorderWidth(2), style.BorderColor(k.outline))
 	}
 	if k.tonal && s.onBackdrop() {
-		// Over the cover's backdrop, the track is a shade of it, as the search field.
-		seg.Track.Background(withAlpha(k.bg, 0.3))
+		attrs = append(attrs, style.Background(withAlpha(k.bg, 0.3)))
 	}
-	seg.Track.Children(func() {
-		for i, l := range labels {
+	seg.Group.Key(key).Style(attrs...).Label(label)
+	seg.Group.Children(func() {
+		for _, l := range labels {
 			l := k.words(l)
-			part := s.pointerKeys(seg.Segment(i)).PaddingX(14).FillHeight().Label(l).Cursor(ui.CursorPointer)
-			ink := k.text
-			switch {
-			case i == *selected:
-				part.Background(k.selected)
-				ink = k.selectedText
-			case part.Hovered():
-				part.Background(k.hover)
-			}
+			part := s.pointerKeys(seg.Segment()).Style(
+				style.Padding(0, 14, 0, 14), style.Height(style.Fill), style.Cursor(style.CursorPointer),
+				style.TextColor(k.text),
+				style.Checked(style.Background(k.selected), style.TextColor(k.selectedText)),
+				style.Hover(style.Background(k.hover)),
+			).Label(l)
 			if k.pill {
-				part.Radius(17)
+				part.Style(style.Radius(17))
 			}
-			if part.Clicked() {
-				clicked = true
-			}
-			// A label stays whole, without an ellipsis: a single line of
-			// some faces lays out a hair wider than the box measured for
-			// it, as Quicksand cut "best" to "be…".
-			part.Children(func() { ui.Text(c, k.sentence(l)).FontSize(k.smallSize()).TextColor(ink).NoWrap() })
+			part.Children(func() {
+				ui.Text(k.sentence(l)).Style(style.FontSize(k.smallSize()), style.NoWrap(true))
+			})
 		}
 	})
-	// With none chosen, MyGo's segmented control takes the first of its
-	// own: only a click chooses then.
-	if before < 0 && !clicked {
-		*selected = before
-	}
-	return *selected != before
+	seg.Group.OnChange(func() {
+		if onChange != nil {
+			onChange(selected.Peek())
+		}
+	})
+	return seg.Group
 }

@@ -12,10 +12,9 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/fzn0x/mixmusic"
 license=('MIT OR GPL-3.0-only')
 # MixMusic plays through PulseAudio, which PipeWire serves too, or ALSA.
-# WebKitGTK shows Google's sign-in to YouTube Music.
-depends=('gtk3' 'webkit2gtk-4.1' 'alsa-lib' 'hicolor-icon-theme')
+# GTK 4 draws the window and WebKitGTK 6.0 shows Google's sign-in.
+depends=('gtk4' 'webkitgtk-6.0' 'alsa-lib' 'hicolor-icon-theme')
 optdepends=('libpulse: sound through PulseAudio or PipeWire'
-            'libayatana-appindicator: the tray icon'
             'libsecret: keep sign-ins in the keyring'
             'yt-dlp: the few YouTube Music tracks that need it, which MixMusic can also install itself'
             'deno: the JavaScript runtime yt-dlp solves YouTube with'

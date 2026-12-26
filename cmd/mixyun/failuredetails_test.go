@@ -51,7 +51,7 @@ func failedShell(t *testing.T) (*shell, *ui.Tester) {
 	t.Helper()
 	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return failingPlayer{testPlayer{a: a}} }, player.Saved{})
 	s.main = true
-	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.notes = append(s.notes, n) }) }))
+	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }))
 	tt := tester(t, s)
 	s.p.PlayTracks([]media.Track{brokenTrack}, 0)
 	for deadline := time.Now().Add(5 * time.Second); len(s.p.Failures()) == 0; time.Sleep(time.Millisecond) {
@@ -141,7 +141,7 @@ func TestRecentPlaybackErrors(t *testing.T) {
 	}
 
 	s, tt = failedShell(t)
-	tt.SetSize(1280, 2400)
+	tt.Resize(1280, 2400)
 	show(s, tt, "/settings/about")
 	// Updates show only in builds that update themselves.
 	var above float32
@@ -160,7 +160,7 @@ func TestRecentPlaybackErrors(t *testing.T) {
 	if !tt.HasText("2. yt-dlp: this track is private") {
 		t.Errorf("no details: %q", tt.Texts())
 	}
-	s.failure.open = false
+	s.failure.open.Set(false)
 	for _, q := range []string{"playback errors", "couldn't play"} {
 		show(s, tt, settingsPath("", q))
 		if !tt.HasText("Broken Song, by The Band") {

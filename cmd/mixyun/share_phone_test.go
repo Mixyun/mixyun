@@ -58,14 +58,21 @@ func TestPhoneShare(t *testing.T) {
 	s.loads["album:al-x"] = &loaded[media.Album]{done: true, value: album}
 	tt := testerOf(t, s, 1280, 1800)
 	show(s, tt, "/album/al-x")
-	if err := tt.RightClick(tr.Title); err != nil {
-		t.Fatal(err)
+	openShare := func() {
+		t.Helper()
+		if err := tt.RightClick(tr.Title); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.Click(locales.ShareMenu()); err != nil {
+			t.Fatalf("share submenu: %v texts=%q", err, tt.Texts())
+		}
 	}
-	if err := tt.ChooseMenuItem(locales.ShareMenu(), locales.ShareCopyLink()); err == nil {
+	openShare()
+	if _, ok := tt.Find(locales.ShareCopyLink()); ok {
 		t.Error("a phone offers to copy the link")
 	}
-	if err := tt.ChooseMenuItem(locales.ShareMenu(), locales.ShareSendLink()); err != nil {
-		t.Fatalf("%v: the menu holds %q", err, tt.Menu())
+	if err := tt.Click(locales.ShareSendLink()); err != nil {
+		t.Fatalf("%v texts=%q", err, tt.Texts())
 	}
 	if o := sheet(t, got); o.URL != tr.URL || len(o.Files) != 0 {
 		t.Errorf("the sheet shares %+v", o)
@@ -74,11 +81,9 @@ func TestPhoneShare(t *testing.T) {
 		t.Errorf("the link went to the clipboard too: %q", copied)
 	}
 
-	if err := tt.RightClick(tr.Title); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.ChooseMenuItem(locales.ShareMenu(), locales.ShareSendStory()); err != nil {
-		t.Fatalf("%v: the menu holds %q", err, tt.Menu())
+	openShare()
+	if err := tt.Click(locales.ShareSendStory()); err != nil {
+		t.Fatalf("%v texts=%q", err, tt.Texts())
 	}
 	o := sheet(t, got)
 	if len(o.Files) != 1 || !strings.HasSuffix(o.Files[0], ".png") || o.URL != "" {

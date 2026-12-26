@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -56,16 +57,43 @@ func (a *App) RegisterLyricsProvider(p LyricsProvider) func() {
 	r.managed[p.ID] = true
 	r.revision++
 	r.mu.Unlock()
+	a.notifyLyricsProvider()
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			r.mu.Lock()
-			defer r.mu.Unlock()
 			if r.providers[p.ID] == entry {
 				delete(r.providers, p.ID)
 				r.revision++
+				r.mu.Unlock()
+				a.notifyLyricsProvider()
+				return
 			}
+			r.mu.Unlock()
 		})
+	}
+}
+
+// OnLyricsProvider has fn told when a lyrics provider registers or is
+// released, until cancel.
+func (a *App) OnLyricsProvider(fn func()) (cancel func()) {
+	f := &fn
+	a.lyricsProviderWatch.mu.Lock()
+	a.lyricsProviderWatch.fns = append(slices.Clone(a.lyricsProviderWatch.fns), f)
+	a.lyricsProviderWatch.mu.Unlock()
+	return func() {
+		a.lyricsProviderWatch.mu.Lock()
+		a.lyricsProviderWatch.fns = slices.DeleteFunc(slices.Clone(a.lyricsProviderWatch.fns), func(g *func()) bool { return g == f })
+		a.lyricsProviderWatch.mu.Unlock()
+	}
+}
+
+func (a *App) notifyLyricsProvider() {
+	a.lyricsProviderWatch.mu.Lock()
+	fns := slices.Clone(a.lyricsProviderWatch.fns)
+	a.lyricsProviderWatch.mu.Unlock()
+	for _, fn := range fns {
+		(*fn)()
 	}
 }
 

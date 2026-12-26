@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
@@ -29,6 +30,54 @@ const (
 	bigDownload      = 100
 	bigDownloadBytes = 1 << 30
 )
+
+// downloadsWatched tells which shells follow the downloads. A shell keeps
+// its snapshot current as what the downloads hold or do changes, and
+// rebuilds the page that shows them.
+var downloadsWatched = map[*shell]bool{}
+
+// watchDownloads has s follow the downloads until its window closes.
+func (s *shell) watchDownloads() {
+	if downloadsWatched[s] {
+		return
+	}
+	downloadsWatched[s] = true
+	cancel := s.svc.Downloads.Watch(func() {
+		var before downloads.Status
+		s.updateWith(func() {
+			before = s.kept.Status()
+			s.syncKept()
+			s.touchPicks()
+		}, func() bool {
+			// Only Storage and search show downloads in Settings. Rebuilding
+			// other tabs closes their open selectors on a progress tick.
+			path := s.router.Path()
+			if path != "/settings" && !strings.HasPrefix(path, "/settings/") {
+				return true
+			}
+			after := s.kept.Status()
+			return (path == "/settings/storage" || s.find.query != "") &&
+				(before.Tracks != after.Tracks || before.Bytes != after.Bytes ||
+					before.Folder != after.Folder || before.Problem != after.Problem)
+		})
+	})
+	s.stop = append(s.stop, func() {
+		cancel()
+		delete(downloadsWatched, s)
+	})
+}
+
+// syncKept takes the downloads' snapshot now.
+func (s *shell) syncKept() { s.kept = s.svc.Downloads.Snapshot() }
+
+// downloadsChanged takes the downloads' snapshot after a change on the main
+// thread and shows it at once.
+func (s *shell) downloadsChanged() {
+	s.syncKept()
+	s.touchPicks()
+	s.refreshPageView()
+	s.refreshDialogs()
+}
 
 // downloadable reports whether t downloads: a track of YouTube Music, or
 // a Spotify track, as its recording there, but a live stream, which has no
@@ -84,8 +133,10 @@ func (s *shell) download(tracks []media.Track) {
 	if len(tracks) == 0 {
 		return
 	}
+	s.watchDownloads()
 	s.confirmDownload(tracks, func() {
 		s.svc.Downloads.Add(tracks)
+		s.downloadsChanged()
 		msg := locales.DownloadsStarting(len(tracks))
 		if len(tracks) == 1 {
 			msg = locales.DownloadsStartingTrack(tracks[0].Title)
@@ -93,37 +144,43 @@ func (s *shell) download(tracks []media.Track) {
 				msg = locales.DownloadsStartingTrackSpotify(tracks[0].Title)
 			}
 		}
-		s.notes = append(s.notes, notice(msg))
+		s.pushNote(notice(msg))
 	})
 }
 
 // downloadItems are the items of a track's menu that download it, stop its
 // download, or remove it.
 func (s *shell) downloadItems(m *ui.Menu, t media.Track) {
+	s.watchDownloads()
+	s.syncKept()
 	if !s.downloadable(t) {
 		return
 	}
 	switch s.kept.State(t.ID).Kind {
 	case downloads.Done:
-		if m.Item(locales.DownloadsMenuRemove()).Chosen() {
+		m.Item(locales.DownloadsMenuRemove()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
-			s.notes = append(s.notes, notice(locales.DownloadsRemoved(t.Title)))
-		}
+			s.downloadsChanged()
+			s.pushNote(notice(locales.DownloadsRemoved(t.Title)))
+		})
 	case downloads.Waiting, downloads.Downloading:
-		if m.Item(locales.DownloadsMenuCancel()).Chosen() {
+		m.Item(locales.DownloadsMenuCancel()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
-		}
+			s.downloadsChanged()
+		})
 	case downloads.Failed:
-		if m.Item(locales.DownloadsMenuRetry()).Chosen() {
+		m.Item(locales.DownloadsMenuRetry()).OnClick(func() {
 			s.svc.Downloads.Retry(t.ID)
-		}
-		if m.Item(locales.DownloadsMenuCancel()).Chosen() {
+			s.downloadsChanged()
+		})
+		m.Item(locales.DownloadsMenuCancel()).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
-		}
+			s.downloadsChanged()
+		})
 	default:
-		if m.Item(locales.DownloadsMenuDownload()).Chosen() {
+		m.Item(locales.DownloadsMenuDownload()).OnClick(func() {
 			s.download([]media.Track{t})
-		}
+		})
 	}
 }
 
@@ -172,13 +229,15 @@ type downloadAction struct {
 // downloadOf tells where the download of d is: not asked for, under way,
 // missing tracks its page holds now, or done.
 func (s *shell) downloadOf(d *downloadHead) downloadAction {
+	s.syncKept()
 	v, held := s.kept.Collection(d.c.ID)
 	title := shownTitle(d.c.ID, d.c.Title)
 	remove := func(question string) func() {
 		return func() {
 			s.ask(locales.DownloadsRemoveTitle(), question, locales.LibraryRemove(), func() {
 				s.svc.Downloads.RemoveCollection(d.c.ID)
-				s.notes = append(s.notes, notice(locales.DownloadsRemoved(title)))
+				s.downloadsChanged()
+				s.pushNote(notice(locales.DownloadsRemoved(title)))
 			})
 		}
 	}
@@ -234,28 +293,32 @@ func (s *shell) missing(d *downloadHead) int {
 func (s *shell) downloadCollection(d *downloadHead) {
 	tracks := s.downloadableOf(d.tracks)
 	if len(tracks) == 0 {
-		s.notes = append(s.notes, notice(locales.DownloadsNothing()))
+		s.pushNote(notice(locales.DownloadsNothing()))
 		return
 	}
+	s.watchDownloads()
 	s.confirmDownload(tracks, func() {
 		s.svc.Downloads.AddCollection(d.c, tracks)
+		s.downloadsChanged()
 		msg := locales.DownloadsCollection(shownTitle(d.c.ID, d.c.Title))
 		if d.c.Total > len(d.tracks) {
 			msg = locales.DownloadsCollectionPartial(shownTitle(d.c.ID, d.c.Title), len(d.tracks), d.c.Total)
 		}
-		s.notes = append(s.notes, notice(msg))
+		s.pushNote(notice(msg))
 	})
 }
 
 // downloadButton is the button of a collection's head that downloads it.
 // The tracks added to the collection downloaded download first, as the
 // page shows them (syncDownload).
-func (s *shell) downloadButton(c *ui.Context, d *downloadHead) {
+func (s *shell) downloadButton(d *downloadHead) {
+	s.watchDownloads()
+	s.syncKept()
 	s.syncDownload(d)
 	a := s.downloadOf(d)
-	if s.button(c, "head-download", a.label, a.done).Clicked() {
+	s.button("head-download", a.label, a.done).OnClick(func() {
 		a.run()
-	}
+	})
 }
 
 // withDownload adds the download of d to menu, a collection's.
@@ -266,9 +329,8 @@ func (s *shell) withDownload(menu func(m *ui.Menu), d *downloadHead) func(m *ui.
 			return
 		}
 		m.Separator()
-		if a := s.downloadOf(d); m.Item(a.item).Chosen() {
-			a.run()
-		}
+		a := s.downloadOf(d)
+		m.Item(a.item).OnClick(func() { a.run() })
 	}
 }
 
@@ -281,7 +343,7 @@ func (s *shell) downloadAlbum(id string) {
 		a, err := s.svc.Catalog.Album(ctx, id)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.downloadCollection(albumDownload(a))
@@ -296,7 +358,7 @@ func (s *shell) downloadPlaylist(id string) {
 		p, err := s.svc.Catalog.Playlist(ctx, id)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.downloadCollection(playlistDownload(p))
@@ -309,13 +371,15 @@ func (s *shell) downloadPlaylist(id string) {
 // the reason in its label and tooltip. It takes its room in every row
 // while the downloads hold anything, so that the columns stay in line, and
 // none otherwise.
-func (s *shell) downloadMark(c *ui.Context, key string, t media.Track, on bool) {
+func (s *shell) downloadMark(key string, t media.Track, on bool) {
+	s.watchDownloads()
+	s.syncKept()
 	if !s.kept.Any() {
 		return
 	}
 	k := &s.lk
 	st := s.kept.State(t.ID)
-	box := ui.Box(c.Key(key)).Size(14, 14).Shrink(0).Center()
+	box := ui.Box().Key(key).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center))
 	// The current row is flooded with the accent, or, with tonal controls,
 	// filled quieter: the mark takes the inks that read there, as the
 	// source mark does.
@@ -329,7 +393,7 @@ func (s *shell) downloadMark(c *ui.Context, key string, t media.Track, on bool) 
 	switch st.Kind {
 	case downloads.Done:
 		box.Label(locales.DownloadsMarkDone()).Tooltip(locales.DownloadsMarkDone()).Children(func() {
-			ui.Icon(c, icon("download")).FontSize(13).TextColor(ink)
+			ui.Icon(icon("download")).Style(style.FontSize(13), style.TextColor(ink))
 		})
 	case downloads.Waiting:
 		box.Label(locales.DownloadsMarkWaiting()).Tooltip(locales.DownloadsMarkWaiting()).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -354,7 +418,7 @@ func (s *shell) downloadMark(c *ui.Context, key string, t media.Track, on bool) 
 	case downloads.Failed:
 		label := locales.DownloadsMarkFailed(st.Why)
 		box.Label(label).Tooltip(label).Children(func() {
-			ui.Icon(c, icon("alert")).FontSize(13).TextColor(danger)
+			ui.Icon(icon("alert")).Style(style.FontSize(13), style.TextColor(danger))
 		})
 	}
 }
@@ -404,49 +468,38 @@ func (s *shell) downloadedTracks() []media.Track {
 // downloadsLibrary is the library's downloads: what they hold and where,
 // what downloads, the albums, playlists and mixes downloaded, and every
 // track.
-func (s *shell) downloadsLibrary(c *ui.Context) {
+func (s *shell) downloadsLibrary() {
 	k := &s.lk
+	s.watchDownloads()
+	s.syncKept()
 	st := s.kept.Status()
 	if _, ok := s.kept.Collection(s.downloadsOf); !ok {
 		s.downloadsOf = ""
 	}
 	problem := func() {
 		if st.Problem != "" {
-			s.alert(c, locales.DownloadsProblemTitle(), locales.DownloadsProblemMessage(st.Problem), nil).Margin(0, 0, 32)
+			s.alert(locales.DownloadsProblemTitle(), locales.DownloadsProblemMessage(st.Problem), nil).Style(style.Margin(0, 0, 32))
 		}
 	}
 	if st.Tracks == 0 && st.Waiting == 0 && st.Failed == 0 {
 		// A folder that can't be reached tells nothing of what it holds.
 		if st.Problem == "" {
-			ui.Text(c, k.words(locales.DownloadsEmptyTitle())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-			ui.Text(c, locales.DownloadsEmptyLine()).
-				FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640).Margin(0, 0, 24)
+			ui.Text(k.words(locales.DownloadsEmptyTitle())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+			ui.Text(locales.DownloadsEmptyLine()).
+				Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
 		}
-		s.downloadsFolderLine(c, st)
+		s.downloadsFolderLine(st)
 		problem()
 		return
 	}
-	s.downloadsFolderLine(c, st)
+	s.downloadsFolderLine(st)
 	problem()
 	if st.Waiting > 0 || st.Failed > 0 {
-		s.downloadQueue(c, st)
+		s.downloadQueue(st)
 	}
 	if cols := s.kept.Collections(); len(cols) > 0 {
-		s.shelf(c, "downloaded", locales.DownloadsShelfAlbums(), func() {
-			// The tiles far to either side take their room, and build
-			// nothing.
-			n := len(cols)
-			from, to := s.nearTiles(c, "downloaded", n)
-			step := k.tileWidth() + k.gap
-			if from > 0 {
-				ui.Box(c).Width(float32(from)*step - k.gap).Shrink(0)
-			}
-			for i := from; i < to; i++ {
-				s.downloadedTile(c, "downloaded-"+count(i), cols[i])
-			}
-			if to < n {
-				ui.Box(c).Width(float32(n-to)*step - k.gap).Shrink(0)
-			}
+		s.shelf("downloaded", locales.DownloadsShelfAlbums(), func() {
+			s.nearShelfTiles("downloaded", len(cols), func(i int) { s.downloadedTile("downloaded-"+count(i), cols[i]) })
 		})
 	}
 	tracks := s.downloadedTracks()
@@ -454,52 +507,57 @@ func (s *shell) downloadsLibrary(c *ui.Context) {
 	if col, ok := s.kept.Collection(s.downloadsOf); ok {
 		title = shownTitle(col.ID, col.Title)
 	}
-	s.sectionHead(c, title, func() {
-		if s.downloadsOf != "" && s.link(c, "downloads-all", locales.DownloadsShowAll()) {
-			s.downloadsOf = ""
+	s.sectionHead(title, func() {
+		if s.downloadsOf != "" {
+			link := s.linkOf(k.sentence(locales.DownloadsShowAll()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() {
+				s.downloadsOf = ""
+				s.refreshPageView()
+			})
 		}
 	})
 	if len(tracks) > 0 {
-		ui.Row(c).Gap(8).Margin(0, 0, 16).Children(func() {
-			if s.button(c, "downloads-play", locales.LibraryPlay(), true).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Margin(0, 0, 16)).Children(func() {
+			s.button("downloads-play", locales.LibraryPlay(), true).OnClick(func() {
 				s.playAll(tracks, false)
-			}
-			if s.button(c, "downloads-shuffle", locales.LibraryShuffle(), false).Clicked() {
+			})
+			s.button("downloads-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
 				s.shuffled(tracks)
-			}
+			})
 		})
 	}
-	view := s.trackTools(c, "downloads", "list", tracks)
+	view := s.trackTools("downloads", "list", tracks)
 	empty := locales.DownloadsNothingHere()
 	if q := s.searching("downloads"); q != "" {
 		empty = locales.DownloadsNoMatch(q)
 	}
-	s.trackList(c, "downloads", view.tracks, trackListOptions{art: true, album: true, empty: empty})
+	s.trackList("downloads", view.tracks, trackListOptions{art: true, album: true, empty: empty})
 	if st.Tracks > 0 {
-		ui.Row(c).Margin(32, 0, 0).Children(func() {
-			if s.button(c, "downloads-remove-all", locales.DownloadsRemoveAll(), false).Clicked() {
+		ui.Row().Style(style.Margin(32, 0, 0, 0)).Children(func() {
+			s.button("downloads-remove-all", locales.DownloadsRemoveAll(), false).OnClick(func() {
 				s.ask(locales.DownloadsRemoveAll(), locales.DownloadsRemoveAllQuestion(st.Tracks, byteSize(st.Bytes)),
 					locales.LibraryRemove(), func() {
 						s.svc.Downloads.RemoveAll()
-						s.notes = append(s.notes, notice(locales.DownloadsRemovedAll()))
+						s.downloadsChanged()
+						s.pushNote(notice(locales.DownloadsRemovedAll()))
 					})
-			}
+			})
 		})
 	}
 }
 
 // downloadsFolderLine tells what the downloads hold and where, with links
 // to their folder and their settings.
-func (s *shell) downloadsFolderLine(c *ui.Context, st downloads.Status) {
+func (s *shell) downloadsFolderLine(st downloads.Status) {
 	k := &s.lk
-	ui.Row(c).Gap(16).Wrap().AlignItems(ui.Center).Margin(0, 0, 24).Children(func() {
-		ui.Text(c, locales.DownloadsFolderLine(st.Tracks, byteSize(st.Bytes), st.Folder)).FontSize(k.smallSize()).TextColor(k.muted).MinWidth(0)
-		if opensFolders() && s.link(c, "downloads-open", locales.DownloadsOpenFolder()) {
-			s.openDownloads()
+	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
+		ui.Text(locales.DownloadsFolderLine(st.Tracks, byteSize(st.Bytes), st.Folder)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MinWidth(0))
+		if opensFolders() {
+			link := s.linkOf(k.sentence(locales.DownloadsOpenFolder()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() { s.openDownloads() })
 		}
-		if s.link(c, "downloads-settings", locales.DownloadsSettings()) {
-			s.navigate("/settings/storage")
-		}
+		settingsLink := s.linkOf(k.sentence(locales.DownloadsSettings()), "").Style(style.FontSize(k.smallSize()))
+		settingsLink.OnClick(func() { s.navigate("/settings/storage") })
 	})
 }
 
@@ -507,65 +565,75 @@ func (s *shell) downloadsFolderLine(c *ui.Context, st downloads.Status) {
 func (s *shell) openDownloads() {
 	go func() {
 		if err := s.svc.Downloads.OpenFolder(); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
 
 // downloadQueue shows what downloads: how far they came, each under way and
 // next with a way to stop it, and those that failed, with why.
-func (s *shell) downloadQueue(c *ui.Context, st downloads.Status) {
+func (s *shell) downloadQueue(st downloads.Status) {
 	k := &s.lk
-	ui.Column(c).Margin(0, 0, 48).Children(func() {
-		s.sectionHead(c, locales.DownloadsDownloading(), func() {
+	ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+		s.sectionHead(locales.DownloadsDownloading(), func() {
 			if st.Waiting > 0 {
 				label := locales.DownloadsPause()
 				if st.Paused {
 					label = locales.DownloadsResume()
 				}
-				if s.link(c, "downloads-pause", label) {
+				pauseLink := s.linkOf(k.sentence(label), "").Style(style.FontSize(k.smallSize()))
+				pauseLink.OnClick(func() {
 					s.svc.Downloads.SetPaused(!st.Paused)
-				}
-				if s.link(c, "downloads-cancel", locales.DownloadsCancelAll()) {
-					s.ask(locales.DownloadsCancelAllTitle(), locales.DownloadsCancelAllQuestion(), locales.DownloadsStop(), s.svc.Downloads.CancelAll)
-				}
+					s.downloadsChanged()
+				})
+				cancelLink := s.linkOf(k.sentence(locales.DownloadsCancelAll()), "").Style(style.FontSize(k.smallSize()))
+				cancelLink.OnClick(func() {
+					s.ask(locales.DownloadsCancelAllTitle(), locales.DownloadsCancelAllQuestion(), locales.DownloadsStop(), func() {
+						s.svc.Downloads.CancelAll()
+						s.downloadsChanged()
+					})
+				})
 			}
-			if st.Failed > 0 && s.link(c, "downloads-retry", locales.DownloadsRetryFailed()) {
-				s.svc.Downloads.RetryFailed()
+			if st.Failed > 0 {
+				retryLink := s.linkOf(k.sentence(locales.DownloadsRetryFailed()), "").Style(style.FontSize(k.smallSize()))
+				retryLink.OnClick(func() {
+					s.svc.Downloads.RetryFailed()
+					s.downloadsChanged()
+				})
 			}
 		})
 		if st.Waiting > 0 {
 			total := st.BatchDone + st.Waiting
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Margin(0, 0, 12).Children(func() {
-				ui.Progress(c, float64(st.BatchDone)/float64(total)).Width(240).Label(locales.DownloadsProgressLabel())
-				ui.Text(c, locales.DownloadsBatchCount(st.BatchDone, total)).FontSize(k.smallSize()).TextColor(k.muted).FontFeatures("tnum")
+			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Margin(0, 0, 12)).Children(func() {
+				ui.ProgressBar(float64(st.BatchDone) / float64(total)).Style(style.Width(240)).Label(locales.DownloadsProgressLabel())
+				ui.Text(locales.DownloadsBatchCount(st.BatchDone, total)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 			})
 		}
 		if st.Hold != "" {
-			ui.Text(c, st.Hold).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 12).MaxWidth(720)
+			ui.Text(st.Hold).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720), style.Margin(0, 0, 12))
 		}
 		for _, j := range st.Jobs {
-			s.jobRow(c, j)
+			s.jobRow(j)
 		}
 		if listed := len(st.Jobs); st.Waiting > listed {
-			ui.Text(c, k.sentence(locales.DownloadsAndMore(st.Waiting-listed))).FontSize(k.smallSize()).TextColor(k.muted).Padding(8, 8)
+			ui.Text(k.sentence(locales.DownloadsAndMore(st.Waiting-listed))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(8, 8))
 		}
 		for _, j := range st.FailedJobs {
-			s.jobRow(c, j)
+			s.jobRow(j)
 		}
 	})
 }
 
 // jobRow is a track that downloads, waits to, or failed.
-func (s *shell) jobRow(c *ui.Context, j downloads.Job) {
+func (s *shell) jobRow(j downloads.Job) {
 	k := &s.lk
 	t := j.Track
 	st := s.kept.State(t.ID)
-	ui.Row(c.Key("job-"+t.ID)).Height(56).Padding(0, 8).Gap(12).AlignItems(ui.Center).Children(func() {
-		s.cover(c, "job-cover-"+t.ID, t.Artwork, 40, false)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine()
-			ui.Text(c, names(t.Artists)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+	ui.Row().Key("job-"+t.ID).Style(style.Height(56), style.Padding(0, 8), style.Gap(12), style.Align(style.Center)).Children(func() {
+		s.cover("job-cover-"+t.ID, t.Artwork, 40, false)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true))
+			ui.Text(names(t.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 		status, ink := locales.DownloadsStatusWaiting(), k.muted
 		switch st.Kind {
@@ -579,19 +647,24 @@ func (s *shell) jobRow(c *ui.Context, j downloads.Job) {
 		case downloads.Failed:
 			status, ink = locales.DownloadsStatusFailed(st.Why), k.danger
 		}
-		ui.Text(c, k.sentence(status)).FontSize(k.smallSize()).TextColor(ink).MaxWidth(360).MaxLines(2).Shrink(1)
-		if st.Kind == downloads.Failed && s.link(c, "job-retry-"+t.ID, locales.DownloadsRetry()) {
-			s.svc.Downloads.Retry(t.ID)
+		ui.Text(k.sentence(status)).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.MaxWidth(360), style.MaxLines(2), style.Shrink(1))
+		if st.Kind == downloads.Failed {
+			retryLink := s.linkOf(k.sentence(locales.DownloadsRetry()), "").Style(style.FontSize(k.smallSize()))
+			retryLink.OnClick(func() {
+				s.svc.Downloads.Retry(t.ID)
+				s.downloadsChanged()
+			})
 		}
-		if s.iconButton(c, "job-cancel-"+t.ID, "close", locales.DownloadsCancelOne(t.Title), false, 14).Clicked() {
+		s.iconButton("job-cancel-"+t.ID, "close", locales.DownloadsCancelOne(t.Title), false, 14).OnClick(func() {
 			s.svc.Downloads.Remove(t.ID)
-		}
+			s.downloadsChanged()
+		})
 	})
 }
 
 // downloadedTile is an album, a playlist or a mix downloaded, which shows
 // its tracks below when chosen.
-func (s *shell) downloadedTile(c *ui.Context, key string, v downloads.CollectionView) {
+func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 	var sub string
 	switch {
 	case v.Kept < len(v.Tracks) && v.Total > len(v.Tracks):
@@ -604,17 +677,26 @@ func (s *shell) downloadedTile(c *ui.Context, key string, v downloads.Collection
 		sub = locales.DownloadsTileTracks(len(v.Tracks))
 	}
 	art := v.Artwork
-	open, play := s.artTile(c, key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
-		if m.Item(locales.DownloadsMenuShowTracks()).Chosen() {
+	s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
+		m.Item(locales.DownloadsMenuShowTracks()).OnClick(func() {
+			s.downloadsOf = v.ID
+			s.refreshPageView()
+		})
+		m.Item(locales.DownloadsMenuRemove()).OnClick(func() {
+			s.ask(locales.DownloadsRemoveTitle(), locales.DownloadsRemoveQuestion(shownTitle(v.ID, v.Title)),
+				locales.LibraryRemove(), func() {
+					s.svc.Downloads.RemoveCollection(v.ID)
+					s.downloadsChanged()
+				})
+		})
+	}, func() {
+		if s.downloadsOf == v.ID {
+			s.downloadsOf = ""
+		} else {
 			s.downloadsOf = v.ID
 		}
-		if m.Item(locales.DownloadsMenuRemove()).Chosen() {
-			s.ask(locales.DownloadsRemoveTitle(), locales.DownloadsRemoveQuestion(shownTitle(v.ID, v.Title)),
-				locales.LibraryRemove(), func() { s.svc.Downloads.RemoveCollection(v.ID) })
-		}
-	})
-	switch {
-	case play:
+		s.refreshPageView()
+	}, func() {
 		var tracks []media.Track
 		for _, id := range v.Tracks {
 			if t, ok := s.kept.Track(id); ok {
@@ -624,30 +706,30 @@ func (s *shell) downloadedTile(c *ui.Context, key string, v downloads.Collection
 		if len(tracks) > 0 {
 			s.playAll(tracks, false)
 		}
-	case open && s.downloadsOf == v.ID:
-		s.downloadsOf = ""
-	case open:
-		s.downloadsOf = v.ID
-	}
+	})
 }
 
 func init() { addSettings("storage", 10, (*shell).downloadSettings) }
 
 // downloadSettings show the downloads in Settings › Storage: what they
 // hold, their folder, and whether they go on over a metered connection.
-func (s *shell) downloadSettings(c *ui.Context) {
-	s.group(c, locales.DownloadSettingsTitle(), func() {
+func (s *shell) downloadSettings() {
+	s.watchDownloads()
+	s.syncKept()
+	s.group(locales.DownloadSettingsTitle(), func() {
 		st := s.kept.Status()
-		s.row(c, locales.DownloadSettingsTitle(), locales.DownloadSettingsLine(st.Tracks, byteSize(st.Bytes)), func() {
-			if !onPhone && s.button(c, "show-downloads", locales.DownloadSettingsShow(), false).Label(locales.DownloadSettingsShowLabel()).Clicked() {
-				s.navigate("/library/downloads")
+		s.row(locales.DownloadSettingsTitle(), locales.DownloadSettingsLine(st.Tracks, byteSize(st.Bytes)), func() {
+			if !onPhone {
+				s.button("show-downloads", locales.DownloadSettingsShow(), false).Label(locales.DownloadSettingsShowLabel()).OnClick(func() {
+					s.navigate("/library/downloads")
+				})
 			}
 		}, "offline")
 		folder, def := st.Folder, s.svc.Downloads.Default()
 		// A phone's folder is the app's own, which no other app shows
 		// (#893): only a problem with it is worth a row.
 		if !onPhone || st.Problem != "" {
-			s.downloadFolderRow(c, folder, def, st)
+			s.downloadFolderRow(folder, def, st)
 		}
 		// A phone's metered connection is its mobile data, which its
 		// downloads wait out at first, for Wi-Fi (#905).
@@ -655,22 +737,24 @@ func (s *shell) downloadSettings(c *ui.Context) {
 		if onPhone {
 			metered, meteredDesc = locales.DownloadSettingsMobileData(), locales.DownloadSettingsMobileDataDesc()
 		}
-		s.row(c, metered, meteredDesc, func() {
-			if s.switchOf(c.Key("download-metered"), &s.set.DownloadOnMetered).Label(metered).Changed() {
+		s.row(metered, meteredDesc, func() {
+			sig := ui.NewSignal(s.set.DownloadOnMetered)
+			s.switchOf(sig).Key("download-metered").Label(metered).OnChange(func() {
+				s.set.DownloadOnMetered = sig.Peek()
 				s.save()
-			}
+			})
 		})
-		s.settingsOf(c, downloadRows)
+		s.settingsOf(downloadRows)
 	})
 }
 
 // downloadFolderRow shows the downloads' folder, and moves them to another.
-func (s *shell) downloadFolderRow(c *ui.Context, folder, def string, st downloads.Status) {
+func (s *shell) downloadFolderRow(folder, def string, st downloads.Status) {
 	k := &s.lk
-	s.rowWith(c, locales.DownloadSettingsFolder(), func() {
-		ui.Text(c, folder)
+	s.rowWith(locales.DownloadSettingsFolder(), func() {
+		ui.Text(folder)
 		if st.Problem != "" {
-			ui.Text(c, locales.DownloadSettingsProblem(st.Problem))
+			ui.Text(locales.DownloadSettingsProblem(st.Problem))
 		}
 	}, func() {
 		if s.movingDownloads {
@@ -678,8 +762,8 @@ func (s *shell) downloadFolderRow(c *ui.Context, folder, def string, st download
 			if s.moveTotal > 0 {
 				v = float64(s.moveDone) / float64(s.moveTotal)
 			}
-			ui.Progress(c, v).Width(160).Label(locales.DownloadSettingsMoving())
-			ui.Text(c, k.sentence(locales.DownloadSettingsMovingNow())).FontSize(k.smallSize()).TextColor(k.muted)
+			ui.ProgressBar(v).Style(style.Width(160)).Label(locales.DownloadSettingsMoving())
+			ui.Text(k.sentence(locales.DownloadSettingsMovingNow())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			return
 		}
 		// A phone keeps the downloads in MixMusic's own folder, which
@@ -687,14 +771,15 @@ func (s *shell) downloadFolderRow(c *ui.Context, folder, def string, st download
 		if !opensFolders() {
 			return
 		}
-		if s.button(c, "downloads-folder-open", locales.DownloadSettingsOpen(), false).Label(locales.DownloadSettingsOpenLabel()).Clicked() {
+		s.button("downloads-folder-open", locales.DownloadSettingsOpen(), false).Label(locales.DownloadSettingsOpenLabel()).OnClick(func() {
 			s.openDownloads()
-		}
-		if s.button(c, "downloads-folder-change", locales.DownloadSettingsChange(), false).Label(locales.DownloadSettingsChangeLabel()).Clicked() {
+		})
+		s.button("downloads-folder-change", locales.DownloadSettingsChange(), false).Label(locales.DownloadSettingsChangeLabel()).OnClick(func() {
 			s.chooseDownloadsFolder(st)
-		}
-		if !samePath(folder, def) && s.link(c, "downloads-folder-default", locales.DownloadSettingsUseDefault()) {
-			s.askMoveDownloads(def, st)
+		})
+		if !samePath(folder, def) {
+			link := s.linkOf(k.sentence(locales.DownloadSettingsUseDefault()), "").Style(style.FontSize(k.smallSize()))
+			link.OnClick(func() { s.askMoveDownloads(def, st) })
 		}
 	}, folder, st.Problem)
 }
@@ -720,7 +805,7 @@ func (s *shell) chooseDownloadsFolder(st downloads.Status) {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case dir != "":
 				s.askMoveDownloads(dir, st)
 			}
@@ -751,12 +836,12 @@ func (s *shell) moveDownloads(dir string) {
 		s.update(func() {
 			s.movingDownloads = false
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(errors.New(locales.DownloadsMoveFailed(err.Error()))))
+				s.pushNote(noticeOf(errors.New(locales.DownloadsMoveFailed(err.Error()))))
 				return
 			}
 			s.set.DownloadsFolder = got
 			s.save()
-			s.notes = append(s.notes, notice(locales.DownloadsMovedTo(s.svc.Downloads.Folder())))
+			s.pushNote(notice(locales.DownloadsMovedTo(s.svc.Downloads.Folder())))
 		})
 	}()
 }
@@ -784,9 +869,10 @@ func (k keptArt) Image(ctx context.Context, rawURL string) (image.Image, error) 
 // followNetwork tells once the network goes, while the downloads hold
 // something, that they still play.
 func (s *shell) followNetwork(online bool) {
+	s.watchDownloads()
 	if online || s.svc.Downloads.Snapshot().Status().Tracks == 0 {
 		return
 	}
-	s.actionToasts = append(s.actionToasts, actionToast{locales.DownloadsOffline(), locales.DownloadsOfflineAction(),
+	s.pushActionToast(actionToast{locales.DownloadsOffline(), locales.DownloadsOfflineAction(),
 		func() { s.navigate("/library/downloads") }})
 }

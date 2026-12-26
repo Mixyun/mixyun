@@ -34,7 +34,7 @@ func TestSpeedSettings(t *testing.T) {
 		want float64
 		says string
 	}{{r.X + r.W/2, 1.75, "1.75×, at their own pitch."}, {r.X + r.W - 1, 3, "3×, at their own pitch."}, {r.X + 1, 0.5, "0.5×, at their own pitch."}} {
-		tt.ClickAt(c.x, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: c.x, Y: r.Y + r.H/2})
 		s.drain()
 		tt.Frame()
 		if got := s.svc.Preferences.Get().SongSpeed; got != c.want {

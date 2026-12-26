@@ -99,6 +99,7 @@ func TestMarketplaceSourceVerifySwitchAndDisableUI(t *testing.T) {
 
 	urlA := srv.server.URL + "/a/registry.json"
 	s.registryDraft().text = urlA
+	s.refreshPageView()
 	tt.Frame()
 	s.drain()
 	tt.Frame()
@@ -131,6 +132,7 @@ func TestMarketplaceSourceVerifySwitchAndDisableUI(t *testing.T) {
 	// Switching to B changes the source and never returns A's cached themes.
 	urlB := srv.server.URL + "/b/registry.json"
 	s.registryDraft().text = urlB
+	s.refreshPageView()
 	tt.Frame()
 	s.drain()
 	tt.Frame()

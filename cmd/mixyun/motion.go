@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -14,9 +15,38 @@ type pageMove struct {
 	leaving          bool
 	fromBar          bool
 	path             string // the path shown last
-	from             ui.Pose
+	from             style.Transform
 	posing, starting bool
 	frames           int
+	// coverRise is the progress of the artwork and controls rising into
+	// Now Playing from the player bar; moveRev wakes bindings that follow
+	// fromBar and leaving.
+	coverAnim   *ui.Animated
+	coverRise   *ui.Animated
+	coverArmed  bool
+	moveRev     *ui.Signal[int]
+	leaveCancel func()
+}
+
+// markMove wakes the bindings that follow the page's move to or from Now Playing.
+func (s *shell) markMove() {
+	if s.move.moveRev != nil {
+		s.move.moveRev.Set(s.move.moveRev.Peek() + 1)
+	}
+}
+
+func (s *shell) setFromBar(on bool) {
+	if s.move.fromBar != on {
+		s.move.fromBar = on
+		s.markMove()
+	}
+}
+
+func (s *shell) setLeaving(on bool) {
+	if s.move.leaving != on {
+		s.move.leaving = on
+		s.markMove()
+	}
 }
 
 // detailPages are the first parts of the paths of pages one level deeper
@@ -31,13 +61,13 @@ var detailPages = map[string]bool{"album": true, "artist": true, "playlist": tru
 // shortcut: back is read from the history having pages ahead, so Forward
 // to a page with more ahead slides as back does, until the router says
 // which way it went.
-func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
+func pageEntry(from, to string, back, rtl bool) (style.Transform, bool) {
 	first := func(p string) string { s, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/"); return s }
 	a, b := first(from), first(to)
 	deep := detailPages[b]
 	switch {
 	case !deep && a == b:
-		return ui.Pose{}, false
+		return style.Transform{}, false
 	case deep && !back || detailPages[a] && back:
 		x := float32(24)
 		if back {
@@ -46,21 +76,25 @@ func pageEntry(from, to string, back, rtl bool) (ui.Pose, bool) {
 		if rtl {
 			x = -x
 		}
-		return ui.Pose{X: x}, true
+		return style.Transform{X: x}, true
 	}
-	return ui.Pose{Y: 10}, true
+	return style.Transform{Y: 10}, true
 }
 
 // followPage starts the page's move as the router shows another path,
 // but on the window's first frame and in the themes that move nothing.
-func (s *shell) followPage(c *ui.Context) {
+func (s *shell) followPage() {
+	c := ui.Current()
 	m := &s.move
-	path := s.router.Path()
+	path := ui.Untrack(s.router.Path)
 
-	if !s.desktopPlaying() || c.Preferences().ReduceMotion {
-		m.fromBar = false
+	if !s.desktopPlaying() || ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) || s.phone.on {
+		s.setFromBar(false)
 	}
 	if m.fromBar {
+		// The cover flies in from the bar, and the page's controls rise in
+		// place; it is not posed a second time as a page entry.
+		s.setLeaving(false)
 		m.path, m.posing = path, false
 		return
 	}
@@ -69,52 +103,47 @@ func (s *shell) followPage(c *ui.Context) {
 	}
 	old := m.path
 	m.path = path
+	if path == "/now-playing" {
+		s.setLeaving(false)
+		if m.leaveCancel != nil {
+			m.leaveCancel()
+			m.leaveCancel = nil
+		}
+	}
+	if old == "/now-playing" && path != "/now-playing" && !s.phone.on && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
+		s.setLeaving(true)
+		if m.leaveCancel != nil {
+			m.leaveCancel()
+		}
+		m.leaveCancel = c.After(stageExitAnim.Spring.SettleTime(), func() {
+			m.leaveCancel = nil
+			s.setLeaving(false)
+		})
+	}
 	if old == "" || !s.lk.moves() {
 		return
 	}
-	m.from, m.posing = pageEntry(old, path, s.router.CanGoForward(), c.Direction() == ui.RightToLeft)
+	m.from, m.posing = pageEntry(old, path, ui.Untrack(s.router.CanGoForward), ui.Untrack(c.Direction) == ui.RightToLeft)
 	m.starting, m.frames = m.posing, 0
 }
 
 // movePage poses el, the page shown, as its move has it.
-func (s *shell) movePage(c *ui.Context, el ui.Element) {
+func (s *shell) movePage(el ui.Element) {
 	m := &s.move
 	if !m.posing {
 		return
 	}
-	p := ui.Pose{}
-	if m.starting {
-		// Posed where it starts in its first frame, it shows there at
-		// once, and moves to its place from the next.
-		p, m.starting = m.from, false
-		c.Invalidate()
-	}
-	el.AnimatePose(p, s.lk.spring(true))
-	if m.frames++; m.frames > 2 && !el.Transitioning() {
-		m.posing = false
-	}
+	m.posing = false
+	from := m.from
+	el.Style(style.Pose(from), ui.Animate(&ui.Transition{Animation: s.lk.spring(true), Pose: true}))
+	ui.AfterFrame(func() { el.Style(style.Pose(style.Transform{})) })
 }
 
-// panelOpen is how far the side panel is open, from 0 to 1, row being
-// the row that holds it: it opens on the theme's spring, and closes on a
-// quicker curve, a press on the way turning it around. A panel there from
-// the window's first frame shows open at once, as one does in the themes
-// that move nothing; as a fraction of its width, it follows the window
-// resizing at once.
-func (s *shell) panelOpen(row ui.Element) float32 {
-	target := float32(0)
-	if s.panel != "" {
-		target = 1
+func (s *shell) panelOpenSignal() *ui.Signal[bool] {
+	if s.panelOpenSig == nil {
+		s.panelOpenSig = ui.NewSignal(s.panel != "")
 	}
-	k := &s.lk
-	if !k.moves() {
-		return target
-	}
-	a := k.spring(true)
-	if target == 0 {
-		a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
-	}
-	return row.AnimateTo("panel", target, a)
+	return s.panelOpenSig
 }
 
 var (
@@ -128,62 +157,16 @@ var (
 
 // stageHiddenPose is where the full-screen lyrics start as they enter and
 // return as they close.
-func stageHiddenPose(w float32) ui.Pose {
+func stageHiddenPose(w float32) style.Transform {
 	if onPhone || w < phoneWidth {
-		return ui.Pose{YPercent: 10, Scale: 0.95, Fade: 1}
+		return style.Transform{YPercent: 10, Scale: 0.95}
 	}
-	return ui.Pose{Y: 20, Scale: 0.96, Fade: 1}
-}
-
-// stageTransition animates the full-screen lyrics scrim and panel in and out.
-// It reports whether the transition is still moving (so the view underneath
-// stays visible) and whether a closing transition has finished and should
-// unmount.
-func (s *shell) stageTransition(c *ui.Context, scrim, panel ui.Element, w float32) (moving, done bool) {
-	hidden := stageHiddenPose(w)
-	st := &s.stage
-	if c.Preferences().ReduceMotion {
-		if !st.open {
-			*st = stageState{}
-			return false, true
-		}
-		st.entering = 2
-		return false, false
-	}
-	if st.open {
-		p, sp := ui.Pose{}, ui.Pose{}
-		if st.entering == 0 {
-			p, sp = hidden, ui.Pose{Fade: 1}
-			c.Invalidate()
-		}
-		scrim.AnimatePose(sp, stageEnterAnim)
-		panel.AnimatePose(p, stageEnterAnim)
-		// The pose is sampled after the build, then advances in paint-only frames.
-		// Check it again after those frames so a paused song stops drawing below.
-		entering := st.entering < 2 || panel.Transitioning()
-		if entering {
-			st.entering = min(st.entering+1, 2)
-			c.After(80 * time.Millisecond)
-		}
-		return entering, false
-	}
-	// Closing: after at least one build with the exit pose committed, unmount
-	// once the pose finishes settling.
-	if st.closing >= 1 && !panel.Transitioning() {
-		*st = stageState{}
-		c.Invalidate()
-		return false, true
-	}
-	scrim.AnimatePose(ui.Pose{Fade: 1}, stageExitAnim)
-	panel.AnimatePose(hidden, stageExitAnim)
-	st.closing = min(st.closing+1, 2)
-	c.After(60 * time.Millisecond)
-	return true, false
+	return style.Transform{Y: 20, Scale: 0.96}
 }
 
 // Match only the same track so that a skip cannot carry the previous sleeve back.
 type playingCoverID string
 
-func coverFlight(id string, anim *ui.Animation) ui.ElementTransition {
-	return ui.ElementTransition{Match: playingCoverID(id), Fly: true, ScaleContent: true, Animation: anim, Colors: true}
+func coverFlight(id string, anim ui.Animation) style.Attr {
+	return ui.Animate(&ui.Transition{Match: playingCoverID(id), Fly: true, ScaleContent: true, Animation: anim, Colors: true})
 }

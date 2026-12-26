@@ -10,87 +10,132 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
+// peqSignals are the signals of the headphone profile's rows, made on
+// first use from the settings.
+func (s *shell) peqSignals() (*ui.Signal[string], *ui.Signal[bool], *ui.Signal[string], *ui.Signal[string], *ui.Signal[float64]) {
+	f := &s.find
+	h := &s.set.HeadphoneEQ
+	if f.peqProblem == nil {
+		f.peqProblem = ui.NewSignal(s.peqProblem)
+		f.peqEnabled = ui.NewSignal(h.Enabled)
+		f.peqName = ui.NewSignal(h.Name)
+		f.peqProfile = ui.NewSignal(h.Profile)
+		f.peqAttenuation = ui.NewSignal(h.Attenuation)
+	}
+	return f.peqProblem, f.peqEnabled, f.peqName, f.peqProfile, f.peqAttenuation
+}
+
 // headphoneEQRows import and show a headphone profile, in the equalizer's
 // group of Settings › Audio (#22).
-func (s *shell) headphoneEQRows(c *ui.Context) {
+func (s *shell) headphoneEQRows() {
 	h := &s.set.HeadphoneEQ
-	desc := locales.HeadphoneEQNone()
+	problem, enabled, name, profile, attenuation := s.peqSignals()
+	desc := func() string { return locales.HeadphoneEQDesc() }
+	initial := locales.HeadphoneEQNone()
 	if h.Profile != "" {
-		desc = h.Name
+		initial = h.Name
 	}
-	s.row(c, locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if h.Profile != "" && s.switchOf(c.Key("peq-on"), &h.Enabled).Label(locales.HeadphoneEQ()).Changed() {
-				s.save()
-			}
-			if s.button(c, "peq-import", locales.HeadphoneEQImport(), false).Label(locales.HeadphoneEQImportTitle()).Clicked() {
+	s.rowLive(locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), desc, func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Show(func() bool { return profile.Get() != "" }, func() {
+				sw := s.pointerKeys(ui.Switch(enabled, "").Label(locales.HeadphoneEQ()))
+				sw.OnChange(func() {
+					h.Enabled = enabled.Peek()
+					s.save()
+				})
+			})
+			s.button("peq-import", locales.HeadphoneEQImport(), false).Label(locales.HeadphoneEQImportTitle()).OnClick(func() {
 				s.importHeadphoneEQ()
-			}
+			})
 		})
-	}, "autoeq", "parametric", "equalizer apo", "headphones", desc)
-	if s.peqProblem != "" {
-		s.found(c, "", s.peqProblem, func() {
-			ui.Text(c, s.peqProblem+" "+locales.HeadphoneEQKept()).FontSize(s.lk.smallSize()).TextColor(s.lk.danger).Padding(0, 0, 12).MaxWidth(720)
+	}, "autoeq", "parametric", "equalizer apo", "headphones", initial)
+	ui.DynamicOn(problem.Get, func(msg string) {
+		if msg == "" {
+			return
+		}
+		s.found("", msg, func() {
+			ui.Text(msg+" "+locales.HeadphoneEQKept()).Style(
+				style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.danger),
+				style.MaxWidth(720), style.Padding(0, 0, 12, 0),
+			)
 		})
+	})
+	type peqKey struct {
+		profile     string
+		name        string
+		enabled     bool
+		attenuation float64
 	}
-	p, err := audio.ParsePEQ(h.Profile)
-	if h.Profile == "" || err != nil {
-		return
+	key := func() peqKey {
+		return peqKey{profile.Get(), name.Get(), enabled.Get(), attenuation.Get()}
 	}
-	chain := audio.Chain{EQ: s.set.Equalizer.Enabled, EQPreamp: s.set.Equalizer.Preamp, Attenuation: h.Attenuation}
-	copy(chain.Gains[:], s.set.Equalizer.Gains)
-	if h.Enabled {
-		chain.PEQ = &p
-	}
-	summary := locales.HeadphoneEQSummary(h.Name, signedDB(p.Preamp), fmt.Sprint(len(p.Filters)))
-	bands := locales.HeadphoneEQAlone()
-	if chain.EQ {
-		bands = locales.HeadphoneEQWithBands()
-	}
-	peak, at := chain.Peak()
-	hz := fmt.Sprintf("%.0f Hz", at)
-	if at >= 1000 {
-		hz = fmt.Sprintf("%.1f kHz", at/1000)
-	}
-	clips := peak > 0.05
-	headroom := locales.HeadphoneEQHeadroom(signedDB(peak), hz)
-	if clips {
-		headroom = locales.HeadphoneEQClips(signedDB(peak), hz)
-	}
-	s.found(c, "", summary+" "+bands+" "+headroom, func() {
-		k := &s.lk
-		ui.Column(c).Gap(6).Padding(0, 0, 14).MaxWidth(720).Children(func() {
-			ui.Text(c, summary+" "+bands).FontSize(k.smallSize()).TextColor(k.muted)
-			if h.Enabled {
-				s.responseCurve(c, chain)
-				ink := k.muted
-				if clips {
-					ink = k.danger
-				}
-				ui.Text(c, headroom).FontSize(k.smallSize()).TextColor(ink)
-			}
-			ui.Row(c).Gap(16).Children(func() {
-				if h.Enabled && clips {
-					// Half a dB over the estimate: the curve is sampled.
-					by := math.Ceil(peak*2) / 2
-					if s.link(c, "peq-attenuate", locales.HeadphoneEQAttenuate(signedDB(-by))) {
-						h.Attenuation = max(h.Attenuation-by, -24)
-						s.save()
+	ui.DynamicOn(key, func(k peqKey) {
+		if k.profile == "" {
+			return
+		}
+		p, err := audio.ParsePEQ(k.profile)
+		if err != nil {
+			return
+		}
+		en := enabled.Peek()
+		chain := audio.Chain{EQ: s.set.Equalizer.Enabled, EQPreamp: s.set.Equalizer.Preamp, Attenuation: k.attenuation}
+		copy(chain.Gains[:], s.set.Equalizer.Gains)
+		if en {
+			chain.PEQ = &p
+		}
+		summary := locales.HeadphoneEQSummary(k.name, signedDB(p.Preamp), fmt.Sprint(len(p.Filters)))
+		bands := locales.HeadphoneEQAlone()
+		if chain.EQ {
+			bands = locales.HeadphoneEQWithBands()
+		}
+		peak, at := chain.Peak()
+		hz := fmt.Sprintf("%.0f Hz", at)
+		if at >= 1000 {
+			hz = fmt.Sprintf("%.1f kHz", at/1000)
+		}
+		clips := peak > 0.05
+		headroom := locales.HeadphoneEQHeadroom(signedDB(peak), hz)
+		if clips {
+			headroom = locales.HeadphoneEQClips(signedDB(peak), hz)
+		}
+		s.showFoundAt("", summary+" "+bands+" "+headroom, "", func() {
+			kk := &s.lk
+			ui.Column().Style(style.Gap(6), style.MaxWidth(720), style.Padding(0, 0, 14, 0)).Children(func() {
+				ui.Text(summary+" "+bands).Style(style.FontSize(kk.smallSize()), style.TextColor(kk.muted))
+				if en {
+					s.responseCurve(chain)
+					ink := kk.muted
+					if clips {
+						ink = kk.danger
 					}
+					ui.Text(headroom).Style(style.FontSize(kk.smallSize()), style.TextColor(ink))
 				}
-				if h.Attenuation < 0 {
-					ui.Text(c, locales.HeadphoneEQAttenuation(signedDB(h.Attenuation))).FontSize(k.smallSize()).TextColor(k.muted)
-					if s.link(c, "peq-unattenuate", locales.HeadphoneEQRemoveAttenuation()) {
-						h.Attenuation = 0
-						s.save()
+				ui.Row().Style(style.Gap(16)).Children(func() {
+					if en && clips {
+						// Half a dB over the estimate: the curve is sampled.
+						by := math.Ceil(peak*2) / 2
+						s.settingsLink("peq-attenuate", locales.HeadphoneEQAttenuate(signedDB(-by)), func() {
+							h.Attenuation = max(h.Attenuation-by, -24)
+							attenuation.Set(h.Attenuation)
+							s.save()
+						})
 					}
-				}
+					if k.attenuation < 0 {
+						ui.Text(locales.HeadphoneEQAttenuation(signedDB(k.attenuation))).Style(style.FontSize(kk.smallSize()), style.TextColor(kk.muted))
+						s.settingsLink("peq-unattenuate", locales.HeadphoneEQRemoveAttenuation(), func() {
+							h.Attenuation = 0
+							attenuation.Set(0)
+							s.save()
+						})
+					}
+				})
 			})
 		})
 	})
@@ -101,14 +146,14 @@ func signedDB(db float64) string { return fmt.Sprintf("%+.1f dB", db) }
 
 // responseCurve draws the gain of chain across 20 Hz to 20 kHz, from -12
 // to +12 dB, with 0 dB marked.
-func (s *shell) responseCurve(c *ui.Context, chain audio.Chain) {
+func (s *shell) responseCurve(chain audio.Chain) {
 	t := &s.lk.theme
 	const points = 160
 	var db [points + 1]float64
 	for i := range db {
 		db[i] = chain.ResponseDB(20 * math.Pow(1000, float64(i)/points))
 	}
-	ui.Box(c).Height(96).MaxWidth(480).Label(locales.HeadphoneEQCurve()).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Height(96), style.MaxWidth(480)).Label(locales.HeadphoneEQCurve()).Draw(func(p *ui.Painter, r ui.Rect) {
 		y := func(v float64) float32 { return r.Y + r.H*float32(0.5-min(max(v, -12), 12)/24) }
 		p.Fill(ui.Rect{X: r.X, Y: y(0), W: r.W, H: 1}, t.Border, 0)
 		var path ui.Path
@@ -147,12 +192,18 @@ func (s *shell) importHeadphoneEQ() {
 		}
 		s.update(func() {
 			s.peqProblem = problem
+			probSig, enabled, name, profile, attenuation := s.peqSignals()
+			probSig.Set(problem)
 			if problem != "" {
 				return
 			}
-			name := strings.TrimSuffix(filepath.Base(paths[0]), filepath.Ext(paths[0]))
-			s.set.HeadphoneEQ.Enabled, s.set.HeadphoneEQ.Name, s.set.HeadphoneEQ.Profile = true, name, string(text)
+			n := strings.TrimSuffix(filepath.Base(paths[0]), filepath.Ext(paths[0]))
+			s.set.HeadphoneEQ.Enabled, s.set.HeadphoneEQ.Name, s.set.HeadphoneEQ.Profile = true, n, string(text)
 			s.set.HeadphoneEQ.Attenuation = 0
+			enabled.Set(true)
+			name.Set(n)
+			profile.Set(string(text))
+			attenuation.Set(0)
 			s.save()
 		})
 	}()

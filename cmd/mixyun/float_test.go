@@ -86,12 +86,12 @@ func TestFloatControlsOnHover(t *testing.T) {
 	if seek() {
 		t.Error("the progress shows before the pointer comes")
 	}
-	tt.Move(230, 64)
+	tt.MoveTo(ui.Point{X: 230, Y: 64})
 	tt.Advance(time.Second)
 	if !seek() {
 		t.Fatal("no progress on hover")
 	}
-	tt.Move(-10, -10)
+	tt.MoveTo(ui.Point{X: -10, Y: -10})
 	tt.Advance(time.Second)
 	if !seek() {
 		t.Error("the progress went before floatHideAfter")
@@ -112,7 +112,8 @@ func TestFloatLocked(t *testing.T) {
 	if _, ok := tt.Find("Unlock the floating window"); ok {
 		t.Error("the unlock button shows before the pointer comes")
 	}
-	s.fl.hover = true // as pollFloatPointer finds it, and redraws
+	s.fl.hover = true
+	s.fl.hoverSig.Set(true) // as pollFloatPointer finds it, and redraws
 	tt.Frame()
 	tt.Advance(time.Second)
 	if _, ok := tt.Find("Seek"); ok {
@@ -195,7 +196,7 @@ func TestFloatPlain(t *testing.T) {
 	if a := tt.Image().RGBAAt(230, 4).A; a > 8 {
 		t.Errorf("the window shows a ground of alpha %d before the pointer comes", a)
 	}
-	tt.Move(230, 64)
+	tt.MoveTo(ui.Point{X: 230, Y: 64})
 	tt.Advance(time.Second)
 	if a := tt.Image().RGBAAt(230, 4).A; a < 100 {
 		t.Errorf("the ground under the pointer has alpha %d", a)

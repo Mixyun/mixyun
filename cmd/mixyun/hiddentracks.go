@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/locales"
@@ -30,7 +28,7 @@ func tracksHidden(p media.Playlist) bool {
 // shows apps none of: what it tells of the playlist, or for one of its
 // own, which it tells nothing of, what the user's library does, with a way
 // to open it on Spotify and to save it, rather than an error.
-func (s *shell) hiddenTracksPage(c *ui.Context, key string, res *loaded[media.Playlist]) {
+func (s *shell) hiddenTracksPage(key string, res *loaded[media.Playlist]) {
 	p := res.value
 	why := locales.HiddenWhyOthers()
 	if errors.Is(res.err, spotify.ErrPlaylistNotShown) {
@@ -46,8 +44,8 @@ func (s *shell) hiddenTracksPage(c *ui.Context, key string, res *loaded[media.Pl
 			p.Title = locales.HiddenSpotifyPlaylist()
 		}
 	}
-	s.pageScroll(c, func() {
-		s.pageHeader(c, p.Title, nil, nil)
+	s.pageScroll(func() {
+		s.pageHeader(p.Title, nil, nil)
 		facts := texts(p.Owner, collaborativeFact(p))
 		if p.TrackCount > 0 {
 			facts = append(facts, fact{text: locales.LibraryTrackCount(p.TrackCount)})
@@ -66,7 +64,7 @@ func (s *shell) hiddenTracksPage(c *ui.Context, key string, res *loaded[media.Pl
 				})
 			}
 		}
-		s.collectionHead(c, h)
-		s.emptyLine(c, why)
+		s.collectionHead(h)
+		s.emptyLine(why)
 	})
 }

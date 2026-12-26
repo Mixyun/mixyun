@@ -14,7 +14,7 @@ import (
 
 func init() { addSettings("about", 20, (*shell).performanceSettings) }
 
-func (s *shell) performanceSettings(c *ui.Context) {
+func (s *shell) performanceSettings() {
 	if !mygo.IsDev() {
 		return
 	}
@@ -23,29 +23,36 @@ func (s *shell) performanceSettings(c *ui.Context) {
 	if dir == "" {
 		return
 	}
-	s.group(c, locales.PerformanceTitle(), func() {
-		about, status := locales.PerformanceAbout(), ""
-		switch {
-		case sys.RecordingPerformance() != s.set.PerformanceLog:
-			status = locales.PerformanceRestart()
-		case sys.RecordingPerformance():
-			status = locales.PerformanceRecording()
+	s.group(locales.PerformanceTitle(), func() {
+		about := locales.PerformanceAbout()
+		logSig := ui.NewSignal(s.set.PerformanceLog)
+		status := func() string {
+			on := logSig.Get()
+			switch {
+			case sys.RecordingPerformance() != on:
+				return locales.PerformanceRestart()
+			case sys.RecordingPerformance():
+				return locales.PerformanceRecording()
+			}
+			return ""
 		}
 		// A phone, which shows no row's explanation, still says to reopen.
-		s.rowWith(c, locales.PerformanceRecord(), func() {
+		s.rowWith(locales.PerformanceRecord(), func() {
 			if !s.lk.phone {
-				ui.Text(c, about+" ")
+				ui.Text(about + " ")
 			}
-			ui.Text(c, status)
+			ui.Text(func() string { return status() })
 		}, func() {
-			if s.switchOf(c.Key("performance-log"), &s.set.PerformanceLog).Label(locales.PerformanceRecord()).Changed() {
+			el := s.pointerKeys(ui.Switch(logSig, "").Label(locales.PerformanceRecord()))
+			el.OnChange(func() {
+				s.set.PerformanceLog = logSig.Peek()
 				s.save()
-			}
+			})
 		}, "log diagnostics slow frames stutter jank 日志 卡顿 帧率", about)
-		s.row(c, locales.PerformanceLog(), "", func() {
-			if s.button(c, "copy-performance", locales.PerformanceCopy(), false).Clicked() {
+		s.row(locales.PerformanceLog(), "", func() {
+			s.button("copy-performance", locales.PerformanceCopy(), false).OnClick(func() {
 				go s.copyPerformance(dir)
-			}
+			})
 		})
 	})
 }
@@ -55,14 +62,14 @@ func (s *shell) copyPerformance(dir string) {
 	s.update(func() {
 		switch {
 		case errors.Is(err, os.ErrNotExist):
-			s.notes = append(s.notes, notice(locales.PerformanceEmpty()))
+			s.pushNote(notice(locales.PerformanceEmpty()))
 		case err != nil:
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 		case report == "":
-			s.notes = append(s.notes, notice(locales.PerformanceEmpty()))
+			s.pushNote(notice(locales.PerformanceEmpty()))
 		default:
 			copyText(report)
-			s.notes = append(s.notes, notice(locales.PerformanceCopied()))
+			s.pushNote(notice(locales.PerformanceCopied()))
 		}
 	})
 }

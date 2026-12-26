@@ -5,23 +5,26 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-func (s *shell) playerWidth(c *ui.Context) float32 {
-	w, _ := c.Size()
+func (s *shell) playerWidth() float32 {
+	c := ui.Current()
+	w := c.Size().Peek().Width
 	return w - s.railWidth() - 2*s.lk.gutter
 }
 
 const stackedPlayerWidth = 740
 
-func (s *shell) playerExtra(c *ui.Context) float32 {
-	if s.playerWidth(c) < stackedPlayerWidth {
+func (s *shell) playerExtra() float32 {
+	if s.playerWidth() < stackedPlayerWidth {
 		return 44
 	}
 	return 0
@@ -31,14 +34,15 @@ func (s *shell) playerExtra(c *ui.Context) float32 {
 // and the volume; the next track waits in view under the current one. It
 // sits below the page, leaving the sidebar its full height.
 // shortcut: its buttons are fixed; show, hide and reorder them as upstream's fzn0x/mixmusic#588 settles (#6).
-func (s *shell) playerBar(c *ui.Context) {
+func (s *shell) playerBar() {
+	c := ui.Current()
 	k := &s.lk
-	w := s.playerWidth(c)
-	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !c.Preferences().ReduceMotion {
+	w := s.playerWidth()
+	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
 		// Keep the strip reserved while paused so page content never jumps.
-		ui.Box(c).Margin(0, k.gutter).Height(12).Shrink(0).Children(func() { s.visualizer(c, 12) })
+		ui.Box().Style(style.Margin(0, k.gutter), style.Height(12), style.NoShrink(true)).Children(func() { s.visualizer(12) })
 	}
-	bar := ui.Row(c).Height(k.player).Shrink(0).Margin(0, k.gutter).Padding(0, 9).Gap(8)
+	bar := ui.Row().Style(style.Height(k.player), style.NoShrink(true), style.Margin(0, k.gutter), style.Padding(0, 9), style.Gap(8))
 	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
 	bare := s.onBackdrop()
 	if k.floating {
@@ -46,12 +50,13 @@ func (s *shell) playerBar(c *ui.Context) {
 		if k.dark {
 			shade = 0.4
 		}
-		bar.Margin(0, k.gutter, floatMargin).Radius(k.radius)
+		bar.Style(style.Margin(0, k.gutter, floatMargin), style.Radius(k.radius))
 		if !bare {
-			bar.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, float32(shade)))
+			bar.Style(style.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
+				style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, float32(shade))}))
 		}
 	} else if !bare {
-		bar.Background(k.surface).BorderWidth(1, 0, 0, 0).BorderColor(k.border)
+		bar.Style(style.Background(k.surface), style.BorderWidth(1, 0, 0, 0), style.BorderColor(k.border))
 	}
 	// Give the two sides equal space around the transport whenever they fit.
 	// On narrow pages let the title trim before squeezing the controls.
@@ -60,27 +65,27 @@ func (s *shell) playerBar(c *ui.Context) {
 	// Five 32-wide buttons, their gaps and the fixed volume control.
 	const side = 5*36 + 140
 	transport := max(float32(transportMin), min(inner-2*side, inner*0.30))
-	if extra := s.playerExtra(c); extra > 0 {
+	if extra := s.playerExtra(); extra > 0 {
 		// Give the auxiliary controls their own row so the title stays readable.
-		bar.Height(k.player + extra).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Row(c).Gap(8).Children(func() {
-					ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(8).Children(func() { s.nowPlayingInfo(c, true) })
-					ui.Column(c).Width(max(float32(transportMin), w/2)).Shrink(0).AlignItems(ui.Center).Children(func() {
-						s.transport(c)
-						s.progress(c)
+		bar.Style(style.Height(k.player + extra)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8)).Children(func() { s.nowPlayingInfo(true) })
+					ui.Column().Style(style.Width(max(float32(transportMin), w/2)), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+						s.transport()
+						s.progress()
 					})
 				})
-				ui.Row(c).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
+				ui.Row().Style(style.Gap(4), style.Justify(style.End)).Children(func() { s.playerSide() })
 			})
 		})
 		return
 	}
 	bar.Children(func() {
-		ui.Row(c).Grow(1).Basis(0).MinWidth(72).Gap(12).Children(func() { s.nowPlayingInfo(c, w < 800) })
-		ui.Column(c).Width(transport).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-			s.transport(c)
-			s.progress(c)
+		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(72), style.Gap(12)).Children(func() { s.nowPlayingInfo(w < 800) })
+		ui.Column().Style(style.Width(transport), style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
+			s.transport()
+			s.progress()
 		})
 		// Let the right group grow to its intrinsic width when the speed
 		// icon becomes a label. Its right edge anchors the open speed menu.
@@ -100,7 +105,7 @@ func (s *shell) playerBar(c *ui.Context) {
 		if hasSurround(s.st) {
 			minimum += 44
 		}
-		ui.Row(c).Grow(1).Basis(0).MinWidth(minimum).Gap(4).Justify(ui.End).Children(func() { s.playerSide(c) })
+		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(minimum), style.Gap(4), style.Justify(style.End)).Children(func() { s.playerSide() })
 	})
 }
 
@@ -120,132 +125,191 @@ func (k *look) playerArtSize() float32 {
 	return 62
 }
 
-func (s *shell) nowPlayingInfo(c *ui.Context, compact bool) {
+func (s *shell) nowPlayingInfo(compact bool) {
+	m := s.playback
 	k := &s.lk
-	cur, ok := s.st.Current()
-	if !ok {
-		ui.Text(c, k.words(locales.PlayerPickSomething())).FontSize(k.smallSize()).TextColor(k.muted)
+	if m == nil {
+		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		return
 	}
-	t := cur.Track
-	// The artwork fills a short bar, but its margins.
 	size := k.playerArtSize()
-	art := s.buttonBase(c.Key("player-art")).Size(size, size).Shrink(0).Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
-	art.Transition(coverFlight(t.ID, &stageExitAnim))
-	art.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-	if art.Clicked() {
-		if !c.Preferences().ReduceMotion {
-			s.move.fromBar = true
-		}
-		s.navigate("/now-playing")
-	}
-	art.Children(func() { s.cover(c, "player-cover", t.Artwork, size, false) })
-	if compact {
-		art.Tooltip(trackLine(t))
-	}
-	ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-		if t.Album != nil && t.Album.ID != "" {
-			link := s.buttonBase(c.Key("player-title")).Justify(ui.Start).MinWidth(0).Label(t.Title).Cursor(ui.CursorPointer)
-			if link.Clicked() {
-				s.navigate(albumPath(t.Album.ID))
+	c := ui.Current()
+	sizeR := c.Size()
+	ui.Show(func() bool { return !m.Current.Get().Present }, func() {
+		ui.Text(k.words(locales.PlayerPickSomething())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	}, func() {
+		// The artwork and its menu follow the current track; the title and
+		// artist line below are bound to the model signals in place.
+		ui.Dynamic(func() {
+			t := m.Track.Get()
+			if !t.Present {
+				return
 			}
-			link.Children(func() { ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0).Tooltip(t.Title) })
-		} else {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().Tooltip(t.Title)
-		}
-		ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-			s.sourceMark(c, t.Source, false)
-			artists := s.artistsLine(t)
-			ui.Text(c, artists).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0).Tooltip(artists)
+			tr := t.Track
+			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer), coverFlight(tr.ID, stageExitAnim)).Label(locales.PlayerOpenNowPlaying())
+			art.ContextMenu(func(menu *ui.Menu) { s.trackMenu(menu, tr) })
+			art.OnClick(func() {
+				if !c.Preferences().ReduceMotion {
+					if s.move.coverAnim != nil {
+						s.move.coverAnim.Jump(0)
+					}
+					s.move.coverRise = nil
+					s.move.coverArmed = false
+					s.setFromBar(true)
+				}
+				s.navigate("/now-playing")
+			})
+			art.Children(func() { s.cover("player-cover", tr.Artwork, size, false) })
+			if compact {
+				art.Tooltip(trackLine(tr))
+			}
 		})
-		if next, ok := s.st.UpNext(); ok && next.Track.ID != t.ID && s.panel != "queue" {
-			if w, _ := c.Size(); w >= 1100 {
-				line := locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
-				ui.Text(c, line).FontSize(k.captionSize()).TextColor(k.muted).SingleLine().Tooltip(line)
-			}
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			link := s.buttonBase().Style(style.Justify(style.Start), style.MinWidth(0), style.Cursor(style.CursorPointer)).Label(func() string {
+				if cur, ok := m.CurrentTrack(); ok {
+					return cur.Title
+				}
+				return ""
+			})
+			link.OnClick(func() {
+				cur, ok := m.CurrentTrack()
+				if !ok {
+					return
+				}
+				if cur.Album != nil && cur.Album.ID != "" {
+					s.navigate(albumPath(cur.Album.ID))
+					return
+				}
+				s.navigate("/now-playing")
+			})
+			link.Children(func() {
+				title := playbackui.Title(m).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+				title.Tooltip(func() string {
+					if cur, ok := m.CurrentTrack(); ok {
+						return cur.Title
+					}
+					return ""
+				})
+			})
+			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
+				ui.Dynamic(func() {
+					t := m.Track.Get()
+					if t.Present {
+						s.sourceMark(t.Track.Source, false)
+					}
+				})
+				artistsLine := func() string {
+					t := m.Track.Get()
+					if !t.Present {
+						return ""
+					}
+					return s.artistsLineFrom(t.Track, m.Source.Get())
+				}
+				artists := ui.Text(artistsLine).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
+				artists.Tooltip(artistsLine)
+			})
+			ui.Show(func() bool {
+				if s.panel == "queue" {
+					return false
+				}
+				next, ok := m.Queue.Get().UpNext()
+				cur, has := m.CurrentTrack()
+				if !ok || !has || next.Track.ID == cur.ID {
+					return false
+				}
+				return sizeR.Get().Width >= 1100
+			}, func() {
+				line := func() string {
+					next, ok := m.Queue.Get().UpNext()
+					if !ok {
+						return ""
+					}
+					return locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
+				}
+				up := ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+				up.Tooltip(line)
+			})
+		})
+		if compact {
+			return
 		}
-	})
-	if compact {
-		return
-	}
-	ui.Row(c).Shrink(0).Children(func() {
-		s.likeButton(c, "player-like", t, 18)
-		s.dislikeButton(c, "player-dislike", t, 18)
+		ui.Dynamic(func() {
+			t := m.Track.Get()
+			if !t.Present {
+				return
+			}
+			ui.Row().Style(style.NoShrink(true)).Children(func() {
+				s.likeButton("player-like", t.Track, 18)
+				s.dislikeButton("player-dislike", t.Track, 18)
+			})
+		})
 	})
 }
 
-// artistsLine is the line under the title of t, which plays: its
-// artists, and how it plays, where it plays from elsewhere, at another
-// speed, or waits.
-func (s *shell) artistsLine(t media.Track) string {
+// artistsLineFrom is artistsLine from the model's source snapshot, read in
+// a binding so the line follows track and playback changes.
+func (s *shell) artistsLineFrom(t media.Track, src playbackui.SourceState) string {
 	line := names(t.Artists)
-	if src := s.st.Source; src != nil {
+	if src.HasSource {
 		switch {
-		case src.Mode == player.ModeStream && src.Track.ID != t.ID:
-			line = locales.PlayerViaYouTube(line, sourceName(src.Track.Source))
+		case src.Mode == player.ModeStream && src.TrackID != t.ID:
+			line = locales.PlayerViaYouTube(line, sourceName(src.TrackSource))
 		case src.Mode == player.ModeConnect:
 			line = locales.PlayerOnSpotify(line)
 		}
 	}
-	// While MixMusic plays it at another speed than its own.
-	if sp := s.st.Speed; sp > 0 && sp != 1 && s.st.Source != nil {
+	if sp := src.Speed; sp > 0 && sp != 1 && src.HasSource {
 		line = locales.PlayerSpeed(line, speedLabel(sp))
 	}
-	if s.st.Waiting {
+	if src.Waiting {
 		line = locales.PlayerWaiting(line)
 	}
 	return line
 }
 
 // likeButton likes a track, or no longer.
-func (s *shell) likeButton(c *ui.Context, key string, t media.Track, size float32) {
+func (s *shell) likeButton(key string, t media.Track, size float32) {
 	on := s.a.IsLiked(t.ID)
 	label := locales.PlayerLike()
 	if on {
 		label = locales.PlayerUnlike()
 	}
-	if s.ratingButton(c, key, "heart", label, on, size) {
+	s.ratingButton(key, "heart", label, on, size, func() {
 		s.setLiked(t, !on)
-	}
+	})
 }
 
 // dislikeButton dislikes a track, or no longer.
-func (s *shell) dislikeButton(c *ui.Context, key string, t media.Track, size float32) {
+func (s *shell) dislikeButton(key string, t media.Track, size float32) {
 	on := s.a.IsDisliked(t.ID)
 	label := locales.PlayerDislike()
 	if on {
 		label = locales.PlayerUndislike()
 	}
-	if s.ratingButton(c, key, "dislike", label, on, size) {
+	s.ratingButton(key, "dislike", label, on, size, func() {
 		s.setDisliked(t, !on)
-	}
+	})
 }
 
 // ratingButton is a 32px button of the icon name, which tells whether the
 // user rates the track so: muted, in ink under the pointer, and filled
-// with the accent when on. It reports whether it was clicked.
-func (s *shell) ratingButton(c *ui.Context, key, name, label string, on bool, size float32) bool {
+// with the accent when on. Its click runs onClick.
+func (s *shell) ratingButton(key, name, label string, on bool, size float32, onClick func()) {
 	k := &s.lk
-	b := s.buttonBase(c.Key(key)).Size(32, 32).Radius(k.round(32)).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	svg := icons[name]
 	ink := k.muted
-	switch {
-	case on:
+	if on {
+		svg = solidIcons[name]
 		ink = k.accent
-	case b.Hovered():
-		ink = k.text
 	}
-	if b.Hovered() {
-		b.Background(k.hover)
-	}
-	clicked := b.Clicked()
+	st := style.Of(
+		style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+	)
+	b := s.buttonBase().Key(key).Style(st).Label(label).Tooltip(label).OnClick(onClick)
 	b.Children(func() {
-		svg := icons[name]
-		if on {
-			svg = solidIcons[name]
-		}
-		ui.Icon(c, svg).FontSize(size).TextColor(ink)
+		ui.Icon(svg).Style(style.FontSize(size), style.TextColor(ink))
 	})
-	return clicked
 }
 
 // setLiked likes a track or no longer, beside the main thread: liking a
@@ -267,7 +331,7 @@ func (s *shell) setLiked(t media.Track, on bool) {
 		err := s.svc.Collection.SetLiked(ctx, t, on)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()
@@ -289,7 +353,7 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 			if err != nil {
 				// The library keeps what it had: the player too.
 				s.p.Disliked(t.ID, !on)
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()
@@ -303,7 +367,7 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 		playing := s.st.Playing || s.st.Loading || s.st.Waiting && s.st.WillPlay
 		back = func() { s.p.Return(uid, at, playing) }
 	}
-	s.actionToasts = append(s.actionToasts, actionToast{locales.PlayerDisliked(t.Title), locales.PlayerUndo(), func() {
+	s.pushActionToast(actionToast{locales.PlayerDisliked(t.Title), locales.PlayerUndo(), func() {
 		s.p.Disliked(t.ID, false)
 		if liked {
 			s.setLiked(t, true)
@@ -314,47 +378,41 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 	}})
 }
 
-func (s *shell) transport(c *ui.Context) {
-	s.transportRow(c, false)
+func (s *shell) transport() {
+	s.transportRow(false)
 }
 
-func (s *shell) transportRow(c *ui.Context, deck bool) {
-	_, hasTrack := s.st.Current()
-	row := ui.Row(c).Gap(12)
+func (s *shell) transportRow(deck bool) {
+	row := ui.Row().Style(style.Gap(12))
 	button := s.roundButton
 	if deck {
-		row.FillWidth().Gap(0).Justify(ui.SpaceBetween)
+		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween))
 		button = s.deckButton
 	}
 	row.Children(func() {
 		if deck {
-			s.miniVolume(c)
+			s.miniVolume(s.playback)
 		}
-		if s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Clicked() {
+		s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
 			s.tick(feelSelection)
 			s.p.ToggleShuffle()
-		}
-		if button(c, "previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
+		})
+		button("previous", "previous", locales.PlayerPrevious(), false, false).OnClick(func() {
 			s.tick(feelLight)
 			s.prevTrack()
+		})
+		if s.playback != nil {
+			playbackui.ToggleButton(s.playback, s.barOptions())
+		} else {
+			name, label := toggleOf(s.st)
+			button("toggle", name, label, true, true)
 		}
-		name, label := toggleOf(s.st)
-		main := button(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
-		if pulses(s.st) {
-			opacity := float32(0.7)
-			if !c.Preferences().ReduceMotion {
-				opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
-			}
-			main.Opacity(opacity)
-		}
-		if main.Clicked() {
-			s.tick(feelLight)
-			s.p.Toggle()
-		}
-		if button(c, "next", "next", locales.PlayerNext(), false, false).Clicked() {
+		// TODO(Phase 6): restore the buffering pulse with a Show-scoped
+		// animation, so an idle button requests no frames.
+		button("next", "next", locales.PlayerNext(), false, false).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
-		}
+		})
 		rep, label := "repeat", locales.PlayerRepeatOff()
 		switch s.st.Repeat {
 		case player.RepeatAll:
@@ -362,12 +420,14 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 		case player.RepeatOne:
 			rep, label = "repeatOne", locales.PlayerRepeatOne()
 		}
-		if s.iconButton(c, "repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).Clicked() {
+		s.iconButton("repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).OnClick(func() {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
-		}
-		if deck && s.iconButton(c, "now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).Clicked() {
-			s.togglePanel("queue")
+		})
+		if deck {
+			s.iconButton("now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).OnClick(func() {
+				s.togglePanel("queue")
+			})
 		}
 	})
 }
@@ -396,19 +456,18 @@ func pulses(st player.State) bool { return st.Buffering || st.Waiting && st.Will
 // progress shows where the track is, and seeks once the user lets go. A
 // live stream shows that it is, in place of a time and a length, and has
 // no seeking; nor has a track that loads, as it can't be paused either.
-func (s *shell) progress(c *ui.Context) {
-	s.progressRow(c, false)
+func (s *shell) progress() {
+	s.progressRow(false)
 }
 
-func (s *shell) progressRow(c *ui.Context, deck bool) {
+func (s *shell) progressRow(deck bool) {
 	k := &s.lk
 	if s.st.Live {
 		s.seeking = false
-		ui.Row(c).Gap(8).FillWidth().MaxWidth(640).Children(func() {
-			ui.Text(c, k.sentence(locales.PlayerLive())).FontSize(k.captionSize()).TextColor(k.accent).Width(44).TextAlign(ui.End)
-			edge := 1.0
-			ui.Slider(c.Key("seek"), &edge, 0, 1).Grow(1).MinWidth(0).Label(locales.PlayerNoSeeking()).Disabled(true)
-			ui.Box(c).Width(44)
+		ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640)).Children(func() {
+			ui.Text(k.sentence(locales.PlayerLive())).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.Width(44), style.TextAlign(style.End))
+			ui.Slider(ui.NewSignal(1.0), 0, 1).Key("seek").Style(style.Grow(1), style.MinWidth(0)).Label(locales.PlayerNoSeeking()).Disabled(true)
+			ui.Box().Style(style.Width(44))
 		})
 		return
 	}
@@ -417,17 +476,32 @@ func (s *shell) progressRow(c *ui.Context, deck bool) {
 	if dur <= 0 && ok {
 		dur = ms(cur.Track.DurationMs)
 	}
-	if !s.seeking {
-		s.seekTo = s.st.Position.Seconds()
+	if s.playback != nil && s.seekTo != nil {
+		ui.Watch(func() time.Duration { return s.playback.Position.Get() }, func(pos, _ time.Duration) {
+			if !s.seeking && s.seekTo.Peek() != pos.Seconds() {
+				s.seekTo.Set(pos.Seconds())
+			}
+		})
 	}
-	elapsed := clock(time.Duration(s.seekTo * float64(time.Second)))
+	pos := s.st.Position
+	if s.playback != nil {
+		pos = s.playback.Position.Peek()
+	}
+	if s.seekTo != nil {
+		pos = time.Duration(s.seekTo.Peek() * float64(time.Second))
+	}
+	elapsed := clock(pos)
 	length := clockLength(dur)
 	if deck {
-		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), true).FillWidth().KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
+		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), true).Style(style.Width(style.Fill)).KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-			for _, stamp := range []string{elapsed, length} {
-				ui.Text(c, stamp).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").SingleLine()
+		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween)).Children(func() {
+			if s.playback != nil {
+				playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			} else {
+				ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				ui.Text(length).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			}
 		})
 		return
@@ -440,26 +514,51 @@ func (s *shell) progressRow(c *ui.Context, deck bool) {
 	}
 	width := float32(44)
 	if len(widest) > len("00:00") || k.scale > 1 {
-		measured, _ := c.MeasureText(0, ui.Span{Text: widest, Font: k.body, Size: k.captionSize(), Features: "tnum"})
-		width = max(width, measured+2)
+		layout := ui.ShapeText(widest, style.Of(style.Font(k.body), style.FontSize(k.captionSize()), style.FontFeatures("tnum")), 0)
+		width = max(width, layout.Width+2)
 	}
-	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, elapsed).FontSize(k.captionSize()).TextColor(k.muted).
-			FontFeatures("tnum").Width(width).SingleLine().TextAlign(ui.End)
-		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), false).Grow(1).MinWidth(0).KeepFocus().
+	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640), style.Align(style.Center)).Children(func() {
+		if s.playback != nil {
+			playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
+		} else {
+			ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true), style.TextAlign(style.End))
+		}
+		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek, ok)
-		ui.Text(c, length).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(width).SingleLine()
+		if s.playback != nil {
+			playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
+		} else {
+			ui.Text(length).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
+		}
 	})
 }
 
 func (s *shell) seekRelease(seek ui.Element, ok bool) {
-	pinAcross(seek, &s.seekPin)
-	_, _, held := seek.Dragged()
-	if ok && !held && (s.seeking || seek.Changed()) {
-		s.p.Seek(time.Duration(s.seekTo * float64(time.Second)))
+	pinAcross(seek, s.seekPin)
+	if !ok || s.seekTo == nil {
+		s.seeking = false
+		return
 	}
-	s.seeking = held
+	seekNow := func() {
+		s.p.Seek(time.Duration(s.seekTo.Peek() * float64(time.Second)))
+	}
+	seek.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			s.seeking = true
+		case ui.PointerRelease:
+			s.seeking = false
+			seekNow()
+		case ui.PointerCancel:
+			s.seeking = false
+		}
+	})
+	seek.OnChange(func() {
+		if !s.seeking {
+			seekNow()
+		}
+	})
 }
 
 // pinAcross keeps a finger dragging slider sl across on it, on a phone or
@@ -469,30 +568,30 @@ func (s *shell) seekRelease(seek ui.Element, ok bool) {
 // pages took the finger from the seek bar and slid to the lyrics. As a
 // Draggable across that never moves, at pin, the slider is that
 // innermost one, and follows the finger as it does.
-func pinAcross(sl ui.Element, pin *ui.Point) {
-	if !onPhone {
+func pinAcross(sl ui.Element, pin *ui.Signal[ui.Point]) {
+	if !onPhone || pin == nil {
 		return
 	}
-	*pin = ui.Point{}
-	sl.Draggable(pin, ui.DraggableOptions{Axis: ui.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
+	ui.AfterFrame(func() { pin.Set(ui.Point{}) })
+	sl.Draggable(pin, ui.DraggableOptions{Axis: style.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
 }
 
-func (s *shell) playerSide(c *ui.Context) {
-	s.sideControls(c, false)
+func (s *shell) playerSide() {
+	s.sideControls(false)
 }
 
-func (s *shell) playbackExtras(c *ui.Context) {
-	ui.Row(c.Key("playback-extras")).Gap(4).Shrink(0).Children(func() {
+func (s *shell) playbackExtras() {
+	ui.Row().Key("playback-extras").Style(style.Gap(4), style.NoShrink(true)).Children(func() {
 		cur, _ := s.st.Current()
-		s.dislikeButton(c, "player-dislike", cur.Track, 18)
-		s.sideControls(c, true)
+		s.dislikeButton("player-dislike", cur.Track, 18)
+		s.sideControls(true)
 	})
 }
 
-func (s *shell) sideControls(c *ui.Context, deck bool) {
-	room := s.outputRoom(c)
+func (s *shell) sideControls(deck bool) {
+	room := s.outputRoom()
 	if hasSurround(s.st) {
-		s.surroundButton(c)
+		s.surroundButton()
 	}
 	// The menu bar's on macOS, the taskbar's on Windows; an episode has
 	// no lyrics. It shows whatever the room, before the device button.
@@ -504,43 +603,45 @@ func (s *shell) sideControls(c *ui.Context, deck bool) {
 	}
 	// Always there, as the device button's slot is, so that the controls
 	// after it keep what they hold as it comes and goes.
-	slot := ui.Row(c.Key("statuslyrics-slot")).Shrink(0)
+	slot := ui.Row().Key("statuslyrics-slot").Style(style.NoShrink(true))
 	if !room.lyrics {
-		slot.Margin(0, -4, 0, 0)
+		slot.Style(style.Margin(0, -4, 0, 0))
 	} else {
 		slot.Children(func() {
-			if s.iconButton(c, "statuslyrics", "statuslyrics", locales.PlayerStatusBarLyrics(), s.set.StatusBarLyrics, 18).Clicked() {
+			s.iconButton("statuslyrics", "statuslyrics", locales.PlayerStatusBarLyrics(), s.set.StatusBarLyrics, 18).OnClick(func() {
 				s.set.StatusBarLyrics = !s.set.StatusBarLyrics
 				s.save()
-			}
+			})
 		})
 	}
-	if !deck && s.iconButton(c, "queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).Clicked() {
-		s.togglePanel("queue")
-	}
-	s.castButton(c)
-	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
-		s.devicesButton(c)
-	}
-	s.speedButton(c)
-	s.outputButton(c, room)
 	if !deck {
-		s.volumeControl(c)
+		s.iconButton("queue", "queue", locales.PlayerQueue(), s.panel == "queue", 18).OnClick(func() {
+			s.togglePanel("queue")
+		})
+	}
+	s.castButton()
+	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
+		s.devicesButton()
+	}
+	s.speedButton()
+	s.outputButton(room)
+	if !deck {
+		s.volumeControl()
 	}
 	// A phone shows one window, which fills its screen: it has no
 	// floating window, nor has Linux (floatsLyrics).
 	if !onPhone && floatsLyrics {
 		// It opens the floating window.
-		float := s.iconButton(c, "mini", "mini", locales.PlayerFloat(), false, 18)
+		float := s.iconButton("mini", "mini", locales.PlayerFloat(), false, 18)
 		float.ContextMenu(func(m *ui.Menu) {
 			// The floating window locks, and unlocks, here too.
-			if m.Item(locales.FloatLock()).Checked(s.set.FloatLocked).Chosen() {
+			m.Item(locales.FloatLock()).Checked(s.set.FloatLocked).OnClick(func() {
 				s.lockFloat(!s.set.FloatLocked)
-			}
+			})
 		})
-		if float.Clicked() {
+		float.OnClick(func() {
 			go s.svc.System.ToggleFloatingLyrics()
-		}
+		})
 	}
 }
 
@@ -555,40 +656,39 @@ func hasSurround(st player.State) bool {
 // › Playback does, for a track that has some: a 32px button of "5.1", in
 // muted ink, which turns to ink over a tint on hover, and to the accent
 // when on, of the layout's shape and press, as iconButton.
-func (s *shell) surroundButton(c *ui.Context) {
+func (s *shell) surroundButton() {
 	k := &s.lk
-	on := s.set.Surround
-	label := locales.PlayerSurroundOff()
-	if on {
-		label = locales.PlayerSurroundOn()
-	}
-	b := s.buttonBase(c.Key("surround")).Height(32).PaddingX(6).Radius(k.round(32)).Label(label).Tooltip(label).
-		Cursor(ui.CursorPointer)
-	ink := k.muted
-	switch {
-	case on:
-		ink = k.accent
-	case b.Hovered():
-		ink = k.text
-	}
-	if b.Pressed() {
-		b.Background(k.press)
-	} else if b.Hovered() {
-		b.Background(k.hover)
-	}
-	s.pressMotion(b, 0.9)
-	b.Children(func() {
-		ui.Text(c, "5.1").FontSize(k.smallSize()).FontWeight(600).FontFeatures("tnum").TextColor(ink).SingleLine().Shrink(0)
+	onSig := ui.NewSignal(s.set.Surround)
+	ui.DynamicOn(onSig.Get, func(on bool) {
+		label := locales.PlayerSurroundOff()
+		if on {
+			label = locales.PlayerSurroundOn()
+		}
+		ink := k.muted
+		if on {
+			ink = k.accent
+		}
+		b := s.buttonBase().Key("surround").Style(
+			style.Height(32), style.Padding(0, 6, 0, 6), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+			style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+			style.Pressed(style.Background(k.press)),
+		).Label(label).Tooltip(label)
+		s.pressMotion(b, 0.9)
+		b.Children(func() {
+			ui.Text("5.1").Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
+		})
+		b.OnClick(func() {
+			s.set.Surround = !on
+			onSig.Set(!on)
+			s.save()
+		})
 	})
-	if b.Clicked() {
-		s.set.Surround = !on
-		s.save()
-	}
 }
 
 func (s *shell) togglePanel(p string) {
 	if s.desktopPlaying() {
 		s.nowQueue = !s.nowQueue
+		s.refreshChrome()
 		return
 	}
 	if s.panel == p {
@@ -601,45 +701,50 @@ func (s *shell) togglePanel(p string) {
 func (s *shell) showPanel(p string) {
 	if s.desktopPlaying() {
 		s.nowQueue = p == "queue"
+		s.refreshChrome()
 		return
 	}
 	s.panel, s.set.Panel = p, p
 	if p == "" {
 		s.set.Panel = "none"
 	}
+	s.panelOpenSignal().Set(p != "")
 	s.save()
 }
 
 // volumeControl mutes, and sets the volume, as the wheel over it does. Its
 // slider keeps its width whatever the window's, so that a turn of the
 // volume takes the same stroke.
-func (s *shell) volumeControl(c *ui.Context) {
+func (s *shell) volumeControl() {
 	v := s.st.Volume
 	if s.st.Muted {
 		v = 0
 	}
-	s.wheelVolume(ui.Row(c).Gap(4).Width(140).Shrink(0)).Children(func() {
+	s.wheelVolume(ui.Row().Style(style.Gap(4), style.Width(140), style.NoShrink(true))).Children(func() {
 		name, label := muteOf(s.st)
-		if s.iconButton(c, "mute", name, label, false, 18).Clicked() {
+		s.iconButton("mute", name, label, false, 18).OnClick(func() {
 			s.p.ToggleMute()
+		})
+		vol := ui.NewSignal(v)
+		if s.playback != nil {
+			vol = s.playback.VolumeLevel
 		}
-		s.volume = v
-		if ui.Slider(c.Key("volume"), &s.volume, 0, 1).Grow(1).MinWidth(0).KeepFocus().Label(locales.PlayerVolume()).Changed() {
-			s.p.SetVolume(s.volume)
-		}
+		ui.Slider(vol, 0, 1).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
+			s.p.SetVolume(vol.Peek())
+		})
 	})
 }
 
 // devicesButton chooses the Spotify Connect device that plays Spotify
 // tracks.
-func (s *shell) devicesButton(c *ui.Context) {
-	b := s.iconButton(c, "devices", "devices", locales.PlayerDevices(), false, 18)
+func (s *shell) devicesButton() {
+	b := s.iconButton("devices", "devices", locales.PlayerDevices(), false, 18)
 	b.Menu(func(m *ui.Menu) {
 		chosen := s.set.SpotifyDevice
 		devices := fetch(s, "devices", s.svc.Player.Devices)
-		if m.Item(locales.PlayerDeviceDefault()).Checked(chosen == "").Chosen() {
+		m.Item(locales.PlayerDeviceDefault()).Checked(chosen == "").OnClick(func() {
 			s.setDevice("")
-		}
+		})
 		switch {
 		case !devices.done:
 			m.Item(locales.PlayerLooking()).Disabled(true)
@@ -653,18 +758,18 @@ func (s *shell) devicesButton(c *ui.Context) {
 			if d.Active {
 				label = locales.PlayerDeviceActive(label)
 			}
-			if m.Item(label).Checked(chosen == d.ID).Disabled(d.Restricted).Chosen() {
+			m.Item(label).Checked(chosen == d.ID).Disabled(d.Restricted).OnClick(func() {
 				s.setDevice(d.ID)
-			}
+			})
 		}
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		s.forget("devices")
-	}
+	})
 }
 
 func (s *shell) setDevice(id string) {
 	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.SpotifyDevice = id }); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
