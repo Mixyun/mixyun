@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 )
 
@@ -74,6 +75,8 @@ func TestSortByPlays(t *testing.T) {
 	}
 	play(testTracks[2], 3)
 	play(testTracks[0], 1)
+	// The local sort does not need a background NAS index refresh.
+	s.loads["nas-index"] = &loaded[*app.NASLibrary]{done: true}
 	tt := tester(t, s)
 	show(s, tt, "/library/liked")
 	title := func(i int) string { return testTracks[i].Title }

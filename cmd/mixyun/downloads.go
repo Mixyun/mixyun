@@ -43,11 +43,15 @@ func (s *shell) watchDownloads() {
 	}
 	downloadsWatched[s] = true
 	cancel := s.svc.Downloads.Watch(func() {
-		s.update(func() {
+		s.updateWith(func() {
 			s.syncKept()
 			s.touchPicks()
-			s.refreshPageView()
-			s.refreshDialogs()
+		}, func() bool {
+			// Only Storage and search show downloads in Settings. Rebuilding
+			// other tabs closes their open selectors on a progress tick.
+			path := s.router.Path()
+			return !(path == "/settings" || strings.HasPrefix(path, "/settings/")) ||
+				path == "/settings/storage" || s.find.query != ""
 		})
 	})
 	s.stop = append(s.stop, func() {

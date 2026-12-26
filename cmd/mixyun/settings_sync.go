@@ -61,7 +61,7 @@ const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?na
 func (s *shell) syncSettings() {
 	rev := s.syncRevision()
 	stop := s.a.Watch(func() {
-		s.update(func() { rev.Set(rev.Peek() + 1) })
+		s.postUI(func() { rev.Set(rev.Peek() + 1) })
 	})
 	ui.OnCleanup(stop)
 	ui.DynamicOn(rev.Get, func(_ int) {

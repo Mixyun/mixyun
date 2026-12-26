@@ -287,7 +287,7 @@ func TestInviteCollaborators(t *testing.T) {
 	if s.asking != nil {
 		t.Fatalf("inviting to an unlisted playlist asks %+v", s.asking)
 	}
-	until(t, s, tt, "the second invite", func() bool { return len(asks.asked()) == 2 })
+	until(t, s, tt, "the second invite", func() bool { return len(asks.asked()) == 2 && len(copied()) == 2 })
 	if got := asks.asked()[1]; got != "invite yt:PLlanterns unlist false" {
 		t.Errorf("YouTube was asked %q", got)
 	}
