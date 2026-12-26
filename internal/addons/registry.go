@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -116,6 +117,17 @@ func (e Entry) validateAPI() error {
 		return errors.New("api must be between apiMin and apiMax")
 	}
 	return nil
+}
+
+// AddsPermissions reports whether any requested permission was absent from
+// the permissions already reviewed. Order and repeated entries do not matter.
+func (e Entry) AddsPermissions(reviewed []string) bool {
+	for _, p := range e.Permissions {
+		if !slices.Contains(reviewed, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // Validate checks the entries of a registry.
@@ -362,7 +374,7 @@ func (m *Manager) Install(ctx context.Context, r Registry, kind Kind, id string)
 			return err
 		}
 		if f == manifestName(kind) {
-			if err := checkManifest(kind, id, data); err != nil {
+			if err := checkManifest(kind, e, data); err != nil {
 				return err
 			}
 		}
@@ -504,9 +516,10 @@ func (m *Manager) writeUninstalls(staged map[string]string) error {
 	return writeJSON(filepath.Join(m.Dir, ".registry-uninstalls.json"), staged)
 }
 
-// checkManifest checks a downloaded manifest is valid and of id, and for a
+// checkManifest checks a downloaded manifest matches the listing, and for a
 // plugin that Mixyun's plugin API can run it.
-func checkManifest(kind Kind, id string, data []byte) error {
+func checkManifest(kind Kind, e Entry, data []byte) error {
+	id := e.ID
 	var gotID string
 	var err error
 	if kind == KindTheme {
@@ -518,6 +531,11 @@ func checkManifest(kind Kind, id string, data []byte) error {
 		p, err = ParsePlugin(data)
 		gotID = p.ID
 		if err == nil {
+			for _, permission := range p.Permissions {
+				if !slices.Contains(e.Permissions, permission) {
+					return fmt.Errorf("addons: plugin %q requests permission %q missing from its marketplace listing", id, permission)
+				}
+			}
 			if p.API < 2 {
 				err = errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
 			} else {
