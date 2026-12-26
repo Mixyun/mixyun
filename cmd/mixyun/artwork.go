@@ -106,6 +106,21 @@ func (a *artworks) get(rawURL string, px int) *ui.Bitmap {
 // bitmap looks up a rendition in the shared artwork cache, or starts loading it.
 func (a *artworks) bitmap(k artKey) *ui.Bitmap { return a.lookup(k, false) }
 
+// cached reads already decoded pixels without starting a load or a retry.
+func (a *artworks) cached(url string, px int) *ui.Bitmap {
+	if url == "" {
+		return nil
+	}
+	k := artKey{url: url, px: bucket(px), phosphor: a.phosphor}
+	if e := a.m[k]; e != nil && e.bmp != nil {
+		return e.bmp
+	}
+	if e := a.originalCover(k); e != nil {
+		return e.bmp
+	}
+	return nil
+}
+
 // watch belongs inside a tracked view. Dynamic disposes its owner on
 // visibility changes, replacement and unmount, even without another frame.
 func (a *artworks) watch(url string, px int) *ui.Bitmap {

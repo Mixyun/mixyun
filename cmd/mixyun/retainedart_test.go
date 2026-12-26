@@ -1,12 +1,15 @@
 package main
 
 import (
+	"image/color"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/locales"
 )
 
 func TestPhoneRouteSelection(t *testing.T) {
@@ -182,5 +185,59 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	tt.Frame()
 	if releases != mounts {
 		t.Error("distant tile still mounted")
+	}
+}
+
+func TestPlaylistCoverDuringSkip(t *testing.T) {
+	s := newTestShell(t)
+	tracks := append([]media.Track(nil), testTracks[:3]...)
+	const url = "fixture:third"
+	tracks[2].Artwork = []media.Image{{URL: url}}
+	s.art.src = coverMap{url: solidCover(32, 32, color.NRGBA{R: 255, B: 255, A: 255})}
+	mix, err := s.svc.Collection.CreatePlaylist("Test skip", "", tracks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.p.PlayTracks(tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	tt := testerOf(t, s, 1280, 900)
+	defer tt.Close()
+	show(s, tt, playlistPath(mix.ID))
+	// The third row never gets a playing overlay when skipping from one to two.
+	visible := func() bool {
+		r, ok := tt.Find(locales.TracksPlay(tracks[2].Title))
+		if !ok {
+			return false
+		}
+		p := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2))
+		return p.R > 220 && p.G < 40 && p.B > 220
+	}
+	until(t, s, tt, "third row cover", visible)
+	s.p.Next()
+	until(t, s, tt, "next track", func() bool {
+		if !visible() {
+			t.Fatal("third cover flashed during skip")
+		}
+		return s.playback.Track.Peek().Track.ID == tracks[1].ID
+	})
+}
+
+func TestOffscreenCoverDoesNotLoad(t *testing.T) {
+	s := newTestShell(t)
+	s.art.src = &scriptedArt{}
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			s.cover("above", nil, 120, false)
+			s.cover("below", []media.Image{{URL: "fixture:below"}}, 64, false)
+		})
+	}, 160, 80)
+	defer tt.Close()
+	for range 3 {
+		tt.Frame()
+	}
+	for k := range s.art.m {
+		if k.url == "fixture:below" {
+			t.Fatal("offscreen cover started a load")
+		}
 	}
 }
