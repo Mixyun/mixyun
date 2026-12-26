@@ -69,8 +69,8 @@ type Packet struct {
 	// Time is when the sample is decoded, from the start of the media: for
 	// audio, when it starts.
 	Time time.Duration
-	// Duration is its duration, as the sample table or the fragment gives
-	// it.
+	// Duration is the sample duration, excluding any trailing padding
+	// identified by an edit inside the final progressive AAC sample.
 	Duration time.Duration
 }
 
@@ -91,6 +91,7 @@ type Reader struct {
 	maxTicks int64 // the bound of its times, maxSeconds in ticks
 	delay    int64 // the CodecDelay, in ticks
 	duration time.Duration
+	editEnd  int64 // end of a progressive AAC edit, in media ticks
 
 	// The samples of the moov's sample table, which come first.
 	table   table
@@ -244,6 +245,9 @@ func (r *Reader) setDuration(m movie) {
 		return r.delay + t, ok && v > 0
 	}
 	ticks, ok := movie(m.edits)
+	if ok && !r.fragmented && r.track.Codec == "mp4a.40.2" && ticks < r.table.end {
+		r.editEnd = ticks
+	}
 	if !ok {
 		ticks, ok = movie(m.fragments)
 	}
@@ -281,6 +285,11 @@ func (r *Reader) ReadPacket() (Packet, error) {
 	if err != nil {
 		r.err = err
 		return Packet{}, err
+	}
+	// Some muxers keep a full AAC frame in stts and specify the exact
+	// playing duration only in elst. Trim in ticks before resampling.
+	if r.editEnd > s.time && s.time+int64(s.duration) == r.table.end {
+		s.duration = uint32(r.editEnd - s.time)
 	}
 	return Packet{Data: data, Time: r.time(s.time), Duration: r.time(int64(s.duration))}, nil
 }
