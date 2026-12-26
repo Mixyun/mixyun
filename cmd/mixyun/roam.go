@@ -348,7 +348,7 @@ func (s *shell) roamPrefsDialog() {
 		s.dialog(open, dialogOptions{key: "roam-prefs", title: locales.RoamPrefsTitle(), width: 560}, func() {
 			ui.Text(locales.RoamLocalPrivacy()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
-				learning := ui.NewSignal(s.st.Learning)
+				learning := ui.NewSignal(s.svc.Roam.Learning())
 				label := locales.RoamLearn()
 				sw := s.pointerKeys(ui.Switch(learning, label))
 				sw.OnChange(func() {
