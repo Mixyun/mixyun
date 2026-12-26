@@ -12,8 +12,9 @@ import (
 )
 
 func TestSungWordsSpeedWithOffsets(t *testing.T) {
+	// Keep a visible part of the timed word even without a Hangul fallback font.
 	lines := []lyrics.Line{
-		{TimeMs: 1000, Text: "종이 배", Words: []lyrics.Word{word("종이", 1000, 2000), word("배", 2000, 3000)}},
+		{TimeMs: 1000, Text: "종이 배 Boat", Words: []lyrics.Word{word("종이", 1000, 2000), word("배 Boat", 2000, 3000)}},
 		{TimeMs: 60000, Text: "바다"},
 	}
 	s := newTestShell(t)
@@ -29,7 +30,7 @@ func TestSungWordsSpeedWithOffsets(t *testing.T) {
 	tt := testerOf(t, s, 1280, 900)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	show(s, tt, "/now-playing")
-	for deadline := time.Now().Add(10 * time.Second); !tt.HasText("jongi bae") && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(10 * time.Second); !tt.HasText("jongi bae Boat") && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		s.drain()
 		tt.Frame()
 	}
@@ -41,8 +42,8 @@ func TestSungWordsSpeedWithOffsets(t *testing.T) {
 		t.Helper()
 		sub := max(s.lk.bodySize(), s.lyricsView.pageLayout.size*0.5)
 		for text, r := range map[string]ui.Rect{
-			"배":   wordsAt(t, s, tt, "종이 배", "종이", "배")[1],
-			"bae": wordsOf(t, s, tt, sub, 400, "jongi bae", "jongi", "bae")[1],
+			"배 Boat":   wordsAt(t, s, tt, "종이 배 Boat", "종이", "배 Boat")[1],
+			"bae Boat": wordsOf(t, s, tt, sub, 400, "jongi bae Boat", "jongi", "bae Boat")[1],
 		} {
 			if got := inkIn(tt.Image(), r, s.lk.accent); (got > 0) != want {
 				t.Errorf("%s: last word has %d accent pixels, want lit=%v, bounds=%v", text, got, want, r)
