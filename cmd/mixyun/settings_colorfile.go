@@ -56,7 +56,7 @@ func (s *shell) colorFileSettings() {
 	}
 	rev := ui.NewSignal(0)
 	stop := s.a.Watch(func() {
-		s.update(func() { rev.Set(rev.Peek() + 1) })
+		s.postUI(func() { rev.Set(rev.Peek() + 1) })
 	})
 	ui.OnCleanup(stop)
 	s.row(locales.ColorFileSourceTitle(), locales.ColorFileSourceDescription(), func() {
