@@ -35,6 +35,11 @@ type artKey struct {
 }
 
 type artEntry struct {
+	// Only mounted, visible views hold a reference. One deadline is shared
+	// by all consumers of a failed rendition, including other windows.
+	refs     int
+	rev      *ui.Signal[uint64]
+	retry    *time.Timer
 	tones    backdropTones
 	bmp      *ui.Bitmap
 	size     int
@@ -49,6 +54,7 @@ type artEntry struct {
 	fails     int
 	retryAt   time.Time
 	temporary bool
+	notBefore time.Time
 }
 
 // artSource downloads the images, and keeps them: the app's
@@ -64,15 +70,12 @@ type artSource interface {
 // thread; images download and scale beside it.
 type artworks struct {
 	// update runs a function on the main thread, then redraws.
-	update func(func())
-	src    artSource
-	m      map[artKey]*artEntry
-	bytes  int
-	clock  uint64
-	// frame is the clock as the last frame began: the images it showed
-	// were used since (trim).
-	frame        uint64
-	tracksFrames bool
+	update      func(func())
+	src         artSource
+	m           map[artKey]*artEntry
+	bytes       int
+	clock       uint64
+	evictQueued bool
 	// phosphor tints the artwork as the theme asks.
 	phosphor bool
 	// failing are the hosts whose images failed, until one loads.
@@ -95,14 +98,21 @@ func newArtworks(update func(func()), src artSource) *artworks {
 }
 
 // get returns the image at rawURL, scaled to about px pixels across, or nil
-// while it loads, or when it can't. One that couldn't load asks c for a
-// frame when it tries again.
-func (a *artworks) get(c *ui.Context, rawURL string, px int) *ui.Bitmap {
-	return a.bitmap(c, artKey{url: rawURL, px: bucket(px), phosphor: a.phosphor})
+// while it loads, or when it can't. Unowned lookups don't pin pixels.
+func (a *artworks) get(rawURL string, px int) *ui.Bitmap {
+	return a.bitmap(artKey{url: rawURL, px: bucket(px), phosphor: a.phosphor})
 }
 
 // bitmap looks up a rendition in the shared artwork cache, or starts loading it.
-func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
+func (a *artworks) bitmap(k artKey) *ui.Bitmap { return a.lookup(k, false) }
+
+// watch belongs inside a tracked view. Dynamic disposes its owner on
+// visibility changes, replacement and unmount, even without another frame.
+func (a *artworks) watch(url string, px int) *ui.Bitmap {
+	return a.lookup(artKey{url: url, px: bucket(px), phosphor: a.phosphor}, true)
+}
+
+func (a *artworks) lookup(k artKey, mounted bool) *ui.Bitmap {
 	if k.url == "" {
 		return nil
 	}
@@ -110,9 +120,13 @@ func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
 	e, ok := a.m[k]
 	if !ok || (e.bmp == nil && !e.loading) {
 		if same := a.originalCover(k); same != nil {
-			delete(a.m, k)
+			if ok {
+				e.cancelRetry()
+				delete(a.m, k)
+				e.bump()
+			}
 			same.used = a.clock
-			return same.bmp
+			return a.observe(k, same, mounted)
 		}
 	}
 	if !ok {
@@ -126,14 +140,65 @@ func (a *artworks) bitmap(c *ui.Context, k artKey) *ui.Bitmap {
 	switch now := a.now(); {
 	case e.bmp != nil, e.loading:
 	case now.Before(e.retryAt):
-		if c != nil {
-			c.After(e.retryAt.Sub(now))
-		}
 	default:
+		e.cancelRetry()
 		e.loading = true
 		go a.fetch(k, e)
 	}
+	return a.observe(k, e, mounted)
+}
+
+func (a *artworks) observe(k artKey, e *artEntry, mounted bool) *ui.Bitmap {
+	if !mounted {
+		return e.bmp
+	}
+	if e.rev == nil {
+		e.rev = ui.NewSignal(uint64(0))
+	}
+	e.rev.Get()
+	e.refs++
+	ui.OnCleanup(func() {
+		e.refs--
+		if e.refs == 0 {
+			e.cancelRetry()
+			// A Dynamic can immediately reattach the same entry. Wait until
+			// this batch of cleanups and mounts has finished before eviction.
+			if a.bytes > artBudget && !a.evictQueued {
+				a.evictQueued = true
+				a.update(func() {
+					a.evictQueued = false
+					a.evict()
+				})
+			}
+		}
+	})
+	a.schedule(k, e)
 	return e.bmp
+}
+
+func (e *artEntry) cancelRetry() {
+	if e.retry != nil {
+		e.retry.Stop()
+		e.retry = nil
+	}
+}
+
+func (a *artworks) schedule(k artKey, e *artEntry) {
+	if e.refs == 0 || e.retry != nil || e.loading || e.bmp != nil || e.fails == 0 {
+		return
+	}
+	// Timer callbacks only post to the UI thread. A canceled timer may
+	// already have posted when a view changes or the host recovers.
+	deadline := e.retryAt
+	e.retry = time.AfterFunc(deadline.Sub(a.now()), func() {
+		a.update(func() {
+			if a.m[k] != e || e.refs == 0 || e.retry == nil || e.retryAt != deadline || e.loading {
+				return
+			}
+			e.cancelRetry()
+			a.bitmap(k)
+		})
+	})
 }
 
 var artBuckets = [...]int{64, 96, 128, 192, 256, 384, 512, 768, 1024}
@@ -150,23 +215,33 @@ func bucket(px int) int {
 
 // backdropURL returns the softened backdrop of the artwork at rawURL,
 // reusing the cache the page already loaded.
-func (a *artworks) backdropURL(c *ui.Context, rawURL string) *ui.Bitmap {
+func (a *artworks) backdropURL(rawURL string) *ui.Bitmap {
 	if rawURL == "" {
 		return nil
 	}
-	return a.bitmap(c, artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
+	return a.bitmap(artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
 }
 
 func (a *artworks) fetch(k artKey, e *artEntry) {
 	img, original, err := a.load(k)
 	if err != nil {
 		a.update(func() {
+			if a.m[k] != e {
+				return
+			}
 			e.loading = false
 			e.fails++
-			e.retryAt = a.now().Add(a.retryIn(e.fails, err))
+			now := a.now()
+			e.retryAt = now.Add(a.retryIn(e.fails, err))
 			var ae *artwork.Error
 			e.temporary = !errors.As(err, &ae) || ae.Temporary
+			e.notBefore = time.Time{}
+			if ae != nil && ae.RetryAfter > 0 {
+				e.notBefore = now.Add(ae.RetryAfter)
+			}
 			a.failing[e.host] = true
+			a.schedule(k, e)
+			e.bump()
 		})
 		return
 	}
@@ -185,6 +260,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 			if same := a.originalCover(k); same != nil {
 				same.used = max(same.used, e.used)
 				delete(a.m, k)
+				e.bump()
 				return
 			}
 			e.original = true
@@ -193,13 +269,16 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
 		a.bytes += e.size
 		a.evict()
+		e.bump()
 		if a.failing[e.host] {
 			// The host answers again: the images that failed as the
 			// network did try again at once.
 			delete(a.failing, e.host)
-			for _, o := range a.m {
+			for other, o := range a.m {
 				if o.host == e.host && o.bmp == nil && !o.loading && o.temporary {
-					o.retryAt = time.Time{}
+					o.cancelRetry()
+					o.retryAt = o.notBefore
+					a.schedule(other, o)
 				}
 			}
 		}
@@ -305,23 +384,11 @@ func scaleDown(img image.Image, px int) image.Image {
 	return dst
 }
 
-// startFrame marks a frame's start, whose images trim keeps.
-func (a *artworks) startFrame() {
-	// Revisit an oversized visible set once the page changes, even when
-	// every new image is a cache hit.
-	if a.bytes > artBudget {
-		a.evict()
-	}
-	a.tracksFrames = true
-	a.frame = a.clock
-}
-
-// trim drops every image the last frame didn't show, as the system runs
-// short of memory (#907): what shows stays, and what showed before loads
-// again from the store on the disk once it shows again.
+// trim releases idle pixels, including in auxiliary windows that never
+// run the main window's frame hook.
 func (a *artworks) trim() {
 	for k, e := range a.m {
-		if e.bmp != nil && e.used <= a.frame {
+		if e.refs == 0 && !e.loading && (e.bmp != nil || !a.now().Before(e.retryAt)) {
 			a.bytes -= e.size
 			delete(a.m, k)
 		}
@@ -335,7 +402,7 @@ func (a *artworks) evict() {
 		var found bool
 		var min uint64
 		for k, e := range a.m {
-			if e.bmp != nil && (!a.tracksFrames || e.used <= a.frame) && (!found || e.used < min) {
+			if e.refs == 0 && e.bmp != nil && (!found || e.used < min) {
 				oldest, min, found = k, e.used, true
 			}
 		}
@@ -344,5 +411,11 @@ func (a *artworks) evict() {
 		}
 		a.bytes -= a.m[oldest].size
 		delete(a.m, oldest)
+	}
+}
+
+func (e *artEntry) bump() {
+	if e.rev != nil {
+		e.rev.Set(e.rev.Peek() + 1)
 	}
 }

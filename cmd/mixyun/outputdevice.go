@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -95,6 +96,7 @@ func (s *shell) chooseOutput(d settings.OutputDevice) {
 	}
 	s.set.OutputDevice = d
 	s.save()
+	s.refreshChrome()
 }
 
 // outputAside tells why what plays now doesn't play on the output device,
@@ -103,7 +105,20 @@ func (s *shell) outputAside() string {
 	if d, on := s.svc.Player.CastingTo(); on {
 		return locales.OutputChoiceAsideCast(d.Name)
 	}
-	if src := s.st.Source; src != nil && src.Mode != player.ModeStream {
+	src := s.st.Source
+	if s.playback != nil {
+		if st := s.playback.Source.Peek(); st.HasSource {
+			mode := st.Mode
+			if mode != player.ModeStream {
+				if mode == player.ModeConnect {
+					return locales.OutputChoiceAsideConnect()
+				}
+				return locales.OutputChoiceAsideSystem()
+			}
+			return ""
+		}
+	}
+	if src != nil && src.Mode != player.ModeStream {
 		if src.Mode == player.ModeConnect {
 			return locales.OutputChoiceAsideConnect()
 		}
@@ -125,9 +140,10 @@ func (s *shell) outputMenu(m *ui.Menu) {
 		if o.Detail != "" {
 			item.Subtitle(o.Detail)
 		}
-		if item.Chosen() {
-			s.chooseOutput(o.Device)
-		}
+		device := o.Device
+		item.OnClick(func() {
+			s.chooseOutput(device)
+		})
 	}
 	switch {
 	case !devices.done:
@@ -159,10 +175,31 @@ const roomOutput = 36
 // before left it: the room its side has to spare with every other button
 // at its full size, which a box that grows into it measures, as the first
 // of the side.
-func (s *shell) outputRoom(c *ui.Context) *outputSlot {
-	room := ui.Box(c.Key("output-room")).Grow(1).Basis(0).MinWidth(0).Margin(0, -4, 0, 0)
-	slot := ui.Local(room, "slot", func() outputSlot { return outputSlot{} })
-	slot.free = room.Bounds().W
+func (s *shell) outputRoom() *outputSlot {
+	room := ui.Box().Key("output-room").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Margin(0, -4, 0, 0))
+	slot := &s.outputSlot
+	c := ui.Current()
+	size := room.Size()
+	ui.Watch(func() float32 { return size.Get().Width }, func(w, _ float32) {
+		if w == 0 || w == slot.free {
+			return
+		}
+		beforeShown, beforeLyrics := slot.shown, slot.lyrics
+		slot.free = w
+		slot.place(slot.lastChoice, slot.lastLyrics)
+		if slot.shown != beforeShown || slot.lyrics != beforeLyrics {
+			c.Post(func() { s.refreshChrome() })
+		}
+	})
+	if s.outputDevicesRev != nil {
+		ui.Watch(s.outputDevicesRev.Get, func(_, _ uint64) {
+			beforeShown, beforeLyrics := slot.shown, slot.lyrics
+			slot.place(s.outputChoice(), slot.lastLyrics)
+			if slot.shown != beforeShown || slot.lyrics != beforeLyrics {
+				c.Post(func() { s.refreshChrome() })
+			}
+		})
+	}
 	return slot
 }
 
@@ -172,7 +209,9 @@ type outputSlot struct {
 	shown bool
 	// lyrics is whether the status bar lyrics button showed, which the
 	// device button makes room for.
-	lyrics bool
+	lyrics     bool
+	lastChoice bool
+	lastLyrics bool
 }
 
 // place has the status bar lyrics button show wherever it is wanted, as
@@ -180,6 +219,7 @@ type outputSlot struct {
 // shows, where there is a choice to make, from the room the frame before
 // left with both out.
 func (o *outputSlot) place(choice, lyrics bool) {
+	o.lastChoice, o.lastLyrics = choice, lyrics
 	free := o.free
 	if o.shown {
 		free += roomOutput
@@ -212,19 +252,19 @@ func (s *shell) outputChoice() bool {
 // looks for the devices again, for the next time it opens. It's in the
 // accent while a device is chosen. Its slot is there without it, so that
 // the controls after it keep what they hold as it comes and goes.
-func (s *shell) outputButton(c *ui.Context, room *outputSlot) {
-	slot := ui.Row(c.Key("output-slot")).Shrink(0)
+func (s *shell) outputButton(room *outputSlot) {
+	slot := ui.Row().Key("output-slot").Style(style.NoShrink(true))
 	if !room.shown {
 		// Without the gap before it.
-		slot.Margin(0, -4, 0, 0)
+		slot.Style(style.Margin(0, -4, 0, 0))
 		return
 	}
 	slot.Children(func() {
-		b := s.iconButton(c, "output", "speaker", s.outputLabel(), s.set.OutputDevice.ID != "", 18)
+		b := s.iconButton("output", "speaker", s.outputLabel(), s.set.OutputDevice.ID != "", 18)
 		b.Menu(s.outputMenu)
-		if b.Clicked() {
+		b.OnClick(func() {
 			s.refetch(outputDevicesKey)
-		}
+		})
 	})
 }
 
@@ -235,7 +275,7 @@ func (s *shell) followOutput() func() {
 	return s.a.OnOutputDevice(func(note string) {
 		s.update(func() {
 			s.refetch(outputDevicesKey)
-			s.notes = append(s.notes, player.Notice{Message: note})
+			s.pushNote(player.Notice{Message: note})
 		})
 	})
 }

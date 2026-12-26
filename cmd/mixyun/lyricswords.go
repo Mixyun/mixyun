@@ -5,8 +5,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -30,15 +31,14 @@ import (
 
 // lyricsText is the text of a line of lyrics, at size and weight in ink,
 // with padX and padY around it. The words given, those of the line sung
-// now, light up as they are sung, by the lyrics' time, which shift moves
-// (lyricsShift).
-func (s *shell) lyricsText(c *ui.Context, text string, size float32, weight int, ink ui.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
+// now, light up as they are sung, with the per-track offset shift.
+func (s *shell) lyricsText(text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
 	k := &s.lk
-	e := ui.Text(c, text).FontSize(size).FontWeight(weight).TextColor(ink).Padding(padY, padX)
+	e := ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
 	if len(words) == 0 {
 		return e
 	}
-	return s.sungText(c, e, text, ui.Font{Family: k.body, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
+	return s.sungText(e, text, ui.Font{Family: k.body, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
 }
 
 // lyricsPageWeight is the weight of the now playing page's lyrics, which
@@ -49,9 +49,9 @@ const lyricsPageWeight = 600
 // sungText makes e, the text element of a line of lyrics in font, light
 // its words up as they are sung: the part sung in lit, the rest in dim. A
 // line in Latin letters under its line lights so too (lyricsromanize.go).
-// shift moves the lyrics' time from the song's (lyricsShift).
-func (s *shell) sungText(c *ui.Context, e ui.Element, text string, font ui.Font, lit, dim ui.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
-	return s.sungTextWith(c, e, text, font, lit, dim, words, padX, padY, sungOptions{shift: shift})
+// shift is the per-track offset, before the speed-dependent output delay.
+func (s *shell) sungText(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
+	return s.sungTextWith(e, text, font, lit, dim, words, padX, padY, sungOptions{shift: shift})
 }
 
 // sungOptions say what more a line lit word by word does. Its zero value is
@@ -63,26 +63,54 @@ type sungOptions struct {
 	// state is the state of a player the line follows, in place of the real
 	// one: the preview in Settings plays a made-up song.
 	state *player.State
-	// shift is how far the lyrics show moved from the song's time, earlier
-	// above 0 (lyricsShift).
+	// stateFn gives the state of a player the line follows, reactively:
+	// the preview's made-up song follows its clock signal.
+	stateFn func() player.State
+	// shift is the per-track offset. Positive values show lyrics earlier.
 	shift time.Duration
 }
 
 // sungTextWith is sungText for the options o.
-func (s *shell) sungTextWith(c *ui.Context, e ui.Element, text string, font ui.Font, lit, dim ui.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
-	st := s.st
-	if o.state != nil {
-		st = *o.state
+func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, padX, padY float32, o sungOptions) ui.Element {
+	c := ui.Current()
+	l := &sungLine{}
+	dir := ui.Untrack(c.Direction)
+	state := func() player.State {
+		switch {
+		case o.stateFn != nil:
+			return o.stateFn()
+		case o.state != nil:
+			return *o.state
+		case s.playback != nil:
+			return player.State{
+				Playing:   s.playback.Playing.Get(),
+				Buffering: s.playback.Buffering.Get(),
+				Loading:   s.playback.Loading.Get(),
+				Waiting:   s.playback.Waiting.Get(),
+				Position:  s.playback.Position.Get(),
+				Speed:     s.playback.Source.Get().Speed,
+			}
+		default:
+			return s.st
+		}
 	}
-	l := ui.Local(e, "sung", func() sungLine { return sungLine{} })
-	clock := l.follow(st, c.Now())
-	// The words light at the lyrics' time: the song's, moved by their
-	// timing, with no lead.
-	clock.pos += o.shift
-	dir, still := c.Direction(), c.Preferences().ReduceMotion
-	return e.Font(font.Family).FontWeight(font.Weight).TextColor(lit.Alpha(0)).Draw(func(p *ui.Painter, r ui.Rect) {
+	// Keep progress in player time. A speed-dependent output delay changes
+	// the displayed position without starting a new progress interval.
+	var clock songClock
+	ui.Effect(func() {
+		st := state()
+		clock = l.follow(st, ui.Current().Now())
+		clock.pos += o.shift
+		if o.state == nil && o.stateFn == nil {
+			s.watchLyricsTiming()
+			clock.pos += s.outputLyricsShift(clock.speed)
+		}
+		e.Repaint()
+	})
+	return e.Style(style.Font(font.Family), style.FontWeight(style.Weight(font.Weight)), style.TextColor(lit.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
 		g := l.layout(sungKey{text, font, r.W - 2*padX, dir}, words)
 		at := clock.at(p.Now())
+		still := p.ReduceMotion()
 		fill, next := l.light(words, at, still)
 		g.paint(p, r.X+padX, r.Y+padY, fill, lit, dim, &l.buf)
 		wake := next
@@ -168,7 +196,7 @@ func (c songClock) repaint(p *ui.Painter, wake time.Duration) {
 	if wake == 0 {
 		playbackFrame(p, 60)
 	} else if delay := time.Duration(float64(wake) / c.speed); delay <= glide-now.Sub(c.seen) {
-		p.After(delay)
+		p.RepaintAfter(delay)
 	}
 }
 
@@ -271,21 +299,33 @@ func shapeSung(key sungKey, words []lyrics.Word) *sungLayout {
 		g.parts[i] = w.Text
 		g.rise[i] = glyphRise(w.Text)
 	}
-	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, key.font, ui.TextShape{Width: key.width, Direction: key.dir})
-	for _, line := range g.tl.Lines() {
-		g.rows = append(g.rows, sungRow{box: line.Rect, baseline: line.Baseline, rtl: line.RTL})
+	fontStyle := style.Of(
+		style.Font(key.font.Family),
+		style.FontSize(key.font.Size),
+		style.FontWeight(style.Weight(key.font.Weight)),
+		style.Italic(key.font.Italic),
+		style.FontFeatures(key.font.Features),
+	)
+	g.tl = ui.ShapeRichTextWith([]ui.Span{{Text: key.text}}, fontStyle, ui.TextShape{Width: key.width, RTL: key.dir == ui.RightToLeft})
+	for _, line := range g.tl.Lines {
+		g.rows = append(g.rows, sungRow{
+			box:      ui.Rect{X: line.X, Y: line.Y, W: line.Width, H: line.Height},
+			baseline: line.Baseline,
+			rtl:      line.RTL,
+		})
 	}
-	// The layout counts in UTF-16.
-	from, units := 0, 0
+	// The layout counts in runes.
+	from, runes := 0, 0
 	for i, w := range words {
 		at := strings.Index(key.text[from:], w.Text)
 		if at < 0 {
 			break
 		}
-		start := units + utf16Len(key.text[from:from+at])
-		end := start + utf16Len(w.Text)
-		from, units = from+at+len(w.Text), end
-		for _, r := range g.tl.SelectionRects(ui.TextInputRange{Start: start, End: end}) {
+		start := runes + utf8.RuneCountInString(key.text[from:from+at])
+		end := start + utf8.RuneCountInString(w.Text)
+		from += at + len(w.Text)
+		runes = end
+		for _, r := range g.tl.Selection(start, end) {
 			if row := g.rowAt(r.Y + r.H/2); row >= 0 {
 				g.rows[row].cells = append(g.rows[row].cells, sungCell{word: i, x0: r.X, x1: r.X + r.W, before: g.width[i]})
 				g.width[i] += r.W
@@ -314,18 +354,10 @@ func (g *sungLayout) rowAt(y float32) int {
 	return -1
 }
 
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
-
 // paint draws the line from (x, y), each word as much lit as fill says:
 // the part lit in lit, the rest in dim. buf holds the stretches of its
 // rows.
-func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim ui.Color, buf *stretches) {
+func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim style.Color, buf *stretches) {
 	// Glyphs reach past their boxes, as an italic's or an accent's.
 	reach := g.key.font.Size
 	buf.on = false
@@ -340,7 +372,7 @@ func (g *sungLayout) paint(p *ui.Painter, x, y float32, fill []float32, lit, dim
 		g.stretchesOf(i, fill, reach, buf)
 		for _, st := range buf.out {
 			ink := dim.Mix(lit, st.lit)
-			p.Clip(ui.Rect{X: x + st.x0, Y: y + top, W: st.x1 - st.x0, H: bottom - top}, 0, func() { p.TextLayout(g.tl, x, y, ink) })
+			p.Clip(ui.Rect{X: x + st.x0, Y: y + top, W: st.x1 - st.x0, H: bottom - top}, 0, func() { p.Text(g.tl, x, y, ink) })
 		}
 	}
 }

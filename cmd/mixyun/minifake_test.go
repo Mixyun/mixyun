@@ -42,7 +42,7 @@ func (f *fakeMini) run() {
 	}
 	if size := [2]int{f.rect.Width, f.rect.Height}; size != f.size {
 		f.size = size
-		f.tt.SetSize(size[0], size[1])
+		f.tt.Resize(float32(size[0]), float32(size[1]))
 	}
 	if f.dirty {
 		f.dirty = false
@@ -80,7 +80,7 @@ func miniAt(t *testing.T, s *shell, x, y, w, h int) (*ui.Tester, *fakeMini) {
 	t.Helper()
 	f := &fakeMini{rect: mygo.Rectangle{X: x, Y: y, Width: w, Height: h}, work: workArea, size: [2]int{w, h}}
 	s.mini.win = f
-	tt := ui.NewTester(s.miniView, w, h)
+	tt := ui.NewTester(s.miniView, float32(w), float32(h))
 	f.tt = tt
 	tt.Frame()
 	f.settle(t, s)

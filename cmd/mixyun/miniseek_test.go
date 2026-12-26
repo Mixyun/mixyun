@@ -20,18 +20,18 @@ func TestMiniSeek(t *testing.T) {
 	if !ok || r.Y+r.H != 132 || r.W != 420 {
 		t.Fatalf("the progress is at %+v (%v), not along the foot", r, ok)
 	}
-	if a, _ := tt.Access("Seek"); a.Role != ui.RoleSlider || a.Value != "0:00 of 3:31" {
+	if a, _ := tt.AccessNamed("Seek"); a.Role != ui.RoleSlider || a.Value != "0:00 of 3:31" {
 		t.Errorf("screen readers see the progress as %+v", a)
 	}
-	tt.Move(r.X+r.W/4, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2})
 	tt.Frame()
 	if !tt.HasText("0:52") {
 		t.Errorf("hovering a quarter of the progress doesn't show its time: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Position > 100*time.Second && st.Position < 110*time.Second })
-	tt.Move(4, 4)
+	tt.MoveTo(ui.Point{X: 4, Y: 4})
 	tt.Frame()
 	if tt.HasText("0:52") {
 		t.Errorf("the time stays once the pointer left the progress: %q", tt.Texts())

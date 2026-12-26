@@ -79,7 +79,7 @@ func differ(a, b *image.RGBA) int {
 func TestWavyProgress(t *testing.T) {
 	s := playingAt(t)
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; s.view(c) }, 1280, 820)
+	tt := ui.NewTester(func() { builds++; s.view() }, 1280, 820)
 	tt.Frame()
 	tt.Advance(time.Second)
 	straight := seekPixels(t, tt)
@@ -91,7 +91,7 @@ func TestWavyProgress(t *testing.T) {
 	if differ(wave, straight) == 0 {
 		t.Fatal("the seek bar stays straight while the track plays")
 	}
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Error("the wave asks for no frames while the track plays")
 	}
 	was := builds
@@ -116,7 +116,7 @@ func TestWavyProgress(t *testing.T) {
 		t.Errorf("paused, the seek bar isn't the theme's straight slider: %d pixels differ", n)
 	}
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("the flat seek bar still asks for frames")
 	}
 
@@ -168,19 +168,19 @@ func TestWavyProgressSeeks(t *testing.T) {
 	near := func(want time.Duration) func(player.State) bool {
 		return func(st player.State) bool { return (st.Position - want).Abs() < 2*time.Second }
 	}
-	tt.ClickAt(at(0.75), y)
+	tt.ClickAt(ui.Point{X: at(0.75), Y: y})
 	s.settle(t, near(158*time.Second))
 
-	tt.Press(at(0.25), y)
+	tt.Press(ui.Point{X: at(0.25), Y: y}, 0)
 	s.drain()
 	tt.Frame()
-	tt.Move(at(0.5), y)
+	tt.MoveTo(ui.Point{X: at(0.5), Y: y})
 	s.drain()
 	tt.Frame()
 	if st := s.p.State(); !near(158 * time.Second)(st) {
 		t.Errorf("the drag seeked to %v before it ended", st.Position)
 	}
-	tt.Release(at(0.5), y)
+	tt.Release(ui.Point{X: at(0.5), Y: y})
 	s.drain()
 	tt.Frame()
 	s.settle(t, near(105*time.Second))
@@ -248,8 +248,10 @@ func TestRenderWavyProgress(t *testing.T) {
 			renderTo(t, s, ui.NewTester(s.view, 1280, 820), dir, name)
 			s.navigate("/now-playing")
 			s.panel = ""
+			s.refreshChrome()
 			renderTo(t, s, ui.NewTester(s.view, 1280, 820), dir, name+"-now-playing")
 			s.panel = "queue"
+			s.refreshChrome()
 		}
 	}
 	// Close up, as it moves.

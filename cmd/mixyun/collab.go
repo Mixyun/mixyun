@@ -77,20 +77,22 @@ func (s *shell) withCollab(menu func(m *ui.Menu), p *media.Playlist) func(m *ui.
 		busy := s.keeping[collabKey(p.ID)]
 		switch p.Source {
 		case media.SourceYouTube:
-			if m.Item(locales.CollabInviteItem()).Disabled(busy).Chosen() {
+			m.Item(locales.CollabInviteItem()).Disabled(busy).OnClick(func() {
 				s.inviteCollaborators(p)
-			}
-			if p.Collaborative && m.Item(locales.CollabStopItem()).Disabled(busy).Chosen() {
-				s.stopCollaboration(p)
+			})
+			if p.Collaborative {
+				m.Item(locales.CollabStopItem()).Disabled(busy).OnClick(func() {
+					s.stopCollaboration(p)
+				})
 			}
 		case media.SourceSpotify:
 			label := locales.CollabMakeItem()
 			if p.Collaborative {
 				label = locales.CollabStopItem()
 			}
-			if m.Item(label).Disabled(busy).Chosen() {
+			m.Item(label).Disabled(busy).OnClick(func() {
 				s.setCollaborative(p, !p.Collaborative)
-			}
+			})
 		}
 	}
 }
@@ -130,14 +132,14 @@ func (s *shell) invite(p *media.Playlist, unlist bool) {
 	id, title := p.ID, p.Title
 	var link string
 	if unlist {
-		s.notes = append(s.notes, notice(locales.CollabUnlisting(title)))
+		s.pushNote(notice(locales.CollabUnlisting(title)))
 	}
 	s.changeCollab(p, func(ctx context.Context) (err error) {
 		link, err = inviteOnYouTube(s, ctx, id, unlist)
 		return err
 	}, func(err error) {
 		if err != nil {
-			s.notes = append(s.notes, player.Notice{Message: locales.CollabInviteFailed(title, err.Error()), Error: true})
+			s.pushNote(player.Notice{Message: locales.CollabInviteFailed(title, err.Error()), Error: true})
 			if unlist {
 				// It may be unlisted now: its page tells.
 				s.refetch("playlist:" + id)
@@ -149,7 +151,7 @@ func (s *shell) invite(p *media.Playlist, unlist bool) {
 			p.Privacy = media.Unlisted
 		}
 		copyText(link)
-		s.notes = append(s.notes, notice(locales.CollabInviteCopied(title)))
+		s.pushNote(notice(locales.CollabInviteCopied(title)))
 	})
 }
 
@@ -166,11 +168,11 @@ func (s *shell) stopNow(p *media.Playlist) {
 	id, title := p.ID, p.Title
 	s.changeCollab(p, func(ctx context.Context) error { return stopOnYouTube(s, ctx, id) }, func(err error) {
 		if err != nil {
-			s.notes = append(s.notes, player.Notice{Message: locales.CollabStopFailed(title, err.Error()), Error: true})
+			s.pushNote(player.Notice{Message: locales.CollabStopFailed(title, err.Error()), Error: true})
 			return
 		}
 		p.Collaborative = false
-		s.notes = append(s.notes, notice(locales.CollabStopped(title)))
+		s.pushNote(notice(locales.CollabStopped(title)))
 	})
 }
 
@@ -184,24 +186,24 @@ func (s *shell) setCollaborative(p *media.Playlist, on bool) {
 		s.changeCollab(p, func(ctx context.Context) error { return collaborativeOnSpotify(s, ctx, id, on) }, func(err error) {
 			switch {
 			case err != nil && on:
-				s.notes = append(s.notes, player.Notice{Message: locales.CollabMakeFailed(title, err.Error()), Error: true})
+				s.pushNote(player.Notice{Message: locales.CollabMakeFailed(title, err.Error()), Error: true})
 				return
 			case err != nil:
-				s.notes = append(s.notes, player.Notice{Message: locales.CollabStopFailed(title, err.Error()), Error: true})
+				s.pushNote(player.Notice{Message: locales.CollabStopFailed(title, err.Error()), Error: true})
 				return
 			}
 			p.Collaborative = on
 			s.refetch("spotify:playlists")
 			switch {
 			case !on:
-				s.notes = append(s.notes, notice(locales.CollabStopped(title)))
+				s.pushNote(notice(locales.CollabStopped(title)))
 			case link != "":
 				p.Privacy = media.Private
 				copyText(link)
-				s.notes = append(s.notes, notice(locales.CollabMadeLinked(title)))
+				s.pushNote(notice(locales.CollabMadeLinked(title)))
 			default:
 				p.Privacy = media.Private
-				s.notes = append(s.notes, notice(locales.CollabMade(title)))
+				s.pushNote(notice(locales.CollabMade(title)))
 			}
 		})
 	}
@@ -220,7 +222,7 @@ func collaboration(p media.Playlist) bool { return p.Collaborative && !p.Mine &&
 // collaborationsShelf is the shelf of the playlists of others, among
 // playlists, that the user collaborates on, in the library of the service
 // of key, when there are any; more ends their tiles' menus, if set.
-func (s *shell) collaborationsShelf(c *ui.Context, key string, playlists []media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
+func (s *shell) collaborationsShelf(key string, playlists []media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
 	var ours []int
 	for i, p := range playlists {
 		if collaboration(p) {
@@ -230,10 +232,10 @@ func (s *shell) collaborationsShelf(c *ui.Context, key string, playlists []media
 	if len(ours) == 0 {
 		return
 	}
-	s.shelf(c, key+"-collaborations", locales.CollabShelfTitle(), func() {
-		s.nearShelfTiles(c, key+"-collaborations", len(ours), func(j int) {
+	s.shelf(key+"-collaborations", locales.CollabShelfTitle(), func() {
+		s.nearShelfTiles(key+"-collaborations", len(ours), func(j int) {
 			i := ours[j]
-			s.playlistTileWith(c, key+"-playlist-"+count(i), playlists[i], more)
+			s.playlistTileWith(key+"-playlist-"+count(i), playlists[i], more)
 		})
 	})
 }
@@ -242,14 +244,6 @@ func (s *shell) collaborationsShelf(c *ui.Context, key string, playlists []media
 // which the library shows and the track menu adds to.
 func (s *shell) spotifyPlaylists() *loaded[[]media.Playlist] {
 	return fetch(s, "spotify:playlists", s.svc.Collection.SpotifyPlaylists)
-}
-
-// keepSpotifyPlaylists fetches the user's playlists on Spotify once they're
-// signed in, before any track menu opens, as keepYouTubePlaylists does.
-func (s *shell) keepSpotifyPlaylists() {
-	if s.accounts().Spotify.SignedIn {
-		s.spotifyPlaylists()
-	}
 }
 
 // addToSpotifyMenu is the track menu's way to add Spotify tracks to a
@@ -281,9 +275,9 @@ func (s *shell) addToSpotifyMenu(m *ui.Menu, tracks []media.Track) {
 			if !p.Mine && p.Owner != "" {
 				label += " · " + p.Owner
 			}
-			if m.Item(label).Chosen() {
+			m.Item(label).OnClick(func() {
 				s.addToSpotifyPlaylist(p, tracks)
-			}
+			})
 		}
 		if !some {
 			m.Item(locales.CollabNoneToAdd()).Disabled(true)
@@ -306,7 +300,7 @@ func (s *shell) addToSpotifyPlaylist(p media.Playlist, tracks []media.Track) {
 		err := addOnSpotify(s, ctx, p.ID, tracks)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.added(p, what, false)
@@ -335,6 +329,7 @@ func (s *shell) moveOnSpotifyPlaylist(key string, r *playlistRead, p media.Playl
 	r.p.Tracks = movedTo(r.p.Tracks, from, to)
 	busy := collabKey(p.ID)
 	s.keeping[busy] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), collabWait)
 		defer cancel()
@@ -342,7 +337,7 @@ func (s *shell) moveOnSpotifyPlaylist(key string, r *playlistRead, p media.Playl
 		s.update(func() {
 			delete(s.keeping, busy)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				s.refetch(key)
 			}
 		})
@@ -356,11 +351,11 @@ func (s *shell) mixShare(p media.Playlist, tracks []media.Track) shareTarget {
 	t := playlistShare(p)
 	if p.Source == media.SourceLocal && len(tracks) > 0 && s.signedIn(media.SourceYouTube) {
 		t.onService = func(m *ui.Menu) {
-			if m.Item(locales.CollabShareItem()).Chosen() {
+			m.Item(locales.CollabShareItem()).OnClick(func() {
 				s.promptName(locales.CollabShareAsTitle(), locales.CollabNameLabel(), p.Title, locales.CollabShareButton(), func(name string) {
 					s.shareMixOnYouTube(name, tracks)
 				})
-			}
+			})
 		}
 	}
 	return t
@@ -371,7 +366,7 @@ func (s *shell) mixShare(p media.Playlist, tracks []media.Track) shareTarget {
 // its page, where Invite collaborators lets others add to it.
 func (s *shell) shareMixOnYouTube(title string, tracks []media.Track) {
 	if slices.ContainsFunc(tracks, func(t media.Track) bool { return t.Source != media.SourceYouTube }) {
-		s.notes = append(s.notes, notice(locales.CollabFinding()))
+		s.pushNote(notice(locales.CollabFinding()))
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -379,12 +374,12 @@ func (s *shell) shareMixOnYouTube(title string, tracks []media.Track) {
 		p, err := shareOnYouTube(s, ctx, title, tracks)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, player.Notice{Message: locales.CollabShareFailed(title, err.Error()), Error: true})
+				s.pushNote(player.Notice{Message: locales.CollabShareFailed(title, err.Error()), Error: true})
 				return
 			}
 			s.keepPlaylist("youtube:playlists", p)
 			copyText(p.URL)
-			s.notes = append(s.notes, notice(locales.CollabShared(p.Title)))
+			s.pushNote(notice(locales.CollabShared(p.Title)))
 			s.navigate(playlistPath(p.ID))
 		})
 	}()

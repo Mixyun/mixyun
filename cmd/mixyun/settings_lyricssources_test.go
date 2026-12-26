@@ -63,12 +63,12 @@ func dragSourceRow(t *testing.T, s *shell, tt *ui.Tester, from, onto string) {
 		t.Fatalf("no rows %q and %q: %q", from, onto, tt.Texts())
 	}
 	x := a.X + gripDragWidth/2
-	tt.Press(x, a.Y+a.H/2)
+	tt.Press(ui.Point{X: x, Y: a.Y + a.H/2}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(x, a.Y+a.H/2+(b.Y-a.Y)*step/8)
+		tt.MoveTo(ui.Point{X: x, Y: a.Y + a.H/2 + (b.Y-a.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(x, b.Y+b.H/2)
+	tt.Release(ui.Point{X: x, Y: b.Y + b.H/2})
 	s.drain()
 	tt.Frame()
 }
@@ -80,7 +80,7 @@ func clickSwitch(t *testing.T, s *shell, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no switch %q: %q", name, tt.Texts())
 	}
-	tt.ClickAt(a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
 	s.drain()
 	tt.Frame()
 }
@@ -97,7 +97,7 @@ func TestLyricsSourcesRows(t *testing.T) {
 	if !tt.HasText(lyricsSourceText()[settings.LyricsCaptions].sent) || !tt.HasText(lyricsSourcesAbout()) {
 		t.Errorf("the rows don't say what each source gets: %q", tt.Texts())
 	}
-	if info, ok := tt.Access("reset to default"); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed("reset to default"); !ok || !info.Disabled {
 		t.Errorf("reset to default, of the sources as they come: %+v, %v", info, ok)
 	}
 	dragSourceRow(t, s, tt, "LRCLIB, on", "Better Lyrics, on")
@@ -131,7 +131,7 @@ func TestLyricsSourcesKeys(t *testing.T) {
 	if got, want := keptSources(s), []string{"betterlyrics", "lrclib", "youtube", "unison", "captions"}; !slices.Equal(got, want) {
 		t.Errorf("after Alt+Down twice, settings.json keeps %q, want %q", got, want)
 	}
-	if info, _ := tt.Access(row); !info.Focused {
+	if info, _ := tt.AccessNamed(row); !info.Focused {
 		t.Error("the focus didn't follow the source down")
 	}
 	press(ui.KeyUp)
@@ -209,12 +209,12 @@ func TestLyricsSourcesDragOnlyFromGrip(t *testing.T) {
 		t.Fatalf("no source rows: %q", tt.Texts())
 	}
 	for _, x := range []float32{a.X + gripDragWidth + 6, a.X + a.W/2} {
-		tt.Press(x, a.Y+a.H/2)
+		tt.Press(ui.Point{X: x, Y: a.Y + a.H/2}, 0)
 		for step := float32(1); step <= 8; step++ {
-			tt.Move(x, a.Y+a.H/2+(b.Y-a.Y)*step/8)
+			tt.MoveTo(ui.Point{X: x, Y: a.Y + a.H/2 + (b.Y-a.Y)*step/8})
 			tt.Frame()
 		}
-		tt.Release(x, b.Y+b.H/2)
+		tt.Release(ui.Point{X: x, Y: b.Y + b.H/2})
 		s.drain()
 		tt.Frame()
 		if got := sourceRowOrder(tt); !slices.Equal(got, want) {
@@ -234,7 +234,7 @@ func TestLyricsSourcesDragOnlyFromGrip(t *testing.T) {
 	}
 	// Scroll a bit further so Better Lyrics, Unison and LRCLIB all sit well
 	// above the floating bottom bars.
-	pt.Scroll(w/2, 200, 0, 120)
+	pt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 120)
 	pt.Frame()
 	row, ok := pt.Find("LRCLIB, on")
 	if !ok {
@@ -243,22 +243,22 @@ func TestLyricsSourcesDragOnlyFromGrip(t *testing.T) {
 	if row.Y < 48 || row.Y+row.H > float32(h)-phoneFoot {
 		t.Fatalf("LRCLIB row at %v is not inside the visible phone viewport", row)
 	}
-	scrollBefore := ps.here.scroll.Y
+	scrollBefore := ps.here.scroll.Y()
 	xText := row.X + gripDragWidth + 6
-	pt.FingerDown(xText, row.Y+row.H/2)
+	pt.FingerDown(ui.Point{X: xText, Y: row.Y + row.H/2})
 	for step := float32(1); step <= 8; step++ {
-		pt.FingerMove(xText, row.Y+row.H/2-18*step)
+		pt.FingerMove(ui.Point{X: xText, Y: row.Y + row.H/2 - 18*step})
 		pt.Frame()
 	}
 	pt.Advance(300 * time.Millisecond)
-	pt.FingerUp(xText, row.Y+row.H/2-144)
+	pt.FingerUp(ui.Point{X: xText, Y: row.Y + row.H/2 - 144})
 	ps.drain()
 	pt.Frame()
 	if got := sourceRowOrder(pt); !slices.Equal(got, want) {
 		t.Errorf("finger swipe on row text reordered rows to %q, want %q", got, want)
 	}
-	if ps.here.scroll.Y <= scrollBefore {
-		t.Errorf("finger swipe on row text did not scroll page: scroll.Y %v -> %v", scrollBefore, ps.here.scroll.Y)
+	if ps.here.scroll.Y() <= scrollBefore {
+		t.Errorf("finger swipe on row text did not scroll page: scroll.Y %v -> %v", scrollBefore, ps.here.scroll.Y())
 	}
 
 	// Scroll back so Better Lyrics and LRCLIB are both cleanly in view, then
@@ -267,7 +267,7 @@ func TestLyricsSourcesDragOnlyFromGrip(t *testing.T) {
 	if !ok {
 		t.Fatal("source disappeared during the swipe")
 	}
-	pt.Scroll(w/2, 200, 0, current.Y+current.H/2-h/2)
+	pt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, current.Y+current.H/2-h/2)
 	pt.Frame()
 	from, ok := pt.Find("LRCLIB, on")
 	onto, ok2 := pt.Find("Better Lyrics, on")
@@ -278,12 +278,12 @@ func TestLyricsSourcesDragOnlyFromGrip(t *testing.T) {
 		t.Fatalf("rows %v -> %v outside visible viewport", from, onto)
 	}
 	xGrip := from.X + gripDragWidth/2
-	pt.FingerDown(xGrip, from.Y+from.H/2)
+	pt.FingerDown(ui.Point{X: xGrip, Y: from.Y + from.H/2})
 	for step := float32(1); step <= 8; step++ {
-		pt.FingerMove(xGrip, from.Y+from.H/2+(onto.Y+onto.H/2-(from.Y+from.H/2))*step/8)
+		pt.FingerMove(ui.Point{X: xGrip, Y: from.Y + from.H/2 + (onto.Y+onto.H/2-(from.Y+from.H/2))*step/8})
 		pt.Frame()
 	}
-	pt.FingerUp(xGrip, onto.Y+onto.H/2)
+	pt.FingerUp(ui.Point{X: xGrip, Y: onto.Y + onto.H/2})
 	ps.drain()
 	pt.Frame()
 	wantReordered := []string{"lrclib", "betterlyrics", "unison", "youtube", "captions"}

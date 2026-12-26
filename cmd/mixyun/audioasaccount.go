@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -13,7 +14,7 @@ import (
 // Answered either way, or closed, it never shows again; the switch stays
 // in Settings › Playback › Sound. Phones, which have no such switch (#887),
 // never offer it.
-func (s *shell) audioAsAccountOffer(c *ui.Context) {
+func (s *shell) audioAsAccountOffer() {
 	if onPhone || s.set.AudioAsAccount || s.set.AudioAsAccountOffered || s.offer != nil || s.asking != nil {
 		return
 	}
@@ -28,25 +29,29 @@ func (s *shell) audioAsAccountOffer(c *ui.Context) {
 		}
 		s.save()
 	}
-	open := true
-	s.dialog(c, &open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
+	open := ui.NewSignal(true)
+	s.dialog(open, dialogOptions{key: "audio-as-account-offer", title: locales.AudioAccount2Title(), width: 480, alert: true,
 		message: audioAsAccountOfferText()}, func() {
-		ui.Text(c, audioAsAccountOfferText()).FontSize(k.bodySize())
-		ui.Text(c, locales.AudioAccount2Change()).FontSize(k.smallSize()).TextColor(k.muted)
+		ui.Text(audioAsAccountOfferText()).Style(style.FontSize(k.bodySize()))
+		ui.Text(locales.AudioAccount2Change()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 	}, func() {
 		// The offer comes unasked, and takes the focus from where it was:
 		// not now has it, so that a Space pressed for the music or typed
 		// in a search turns nothing on.
-		if s.dialogButton(c, "audio-as-account-not-now", locales.AudioAccount2NotNow(), false).AutoFocus().Clicked() {
+		s.dialogButton("audio-as-account-not-now", locales.AudioAccount2NotNow(), false).AutoFocus().OnClick(func() {
+			open.Set(false)
+			answer(false)
+		})
+		s.dialogButton("audio-as-account-on", locales.AudioAccount2TurnOn(), true).OnClick(func() {
+			open.Set(false)
+			answer(true)
+		})
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && !s.set.AudioAsAccountOffered {
 			answer(false)
 		}
-		if s.dialogButton(c, "audio-as-account-on", locales.AudioAccount2TurnOn(), true).Clicked() {
-			answer(true)
-		}
 	})
-	if !open && !s.set.AudioAsAccountOffered {
-		answer(false)
-	}
 }
 
 // audioAsAccountOfferText tells what playing audio as the account brings,

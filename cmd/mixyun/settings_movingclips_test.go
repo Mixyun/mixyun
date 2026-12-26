@@ -25,7 +25,7 @@ func TestMovingClipsRows(t *testing.T) {
 
 	s, tt, page, _ := clipShell(t)
 	framesUntil(t, s, tt, page, "mv.load(")
-	tt.SetSize(1280, 4000)
+	tt.Resize(1280, 4000)
 	show(s, tt, "/settings/storage")
 	var above float32
 	for _, text := range []string{"Covers kept", "Moving covers kept", "Size of moving covers", "Cache size"} {
@@ -43,6 +43,13 @@ func TestMovingClipsRows(t *testing.T) {
 		t.Fatalf("the select is %+v", sel)
 	}
 	click(t, s, tt, "256 MB")
+	// A settings notification between opening the menu and choosing an
+	// option must not unmount the select.
+	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.ShowSpectrum = !st.ShowSpectrum }); err != nil {
+		t.Fatal(err)
+	}
+	s.drain()
+	tt.Frame()
 	click(t, s, tt, "Unlimited")
 	until(t, s, tt, "unlimited saved", func() bool {
 		return s.svc.Preferences.Get().MovingCoversMB == settings.UnlimitedMovingCovers

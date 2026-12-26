@@ -1,8 +1,10 @@
 package main
 
 import (
-	"github.com/fzn0x/mixmusic/internal/player"
 	"testing"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 )
 
 func TestCachedBindings(t *testing.T) {
@@ -26,11 +28,18 @@ func TestCachedBindings(t *testing.T) {
 	check()
 	tt := testerOf(t, s, 1280, 820)
 	show(s, tt, "/")
-	s.st.Queue = []player.Item{{Track: testTracks[0]}, {Track: testTracks[1]}}
-	s.st.Index = 0
+	s.p.PlayTracks([]media.Track{testTracks[0], testTracks[1]}, 0)
+	s.settle(t, func(st player.State) bool {
+		cur, ok := st.Current()
+		return ok && cur.Track.ID == testTracks[0].ID
+	})
 	for cmd := range s.shortcutCommands {
 		if cmd.id == "player.like" {
-			s.st.Index = 1
+			s.p.Next()
+			s.settle(t, func(st player.State) bool {
+				cur, ok := st.Current()
+				return ok && cur.Track.ID == testTracks[1].ID
+			})
 			cmd.run()
 			until(t, s, tt, "liked current track", func() bool { return s.a.IsLiked(testTracks[1].ID) })
 			return

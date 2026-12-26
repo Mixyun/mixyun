@@ -66,6 +66,30 @@ func (c *Catalog) SetLyricsOffset(track media.Track, ly lyrics.Lyrics, d time.Du
 			log.Printf("mixmusic: keeping the lyrics preference of %s: %v", track.ID, err)
 		}
 	}
+	c.a.notifyLyricsOffset()
+}
+
+// OnLyricsOffset has fn told, from the goroutine that changed the timing,
+// when a track's lyrics timing changes, until cancel.
+func (a *App) OnLyricsOffset(fn func()) (cancel func()) {
+	f := &fn
+	a.lyricsOffsetWatch.mu.Lock()
+	a.lyricsOffsetWatch.fns = append(slices.Clone(a.lyricsOffsetWatch.fns), f)
+	a.lyricsOffsetWatch.mu.Unlock()
+	return func() {
+		a.lyricsOffsetWatch.mu.Lock()
+		a.lyricsOffsetWatch.fns = slices.DeleteFunc(slices.Clone(a.lyricsOffsetWatch.fns), func(g *func()) bool { return g == f })
+		a.lyricsOffsetWatch.mu.Unlock()
+	}
+}
+
+func (a *App) notifyLyricsOffset() {
+	a.lyricsOffsetWatch.mu.Lock()
+	fns := slices.Clone(a.lyricsOffsetWatch.fns)
+	a.lyricsOffsetWatch.mu.Unlock()
+	for _, fn := range fns {
+		(*fn)()
+	}
 }
 
 // MovedLyrics are lyrics with how far they show moved, as plugins get

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -63,18 +64,21 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 	there := sourceSyncsLibrary(a.Source) && s.signedIn(a.Source) && (on || s.followsOn(a))
 	if here := s.svc.Collection.FollowsArtist(a.ID); on && !there || !on && here {
 		if err := s.svc.Collection.SetArtistFollowed(a, on); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
 		s.releasesFollowed(a, on)
 		if !there {
 			if on {
-				s.notes = append(s.notes, notice(locales.FollowInMixMusic(a.Name)))
+				s.pushNote(notice(locales.FollowInMixMusic(a.Name)))
 			} else {
-				s.notes = append(s.notes, notice(locales.FollowNoLonger(a.Name)))
+				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
+			s.refreshPageView()
+			s.refreshDialogs()
 			return
 		}
+		s.refreshPageView()
 	}
 	if !there {
 		return
@@ -85,6 +89,8 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 		page.value.Following = on
 	}
 	s.keeping[key] = true
+	s.refreshPageView()
+	s.refreshDialogs()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -95,15 +101,15 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 				if cur, _ := s.loads[key].(*loaded[media.Artist]); cur == page && page != nil && page.done {
 					page.value.Following = !on
 				}
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			s.followedOn(a, on)
 			s.releasesFollowed(a, on)
 			if on {
-				s.notes = append(s.notes, notice(locales.FollowOnService(a.Name, sourceName(a.Source))))
+				s.pushNote(notice(locales.FollowOnService(a.Name, sourceName(a.Source))))
 			} else {
-				s.notes = append(s.notes, notice(locales.FollowNoLonger(a.Name)))
+				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
 		})
 	}()
@@ -142,15 +148,15 @@ func (s *shell) followItem(m *ui.Menu, a media.Artist) {
 	if !on {
 		label = locales.FollowUnfollow()
 	}
-	if m.Item(label).Disabled(s.keeping["artist:"+a.ID]).Chosen() {
+	m.Item(label).Disabled(s.keeping["artist:"+a.ID]).OnClick(func() {
 		s.followArtist(a, on)
-	}
+	})
 }
 
 // artistLibrary is Library › Artists: the new releases of the artists the
 // user follows, then the artists they follow in MixMusic, then those they
 // follow on each service they signed in to, past those of MixMusic.
-func (s *shell) artistLibrary(c *ui.Context) {
+func (s *shell) artistLibrary() {
 	k := &s.lk
 	col := s.svc.Collection
 	accounts := s.accounts()
@@ -163,28 +169,28 @@ func (s *shell) artistLibrary(c *ui.Context) {
 	}
 	here := col.FollowedArtists()
 	if len(here) == 0 && len(services) == 0 {
-		ui.Text(c, k.words(locales.FollowNothing())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-		ui.Text(c, locales.FollowIntro()).
-			FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640).Margin(0, 0, 48)
+		ui.Text(k.words(locales.FollowNothing())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+		ui.Text(locales.FollowIntro()).
+			Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 48))
 		return
 	}
-	s.releasesShelf(c, "library-releases", "")
+	s.releasesShelf("library-releases", "")
 	if len(here) > 0 {
-		s.sectionTitle(c, locales.FollowedInMixMusic())
-		ui.Column(c).Margin(0, 0, 48).Children(func() {
-			s.tileWrap(c, func() {
+		s.sectionTitle(locales.FollowedInMixMusic())
+		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+			s.tileWrap(func() {
 				for i, a := range here {
-					s.artistTile(c, "followed-"+count(i), a)
+					s.artistTile("followed-"+count(i), a)
 				}
 			})
 		})
 	}
 	shown := len(here)
 	for _, sv := range services {
-		shown += s.serviceArtistShelf(c, sv)
+		shown += s.serviceArtistShelf(sv)
 	}
 	if shown == 0 && !slices.ContainsFunc(services, func(sv serviceArtists) bool { return !sv.artists.done }) {
-		s.emptyLine(c, locales.FollowEmpty())
+		s.emptyLine(locales.FollowEmpty())
 	}
 }
 
@@ -199,14 +205,14 @@ type serviceArtists struct {
 // past those followed in MixMusic, which show above. A list that came in
 // part shows what came, and says how much, with Try again. It returns how
 // many it shows.
-func (s *shell) serviceArtistShelf(c *ui.Context, sv serviceArtists) int {
+func (s *shell) serviceArtistShelf(sv serviceArtists) int {
 	switch l := sv.artists; {
 	case !l.done:
-		s.loading(c)
+		s.loading()
 		return 0
 	case l.err != nil:
-		if !s.shortListLine(c, sv.key+"-followed", "artists", media.Source(sv.key), l.err, func() { s.refetch(sv.key + ":artists") }) {
-			s.problem(c, l.err, func() { s.forget(sv.key + ":artists") })
+		if !s.shortListLine(sv.key+"-followed", "artists", media.Source(sv.key), l.err, func() { s.refetch(sv.key + ":artists") }) {
+			s.problem(l.err, func() { s.forget(sv.key + ":artists") })
 			return 0
 		}
 	}
@@ -217,9 +223,9 @@ func (s *shell) serviceArtistShelf(c *ui.Context, sv serviceArtists) int {
 		}
 	}
 	if len(shown) > 0 {
-		s.shelf(c, sv.key+"-followed", sv.title, func() {
-			s.nearShelfTiles(c, sv.key+"-followed", len(shown), func(i int) {
-				s.artistTile(c, sv.key+"-followed-"+count(i), shown[i])
+		s.shelf(sv.key+"-followed", sv.title, func() {
+			s.nearShelfTiles(sv.key+"-followed", len(shown), func(i int) {
+				s.artistTile(sv.key+"-followed-"+count(i), shown[i])
 			})
 		})
 	}

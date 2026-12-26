@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -64,13 +65,13 @@ func (s *shell) builtinCommands() []command {
 		{"player.toggle", locales.CmdPlayerToggle(), "Space", locales.CmdGroupPlayback(), s.p.Toggle},
 		{"player.next", locales.CmdPlayerNext(), "Mod+ArrowRight", locales.CmdGroupPlayback(), s.p.Next},
 		{"player.previous", locales.CmdPlayerPrevious(), "Mod+ArrowLeft", locales.CmdGroupPlayback(), s.p.Previous},
-		{"player.forward", locales.CmdPlayerForward(), "ArrowRight", locales.CmdGroupPlayback(), func() { s.p.Seek(s.st.Position + 10e9) }},
-		{"player.back", locales.CmdPlayerBack(), "ArrowLeft", locales.CmdGroupPlayback(), func() { s.p.Seek(s.st.Position - 10e9) }},
+		{"player.forward", locales.CmdPlayerForward(), "ArrowRight", locales.CmdGroupPlayback(), func() { s.p.Seek(s.p.State().Position + 10e9) }},
+		{"player.back", locales.CmdPlayerBack(), "ArrowLeft", locales.CmdGroupPlayback(), func() { s.p.Seek(s.p.State().Position - 10e9) }},
 		{"player.previousLyric", locales.CmdPlayerPreviousLyric(), "Alt+ArrowUp", locales.CmdGroupPlayback(), func() { s.stepLyric(-1) }},
 		{"player.nextLyric", locales.CmdPlayerNextLyric(), "Alt+ArrowDown", locales.CmdGroupPlayback(), func() { s.stepLyric(1) }},
 		{"player.highlight", locales.PlayerJumpToHighlight(), "", locales.CmdGroupPlayback(), s.jumpToHighlight},
-		{"player.volumeUp", locales.CmdPlayerVolumeUp(), "ArrowUp", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.st.Volume + 0.05) }},
-		{"player.volumeDown", locales.CmdPlayerVolumeDown(), "ArrowDown", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.st.Volume - 0.05) }},
+		{"player.volumeUp", locales.CmdPlayerVolumeUp(), "ArrowUp", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.p.State().Volume + 0.05) }},
+		{"player.volumeDown", locales.CmdPlayerVolumeDown(), "ArrowDown", locales.CmdGroupPlayback(), func() { s.p.SetVolume(s.p.State().Volume - 0.05) }},
 		{"player.mute", locales.CmdPlayerMute(), "M", locales.CmdGroupPlayback(), s.p.ToggleMute},
 		{"player.faster", locales.CmdPlayerFaster(), "", locales.CmdGroupPlayback(), func() { s.stepSpeed(1) }},
 		{"player.slower", locales.CmdPlayerSlower(), "", locales.CmdGroupPlayback(), func() { s.stepSpeed(-1) }},
@@ -78,20 +79,20 @@ func (s *shell) builtinCommands() []command {
 		{"player.shuffle", locales.PlayerShuffle(), "Mod+S", locales.CmdGroupPlayback(), s.p.ToggleShuffle},
 		{"player.repeat", locales.CmdPlayerRepeat(), "Mod+R", locales.CmdGroupPlayback(), s.p.CycleRepeat},
 		{"player.like", locales.CmdPlayerLike(), "Mod+L", locales.CmdGroupPlayback(), func() {
-			if cur, playing := s.st.Current(); playing {
+			if cur, ok := s.p.State().Current(); ok {
 				s.setLiked(cur.Track, !s.a.IsLiked(cur.Track.ID))
 			}
 		}},
 		{"player.dislike", locales.CmdPlayerDislike(), "Mod+D", locales.CmdGroupPlayback(), func() {
-			if cur, playing := s.st.Current(); playing {
+			if cur, ok := s.p.State().Current(); ok {
 				s.setDisliked(cur.Track, !s.a.IsDisliked(cur.Track.ID))
 			}
 		}},
 		{"player.radio", locales.CmdPlayerRadio(), "", locales.CmdGroupPlayback(), func() {
-			if cur, playing := s.st.Current(); playing {
+			if cur, ok := s.p.State().Current(); ok {
 				s.startRadio(cur.Track)
 			} else {
-				s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
+				s.pushNote(notice(locales.CmdPlayFirst()))
 			}
 		}},
 		{"player.openFiles", locales.CmdPlayerOpenFiles(), "Mod+O", locales.CmdGroupPlayback(), s.openMusicFiles},
@@ -110,7 +111,7 @@ func (s *shell) builtinCommands() []command {
 		{"view.queue", locales.CmdViewQueue(), "Mod+J", locales.CmdGroupView(), func() { s.togglePanel("queue") }},
 		{"view.lyricsChoice", locales.CmdViewLyricsChoice(), "", locales.CmdGroupView(), s.openCurrentLyricsChoice},
 		{"view.lyricsStage", locales.CmdViewLyricsStage(), "Mod+Shift+F", locales.CmdGroupView(), s.toggleStage},
-		{"view.palette", locales.CmdViewPalette(), "Mod+K", locales.CmdGroupView(), func() { s.paletteOpen = !s.paletteOpen }},
+		{"view.palette", locales.CmdViewPalette(), "Mod+K", locales.CmdGroupView(), func() { s.setPaletteOpen(!s.paletteOpen) }},
 		{"view.mini", locales.CmdViewMini(), "Mod+M", locales.CmdGroupView(), s.showMini},
 		{"view.keepOnTop", locales.CmdViewKeepOnTop(), "", locales.CmdGroupView(), s.toggleOnTop},
 		{"view.video", locales.CmdViewVideo(), "", locales.CmdGroupView(), s.toggleVideos},
@@ -123,7 +124,7 @@ func (s *shell) builtinCommands() []command {
 		{"addons.reload", locales.CmdAddonsReload(), "", locales.CmdGroupAddons(), func() {
 			s.plugins.Retry()
 			s.svc.Addons.Reload()
-			s.notes = append(s.notes, notice(locales.CmdAddonsReloaded()))
+			s.pushNote(notice(locales.CmdAddonsReloaded()))
 		}},
 		{"settings.welcome", locales.CmdSettingsWelcome(), "", locales.CmdGroupSettings(), s.openWelcome},
 		{"settings.openFile", locales.CmdSettingsOpenFile(), "", locales.CmdGroupSettings(), s.openSettingsFile},
@@ -204,7 +205,7 @@ func (s *shell) changeSpeed(v float64) {
 	default:
 		msg = locales.CmdSpeedAtWhy(kind, speedLabel(*speed), why)
 	}
-	s.notes = append(s.notes, notice(msg))
+	s.pushNote(notice(msg))
 }
 
 // shortcutOf is a command's shortcut: the user's, or its own, unless
@@ -243,7 +244,7 @@ func (s *shell) givenAway(id, keys string) bool {
 // layouts.
 var alsoKeys = map[string][]string{"view.zoomIn": {"Mod+Shift+="}}
 
-// shortcutsOf are all the shortcuts of a command.
+// shortcutsOf are all the shortcuts of a command, reusing buf.
 func (s *shell) shortcutsOf(cmd command, buf *[2]string) []string {
 	keys := s.shortcutOf(cmd)
 	all := append(buf[:0], keys)
@@ -378,45 +379,71 @@ var (
 		"ArrowLeft", "←", "ArrowRight", "→", "ArrowUp", "↑", "ArrowDown", "↓")
 )
 
-// shortcuts run the commands whose shortcuts were pressed, but while the
+// shortcutBinding is the key that registers commands' shortcuts: what is
+// recorded, and the version of the shortcuts.
+type shortcutBinding struct {
+	recording string
+	version   int
+}
+
+// runShortcuts run the commands whose shortcuts were pressed, but while the
 // user records one, whose keys are the shortcut's instead.
-func (s *shell) runShortcuts(c *ui.Context) {
-	s.plainKeys = s.plainKeys[:0]
-	if s.recording != "" {
-		return
-	}
-	for cmd := range s.shortcutCommands {
-		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
-			mods, key, ok := parseShortcut(keys)
-			if !ok {
-				continue
-			}
-			if c.Shortcut(mods, key) {
-				cmd.run()
-			}
-			// The keys a focused control takes, which pointerKeys leaves
-			// to the command while the control's focus shows no ring, as
-			// after a click.
-			if mods == 0 && (key == ui.KeySpace || key == ui.KeyEnter) {
-				s.plainKeys = append(s.plainKeys, plainKey{key, cmd.run})
+func (s *shell) runShortcuts() {
+	rev := s.shortcutsRevision()
+	rec := s.settingsRecording()
+	ui.DynamicOn(func() shortcutBinding {
+		return shortcutBinding{rec.Get(), rev.Get()}
+	}, func(b shortcutBinding) {
+		s.plainKeys = s.plainKeys[:0]
+		if b.recording != "" {
+			return
+		}
+		var buf [2]string
+		for cmd := range s.shortcutCommands {
+			cmd := cmd
+			for _, keys := range s.shortcutsOf(cmd, &buf) {
+				mods, key, ok := parseShortcut(keys)
+				if !ok {
+					continue
+				}
+				ui.Shortcut(mods, key, func() {
+					cmd.run()
+				})
+				// The keys a focused control takes, which pointerKeys leaves
+				// to the command while the control's focus shows no ring, as
+				// after a click.
+				if mods == 0 && (key == ui.KeySpace || key == ui.KeyEnter) {
+					s.plainKeys = append(s.plainKeys, plainKey{key, cmd.run})
+				}
 			}
 		}
-	}
+	})
 }
 
 // runZoomShortcuts runs the zoom's commands whose shortcuts were pressed,
 // the only shortcuts of the mini player.
-func (s *shell) runZoomShortcuts(c *ui.Context) {
-	for cmd := range s.shortcutCommands {
-		if !isZoom(cmd.id) {
-			continue
+func (s *shell) runZoomShortcuts() {
+	rev := s.shortcutsRevision()
+	rec := s.settingsRecording()
+	ui.DynamicOn(func() shortcutBinding {
+		return shortcutBinding{rec.Get(), rev.Get()}
+	}, func(b shortcutBinding) {
+		if b.recording != "" {
+			return
 		}
-		for _, keys := range s.shortcutsOf(cmd, &[2]string{}) {
-			if mods, key, ok := parseShortcut(keys); ok && c.Shortcut(mods, key) {
-				cmd.run()
+		var buf [2]string
+		for cmd := range s.shortcutCommands {
+			if !isZoom(cmd.id) {
+				continue
+			}
+			cmd := cmd
+			for _, keys := range s.shortcutsOf(cmd, &buf) {
+				if mods, key, ok := parseShortcut(keys); ok {
+					ui.Shortcut(mods, key, func() { cmd.run() })
+				}
 			}
 		}
-	}
+	})
 }
 
 // plainKey is a key without modifiers that runs a command, as Space plays
@@ -426,24 +453,39 @@ type plainKey struct {
 	run func()
 }
 
-// palette finds and runs commands, and goes to pages.
-func (s *shell) palette(c *ui.Context) {
-	k := &s.lk
-	if !s.paletteOpen {
-		s.paletteQuery, s.paletteAt, s.paletteMoved = "", 0, false
-		return
+// paletteSignals are the palette's open, query and selection signals.
+func (s *shell) paletteSignals() (*ui.Signal[bool], *ui.Signal[string], *ui.Signal[int], *ui.Signal[bool]) {
+	f := &s.find
+	if f.paletteOpenSig == nil {
+		f.paletteOpenSig = ui.NewSignal(s.paletteOpen)
+		f.paletteQuerySig = ui.NewSignal(s.paletteQuery)
+		f.paletteAtSig = ui.NewSignal(s.paletteAt)
+		f.paletteMovedSig = ui.NewSignal(s.paletteMoved)
 	}
+	return f.paletteOpenSig, f.paletteQuerySig, f.paletteAtSig, f.paletteMovedSig
+}
+
+func (s *shell) setPaletteOpen(on bool) {
+	open, _, _, _ := s.paletteSignals()
+	s.paletteOpen = on
+	if open.Peek() != on {
+		open.Set(on)
+	}
+}
+
+func (s *shell) paletteFound(q string) []command {
 	var found []command
-	q := strings.ToLower(strings.TrimSpace(s.paletteQuery))
+	raw := strings.TrimSpace(q)
+	q = strings.ToLower(raw)
 	for _, cmd := range s.commands() {
 		if cmd.id == "view.palette" {
 			continue
 		}
-		if q == "" || strings.Contains(strings.ToLower(cmd.title), q) || strings.Contains(commandGroup(cmd.group), q) {
+		if q == "" || strings.Contains(strings.ToLower(cmd.title), q) || strings.Contains(strings.ToLower(commandGroup(cmd.group)), q) {
 			found = append(found, cmd)
 		}
 	}
-	if query := strings.TrimSpace(s.paletteQuery); query != "" {
+	if query := raw; query != "" {
 		// Enter searches what was typed; the arrows reach the commands.
 		search := command{"search", locales.CmdSearchFor(query), "", locales.CmdGroupSearch(), func() { s.navigate(searchPath(query)) }}
 		// Last, the search of the settings: with no command found, Down
@@ -454,52 +496,96 @@ func (s *shell) palette(c *ui.Context) {
 		}}
 		found = append(append([]command{search}, found...), settings)
 	}
-	s.paletteAt = min(max(s.paletteAt, 0), max(len(found)-1, 0))
-	s.dialogFrame(c, &s.paletteOpen, dialogOptions{key: "palette", title: locales.CmdViewPalette(), width: 640}, func(panel ui.Element) {
-		panel.Padding(24).Gap(12)
-		in := keyboard(ui.TextInputBase(c.Key("palette-input"), &s.paletteQuery), fieldFind).Placeholder(k.sentence(locales.CmdPalettePlaceholder())).AutoFocus().
-			Label(locales.CmdViewPalette()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).TextColor(k.accent).Padding(8, 0).Shrink(0)
-		if in.Changed() {
-			s.paletteAt, s.paletteMoved = 0, true
+	return found
+}
+
+// palette finds and runs commands, and goes to pages.
+func (s *shell) palette() {
+	k := &s.lk
+	open, query, at, _ := s.paletteSignals()
+	ui.Watch(open.Get, func(on, prev bool) {
+		s.paletteOpen = on
+		if on || !prev {
+			return
 		}
-		in.OnShortcut(0, ui.KeyDown, func() { s.paletteAt, s.paletteMoved = s.paletteAt+1, true })
-		in.OnShortcut(0, ui.KeyUp, func() { s.paletteAt, s.paletteMoved = s.paletteAt-1, true })
+		query.Set("")
+		at.Set(0)
+		s.paletteQuery, s.paletteAt, s.paletteMoved = "", 0, false
+	})
+	ui.Watch(query.Get, func(v, _ string) { s.paletteQuery = v })
+	ui.Watch(at.Get, func(v, _ int) { s.paletteAt = v })
+	s.dialogFrame(open, dialogOptions{key: "palette", title: locales.CmdViewPalette(), width: 640}, func(panel ui.Element) {
+		panel.Style(style.Padding(24), style.Gap(12))
+		input := keyboard(ui.TextInputBase(query), fieldFind)
+		input.Placeholder(k.sentence(locales.CmdPalettePlaceholder()))
+		input.OnChange(func() {
+			s.paletteQuery = query.Peek()
+			at.Set(0)
+		})
 		run := func(cmd command) {
-			s.paletteOpen = false
+			s.setPaletteOpen(false)
 			cmd.run()
 		}
-		if in.Submitted() && len(found) > 0 {
-			run(found[s.paletteAt])
+		input.OnSubmit(func() {
+			found := s.paletteFound(query.Peek())
+			if len(found) == 0 {
+				return
+			}
+			run(found[min(max(at.Peek(), 0), len(found)-1)])
+		})
+		in := input.Key("palette-input").AutoFocus().
+			Label(locales.CmdViewPalette()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.TextColor(k.accent), style.Padding(8, 0), style.NoShrink(true))
+		var rows []ui.Element
+		move := func(delta int) {
+			found := s.paletteFound(query.Peek())
+			next := min(max(at.Peek()+delta, 0), max(len(found)-1, 0))
+			at.Set(next)
+			if next >= 0 && next < len(rows) && rows[next].Valid() {
+				rows[next].ScrollIntoView(ui.ScrollIntoViewOptions{})
+			}
 		}
+		in.OnShortcut(0, ui.KeyDown, func() { move(1) })
+		in.OnShortcut(0, ui.KeyUp, func() { move(-1) })
 		// The list gives up room in a window too short for it, and
 		// scrolls: a column keeps its content's height, but for this.
-		ui.Column(c).MaxHeight(420).MinHeight(0).Children(func() {
-			ui.Scroll(c).MaxHeight(420).Children(func() {
-				for i, cmd := range found {
-					row := ui.ButtonBase(c.Key("palette-" + cmd.id)).Height(36).PaddingX(12).Gap(12).Justify(ui.SpaceBetween).Label(cmd.title).Cursor(ui.CursorPointer)
-					ink := k.text
-					if i == s.paletteAt {
-						row.Background(k.accent)
-						ink = k.accentText
-						// The row chosen comes into view in the frame the keys
-						// chose it: in every frame, the wheel couldn't scroll
-						// it away.
-						if s.paletteMoved {
-							row.ScrollIntoView()
+		ui.Column().Style(style.MaxHeight(420), style.MinHeight(0)).Children(func() {
+			ui.ScrollView().Style(style.MaxHeight(420)).Children(func() {
+				ui.DynamicOn(query.Get, func(q string) {
+					found := s.paletteFound(q)
+					rows = make([]ui.Element, len(found))
+					if len(found) == 0 {
+						return
+					}
+					for i, cmd := range found {
+						i, cmd := i, cmd
+						row := ui.ButtonBase().Key("palette-"+cmd.id).Style(
+							style.Height(36), style.Padding(0, 12, 0, 12), style.Gap(12),
+							style.Justify(style.SpaceBetween), style.Cursor(style.CursorPointer),
+							style.Hover(style.Background(k.hover)),
+						).Label(cmd.title)
+						row.Style(style.Dynamic(func() style.Attr {
+							if at.Get() == i {
+								return style.Background(k.accent)
+							}
+							return style.Attr{}
+						}))
+						row.OnClick(func() {
+							run(cmd)
+						})
+						ink := func() style.Color {
+							if at.Get() == i {
+								return k.accentText
+							}
+							return k.text
 						}
-					} else if row.Hovered() {
-						row.Background(k.hover)
+						row.Children(func() {
+							ui.Text(commandGroup(cmd.group)).Style(style.FontSize(k.captionSize()), style.TextColor(func() style.Color { return ink().Alpha(0.6) }), style.Width(72), style.NoShrink(true), style.SingleLine(true))
+							ui.Text(cmd.title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+							ui.Text(shortcutLabel(s.shortcutOf(cmd))).Style(style.FontSize(k.captionSize()), style.TextColor(func() style.Color { return ink().Alpha(0.7) }))
+						})
+						rows[i] = row
 					}
-					if row.Clicked() {
-						run(cmd)
-					}
-					row.Children(func() {
-						ui.Text(c, commandGroup(cmd.group)).FontSize(k.captionSize()).TextColor(ink.Alpha(0.6)).Width(72).Shrink(0).SingleLine()
-						ui.Text(c, cmd.title).FontSize(k.bodySize()).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-						ui.Text(c, shortcutLabel(s.shortcutOf(cmd))).FontSize(k.captionSize()).TextColor(ink.Alpha(0.7))
-					})
-				}
-				s.paletteMoved = false
+				})
 			})
 		})
 	})

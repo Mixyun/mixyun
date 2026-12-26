@@ -57,7 +57,7 @@ func TestPlayerCoverEntry(t *testing.T) {
 			}
 			if mode != "back" {
 				if mode == "button" {
-					tt.Move(350, 20)
+					tt.MoveTo(ui.Point{X: 350, Y: 20})
 					tt.Advance(time.Second)
 					if err := tt.Click(locales.TopbarBack()); err != nil {
 						t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -40,8 +41,9 @@ const (
 	// stage's, and previewHeight how tall the preview is.
 	previewScale  = 0.36
 	previewHeight = 176
-	// previewTick is how often the preview is built anew: as often as the
-	// player tells the time.
+	// previewTick is how often the preview was built anew in immediate mode:
+	// as often as the player tells the time. The retained view follows its
+	// clock signal instead.
 	previewTick = 250 * time.Millisecond
 )
 
@@ -64,65 +66,85 @@ func previewWordsOf(line int) []lyrics.Word {
 
 // lyricPreview shows the preview: the line sung and the ones around it, in
 // the style and size set, with the ball if it's on, on the ground of the
-// cover playing. It asks to be built anew every previewTick while it shows,
-// and when a line ends.
-func (s *shell) lyricPreview(c *ui.Context) {
+// cover playing. It follows a clock signal while it is in view.
+func (s *shell) lyricPreview() {
+	c := ui.Current()
 	k := &s.lk
-	style := lyricStyleOf(s.set.LyricsStyle)
-	box := ui.Box(c.Key("lyric-preview")).Height(previewHeight).MaxWidth(560).Margin(14, 0).Radius(14).Clip().Label(locales.LyricsPreviewLabel())
-	var b *ui.Bitmap
-	if cur, ok := s.st.Current(); ok && len(cur.Track.Artwork) > 0 {
-		b = s.art.get(c, artworkURL(cur.Track.Artwork, 64), 64)
-	}
-	accent := k.accent
-	box.Background(ui.Color{A: 255}).Draw(func(p *ui.Painter, r ui.Rect) { paintStageGround(p, r, b, accent, style.scrim) })
-	// The made-up song's time, and how far into it the preview is: it starts as
-	// the preview is first built.
 	ls := &s.lyricsView
 	if ls.previewAt.IsZero() {
 		ls.previewAt = c.Now()
 	}
-	pos := max(c.Now().Sub(ls.previewAt), 0)
-	if s.inView(c, box) {
-		// Built anew as often as a player tells the time, and as a line ends,
-		// when the next is sung.
-		c.After(min(previewTick, previewLineFor-pos%previewLineFor))
-	}
-	lines := previewLinesOf()
-	n := len(lines)
-	active := int(pos / previewLineFor)
-	state := &player.State{Playing: true, Position: pos, Speed: 1}
-	ball := s.lyricsBallOn()
+	pos := ui.NewSignal(max(c.Now().Sub(ls.previewAt), 0))
+	box := ui.Box().Key("lyric-preview").Style(
+		mygostyle.Height(previewHeight), mygostyle.MaxWidth(560), mygostyle.Margin(14, 0),
+		mygostyle.Radius(14), mygostyle.Overflow(mygostyle.Clip), mygostyle.Background(mygostyle.RGB(0, 0, 0)),
+	).Label(locales.LyricsPreviewLabel())
 	box.Children(func() {
-		ui.Column(c).Height(previewHeight).Justify(ui.Center).Padding(0, 14).Children(func() {
-			for d := -1; d <= 1; d++ {
-				line := active + d
-				if line < 0 {
-					// Before the first, the last: the preview goes round.
-					line += n * (1 + (-line)/n)
+		var cancelTick func()
+		var tick func(now time.Time)
+		tick = func(now time.Time) {
+			pos.Set(max(now.Sub(ls.previewAt), 0))
+			cancelTick = c.After(previewTick, func() {
+				if cancelTick != nil {
+					tick(c.Now())
 				}
-				dist := d
-				if dist < 0 {
-					dist = -dist
-				}
-				v := stageLineView{
-					style: style, scale: previewScale, text: lines[line%n], key: "preview-" + strconv.Itoa(line%n),
-					opacity: style.opacity(dist), blur: style.blurAt(dist), state: state, ball: ball,
-				}
-				if d == 0 {
-					v.words, v.active = previewWordsOf(line), true
-					if ball {
-						v.rig, v.line, v.motion = &ls.previewBall, line, s.set.LyricsBallMotion
-						next := previewWordsOf(line + 1)
-						v.next = ballNext{ok: true, text: lines[(line+1)%n], word: next[0]}
-					}
-				}
-				s.stageLineView(c, v)
+			})
+		}
+		ui.OnCleanup(func() {
+			if cancelTick != nil {
+				cancelTick()
+				cancelTick = nil
 			}
 		})
-		if ball {
-			// The ball flies over the lines, inside the preview.
-			ballOverlay(c, &ls.previewBall)
-		}
+		tick(c.Now())
+		ui.Dynamic(func() {
+			cur, ok := s.currentTrack()
+			var b *ui.Bitmap
+			if ok && len(cur.Artwork) > 0 {
+				b = s.art.watch(artworkURL(cur.Artwork, 64), 64)
+			}
+			accent := k.accent
+			lyricStyle := lyricStyleOf(s.set.LyricsStyle)
+			box.Draw(func(p *ui.Painter, r ui.Rect) { paintStageGround(p, r, b, accent, lyricStyle.scrim) })
+			ball := s.lyricsBallOn()
+			ui.DynamicOn(func() int { return int(pos.Get() / previewLineFor) }, func(active int) {
+				lines := previewLinesOf()
+				n := len(lines)
+				style := lyricStyleOf(s.set.LyricsStyle)
+				ui.Column().Style(mygostyle.Height(previewHeight), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(0, 14)).Children(func() {
+					for d := -1; d <= 1; d++ {
+						line := active + d
+						if line < 0 {
+							// Before the first, the last: the preview goes round.
+							line += n * (1 + (-line)/n)
+						}
+						dist := d
+						if dist < 0 {
+							dist = -dist
+						}
+						v := stageLineView{
+							style: style, scale: previewScale, text: lines[line%n], key: "preview-" + strconv.Itoa((line%n+n)%n),
+							opacity: style.opacity(dist), blur: style.blurAt(dist), ball: ball,
+						}
+						if d == 0 {
+							v.words, v.active = previewWordsOf(line), true
+							v.stateFn = func() player.State {
+								return player.State{Playing: true, Position: pos.Get(), Speed: 1}
+							}
+							if ball {
+								v.rig, v.line, v.motion = &ls.previewBall, line, s.set.LyricsBallMotion
+								next := previewWordsOf(line + 1)
+								v.next = ballNext{ok: true, text: lines[(line+1)%n], word: next[0]}
+							}
+						}
+						s.stageLineView(v)
+					}
+				})
+				if ball {
+					// The ball flies over the lines, inside the preview.
+					ballOverlay(&ls.previewBall)
+				}
+			})
+		})
 	})
 }

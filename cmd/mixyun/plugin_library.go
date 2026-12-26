@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/locales"
@@ -40,19 +38,19 @@ func (s *shell) pluginLibraryCollections(entries []pluginsources.Entry) (liked, 
 	return liked, playlists
 }
 
-func (s *shell) pluginLibrary(c *ui.Context, entry pluginsources.Entry) {
+func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 	source := entry.Source
 	if entry.Auth {
 		account := s.pluginAccountStatus(source)
 		switch {
 		case !account.done:
-			s.loading(c)
+			s.loading()
 			return
 		case account.err != nil:
-			s.problem(c, account.err, func() { s.forget(pluginAccountLoad + string(source)) })
+			s.problem(account.err, func() { s.forget(pluginAccountLoad + string(source)) })
 			return
 		case !account.value.SignedIn:
-			s.pluginAccount(c, entry)
+			s.pluginAccount(entry)
 			return
 		}
 	}
@@ -60,27 +58,27 @@ func (s *shell) pluginLibrary(c *ui.Context, entry pluginsources.Entry) {
 		key, lists := s.pluginPlaylists(source)
 		switch {
 		case !lists.done:
-			s.loading(c.Key(key))
+			s.loading()
 		case lists.err != nil:
-			s.problem(c.Key(key), lists.err, func() { s.forget(key) })
+			s.problem(lists.err, func() { s.forget(key) })
 		case len(lists.value) == 0:
-			s.sectionTitle(c, locales.LibraryPlaylists())
-			s.emptyLine(c, locales.HomeEditNoPlaylists())
+			s.sectionTitle(locales.LibraryPlaylists())
+			s.emptyLine(locales.HomeEditNoPlaylists())
 		default:
-			s.servicePlaylistShelf(c, string(source), lists.value, nil, nil)
+			s.servicePlaylistShelf(string(source), lists.value, nil, nil)
 		}
 	}
 	if entry.LibraryLiked {
-		s.sectionTitle(c, locales.RailLikedSongs())
+		s.sectionTitle(locales.RailLikedSongs())
 		key, liked := s.pluginLiked(source)
 		switch {
 		case !liked.done:
-			s.loading(c.Key(key))
+			s.loading()
 		case liked.err != nil:
-			s.problem(c.Key(key), liked.err, func() { s.forget(key) })
+			s.problem(liked.err, func() { s.forget(key) })
 		default:
-			view := s.trackTools(c, key, "list", liked.value)
-			s.trackList(c, key, view.tracks, trackListOptions{art: true, album: true})
+			view := s.trackTools(key, "list", liked.value)
+			s.trackList(key, view.tracks, trackListOptions{art: true, album: true})
 		}
 	}
 }
@@ -102,14 +100,14 @@ func (s *shell) pluginLiked(source media.Source) (string, *loaded[[]media.Track]
 }
 
 // A pending or failed source leaves the rest of the library usable.
-func showLibraryLoad[T any](s *shell, c *ui.Context, key, name string, l *loaded[[]T]) bool {
+func showLibraryLoad[T any](s *shell, key, name string, l *loaded[[]T]) bool {
 	if !l.done {
-		s.loading(c.Key(key))
+		s.loading()
 		return true
 	}
 	if l.err != nil {
-		s.sectionTitle(c, name)
-		s.problem(c.Key(key), l.err, func() { s.forget(key) })
+		s.sectionTitle(name)
+		s.problem(l.err, func() { s.forget(key) })
 	}
 	return false
 }
