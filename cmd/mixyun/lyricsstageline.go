@@ -35,7 +35,7 @@ type stageLine struct {
 	motionFn func() settings.LyricBallMotion
 	// next is the line after, which the ball goes on to.
 	next ballNext
-	// shift is how far the lyrics show moved (lyricsShift).
+	// shift is the per-track offset before output delay.
 	shift time.Duration
 	// live, when set, makes the line follow the line sung, its fade and its
 	// blur through signals rather than the values fixed as the row is made.
@@ -131,7 +131,7 @@ func (s *shell) stageLine(a stageLine) {
 				loading = s.playback.Loading.Peek()
 			}
 			if !loading {
-				s.seekLine(a.line, a.shift)
+				s.seekLine(a.line, a.shift+s.outputLyricsShift(s.playbackSpeed()))
 			}
 		})
 	}
@@ -171,8 +171,7 @@ type stageLineView struct {
 	next     ballNext
 	// feed is what the line gives the rig, set as the line is built.
 	feed *ballFeed
-	// shift is how far the lyrics show moved from the song's time
-	// (lyricsShift): none in the preview.
+	// shift is the per-track offset, zero in the preview.
 	shift time.Duration
 	// live makes the line follow the line sung through signals.
 	live *stageLineLive

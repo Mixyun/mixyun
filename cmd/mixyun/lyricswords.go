@@ -31,8 +31,7 @@ import (
 
 // lyricsText is the text of a line of lyrics, at size and weight in ink,
 // with padX and padY around it. The words given, those of the line sung
-// now, light up as they are sung, by the lyrics' time, which shift moves
-// (lyricsShift).
+// now, light up as they are sung, with the per-track offset shift.
 func (s *shell) lyricsText(text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
 	k := &s.lk
 	e := ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
@@ -50,7 +49,7 @@ const lyricsPageWeight = 600
 // sungText makes e, the text element of a line of lyrics in font, light
 // its words up as they are sung: the part sung in lit, the rest in dim. A
 // line in Latin letters under its line lights so too (lyricsromanize.go).
-// shift moves the lyrics' time from the song's (lyricsShift).
+// shift is the per-track offset, before the speed-dependent output delay.
 func (s *shell) sungText(e ui.Element, text string, font ui.Font, lit, dim style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
 	return s.sungTextWith(e, text, font, lit, dim, words, padX, padY, sungOptions{shift: shift})
 }
@@ -67,8 +66,7 @@ type sungOptions struct {
 	// stateFn gives the state of a player the line follows, reactively:
 	// the preview's made-up song follows its clock signal.
 	stateFn func() player.State
-	// shift is how far the lyrics show moved from the song's time, earlier
-	// above 0 (lyricsShift).
+	// shift is the per-track offset. Positive values show lyrics earlier.
 	shift time.Duration
 }
 
@@ -96,15 +94,22 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 			return s.st
 		}
 	}
+	// Keep progress in player time. A speed-dependent output delay changes
+	// the displayed position without starting a new progress interval.
+	var clock songClock
 	ui.Effect(func() {
 		st := state()
-		st.Position += o.shift
-		l.follow(st, ui.Current().Now())
+		clock = l.follow(st, ui.Current().Now())
+		clock.pos += o.shift
+		if o.state == nil && o.stateFn == nil {
+			s.watchLyricsTiming()
+			clock.pos += s.outputLyricsShift(clock.speed)
+		}
 		e.Repaint()
 	})
 	return e.Style(style.Font(font.Family), style.FontWeight(style.Weight(font.Weight)), style.TextColor(lit.Alpha(0))).Draw(func(p *ui.Painter, r ui.Rect) {
 		g := l.layout(sungKey{text, font, r.W - 2*padX, dir}, words)
-		at := l.clock.at(p.Now())
+		at := clock.at(p.Now())
 		still := p.ReduceMotion()
 		fill, next := l.light(words, at, still)
 		g.paint(p, r.X+padX, r.Y+padY, fill, lit, dim, &l.buf)
@@ -115,12 +120,12 @@ func (s *shell) sungTextWith(e ui.Element, text string, font ui.Font, lit, dim s
 			// Where the line lies is read from the frame before, in the window's
 			// DIPs: what it paints is in its layer's own while it fades.
 			if box := e.Bounds(); box.W > 0 {
-				if b := l.publishBall(p, g, box.X+padX, box.Y+padY, font, dir, words, l.clock, o.ball, still); b >= 0 && (wake < 0 || b < wake) {
+				if b := l.publishBall(p, g, box.X+padX, box.Y+padY, font, dir, words, clock, o.ball, still); b >= 0 && (wake < 0 || b < wake) {
 					wake = b
 				}
 			}
 		}
-		l.clock.repaint(p, wake)
+		clock.repaint(p, wake)
 	})
 }
 

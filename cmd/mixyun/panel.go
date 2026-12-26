@@ -642,8 +642,8 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			s.lyricsNote(ly.Note)
 		}
 	}
-	// The lyrics' time is the song's, moved by their timing (lyricsoffset.go).
-	shift := s.lyricsShift(t, ly)
+	// Keep the speed-dependent output delay out of the row builder.
+	shift := s.svc.Catalog.LyricsOffset(t, ly)
 	active := ui.NewMemo(func() int {
 		s.watchLyricsTiming()
 		if !synced {
@@ -871,7 +871,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		p.Children(func() {
 			ui.Dynamic(func() {
 				s.watchLyricsTiming()
-				lineShift := s.lyricsShift(t, ly)
+				lineShift := s.svc.Catalog.LyricsOffset(t, ly)
 				a := active.Get()
 				isActive := synced && i == a
 				_ = reading.Get()

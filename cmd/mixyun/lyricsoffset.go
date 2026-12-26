@@ -86,13 +86,15 @@ func (s *shell) linkButton(key, label string, onClick func()) ui.Element {
 // lyrics of their source, and Settings' timing of every song, which, as a
 // delay of the output, grows with the speed, as lyricsLead does.
 func (s *shell) lyricsShift(t media.Track, ly lyrics.Lyrics) time.Duration {
-	shift := s.svc.Catalog.LyricsOffset(t, ly)
-	// Reading the speed subscribes the lyric rows to source changes.
-	// Keep their word clocks alive when there is no output delay to scale.
-	if s.set.LyricsOffset != 0 {
-		shift += time.Duration(float64(ms(s.set.LyricsOffset)) * s.playbackSpeed())
+	return lyricsTimingShift(s, s.playbackSpeed(), t, ly)
+}
+
+// Output delay is measured in wall time. The per-track offset is in song time.
+func (s *shell) outputLyricsShift(speed float64) time.Duration {
+	if speed <= 0 {
+		speed = 1
 	}
-	return shift
+	return time.Duration(float64(ms(s.set.LyricsOffset)) * speed)
 }
 
 // lyricsAt is the time of the lyrics ly of the track t that the line sung

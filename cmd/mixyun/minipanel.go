@@ -91,11 +91,7 @@ func playbackDuration(m *playbackui.Model) time.Duration {
 
 // lyricsTimingShift is the timing shift for a known playback speed.
 func lyricsTimingShift(s *shell, speed float64, t media.Track, ly lyrics.Lyrics) time.Duration {
-	if speed <= 0 {
-		speed = 1
-	}
-	every := time.Duration(float64(ms(s.set.LyricsOffset)) * speed)
-	return s.svc.Catalog.LyricsOffset(t, ly) + every
+	return s.svc.Catalog.LyricsOffset(t, ly) + s.outputLyricsShift(speed)
 }
 
 // playbackLyricsShift reads the current playback speed reactively.
@@ -748,7 +744,7 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 			return sort.Search(len(lines), func(i int) bool { return ms(lines[i].TimeMs) > pos }) - 1
 		})
 		line := func(i int) string { return notchLine(lines, latin, how, i) }
-		shift := lyricsTimingShift(s, m.Source.Peek().Speed, t, ly)
+		shift := s.svc.Catalog.LyricsOffset(t, ly)
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(6), style.Justify(style.Center), style.Padding(4, 12, 8)).Children(func() {
 			ui.DynamicOn(func() int { return at.Get() }, func(cur int) {
 				text := line(cur)
