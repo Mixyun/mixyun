@@ -161,6 +161,9 @@ func newTestShellWith(t testing.TB, set func(o *app.Options), svc func(a *app.Ap
 	// Nor its firewall, which only Windows' settings show: a test gives
 	// one.
 	opts.Firewall = &app.Firewall{}
+	// Account reads must not contact the desktop keyring or wait for D-Bus
+	// activation while a test is opening a menu. Tests may override this.
+	opts.SecretKeeper = &memKeeper{kept: make(map[string][]byte)}
 	if set != nil {
 		set(&opts)
 	}

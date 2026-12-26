@@ -329,3 +329,41 @@ bunx mygo migrate-ui .            # 只列出剩余 TODO，不写入
 - 旧/新设计语言截图的精确像素差异主要来自动画进度、抗锯齿、渐变/封面主色与少量布局时序；无阻断性视觉缺失；CI visual 为 advisory。
 - 本机 FFmpeg 9.1 与同 D-Bus 会话正式版的既存环境测试问题不属于迁移回归；隔离后相关包测试通过；不以此弱化测试。
 - 所有 #270–#275 功能、MyGo 1.0 保留式实现、测试、构建与打包校验在最新提交上通过；`bunx mygo vet .` 0 条。PR #277 等待用户审查与明确批准后合并，**未自行合并**。
+
+### 2026-12-26：保留式界面与 Linux 首帧复测
+
+- 封面按 URL、尺寸和变体订阅。最后一个视图释放引用时取消重试，仍有消费者的图片不参与空闲回收。临时错误按退避定时重试，同主机恢复仍遵守 `Retry-After`。图片完成后单独通知订阅者，避免刷新整个页面、弹窗和搜索建议。GIF 在可见时解码，隐藏窗口停止请求动画帧。
+- 每帧只比较控件所需的两个指针状态，去掉歌词设置复制、菜单数据预取和 GIF 缓存遍历。账号结果和页面构建触发菜单预取。定时主题、封面主色和视频仍保留帧钩子。
+- 手机深链和返回同步底部选中项；统计页艺术家行恢复透明常态背景，头像按可见性请求。复核原差异最大的十张截图，Crate 迷你窗的主要差异是旧图缺封面。截图测试等待布局发布可见性、异步封面和过渡完成；重新渲染 136 张设计图，四布局两主题的播放页均显示封面。尚未复算最终整套与旧版的差分均值。
+- `TestRetainedNavigationAndSkips` 使用静音测试流连续切歌和换页 100 次。Linux 完整 CI 记录三轮基准到 `ui-benchmarks`，供对照，暂不按机器耗时阻断。本机三轮各 120 次：万条 NAS 滚动 p95 为 3.50–3.58 ms，换页 8.61–9.51 ms/次、约 3.8 MB 分配/次，GIF 解码后 0.39–0.42 ms/帧。换页包括测试工具主动刷新和模拟过渡；这些数值不含最终 GPU 合成、屏幕扫描和输入设备延迟。280 Hz 的单帧预算为 3.57 ms，尚不能据此认定稳定满帧。
+
+#### 首次启动
+
+Linux 桌面打包入口 `bash .github/scripts/build.sh linux/amd64` 在临时副本上修补 MyGo beta.16 的 `Prepare`，让已有 CPU 路径先绘制，后台准备通用 Vulkan 管线。模块缓存和仓库的 go.mod 不变。版本变化或已有 replace 时跳过；升级时重验并移除补丁。`MIXYUN_STOCK_MYGO=1` 可关闭。直接 `go build`、`bun run build` 和未经过该脚本的打包路径仍用原版框架。可如下复测（当前桌面需显式加 `--allow-desktop`，会打开窗口）：
+
+```sh
+python3 tools/wayland-bench.py --display /path/to/test-socket --rounds 10 ./stock ./candidate
+```
+
+每对样本用独立 XDG 目录，第二次复用 XDG 缓存，应用 profile 重新创建。记录进程创建到首次 Wayland 客户端 `attach(wl_buffer)`，约 2 ms 采样；未清系统页缓存和驱动的其他缓存。该指标不保证窗口已可交互。GTX 1660、Wayland：
+
+| 环境 | 空缓存 | 复用缓存 |
+| --- | ---: | ---: |
+| Weston 1280×820，原版，10 轮中位数 | 4184 ms | 393.5 ms |
+| 同条件，后台准备，10 轮中位数 | 402.5 ms | 385.5 ms |
+| niri 280 Hz，打包候选，默认 GTK，两次 | 3820、920 ms | 550、443 ms |
+| niri，候选，GTK GL，单次 | 889 ms | 421 ms |
+| niri，GL + NVIDIA EGL 限定 + 两个 glibc arena，两次 | 667、645 ms | 398、415 ms |
+| niri，候选，GTK Cairo，单次 | 372 ms | 361 ms |
+
+Weston 的 GTK Vulkan 初始化失败并回退；MyGo 日志确认每轮最终使用 GPU，初期最大 present 中位数从 3821 降至 3.45 ms。niri 复测通过 `GSK_DEBUG=renderer` 确认 GskVulkanRenderer、GskGLRenderer 和 GskCairoRenderer，三者均有 MyGo GPU 帧。真实桌面首次样本波动大，部分测试与 Go 验证并行；GL 作为本机预览选择，未对发行包强制切换。Cairo 的合成开销仍需在连续动画中评估。空缓存 1.5 s 尚不能普遍保证，复用缓存 300 ms 未达到。
+
+#### 内存与负载
+
+Weston 隔离实验里，空缓存启动 60 s 时 USS 约 275 MiB，其中匿名映射约 138 MiB、NVIDIA 映射约 56 MiB。第 12 秒手动 trim 没有明显改善；限制 glibc arena 为 2 后单次约 229 MiB。复用缓存、同一静音本地 WAV 的另一组测试，默认空闲/播放 USS 为 214/220 MiB，两个 arena 时 209/215 MiB。Go 堆只占其中一部分，未全局修改分配器和 GC。桌面测量须与 Weston 分开看。
+
+niri、GTX 1660、驱动 620.85.02、GTK GL、MyGo GPU、静音本地 WAV，正式打包的候选使用独立数据目录，未调分配器。复用缓存后第 13 秒空闲 RSS/PSS/USS 为 455.3/365.8/341.0 MiB，第 32 秒播放为 443.9/354.2/329.6 MiB；相邻 Go 堆日志为 39/26 MB。空缓存相同时点 USS 为 433.8/421.1 MiB。第 8 秒进程显存空缓存 68 MiB、复用缓存 59 MiB。复用缓存的单核 CPU（/proc 进程 ticks）空闲 8–13 秒约 0.40%，播放 20–32 秒约 1.58%。播放中取 8 秒共 32 个 MyGo 帧，中位数 0.3 ms、最大 0.6 ms；静态界面按需绘制，不能当作高频滚动的帧率。只测了短时前台窗口，未完成长时间浸泡、后台功耗或端到端交互延迟验收。
+
+#### 验证环境
+
+隔离 D-Bus 并禁用系统服务自动启动，原提交 ae5458c5 和候选均复现 TestPhoneSearchFilters、TestSortByPlays 的菜单提前消失。UI 测试改用已有内存凭据存储，保留各用例显式覆盖。系统 FFmpeg n9.1 仍触发 TestDeckPlaysLocalFiles、TestFFmpegLayouts 的样本时长/解码差异；单独通过 PATH 指定 imageio-ffmpeg 提供的 n9.0.2 后两项均通过，无系统包或断言改动。
