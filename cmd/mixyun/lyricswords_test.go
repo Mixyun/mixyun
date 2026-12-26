@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -40,6 +41,7 @@ func sungOn(t *testing.T, path, lang string, lines []lyrics.Line, pos time.Durat
 	t.Helper()
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "Unison", Language: lang, Lines: lines}}
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
@@ -75,8 +77,9 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 		t.Fatalf("%q doesn't show: %q", text, tt.Texts())
 	}
 	k := &s.lk
-	font := ui.Font{Family: k.body, Size: size, Weight: weight}
-	width := func(s string) float32 { w, _ := ui.ShapeText(s, font, 0).Size(); return w }
+	width := func(s string) float32 {
+		return ui.ShapeText(s, style.Of(style.Font(k.body), style.FontSize(size), style.FontWeight(style.Weight(weight))), 0).Width
+	}
 	var out []ui.Rect
 	before := ""
 	for _, w := range words {
@@ -88,7 +91,7 @@ func wordsOf(t *testing.T, s *shell, tt *ui.Tester, size float32, weight int, te
 }
 
 // inkIn counts the pixels of r close to c.
-func inkIn(img *image.RGBA, r ui.Rect, c ui.Color) int {
+func inkIn(img *image.RGBA, r ui.Rect, c style.Color) int {
 	n := 0
 	for y := int(r.Y); y < int(r.Y+r.H); y++ {
 		for x := int(r.X); x < int(r.X+r.W); x++ {
@@ -195,7 +198,7 @@ func TestSungWordsStill(t *testing.T) {
 func TestSungWordsSettle(t *testing.T) {
 	s, tt := sungIn(t, "en", lanterns, 4500*time.Millisecond)
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("frames go on with the line sung")
 	}
 	s.p.Time(2500*time.Millisecond, 200*time.Second)
@@ -204,7 +207,7 @@ func TestSungWordsSettle(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return !st.Playing })
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("frames go on while paused")
 	}
 	at := wordsAt(t, s, tt, "Lanterns drifting home", "Lanterns", "drifting", "home")
@@ -217,13 +220,13 @@ func TestSungWordsStalled(t *testing.T) {
 	s, tt := sungIn(t, "en", lanterns, 2*time.Second)
 	// The clock freezes halfway through "home" without another report.
 	tt.Advance(glide + time.Second)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("still requesting frames with the highlight frozen")
 	}
 	s.p.Time(3600*time.Millisecond, 200*time.Second)
 	s.settle(t, func(st player.State) bool { return st.Position == 3600*time.Millisecond })
 	tt.Frame()
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Error("highlight did not resume with fresh progress")
 	}
 }
@@ -248,10 +251,11 @@ func TestSungWordsAsLines(t *testing.T) {
 		// Compare the two text renderers at the same fixed wrap width,
 		// independent of cover layout and Now Playing animations.
 		shown := func(words []lyrics.Word) (*image.RGBA, ui.Rect) {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(&s.lk.theme)
-				ui.Column(c).Fill().Font(s.lk.body).Background(s.lk.bg).Children(func() {
-					s.lyricsText(c, line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Font(s.lk.body), style.Background(s.lk.bg)).Children(func() {
+					s.lyricsText(line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
 				})
 			}, 300, 400)
 			tt.Frame()
@@ -309,7 +313,9 @@ func TestSungWordsRomanized(t *testing.T) {
 	}
 
 	s.set.LyricsRomanize = map[string]string{"ar": settings.RomanizeUnder}
+	s.refreshPageView()
 	s.drain()
+	tt.Frame()
 	tt.Frame()
 	under, ok := tt.Find("qalb habib")
 	if !ok {

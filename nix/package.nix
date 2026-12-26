@@ -8,7 +8,7 @@
   wrapGAppsHook3,
   copyDesktopItems,
   makeDesktopItem,
-  gtk3,
+  gtk4,
   glib,
   glib-networking,
   gsettings-desktop-schemas,
@@ -17,10 +17,8 @@
   at-spi2-core,
   gdk-pixbuf,
   libepoxy,
-  webkitgtk_4_1,
+  webkitgtk_6_0,
   libsoup_3,
-  libayatana-appindicator,
-  libdbusmenu-gtk3,
   gtk-layer-shell,
   libsecret,
   libpulseaudio,
@@ -31,17 +29,15 @@
 let
   # What MixMusic loads as it runs, by these libraries' names.
   runtimeLibraries = [
-    gtk3
+    gtk4
     glib
     cairo
     pango
     at-spi2-core
     gdk-pixbuf
     libepoxy
-    webkitgtk_4_1
+    webkitgtk_6_0
     libsoup_3
-    libayatana-appindicator
-    libdbusmenu-gtk3
     gtk-layer-shell
     libsecret
     libpulseaudio
@@ -56,7 +52,7 @@ in
   # The hash of the vendored Go modules: a change of go.sum changes it, as
   # does a first import of a module's package (the phones' packages of MyGo,
   # #63), and `nix build` then tells the new one.
-  vendorHash = "sha256-z7VUtXg2EC1tPbok5kTTeCke5sR57XWewRcd/slFe6s=";
+  vendorHash = "sha256-DyrDzquZQ/fdAJrubKxBmazDoQphCe9uyZ4PpBtsWWg=";
 
   subPackages = [ "cmd/mixyun" ];
   env.CGO_ENABLED = "0";

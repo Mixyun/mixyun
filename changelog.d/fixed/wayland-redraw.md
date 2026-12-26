@@ -1,0 +1,1 @@
+- Prevent blank windows and stale lyrics when switching workspaces on NVIDIA-only Wayland desktops.

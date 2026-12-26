@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -41,20 +42,34 @@ type rowMoves struct {
 // lead, the row's play button, takes the focus once the keys moved the
 // track there, so that they move it on.
 func (s *shell) movable(row, lead ui.Element, key string, i, n int, move func(from, to int)) {
+	dragging := ui.NewSignal(false)
+	over := ui.NewSignal(rowDrag{})
 	row.Drag(rowDrag{key, i})
-	if row.Dragging() {
-		row.Opacity(0.4)
-	}
-	if d, over := ui.DragOver[rowDrag](row); over && d.list == key && d.index != i {
-		if d.index > i {
-			row.InsetShadow(0, 2, 0, 0, s.lk.accent)
-		} else {
-			row.InsetShadow(0, -2, 0, 0, s.lk.accent)
+	row.OnDragging(dragging.Set)
+	row.OnDragOver(func(d rowDrag, in bool) {
+		if in && d.list == key && d.index != i {
+			over.Set(d)
+		} else if over.Peek().list == key {
+			over.Set(rowDrag{})
 		}
-	}
-	if d, ok := ui.Drop[rowDrag](row); ok && d.list == key && d.index != i {
-		move(d.index, i)
-	}
+	})
+	row.Style(style.Dynamic(func() style.Attr {
+		if dragging.Get() {
+			return style.Opacity(0.4)
+		}
+		if d := over.Get(); d.list == key && d.index != i {
+			if d.index > i {
+				return style.Shadow(style.BoxShadow{Y: 2, Color: s.lk.accent, Inset: true})
+			}
+			return style.Shadow(style.BoxShadow{Y: -2, Color: s.lk.accent, Inset: true})
+		}
+		return style.Attr{}
+	}))
+	row.OnDrop(func(d rowDrag, _ ui.Point) {
+		if d.list == key && d.index != i {
+			move(d.index, i)
+		}
+	})
 	step := func(to int) {
 		if to >= 0 && to < n {
 			move(i, to)
@@ -65,7 +80,8 @@ func (s *shell) movable(row, lead ui.Element, key string, i, n int, move func(fr
 	row.OnShortcut(ui.Alt, ui.KeyDown, func() { step(i + 1) })
 	if s.moves.focus && s.moves.list == key && s.moves.index == i {
 		s.moves.focus = false
-		lead.Focus().ScrollIntoView()
+		lead.Focus()
+		lead.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
 }
 
@@ -108,7 +124,7 @@ func (s *shell) moveInMix(r *playlistRead, id string, from, to int) {
 		return
 	}
 	if err := s.svc.Collection.MoveInPlaylist(id, from, to); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
 	r.p.Tracks = movedTo(r.p.Tracks, from, to)
@@ -146,7 +162,7 @@ func (s *shell) moveOnYouTubePlaylist(key string, r *playlistRead, p media.Playl
 		defer cancel()
 		if err := moveOnYouTube(s, ctx, p.ID, t, before); err != nil {
 			s.update(func() {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				s.refetch(key)
 			})
 		}

@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -56,20 +57,20 @@ type backdropState struct {
 	url, prevURL string
 }
 
-func (a *artworks) backdrop(c *ui.Context, images []media.Image) *ui.Bitmap {
-	return a.bitmap(c, artKey{
+func (a *artworks) backdrop(images []media.Image) *ui.Bitmap {
+	return a.lookup(artKey{
 		url:      artworkURL(images, backdropPixels),
 		px:       backdropPixels,
 		phosphor: a.phosphor,
 		backdrop: true,
-	})
+	}, true)
 }
 
 // backdropImage keeps the same crop as the padded cover used for the
 // window-space blur. Both views can draw the softened bitmap at any size.
-func backdropImage(c *ui.Context, b *ui.Bitmap) ui.Element {
-	return ui.Image(c, b).Absolute().Top(-backdropBleed).Right(-backdropBleed).
-		Bottom(-backdropBleed).Left(-backdropBleed).Fit(ui.Cover).PassThrough()
+func backdropImage(b *ui.Bitmap) ui.Element {
+	return ui.Image(b).
+		Fit(ui.Cover).Style(style.Position(style.Absolute), style.Top(-backdropBleed), style.Right(-backdropBleed), style.Bottom(-backdropBleed), style.Left(-backdropBleed)).PassThrough(true)
 }
 
 // blurBackdrop runs on the artwork worker. Use the stretch at a reference
@@ -136,17 +137,33 @@ func blurBackdrop(src image.Image) image.Image {
 // track without a cover gets the ambient fallback ground instead, and a
 // track change cross-fades from the previous cover unless the desktop
 // asks for less motion.
-func (s *shell) coverBackdrop(c *ui.Context) {
-	cur, ok := s.st.Current()
+func (s *shell) coverBackdrop() {
+	ui.Show(func() bool {
+		_, ok := s.currentTrack()
+		return ok && s.onBackdrop()
+	}, func() {
+		ui.DynamicOn(func() string {
+			cur, ok := s.currentTrack()
+			if !ok {
+				return ""
+			}
+			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels)
+		}, func(string) { ui.Dynamic(s.coverBackdropView) })
+	})
+}
+
+func (s *shell) coverBackdropView() {
+	c := ui.Current()
+	cur, ok := s.currentTrackPeek()
 	if !ok || !s.onBackdrop() {
 		return
 	}
 	tok := s.lk.tokens()
-	url := artworkURL(cur.Track.Artwork, backdropPixels)
-	reduce := c.Preferences().ReduceMotion
-	amb := s.ambientOf(cur.Track.Artwork)
+	url := artworkURL(cur.Artwork, backdropPixels)
+	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
+	amb := s.ambientOf(cur.Artwork)
 	key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
-	bitmap := s.art.bitmap(c, key)
+	bitmap := s.art.lookup(key, true)
 	// Only a cover actually drawn can become the outgoing image. A skipped
 	// track may finish loading while the next one is still pending.
 	if bitmap == nil {
@@ -154,13 +171,13 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 		if entry != nil && entry.loading && backdropCrossfade(s.backdrop.url, url, reduce) {
 			url = s.backdrop.url
 			key.url = url
-			bitmap = s.art.backdropURL(c, url)
+			bitmap = s.art.lookup(key, true)
 		}
 		s.backdrop.prevURL = ""
 	}
 	if bitmap == nil {
 		s.backdrop = backdropState{}
-		s.backdropGround(c, amb)
+		s.backdropGround(amb)
 	} else {
 		if url != s.backdrop.url {
 			previous := s.backdrop.url
@@ -169,95 +186,112 @@ func (s *shell) coverBackdrop(c *ui.Context) {
 				s.backdrop.prevURL = previous
 			}
 		}
-		backdropImage(c, bitmap)
+		backdropImage(bitmap)
 		amb.exposure = s.backdropExposure(key)
 		if prev := s.backdrop.prevURL; prev != "" {
-			opacity := s.fadeBackdrop(c, prev, tok)
+			opacity := s.fadeBackdrop(prev, tok)
 			key.url = prev
 			amb.exposure += (s.backdropExposure(key) - amb.exposure) * opacity
 		}
 	}
-	s.backdropWash(c, amb)
+	s.backdropWash(amb)
 	if bitmap != nil && amb.FromCover && !s.lk.fx.phosphor {
-		s.backdropLight(c, amb)
+		s.backdropLight(amb)
 	}
 }
 
 // Drift the light, not the bitmap. The artwork worker only blurs each
 // cover once. Use the player's clock so the light rests on pause.
-func (s *shell) backdropLight(c *ui.Context, amb ambient) {
-	glow := ui.Box(c.Key("backdrop-light")).Absolute().Top(0).Bottom(0).Left(0).Right(0).PassThrough()
-	accent := amb.Accent
-	if !c.Preferences().ReduceMotion {
-		accent = glow.AnimateColor("color", accent, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
-	}
-	phase := float64(0)
-	if !c.Preferences().ReduceMotion {
-		phase = s.st.Position.Seconds() * 2 * math.Pi / 36
-	}
-	w, h := c.Size()
+func (s *shell) backdropLight(amb ambient) {
+	c := ui.Current()
+	glow := ui.Box().Key("backdrop-light").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Left(0), style.Right(0)).PassThrough(true)
+	accent := ui.AnimateColorTo(func() style.Color { return amb.Accent }, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseInOut})
 	intensity := 0.18 * (1 - s.set.CoverBackdropVeil)
-	glow.RadialGradient(ui.RadialGradient{
-		Center: ui.Point{X: 0.23 + 0.09*float32(math.Sin(phase)), Y: 0.32 + 0.12*float32(math.Cos(phase))},
-		Radius: min(w*0.68, h*0.92),
-		Stops:  []ui.GradientStop{{Color: withAlpha(accent, intensity)}, {Color: withAlpha(accent, 0), At: 1}},
-	})
+	glow.Style(style.Dynamic(func() style.Attr {
+		reduce := c.Preferences().ReduceMotion
+		phase := float64(0)
+		if !reduce {
+			phase = s.playbackPosition().Seconds() * 2 * math.Pi / 36
+		}
+		size := c.Size().Get()
+		col := accent.Get()
+		return ui.GradientFill(ui.RadialGradient{
+			Center: ui.Point{
+				X: 0.23 + 0.09*float32(math.Sin(phase)),
+				Y: 0.32 + 0.12*float32(math.Cos(phase)),
+			},
+			Radius: min(size.Width*0.68, size.Height*0.92),
+			Stops:  []ui.GradientStop{{Color: withAlpha(col, intensity)}, {Color: withAlpha(col, 0), At: 1}},
+		})
+	}))
 }
 
 // backdropGround paints the opaque fallback ground for a track without a
 // cover: the ambient background washing down into the theme's ground.
-func (s *shell) backdropGround(c *ui.Context, amb ambient) {
-	ui.Box(c.Key("backdrop-fallback")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
-		Gradient(backdropFallback(amb, s.lk.bg, 0), backdropFallback(amb, s.lk.bg, 1), 180)
+func (s *shell) backdropGround(amb ambient) {
+	ui.Box().Key("backdrop-fallback").Style(
+		style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0),
+		ui.GradientFill(ui.LinearGradient{
+			From:  backdropFallback(amb, s.lk.bg, 0),
+			To:    backdropFallback(amb, s.lk.bg, 1),
+			Angle: 180,
+		}),
+	).PassThrough(true)
 }
 
 // backdropWash paints the veil over the cover backdrop (or the fallback
 // ground), from the cover's toned background at the top to the theme's
 // ground at the foot.
-func (s *shell) backdropWash(c *ui.Context, amb ambient) {
+func (s *shell) backdropWash(amb ambient) {
+	c := ui.Current()
 	veil := float32(s.set.CoverBackdropVeil)
-	wash := ui.Box(c.Key("backdrop-wash")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough()
+	wash := ui.Box().Key("backdrop-wash").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true)
 	// The palette can arrive after the image. Ease the tint on the existing
 	// gradient without generating another blurred bitmap.
-	top := backdropWash(amb, s.lk.bg, veil, 0)
-	if !c.Preferences().ReduceMotion {
-		top = wash.AnimateColor("tint", top, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
-	}
-	wash.Gradient(top, backdropWash(amb, s.lk.bg, veil, 1), 180)
+	top := ui.AnimateColorTo(func() style.Color { return backdropWash(amb, s.lk.bg, veil, 0) }, ui.Animation{Duration: motionSlow, Ease: ui.EaseOut})
+	bottom := backdropWash(amb, s.lk.bg, veil, 1)
+	isReduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
+	wash.Style(style.Dynamic(func() style.Attr {
+		from := top.Get()
+		if isReduce {
+			from = backdropWash(amb, s.lk.bg, veil, 0)
+		}
+		return ui.GradientFill(ui.LinearGradient{From: from, To: bottom, Angle: 180})
+	}))
 }
 
-// fadeBackdrop fades the previous cover out over the new one. The first
-// frame opens the fade at full opacity and the next frame heads it for
-// zero: AnimateTo starts a new channel at its first target, so heading for
-// zero at once would jump there instead of fading. Once settled it clears
-// itself, and while the desktop asks for less motion it clears at once.
-func (s *shell) fadeBackdrop(c *ui.Context, prevURL string, tok designTokens) float32 {
-	if c.Preferences().ReduceMotion {
+// fadeBackdrop fades the previous cover out over the new one. Once settled
+// it clears itself, and while the desktop asks for less motion it clears at
+// once.
+func (s *shell) fadeBackdrop(prevURL string, tok designTokens) float32 {
+	c := ui.Current()
+	if ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
 		s.backdrop.prevURL = ""
 		return 0
 	}
-	pb := s.art.backdropURL(c, prevURL)
+	pb := s.art.backdropURL(prevURL)
 	if pb == nil {
 		s.backdrop.prevURL = ""
 		return 0
 	}
-	el := backdropImage(c.Key("backdrop-prev-"+prevURL), pb)
-	started := ui.Local(el, "fade", func() bool { return false })
+	el := backdropImage(pb)
 	anim := ui.Animation{Duration: tok.MotionSlow, Ease: ui.EaseOut}
-	op := float32(1)
-	if *started {
-		op = el.AnimateTo("out", 0, anim)
-	} else {
-		*started = true
-		op = el.AnimateTo("out", 1, anim)
-		c.Invalidate()
-	}
-	el.Opacity(op)
-	if *started && op <= 0.001 {
-		s.backdrop.prevURL = ""
-		c.Invalidate()
-	}
-	return op
+	op := ui.NewAnimated(1, anim)
+	el.Style(ui.LiveOpacity(op))
+	// The first frame opens the fade at full opacity and the next heads it
+	// for zero.
+	ui.AfterFrame(func() { op.Set(0) })
+	started := false
+	ui.Watch(op.Settled, func(done, _ bool) {
+		if !started {
+			started = true
+			return
+		}
+		if done && s.backdrop.prevURL == prevURL {
+			s.backdrop.prevURL = ""
+		}
+	})
+	return op.Peek()
 }
 
 // ambientOf resolves the immersive colours for the artwork images: the

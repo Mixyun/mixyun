@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -25,6 +26,7 @@ func themed(t *testing.T, id string, layout settings.Layout) (*shell, *ui.Tester
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	// Tall enough for the shelves under the home's tiles.
 	tt := testerOf(t, s, 1280, 1400)
 	s.p.PlayTracks(testTracks, 1)
@@ -34,9 +36,9 @@ func themed(t *testing.T, id string, layout settings.Layout) (*shell, *ui.Tester
 }
 
 // at is the colour of img at (x, y), in DIPs of a window of scale 1.
-func at(img *image.RGBA, x, y int) ui.Color {
+func at(img *image.RGBA, x, y int) style.Color {
 	c := img.RGBAAt(x, y)
-	return ui.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // TestLayoutDesignsLayOut checks that each layout design lays the window
@@ -92,7 +94,7 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 func TestPlayerBarAlignment(t *testing.T) {
 	s, tt := themed(t, "mix", settings.LayoutBlend)
 	for _, width := range []int{1536, 1280, 1180, 1067, 960, 900, 800, 720, 600} {
-		tt.SetSize(width, 800)
+		tt.Resize(float32(width), 800)
 		show(s, tt, "/")
 		left, right := s.railWidth()+s.lk.gutter, float32(width)-s.lk.gutter
 		if width == 600 && tt.HasText("Expand the sidebar") {
@@ -119,7 +121,7 @@ func TestPlayerBarAlignment(t *testing.T) {
 
 func TestShortRailKeepsMixes(t *testing.T) {
 	s, tt := themed(t, "mix", settings.LayoutBlend)
-	tt.SetSize(1280, 540)
+	tt.Resize(1280, 540)
 	show(s, tt, "/settings/general")
 	entry, ok := tt.Find("Settings")
 	liked, found := tt.Find("Liked songs")
@@ -231,12 +233,12 @@ func TestSpringsSettle(t *testing.T) {
 			if !ok {
 				t.Fatalf("no tile: %q", tt.Texts())
 			}
-			tt.Move(r.X+r.W/2, r.Y+r.H/3)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/3})
 			tt.Advance(50 * time.Millisecond)
 			if !tt.HasText("Album 1") {
 				t.Fatal("the tile went")
 			}
-			tt.Move(5, 5)
+			tt.MoveTo(ui.Point{X: 5, Y: 5})
 			// Each press waits for the player to do it, on its own
 			// goroutine: on a busy runner, a track still loading showed no
 			// Pause, and one that came after the window was still asked for
@@ -268,11 +270,12 @@ func TestFloatingPanelRoom(t *testing.T) {
 	}{{settings.LayoutTiles, 0}, {settings.LayoutCrate, 0}, {settings.LayoutExpressive, floatMargin}, {settings.LayoutBlend, floatMargin}} {
 		s, tt := themed(t, "mix", c.layout)
 		s.panel = "queue"
+		s.refreshChrome()
 		var got, want float32
-		tt = ui.NewTester(func(ctx *ui.Context) {
-			s.view(ctx)
-			got = s.paneWidth(ctx)
-			want = 1280 - s.railWidth() - s.panelWidth(ctx) - c.margin
+		tt = ui.NewTester(func() {
+			s.view()
+			got = s.paneWidth()
+			want = 1280 - s.railWidth() - s.panelWidth() - c.margin
 		}, 1280, 820)
 		tt.Frame()
 		if got != want {
@@ -308,7 +311,7 @@ func TestRailLayout(t *testing.T) {
 					tt.SetTitleBar(bar)
 					for _, size := range [][2]int{{1536, 910}, {1280, 812}, {1280, 787}, {1280, 772}, {1280, 757}, {1280, 720}, {1280, 700}, {1280, 650}} {
 						w, h := size[0], size[1]
-						tt.SetSize(w, h)
+						tt.Resize(float32(w), float32(h))
 						show(s, tt, "/")
 						what := fmt.Sprintf("%dx%d, folded %v, macOS %v", w, h, folded, bar.Left > 0)
 						top := float32(h) - s.lk.barRoom()

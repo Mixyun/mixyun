@@ -186,6 +186,7 @@ func collabShell(t *testing.T, accounts *loaded[app.AccountsStatus], p media.Pla
 // pageMenu returns the items of the More menu of the page shown.
 func pageMenu(t *testing.T, tt *ui.Tester) []string {
 	t.Helper()
+	tt.Advance(400 * time.Millisecond)
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +197,7 @@ func pageMenu(t *testing.T, tt *ui.Tester) []string {
 // choosePage chooses the item of the More menu of the page shown.
 func choosePage(t *testing.T, s *shell, tt *ui.Tester, item string) {
 	t.Helper()
+	tt.Advance(400 * time.Millisecond)
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
@@ -428,6 +430,7 @@ func TestCollaborationsShelf(t *testing.T) {
 
 	// Without collaborations, no shelf.
 	s.loads["spotify:playlists"] = &loaded[[]media.Playlist]{done: true, value: []media.Playlist{roadList, followedList}}
+	s.refreshPageView()
 	tt.Frame()
 	if _, ok := findFold(tt, "Playlists you collaborate on"); ok || !tt.HasText(roadList.Title) {
 		t.Errorf("without collaborations, the library shows %q", tt.Texts())
@@ -443,6 +446,7 @@ func TestAddToSpotifyPlaylist(t *testing.T) {
 	track := followedList.Tracks[0]
 	choose := func(item string) error {
 		t.Helper()
+		tt.Advance(400 * time.Millisecond)
 		if err := tt.RightClick(track.Title); err != nil {
 			t.Fatal(err)
 		}
@@ -512,8 +516,10 @@ func TestDragInSpotifyPlaylist(t *testing.T) {
 	asks.hold()
 	dragTrack(t, s, tt, bandTracks[1].Title, bandTracks[2].Title)
 	asks.release()
+	head := s.loads["playlist:"+bandPractice.ID].(*loaded[media.Playlist])
+	before := head.asks
 	heard(t, s, "spotify: Spotify refused to change the playlist", true)
-	if l := s.loads["playlist:"+bandPractice.ID].(*loaded[media.Playlist]); !l.again {
+	if head.asks == before && !head.again {
 		t.Error("the page doesn't read the playlist again")
 	}
 

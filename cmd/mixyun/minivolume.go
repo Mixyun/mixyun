@@ -3,8 +3,10 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -30,62 +32,129 @@ type miniVolumeState struct {
 // slider shows while the pointer is over the button or it, while it is
 // dragged, and while the keyboard's focus is on either, which Tab moves
 // from the button to it; it goes a moment after.
-func (s *shell) miniVolume(c *ui.Context) {
+func (s *shell) miniVolume(m *playbackui.Model) {
+	c := ui.Current()
 	k := &s.lk
-	name, label := muteOf(s.st)
-	b := s.wheelVolume(s.untippedIconButton(c, "mini-mute", name, label, false, 16))
-	if b.Clicked() {
-		s.p.ToggleMute()
-	}
-	st := ui.Local(b, "slider", func() miniVolumeState { return miniVolumeState{} })
-	hold := b.Hovered() || b.FocusVisible() || st.inSlider
-	switch {
-	case !hold:
-		st.hush = false
-		if !st.open {
-			break
+	hover := ui.NewSignal(false)
+	buttonFocus := ui.NewSignal(false)
+	panelHover := ui.NewSignal(false)
+	held := ui.NewSignal(false)
+	sliderFocus := ui.NewSignal(false)
+	sliderFocused := ui.NewSignal(false)
+	open := ui.NewSignal(false)
+	hush := ui.NewSignal(false)
+	hold := ui.NewMemo(func() bool {
+		return hover.Get() || buttonFocus.Get() || panelHover.Get() || held.Get() || sliderFocus.Get()
+	})
+	muteName := func() string { n, _ := playbackMute(m); return n }
+	muteLabel := func() string { _, l := playbackMute(m); return l }
+	b := s.buttonBase().Key("mini-mute").Style(
+		style.Width(32), style.Height(32), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.hover)),
+		style.Pressed(style.Background(k.press)),
+	).Label(muteLabel).Tooltip(muteLabel)
+	b = s.wheelVolume(b)
+	b.OnHover(func(in bool) { hover.Set(in) })
+	b.OnClick(func() { m.ToggleMute() })
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return icon(muteName()) }).Style(
+			style.FontSize(16),
+			style.TextColor(func() style.Color {
+				if hover.Get() {
+					return k.text
+				}
+				return k.muted
+			}),
+		)
+	})
+	ui.Watch(func() bool { return b.FocusVisible() }, func(v, _ bool) { buttonFocus.Set(v) })
+	var cancelLinger func()
+	ui.OnCleanup(func() {
+		if cancelLinger != nil {
+			cancelLinger()
+			cancelLinger = nil
 		}
-		now := c.Now()
-		if st.until.IsZero() {
-			st.until = now.Add(miniVolumeLinger)
+	})
+	// A dismissal (Escape or a press outside) keeps the popover closed
+	// until the pointer and focus leave the volume button.
+	ui.Watch(open.Get, func(isOpen, prev bool) {
+		if isOpen && !prev {
+			panelHover.Set(false)
+			held.Set(false)
+			sliderFocus.Set(false)
+			sliderFocused.Set(false)
 		}
-		if left := st.until.Sub(now); left > 0 {
-			c.After(left)
-		} else {
-			st.open = false
+		if prev && !isOpen {
+			if hover.Peek() || buttonFocus.Peek() || panelHover.Peek() || held.Peek() ||
+				sliderFocus.Peek() || sliderFocused.Peek() {
+				hush.Set(true)
+				if sliderFocused.Peek() {
+					b.Focus()
+				}
+			}
 		}
-	case !st.hush:
-		st.open, st.until = true, time.Time{}
-	}
-	open, focused := st.open, false
-	st.inSlider = false
-	ui.PopoverBase(c, b, &st.open, func(panel ui.Element) {
-		panel.AttachTo(b, ui.AnchorTopEnd, ui.AnchorBottomEnd).MarginY(4).Padding(4, 10).Radius(k.radiusSm).
-			Background(k.raised).Border(1, k.border).Shadow(0, 8, 24, -8, ui.RGBA(0, 0, 0, 0.45))
+	})
+	ui.Watch(hold.Get, func(on, _ bool) {
+		if on {
+			if cancelLinger != nil {
+				cancelLinger()
+				cancelLinger = nil
+			}
+			if !hush.Peek() {
+				open.Set(true)
+			}
+			return
+		}
+		hush.Set(false)
+		if open.Peek() && cancelLinger == nil {
+			cancelLinger = c.After(miniVolumeLinger, func() {
+				cancelLinger = nil
+				if !hold.Peek() {
+					open.Set(false)
+				}
+			})
+		}
+	})
+	ui.PopoverBase(b, open, func(panel ui.Element) {
+		ui.OnCleanup(func() {
+			panelHover.Set(false)
+			held.Set(false)
+			sliderFocus.Set(false)
+		})
+		panel.Style(
+			style.Padding(4, 10), style.Radius(k.radiusSm), style.Background(k.raised),
+			style.BorderWidth(1), style.BorderColor(k.border),
+			style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.45)}),
+		)
+		panel.OnHover(func(in bool) { panelHover.Set(in) })
 		s.wheelVolume(panel)
 		panel.Children(func() {
-			v := s.st.Volume
-			if s.st.Muted {
-				v = 0
-			}
+			sliderVal := ui.NewSignal(m.VolumeLevel.Peek())
+			ui.Watch(func() float64 { return m.VolumeLevel.Get() }, func(v, _ float64) {
+				if !held.Peek() {
+					sliderVal.Set(v)
+				}
+			})
 			// A click leaves the focus where it was, as the player bar's
 			// does: the slider closes once the pointer leaves it.
-			slider := ui.Slider(c.Key("mini-volume"), &v, 0, 1).Width(112).KeepFocus().Label(locales.VolumeCurveGroup())
-			if slider.Changed() {
-				s.p.SetVolume(v)
-			}
-			_, _, held := slider.Dragged()
-			focused = slider.Focused()
-			st.inSlider = panel.Hovered() || held || slider.FocusVisible()
+			slider := ui.StepSlider(sliderVal, 0, 1, 0.01).Key("mini-volume").Style(style.Width(112)).
+				KeepFocus().Label(locales.VolumeCurveGroup())
+			slider.OnChange(func() {
+				m.SetVolume(sliderVal.Peek())
+			})
+			slider.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					held.Set(true)
+				case ui.PointerRelease, ui.PointerCancel:
+					if held.Peek() {
+						held.Set(false)
+						m.SetVolume(sliderVal.Peek())
+					}
+				}
+			})
+			ui.Watch(func() bool { return slider.FocusVisible() }, func(v, _ bool) { sliderFocus.Set(v) })
+			ui.Watch(func() bool { return slider.Focused() }, func(v, _ bool) { sliderFocused.Set(v) })
 		})
-	})
-	if open && !st.open {
-		st.hush = true
-		// Escape gives the focus back to the button. MyGo would give it to
-		// what had it as the overlay opened, which it may take from a tip
-		// that showed in the overlay's place before, as Tab passed by.
-		if focused {
-			b.Focus()
-		}
-	}
+	}, ui.Placement{Side: ui.SideTop, Align: style.End, Offset: 4})
 }

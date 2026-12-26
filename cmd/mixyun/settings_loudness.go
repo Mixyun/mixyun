@@ -13,15 +13,25 @@ func init() { addSettings(audioRows, 20, (*shell).loudnessRow) }
 
 // loudnessRow turns loud tracks down to one level, in Settings › Audio
 // › Sound.
-func (s *shell) loudnessRow(c *ui.Context) {
-	even := locales.LoudnessEvenDesc()
-	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
-		even = locales.LoudnessEvenDescSpotify()
-	}
-	s.row(c, locales.LoudnessEven(), even, func() {
-		if s.switchOf(c.Key("loudness"), &s.set.Loudness).Label(locales.LoudnessEven()).Changed() {
-			s.save()
+func (s *shell) loudnessRow() {
+	rev := ui.NewSignal(0)
+	stop := s.a.Watch(func() {
+		s.update(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	desc := func() string {
+		rev.Get()
+		if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
+			return locales.LoudnessEvenDescSpotify()
 		}
+		return locales.LoudnessEvenDesc()
+	}
+	initial := locales.LoudnessEvenDesc()
+	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect || s.set.SpotifyPlayback == settings.SpotifyPlaybackHere && spotifyPlaysHere {
+		initial = locales.LoudnessEvenDescSpotify()
+	}
+	s.rowLive(locales.LoudnessEven(), initial, desc, func() {
+		s.settingsSwitch(&s.set.Loudness, locales.LoudnessEven(), s.save)
 	})
 }
 
@@ -29,11 +39,9 @@ func init() { addSettings(audioRows, 30, (*shell).levellingRow) }
 
 // levellingRow squeezes loud and quiet moments closer together, in
 // Settings › Audio › Output.
-func (s *shell) levellingRow(c *ui.Context) {
-	s.row(c, locales.LoudnessLevelling(), locales.LoudnessLevellingDesc(), func() {
-		if s.switchOf(c.Key("normalize"), &s.set.Normalize).Label(locales.LoudnessLevelling()).Changed() {
-			s.save()
-		}
+func (s *shell) levellingRow() {
+	s.row(locales.LoudnessLevelling(), locales.LoudnessLevellingDesc(), func() {
+		s.settingsSwitch(&s.set.Normalize, locales.LoudnessLevelling(), s.save)
 	}, "normalize loudness")
 }
 
@@ -41,13 +49,15 @@ func init() { addSettings(audioRows, 25, (*shell).replayGainRow) }
 
 // replayGainRow plays the music on this computer by its files' ReplayGain
 // tags, in Settings › Audio › Output (#23).
-func (s *shell) replayGainRow(c *ui.Context) {
+func (s *shell) replayGainRow() {
 	modes := []settings.ReplayGain{settings.ReplayGainOff, settings.ReplayGainTrack, settings.ReplayGainAlbum}
-	s.row(c, locales.ReplayGain(), locales.ReplayGainDesc(), func() {
-		chosen := slices.Index(modes, s.set.ReplayGain)
-		if s.segmented(c, "replay-gain", locales.ReplayGain(), &chosen, locales.ReplayGainOff(), locales.ReplayGainTrack(), locales.ReplayGainAlbum()) {
-			s.set.ReplayGain = modes[chosen]
-			s.save()
-		}
+	s.row(locales.ReplayGain(), locales.ReplayGainDesc(), func() {
+		chosen := max(slices.Index(modes, s.set.ReplayGain), 0)
+		s.settingsSegmented(chosen, locales.ReplayGain(), []string{locales.ReplayGainOff(), locales.ReplayGainTrack(), locales.ReplayGainAlbum()}, func(i int) {
+			if i >= 0 && i < len(modes) {
+				s.set.ReplayGain = modes[i]
+				s.save()
+			}
+		})
 	}, "replaygain normalize volume album")
 }
