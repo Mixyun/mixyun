@@ -449,6 +449,11 @@ export interface MixMusicAPI {
         /** Requires playlist(id). Summaries use the same source-local IDs. */
         playlists?(): Playlist[] | Promise<Playlist[]>;
         liked?(): Track[] | Promise<Track[]>;
+        /** Host-only request after explicit account consent. Requires the
+         * library.likes.write permission, auth.status with a stable id and
+         * library.liked. Check expectedAccount against the credentials used
+         * for this request. Set the desired state; never toggle. Reject on error. */
+        setLiked?(nativeId: string, liked: boolean, expectedAccount: string): void | Promise<void>;
       };
       /** Optional recording details. Only IDs native to this source are sent. */
       metadata?(id: string): TrackMetadata | Promise<TrackMetadata>;

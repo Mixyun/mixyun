@@ -177,7 +177,7 @@ var (
 )
 
 // permissions are the permissions plugins may declare.
-var permissions = []string{"network", "notifications", "storage", "playback"}
+var permissions = []string{"network", "notifications", "storage", "playback", "library.likes.write"}
 
 // ValidColor reports whether s is a colour a theme may set: #rgb, #rgba,
 // #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), oklch(), oklab() or
