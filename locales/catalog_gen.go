@@ -17674,6 +17674,78 @@ func (msgs Messages) PlaylistReadWaitingThen(n string, does string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingThen", map[string]any{"n": n, "does": does})
 }
 
+// PluginLikeAdd says "Add to favorites on {service}"
+// in the language the app shows.
+func PluginLikeAdd(service string) string { return In(i18n.Locale()).PluginLikeAdd(service) }
+
+// PluginLikeAdd says "Add to favorites on {service}"
+// in the language of msgs.
+func (msgs Messages) PluginLikeAdd(service string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeAdd", map[string]any{"service": service})
+}
+
+// PluginLikeConfirm says "{action} — “{song}”\nAccount: {account}\nAllow this change once? Your local likes will stay the same."
+// in the language the app shows.
+func PluginLikeConfirm(action string, song string, account string) string {
+	return In(i18n.Locale()).PluginLikeConfirm(action, song, account)
+}
+
+// PluginLikeConfirm says "{action} — “{song}”\nAccount: {account}\nAllow this change once? Your local likes will stay the same."
+// in the language of msgs.
+func (msgs Messages) PluginLikeConfirm(action string, song string, account string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeConfirm", map[string]any{"action": action, "song": song, "account": account})
+}
+
+// PluginLikeDone says "Updated favorites on {service}."
+// in the language the app shows.
+func PluginLikeDone(service string) string { return In(i18n.Locale()).PluginLikeDone(service) }
+
+// PluginLikeDone says "Updated favorites on {service}."
+// in the language of msgs.
+func (msgs Messages) PluginLikeDone(service string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeDone", map[string]any{"service": service})
+}
+
+// PluginLikeFailed says "Could not confirm the change on {service}. Refresh favorites before trying again."
+// in the language the app shows.
+func PluginLikeFailed(service string) string { return In(i18n.Locale()).PluginLikeFailed(service) }
+
+// PluginLikeFailed says "Could not confirm the change on {service}. Refresh favorites before trying again."
+// in the language of msgs.
+func (msgs Messages) PluginLikeFailed(service string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeFailed", map[string]any{"service": service})
+}
+
+// PluginLikeOnce says "Allow once"
+// in the language the app shows.
+func PluginLikeOnce() string { return In(i18n.Locale()).PluginLikeOnce() }
+
+// PluginLikeOnce says "Allow once"
+// in the language of msgs.
+func (msgs Messages) PluginLikeOnce() string {
+	return Catalog.Format(msgs.locale, "pluginLikeOnce", nil)
+}
+
+// PluginLikeRemove says "Remove from favorites on {service}"
+// in the language the app shows.
+func PluginLikeRemove(service string) string { return In(i18n.Locale()).PluginLikeRemove(service) }
+
+// PluginLikeRemove says "Remove from favorites on {service}"
+// in the language of msgs.
+func (msgs Messages) PluginLikeRemove(service string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeRemove", map[string]any{"service": service})
+}
+
+// PluginLikeSignIn says "Sign in to {service} in Accounts with a plugin that provides a stable account ID."
+// in the language the app shows.
+func PluginLikeSignIn(service string) string { return In(i18n.Locale()).PluginLikeSignIn(service) }
+
+// PluginLikeSignIn says "Sign in to {service} in Accounts with a plugin that provides a stable account ID."
+// in the language of msgs.
+func (msgs Messages) PluginLikeSignIn(service string) string {
+	return Catalog.Format(msgs.locale, "pluginLikeSignIn", map[string]any{"service": service})
+}
+
 // PluginSettingsDescribed says "{description} by {author}"
 // in the language the app shows.
 func PluginSettingsDescribed(description string, author string) string {

@@ -57,6 +57,18 @@ func (r *Registry) RevokeLikes(source media.Source) {
 	}
 }
 
+// ReleaseLikes ends a one-shot approval without revoking a newer one.
+func (r *Registry) ReleaseLikes(g *LikeGrant) {
+	if g == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if e := r.bySource[g.source]; e != nil && e.grant == g {
+		e.revokeLikes()
+	}
+}
+
 func (r *Registry) likeWriter(g *LikeGrant) (LikeWriter, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
