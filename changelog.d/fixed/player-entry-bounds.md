@@ -1,0 +1,1 @@
+- Keep playback controls close to their final position when opening Now Playing from the player bar in tall windows.
