@@ -339,7 +339,12 @@ func TestLyricsChoicePickConfirmRejectAndReset(t *testing.T) {
 	assertPlaybackUnchanged(t, s, snap)
 
 	// 3b. Switch translation source via the UI selector.
-	click(t, s, tt, locales.LyricsChoiceTranslationAuto())
+	// Select in one interaction, before draining unrelated background updates.
+	label := locales.LyricsChoiceTranslationAuto()
+	reveal(tt, label)
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
 	click(t, s, tt, "Unison")
 	if pref := s.svc.Catalog.LyricsPreference(testTracks[0]); pref.TranslationSource != app.TranslationUnison {
 		t.Fatalf("persisted translationSource = %q, want %q", pref.TranslationSource, app.TranslationUnison)
