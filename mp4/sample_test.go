@@ -73,7 +73,7 @@ func TestSample(t *testing.T) {
 // probeArgs are the arguments of ffprobe that report what checkProbe
 // compares the Reader with, as JSON.
 var probeArgs = []string{"-v", "error", "-select_streams", "a:0",
-	"-show_entries", "packet=pts,duration,size:stream=codec_name,profile,sample_rate,channels,time_base,extradata:format=duration",
+	"-show_entries", "packet=pts,duration,size:stream=codec_name,profile,sample_rate,channels,time_base,duration_ts,extradata:format=duration",
 	"-show_data", "-of", "json=compact=1"}
 
 // runProbe runs ffprobe on the file at path, or skips the test when
@@ -106,6 +106,7 @@ type probe struct {
 		Profile    string `json:"profile"`
 		SampleRate string `json:"sample_rate"`
 		Channels   int    `json:"channels"`
+		DurationTS int64  `json:"duration_ts"`
 		TimeBase   string `json:"time_base"`
 		Extradata  string `json:"extradata"` // as a hex dump
 	} `json:"streams"`
@@ -211,6 +212,13 @@ func checkProbe(t *testing.T, r *Reader, p probe) {
 		// an AAC frame, rather than its trun's, and that of AC-3 the
 		// duration of a syncframe, rather than its stts's.
 		known := w.duration >= 0 && !((r.fragmented || surround != "") && i == len(want)-1)
+		// ffprobe can give the full encoded frame even when the edit
+		// ends inside it. Check the playable tail against the stream end.
+		if known && !r.fragmented && surround == "" && i == len(want)-1 && s.DurationTS > 0 {
+			if tail := s.DurationTS - p.Packets[i].Pts; tail > 0 && tail < *p.Packets[i].Duration {
+				w.duration = r.time(tail)
+			}
+		}
 		if g.Time != w.time || len(g.Data) != w.size || known && g.Duration != w.duration {
 			t.Fatalf("packet %d: %v, %d bytes, %v long; ffprobe reports %v, %d bytes, %v long",
 				i, g.Time, len(g.Data), g.Duration, w.time, w.size, w.duration)

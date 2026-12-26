@@ -1,0 +1,1 @@
+- Trim trailing AAC padding when an M4A edit ends inside the last packet.
