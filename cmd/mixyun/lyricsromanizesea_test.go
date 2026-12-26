@@ -42,9 +42,10 @@ func TestLyricsRomanizedKhmerRemembered(t *testing.T) {
 		t.Fatalf("saved %v", got)
 	}
 	s.setRomanize("km", settings.RomanizeOnly)
-	if got := texts(); !slices.Contains(got, "khnhom srâ loănh on") || slices.Contains(got, "ខ្ញុំស្រលាញ់អូន") {
-		t.Errorf("only: %q", got)
-	}
+	// Observe the same retained window that changed the setting.
+	until(t, s, tt, "Khmer in Latin letters only", func() bool {
+		return tt.HasText("khnhom srâ loănh on") && !tt.HasText("ខ្ញុំស្រលាញ់អូន")
+	})
 }
 
 // TestLyricsRomanizedLaoWords lights each syllable of a line in Lao timed
