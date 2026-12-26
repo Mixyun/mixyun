@@ -412,7 +412,7 @@ func TestLyricsChoicePersistsAcrossRestarts(t *testing.T) {
 		t.Fatalf("restored pref = %+v", pref)
 	}
 	click(t, s2, tt2, locales.LyricsChoiceOpen())
-	until(t, s2, tt2, "dialog restored", func() bool { return tt2.HasText("Delta") })
+	until(t, s2, tt2, "restored candidates", func() bool { return tt2.HasText("Delta") && tt2.HasText("Beta") })
 	if !tt2.HasText(locales.LyricsChoiceChosen()) || !tt2.HasText(locales.LyricsChoiceConfirmed()) {
 		t.Errorf("restored badges missing: %q", tt2.Texts())
 	}

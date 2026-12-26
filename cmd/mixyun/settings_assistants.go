@@ -97,11 +97,19 @@ func (s *shell) assistantSettings() {
 			s.found("", st.Config, func() {
 				ui.Text(st.Config).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted), style.Padding(0, 0, 12, 0)).Selectable()
 			})
-			connected := locales.AssistantsNone()
-			if len(st.Connected) > 0 {
-				connected = locales.AssistantsConnected(strings.Join(st.Connected, locales.AssistantsNameSeparator()))
+			names := ui.NewSignal(strings.Join(st.Connected, locales.AssistantsNameSeparator()))
+			ui.OnCleanup(s.a.Watch(func() {
+				s.postUI(func() {
+					names.Set(strings.Join(s.svc.System.AssistantStatus().Connected, locales.AssistantsNameSeparator()))
+				})
+			}))
+			connected := func() string {
+				if list := names.Get(); list != "" {
+					return locales.AssistantsConnected(list)
+				}
+				return locales.AssistantsNone()
 			}
-			s.row(locales.AssistantsConnectedTitle(), connected, func() {}, assistantWords)
+			s.rowLive(locales.AssistantsConnectedTitle(), connected(), connected, func() {}, assistantWords)
 		})
 	})
 }

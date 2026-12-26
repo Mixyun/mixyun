@@ -78,13 +78,15 @@ func (s *shell) lyricsSourcesRow() {
 				})
 			})
 			ui.For(orderSig, func(src settings.LyricsSource) string { return src.Key }, func(src settings.LyricsSource) {
-				on := 0
-				for _, o := range orderSig.Peek() {
-					if !o.Off {
-						on++
+				ui.Dynamic(func() {
+					on := 0
+					for _, o := range orderSig.Get() {
+						if !o.Off {
+							on++
+						}
 					}
-				}
-				s.lyricsSourceRow(src, orderSig, on, focusKey, overKey, setOrder, rowsByKey)
+					s.lyricsSourceRow(src, orderSig, on, focusKey, overKey, setOrder, rowsByKey)
+				})
 			})
 		})
 	})

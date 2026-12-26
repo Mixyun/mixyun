@@ -241,12 +241,14 @@ func (s *shell) cacheSettings() {
 			labels[i] = cacheSizeLabel(mb)
 		}
 		chosen := cacheSizeLabel(s.set.CacheSizeMB)
-		what := locales.CacheSettingsOff()
-		if s.set.CacheSizeMB > 0 {
-			what = locales.CacheSettingsLimit(chosen)
+		sel := ui.NewSignal(chosen)
+		desc := func() string {
+			if size := sel.Get(); size != labels[0] {
+				return locales.CacheSettingsLimit(size)
+			}
+			return locales.CacheSettingsOff()
 		}
-		s.row(locales.CacheSettingsSize(), what, func() {
-			sel := ui.NewSignal(chosen)
+		s.rowLive(locales.CacheSettingsSize(), desc(), desc, func() {
 			s.selectOf(sel, labels).Style(style.Width(160)).Label(locales.CacheSettingsSizeLabel()).OnChange(func() {
 				if i := slices.Index(labels, sel.Peek()); i >= 0 {
 					s.set.CacheSizeMB = sizes[i]

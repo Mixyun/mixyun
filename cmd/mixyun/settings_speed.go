@@ -37,9 +37,10 @@ func (s *shell) songSpeedRow() {
 // search of the settings finds it by the words of a speed, at any, and by
 // words, its own.
 func (s *shell) speedRow(key, title, label string, v *float64, words string) {
+	sig := ui.NewSignal(*v)
 	desc := func() string {
-		if *v != 1 {
-			return locales.SpeedAt(speedLabel(*v))
+		if speed := sig.Get(); speed != 1 {
+			return locales.SpeedAt(speedLabel(speed))
 		}
 		return locales.SpeedOwn()
 	}
@@ -49,7 +50,6 @@ func (s *shell) speedRow(key, title, label string, v *float64, words string) {
 	}
 	s.rowLive(title, initial, desc, func() {
 		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
-			sig := ui.NewSignal(*v)
 			// Left of the slider, which stays where it is as it comes.
 			normal := s.settingsLink(key+"-normal", locales.SpeedNormal(), func() {
 				*v = 1
