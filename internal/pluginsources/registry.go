@@ -197,6 +197,9 @@ type Entry struct {
 	details           map[string]Metadata
 	Generation        uint64
 	accountRevision   uint64
+	accountKnown      bool
+	signedIn          bool
+	accountID         string
 	Source            media.Source
 	Plugin            string
 	ID                string
@@ -431,6 +434,10 @@ func (r *Registry) rememberTracks(entry *Entry, tracks []media.Track) {
 	if r.bySource[entry.Source] != entry {
 		return
 	}
+	r.rememberTracksLocked(tracks)
+}
+
+func (r *Registry) rememberTracksLocked(tracks []media.Track) {
 	if r.tracks == nil {
 		r.tracks = map[string]media.Track{}
 	}
