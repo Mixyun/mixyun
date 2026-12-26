@@ -2175,7 +2175,6 @@
   "topbarKindVideo": "视频",
   "topbarPalette": "打开命令面板",
   "topbarSearch": "搜索",
-  "topbarSearchPlaceholder": "搜索音乐",
   "topbarSuggestedLabel": "{title}，{line}",
   "trackInfoBitDepth": "{bits} 位",
   "trackInfoBitDepthFloat": "{bits} 位浮点",

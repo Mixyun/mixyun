@@ -27098,18 +27098,6 @@ func (msgs Messages) TopbarSearch() string {
 	return Catalog.Format(msgs.locale, "topbarSearch", nil)
 }
 
-// TopbarSearchPlaceholder says "Search music"
-// in the language the app shows.
-func TopbarSearchPlaceholder() string {
-	return Catalog.Say("topbarSearchPlaceholder", nil)
-}
-
-// TopbarSearchPlaceholder says "Search music"
-// in the language of msgs.
-func (msgs Messages) TopbarSearchPlaceholder() string {
-	return Catalog.Format(msgs.locale, "topbarSearchPlaceholder", nil)
-}
-
 // TopbarSuggestedLabel says "{title}, {line}"
 // in the language the app shows.
 func TopbarSuggestedLabel(title string, line string) string {
