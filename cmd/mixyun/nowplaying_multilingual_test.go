@@ -15,12 +15,13 @@ import (
 )
 
 func TestNowPlayingMultilingual(t *testing.T) {
-	const original = "朝の駅で小さな青い傘を開いて、雨の向こうに海を探した"
-	const latin = "asa no eki de chiisana aoi kasa o hiraite, ame no mukou ni umi o sagashita"
+	// The Latin cue keeps the pixel check meaningful without a CJK fallback font.
+	const original = "Morning / 朝の駅で小さな青い傘を開いて、雨の向こうに海を探した"
+	const latin = "Morning / asa no eki de chiisana aoi kasa o hiraite, ame no mukou ni umi o sagashita"
 	const meaning = "At the morning station I opened a little blue umbrella and looked for the sea beyond the rain."
 	lines := []lyrics.Line{
 		{TimeMs: 0, Text: "列车经过，站台上的灯一盏一盏亮了起来"},
-		{TimeMs: 10000, Text: original, Words: []lyrics.Word{word("朝の駅で", 10000, 11000), word("小さな青い傘を開いて、", 11000, 12000), word("雨の向こうに", 12000, 13000), word("海を探した", 13000, 14000)}},
+		{TimeMs: 10000, Text: original, Words: []lyrics.Word{word("Morning / 朝の駅で", 10000, 11000), word("小さな青い傘を開いて、", 11000, 12000), word("雨の向こうに", 12000, 13000), word("海を探した", 13000, 14000)}},
 		{TimeMs: 15000, Text: "The platform slowly fills with light"},
 		{TimeMs: 20000, Text: "風が吹いた"},
 	}
