@@ -239,6 +239,14 @@ func (s *shell) ratingButton(c *ui.Context, key, name, label string, on bool, si
 	}
 	clicked := b.Clicked()
 	b.Children(func() {
+		if k.fx.litomore && name == "heart" {
+			fill := k.surface
+			if on {
+				fill = k.tiles[1]
+			}
+			ui.Box(c).Size(size, size).Draw(func(p *ui.Painter, r ui.Rect) { pixelHeart(p, r, k.text, fill) })
+			return
+		}
 		svg := icons[name]
 		if on {
 			svg = solidIcons[name]

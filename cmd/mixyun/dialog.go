@@ -54,8 +54,12 @@ func (s *shell) dialogFrame(c *ui.Context, open *bool, o dialogOptions, fn func(
 		if k.tonal {
 			radius = k.radius
 		}
-		s.frosted(panel).MaxWidth(max(w-2*dialogMargin, 0)).MaxHeight(max(h-2*dialogMargin, 0)).Radius(radius).
-			Border(1, k.border).Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3)).Clip().Label(o.title)
+		s.frosted(panel).MaxWidth(max(w-2*dialogMargin, 0)).MaxHeight(max(h-2*dialogMargin, 0)).Radius(radius).Clip().Label(o.title)
+		if k.fx.litomore {
+			panel.Radius(10).Border(2, k.text).Shadow(4, 4, 0, 0, k.text)
+		} else {
+			panel.Border(1, k.border).Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3))
+		}
 		if o.alert {
 			panel.Role(ui.RoleAlertDialog).Description(o.message)
 		}

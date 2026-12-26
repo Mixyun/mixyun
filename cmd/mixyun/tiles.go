@@ -67,7 +67,9 @@ func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, col
 	}
 	t := s.buttonBase(c.Key(key)).ColumnSpan(span.cols).RowSpan(span.rows).Radius(k.radius).
 		Label(label).Cursor(ui.CursorPointer).Clip()
-	if k.moves() {
+	if k.fx.litomore {
+		k.inkFrame(c, t, 4)
+	} else if k.moves() {
 		s.pressMotion(t, 0.97)
 	} else if t.Pressed() {
 		t.Scale(0.97, 0.97)

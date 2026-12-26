@@ -226,6 +226,13 @@ func newLook(s settings.Settings, themes []addons.Theme, dark bool, artwork stri
 		k.selectedSub = col(readableAt(nrgba(k.muted), nrgba(k.tonalFill), 4.5))
 	}
 
+	// Keep violet for small text and focus. Only use the pastel selection
+	// when the user has left the theme's own colours in place.
+	if fx.litomore && fromFile == nil && pick == "" {
+		k.selected, k.selectedText, k.selectedSub = k.tiles[0], k.text, k.text
+		k.scrim = k.text.Alpha(0.42)
+	}
+
 	t := *ui.DarkTheme()
 	if !k.dark {
 		t = *ui.LightTheme()
