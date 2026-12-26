@@ -110,6 +110,9 @@ func (s *shell) clearQueueButton(c *ui.Context) {
 		return
 	}
 	clear := s.buttonBase(c.Key("clear-queue")).Label(locales.PanelClearQueue()).Cursor(ui.CursorPointer)
+	if s.phone.on {
+		clear.MinWidth(44).Height(44)
+	}
 	if clear.Clicked() {
 		s.p.ClearUpcoming()
 	}
@@ -221,21 +224,39 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 	case hovers(c, row):
 		row.Background(k.hover)
 	}
-	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
-	if row.DoubleClicked() && !current {
-		s.playAt(i)
+	menu := func(m *ui.Menu) { s.trackMenuAt(m, t, i) }
+	row.ContextMenu(menu)
+	if s.phone.on {
+		row.Gap(6).Padding(0, 4).AlignItems(ui.Center)
+	}
+	if !current && (row.DoubleClicked() || s.phone.on && row.Clicked()) {
+		s.p.PlayEntry(it.UID)
 	}
 	if !current {
-		s.reorderable(row, it.UID, i)
+		s.queueDropTarget(row, it.UID)
+		if !s.phone.on {
+			row.Drag(queueDrag{it.UID})
+			if row.Dragging() {
+				row.Opacity(0.4)
+			}
+		}
 	}
 	hovered := hovers(c, row)
 	row.Children(func() {
+		if s.phone.on && !current {
+			grip := s.gripDrag(c, "q-grip-"+it.UID, queueDrag{it.UID})
+			// Keep the sheet dismissal gesture from taking a vertical grip drag.
+			grip.Draggable(nil, ui.DraggableOptions{Axis: ui.Vertical, Bounds: &ui.Rect{}, Rigid: true})
+			if grip.Dragging() {
+				row.Opacity(0.4)
+			}
+		}
 		art := s.buttonBase(c.Key("q-art-"+it.UID)).Size(artSize, artSize).Shrink(0).Label(locales.PanelPlayTrack(t.Title)).Cursor(ui.CursorPointer)
 		if art.Clicked() {
 			if current {
 				s.p.Toggle()
 			} else {
-				s.playAt(i)
+				s.p.PlayEntry(it.UID)
 			}
 		}
 		art.Children(func() {
@@ -325,7 +346,10 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 		if t.DurationMs > 0 {
 			ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum")
 		}
-		if !current && hovered {
+		if s.phone.on {
+			more := s.iconButton(c, "q-more-"+it.UID, "more", locales.TracksMoreFor(t.Title), false, 20)
+			more.Size(44, 44).Shrink(0).Menu(menu)
+		} else if !current && hovered {
 			s.removeQueueButton(c, it, i)
 		}
 	})
@@ -341,23 +365,14 @@ func (s *shell) removeQueueButton(c *ui.Context, it player.Item, i int) {
 // move it meanwhile.
 type queueDrag struct{ uid string }
 
-// reorderable lets the user drag the upcoming entry of uid, at i, onto
-// another, which takes it in its place, as the web interface's queue does:
-// a line of the accent over an entry shows where it would go.
-func (s *shell) reorderable(row ui.Element, uid string, i int) {
-	row.Drag(queueDrag{uid})
-	if row.Dragging() {
-		row.Opacity(0.4)
-	}
+// The entire row accepts a drop, even when only its grip starts a drag.
+func (s *shell) queueDropTarget(row ui.Element, uid string) {
 	if _, over := ui.DragOver[queueDrag](row); over {
 		row.InsetShadow(0, 2, 0, 0, s.lk.accent)
 	}
-	if d, ok := ui.Drop[queueDrag](row); ok {
-		from := slices.IndexFunc(s.st.Queue, func(it player.Item) bool { return it.UID == d.uid })
-		if from >= 0 && from != i {
-			s.p.Move(from, i)
-			s.tick(feelSelection)
-		}
+	if d, ok := ui.Drop[queueDrag](row); ok && d.uid != uid {
+		s.p.MoveEntry(d.uid, uid)
+		s.tick(feelSelection)
 	}
 }
 

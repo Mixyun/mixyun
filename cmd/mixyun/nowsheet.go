@@ -2,7 +2,7 @@ package main
 
 // The phone's now playing sheet (#890): the player bar of the phone's
 // layout opens it, full height, over the page. Its three pages, which a
-// finger swipes between or its chips choose, hold the cover and the
+// finger swipes between or its tabs choose, hold the cover and the
 // controls, the lyrics, and the queue. A swipe down, a tap above it and
 // back close it.
 
@@ -62,40 +62,56 @@ func (s *shell) nowSheet(c *ui.Context) {
 	})
 }
 
-// nowSheetContent is what the sheet holds: a way to close it and the chips
+// nowSheetContent is what the sheet holds: a way to close it and the tabs
 // of its pages, over the pages.
 func (s *shell) nowSheetContent(c *ui.Context) {
 	pg := &s.phone.pages
+	k := &s.lk
 	titles := []string{locales.NowPlayingTitle(), s.lyricsTitle(), locales.PanelUpNext()}
-	ui.Row(c).Shrink(0).Gap(8).Padding(0, 12, 8).AlignItems(ui.Center).Children(func() {
-		closeBtn := s.iconButton(c, "sheet-close", "chevronDown", locales.PanelClose(locales.NowPlayingTitle()), false, 20)
+	ui.Row(c).Shrink(0).Gap(4).Padding(0, 12, 8).AlignItems(ui.Center).Children(func() {
+		closeBtn := s.iconButton(c, "sheet-close", "chevronDown", locales.PanelClose(locales.NowPlayingTitle()), false, 20).Size(44, 44).Shrink(0)
 		if s.set.FrostedGlass {
-			closeBtn.Material(s.phoneFrost())
+			closeBtn.Radius(k.round(44)).Material(s.phoneFrost())
 		}
 		if closeBtn.Clicked() {
 			s.phone.sheet = false
 		}
-		ui.Row(c).Grow(1).MinWidth(0).Children(func() {
-			words := make([]string, len(titles))
-			for i, t := range titles {
-				words[i] = s.lk.words(t)
-			}
-			before := pg.Page
-			s.chips(c, words, nil, &pg.Page)
-			if pg.Page != before {
-				s.tick(feelSelection)
+		ui.Row(c).Grow(1).MinWidth(0).Role(ui.RoleTabList).Radius(k.round(44)).Background(k.surface2).Padding(3).Children(func() {
+			for i, title := range titles {
+				label := k.words(title)
+				selected := i == pg.Page
+				tab := s.buttonBase(c.Key(i)).Grow(1).MinWidth(0).Height(38).PaddingX(3).
+					Radius(k.round(38)).Role(ui.RoleTab).Label(label).Checked(selected)
+				ink := k.muted
+				if selected {
+					ink = k.selectedText
+					tab.Background(k.selected)
+				}
+				if tab.Clicked() && !selected {
+					pg.Page = i
+					s.tick(feelSelection)
+				}
+				tab.Children(func() {
+					k.labelWeight(ui.Text(c, k.sentence(label)).FontSize(k.smallSize()).TextColor(ink).MinWidth(0).SingleLine())
+				})
 			}
 		})
 	})
-	s.sheetPager(c, pg, sheetPages, func(i int) {
+	s.sheetPager(c, pg, sheetPages, func(i int, height float32) {
 		switch i {
 		case sheetPlaying:
-			s.sheetPlayingPage(c)
+			s.sheetPlayingPage(c, height)
 		case sheetLyrics:
 			s.sheetLyricsPage(c)
 		case sheetQueue:
 			ui.Column(c).Fill().Children(func() {
-				ui.Row(c).Shrink(0).Justify(ui.End).Padding(0, 20, 4).Children(func() { s.clearQueueButton(c) })
+				if count := s.upcoming(); count > 0 {
+					ui.Row(c).Shrink(0).AlignItems(ui.Center).PaddingX(20).Children(func() {
+						ui.Text(c, locales.LibraryTrackCount(count)).FontSize(k.smallSize()).TextColor(k.muted).MinWidth(0).SingleLine()
+						ui.Spacer(c)
+						s.clearQueueButton(c)
+					})
+				}
 				s.queueEntries(c)
 			})
 		}
@@ -107,9 +123,10 @@ func (s *shell) nowSheetContent(c *ui.Context) {
 // without rebuilding all pages during the drag or settle spring. It snaps
 // across past a 25% threshold and updates Page immediately so rapid swipes
 // never stall on the previous page.
-func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page func(i int)) ui.Element {
+func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page func(i int, height float32)) ui.Element {
 	box := ui.Box(c.Key("sheet-pager")).Clip().Role(ui.RoleGroup)
-	width := box.Bounds().W
+	bounds := box.LayoutBounds()
+	width := bounds.W
 	if width <= 0 {
 		c.AnimationFrame()
 		return box
@@ -156,7 +173,7 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 		track.Children(func() {
 			for i := range count {
 				cell := ui.Box(c.Key(i)).Width(width).Shrink(0).FillHeight()
-				cell.Children(func() { page(i) })
+				cell.Children(func() { page(i, bounds.H) })
 			}
 		})
 	})
@@ -169,12 +186,14 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 // seek bar and the buttons go to the foot, and the cover to the middle of
 // the room over them, as the player apps of phones lay them out, rather
 // than leave the foot empty (#1036); on a shorter one, the page scrolls.
-func (s *shell) sheetPlayingPage(c *ui.Context) {
+func (s *shell) sheetPlayingPage(c *ui.Context, height float32) {
 	k := &s.lk
 	cur, ok := s.st.Current()
+	// A scroll view extends underneath Android's navigation bar. Its pager
+	// cell measures only the usable area above that inset.
 	page := ui.Scroll(c).Fill()
 	page.Children(func() {
-		col := ui.Column(c).Padding(8, 24, 24).Gap(16).AlignItems(ui.Center).MinHeight(page.Bounds().H)
+		col := ui.Column(c).Padding(0, 24, 12).Gap(12).AlignItems(ui.Center).MinHeight(height)
 		col.Children(func() {
 			if !ok {
 				ui.Text(c, k.words(locales.NowPlayingNothing())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).
@@ -183,16 +202,20 @@ func (s *shell) sheetPlayingPage(c *ui.Context) {
 				return
 			}
 			t := cur.Track
-			w, h := c.Size()
-			size := max(min(w-48, h*0.42), 120)
-			ui.Box(c.Key("sheet-room-above")).Grow(1)
-			// The picture of the music video that plays, or the clip of
-			// the album that loops, as the now playing page shows them
-			// (#904); else the cover.
-			if !s.sheetSleeve(c, t, size) {
-				s.cover(c, "sheet-cover", t.Artwork, size, false)
-			}
-			ui.Box(c.Key("sheet-room")).Grow(1)
+			// Give the controls their measured height before sizing the cover.
+			// The scroll view takes over when even a small cover won't fit.
+			room := ui.Box(c.Key("sheet-room")).Grow(1).Basis(0).MinHeight(120).FillWidth().Center()
+			bounds := room.LayoutBounds()
+			size := min(bounds.W, bounds.H)
+			room.Children(func() {
+				if size <= 0 {
+					c.Invalidate()
+					return
+				}
+				if !s.sheetSleeve(c, t, size) {
+					s.cover(c, "sheet-cover", t.Artwork, size, false)
+				}
+			})
 			ui.Column(c).FillWidth().Gap(4).Children(func() {
 				title := ui.Text(c, t.Title).FontSize(k.subtitleSize()).Font(k.display).MaxLines(2)
 				k.labelWeight(title)
@@ -201,9 +224,9 @@ func (s *shell) sheetPlayingPage(c *ui.Context) {
 					s.artistLinks(c, "sheet-artists", t.Artists, k.muted)
 				})
 			})
-			s.progress(c)
+			ui.Column(c).FillWidth().Gap(2).Children(func() { s.progressRow(c, true) })
 			s.transport(c)
-			actions := ui.Row(c).Gap(4).AlignItems(ui.Center)
+			actions := ui.Row(c).Gap(12).AlignItems(ui.Center)
 			if s.set.FrostedGlass {
 				actions.Padding(4, 10).Radius(24).Material(s.phoneFrost())
 			}
@@ -211,12 +234,21 @@ func (s *shell) sheetPlayingPage(c *ui.Context) {
 				s.likeButton(c, "sheet-like", t, 20)
 				s.dislikeButton(c, "sheet-dislike", t, 20)
 				// An episode has details, not lyrics: nothing to show full screen.
-				if !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Clicked() {
+				if !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Size(44, 44).Clicked() {
 					s.toggleStage()
 				}
+				more := s.iconButton(c, "sheet-more", "more", locales.TracksMoreFor(t.Title), false, 20).Size(44, 44)
+				more.Menu(func(m *ui.Menu) { s.trackMenuAt(m, t, s.st.Index) })
 			})
 		})
 	})
+}
+
+func (s *shell) sheetTransportButton(c *ui.Context, key, name, label string, main, disabled bool) ui.Element {
+	if main {
+		return s.round(c, key, name, label, true, disabled, 60, 28)
+	}
+	return s.round(c, key, name, label, false, disabled, 46, 22)
 }
 
 // sheetSleeve shows, size wide, the picture of the music video that plays,
