@@ -49,7 +49,7 @@ func (s *shell) spotifyTrackSettings() {
 			return s.set.SpotifyPlayback
 		}
 		stop := s.a.Watch(func() {
-			s.update(func() {
+			s.postUI(func() {
 				if i := slices.Index(modes, s.set.SpotifyPlayback); i >= 0 && modeSig.Peek() != i {
 					modeSig.Set(i)
 				}

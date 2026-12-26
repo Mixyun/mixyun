@@ -43,6 +43,13 @@ func TestMovingClipsRows(t *testing.T) {
 		t.Fatalf("the select is %+v", sel)
 	}
 	click(t, s, tt, "256 MB")
+	// A settings notification between opening the menu and choosing an
+	// option must not unmount the select.
+	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.ShowSpectrum = !st.ShowSpectrum }); err != nil {
+		t.Fatal(err)
+	}
+	s.drain()
+	tt.Frame()
 	click(t, s, tt, "Unlimited")
 	until(t, s, tt, "unlimited saved", func() bool {
 		return s.svc.Preferences.Get().MovingCoversMB == settings.UnlimitedMovingCovers

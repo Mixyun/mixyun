@@ -109,7 +109,7 @@ func TestMixCoverFromFile(t *testing.T) {
 	}
 	tt := tester(t, s)
 	show(s, tt, playlistPath(mix.ID))
-	until(t, s, tt, "the mix's page", func() bool { return tt.HasText("your mix") })
+	until(t, s, tt, "the mix's page", func() bool { return tt.HasText("your mix") && tt.HasText("More") })
 	chooseMixCover(t, s, tt)
 	if tt.HasText("use the songs' covers") {
 		t.Error("a mix showing its songs' covers offers them")
