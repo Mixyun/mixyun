@@ -197,8 +197,10 @@ func TestSpaceAfterClicks(t *testing.T) {
 	t.Run("jump back in", func(t *testing.T) {
 		s := playing(t)
 		tt := testerOf(t, s, 1600, 1000)
+		// The previous queue can still be playing while the tile starts its own.
+		previous := s.p.State().Queue[0].UID
 		click(t, s, tt, "Play "+testTracks[0].Title+" again")
-		s.settle(t, func(st player.State) bool { return st.Playing })
+		s.settle(t, func(st player.State) bool { return st.Playing && len(st.Queue) == 1 && st.Queue[0].UID != previous })
 		s.p.Seek(42 * time.Second)
 		s.settle(t, func(st player.State) bool { return st.Position >= 42*time.Second })
 		tt.Frame()
