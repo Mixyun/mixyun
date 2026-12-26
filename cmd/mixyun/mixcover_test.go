@@ -82,7 +82,7 @@ func shownCover(t *testing.T, s *shell, tt *ui.Tester, id string) string {
 	// it from its file.
 	until(t, s, tt, "the page's cover", func() bool {
 		l, _ := s.loads["playlist:"+id].(*loaded[media.Playlist])
-		return l != nil && len(l.value.Artwork) == 1 && l.value.Artwork[0].URL == url && s.art.get(nil, url, 64) != nil
+		return l != nil && len(l.value.Artwork) == 1 && l.value.Artwork[0].URL == url && s.art.get(url, 64) != nil
 	})
 	return path
 }
@@ -173,7 +173,7 @@ func TestMixCoverOfSong(t *testing.T) {
 	until(t, s, tt, "the mix's page", func() bool { return tt.HasText("your mix") })
 	chooseMixCover(t, s, tt)
 	for i, offered := range []bool{true, false, true} {
-		if _, ok := tt.Access("Use the cover of " + tracks[i].Title); ok != offered {
+		if _, ok := tt.AccessNamed("Use the cover of " + tracks[i].Title); ok != offered {
 			t.Errorf("the cover of %s offered: %v", tracks[i].Title, ok)
 		}
 	}

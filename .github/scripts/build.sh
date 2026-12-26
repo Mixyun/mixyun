@@ -57,6 +57,10 @@ for p in "${platforms[@]}"; do
 	linux/arm64) loader=/lib/ld-linux-aarch64.so.1 ;;
 	*) loader= ;;
 	esac
-	MYGO_LDFLAGS="${MYGO_LDFLAGS:-}${loader:+ -I $loader}" bun run build -- -platform "$p"
+	build=(bun run build -- -platform "$p")
+	if [[ $p == linux/* && ${MIXYUN_STOCK_MYGO:-0} != 1 ]]; then
+		build=(bash .github/scripts/mygo-vulkan.sh "${build[@]}")
+	fi
+	MYGO_LDFLAGS="${MYGO_LDFLAGS:-}${loader:+ -I $loader}" "${build[@]}"
 	shipped "build/${p/\//-}"
 done

@@ -68,10 +68,11 @@ export default defineConfig({
     categories: ["AudioVideo", "Audio", "Player"],
     command: "mixmusic",
     // MixMusic plays through PulseAudio, which PipeWire serves too, or
-    // ALSA. The tray icon needs AppIndicator, and keeping sign-ins in the
-    // keyring libsecret. WebKitGTK, which MyGo depends on, shows Google's
-    // sign-in to YouTube Music.
-    depends: ["libpulse0 | libasound2 | libasound2t64", "libayatana-appindicator3-1", "libsecret-1-0"],
+    // ALSA, and keeps sign-ins in the keyring with libsecret. MyGo draws
+    // with GTK 4 and shows Google's sign-in to YouTube Music in
+    // WebKitGTK 6.0, which it declares. The tray icon serves
+    // StatusNotifierItem over D-Bus and needs no library.
+    depends: ["libpulse0 | libasound2 | libasound2t64", "libsecret-1-0"],
   },
   // iPhone and iPad (docs/architecture/phones.md). Each key that phones'
   // tasks need is here from the start, so that those changes keep out of

@@ -412,7 +412,7 @@ func TestEvenLoudness(t *testing.T) {
 	for x := title.X + title.W; x < 1280 && s.svc.Preferences.Get().Loudness; x += 6 {
 		for _, y := range []float32{title.Y + title.H/2, (title.Y + desc.Y + desc.H) / 2} {
 			if s.svc.Preferences.Get().Loudness {
-				tt.ClickAt(x, y)
+				tt.ClickAt(ui.Point{X: x, Y: y})
 				s.drain()
 				tt.Frame()
 			}
@@ -430,7 +430,7 @@ func TestSettingsSectionsStay(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1800, 820)
 	show(s, tt, "/settings/audio")
-	s.pageScrolled().Y = math.MaxFloat32
+	s.pageScrolled().ScrollTo(0, math.MaxFloat32)
 	tt.Frame()
 	tt.Frame()
 	if s.pageY() < 200 {
@@ -440,7 +440,7 @@ func TestSettingsSectionsStay(t *testing.T) {
 	if !ok || tab.Bounds.Y < 0 || tab.Bounds.Y+tab.Bounds.H > 820 {
 		t.Fatalf("the Lyrics tab scrolled away: %+v, %v", tab.Bounds, ok)
 	}
-	tt.ClickAt(tab.Bounds.X+tab.Bounds.W/2, tab.Bounds.Y+tab.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: tab.Bounds.X + tab.Bounds.W/2, Y: tab.Bounds.Y + tab.Bounds.H/2})
 	s.drain()
 	tt.Frame()
 	if got := s.router.Path(); got != "/settings/lyrics" {
@@ -449,16 +449,16 @@ func TestSettingsSectionsStay(t *testing.T) {
 
 	// A window too short for the list: it stays where it is as the page
 	// scrolls, and scrolls on its own down to About.
-	tt.SetSize(1800, 520)
+	tt.Resize(1800, 520)
 	show(s, tt, "/settings/audio")
-	s.pageScrolled().Y = math.MaxFloat32
+	s.pageScrolled().ScrollTo(0, math.MaxFloat32)
 	tt.Frame()
 	tt.Frame()
 	general, ok := tt.AccessByRole(ui.RoleTab, "general")
 	if !ok {
 		t.Fatal("no general tab")
 	}
-	tt.Wheel(general.Bounds.X+20, general.Bounds.Y+60, 0, 2000)
+	tt.Wheel(ui.Point{X: general.Bounds.X + 20, Y: general.Bounds.Y + 60}, 0, 2000, false, 0)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -477,7 +477,7 @@ func TestSpectrumPreferences(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing %q", text)
 		}
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
 	}
 	click("Bottom of cover")
@@ -488,7 +488,7 @@ func TestSpectrumPreferences(t *testing.T) {
 		if !ok {
 			t.Fatal("missing spectrum switch")
 		}
-		tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 		until(t, s, tt, "spectrum toggle saved", func() bool { return s.svc.Preferences.Get().ShowSpectrum == enabled })
 		if s.svc.Preferences.Get().SpectrumPosition != settings.SpectrumPlayerBar {
 			t.Fatal("toggle reset spectrum position")

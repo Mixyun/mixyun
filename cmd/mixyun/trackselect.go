@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
@@ -58,7 +59,7 @@ const (
 // it does once it's clicked.
 type pickAction struct {
 	order int
-	build func(s *shell, c *ui.Context, tracks []media.Track)
+	build func(s *shell, tracks []media.Track)
 }
 
 // pickActions are the bar's buttons, by their orders.
@@ -68,7 +69,7 @@ var pickActions []pickAction
 // init() in its feature's file, at order among the others. Orders go up in
 // tens, so that a new one slots in between; two at the same order stop
 // MixMusic at start-up, so that the tests catch it.
-func addPickAction(order int, build func(*shell, *ui.Context, []media.Track)) {
+func addPickAction(order int, build func(*shell, []media.Track)) {
 	i, taken := slices.BinarySearchFunc(pickActions, order, func(a pickAction, order int) int { return cmp.Compare(a.order, order) })
 	if taken {
 		panic(fmt.Sprintf("two actions of the selected tracks at %d", order))
@@ -97,19 +98,45 @@ func (s *shell) pickIn(key string) {
 	*p = trackPicks{list: key, page: s.router.Location(), ids: map[string]bool{}, shown: shown, seq: p.seq + 1}
 }
 
-// set selects t, or lets it go.
-func (p *trackPicks) set(t media.Track, on bool) {
+// set selects t, or lets it go, and reports whether it changed.
+func (p *trackPicks) set(t media.Track, on bool) bool {
 	if p.ids[t.ID] == on {
-		return
+		return false
 	}
 	p.seq++
 	if on {
 		p.ids[t.ID] = true
 		p.tracks = append(p.tracks, t)
-		return
+		return true
 	}
 	delete(p.ids, t.ID)
 	p.tracks = slices.DeleteFunc(p.tracks, func(x media.Track) bool { return x.ID == t.ID })
+	return true
+}
+
+// pickSignals are the revision signals of the tracks selected, by shell.
+var pickSignals = map[*shell]*ui.Signal[uint64]{}
+
+func (s *shell) picksSignal() *ui.Signal[uint64] {
+	sig := pickSignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(uint64(0))
+		pickSignals[s] = sig
+	}
+	return sig
+}
+
+// touchPicks rebuilds the bar of the tracks selected.
+func (s *shell) touchPicks() {
+	sig := s.picksSignal()
+	sig.Set(sig.Peek() + 1)
+}
+
+// picksChanged rebuilds the bar of the tracks selected and the list they
+// show in.
+func (s *shell) picksChanged() {
+	s.refreshPageView()
+	s.touchPicks()
 }
 
 // pickClick does what a click on the row of t, at i of the list of key
@@ -119,32 +146,46 @@ func (p *trackPicks) set(t media.Track, on bool) {
 // does nothing otherwise.
 func (s *shell) pickClick(key string, i int, t media.Track, tracks []media.Track, mods ui.Modifiers) {
 	p := &s.picks
+	stale := len(p.shown) == 0 || len(p.shown) != len(tracks) || len(tracks) > 0 && &p.shown[0] != &tracks[0]
+	changed := false
 	switch {
 	case mods&ui.Shift != 0:
 		s.pickIn(key)
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
 		s.pickRange(tracks, i)
+		changed = true
 	case mods&ui.Cmd != 0:
 		s.pickIn(key)
-		p.set(t, !p.ids[t.ID])
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
+		changed = p.set(t, !p.ids[t.ID]) || changed
 		p.anchor = t.ID
 	case s.picking(key):
-		p.set(t, !p.ids[t.ID])
+		changed = p.set(t, !p.ids[t.ID])
 		p.anchor = t.ID
+	}
+	if changed {
+		s.picksChanged()
 	}
 }
 
 // pickRange selects the tracks of tracks from the anchor to the one at i,
 // as Shift-click does, or that one alone when the list holds no anchor;
 // the anchor stays, so that another Shift-click ranges from it again.
-func (s *shell) pickRange(tracks []media.Track, i int) {
+func (s *shell) pickRange(tracks []media.Track, i int) bool {
 	p := &s.picks
 	from := slices.IndexFunc(tracks, func(x media.Track) bool { return x.ID == p.anchor })
 	if from < 0 {
 		from, p.anchor = i, tracks[i].ID
 	}
+	changed := false
 	for _, t := range tracks[min(from, i) : max(from, i)+1] {
-		p.set(t, true)
+		changed = p.set(t, true) || changed
 	}
+	return changed
 }
 
 // pickList takes the list of key as its frame builds it, of tracks: what
@@ -161,7 +202,7 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 		p.seq++
 	}
 	if s.picking(key) {
-		list.Padding(0, 0, pickBar+pickGap)
+		list.Style(style.Padding(0, 0, pickBar+pickGap))
 	}
 }
 
@@ -169,71 +210,84 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 // built tracks, select as pickClick tells, and show it selected: tinted,
 // but as the track that plays, which the accent floods.
 func (s *shell) pickRow(row ui.Element, key string, i int, t media.Track, tracks []media.Track, current bool) {
-	if row.Clicked() {
-		s.pickClick(key, i, t, tracks, row.ClickModifiers())
-	}
+	row.OnClick(func() {
+		s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
+	})
 	if current || !s.picking(key) || !s.picks.ids[t.ID] {
 		return
 	}
 	k := &s.lk
-	if row.Hovered() {
-		row.Background(k.accent.Alpha(0.24))
-	} else {
-		row.Background(k.accent.Alpha(0.16))
-	}
+	row.Style(style.Background(k.accent.Alpha(0.16)), style.Hover(style.Background(k.accent.Alpha(0.24))))
 }
 
 // pickBox is the check box at the start of the row of t, at i of the list
 // of key whose frame built tracks, while the list has tracks selected:
 // checked when t is. A click selects t or lets it go, and with Shift
 // selects the rows from the anchor to it.
-func (s *shell) pickBox(c *ui.Context, key string, i int, t media.Track, tracks []media.Track) {
+func (s *shell) pickBox(key string, i int, t media.Track, tracks []media.Track) {
 	if !s.picking(key) {
 		return
 	}
 	k := &s.lk
 	p := &s.picks
-	on := p.ids[t.ID]
-	box := s.pointerKeys(ui.CheckboxBase(c.Key(key+"-pick-"+count(i)), &on)).Label(locales.TrackSelectRow(t.Title)).
-		Size(24, 24).Center().Cursor(ui.CursorPointer)
-	if box.Changed() {
-		if box.ClickModifiers()&ui.Shift != 0 {
+	on := ui.NewSignal(p.ids[t.ID])
+	box := s.pointerKeys(ui.CheckboxBase(on).Key(key+"-pick-"+count(i))).Label(locales.TrackSelectRow(t.Title)).
+		Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer),
+			style.FocusVisible(style.Shadow(style.BoxShadow{Spread: 2, Color: k.accent})))
+	box.OnChange(func() {
+		if ui.Current().Modifiers()&ui.Shift != 0 {
 			s.pickRange(tracks, i)
-		} else {
-			p.set(t, on)
+			on.Set(p.ids[t.ID])
+			s.picksChanged()
+			return
+		}
+		if p.set(t, on.Peek()) {
 			p.anchor = t.ID
+			s.picksChanged()
 		}
-	}
+	})
 	box.Children(func() {
-		face := ui.Box(c).Size(18, 18).Radius(4).Center()
-		if p.ids[t.ID] {
-			face.Background(k.accent).Children(func() {
-				ui.Icon(c, icon("check")).FontSize(14).TextColor(k.accentText)
+		face := ui.Box().Style(
+			style.Width(18), style.Height(18), style.Radius(4), style.Align(style.Center), style.Justify(style.Center),
+			style.BorderWidth(2), style.BorderColor(k.outline),
+			style.Dynamic(func() style.Attr {
+				if on.Get() {
+					return style.Of(style.Background(k.accent), style.BorderWidth(0))
+				}
+				return style.Attr{}
+			}),
+		)
+		face.Children(func() {
+			ui.Show(on, func() {
+				ui.Icon(icon("check")).Style(style.FontSize(14), style.TextColor(k.accentText))
 			})
-		} else {
-			face.Border(2, k.outline)
-		}
-		if box.FocusVisible() {
-			face.Shadow(0, 0, 0, 2, k.accent)
-		}
+		})
 	})
 }
 
 // pickItem is the item of the menu of the row of t that selects it, or
 // lets it go: the way to start a selection without the keys.
-func (s *shell) pickItem(m *ui.Menu, key string, t media.Track) {
+func (s *shell) pickItem(m *ui.Menu, key string, t media.Track, tracks []media.Track) {
 	m.Separator()
 	if s.picking(key) && s.picks.ids[t.ID] {
-		if m.Item(locales.TrackSelectDeselect()).Chosen() {
-			s.picks.set(t, false)
-		}
+		m.Item(locales.TrackSelectDeselect()).OnClick(func() {
+			if s.picks.set(t, false) {
+				s.picksChanged()
+			}
+		})
 		return
 	}
-	if m.Item(locales.TrackSelectItem()).Chosen() {
+	m.Item(locales.TrackSelectItem()).OnClick(func() {
+		p := &s.picks
+		stale := len(p.shown) == 0 || len(p.shown) != len(tracks) || len(tracks) > 0 && &p.shown[0] != &tracks[0]
 		s.pickIn(key)
-		s.picks.set(t, true)
-		s.picks.anchor = t.ID
-	}
+		if stale {
+			p.shown, p.seq = tracks, p.seq+1
+		}
+		p.set(t, true)
+		p.anchor = t.ID
+		s.picksChanged()
+	})
 }
 
 // inOrder returns the tracks selected in their list's order, those the
@@ -268,57 +322,71 @@ func (p *trackPicks) inOrder() []media.Track {
 }
 
 // clearPicks lets the tracks selected go.
-func (s *shell) clearPicks() { s.picks = trackPicks{seq: s.picks.seq + 1} }
+func (s *shell) clearPicks() {
+	s.picks = trackPicks{seq: s.picks.seq + 1}
+	s.picksChanged()
+}
 
 // picksBar is the bar of the tracks selected, above the player bar: how
 // many, Select all while the list shows more, the actions, and a button
 // that lets them go, as Escape does. Another page lets them go too.
-func (s *shell) picksBar(c *ui.Context) {
+func (s *shell) picksBar() {
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if len(s.picks.ids) > 0 {
+			s.clearPicks()
+		}
+	})
+	rev := s.picksSignal()
+	ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
+		s.picksBarContent()
+	})
+}
+
+func (s *shell) picksBarContent() {
 	p := &s.picks
 	if len(p.ids) == 0 {
 		return
 	}
-	if p.page != s.router.Location() {
-		s.clearPicks()
-		return
-	}
-	if c.Shortcut(0, ui.KeyEscape) {
-		s.clearPicks()
+	if p.page != ui.Untrack(s.router.Location) {
+		*p = trackPicks{seq: p.seq + 1}
 		return
 	}
 	k := &s.lk
 	tracks := p.inOrder()
 	// Over the main pane, between the rail and the side panel, or above
 	// the phone's player bar and tabs.
-	right, foot := float32(0), k.barRoom()+s.playerExtra(c)
+	right, foot := float32(0), k.barRoom()+s.playerExtra()
 	switch {
 	case s.phone.on:
 		foot = s.phone.foot
 	case s.panel != "":
-		right = s.panelWidth(c)
+		right = s.panelWidth()
 		if k.floating {
 			right += floatMargin
 		}
 	}
-	ui.Row(c.Key("picks")).Absolute().Left(s.railWidth()).Right(right).Bottom(foot+pickGap).Padding(0, 16).
-		Justify(ui.Center).PassThrough().Children(func() {
-		bar := ui.Row(c.Key("picks-bar")).MinHeight(pickBar).Padding(8, 8, 8, 20).Gap(8).Wrap().AlignItems(ui.Center).
-			Justify(ui.Center).Radius(k.round(pickBar)).Background(k.raised).Border(1, k.border).
-			Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, 0.3)).Shrink(1).MinWidth(0).Label(locales.TrackSelectBar())
+	ui.Row().Key("picks").Style(style.Position(style.Absolute), style.Left(s.railWidth()), style.Right(right), style.Bottom(foot+pickGap), style.Padding(0, 16), style.Justify(style.Center)).PassThrough(true).Children(func() {
+		bar := ui.Row().Key("picks-bar").Style(style.MinHeight(pickBar), style.Padding(8, 8, 8, 20), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(k.round(pickBar)), style.Background(k.raised), style.BorderWidth(1), style.BorderColor(k.border), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, 0.3)}), style.Shrink(1), style.MinWidth(0)).Label(locales.TrackSelectBar())
 		bar.Children(func() {
-			ui.Text(c, k.sentence(locales.TrackSelectCount(len(tracks)))).FontSize(k.bodySize()).FontFeatures("tnum").
-				SingleLine().Shrink(0).Margin(0, 8, 0, 0)
-			if p.inShown < len(p.shown) && s.link(c, "picks-all", locales.TrackSelectAll()) {
-				for _, t := range p.shown {
-					p.set(t, true)
-				}
+			ui.Text(k.sentence(locales.TrackSelectCount(len(tracks)))).Style(style.FontSize(k.bodySize()), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true), style.Margin(0, 8, 0, 0))
+			if p.inShown < len(p.shown) {
+				link := s.linkOf(k.sentence(locales.TrackSelectAll()), "").Style(style.FontSize(k.smallSize()))
+				link.OnClick(func() {
+					changed := false
+					for _, t := range p.shown {
+						changed = p.set(t, true) || changed
+					}
+					if changed {
+						s.picksChanged()
+					}
+				})
 			}
 			for _, a := range pickActions {
-				a.build(s, c, tracks)
+				a.build(s, tracks)
 			}
-			if s.iconButton(c, "picks-clear", "close", locales.TrackSelectClear(), false, 16).Clicked() {
+			s.iconButton("picks-clear", "close", locales.TrackSelectClear(), false, 16).OnClick(func() {
 				s.clearPicks()
-			}
+			})
 		})
 	})
 }
@@ -326,26 +394,26 @@ func (s *shell) picksBar(c *ui.Context) {
 func init() { addPickAction(10, (*shell).queuePicked) }
 
 // queuePicked is the bar's Add to queue.
-func (s *shell) queuePicked(c *ui.Context, tracks []media.Track) {
-	if s.button(c, "picks-queue", locales.TrackSelectAddQueue(), false).Label(locales.TrackSelectAddQueueLabel()).Clicked() {
+func (s *shell) queuePicked(tracks []media.Track) {
+	s.button("picks-queue", locales.TrackSelectAddQueue(), false).Label(locales.TrackSelectAddQueueLabel()).OnClick(func() {
 		s.p.Enqueue(tracks)
-		s.notes = append(s.notes, notice(locales.TrackSelectQueued(len(tracks))))
-	}
+		s.pushNote(notice(locales.TrackSelectQueued(len(tracks))))
+	})
 }
 
 func init() { addPickAction(20, (*shell).mixPicked) }
 
 // mixPicked is the bar's Add to mix: a new mix of the tracks, or one of
 // the user's.
-func (s *shell) mixPicked(c *ui.Context, tracks []media.Track) {
-	s.button(c, "picks-mix", locales.TrackSelectAddMix(), false).Label(locales.TrackSelectAddMixLabel()).Menu(func(m *ui.Menu) { s.mixItems(m, tracks) })
+func (s *shell) mixPicked(tracks []media.Track) {
+	s.button("picks-mix", locales.TrackSelectAddMix(), false).Label(locales.TrackSelectAddMixLabel()).Menu(func(m *ui.Menu) { s.mixItems(m, tracks) })
 }
 
 func init() { addPickAction(30, (*shell).downloadPicked) }
 
 // downloadPicked is the bar's Download, while some of the tracks download
 // and aren't downloaded, nor waiting to be.
-func (s *shell) downloadPicked(c *ui.Context, tracks []media.Track) {
+func (s *shell) downloadPicked(tracks []media.Track) {
 	p := &s.picks
 	if v := s.kept.Version(); p.todoAt != p.seq || p.todoKept != v || p.todo == nil {
 		p.todo = slices.DeleteFunc(s.downloadableOf(tracks), func(t media.Track) bool {
@@ -353,7 +421,9 @@ func (s *shell) downloadPicked(c *ui.Context, tracks []media.Track) {
 		})
 		p.todoAt, p.todoKept = p.seq, v
 	}
-	if len(p.todo) > 0 && s.button(c, "picks-download", locales.TrackSelectDownload(), false).Label(locales.TrackSelectDownloadLabel()).Clicked() {
-		s.download(p.todo)
+	if len(p.todo) > 0 {
+		s.button("picks-download", locales.TrackSelectDownload(), false).Label(locales.TrackSelectDownloadLabel()).OnClick(func() {
+			s.download(p.todo)
+		})
 	}
 }

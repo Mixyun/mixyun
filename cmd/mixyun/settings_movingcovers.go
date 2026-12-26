@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -10,12 +8,10 @@ func init() { addSettings("content", 50, (*shell).movingCoverSettings) }
 
 // movingCoverSettings play the covers that move, in Settings › Content,
 // beside the picture of music videos (movingcover.go).
-func (s *shell) movingCoverSettings(c *ui.Context) {
-	s.group(c, locales.MovingCoversGroup(), func() {
-		s.row(c, locales.MovingCoversShow(), locales.MovingCoversDesc(), func() {
-			if s.switchOf(c.Key("moving-covers"), &s.set.MovingCovers).Label(locales.MovingCoversShow()).Changed() {
-				s.save()
-			}
+func (s *shell) movingCoverSettings() {
+	s.group(locales.MovingCoversGroup(), func() {
+		s.row(locales.MovingCoversShow(), locales.MovingCoversDesc(), func() {
+			s.settingsSwitch(&s.set.MovingCovers, locales.MovingCoversShow(), s.save)
 		}, "gif animated animation")
 	})
 }

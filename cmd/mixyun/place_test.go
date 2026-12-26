@@ -48,6 +48,7 @@ func TestPlaceComesBack(t *testing.T) {
 		t.Fatal("the scroll was given up before the playlist loaded")
 	}
 	longPlaylist(next, p.ID, p.Title, 80)
+	next.refreshPageView()
 	for range 3 {
 		ntt.Frame()
 	}
@@ -77,6 +78,7 @@ func TestPlaceLeftAlone(t *testing.T) {
 	scrollBy(tt, 100)
 	scrolled := s.pageY()
 	longPlaylist(s, "yt:PLlong", "Late night drive", 80)
+	s.refreshPageView()
 	for range 3 {
 		tt.Frame()
 	}
@@ -94,9 +96,8 @@ func TestPlaceLeftAlone(t *testing.T) {
 	if s.back == nil {
 		t.Fatal("20 tracks scrolled as far as 3000")
 	}
-	// Expire the deadline even when two reads fall on the same clock tick.
-	s.back.until = time.Now().Add(-time.Second)
-	tt.Frame()
+	// Expire the deadline.
+	tt.Advance(placeWait)
 	tt.Frame()
 	if s.back != nil || s.pageY() == 0 {
 		t.Errorf("after placeWait, the page went to %v", s.pageY())

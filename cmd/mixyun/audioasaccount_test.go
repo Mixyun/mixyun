@@ -49,6 +49,7 @@ func TestAudioAsAccountRow(t *testing.T) {
 	}
 
 	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{YouTube: app.YouTubeAccount{SignedIn: true}}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText(audioAsAccountDescription()) || tt.HasText(signedOut) {
 		t.Errorf("signed in, the row asks to sign in: %q", tt.Texts())

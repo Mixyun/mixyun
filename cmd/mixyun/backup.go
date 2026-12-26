@@ -20,26 +20,33 @@ var restartApp = func(sys *app.System) { sys.Restart() }
 
 // backupSettings export a backup of what the user made in Mixyun, and
 // import one (#7).
-func (s *shell) backupSettings(c *ui.Context) {
-	s.group(c, locales.BackupGroup(), func() {
-		s.row(c, locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
-			if s.button(c, "backup-export", locales.BackupExportButton(), false).Clicked() {
+func (s *shell) backupSettings() {
+	s.group(locales.BackupGroup(), func() {
+		s.row(locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
+			s.button("backup-export", locales.BackupExportButton(), false).OnClick(func() {
 				s.exportBackup()
-			}
+			})
 		}, "backup export move computer")
-		s.row(c, locales.BackupImportTitle(), locales.BackupImportAbout(), func() {
-			if s.button(c, "backup-import", locales.BackupImportButton(), false).Clicked() {
+		s.row(locales.BackupImportTitle(), locales.BackupImportAbout(), func() {
+			s.button("backup-import", locales.BackupImportButton(), false).OnClick(func() {
 				s.chooseBackup()
-			}
+			})
 		}, "backup import restore move computer")
 	})
 	message, button := locales.BackupImportConfirm(), locales.BackupImportConfirmButton()
 	if onPhone {
 		message, button = locales.BackupImportPhoneConfirm(), locales.BackupImportButton()
 	}
-	if s.confirm(c, "import-backup", &s.importing, locales.BackupImportTitle(), message, button) {
+	open := ui.NewSignal(s.importing)
+	s.confirm("import-backup", open, locales.BackupImportTitle(), message, button, func() {
+		s.importing = false
 		s.importBackup(s.importPath)
-	}
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev {
+			s.importing = false
+		}
+	})
 }
 
 // backupFilters are the files a backup is.
@@ -70,10 +77,10 @@ func (s *shell) exportBackup() {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.BackupSaved(filepath.Base(path))))
+			s.pushNote(notice(locales.BackupSaved(filepath.Base(path))))
 		})
 	}()
 }
@@ -104,7 +111,7 @@ func (s *shell) chooseBackup() {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(paths) > 0:
 				// The question is asked in Settings › Cloud sync, also of the
 				// command palette.
@@ -122,11 +129,11 @@ func (s *shell) importBackup(path string) {
 	phone := onPhone
 	go func() {
 		if _, err := s.svc.System.ImportBackup(path); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 			return
 		}
 		if phone {
-			s.update(func() { s.notes = append(s.notes, notice(locales.BackupImportPending())) })
+			s.update(func() { s.pushNote(notice(locales.BackupImportPending())) })
 		} else {
 			restartApp(s.svc.System)
 		}

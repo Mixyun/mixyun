@@ -19,6 +19,7 @@ func TestStageBallTouchesTheLettersInEveryStyle(t *testing.T) {
 		t.Run(string(id), func(t *testing.T) {
 			s, tt := stageOn(t, stageSong, 14000*time.Millisecond, false)
 			s.set.LyricsStyle = id
+			s.refreshChrome()
 			s.drain()
 			tt.Frame()
 			tt.Advance(time.Second)
@@ -35,7 +36,7 @@ func TestStageBallTouchesTheLettersInEveryStyle(t *testing.T) {
 			size := rig.cur.size
 			st := lyricStyleOf(id)
 			words := stageSong[3].Words
-			font := ui.Font{Family: st.family, Size: size, Weight: st.weight, LineHeight: st.leading}
+			font := ui.Font{Family: st.family, Size: size, Weight: st.weight}
 			var dir ui.Direction
 			g := shapeSung(sungKey{stageSong[3].Text, font, r.W, dir}, words)
 			img := tt.Image()
@@ -76,6 +77,7 @@ func TestStageBallTouchesTheLettersInEveryStyle(t *testing.T) {
 func TestStageBallInAZoomedWindow(t *testing.T) {
 	s, tt := stageOn(t, stageSong, 14000*time.Millisecond, false)
 	s.set.Zoom = 1.25
+	s.refreshChrome()
 	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)
