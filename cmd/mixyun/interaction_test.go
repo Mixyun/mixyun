@@ -37,7 +37,7 @@ func testerOf(t testing.TB, s *shell, w, h int) *ui.Tester {
 	if _, ok := s.loads["release"]; !ok {
 		s.loads["release"] = &loaded[app.Release]{done: true}
 	}
-	tt := ui.NewTester(s.view, w, h)
+	tt := ui.NewTester(s.view, float32(w), float32(h))
 	tt.Frame()
 	return tt
 }
@@ -46,6 +46,9 @@ func testerOf(t testing.TB, s *shell, w, h int) *ui.Tester {
 func show(s *shell, tt *ui.Tester, path string) {
 	s.navigate(path)
 	s.drain()
+	s.refreshPageView()
+	s.refreshChrome()
+	s.refreshDialogs()
 	tt.Frame()
 	tt.Advance(time.Second)
 }
@@ -245,11 +248,13 @@ func TestQueueMadeWithAI(t *testing.T) {
 		t.Error("a track it plays says it's passed over")
 	}
 	s.panel = ""
+	s.refreshChrome()
 	tt.Frame()
 	if !tt.HasText("next · Windowlicker - Aphex Twin") {
 		t.Errorf("the player bar doesn't name what plays next: %q", tt.Texts())
 	}
 	s.panel = "queue"
+	s.refreshChrome()
 	tt.Frame()
 	click(t, s, tt, "Play "+testTracks[2].Title)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Index == 2 })
@@ -275,9 +280,9 @@ func TestAlbumPlayPastAI(t *testing.T) {
 // it or download what replaces it, and what's new.
 func TestUpdateOffer(t *testing.T) {
 	s := newTestShell(t)
-	s.offer = &app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
+	s.setOffer(&app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
 		Download: "https://github.com/fzn0x/mixmusic/releases/download/v9.9.9/mixmusic-9.9.9-linux-amd64.deb",
-		File:     "mixmusic-9.9.9-linux-amd64.deb"}
+		File:     "mixmusic-9.9.9-linux-amd64.deb"})
 	tt := tester(t, s)
 	u := s.svc.System.Updates()
 	act := downloadLabel(u.Kind)
@@ -422,6 +427,7 @@ func TestLyricsCredit(t *testing.T) {
 		}
 	}
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "LRCLIB", Lines: []lyrics.Line{{TimeMs: 0, Text: "Paper kites"}}}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("lyrics from LRCLIB") || tt.HasText("submitted by") {
 		t.Errorf("LRCLIB's credit: %q", tt.Texts())
@@ -449,6 +455,7 @@ func TestLyricsTryAgain(t *testing.T) {
 	}
 
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("No lyrics found for this track: %w", lyrics.ErrNotFound)}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText(locales.LyricsNotFound()) || tt.HasText("try again") {
 		t.Errorf("a track without lyrics shows %q", tt.Texts())
@@ -456,6 +463,7 @@ func TestLyricsTryAgain(t *testing.T) {
 
 	// LRCLIB was too busy to look everywhere: trying again may find some.
 	s.loads[key] = &loaded[lyrics.Lyrics]{done: true, err: fmt.Errorf("No lyrics found for this track: %w", lyrics.ErrNotFoundYet)}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("try again") {
 		t.Errorf("a track LRCLIB was too busy for shows %q", tt.Texts())
@@ -577,7 +585,7 @@ func TestAddToYouTubePlaylistListsYours(t *testing.T) {
 	}
 	tt.CloseMenu()
 	open()
-	if err := tt.ChooseMenuItem("Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := tt.ChooseMenuItem("Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("the submenu says the user has no playlists: %v", err)
 	}
 	tt.CloseMenu()
@@ -651,6 +659,7 @@ func TestYouTubePlaylistsAhead(t *testing.T) {
 	signIn := func() {
 		t.Helper()
 		s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{YouTube: app.YouTubeAccount{SignedIn: true}}}
+		s.refreshPageView()
 		tt.Frame()
 		if youtubeOwn(s) == nil {
 			t.Fatal("signed in, the window didn't ask for the user's playlists")
@@ -658,7 +667,7 @@ func TestYouTubePlaylistsAhead(t *testing.T) {
 		s.settle(t, func(player.State) bool { return youtubeOwn(s).done })
 	}
 	signIn()
-	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Loading your playlists…"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Loading your playlists…"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("the first menu says they load: %v", err)
 	}
 	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", ownPlaylist.Title); err != nil {
@@ -714,7 +723,7 @@ func TestYouTubePlaylistsLate(t *testing.T) {
 	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "Couldn't load your playlists"); err == nil || !strings.Contains(err.Error(), "disabled") {
 		t.Errorf("once YouTube failed, the menu: %v", err)
 	}
-	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "no item") {
+	if err := trackMenuChoice(t, tt, "Add to YouTube Music playlist", "No playlists of yours"); err == nil || !strings.Contains(err.Error(), "menu item") {
 		t.Errorf("once YouTube failed, the menu says the user has none: %v", err)
 	}
 	for range 3 {
@@ -1055,8 +1064,8 @@ func TestSaveAsMix(t *testing.T) {
 	tt := tester(t, s)
 	show(s, tt, "/album/al-x")
 	menu := s.collectionMenu("Mezzanine", testTracks[:2], "", media.SourceYouTube, "")
-	tt2 := ui.NewTester(func(c *ui.Context) {
-		ui.Button(c, "More").Menu(menu)
+	tt2 := ui.NewTester(func() {
+		ui.Button("More").Menu(menu)
 	}, 200, 100)
 	if err := tt2.Click("More"); err != nil {
 		t.Fatal(err)
@@ -1084,7 +1093,7 @@ func TestCopyIntoMix(t *testing.T) {
 	s := newTestShell(t)
 	items := func(importID string) []string {
 		menu := s.collectionMenu("Chill", testTracks[:2], "", media.SourceYouTube, importID)
-		tt := ui.NewTester(func(c *ui.Context) { ui.Button(c, "More").Menu(menu) }, 200, 100)
+		tt := ui.NewTester(func() { ui.Button("More").Menu(menu) }, 200, 100)
 		if err := tt.Click("More"); err != nil {
 			t.Fatal(err)
 		}
@@ -1209,7 +1218,7 @@ func TestShelfArrows(t *testing.T) {
 	click(t, s, tt, "Scroll Albums for you on")
 	tt.Advance(time.Second)
 	tt.Frame()
-	if st := s.shelfScroll["/ home:youtube-0"]; st == nil || st.X <= 0 {
+	if st := s.shelfScroll["/ home:youtube-0"]; st == nil || st.X() <= 0 {
 		t.Errorf("the shelf didn't scroll on: %+v", st)
 	}
 }
@@ -1219,7 +1228,7 @@ func TestActionToasts(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	ran := false
-	s.actionToasts = append(s.actionToasts, actionToast{message: "Installed Neon Nights", action: "use it", run: func() { ran = true }})
+	s.pushActionToast(actionToast{message: "Installed Neon Nights", action: "use it", run: func() { ran = true }})
 	tt.Frame()
 	if !tt.HasText("Installed Neon Nights") {
 		t.Fatalf("no toast: %q", tt.Texts())
@@ -1312,7 +1321,7 @@ func TestLyricsScrolledStay(t *testing.T) {
 	if !ok {
 		t.Fatalf("no lyrics: %q", tt.Texts())
 	}
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 120)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 120)
 	tt.Frame()
 	if time.Since(s.lyricsView.page.userAt) > time.Second {
 		t.Error("scrolling the lyrics wasn't noticed")
@@ -1468,12 +1477,12 @@ func TestQueueDrag(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("the queue doesn't list the tracks: %q", tt.Texts())
 	}
-	tt.Press(from.X+4, from.Y+4)
+	tt.Press(ui.Point{X: from.X + 4, Y: from.Y + 4}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(from.X+4, from.Y+4+(to.Y-from.Y)*step/8)
+		tt.MoveTo(ui.Point{X: from.X + 4, Y: from.Y + 4 + (to.Y-from.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(to.X+4, to.Y+4)
+	tt.Release(ui.Point{X: to.X + 4, Y: to.Y + 4})
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return st.Queue[1].Track.ID == testTracks[4].ID })
 	if got := s.p.State().Queue[2].Track.ID; got != testTracks[1].ID {
@@ -1500,18 +1509,18 @@ func TestDayChart(t *testing.T) {
 		t.Fatalf("no chart: %q", tt.Texts())
 	}
 	today := describeDay(days[n-1])
-	tt.Move(plot.X+plot.W-4, plot.Y+plot.H/2)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W - 4, Y: plot.Y + plot.H/2})
 	tt.Frame()
 	if !tt.HasText(today) {
 		t.Fatalf("the pointer on today's column doesn't tell it: %q", tt.Texts())
 	}
-	tt.Move(plot.X+plot.W/2, plot.Y-80)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W/2, Y: plot.Y - 80})
 	tt.Frame()
 	if tt.HasText(today) {
 		t.Error("the tip stays as the pointer leaves the chart")
 	}
 	tt.Click("Minutes listened each day")
-	tt.Move(plot.X+plot.W/2, plot.Y-80)
+	tt.MoveTo(ui.Point{X: plot.X + plot.W/2, Y: plot.Y - 80})
 	tt.Key(0, ui.KeyEnd)
 	tt.Key(0, ui.KeyLeft)
 	yesterday := describeDay(days[n-2])
@@ -1641,6 +1650,7 @@ func TestAboutRelease(t *testing.T) {
 		t.Errorf("About doesn't say the copy is a %s", build)
 	}
 	s.loads["release"] = &loaded[app.Release]{done: true, value: app.Release{Version: "0.4.0"}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("This is the newest version") || tt.HasText("is out") {
 		t.Errorf("the newest version shows as %q", tt.Texts())
@@ -1670,7 +1680,7 @@ func TestSearchSuggestions(t *testing.T) {
 	if _, ok := s.loads["suggest:"]; ok {
 		t.Error("the recent searches stay as they were before the search")
 	}
-	s.query = ""
+	s.setSearchQuery("")
 	tt.Frame()
 	tt.Type("daft")
 	if tt.HasText("daft punk") {
@@ -1719,7 +1729,7 @@ func TestSearchAgainOnPhones(t *testing.T) {
 	show(s, tt, searchPath("boards of canada"))
 	s.searchBox.Focus()
 	tt.Frame()
-	s.query = ""
+	s.setSearchQuery("")
 	tt.Frame()
 	tt.Compose("M2m", 3)
 	if s.query != "" {
@@ -1746,21 +1756,45 @@ func TestNarrowRail(t *testing.T) {
 	if s.railFolded() || s.svc.Preferences.Get().SidebarCollapsed {
 		t.Fatalf("unfolding in a narrow window: folded %v, in the settings %v", s.railFolded(), s.svc.Preferences.Get().SidebarCollapsed)
 	}
-	tt.SetSize(1280, 820)
-	tt.SetSize(1100, 820)
+	tt.Resize(1280, 820)
+	tt.Resize(1100, 820)
 	if !s.railFolded() {
 		t.Error("the rail stays unfolded as the window turns narrow again")
 	}
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	if s.railFolded() {
 		t.Fatal("the wide window's rail is folded")
 	}
-	tt.Click("Collapse the sidebar")
-	// As the app tells the window of the settings it saved.
-	s.refresh()
-	tt.Frame()
-	if !s.svc.Preferences.Get().SidebarCollapsed || !s.railFolded() {
-		t.Error("folding the wide window's rail doesn't keep it in the settings")
+	for _, folded := range []bool{true, false} {
+		button, next := "Collapse the sidebar", "Expand the sidebar"
+		if !folded {
+			button, next = next, button
+		}
+		if err := tt.Click(button); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if s.svc.Preferences.Get().SidebarCollapsed != folded || s.railFolded() != folded || !tt.HasText(next) {
+			t.Fatalf("after %q: saved=%v folded=%v, want %q", button, s.svc.Preferences.Get().SidebarCollapsed, s.railFolded(), next)
+		}
+	}
+}
+
+func TestFoldedRailMixes(t *testing.T) {
+	s := newTestShell(t)
+	mix, err := s.svc.Collection.CreatePlaylist("Night drive", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := testerOf(t, s, 1100, 540)
+	if err := tt.Click("Your mixes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(mix.Title); err != nil {
+		t.Fatal(err)
+	}
+	if !s.railFolded() || s.router.Path() != playlistPath(mix.ID) {
+		t.Fatalf("opening a mix: folded=%v path=%q", s.railFolded(), s.router.Path())
 	}
 }
 
@@ -1837,4 +1871,45 @@ func TestFitIn(t *testing.T) {
 			t.Errorf("%s: %+v in %+v went to %+v, want %+v", c.name, c.r, c.work, got, c.want)
 		}
 	}
+}
+
+// menuLabels lists the items of the menu showing, whether the system's or
+// one drawn in the window (in a phone's layout).
+func menuLabels(tt *ui.Tester) []string {
+	if m := tt.Menu(); m != nil {
+		return m
+	}
+	var out []string
+	for _, a := range tt.AccessAll() {
+		switch a.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, a.Name)
+		}
+	}
+	return out
+}
+
+// chooseMenu chooses the item at path of the menu showing, system or drawn.
+func chooseMenu(tt *ui.Tester, path ...string) error {
+	if tt.Menu() != nil {
+		return tt.ChooseMenuItem(path...)
+	}
+	for _, want := range path {
+		labels := menuLabels(tt)
+		found := false
+		for _, l := range labels {
+			if l == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("ui: no menu item %q in %q", want, labels)
+		}
+		if err := tt.Click(want); err != nil {
+			return err
+		}
+		tt.Frame()
+	}
+	return nil
 }

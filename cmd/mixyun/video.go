@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -280,18 +281,21 @@ type videoView struct {
 	families []string
 	making   bool
 	// status is what the page told last.
-	status videoStatus
+	status    videoStatus
+	statusSig *ui.Signal[videoStatus]
 	// broken holds the tracks whose picture couldn't play, which keep
 	// their cover, and played those whose picture the user asked for while
 	// the system asks for less motion.
 	broken, played map[string]bool
-	// want is what the frame built wants the page to do, built whether it
-	// built the picture, and shown whether the frame before did; sent is
-	// what the page was told last, and lastSrc the picture it plays, of
-	// lastTrack, which it keeps while none shows, to go on with when it
-	// shows again.
+	// mounted is set while a sleeve shows the picture or a clip, want what
+	// that sleeve wants the page to do, and shown whether it showed in the
+	// frame before; sent is what the page was told last, and lastSrc the
+	// picture it plays, of lastTrack, which it keeps while none shows, to go
+	// on with when it shows again. gen ignores a stale cleanup after a
+	// sleeve was made again.
 	want      videoWant
-	built     bool
+	mounted   bool
+	gen       uint64
 	shown     bool
 	sent      videoSent
 	lastSrc   *app.VideoSource
@@ -325,44 +329,76 @@ func hasPicture(st player.State) bool {
 // shows its picture: a music video playing in the engine, with the setting
 // on, a web view to show it, and the mini player closed, the main window
 // showing no picture while it is open.
+func (s *shell) hasPictureNow() bool {
+	if s.playback != nil {
+		src := s.playback.Source.Peek()
+		cur, ok := s.currentTrackPeek()
+		if !src.HasSource || src.Mode != player.ModeStream || !ok || cur.ID != src.TrackID || !cur.MusicVideo() || src.Live {
+			return false
+		}
+		return true
+	}
+	return hasPicture(s.st)
+}
+
 func (s *shell) videoTrack() (media.Track, bool) {
-	if !s.set.MusicVideos || !hasPicture(s.st) || s.video.broken[s.st.Source.Track.ID] ||
-		s.videoProblem() != "" || s.svc.System.MiniPlayerOpen() {
+	if !s.set.MusicVideos || !s.hasPictureNow() {
 		return media.Track{}, false
 	}
-	return s.st.Source.Track, true
+	cur, ok := s.currentTrackPeek()
+	if !ok || s.video.broken[cur.ID] || s.videoProblem() != "" || s.svc.System.MiniPlayerOpen() {
+		return media.Track{}, false
+	}
+	return cur, true
 }
 
 // sleeve is the now playing page's sleeve, size wide: the cover, which
 // moves while it plays when it's a GIF that moves (movingcover.go), with
 // the visualizer over its foot, the clip of its album that loops
 // (movingclip.go), or the picture of the music video that plays.
-func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
+func (s *shell) sleeve(t media.Track, size float32) {
+	c := ui.Current()
+	// The sleeve builds what this page shows: clear what a sleeve before held
+	// until this one sets its want again.
+	s.video.mounted = false
+	s.video.want = videoWant{}
 	if rec, ok := s.videoTrack(); ok {
-		s.videoSleeve(c, t, rec, size)
+		s.videoSleeve(t, rec, size)
 		return
 	}
-	if s.clipSleeve(c, t, size) {
+	if s.clipSleeve(t, size) {
 		return
 	}
 	// Scale the painted cover only. Its layout and cached artwork size stay
 	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
-	frame := ui.Box(c.Key("now-sleeve")).Size(size, size).Shrink(0).Radius(min(14, size/12)).Clip().
-		Shadow(0, 14, 36, -10, ui.RGBA(0, 0, 0, 0.42)).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-	reduce := c.Preferences().ReduceMotion
+	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(min(14, size/12)), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	if !reduce && len(t.Artwork) > 0 {
-		target := float32(1)
-		if !s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay) {
-			target = 0.94
+		target := func() float32 {
+			playing := false
+			if s.playback != nil {
+				playing = s.playback.Playing.Get() && !s.playback.Loading.Get() && !s.playback.Buffering.Get() && !s.playback.Waiting.Get()
+			} else {
+				playing = s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay)
+			}
+			if playing {
+				return 1
+			}
+			return 0.94
 		}
-		scale := frame.AnimateTo("playback", target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
-		frame.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+		scale := ui.AnimateTo(target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
+		frame.Style(style.Origin(0.5, 0.5), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 	}
-	playing := s.st.Playing && !s.st.Buffering
+	playing := false
+	if s.playback != nil {
+		playing = s.playback.Playing.Peek() && !s.playback.Buffering.Peek()
+	} else {
+		playing = s.st.Playing && !s.st.Buffering
+	}
 	frame.Children(func() {
-		s.movingCover(c, "sleeve", t.Artwork, size, playing, locales.CollectionMovingCover(t.Title))
+		s.movingCover("sleeve", t.Artwork, size, playing, locales.CollectionMovingCover(t.Title))
 		if s.set.SpectrumPosition != settings.SpectrumPlayerBar {
-			s.visualizer(c, min(20, size/10))
+			s.visualizer(min(20, size/10))
 		}
 	})
 }
@@ -372,65 +408,114 @@ func (s *shell) sleeve(c *ui.Context, t media.Track, size float32) {
 // size, which shows the video's thumbnail until the picture's first frame,
 // and the picture then. A box over it keeps the pointer and the keyboard
 // from the page, and opens the track's menu.
-func (s *shell) videoSleeve(c *ui.Context, t, rec media.Track, size float32) {
+func (s *shell) videoSleeve(t, rec media.Track, size float32) {
+	c := ui.Current()
 	k := &s.lk
 	v := &s.video
 	art := rec.Artwork
 	if len(art) == 0 {
 		art = t.Artwork
 	}
-	// While the system asks for less motion, nothing loads until the user
-	// asks for the picture.
-	asked := !c.Preferences().ReduceMotion || v.played[rec.ID]
-	var res *loaded[app.VideoSource]
-	var src *app.VideoSource
-	if asked {
-		res = s.videoSource(rec)
-	}
-	if res != nil && res.done && res.err == nil {
-		src = &res.value
-	}
-	w, h := videoShape(videoAspect(art, src), size)
-	ui.Box(c.Key("sleeve-video")).Size(w, h).Shrink(0).Radius(k.radiusSm).Clip().Children(func() {
-		s.videoCover(c, art, w, h)
-		switch {
-		case !asked:
-			// No motion the user didn't ask for: a play button asks.
-			b := s.buttonBase(c.Key("sleeve-video-play")).Size(42, 42).Radius(21).Background(k.accent).Absolute().
-				Right(8).Bottom(8).Label(locales.VideoPlay()).Tooltip(locales.VideoPlay()).Cursor(ui.CursorPointer)
-			if b.Clicked() {
-				if v.played == nil {
-					v.played = map[string]bool{}
-				}
-				v.played[rec.ID] = true
-			}
-			b.Children(func() { ui.Icon(c, icon("play")).FontSize(18).TextColor(k.accentText) })
-			return
-		case v.view == nil:
-			s.makeVideoView()
-			return
-		case src == nil:
-			if res != nil && res.done {
-				s.videoFailed(rec, res.err.Error())
-			}
-			return
+	playingNow := func() bool {
+		if s.playback != nil {
+			return s.playback.Playing.Peek() && !s.playback.Buffering.Peek()
 		}
-		shown := v.status.Src == src.Src && v.status.Shown
-		web := ui.WebView(c.Key("video "+src.Src), v.view).Absolute().Left(0).Top(0).Size(w, h).Label(locales.VideoMusicVideo(t.Title))
-		target := float32(0)
-		if shown {
-			target = 1
+		return s.st.Playing && !s.st.Buffering
+	}
+	posNow := func() time.Duration {
+		if s.playback != nil {
+			return s.playback.Position.Peek()
 		}
-		// Until its first frame, the page shows nothing over the cover.
-		web.Opacity(web.Animate("fade", target, videoFade))
-		ui.Box(c.Key("sleeve-video-over")).Absolute().Left(0).Top(0).Size(w, h).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+		return s.st.Position
+	}
+	rateNow := func() float64 {
+		if s.playback != nil {
+			return s.playback.Source.Peek().Speed
+		}
+		return s.st.Speed
+	}
+	wantOf := func(src *app.VideoSource) videoWant {
 		filter := ""
 		if k.fx.phosphor {
 			filter = videoFilter
 		}
-		v.want = videoWant{src: src, track: rec.ID, active: true, playing: s.st.Playing && !s.st.Buffering, pos: s.st.Position,
-			rate: s.st.Speed, filter: filter}
-		v.built = true
+		return videoWant{src: src, track: rec.ID, active: true, playing: playingNow(), pos: posNow(), rate: rateNow(), filter: filter}
+	}
+	setWant := func(src *app.VideoSource) {
+		if v.statusSig == nil {
+			v.statusSig = ui.NewSignal(v.status)
+		}
+		v.gen++
+		gen := v.gen
+		v.want = wantOf(src)
+		v.mounted = true
+		v.gen = gen
+		ui.OnCleanup(func() {
+			if v.gen == gen {
+				v.mounted = false
+				v.want = videoWant{}
+			}
+		})
+	}
+	var res *loaded[app.VideoSource]
+	var src *app.VideoSource
+	if !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) || v.played[rec.ID] {
+		res = s.videoSource(rec)
+		if res != nil && res.done && res.err == nil {
+			src = &res.value
+		}
+	}
+	w, h := videoShape(videoAspect(art, src), size)
+	box := ui.Box().Key("sleeve-video").Style(style.Width(w), style.Height(h), style.NoShrink(true), style.Radius(k.radiusSm), style.Overflow(style.Clip), style.Position(style.Relative))
+	box.Children(func() {
+		s.videoCover(art, w, h)
+		ui.Show(func() bool {
+			return !c.Preferences().ReduceMotion || v.played[rec.ID]
+		}, func() {
+			rs := s.videoSource(rec)
+			var source *app.VideoSource
+			if rs != nil && rs.done && rs.err == nil {
+				source = &rs.value
+			}
+			switch {
+			case v.view == nil:
+				s.makeVideoView()
+				return
+			case source == nil:
+				if rs != nil && rs.done {
+					s.videoFailed(rec, rs.err.Error())
+				}
+				return
+			}
+			if v.statusSig == nil {
+				v.statusSig = ui.NewSignal(v.status)
+			}
+			fade := ui.AnimateTo(func() float32 {
+				st := v.statusSig.Get()
+				if st.Src == source.Src && st.Shown {
+					return 1
+				}
+				return 0
+			}, ui.Animation{Duration: videoFade})
+			web := ui.WebView(v.view).Key("video "+source.Src).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(w), style.Height(h)).Label(locales.VideoMusicVideo(t.Title))
+			web.Style(ui.LiveOpacity(fade))
+			ui.Box().Key("sleeve-video-over").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(w), style.Height(h)).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+			setWant(source)
+		}, func() {
+			// No motion the user didn't ask for: a play button asks.
+			b := s.buttonBase().Style(style.Width(42), style.Height(42), style.Radius(21), style.Background(k.accent), style.Position(style.Absolute), style.Right(8), style.Bottom(8), style.Cursor(style.CursorPointer)).Label(locales.VideoPlay()).Tooltip(locales.VideoPlay())
+			b.OnClick(func() {
+				if v.played == nil {
+					v.played = map[string]bool{}
+				}
+				v.played[rec.ID] = true
+				s.refreshPageView()
+				s.refreshChrome()
+			})
+			b.Children(func() {
+				ui.Icon(icon("play")).Style(style.FontSize(18), style.TextColor(k.accentText))
+			})
+		})
 	})
 }
 
@@ -457,19 +542,17 @@ func (s *shell) videoSource(rec media.Track) *loaded[app.VideoSource] {
 }
 
 // videoCover is the thumbnail of a music video, filling a frame of w × h.
-func (s *shell) videoCover(c *ui.Context, images []media.Image, w, h float32) {
-	frame := ui.Box(c.Key("sleeve")).Size(w, h).Shrink(0)
-	var b *ui.Bitmap
-	if s.inView(c, frame) {
-		b = s.art.get(c, s.artAt(images, w), s.artPixels(w))
-	}
-	if b == nil {
-		frame.Background(s.lk.surface3)
-	}
+func (s *shell) videoCover(images []media.Image, w, h float32) {
+	frame := ui.Box().Key("sleeve").Style(style.Width(w), style.Height(h), style.NoShrink(true))
+	frame.Style(style.Background(s.lk.surface3))
 	frame.Children(func() {
-		if b != nil {
-			ui.Image(c, b).Size(w, h).Fit(ui.Cover)
-		}
+		ui.Dynamic(func() {
+			if frame.InView(ui.InViewOptions{}).Get() {
+				if b := s.art.watch(s.artAt(images, w), s.artPixels(w)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(style.Width(w), style.Height(h))
+				}
+			}
+		})
 	})
 }
 
@@ -541,7 +624,7 @@ func (s *shell) makeVideoView() {
 			v.web, v.view, v.families = web, web, families
 			s.a.SetVideoPage(web.Page())
 			v.link = newVideoLink(pageCall(web.Page()), s.svc.Player.Clock, func(st videoStatus) {
-				s.update(func() { s.videoTold(st) })
+				s.updateNoPage(func() { s.videoTold(st) })
 			})
 		})
 	}()
@@ -581,12 +664,24 @@ func openVideoPage(win *mygo.Window) (*mygo.WebView, []string, error) {
 func (s *shell) videoTold(st videoStatus) {
 	v := &s.video
 	v.status = st
-	if st.Failed == "" || s.clipTold(st) {
+	if v.statusSig == nil {
+		v.statusSig = ui.NewSignal(st)
+	} else {
+		v.statusSig.Set(st)
+	}
+	if st.Failed == "" {
 		return
 	}
-	if src := s.st.Source; src != nil {
-		if res := s.videoSource(src.Track); res != nil && res.done && res.err == nil && res.value.Src == st.Src {
-			s.videoFailed(src.Track, st.Failed)
+	// A failure takes the picture away for the cover: remake the page so
+	// the sleeve that showed it builds its cover again.
+	if s.clipTold(st) {
+		s.refreshPageView()
+		return
+	}
+	if cur, ok := s.currentTrackPeek(); ok {
+		if res := s.videoSource(cur); res != nil && res.done && res.err == nil && res.value.Src == st.Src && !v.broken[cur.ID] {
+			s.videoFailed(cur, st.Failed)
+			s.refreshPageView()
 		}
 	}
 }
@@ -596,14 +691,18 @@ func (s *shell) videoTold(st videoStatus) {
 // shows, the web view closes after videoKeep.
 func (s *shell) followVideo() {
 	v := &s.video
-	built, want := v.built, v.want
-	v.built, v.want = false, videoWant{}
 	if v.link == nil {
 		return
 	}
-	if built != v.shown {
-		v.shown = built
-		if built {
+	mounted := v.mounted
+	want := v.want
+	if !s.phone.sheet && s.router.Path() != "/now-playing" {
+		mounted = false
+		want = videoWant{}
+	}
+	if mounted != v.shown {
+		v.shown = mounted
+		if mounted {
 			if v.keep != nil {
 				v.keep.Stop()
 			}
@@ -611,11 +710,15 @@ func (s *shell) followVideo() {
 			s.closeVideoLater()
 		}
 	}
-	if !built {
+	if !mounted {
 		// The picture of what still plays waits to show again, where it
 		// was; another track's goes.
 		want = videoWant{}
-		if cur := s.st.Source; cur != nil && cur.Track.ID == v.lastTrack {
+		cur := ""
+		if t, ok := s.currentTrackPeek(); ok {
+			cur = t.ID
+		}
+		if cur == v.lastTrack {
 			want = videoWant{src: v.lastSrc, track: v.lastTrack, filter: v.sent.filter}
 		}
 	}
@@ -636,7 +739,6 @@ func (s *shell) followVideo() {
 // frame comes then to tell it.
 func (s *shell) idleVideo() {
 	v := &s.video
-	v.built = false
 	if v.shown {
 		v.shown = false
 		s.closeVideoLater()
@@ -680,25 +782,33 @@ func (s *shell) closeVideo() {
 	}
 	v.web, v.view, v.link, v.families = nil, nil, nil, nil
 	v.status, v.sent, v.lastSrc, v.lastTrack, v.shown = videoStatus{}, videoSent{}, nil, "", false
+	v.mounted = false
+	v.gen++
+	v.want = videoWant{}
+	if v.statusSig != nil {
+		v.statusSig.Set(videoStatus{})
+	}
 }
 
 // videoToggle shows or hides the picture of music videos, beside the
 // transport, while a music video plays where its picture can show.
-func (s *shell) videoToggle(c *ui.Context) {
-	if !hasPicture(s.st) || s.videoProblem() != "" {
+func (s *shell) videoToggle() {
+	if !s.hasPictureNow() || s.videoProblem() != "" {
 		return
 	}
 	label := locales.VideoShowVideo()
 	if s.set.MusicVideos {
 		label = locales.VideoShowCover()
 	}
-	if s.iconButton(c, "now-video", "video", label, s.set.MusicVideos, 18).Clicked() {
+	s.iconButton("now-video", "video", label, s.set.MusicVideos, 18).OnClick(func() {
 		s.toggleVideos()
-	}
+	})
 }
 
 // toggleVideos turns the picture of music videos on or off.
 func (s *shell) toggleVideos() {
 	s.set.MusicVideos = !s.set.MusicVideos
 	s.save()
+	s.refreshPageView()
+	s.refreshChrome()
 }

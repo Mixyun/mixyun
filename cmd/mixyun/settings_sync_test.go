@@ -105,7 +105,10 @@ func TestSyncSettings(t *testing.T) {
 	fillSync(s)
 	tt.Frame()
 	click(t, s, tt, "connect")
-	until(t, s, tt, "the sync", func() bool { return tt.HasText("Syncing with octo/sync") })
+	until(t, s, tt, "the sync", func() bool {
+		button, ok := tt.AccessNamed("sync now")
+		return ok && !button.Disabled && tt.HasText("Syncing with octo/sync")
+	})
 	if remote.File(gitsync.SettingsFile) == "" {
 		t.Error("the repository didn't get the settings")
 	}

@@ -38,7 +38,13 @@ const version = "0.9.2"
 
 func main() {
 	// MIXMUSIC_DATA_DIR keeps everything in one folder: a portable copy,
-	// or a test run apart from the user's own data.
+	// or a test run apart from the user's own data. MIXMUSIC_PREVIEW marks
+	// an independent preview build: its own single-instance name, with no
+	// URL scheme, MPRIS or media keys taking over the installed app's.
+	preview := os.Getenv("MIXMUSIC_PREVIEW") != ""
+	if preview {
+		mygo.App.SetName("Mixyun MyGo1 Preview")
+	}
 	portable := os.Getenv("MIXMUSIC_DATA_DIR")
 	if !onPhone || portable != "" {
 		dirs, err := paths.Resolve()
@@ -145,7 +151,9 @@ func main() {
 	a.Bind()
 	mygo.App.OnSecondInstance(a.SecondInstance)
 	mygo.App.OnActivate(a.Activate)
-	mygo.App.OnOpenURL(a.HandleURL)
+	if !preview {
+		mygo.App.OnOpenURL(a.HandleURL)
+	}
 	mygo.App.WhenReady(func() {
 		a.Start()
 		if dataLock != nil {

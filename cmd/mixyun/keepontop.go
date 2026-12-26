@@ -21,19 +21,28 @@ func keepOnTopTitle() string { return locales.KeepOnTopTitle() }
 func keepOnTopDescription() string { return locales.KeepOnTopDescription() }
 
 // keepOnTopRow turns keeping the main window on top on and off.
-func (s *shell) keepOnTopRow(c *ui.Context) {
-	s.row(c, keepOnTopTitle(), keepOnTopDescription(), func() {
-		if s.switchOf(c.Key("keep-on-top"), &s.set.KeepOnTop).Label(keepOnTopTitle()).Changed() {
+func (s *shell) keepOnTopRow() {
+	s.row(keepOnTopTitle(), keepOnTopDescription(), func() {
+		on := ui.NewSignal(s.set.KeepOnTop)
+		ui.Watch(func() bool {
+			if s.chromeRev != nil {
+				_ = s.chromeRev.Get()
+			}
+			return s.set.KeepOnTop
+		}, func(v, _ bool) { on.Set(v) })
+		s.pointerKeys(ui.Switch(on, keepOnTopTitle())).OnChange(func() {
+			s.set.KeepOnTop = on.Peek()
 			s.save()
-		}
+		})
 	}, "always on top float pin above other windows")
 }
 
 // onTop is what the main window was last told of staying on top, and
 // macOS's Window › Keep on Top, which shows it.
 type onTop struct {
-	kept bool
-	item *mygo.MenuItem
+	kept     bool
+	item     *mygo.MenuItem
+	followed bool
 }
 
 // keepAbove keeps a window above the other windows, or lets them cover it
@@ -55,16 +64,37 @@ func (s *shell) startOnTop() bool {
 
 // followOnTop keeps the main window on top, or lets it go, once the
 // setting changed, wherever it changed, and checks the Window menu's item
-// with it.
+// with it. It follows the settings through the shell's chrome revision and
+// the app's notifications.
 func (s *shell) followOnTop() {
-	want := s.set.KeepOnTop
-	if !s.main || want == s.onTop.kept || !keepAbove(s.win, want) {
+	if s.onTop.followed {
 		return
 	}
-	s.onTop.kept = want
-	if s.onTop.item != nil {
-		s.onTop.item.SetChecked(want)
+	s.onTop.followed = true
+	apply := func(want bool) {
+		if !s.main || want == s.onTop.kept || !keepAbove(s.win, want) {
+			return
+		}
+		s.onTop.kept = want
+		if s.onTop.item != nil {
+			s.onTop.item.SetChecked(want)
+		}
 	}
+	ui.Watch(func() bool {
+		if s.chromeRev != nil {
+			_ = s.chromeRev.Get()
+		}
+		return s.set.KeepOnTop
+	}, func(want, _ bool) { apply(want) })
+	stop := s.a.Watch(func() {
+		want := s.svc.Preferences.Get().KeepOnTop
+		if s.win != nil {
+			s.update(func() { apply(want) })
+			return
+		}
+		apply(want)
+	})
+	ui.OnCleanup(stop)
 }
 
 // toggleOnTop keeps the main window on top, or stops, from the command
@@ -76,7 +106,7 @@ func (s *shell) toggleOnTop() {
 	if !s.set.KeepOnTop {
 		msg = locales.OnTopNoLonger()
 	}
-	s.notes = append(s.notes, notice(msg))
+	s.pushNote(notice(msg))
 }
 
 // windowMenu is macOS's Window menu: the system's, which lists the windows

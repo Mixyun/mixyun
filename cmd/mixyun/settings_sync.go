@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -33,6 +34,22 @@ func (s *shell) syncDraft(key string) *draft {
 	return d
 }
 
+// syncRevision is the signal that wakes the sync group as its state
+// changes, shared by the page and the work beside the main thread.
+func (s *shell) syncRevision() *ui.Signal[int] {
+	f := &s.find
+	if f.syncRev == nil {
+		f.syncRev = ui.NewSignal(0)
+	}
+	return f.syncRev
+}
+
+func (s *shell) syncChanged() {
+	if rev := s.find.syncRev; rev != nil {
+		rev.Set(rev.Peek() + 1)
+	}
+}
+
 // syncTokenPage is GitHub's page for a new fine-grained token, filled in
 // for the sync: Contents read and write, for the longest GitHub allows,
 // 366 days, rather than its 30.
@@ -41,55 +58,82 @@ const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?na
 // syncSettings sync the library, the settings and the history through a
 // private GitHub repository of the user's (#62): set up, while nothing
 // syncs; how it stands, and its choices, while it does.
-func (s *shell) syncSettings(c *ui.Context) {
-	st := s.svc.Sync.Status()
-	if st.Repo != "" {
-		s.group(c, pick(st.WebDAV, "WebDAV", locales.SyncGroup()), func() { s.syncStatus(c, st) })
-		return
-	}
-	s.group(c, locales.SyncProvider(), func() {
-		if s.syncMerge != nil {
-			s.found(c, locales.SyncFirstTitle(), "GitHub WebDAV", func() { s.syncAsk(c, s.syncMerge) })
+func (s *shell) syncSettings() {
+	rev := s.syncRevision()
+	stop := s.a.Watch(func() {
+		s.postUI(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	ui.DynamicOn(rev.Get, func(_ int) {
+		st := s.svc.Sync.Status()
+		if st.Repo != "" {
+			s.group(pick(st.WebDAV, "WebDAV", locales.SyncGroup()), func() { s.syncStatus(st) })
 			return
 		}
-		s.found(c, locales.SyncProvider(), "GitHub WebDAV NAS", func() {
-			ui.Row(c).Padding(12, 0).Children(func() {
-				choice := s.syncProvider
-				if s.segmented(c, "sync-provider", locales.SyncProvider(), &choice, "GitHub", "WebDAV") && !s.syncBusy {
-					s.syncProvider = choice
-					s.syncDraft(syncTokenKey).text = ""
-					s.syncDraft(davPasswordKey).text = ""
-				}
+		s.group(locales.SyncProvider(), func() {
+			if s.syncMerge != nil {
+				s.found(locales.SyncFirstTitle(), "GitHub WebDAV", func() { s.syncAsk(s.syncMerge) })
+				return
+			}
+			s.found(locales.SyncProvider(), "GitHub WebDAV NAS", func() {
+				ui.Row().Style(style.Padding(12, 0)).Children(func() {
+					labels := []string{"GitHub", "WebDAV"}
+					s.settingsSegmented(max(0, min(s.syncProvider, 1)), locales.SyncProvider(), labels, func(choice int) {
+						if s.syncBusy || choice == s.syncProvider {
+							return
+						}
+						s.syncProvider = choice
+						t := s.syncDraft(syncTokenKey)
+						if t.sig != nil {
+							t.sig.Set("")
+						}
+						t.text = ""
+						d := s.syncDraft(davPasswordKey)
+						if d.sig != nil {
+							d.sig.Set("")
+						}
+						d.text = ""
+						s.syncChanged()
+					})
+				})
 			})
+			if s.syncProvider == 1 {
+				s.webDAVSetup()
+			} else {
+				s.syncSetup()
+			}
 		})
-		if s.syncProvider == 1 {
-			s.webDAVSetup(c)
-		} else {
-			s.syncSetup(c)
-		}
 	})
 }
 
-func (s *shell) webDAVSetup(c *ui.Context) {
-	s.found(c, "WebDAV", locales.SyncDavHint(), func() {
-		ui.Text(c, locales.SyncDavHint()).FontSize(s.lk.smallSize()).TextColor(s.lk.muted).Padding(12, 0)
-		field := func(key, title, hint string, kind fieldKind) string {
-			draft := s.syncDraft(key)
-			s.row(c, title, "", func() {
-				input := keyboard(ui.TextInput(c.Key(key), &draft.text), kind).Placeholder(hint).MinWidth(0).MaxWidth(320).FillWidth().Label(title)
+func (s *shell) webDAVSetup() {
+	s.found("WebDAV", locales.SyncDavHint(), func() {
+		ui.Text(locales.SyncDavHint()).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Padding(12, 0))
+		field := func(key, title, hint string, kind fieldKind) *ui.Signal[string] {
+			d := s.syncDraft(key)
+			sig := d.signal()
+			s.row(title, "", func() {
+				input := keyboard(ui.TextInput(sig), kind)
 				if key == davPasswordKey {
-					input.Password()
+					input.Password(true)
 				}
+				input.Placeholder(hint)
+				el := input.Key(key).Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(title)
+				el.OnChange(func() { d.text = sig.Peek() })
 			})
-			return draft.text
+			return sig
 		}
-		folder := strings.TrimSpace(field("webdav-folder", locales.SyncDavFolder(), "https://nas.example/dav/mixyun/", fieldURL))
-		user := strings.TrimSpace(field("webdav-user", locales.SyncDavUser(), "", fieldCode))
+		folder := field("webdav-folder", locales.SyncDavFolder(), "https://nas.example/dav/mixyun/", fieldURL)
+		user := field("webdav-user", locales.SyncDavUser(), "", fieldCode)
 		password := field(davPasswordKey, locales.SyncDavPassword(), "", fieldCode)
-		ui.Row(c).Padding(12, 0).Children(func() {
-			if s.button(c, "webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(s.syncBusy || folder == "" || user == "" || password == "").Clicked() {
-				s.syncConnect(folder, user, password)
-			}
+		ui.Row().Style(style.Padding(12, 0)).Children(func() {
+			s.button("webdav-connect", pick(s.syncBusy, locales.SyncChecking(), locales.SyncConnect()), true).Disabled(s.syncBusy).OnClick(func() {
+				f, u, p := strings.TrimSpace(folder.Peek()), strings.TrimSpace(user.Peek()), password.Peek()
+				if f == "" || u == "" || p == "" {
+					return
+				}
+				s.syncConnect(f, u, p)
+			})
 		})
 	})
 }
@@ -103,40 +147,57 @@ type syncQuestion struct {
 
 // syncSetup asks for the repository and the token, then, before a first
 // sync merges with another computer's data, whether to.
-func (s *shell) syncSetup(c *ui.Context) {
-	s.found(c, locales.SyncSetupTitle(), locales.SyncSetupAbout(), func() {
-		ui.Text(c, locales.SyncSetupAbout()).FontSize(s.lk.bodySize()).TextColor(s.lk.muted).Padding(12, 0)
-		s.steps(c,
+func (s *shell) syncSetup() {
+	s.found(locales.SyncSetupTitle(), locales.SyncSetupAbout(), func() {
+		ui.Text(locales.SyncSetupAbout()).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(12, 0))
+		s.steps(
 			func() {
-				ui.Text(c, locales.SyncStep1()+" ")
-				s.linkOf(c, locales.SyncStep1Link(), "https://github.com/new?visibility=private&name=mixyun-sync")
-				ui.Text(c, " "+locales.SyncStep1Tail())
+				ui.Text(locales.SyncStep1() + " ")
+				s.linkOf(locales.SyncStep1Link(), "https://github.com/new?visibility=private&name=mixyun-sync")
+				ui.Text(" " + locales.SyncStep1Tail())
 			},
 			func() {
-				ui.Text(c, locales.SyncStep2()+" ")
-				s.linkOf(c, locales.SyncStep2Link(), syncTokenPage)
-				ui.Text(c, " "+locales.SyncStep2Tail())
+				ui.Text(locales.SyncStep2() + " ")
+				s.linkOf(locales.SyncStep2Link(), syncTokenPage)
+				ui.Text(" " + locales.SyncStep2Tail())
 			},
-			func() { ui.Text(c, locales.SyncStep3()) },
+			func() { ui.Text(locales.SyncStep3()) },
 		)
 		repo, token := s.syncDraft(syncRepoKey), s.syncDraft(syncTokenKey)
-		s.row(c, locales.SyncRepoLabel(), "", func() {
-			keyboard(ui.TextInput(c.Key(syncRepoKey), &repo.text), fieldCode).Placeholder("owner/mixyun-sync").MinWidth(0).MaxWidth(260).FillWidth().Label(locales.SyncRepoLabel())
+		rsig, tsig := repo.signal(), token.signal()
+		s.row(locales.SyncRepoLabel(), "", func() {
+			in := keyboard(ui.TextInput(rsig), fieldCode)
+			in.Placeholder("owner/mixyun-sync")
+			el := in.Key(syncRepoKey).Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncRepoLabel())
+			el.OnChange(func() { repo.text = rsig.Peek() })
 		})
-		s.row(c, locales.SyncTokenLabel(), "", func() {
-			keyboard(ui.TextInput(c.Key(syncTokenKey), &token.text), fieldCode).Password().Placeholder("github_pat_…").MinWidth(0).MaxWidth(260).FillWidth().Label(locales.SyncTokenLabel())
+		s.row(locales.SyncTokenLabel(), "", func() {
+			in := keyboard(ui.TextInput(tsig), fieldCode)
+			in.Password(true)
+			in.Placeholder("github_pat_…")
+			el := in.Key(syncTokenKey).Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncTokenLabel())
+			el.OnChange(func() { token.text = tsig.Peek() })
 		})
 		label := locales.SyncConnect()
 		if s.syncBusy {
 			label = locales.SyncChecking()
 		}
-		ui.Row(c).Padding(12, 0).Children(func() {
-			r, tok := strings.TrimSpace(repo.text), strings.TrimSpace(token.text)
-			if s.button(c, "sync-connect", label, true).Disabled(s.syncBusy || r == "" || tok == "").Clicked() {
+		ui.Row().Style(style.Padding(12, 0)).Children(func() {
+			s.button("sync-connect", label, true).Disabled(s.syncBusy).OnClick(func() {
+				r, tok := strings.TrimSpace(rsig.Peek()), strings.TrimSpace(tsig.Peek())
+				if r == "" {
+					r = strings.TrimSpace(repo.text)
+				}
+				if tok == "" {
+					tok = strings.TrimSpace(token.text)
+				}
+				if r == "" || tok == "" {
+					return
+				}
 				s.syncConnect(r, "", tok)
-			}
+			})
 		})
-		s.hint(c, locales.SyncHint())
+		s.hint(locales.SyncHint())
 	})
 }
 
@@ -145,6 +206,7 @@ func (s *shell) syncSetup(c *ui.Context) {
 // agreed to merge with one that holds another computer's data.
 func (s *shell) syncConnect(repo, user, token string) {
 	s.syncBusy = true
+	s.syncChanged()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
@@ -158,13 +220,15 @@ func (s *shell) syncConnect(repo, user, token string) {
 		s.update(func() {
 			if err != nil {
 				s.syncBusy = false
-				s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, user != ""))))
+				s.pushNote(noticeOf(errors.New(syncProviderError(err, user != ""))))
+				s.syncChanged()
 				return
 			}
 			if p.First && len(p.FromRepo) > 0 {
 				s.syncBusy = false
 				s.syncMerge = &syncQuestion{repo: repo, user: user, token: token,
 					message: locales.SyncFirstMessage(syncPartsText(p.FromRepo), syncPartsText(p.ToRepo))}
+				s.syncChanged()
 				return
 			}
 			s.syncBegin(repo, user, token)
@@ -174,19 +238,20 @@ func (s *shell) syncConnect(repo, user, token string) {
 
 // syncAsk asks q in the group: merge starts syncing, cancel goes back to
 // the repository and the token.
-func (s *shell) syncAsk(c *ui.Context, q *syncQuestion) {
+func (s *shell) syncAsk(q *syncQuestion) {
 	k := &s.lk
-	ui.Column(c).Padding(16).Gap(12).Margin(12, 0).Border(1, k.border).Radius(k.radiusSm).Children(func() {
-		ui.Text(c, locales.SyncFirstTitle()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
-		ui.Text(c, q.message).FontSize(k.bodySize()).MaxWidth(720)
-		ui.Row(c).Gap(8).Children(func() {
-			if s.button(c, "sync-merge", locales.SyncFirstOk(), true).Clicked() {
+	ui.Column().Style(style.Padding(16), style.Gap(12), style.Margin(12, 0), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radiusSm)).Children(func() {
+		ui.Text(locales.SyncFirstTitle()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
+		ui.Text(q.message).Style(style.FontSize(k.bodySize()), style.MaxWidth(720))
+		ui.Row().Style(style.Gap(8)).Children(func() {
+			s.button("sync-merge", locales.SyncFirstOk(), true).OnClick(func() {
 				s.syncMerge = nil
 				s.syncBegin(q.repo, q.user, q.token)
-			}
-			if s.button(c, "sync-merge-cancel", locales.ShortcutsCancel(), false).Clicked() {
+			})
+			s.button("sync-merge-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 				s.syncMerge = nil
-			}
+				s.syncChanged()
+			})
 		})
 	})
 }
@@ -194,6 +259,7 @@ func (s *shell) syncAsk(c *ui.Context, q *syncQuestion) {
 // syncBegin keeps the token and syncs, beside the main thread.
 func (s *shell) syncBegin(repo, user, token string) {
 	s.syncBusy = true
+	s.syncChanged()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
@@ -205,65 +271,76 @@ func (s *shell) syncBegin(repo, user, token string) {
 		}
 		s.update(func() {
 			s.syncBusy = false
-			s.syncDraft(syncTokenKey).text = ""
-			s.syncDraft(davPasswordKey).text = ""
-			if err != nil {
-				s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, user != ""))))
-				return
+			for _, key := range []string{syncTokenKey, davPasswordKey} {
+				d := s.syncDraft(key)
+				if d.sig != nil {
+					d.sig.Set("")
+				}
+				d.text = ""
 			}
-			s.notes = append(s.notes, notice(locales.SyncStarted(s.svc.Sync.Status().Repo)))
+			if err != nil {
+				s.pushNote(noticeOf(errors.New(syncProviderError(err, user != ""))))
+			} else {
+				s.pushNote(notice(locales.SyncStarted(s.svc.Sync.Status().Repo)))
+			}
+			s.syncChanged()
 		})
 	}()
 }
 
 // syncStatus tells how the sync stands, and holds its choices.
-func (s *shell) syncStatus(c *ui.Context, st app.SyncStatus) {
-	s.row(c, locales.SyncRepoTitle(st.Repo), syncStatusText(st), func() {
-		if s.button(c, "sync-now", locales.SyncNow(), false).Disabled(st.Running).Clicked() {
+func (s *shell) syncStatus(st app.SyncStatus) {
+	s.row(locales.SyncRepoTitle(st.Repo), syncStatusText(st), func() {
+		s.button("sync-now", locales.SyncNow(), false).Disabled(st.Running).OnClick(func() {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 				defer cancel()
 				err := s.svc.Sync.Now(ctx)
 				s.update(func() {
 					if err != nil {
-						s.notes = append(s.notes, noticeOf(errors.New(syncProviderError(err, st.WebDAV))))
+						s.pushNote(noticeOf(errors.New(syncProviderError(err, st.WebDAV))))
 						return
 					}
-					s.notes = append(s.notes, notice(locales.SyncDone()))
+					s.pushNote(notice(locales.SyncDone()))
+					s.syncChanged()
 				})
 			}()
-		}
+		})
 	}, "github sync repository")
 	if len(st.Conflicts) > 0 {
 		paths := make([]string, len(st.Conflicts))
 		for i, cf := range st.Conflicts {
 			paths[i] = cf.Path
 		}
-		s.found(c, "", locales.SyncConflicts(syncPartsText(paths)), func() {
-			s.hint(c, locales.SyncConflicts(syncPartsText(paths)))
-			ui.Row(c).Padding(0, 0, 12, 0).Children(func() {
-				if s.button(c, "sync-conflicts-ok", locales.SyncConflictsOk(), false).Clicked() {
+		s.found("", locales.SyncConflicts(syncPartsText(paths)), func() {
+			s.hint(locales.SyncConflicts(syncPartsText(paths)))
+			ui.Row().Style(style.Padding(0, 0, 12, 0)).Children(func() {
+				s.button("sync-conflicts-ok", locales.SyncConflictsOk(), false).OnClick(func() {
 					s.svc.Sync.Seen()
-				}
+					s.syncChanged()
+				})
 			})
 		})
 	}
-	queue := st.Queue
-	s.row(c, locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
-		if s.switchOf(c.Key("sync-queue"), &queue).Label(locales.SyncQueueTitle()).Changed() {
-			if err := s.svc.Sync.SetQueue(queue); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+	s.row(locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
+		queue := ui.NewSignal(st.Queue)
+		el := s.pointerKeys(ui.Switch(queue, "").Label(locales.SyncQueueTitle()))
+		el.OnChange(func() {
+			if err := s.svc.Sync.SetQueue(queue.Peek()); err != nil {
+				s.pushNote(noticeOf(err))
 			}
-		}
+		})
 	}, "github sync queue")
-	s.row(c, locales.SyncStopTitle(), locales.SyncStopAbout(), func() {
-		if s.button(c, "sync-stop", locales.SyncStopButton(), false).Clicked() {
+	s.row(locales.SyncStopTitle(), locales.SyncStopAbout(), func() {
+		s.button("sync-stop", locales.SyncStopButton(), false).OnClick(func() {
 			s.ask(locales.SyncStopTitle(), locales.SyncStopAsk(st.Repo), locales.SyncStopButton(), func() {
 				if err := s.svc.Sync.Stop(); err != nil {
-					s.notes = append(s.notes, noticeOf(err))
+					s.pushNote(noticeOf(err))
+					return
 				}
+				s.syncChanged()
 			})
-		}
+		})
 	}, "github sync disconnect")
 }
 

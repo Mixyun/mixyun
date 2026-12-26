@@ -4,6 +4,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -32,10 +33,12 @@ type refresher interface {
 // first answer or a refresh's is still to come: it tells whether fetch
 // will.
 func (l *loaded[T]) refresh() bool {
-	if !l.done || l.refreshing {
+	if !l.done || l.refreshing || l.start == nil {
 		return false
 	}
-	l.again, l.refreshing = true, true
+	l.refreshing = true
+	l.pending = true
+	l.start()
 	return true
 }
 
@@ -61,6 +64,18 @@ func (s *shell) refreshPage() {
 	}
 	if asked {
 		s.refreshAt, s.refreshTold = s.router.Location(), false
+		s.syncRefreshState()
+	}
+}
+
+func (s *shell) syncRefreshState() {
+	off, busy := s.nothingToRefresh(), s.refreshing()
+	if off == s.refreshOff && busy == s.refreshBusy {
+		return
+	}
+	s.refreshOff, s.refreshBusy = off, busy
+	if s.refreshRev != nil {
+		s.refreshRev.Set(s.refreshRev.Peek() + 1)
 	}
 }
 
@@ -87,7 +102,7 @@ func (s *shell) refreshFailed(err error) {
 		return
 	}
 	s.refreshTold = true
-	s.notes = append(s.notes, player.Notice{Message: locales.RefreshFailed(err.Error()), Error: true})
+	s.pushNote(player.Notice{Message: locales.RefreshFailed(err.Error()), Error: true})
 }
 
 // nothingToRefresh tells whether the page shows only what is always
@@ -99,20 +114,19 @@ func (s *shell) nothingToRefresh() bool { return len(s.shown) == 0 && len(s.moun
 // refresh ended: not one whose toast told it failed, which they hear, nor
 // one of a page the user left meanwhile. The refresh button, built before
 // the page, shows what this frame found in the next, which it asks for.
-func (s *shell) keepShown(c *ui.Context) {
-	s.shown, s.showing = s.showing, s.shown
-	clear(s.showing)
-	s.playbackMemory(c)
-	// It keeps what it found too: a phone builds no refresh button, and a
-	// frame asked for each frame would never let the window rest.
-	if off, busy := s.nothingToRefresh(), s.refreshing(); off != s.refreshOff || busy != s.refreshBusy {
-		s.refreshOff, s.refreshBusy = off, busy
-		c.Invalidate()
+func (s *shell) keepShown() {
+	c := ui.Current()
+	if s.collectGen != s.shownGen {
+		s.shown, s.showing = s.showing, s.shown
+		clear(s.showing)
+		s.shownGen = s.collectGen
 	}
+	s.playbackMemory(c)
+	s.syncRefreshState()
 	if s.refreshAt == "" || s.refreshing() {
 		return
 	}
-	if s.refreshAt == s.router.Location() && !s.refreshTold {
+	if s.refreshAt == ui.Untrack(s.router.Location) && !s.refreshTold {
 		c.Announce(locales.RefreshPageRefreshed())
 	}
 	s.refreshAt = ""
@@ -122,7 +136,16 @@ func (s *shell) keepShown(c *ui.Context) {
 // a spinner while the answers come, which leaves the clicks be, and is
 // dimmed on a page that shows only what is always current, as the liked
 // songs: there, it keeps its place.
-func (s *shell) refreshButton(c *ui.Context) {
+func (s *shell) refreshButton() {
+	ui.DynamicOn(func() uint64 {
+		if s.refreshRev != nil {
+			return s.refreshRev.Get()
+		}
+		return 0
+	}, func(_ uint64) { s.refreshButtonContent() })
+}
+
+func (s *shell) refreshButtonContent() {
 	k := &s.lk
 	busy, off := s.refreshing(), s.nothingToRefresh()
 	s.refreshBusy, s.refreshOff = busy, off
@@ -134,26 +157,24 @@ func (s *shell) refreshButton(c *ui.Context) {
 			s.refreshTip = locales.RefreshTipShortcut(label)
 		}
 	}
-	b := s.buttonBase(c.Key("refresh")).Size(32, 32).Radius(k.radiusSm).Label(locales.RefreshThisPage()).Tooltip(s.refreshTip).
-		Cursor(ui.CursorPointer).Disabled(off)
-	ink := k.muted
-	switch {
-	case busy:
-	case b.Pressed():
-		b.Background(k.press)
-	case b.Hovered():
-		ink = k.text
-		b.Background(k.hover)
-	}
-	if b.Clicked() && !busy {
-		s.refreshPage()
-	}
+	b := s.buttonBase().Style(
+		style.Width(32), style.Height(32), style.Radius(k.radiusSm), style.Cursor(style.CursorPointer),
+		style.TextColor(k.muted),
+		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+		style.Pressed(style.Background(k.press)),
+	).Label(locales.RefreshThisPage()).Tooltip(s.refreshTip).
+		Disabled(off)
+	b.OnClick(func() {
+		if !s.refreshing() {
+			s.refreshPage()
+		}
+	})
 	// The same button, either way: the keyboard's focus stays on it.
 	b.Children(func() {
 		if busy {
-			ui.Spinner(c).Size(16, 16).Label(locales.RefreshRefreshing())
+			ui.Spinner().Style(style.Width(16), style.Height(16)).Label(locales.RefreshRefreshing())
 			return
 		}
-		ui.Icon(c, icon("refresh")).FontSize(18).TextColor(ink)
+		ui.Icon(icon("refresh")).Style(style.FontSize(18))
 	})
 }
