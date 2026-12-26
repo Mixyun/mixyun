@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -24,7 +26,7 @@ func TestPhoneAppearance(t *testing.T) {
 	choose := func(mode string) {
 		t.Helper()
 		tapOn(t, s, tt, s.lk.sentence(locales.AppearanceDisplayMode()))
-		if err := tt.ChooseMenuItem(mode); err != nil {
+		if err := chooseMenu(tt, mode); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -46,7 +48,7 @@ func TestPhoneAppearance(t *testing.T) {
 	if !ok {
 		t.Fatalf("no wheel separator: %q", tt.Texts())
 	}
-	tt.Scroll(colon.X+colon.W+42, colon.Y+colon.H/2, 0, 30*timeWheelItemH)
+	tt.Scroll(ui.Point{X: colon.X + colon.W + 42, Y: colon.Y + colon.H/2}, 0, 30*timeWheelItemH)
 	tt.Advance(time.Second)
 	if got := s.svc.Preferences.Get().DarkModeStart; got != "21:30" {
 		t.Fatalf("start time saved as %q, want 21:30", got)

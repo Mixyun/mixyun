@@ -40,6 +40,7 @@ func TestCastButton(t *testing.T) {
 			t.Fatal("the devices weren't found")
 		}
 	}
+	s.drain()
 	tt.Frame()
 	if _, ok := tt.Find("Cast to a device"); !ok {
 		t.Fatal("no cast button with devices on the network")

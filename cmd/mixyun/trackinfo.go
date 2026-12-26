@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -30,6 +31,7 @@ import (
 type trackInfoView struct {
 	playback      playbackIdentity
 	open          bool
+	openSig       *ui.Signal[bool]
 	track         media.Track
 	opened, asked time.Time
 }
@@ -67,15 +69,20 @@ var trackInfoOf = func(s *shell, ctx context.Context, t media.Track, now *player
 
 // trackInfoItem is the item of a track's menu that shows its Track info.
 func (s *shell) trackInfoItem(m *ui.Menu, t media.Track) {
-	if m.Item(locales.TrackInfoMenuItem()).Chosen() {
+	m.Item(locales.TrackInfoMenuItem()).OnClick(func() {
 		s.showTrackInfo(t)
-	}
+	})
 }
 
 // showTrackInfo shows the Track info of t, read anew.
 func (s *shell) showTrackInfo(t media.Track) {
-	s.trackInfo = trackInfoView{open: true, track: t}
+	sig := s.trackInfo.openSig
+	s.trackInfo = trackInfoView{open: true, openSig: sig, track: t}
+	if sig != nil {
+		sig.Set(true)
+	}
 	s.forget(trackInfoKey(t))
+	s.refreshDialogs()
 }
 
 func trackInfoKey(t media.Track) string { return "track-info:" + t.ID }
@@ -93,42 +100,71 @@ func (s *shell) playingSource(t media.Track) *player.Source {
 
 // trackInfoDialog shows the Track info of the track the dialog tells of,
 // over the window, with Close, and Show in Explorer or Finder for a file.
-func (s *shell) trackInfoDialog(c *ui.Context) {
+func (s *shell) trackInfoDialog() {
+	c := ui.Current()
 	v := &s.trackInfo
-	if !v.open {
+	if v.openSig == nil {
+		v.openSig = ui.NewSignal(v.open)
+	}
+	if !v.open && !v.openSig.Peek() {
 		return
 	}
-	t := v.track
-	key := trackInfoKey(t)
-	if playback := s.playbackOf(t); v.playback != playback {
-		v.playback = playback
-		v.opened = time.Time{}
-		s.forget(key)
-	}
-	now := s.playingSource(t)
-	l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
-	at := c.Now()
-	if v.opened.IsZero() {
-		v.opened, v.asked = at, at
-	}
-	// The track started or stopped playing, or the engine opens it a
-	// moment after it's asked to: what the dialog shows is asked again.
-	if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
-		at.Sub(v.asked) >= time.Second && at.Sub(v.opened) < trackInfoWait {
-		v.asked = at
-		s.refetch(key)
-	}
-	s.dialog(c, &v.open, dialogOptions{key: "track-info", title: locales.TrackInfoTitle(), width: 560}, func() {
-		s.trackInfoBody(c, t, l)
-	}, func() {
-		if f := l.value.File; l.done && f != nil && f.Kind != app.FileCache && f.Problem != "File not found" {
-			if s.dialogButton(c, "track-info-show", strings.ToLower(showInFolderLabel()), false).Clicked() {
-				showInFolder(f.Path)
+	open := v.openSig
+	ui.Watch(open.Get, func(on, _ bool) { v.open = on })
+	s.dialog(open, dialogOptions{key: "track-info", title: locales.TrackInfoTitle(), width: 560}, func() {
+		ui.DynamicOn(func() playbackIdentity {
+			if m := s.playback; m != nil {
+				m.Current.Get()
+				m.Track.Get()
+				m.Source.Get()
 			}
+			return s.playbackOf(v.track)
+		}, func(playback playbackIdentity) {
+			t := v.track
+			key := trackInfoKey(t)
+			if v.playback != playback {
+				v.playback = playback
+				v.opened = time.Time{}
+				s.forget(key)
+			}
+			now := s.playingSource(t)
+			l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
+			at := c.Now()
+			if v.opened.IsZero() {
+				v.opened, v.asked = at, at
+			}
+			// The track started or stopped playing, or the engine opens it a
+			// moment after it's asked to: what the dialog shows is asked again.
+			if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
+				at.Sub(v.opened) < trackInfoWait {
+				if at.Sub(v.asked) >= time.Second {
+					v.asked = at
+					s.refetch(key)
+				} else {
+					opened := v.opened
+					c.After(time.Second-at.Sub(v.asked), func() {
+						if s.trackInfo.open && s.trackInfo.opened.Equal(opened) {
+							s.refreshDialogs()
+						}
+					})
+				}
+			}
+			s.trackInfoBody(t, l)
+		})
+	}, func() {
+		t := v.track
+		key := trackInfoKey(t)
+		now := s.playingSource(t)
+		l := fetch(s, key, func(ctx context.Context) (app.TrackInfo, error) { return trackInfoOf(s, ctx, t, now) })
+		if f := l.value.File; l.done && f != nil && f.Kind != app.FileCache && f.Problem != "File not found" {
+			s.dialogButton("track-info-show", strings.ToLower(showInFolderLabel()), false).OnClick(func() {
+				showInFolder(f.Path)
+			})
 		}
-		if s.dialogButton(c, "track-info-close", locales.TrackInfoClose(), true).AutoFocus().Clicked() {
+		s.dialogButton("track-info-close", locales.TrackInfoClose(), true).AutoFocus().OnClick(func() {
 			v.open = false
-		}
+			open.Set(false)
+		})
 	})
 }
 
@@ -157,29 +193,29 @@ func showInFolderLabel() string {
 
 // trackInfoBody is what the dialog of Track info tells of t: its title
 // and artists, then the facts of l, its tags, and its copies.
-func (s *shell) trackInfoBody(c *ui.Context, t media.Track, l *loaded[app.TrackInfo]) {
+func (s *shell) trackInfoBody(t media.Track, l *loaded[app.TrackInfo]) {
 	k := &s.lk
-	ui.Column(c).Gap(4).Children(func() {
-		ui.Text(c, t.Title).FontSize(k.bodySize()).FontWeight(k.leadWeight()).Selectable()
+	ui.Column().Style(style.Gap(4)).Children(func() {
+		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
 		if line := trackByline(t); line != "" {
-			ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted).Selectable()
+			ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 		}
 	})
 	switch {
 	case !l.done:
-		ui.Text(c, locales.TrackInfoReading()).FontSize(k.smallSize()).TextColor(k.muted)
+		ui.Text(locales.TrackInfoReading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		return
 	case l.err != nil:
-		ui.Text(c, l.err.Error()).FontSize(k.smallSize()).TextColor(k.danger)
+		ui.Text(l.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
 		return
 	}
-	s.infoRows(c, trackFacts(t, l.value))
-	s.streamCopy(c, l.value.Stream)
+	s.infoRows(trackFacts(t, l.value))
+	s.streamCopy(l.value.Stream)
 	if rows := tagRows(l.value); len(rows) > 0 {
-		ui.Text(c, k.sentence(locales.TrackInfoTags())).FontSize(k.smallSize()).FontWeight(k.leadWeight()).Margin(8, 0, 0)
-		s.infoRows(c, rows)
+		ui.Text(k.sentence(locales.TrackInfoTags())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
+		s.infoRows(rows)
 	}
-	s.trackCopies(c, t, l.value)
+	s.trackCopies(t, l.value)
 }
 
 // trackByline is the artists and the album of t, as "M83 · Hurry Up,
@@ -204,15 +240,15 @@ type infoRow struct {
 
 // infoRows shows rows of facts, each label beside its value, which can be
 // selected and copied.
-func (s *shell) infoRows(c *ui.Context, rows []infoRow) {
+func (s *shell) infoRows(rows []infoRow) {
 	k := &s.lk
-	ui.Column(c).Gap(8).Children(func() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
 		for _, r := range rows {
-			ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
-				ui.Text(c, r.label).FontSize(k.smallSize()).TextColor(k.muted).Width(112).Shrink(0)
-				v := ui.Text(c, r.value).FontSize(k.smallSize()).Grow(1).Shrink(1).MinWidth(0).Selectable()
+			ui.Row().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
+				ui.Text(r.label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(112), style.NoShrink(true))
+				v := ui.Text(r.value).Style(style.FontSize(k.smallSize()), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Selectable()
 				if r.problem {
-					v.TextColor(k.danger)
+					v.Style(style.TextColor(k.danger))
 				}
 			})
 		}

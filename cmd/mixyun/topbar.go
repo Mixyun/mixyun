@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -16,49 +17,84 @@ import (
 // then the head of the page shown once the page scrolled it away
 // (topBarHead). Under a hidden title bar, it keeps clear of the window's
 // controls and drags the window.
-func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
+func (s *shell) topBar(edges playbackEdges) {
+	c := ui.Current()
 	k := &s.lk
-	bar := c.TitleBar()
+	bar := c.TitleBar().Peek()
 	height := max(bar.Height, 48)
-	row := ui.Row(c).Height(height).Shrink(0).Padding(0, bar.Right+16, 0, k.gutter).Gap(16)
+	rowAttrs := []style.Attr{style.Height(height), style.NoShrink(true), style.Padding(0, bar.Right+16, 0, k.gutter), style.Gap(16)}
 	if edges.active {
-		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).ZIndex(1)
+		rowAttrs = append(rowAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16), style.ZIndex(1))
 	}
-	edges.slide(c, row, 0, height)
+	row := ui.Row().Style(rowAttrs...)
+	edges.slide(row, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
 	row.Children(func() {
-		ui.Row(c).Gap(4).Children(func() {
-			if s.iconButton(c, "back", "back", locales.TopbarBack(), false, 18).Disabled(!s.router.CanGoBack()).Clicked() {
+		ui.Row().Style(style.Gap(4)).Children(func() {
+			s.iconButton("back", "back", locales.TopbarBack(), false, 18).Disabled(!ui.Untrack(s.router.CanGoBack)).OnClick(func() {
 				s.router.Back()
-			}
-			if s.iconButton(c, "forward", "forward", locales.TopbarForward(), false, 18).Disabled(!s.router.CanGoForward()).Clicked() {
+			})
+			s.iconButton("forward", "forward", locales.TopbarForward(), false, 18).Disabled(!ui.Untrack(s.router.CanGoForward)).OnClick(func() {
 				s.router.Forward()
-			}
-			s.refreshButton(c)
+			})
+			s.refreshButton()
 		})
-		s.searchField(c)
-		s.topBarHead(c)
+		s.searchField()
+		type barKey struct {
+			rev, scroll uint64
+			path        string
+		}
+		fade := s.barHeadFade(k.spring(false))
+		ui.DynamicOn(func() barKey {
+			var rev, scroll uint64
+			if s.pageHeadRev != nil {
+				rev = s.pageHeadRev.Get()
+			}
+			if s.scrollRev != nil {
+				scroll = s.scrollRev.Get()
+			}
+			return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
+		}, func(_ barKey) { s.topBarHead(fade) })
 		if s.desktopPlaying() {
-			s.playbackExtras(c)
+			s.playbackExtras()
 		}
-		palette := s.buttonBase(c.Key("palette")).Height(32).PaddingX(8).Radius(k.round(32)).Label(locales.TopbarPalette()).Cursor(ui.CursorPointer)
-		ink := k.muted
-		if palette.Hovered() {
-			palette.Background(k.hover)
-			ink = k.text
-		}
-		if palette.Clicked() {
-			s.paletteOpen = true
-		}
-		palette.Children(func() { ui.Text(c, shortcutLabel("Mod+K")).FontSize(k.captionSize()).TextColor(ink) })
+		palette := s.buttonBase().Style(
+			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
+			style.TextColor(k.muted),
+			style.Hover(style.Background(k.hover), style.TextColor(k.text)),
+		).Label(locales.TopbarPalette())
+		palette.OnClick(func() {
+			s.setPaletteOpen(true)
+		})
+		palette.Children(func() {
+			ui.Text(shortcutLabel("Mod+K")).Style(style.FontSize(k.captionSize()))
+		})
 	})
 }
 
 // suggestPause is how long the typing pauses before the search box asks
 // for suggestions.
 const suggestPause = 180 * time.Millisecond
+
+var searchQuerySignals = map[*shell]*ui.Signal[string]{}
+
+func (s *shell) searchQuerySignal() *ui.Signal[string] {
+	sig := searchQuerySignals[s]
+	if sig == nil {
+		sig = ui.NewSignal(s.query)
+		searchQuerySignals[s] = sig
+	}
+	return sig
+}
+
+// setSearchQuery keeps the search box's text and the window's query alike,
+// as a search, a deep link or a test changes it.
+func (s *shell) setSearchQuery(q string) {
+	s.query = q
+	s.searchQuerySignal().Set(q)
+}
 
 // searchField is the 36px outlined box that searches both services, or,
 // with tonal controls, a filled one, outlined in the accent while focused.
@@ -68,121 +104,127 @@ const suggestPause = 180 * time.Millisecond
 // empty. Below the searches come the songs, albums, artists and playlists
 // YouTube Music suggests: a song plays at once, with its radio after it,
 // and the others open their page.
-func (s *shell) searchField(c *ui.Context) {
+func (s *shell) searchField() {
+	c := ui.Current()
 	k := &s.lk
 	phone := s.phone.on
-	box := ui.Row(c).Height(36).MaxWidth(520).Grow(1).Shrink(1).MinWidth(160).Gap(8).PaddingX(12).
-		Radius(k.round(36)).Background(k.bg).Cursor(ui.CursorText)
-	if s.nowControls.active {
-		box.MinWidth(64)
+	boxAttrs := []style.Attr{
+		style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160),
+		style.Position(style.Relative), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText),
+		style.TextColor(k.muted),
 	}
+	if s.nowControls.active {
+		boxAttrs = append(boxAttrs, style.MinWidth(64), style.Background(style.Transparent))
+	} else if !phone && k.tonal {
+		boxAttrs = append(boxAttrs, style.Background(k.surface2))
+	} else if !phone {
+		boxAttrs = append(boxAttrs, style.BorderWidth(2), style.BorderColor(k.outline))
+	}
+	if k.pill {
+		boxAttrs = append(boxAttrs, style.Padding(0, 16, 0, 16))
+	}
+	if s.onBackdrop() && !phone && !s.nowControls.active {
+		boxAttrs = append(boxAttrs, style.Background(withAlpha(k.bg, 0.3)))
+	}
+	boxAttrs = append(boxAttrs, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent), style.TextColor(k.text)))
+	box := ui.Row().Style(boxAttrs...)
 	if phone {
 		s.floatingPill(box, phoneSearchFieldHeight)
 	}
-	if k.pill {
-		box.PaddingX(16)
-	}
-	if box.Clicked() {
-		s.searchBox.Focus()
-	}
-	focused := s.searchBox.Focused(c)
-	ink := k.muted
-	switch {
-	case focused:
-		box.Border(2, k.accent)
-		ink = k.text
-	case s.nowControls.active:
-		box.Background(ui.Transparent)
-	case phone:
-		// The pill's ground, which the blur shows the page through.
-	case k.tonal:
-		box.Background(k.surface2)
-	default:
-		box.Border(2, k.outline)
-	}
-	if focused && k.tonal && !phone {
-		box.Background(k.surface2)
-	}
-	if s.onBackdrop() && !phone && (!s.nowControls.active || focused) {
-		// Over the cover's backdrop, the field is a shade of it, as the player bar.
-		box.Background(withAlpha(k.bg, 0.3))
-	}
+	query := s.searchQuerySignal()
+	var input ui.Element
+	box.OnClick(func() {
+		if input.Valid() {
+			input.Focus()
+		}
+	})
 	search := func(q string) {
 		if q = strings.TrimSpace(q); q != "" {
+			query.Set(q)
 			s.query = q
 			s.forget("suggest:")
 			s.phone.searchSubmitted = s.phone.on && onPhone
 			s.navigate(searchPath(q))
-			if s.phone.searchSubmitted {
-				c.Invalidate()
-			}
 		}
 	}
 	box.Children(func() {
-		ui.Icon(c, icon("search")).FontSize(18).TextColor(ink)
-		cb := ui.ComboboxBase(c.Key("search"), &s.query)
-		if show := s.showSuggestions; show != nil && (focused || !*show) {
-			cb.SetOpen(*show)
-			s.showSuggestions = nil
-		}
-		in := keyboard(cb.Input, fieldFind).Grow(1).MinWidth(0).Bind(&s.searchBox).
-			Label(locales.TopbarSearch()).FontSize(k.bodySize())
-		if !s.phone.on { // a phone's box is the magnifier alone
-			in.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
-		}
-		changed := in.Changed()
-		if changed {
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Left(12), style.Top(9), style.Width(18), style.Height(18),
+		).PassThrough(true).IgnoreInput(true).Children(func() {
+			ui.Icon(icon("search")).Style(style.FontSize(18))
+		})
+		cb := ui.ComboboxBase(query)
+		ui.Watch(func() uint64 {
+			if s.suggestRev != nil {
+				return s.suggestRev.Get()
+			}
+			return 0
+		}, func(_, _ uint64) {
+			if show := s.showSuggestions; show != nil {
+				cb.SetOpen(*show)
+				s.showSuggestions = nil
+			}
+		})
+		in := keyboard(cb.Input, fieldFind).OnChange(func() {
+			s.query = query.Peek()
 			s.queryAt = c.Now()
+		}).OnSubmit(func() {
+			search(query.Peek())
+		}).OnFocus(func(on bool) {
+			if s.searchFocused != nil {
+				s.searchFocused.Set(on)
+			}
+		})
+		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()), style.PaddingLeft(38), style.PaddingRight(12)).Label(locales.TopbarSearch()).Key("search")
+		if !s.phone.on { // a phone's box is the magnifier alone
+			input = input.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
 		}
-		var (
-			options []string
-			items   []media.Item
-		)
-		if cb.Open() {
-			options, items = s.suggestions(c)
-		}
+		s.searchBox = input
 		cb.Popup(func(panel ui.Element) {
-			// A menu, below the box and as wide, rather than below the text:
-			// a long title ends in an ellipsis rather than widen it, but in a
-			// box too narrow to read one.
-			b := box.Bounds()
-			panel.AttachTo(box, ui.AnchorBottomStart, ui.AnchorTopStart).MarginY(6).MinWidth(b.W).MaxWidth(max(b.W, 360)).Padding(4).
-				Radius(k.radiusSm).Background(k.raised).Border(1, k.border).Shadow(0, 12, 32, -8, ui.RGBA(0, 0, 0, 0.55))
-			// In a window too short for them all, the rows scroll, and the
-			// one the arrows reach comes into view.
-			_, h := c.Size()
-			ui.Scroll(c.Key("search-suggestions")).MaxHeight(max(h-b.Y-b.H-6-8-12, 120)).Children(func() {
-				for _, q := range options {
-					item := cb.Item(q).Height(36).PaddingX(12).Gap(12).AlignItems(ui.Center).Radius(k.radiusSm).Cursor(ui.CursorPointer)
-					ink, mark := k.text, k.muted
-					if item.Highlighted() {
-						item.Background(k.accent)
-						ink, mark = k.accentText, k.accentText
+			panel.Style(
+				style.MarginLeft(func() float32 { return box.Bounds().X - input.Bounds().X }),
+				style.MinWidth(func() float32 { return box.Size().Get().Width }),
+				style.MaxWidth(func() float32 { return max(box.Size().Get().Width, 360) }),
+				style.Padding(4), style.Radius(k.radiusSm), style.Background(k.raised),
+				style.BorderWidth(1), style.BorderColor(k.border),
+				style.Shadow(style.BoxShadow{Y: 12, Blur: 32, Spread: -8, Color: style.RGBA(0, 0, 0, 0.55)}),
+			)
+			h := c.Size().Peek().Height
+			ui.ScrollView().Key("search-suggestions").Style(style.MaxHeight(max(h-160, 120))).Children(func() {
+				type suggestKey struct {
+					q   string
+					rev uint64
+				}
+				ui.DynamicOn(func() suggestKey {
+					rev := uint64(0)
+					if s.suggestRev != nil {
+						rev = s.suggestRev.Get()
 					}
-					item.Children(func() {
-						ui.Icon(c, icon("search")).FontSize(14).TextColor(mark)
-						ui.Text(c, q).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
+					return suggestKey{q: query.Get(), rev: rev}
+				}, func(key suggestKey) {
+					options, items := s.suggestions(key.q)
+					ui.For(options, func(q string) string { return q }, func(q string) {
+						item := cb.Item(q).Style(
+							style.Height(36), style.Padding(0, 12, 0, 12), style.Gap(12), style.Align(style.Center),
+							style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
+							style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
+						).OnClick(func() {
+							search(q)
+						})
+						item.Children(func() {
+							ui.Icon(icon("search")).Style(style.FontSize(14))
+							ui.Text(q).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+						})
 					})
-				}
-				if len(options) > 0 && len(items) > 0 {
-					ui.Divider(c).MarginY(4).Background(k.border)
-				}
-				for _, it := range items {
-					s.suggestedItem(c, cb, it)
-				}
+					if len(options) > 0 && len(items) > 0 {
+						ui.Divider().Style(style.Margin(4, 0, 4, 0), style.Background(k.border))
+					}
+					for _, it := range items {
+						s.suggestedItem(cb, it)
+					}
+				})
 			})
 		})
-		if v, ok := cb.Chosen(); ok {
-			v = typedChoice(v, s.query, changed)
-			// The choice comes as the popup closes, which then built no rows.
-			if it, ok := suggestedOf(s.suggested.Items, v); ok {
-				s.openSuggested(it)
-			} else {
-				search(v)
-			}
-		} else if in.Submitted() {
-			search(s.query)
-		}
 	})
 }
 
@@ -205,14 +247,19 @@ func typedChoice(v, query string, changed bool) string {
 // then up to seven of YouTube Music's suggestions for it, and up to five
 // of its songs, albums, artists and playlists, asked once the typing
 // pauses; or the recent searches while nothing is typed.
-func (s *shell) suggestions(c *ui.Context) (searches []string, items []media.Item) {
-	q := strings.TrimSpace(s.query)
+func (s *shell) suggestions(qv string) (searches []string, items []media.Item) {
+	c := ui.Current()
+	q := strings.TrimSpace(qv)
 	if s.suggestContext == nil {
 		s.suggestContext, s.cancelSuggestions = context.WithCancel(context.Background())
 	}
 	sources := s.suggestContext
 	if wait := suggestPause - c.Now().Sub(s.queryAt); wait > 0 {
-		c.After(wait)
+		c.After(wait, func() {
+			if s.suggestRev != nil {
+				s.suggestRev.Set(s.suggestRev.Peek() + 1)
+			}
+		})
 	} else if l := fetch(s, "suggest:"+q, func(ctx context.Context) (media.Suggestions, error) {
 		if sources.Err() != nil {
 			return media.Suggestions{}, sources.Err()
@@ -295,22 +342,22 @@ func suggestedOf(items []media.Item, value string) (media.Item, bool) {
 // suggestedItem is the 48px row of a song, album, artist or playlist the
 // box suggests: its artwork, round for an artist, then its title over
 // what it is and by whom.
-func (s *shell) suggestedItem(c *ui.Context, cb ui.ComboboxParts, it media.Item) {
+func (s *shell) suggestedItem(cb *ui.ComboboxParts, it media.Item) {
 	k := &s.lk
 	key := suggestedKey(it)
 	title, _, line, art := s.suggestedLine(it)
-	item := cb.Item(key).Height(48).PaddingX(8).Gap(12).AlignItems(ui.Center).Radius(k.radiusSm).Cursor(ui.CursorPointer).
-		Label(locales.TopbarSuggestedLabel(title, line))
-	ink, mark := k.text, k.muted
-	if item.Highlighted() {
-		item.Background(k.accent)
-		ink, mark = k.accentText, k.accentText
-	}
+	item := cb.Item(key).Style(
+		style.Height(48), style.Padding(0, 8, 0, 8), style.Gap(12), style.Align(style.Center),
+		style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.TextColor(k.text),
+		style.Checked(style.Background(k.accent), style.TextColor(k.accentText)),
+	).Label(locales.TopbarSuggestedLabel(title, line)).OnClick(func() {
+		s.openSuggested(it)
+	})
 	item.Children(func() {
-		s.cover(c, "suggested-art"+key, art, 32, it.Artist != nil)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
-			ui.Text(c, line).FontSize(k.captionSize()).TextColor(mark).SingleLine().MinWidth(0)
+		s.cover("suggested-art"+key, art, 32, it.Artist != nil)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 }
@@ -390,9 +437,17 @@ func suggestedKindName(kind string) string {
 // its suggestions showing, for capture mode.
 func (s *shell) typeSearch(text string) {
 	show := true
-	s.query, s.queryAt, s.showSuggestions = text, time.Now(), &show
+	s.query, s.queryAt, s.showSuggestions = text, time.Time{}, &show
+	s.searchQuerySignal().Set(text)
 	s.phone.search.reveal(s.pageY())
 	s.searchBox.Focus()
+	s.bumpSuggestions()
+}
+
+func (s *shell) bumpSuggestions() {
+	if s.suggestRev != nil {
+		s.suggestRev.Set(s.suggestRev.Peek() + 1)
+	}
 }
 
 // chooseSuggested chooses the first song, video, album, artist or
@@ -404,6 +459,7 @@ func (s *shell) chooseSuggested(kind string) {
 		if k == kind {
 			show := false
 			s.showSuggestions = &show
+			s.bumpSuggestions()
 			s.openSuggested(it)
 			return
 		}

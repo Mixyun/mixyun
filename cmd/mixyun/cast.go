@@ -34,7 +34,7 @@ func (s *shell) castShown() bool {
 // was. Spotify tracks that play on Spotify Connect, or in MixMusic as a
 // Spotify device, stay where they play. Below the devices, the computers
 // with MixMusic's remote control on open their pages (remote.go).
-func (s *shell) castButton(c *ui.Context) {
+func (s *shell) castButton() {
 	if !s.castShown() {
 		return
 	}
@@ -44,12 +44,14 @@ func (s *shell) castButton(c *ui.Context) {
 	if on {
 		label = locales.CastPlayingOn(casting.Name)
 	}
-	b := s.iconButton(c, "cast", "cast", label, on, 18)
+	b := s.iconButton("cast", "cast", label, on, 18)
 	b.Menu(func(m *ui.Menu) {
 		starting, connecting := s.svc.Player.CastStarting()
-		if m.Item(locales.CastThisComputer()).Radio(!on).Disabled(connecting).Chosen() && on {
-			go s.svc.Player.StopCasting()
-		}
+		m.Item(locales.CastThisComputer()).Radio(!on).Disabled(connecting).OnClick(func() {
+			if _, on := s.svc.Player.CastingTo(); on {
+				go s.svc.Player.StopCasting()
+			}
+		})
 		for _, d := range devices {
 			label := d.Name
 			if d.Model != "" {
@@ -58,17 +60,17 @@ func (s *shell) castButton(c *ui.Context) {
 			if connecting && starting.ID == d.ID {
 				label += " · " + locales.CastConnecting()
 			}
-			if m.Item(label).Radio(on && casting.ID == d.ID).Disabled(connecting).Chosen() {
+			m.Item(label).Radio(on && casting.ID == d.ID).Disabled(connecting).OnClick(func() {
 				s.castTo(d)
-			}
+			})
 		}
 		s.remoteItems(m)
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		// The menu opens on what was found, and finds again beside it.
 		s.svc.Player.FindCastDevices()
 		s.a.Remote().Find()
-	}
+	})
 }
 
 // castTo moves what plays to the cast device d, and tells why it can't.
@@ -78,7 +80,7 @@ func (s *shell) castTo(d app.CastDevice) {
 	}
 	go func() {
 		if err := s.svc.Player.Cast(context.Background(), d.ID); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -89,8 +91,9 @@ func (s *shell) followCast() func() {
 	return s.a.OnCast(func(why string) {
 		s.update(func() {
 			if why != "" {
-				s.notes = append(s.notes, player.Notice{Message: why, Error: true})
+				s.pushNote(player.Notice{Message: why, Error: true})
 			}
+			s.refreshChrome()
 		})
 	})
 }

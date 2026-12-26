@@ -1,6 +1,9 @@
 package main
 
 import (
+	"time"
+
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -25,38 +28,45 @@ type trackListOptions struct {
 	empty      string
 	activePlay *searchPlayTarget
 	rowKey     func(i int, t media.Track) string
-	sourceSlot func(c *ui.Context, i int, t media.Track, current bool)
-	titleBadge func(c *ui.Context, i int, t media.Track, ink, sub ui.Color)
+	sourceSlot func(i int, t media.Track, current bool)
+	titleBadge func(i int, t media.Track, ink, sub style.Color)
 }
 
 // trackList lists tracks: number or art, title and artists, album, source,
 // like and duration. Playing a track plays the list from it; the playing
 // row floods with the accent.
-func (s *shell) trackList(c *ui.Context, key string, tracks []media.Track, o trackListOptions) {
+func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) {
 	if len(tracks) == 0 {
 		empty := o.empty
 		if empty == "" {
 			empty = locales.TracksEmpty()
 		}
-		s.emptyLine(c, empty)
+		s.emptyLine(empty)
 		return
 	}
 	cur, hasCur := s.st.Current()
-	list := ui.Column(c.Key(key))
+	list := ui.Column().Key(key)
 	s.pickList(list, key, tracks)
-	from, to := s.nearRows(c, key, list, len(tracks), s.lk.row)
+	type rowRange struct{ from, to int }
 	list.Children(func() {
-		// The rows far from the view take their room, and build nothing.
-		if from > 0 {
-			ui.Box(c).Height(float32(from) * s.lk.row)
-		}
-		for i := from; i < to; i++ {
-			t := tracks[i]
-			s.trackRow(c, key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
-		}
-		if to < len(tracks) {
-			ui.Box(c).Height(float32(len(tracks)-to) * s.lk.row)
-		}
+		ui.DynamicOn(func() rowRange {
+			_ = s.pageViewKey()
+			from, to := s.nearRows(key, list, len(tracks), s.lk.row)
+			return rowRange{from, to}
+		}, func(rg rowRange) {
+			from, to := rg.from, rg.to
+			// The rows far from the view take their room, and build nothing.
+			if from > 0 {
+				ui.Box().Style(style.Height(float32(from) * s.lk.row))
+			}
+			for i := from; i < to; i++ {
+				t := tracks[i]
+				s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
+			}
+			if to < len(tracks) {
+				ui.Box().Style(style.Height(float32(len(tracks)-to) * s.lk.row))
+			}
+		})
 	})
 }
 
@@ -69,17 +79,17 @@ func trackRowSuffix(i int, t media.Track, o trackListOptions) (rowKey, itemKey s
 	return itemKey + "-" + t.ID, itemKey
 }
 
-func (s *shell) trackRow(c *ui.Context, key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
+func (s *shell) trackRow(key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
 	// A finger swipes a phone's row aside to like the track, or to queue
 	// it (#912), but while tracks are picked, when a tap picks.
 	if onPhone && !s.picking(key) {
 		rowSuffix, _ := trackRowSuffix(i, t, o)
-		mobile.SwipeRow(c.Key(key+"-swipe-"+rowSuffix), nil, s.trackSwipes(t), func() {
-			s.trackRowBody(c, key, i, t, tracks, current, o)
-		})
+		mobile.SwipeRow(nil, s.trackSwipes(t), func() {
+			s.trackRowBody(key, i, t, tracks, current, o)
+		}).Key(key + "-swipe-" + rowSuffix)
 		return
 	}
-	s.trackRowBody(c, key, i, t, tracks, current, o)
+	s.trackRowBody(key, i, t, tracks, current, o)
 }
 
 // trackSwipes are the actions a finger reveals behind a track's row: going
@@ -101,14 +111,14 @@ func (s *shell) trackSwipes(t media.Track) mobile.SwipeOptions {
 }
 
 // trackRowBody is the row of a track itself, as trackRow shows it.
-func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
+func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
 	k := &s.lk
 	rowSuffix, itemKey := trackRowSuffix(i, t, o)
-	row := ui.Row(c.Key(key+"-"+rowSuffix)).Height(k.row).Padding(0, 8).Gap(16).Radius(k.radiusSm)
-	width := s.catalogWidth(c)
+	rowAttrs := []style.Attr{style.Height(k.row), style.Padding(0, 8), style.Gap(16), style.Radius(k.radiusSm)}
+	width := s.catalogWidth()
 	compact := width < k.size(43)
 	if s.phone.on || compact {
-		row.Gap(8).Padding(0, 4)
+		rowAttrs = append(rowAttrs, style.Padding(0, 4), style.Gap(8))
 	}
 	ink, sub := k.text, k.muted
 	disliked := s.a.IsDisliked(t.ID)
@@ -118,11 +128,12 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	}
 	switch {
 	case current:
-		row.Background(k.selected)
+		rowAttrs = append(rowAttrs, style.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
-	case hovers(c, row):
-		row.Background(k.hover)
+	default:
+		rowAttrs = append(rowAttrs, style.Hover(style.Background(k.hover)))
 	}
+	row := ui.Row().Key(key + "-" + rowSuffix).Style(rowAttrs...).Tooltip(t.Title)
 	play := func() {
 		if current {
 			s.p.Toggle()
@@ -134,19 +145,48 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 	// click is two of them. On a phone or a tablet a tap plays, as a
 	// finger has no double click (#891); held, it opens the menu, and
 	// lifted then, it taps nothing.
-	if (row.DoubleClicked() || onPhone && row.Clicked()) && !s.picking(key) {
-		play()
+	var lastPress time.Time
+	pressed := func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress {
+			return
+		}
+		if s.picking(key) {
+			lastPress = time.Time{}
+			return
+		}
+		now := ui.Current().Now()
+		if ev.Clicks >= 2 || !lastPress.IsZero() && now.Sub(lastPress) <= 500*time.Millisecond {
+			lastPress = time.Time{}
+			play()
+			return
+		}
+		lastPress = now
 	}
+	row.OnPointer(pressed)
+	row.OnShortcut(0, ui.KeyEscape, func() {
+		if len(s.picks.ids) > 0 {
+			s.clearPicks()
+		}
+	})
 	s.pickRow(row, key, i, t, tracks, current)
+	if onPhone {
+		row.OnClick(func() {
+			s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
+			if !s.picking(key) {
+				play()
+			}
+		})
+	}
 	menu := func(m *ui.Menu) {
 		s.trackMenu(m, t)
 		if o.menu != nil {
 			o.menu(m, i, t)
 		}
-		s.pickItem(m, key, t)
+		s.pickItem(m, key, t, tracks)
 	}
 	row.ContextMenu(menu)
-	hovered := hovers(c, row)
+	hovered := ui.NewSignal(false)
+	row.OnHover(hovered.Set)
 	// Reserve room for the source picker before adding secondary columns.
 	album := o.album && !s.phone.on && width >= k.size(36) && (!o.plays || width >= k.size(53))
 	plays := o.plays && !s.phone.on && !compact
@@ -160,161 +200,193 @@ func (s *shell) trackRowBody(c *ui.Context, key string, i int, t media.Track, tr
 		art = 48
 	}
 	row.Children(func() {
-		s.pickBox(c, key, i, t, tracks)
-		lead := s.buttonBase(c.Key(key+"-lead-"+itemKey)).Size(art, art).Shrink(0).Cursor(ui.CursorPointer)
+		s.pickBox(key, i, t, tracks)
+		lead := s.buttonBase().Style(style.Width(art), style.Height(art), style.NoShrink(true), style.Cursor(style.CursorPointer))
 		label := locales.TracksPlay(t.Title)
 		if current && s.st.Playing {
 			label = locales.TracksPause(t.Title)
 		}
 		lead.Label(label)
-		if o.activePlay != nil && (lead.Pressed() || lead.FocusVisible()) {
-			*o.activePlay = searchPlayTarget{trackID: t.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		if o.activePlay != nil {
+			mark := func() {
+				*o.activePlay = searchPlayTarget{trackID: t.ID, index: i, pivot: searchPivots[s.searchPivot]}
+			}
+			lead.OnFocus(func(focused bool) {
+				if focused {
+					mark()
+				} else if o.activePlay.trackID == t.ID {
+					*o.activePlay = searchPlayTarget{}
+				}
+			})
+			lead.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					mark()
+					if s.searchRun != nil {
+						s.searchRun.press(true)
+					}
+				case ui.PointerRelease, ui.PointerCancel:
+					if s.searchRun != nil {
+						s.searchRun.press(false)
+					}
+				}
+			})
 		}
-		if lead.Clicked() {
+		lead.OnClick(func() {
+			if o.activePlay != nil {
+				*o.activePlay = searchPlayTarget{}
+			}
 			play()
-		}
+		})
 		if o.move != nil {
 			s.movable(row, lead, key, i, len(tracks), o.move)
 		}
 		lead.Children(func() {
 			switch {
 			case o.art:
-				s.cover(c, key+"-cover-"+itemKey, t.Artwork, art, false)
-				if hovered || current {
+				s.cover(key+"-cover-"+itemKey, t.Artwork, art, false)
+				ui.Show(func() bool { return hovered.Get() || current }, func() {
 					name := "play"
 					if current && s.st.Playing {
 						name = "pause"
 					}
-					ui.Box(c).Absolute().Top(0).Left(0).Size(art, art).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
-						ui.Icon(c, icon(name)).FontSize(16).TextColor(k.text)
+					ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(art), style.Height(art), style.Background(k.scrim), style.Radius(k.scrimRadius()), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(icon(name)).Style(style.FontSize(16), style.TextColor(k.text))
 					})
-				}
-			case hovered || current:
-				name := "play"
-				if current && s.st.Playing {
-					name = "pause"
-				}
-				ui.Icon(c, icon(name)).FontSize(16).TextColor(ink)
+				})
 			default:
-				ui.Text(c, count(i+1)).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum")
+				ui.Show(func() bool { return hovered.Get() || current }, func() {
+					name := "play"
+					if current && s.st.Playing {
+						name = "pause"
+					}
+					ui.Icon(icon(name)).Style(style.FontSize(16), style.TextColor(ink))
+				}, func() {
+					ui.Text(count(i+1)).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"))
+				})
 			}
 		})
-		ui.Column(c).Grow(2).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0).Tooltip(t.Title)
-				s.explicitMark(c, t, sub)
+		ui.Column().Style(style.Grow(2), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
+				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
+				s.explicitMark(t, sub)
 				if o.titleBadge != nil {
-					o.titleBadge(c, i, t, ink, sub)
+					o.titleBadge(i, t, ink, sub)
 				}
 			})
 			switch {
 			case missing:
-				ui.Text(c, locales.TracksFileNotFound()).FontSize(k.smallSize()).TextColor(sub).SingleLine()
+				ui.Text(locales.TracksFileNotFound()).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.SingleLine(true))
 			case playsAfter != "":
 				// The artists give way; the plays keep their width.
-				ui.Row(c).MinWidth(0).Gap(k.smallSize() / 4).Children(func() {
-					s.artistLine(c, key+"-artists-"+itemKey, t, sub)
-					ui.Text(c, "·").FontSize(k.smallSize()).TextColor(sub).Shrink(0)
-					ui.Text(c, playsAfter).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").SingleLine().Shrink(0)
+				ui.Row().Style(style.MinWidth(0), style.Gap(k.smallSize()/4)).Children(func() {
+					s.artistLine(key+"-artists-"+itemKey, t, sub)
+					ui.Text("·").Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.NoShrink(true))
+					ui.Text(playsAfter).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
 				})
 			default:
-				s.artistLine(c, key+"-artists-"+itemKey, t, sub)
+				s.artistLine(key+"-artists-"+itemKey, t, sub)
 			}
 		})
 		// A narrow pane gives the title the album's room.
 		if album {
-			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				if t.Album == nil {
 					return
 				}
 				if t.Album.ID == "" {
-					ui.Text(c, t.Album.Name).FontSize(k.smallSize()).TextColor(sub).SingleLine().MinWidth(0)
+					ui.Text(t.Album.Name).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0))
 					return
 				}
 				// A button keeps its width; the link gives way, as its name.
-				link := s.buttonBase(c.Key(key + "-album-" + itemKey)).Shrink(1).MinWidth(0).Justify(ui.Start).Label(t.Album.Name).Cursor(ui.CursorPointer)
-				if link.Clicked() {
+				link := s.buttonBase().Style(style.Shrink(1), style.MinWidth(0), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Label(t.Album.Name)
+				link.OnClick(func() {
 					s.navigate(albumPath(t.Album.ID))
-				}
+				})
 				link.Children(func() {
-					ui.Text(c, t.Album.Name).FontSize(k.smallSize()).TextColor(sub).SingleLine().MinWidth(0)
+					ui.Text(t.Album.Name).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0))
 				})
 			})
 		}
 		if plays {
 			// Its column stays where none is said, to keep the others in
 			// line.
-			ui.Text(c, playsLabel(t)).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").
-				Width(k.size(6)).SingleLine().TextAlign(ui.End).Shrink(0)
+			ui.Text(playsLabel(t)).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(k.size(6)), style.SingleLine(true), style.TextAlign(style.End), style.NoShrink(true))
 		}
 		if o.sourceSlot != nil {
-			o.sourceSlot(c, i, t, current)
+			o.sourceSlot(i, t, current)
 		} else {
-			s.sourceMark(c, t.Source, current)
+			s.sourceMark(t.Source, current)
 		}
-		s.downloadMark(c, key+"-dl-"+itemKey, t, current)
+		s.downloadMark(key+"-dl-"+itemKey, t, current)
 		// The thumb takes the heart's place on a disliked song. A phone
 		// keeps no room for a heart it doesn't show: a finger likes with a
 		// swipe (#912), and the title needs the room.
-		switch {
-		case disliked:
-			s.dislikeButton(c, key+"-dislike-"+itemKey, t, 16)
-		case hovered || s.a.IsLiked(t.ID):
-			s.likeButton(c, key+"-like-"+itemKey, t, 16)
-		case !s.phone.on:
-			ui.Box(c).Size(32, 32).Shrink(0)
+		liked := s.a.IsLiked(t.ID)
+		if disliked {
+			s.dislikeButton(key+"-dislike-"+itemKey, t, 16)
+		} else {
+			ui.Show(func() bool { return hovered.Get() || liked }, func() {
+				s.likeButton(key+"-like-"+itemKey, t, 16)
+			}, func() {
+				if !s.phone.on {
+					ui.Box().Style(style.Width(32), style.Height(32), style.NoShrink(true))
+				}
+			})
 		}
 		duration := ""
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
 		if !s.phone.on || duration != "" {
-			time := ui.Text(c, duration).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").TextAlign(ui.End)
+			timeAttrs := []style.Attr{style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.TextAlign(style.End)}
 			if s.phone.on {
-				time.Shrink(0)
+				timeAttrs = append(timeAttrs, style.Shrink(0))
 			} else {
-				time.Width(k.size(3)).SingleLine().Shrink(0)
+				timeAttrs = append(timeAttrs, style.Width(k.size(3)), style.SingleLine(true), style.Shrink(0))
 			}
+			ui.Text(duration).Style(timeAttrs...)
 		}
 		// The menu, without a right click: shown on the row the pointer is
 		// on, or while its focus shows a ring, as Tab's does, and kept in
 		// its place on the others. The focus a click leaves on it shows
 		// none, and it goes with the pointer.
 		// A finger has no pointer to show it: on a phone it always shows.
-		more := s.iconButton(c, key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
+		more := s.iconButton(key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
 		if s.phone.on {
-			more.Size(44, min(44, k.row)).Shrink(0)
+			more.Style(style.Width(44), style.Height(min(44, k.row)), style.Shrink(0))
 		}
-		if !hovered && !more.FocusVisible() && !onPhone {
-			more.Opacity(0)
+		if !onPhone {
+			more.Style(style.Opacity(func() float32 {
+				if hovered.Get() {
+					return 1
+				}
+				return 0
+			}), style.FocusVisible(style.Opacity(1)))
 		}
 	})
 }
 
 // artistLinks writes artists, each a link to its page when it has one.
-func (s *shell) artistLinks(c *ui.Context, key string, artists []media.Ref, ink ui.Color) {
+func (s *shell) artistLinks(key string, artists []media.Ref, ink style.Color) {
 	k := &s.lk
 	// A text drops the space it ends with: the gap spaces the names.
-	ui.Row(c).MinWidth(0).Gap(k.smallSize() / 4).Clip().Children(func() {
+	ui.Row().Style(style.MinWidth(0), style.Gap(k.smallSize()/4), style.Overflow(style.Clip)).Children(func() {
 		for j, a := range artists {
 			name := a.Name
 			if j < len(artists)-1 {
 				name += ","
 			}
 			if a.ID == "" {
-				ui.Text(c, name).FontSize(k.smallSize()).TextColor(ink).SingleLine().Shrink(0)
+				ui.Text(name).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
 				continue
 			}
-			link := s.buttonBase(c.Key(key + "-" + count(j))).Shrink(0).Label(a.Name).Cursor(ui.CursorPointer)
-			if link.Clicked() {
+			link := s.buttonBase().Style(style.NoShrink(true), style.Cursor(style.CursorPointer), style.Hover(style.Underline(true))).Label(a.Name)
+			link.OnClick(func() {
 				s.navigate(artistPath(a.ID))
-			}
-			hovered := link.Hovered()
+			})
 			link.Children(func() {
-				t := ui.Text(c, name).FontSize(k.smallSize()).TextColor(ink).SingleLine()
-				if hovered {
-					t.Underline()
-				}
+				ui.Text(name).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true))
 			})
 		}
 	})

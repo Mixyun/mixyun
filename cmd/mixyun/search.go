@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -169,253 +170,322 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 
 // searchPage searches both services at once, with the query as the page's
 // word; with nothing to search, it shows the recent searches.
-func (s *shell) searchPage(c *ui.Context, q string) {
+// searchPageKey says what the search page depends on outside its own
+// results: the query's progressive revisions and the playback entry that
+// a row shows as playing.
+type searchPageKey struct {
+	rev                uint64
+	present, playing   bool
+	loading, buffering bool
+	current, track     string
+}
+
+func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
+	return func() searchPageKey {
+		var k searchPageKey
+		if run != nil {
+			k.rev = run.rev.Get()
+		}
+		if m := s.playback; m != nil {
+			cur := m.Current.Get()
+			tr := m.Track.Get()
+			k.present, k.current = cur.Present, cur.UID
+			k.track = tr.Track.ID
+			k.playing = m.Playing.Get()
+			k.loading = m.Loading.Get()
+			k.buffering = m.Buffering.Get()
+		} else {
+			if cur, ok := s.st.Current(); ok {
+				k.present, k.current, k.track = true, cur.UID, cur.Track.ID
+			}
+			k.playing, k.loading = s.st.Playing, s.st.Loading
+		}
+		return k
+	}
+}
+
+func (s *shell) searchPage(q string) {
 	q = strings.TrimSpace(q)
 	k := &s.lk
-	s.pageScroll(c, func() {
+	s.captureSearchSources()
+	if run := s.searchRun; run != nil && ui.Untrack(s.router.Location) != run.location {
+		s.stopSearch()
+	}
+	ui.OnCleanup(func() {
+		if run := s.searchRun; run != nil && s.router.Location() != run.location {
+			s.stopSearch()
+		}
+	})
+	s.pageScroll(func() {
 		if q == "" {
-			s.recentSearches(c)
+			s.recentSearches()
 			return
 		}
 		res, run := s.searchResults(q)
-		if run != nil && (res.refreshing || (res.done && len(run.order) == 0 && len(run.failed) == 0 && len(run.retrying) == 0)) {
-			run = nil
-		}
-		found := s.ofSourcesOn(res.value)
-		if run != nil && (!res.done || res.err != nil) {
-			found = s.ofSourcesOn(run.partial)
-		}
-		scopes := s.searchScopes()
-		if !slices.Contains(scopes, s.searchScope) {
-			s.searchScope = scopes[0]
-		}
-		var counts []int
-		var nasTracks []media.Track
-		if s.searchScope == allScope {
-			nasTracks = s.nasMatches(q)
-		}
-		if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
-			r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
-			// An album counts once, however many versions it has.
-			albums := len(s.albumGroups("album", r.Albums))
-			songsCount := len(r.Tracks)
-			if s.searchScope == allScope && len(found.Aggregated) > 0 {
-				songsCount = len(s.searchSongGroups(found, r))
+		runSig := run
+		show := func() {
+			s.st = s.p.State()
+			run := runSig
+			if run != nil && (res.refreshing || (res.done && len(run.order) == 0 && len(run.failed) == 0 && len(run.retrying) == 0)) {
+				run = nil
 			}
-			counts = []int{-1, songsCount + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
-		}
-		// YouTube's own search lists videos only, so it has no pivots.
-		pivots, pivotSel := searchPivotLabels(), &s.searchPivot
-		if !s.set.SourceOn(settings.SourcePodcasts) {
-			// Podcasts, turned off, lose their pivot, the last.
-			pivots = pivots[:len(pivots)-1]
-			s.searchPivot = min(s.searchPivot, len(pivots)-1)
-			if counts != nil {
-				counts = counts[:len(pivots)]
+			found := s.ofSourcesOn(res.value)
+			if run != nil && (!res.done || res.err != nil) {
+				found = s.ofSourcesOn(run.partial)
 			}
-		}
-		if s.searchScope == youtubeScope {
-			pivots, pivotSel = nil, nil
-		}
-		if !s.phone.on {
-			s.pageHeaderCounts(c, q, pivots, counts, pivotSel)
-		}
-		order := s.searchFilters(c, q, scopes, pivots)
-		if s.searchScope == youtubeScope {
-			s.youtubeResults(c, q, order)
-			return
-		}
-		if s.searchScope == allScope && s.sourceOn(media.SourceFile) {
-			s.computerResults(c, q, searchPivots[s.searchPivot])
-		}
-		if len(nasTracks) > 0 && s.searchPivot <= 1 {
-			if s.searchPivot == 0 {
-				nasTracks = nasTracks[:min(5, len(nasTracks))]
+			scopes := s.searchScopes()
+			if !slices.Contains(scopes, s.searchScope) {
+				s.searchScope = scopes[0]
 			}
-			s.sectionTitle(c, locales.AccountSettingsNasTitle())
-			s.trackList(c, "nas-results", nasTracks, trackListOptions{art: true, album: true})
-		}
-		switch {
-		case run != nil:
-			defer s.searchStatus(c, run)
-			if len(run.order) == 0 {
-				return
-			}
-		case !res.done:
-			s.loading(c)
-			return
-		case res.err != nil:
-			s.problem(c, res.err, func() { s.forget("search:" + q) })
-			return
-		}
-		if !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope) {
-			ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 16).Children(func() {
-				s.linkOf(c, locales.SearchSignInSpotify(), "/settings/accounts")
-				ui.Text(c, locales.SearchSignInTail())
-			})
-		}
-		if len(found.Errors) > 0 && run == nil {
-			ui.Text(c, strings.Join(found.Errors, " · ")).FontSize(k.smallSize()).TextColor(k.danger).Margin(0, 0, 16)
-		}
-		r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
-		if run != nil && s.searchScope == allScope {
-			r = s.shownResults(run.ordered(found))
-		}
-		if order == sortMostPlayed {
-			r = playedResults(found, s.searchScope, s.shownResults, s.pluginSearchSources()...)
-			// Spotify's songs have no counts either, signed in or not.
+			var counts []int
+			var nasTracks []media.Track
 			if s.searchScope == allScope {
-				s.sortNote(c)
+				nasTracks = s.nasMatches(q)
 			}
-		}
-		pivot := searchPivots[s.searchPivot]
-		var target searchPlayTarget
-		if run != nil {
-			target, run.activePlay = run.activePlay, searchPlayTarget{}
-		}
-		sectionGap := k.tokens().Space6
-		if s.phone.on {
-			sectionGap = 24
-		}
-		if pivot == "all" || pivot == "songs" {
-			all := r.Tracks
-			tracks := all
-			var activePlay *searchPlayTarget
-			if run != nil && order == sortMostPlayed && s.searchScope == allScope {
-				activePlay = &run.activePlay
+			if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
+				r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
+				// An album counts once, however many versions it has.
+				albums := len(s.albumGroups("album", r.Albums))
+				songsCount := len(r.Tracks)
+				if s.searchScope == allScope && len(found.Aggregated) > 0 {
+					songsCount = len(s.searchSongGroups(found, r))
+				}
+				counts = []int{-1, songsCount + len(nasTracks), len(r.Videos), albums, len(r.Artists), len(r.Playlists), s.podcastCount(q)}
 			}
-			useGroups := s.searchScope == allScope && len(found.Aggregated) > 0
-			var groups []searchSongGroup
-			if useGroups {
-				s.searchGroups.prepare(q, order)
-				groups = s.searchSongGroups(found, r)
-				if activePlay != nil {
-					target.keepGroupPosition(groups, pivot)
+			// YouTube's own search lists videos only, so it has no pivots.
+			pivots := searchPivotLabels()
+			var pivotSel *ui.Signal[int]
+			if !s.set.SourceOn(settings.SourcePodcasts) {
+				// Podcasts, turned off, lose their pivot, the last.
+				pivots = pivots[:len(pivots)-1]
+				s.searchPivot = min(s.searchPivot, len(pivots)-1)
+				if counts != nil {
+					counts = counts[:len(pivots)]
 				}
-				if pivot == "all" {
-					s.sectionTitle(c, locales.SearchSongs())
-					groups = groups[:min(len(groups), 10)]
-				}
-				tracks = s.primaryTracks(groups, order)
+			}
+			if s.searchScope != youtubeScope && len(pivots) > 0 {
+				pivotSel = ui.NewSignal(s.searchPivot)
+				first := true
+				ui.Watch(pivotSel.Get, func(v, prev int) {
+					if first {
+						first = false
+						return
+					}
+					if v >= 0 && v < len(pivots) && v != s.searchPivot {
+						s.searchPivot = v
+						s.refreshPageView()
+					}
+				})
 			} else {
-				if activePlay != nil {
-					target.keepPosition(tracks, pivot)
-				}
-				if pivot == "all" {
-					s.sectionTitle(c, locales.SearchSongs())
-					tracks = tracks[:min(len(tracks), 10)]
-				}
+				pivots = nil
 			}
-			o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
-			ui.Column(c.Key("search-songs-section")).Margin(0, 0, sectionGap).Children(func() {
-				if useGroups {
-					s.searchGroupList(c, "results", groups, tracks, order, o)
-				} else {
-					s.trackList(c, "results", tracks, o)
-				}
-			})
-			if activePlay != nil && target.trackID != "" && target != *activePlay {
-				c.Invalidate()
+			if !s.phone.on {
+				s.pageHeaderCounts(q, pivots, counts, pivotSel)
 			}
-		}
-		// Videos are YouTube's own, as DJ sets and live recordings, which
-		// aren't songs of YouTube Music's catalog: All shows the first few,
-		// and the Videos pivot every one.
-		if (pivot == "all" && len(r.Videos) > 0) || pivot == "videos" {
-			videos := r.Videos
-			if pivot == "all" {
-				s.sectionTitle(c, locales.SearchVideos())
-				videos = videos[:min(len(videos), 5)]
-			}
-			empty := locales.SearchNoVideos()
-			if s.searchScope == spotifyScope {
-				empty = locales.SearchOnlyYouTubeVideos()
-			}
-			ui.Column(c.Key("search-videos-section")).Margin(0, 0, sectionGap).Children(func() {
-				s.trackList(c, "video-results", videos, trackListOptions{art: true, plays: true, empty: empty})
-			})
-		}
-		if res.done && !res.refreshing && run == nil && len(found.Errors) == 0 {
-			if pivot == "albums" && len(r.Albums) == 0 || pivot == "artists" && len(r.Artists) == 0 ||
-				pivot == "playlists" && len(r.Playlists) == 0 && !(s.searchScope == spotifyScope && found.SpotifySignedIn) {
-				s.emptyLine(c, locales.HomeNothingYet())
+			order := s.searchFilters(q, scopes, pivots)
+			if s.searchScope == youtubeScope {
+				s.youtubeResults(q, order)
 				return
 			}
-		}
-		switch pivot {
-		case "all":
-			if len(r.Artists) > 0 {
-				s.shelf(c, "artists", locales.SearchArtists(), func() {
-					for i, a := range r.Artists {
-						s.artistTile(c, "artist-"+count(i), a)
-					}
-				})
+			if s.searchScope == allScope && s.sourceOn(media.SourceFile) {
+				s.computerResults(q, searchPivots[s.searchPivot])
 			}
-			if len(r.Albums) > 0 {
-				s.shelf(c, "albums", locales.SearchAlbums(), func() { s.albumTiles(c, "album", r.Albums) })
+			if len(nasTracks) > 0 && s.searchPivot <= 1 {
+				if s.searchPivot == 0 {
+					nasTracks = nasTracks[:min(5, len(nasTracks))]
+				}
+				s.sectionTitle(locales.AccountSettingsNasTitle())
+				s.trackList("nas-results", nasTracks, trackListOptions{art: true, album: true})
 			}
-			if len(r.Playlists) > 0 {
-				s.shelf(c, "playlists", locales.SearchPlaylists(), func() {
-					for i, p := range r.Playlists {
-						s.playlistTile(c, "playlist-"+count(i), p)
-					}
-				})
-			}
-		case "albums":
-			s.tileWrap(c, func() {
-				if s.searchSort.albums == sortNewest {
-					s.newestAlbumTiles(c, "album", r.Albums)
+			switch {
+			case run != nil:
+				defer s.searchStatus(run)
+				if len(run.order) == 0 {
 					return
 				}
-				s.albumTiles(c, "album", r.Albums)
-			})
-		case "artists":
-			s.tileWrap(c, func() {
-				for i, a := range r.Artists {
-					s.artistTile(c, "artist-"+count(i), a)
-				}
-			})
-		case "playlists":
-			// Spotify's search lists the playlists of others too, whose
-			// tracks it shows apps none of: they're left out (#530).
-			if s.searchScope == spotifyScope && found.SpotifySignedIn {
-				ui.Text(c, locales.SearchSpotifyPlaylists()).
-					FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 16)
+			case !res.done:
+				s.loading()
+				return
+			case res.err != nil:
+				s.problem(res.err, func() { s.forget("search:" + q) })
+				return
 			}
-			s.tileWrap(c, func() {
-				for i, p := range r.Playlists {
-					s.playlistTile(c, "playlist-"+count(i), p)
-				}
+			ui.Show(func() bool {
+				return !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope)
+			}, func() {
+				ui.RichText(func() {
+					s.linkOf(locales.SearchSignInSpotify(), "/settings/accounts")
+					ui.Text(locales.SearchSignInTail())
+				}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
 			})
-		case "podcasts":
-			s.podcastSearch(c, q)
+			ui.Show(func() bool { return len(found.Errors) > 0 && run == nil }, func() {
+				ui.Text(strings.Join(found.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.Margin(0, 0, 16))
+			})
+			r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
+			if run != nil && s.searchScope == allScope {
+				r = s.shownResults(run.ordered(found))
+			}
+			if order == sortMostPlayed {
+				r = playedResults(found, s.searchScope, s.shownResults, s.pluginSearchSources()...)
+				// Spotify's songs have no counts either, signed in or not.
+				if s.searchScope == allScope {
+					s.sortNote()
+				}
+			}
+			pivot := searchPivots[s.searchPivot]
+			var target searchPlayTarget
+			if run != nil {
+				target, run.activePlay = run.activePlay, searchPlayTarget{}
+			}
+			sectionGap := k.tokens().Space6
+			if s.phone.on {
+				sectionGap = 24
+			}
+			if pivot == "all" || pivot == "songs" {
+				all := r.Tracks
+				tracks := all
+				var activePlay *searchPlayTarget
+				if run != nil && order == sortMostPlayed && s.searchScope == allScope {
+					activePlay = &run.activePlay
+				}
+				useGroups := s.searchScope == allScope && len(found.Aggregated) > 0
+				var groups []searchSongGroup
+				if useGroups {
+					s.searchGroups.prepare(q, order)
+					groups = s.searchSongGroups(found, r)
+					if activePlay != nil {
+						target.keepGroupPosition(groups, pivot)
+					}
+					if pivot == "all" {
+						s.sectionTitle(locales.SearchSongs())
+						groups = groups[:min(len(groups), 10)]
+					}
+					tracks = s.primaryTracks(groups, order)
+				} else {
+					if activePlay != nil {
+						target.keepPosition(tracks, pivot)
+					}
+					if pivot == "all" {
+						s.sectionTitle(locales.SearchSongs())
+						tracks = tracks[:min(len(tracks), 10)]
+					}
+				}
+				o := trackListOptions{art: true, album: true, plays: true, empty: locales.SearchNoSongs(), activePlay: activePlay}
+				ui.Column().Key("search-songs-section").Style(style.Margin(0, 0, sectionGap)).Children(func() {
+					if useGroups {
+						s.searchGroupList("results", groups, tracks, order, o)
+					} else {
+						s.trackList("results", tracks, o)
+					}
+				})
+				if activePlay != nil && target.trackID != "" && target != *activePlay {
+				}
+			}
+			// Videos are YouTube's own, as DJ sets and live recordings, which
+			// aren't songs of YouTube Music's catalog: All shows the first few,
+			// and the Videos pivot every one.
+			if (pivot == "all" && len(r.Videos) > 0) || pivot == "videos" {
+				videos := r.Videos
+				if pivot == "all" {
+					s.sectionTitle(locales.SearchVideos())
+					videos = videos[:min(len(videos), 5)]
+				}
+				empty := locales.SearchNoVideos()
+				if s.searchScope == spotifyScope {
+					empty = locales.SearchOnlyYouTubeVideos()
+				}
+				ui.Column().Key("search-videos-section").Style(style.Margin(0, 0, sectionGap)).Children(func() {
+					s.trackList("video-results", videos, trackListOptions{art: true, plays: true, empty: empty})
+				})
+			}
+			if res.done && !res.refreshing && run == nil && len(found.Errors) == 0 {
+				if pivot == "albums" && len(r.Albums) == 0 || pivot == "artists" && len(r.Artists) == 0 ||
+					pivot == "playlists" && len(r.Playlists) == 0 && !(s.searchScope == spotifyScope && found.SpotifySignedIn) {
+					s.emptyLine(locales.HomeNothingYet())
+					return
+				}
+			}
+			switch pivot {
+			case "all":
+				if len(r.Artists) > 0 {
+					s.shelf("artists", locales.SearchArtists(), func() {
+						for i, a := range r.Artists {
+							s.artistTile("artist-"+count(i), a)
+						}
+					})
+				}
+				if len(r.Albums) > 0 {
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumTiles("album", r.Albums) })
+				}
+				if len(r.Playlists) > 0 {
+					s.shelf("playlists", locales.SearchPlaylists(), func() {
+						for i, p := range r.Playlists {
+							s.playlistTile("playlist-"+count(i), p)
+						}
+					})
+				}
+			case "albums":
+				s.tileWrap(func() {
+					if s.searchSort.albums == sortNewest {
+						s.newestAlbumTiles("album", r.Albums)
+						return
+					}
+					s.albumTiles("album", r.Albums)
+				})
+			case "artists":
+				s.tileWrap(func() {
+					for i, a := range r.Artists {
+						s.artistTile("artist-"+count(i), a)
+					}
+				})
+			case "playlists":
+				// Spotify's search lists the playlists of others too, whose
+				// tracks it shows apps none of: they're left out (#530).
+				if s.searchScope == spotifyScope && found.SpotifySignedIn {
+					ui.Text(locales.SearchSpotifyPlaylists()).
+						Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
+				}
+				s.tileWrap(func() {
+					for i, p := range r.Playlists {
+						s.playlistTile("playlist-"+count(i), p)
+					}
+				})
+			case "podcasts":
+				s.podcastSearch(q)
+			}
 		}
+		ui.DynamicOn(s.searchPageKey(runSig), func(_ searchPageKey) { show() })
 	})
 }
 
-func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []string) string {
+func (s *shell) searchFilters(q string, scopes []int, pivots []string) string {
+	c := ui.Current()
 	order := sortBestMatch
-	row := ui.Row(c.Key("search-filters")).AlignItems(ui.Center)
+	rowAttrs := []style.Attr{style.Align(style.Center)}
 	if s.phone.on {
-		row.Gap(6).Margin(0, 0, 14)
+		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 14))
 	} else {
 		tok := s.lk.tokens()
-		row.Margin(0, 0, tok.Space4).Wrap().GapX(tok.Space4).GapY(tok.Space2)
+		rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
 	}
+	row := ui.Row().Key("search-filters").Style(rowAttrs...)
 	row.Children(func() {
 		if s.phone.on && len(pivots) > 0 {
 			label := pivots[s.searchPivot]
 			if s.searchPivot == 0 {
 				label = locales.SearchAllResults()
 			}
-			s.phoneMenuButton(c, "search-type", label, label, func(m *ui.Menu) {
+			s.phoneMenuButton("search-type", label, label, func(m *ui.Menu) {
 				for i, name := range pivots {
 					if i == 0 {
 						name = locales.SearchAllResults()
 					}
-					if m.Item(name).Checked(i == s.searchPivot).Chosen() {
-						s.searchPivot = i
-					}
+					m.Item(name).Checked(i == s.searchPivot).OnClick(func() {
+						if s.searchPivot != i {
+							s.searchPivot = i
+							s.refreshPageView()
+						}
+					})
 				}
 			})
 		}
@@ -424,11 +494,14 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 			if s.phone.on {
 				all[allScope] = locales.SearchAllServices()
 				label := all[s.searchScope]
-				s.phoneMenuButton(c, "search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
+				s.phoneMenuButton("search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
 					for _, scope := range scopes {
-						if m.Item(all[scope]).Checked(scope == s.searchScope).Chosen() {
-							s.searchScope = scope
-						}
+						m.Item(all[scope]).Checked(scope == s.searchScope).OnClick(func() {
+							if s.searchScope != scope {
+								s.searchScope = scope
+								s.refreshPageView()
+							}
+						})
 					}
 				})
 			} else {
@@ -440,25 +513,42 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 				// The segmented control clips its children; let long service lists wrap.
 				needed := float32(4)
 				for _, label := range labels {
-					w, _ := c.MeasureText(0, ui.Span{Text: s.lk.sentence(s.lk.words(label)), Font: s.lk.body, Size: s.lk.smallSize()})
-					needed += w + 28
+					layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
+					needed += layout.Width + 28
 				}
-				if needed > s.catalogWidth(c) {
+				atSig := ui.NewSignal(at)
+				onScope := func(v int) {
+					if v >= 0 && v < len(scopes) && scopes[v] != s.searchScope {
+						s.searchScope = scopes[v]
+						s.refreshPageView()
+					}
+				}
+				watchingScope := false
+				ui.Watch(atSig.Get, func(v, prev int) {
+					if !watchingScope {
+						watchingScope = true
+						return
+					}
+					onScope(v)
+				})
+				if needed > s.catalogWidth() {
 					for i, label := range labels {
 						labels[i] = s.lk.words(label)
 					}
-					s.chips(c.Key("scope"), labels, nil, &at)
+					s.chips(labels, nil, atSig)
 				} else {
-					s.segmented(c, "scope", locales.SearchServices(), &at, labels...)
+					s.segmented("scope", locales.SearchServices(), atSig, nil, labels...)
 				}
-				s.searchScope = scopes[at]
+				if scopes[at] != s.searchScope {
+					s.searchScope = scopes[at]
+				}
 			}
 		}
 		pivot := searchPivots[s.searchPivot]
 		if s.searchScope == youtubeScope {
 			pivot = "videos"
 		}
-		order = s.sortSelect(c, q, pivot, s.searchScope)
+		order = s.sortSelect(q, pivot, s.searchScope)
 	})
 	return order
 }
@@ -466,80 +556,82 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 // youtubeResults shows what YouTube's own search found: videos only, in
 // the order it ranks them. It is asked apart from the music catalog's
 // search, so that a slow or blocked youtube.com never holds that one up.
-func (s *shell) youtubeResults(c *ui.Context, q, order string) {
+func (s *shell) youtubeResults(q, order string) {
 	res := fetch(s, "searchweb:"+q, func(ctx context.Context) (media.SearchResults, error) {
 		return s.svc.Catalog.SearchYouTube(ctx, q)
 	})
 	switch {
 	case !res.done:
-		s.loading(c)
+		s.loading()
 		return
 	case res.err != nil:
-		s.problem(c, res.err, func() { s.forget("searchweb:" + q) })
+		s.problem(res.err, func() { s.forget("searchweb:" + q) })
 		return
 	}
 	videos := s.shownResults(res.value).Videos
 	if order == sortMostPlayed {
 		videos = sortTracks(videos)
 	}
-	ui.Column(c).Margin(0, 0, 48).Children(func() {
-		s.trackList(c, "youtube-results", videos, trackListOptions{art: true, plays: true, empty: locales.SearchNoVideos()})
+	ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+		s.trackList("youtube-results", videos, trackListOptions{art: true, plays: true, empty: locales.SearchNoVideos()})
 	})
 }
 
 // tileWrap lays artwork tiles in rows that wrap.
-func (s *shell) tileWrap(c *ui.Context, tiles func()) {
-	ui.Row(c).Wrap().GapX(s.lk.gap).GapY(1.5 * s.lk.gap).AlignItems(ui.Start).Children(tiles)
+func (s *shell) tileWrap(tiles func()) {
+	ui.Row().Style(style.Wrap(true), style.GapX(s.lk.gap), style.GapY(1.5*s.lk.gap), style.Align(style.Start)).Children(tiles)
 }
 
 // recentSearches invites a search, and lists the recent ones.
-func (s *shell) recentSearches(c *ui.Context) {
+func (s *shell) recentSearches() {
 	k := &s.lk
 	searches := s.svc.Collection.Searches()
 	if !s.phone.on {
-		s.pageHeader(c, locales.SearchTitle(), nil, nil)
-		ui.Column(c).Gap(16).Margin(0, 0, 48).Children(func() {
-			ui.Text(c, k.words(locales.SearchFindAnything())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-			ui.Text(c, locales.SearchIntro()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640)
-			if s.button(c, "start-typing", locales.SearchStartTyping(), true).Clicked() {
+		s.pageHeader(locales.SearchTitle(), nil, nil)
+		ui.Column().Style(style.Gap(16), style.Margin(0, 0, 48)).Children(func() {
+			ui.Text(k.words(locales.SearchFindAnything())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+			ui.Text(locales.SearchIntro()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640))
+			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(func() {
 				s.searchBox.Focus()
-			}
+			})
 		})
 	} else if len(searches) == 0 {
-		s.emptyLine(c, locales.SearchIntro())
+		s.emptyLine(locales.SearchIntro())
 	}
 	if len(searches) == 0 {
 		return
 	}
-	ui.Row(c).Justify(ui.SpaceBetween).Children(func() {
-		ui.Column(c).Grow(1).Children(func() { s.sectionTitle(c, locales.SearchRecent()) })
+	ui.Row().Style(style.Justify(style.SpaceBetween)).Children(func() {
+		ui.Column().Style(style.Grow(1)).Children(func() { s.sectionTitle(locales.SearchRecent()) })
 	})
-	ui.Row(c).Wrap().Gap(8).Children(func() {
-		for i, q := range searches {
-			chip := s.buttonBase(c.Key("recent-" + count(i))).Height(34).PaddingX(14).
-				Radius(k.round(34)).Label(q).Cursor(ui.CursorPointer)
-			switch {
-			case k.tonal && chip.Hovered():
-				chip.Background(k.surface3)
-			case k.tonal:
-				chip.Background(k.surface2)
-			case chip.Hovered():
-				chip.Background(k.hover).Border(2, k.outline)
-			default:
-				chip.Border(2, k.outline)
+	ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
+		for _, q := range searches {
+			chipAttrs := []style.Attr{style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(k.round(34)), style.Cursor(style.CursorPointer)}
+			if k.tonal {
+				chipAttrs = append(chipAttrs, style.Background(k.surface2), style.Hover(style.Background(k.surface3)))
+			} else {
+				chipAttrs = append(chipAttrs, style.BorderWidth(2), style.BorderColor(k.outline), style.Hover(style.Background(k.hover), style.BorderColor(k.outline)))
 			}
-			if chip.Clicked() {
-				s.query = q
+			chip := s.buttonBase().Style(chipAttrs...).Label(q)
+			chip.OnClick(func() {
+				s.setSearchQuery(q)
+				s.searchQuerySignal().Set(q)
 				s.navigate(searchPath(q))
-			}
-			chip.Children(func() { ui.Text(c, q).FontSize(k.smallSize()).SingleLine() })
+			})
+			chip.Children(func() {
+				ui.Text(q).Style(style.FontSize(k.smallSize()), style.SingleLine(true))
+			})
 		}
 	})
-	clear := s.buttonBase(c.Key("clear-searches")).Margin(16, 0, 0).AlignSelf(ui.Start).Label(locales.SearchClearRecent()).Cursor(ui.CursorPointer)
-	if clear.Clicked() {
+	clear := s.buttonBase().Style(style.Margin(16, 0, 0, 0), style.AlignSelf(style.Start), style.Cursor(style.CursorPointer)).Label(locales.SearchClearRecent())
+	clear.OnClick(func() {
 		if err := s.svc.Collection.ClearSearches(); err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
+			return
 		}
-	}
-	clear.Children(func() { ui.Text(c, locales.SearchClear()).FontSize(k.smallSize()).TextColor(k.accent) })
+		s.refreshPageView()
+	})
+	clear.Children(func() {
+		ui.Text(locales.SearchClear()).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent))
+	})
 }

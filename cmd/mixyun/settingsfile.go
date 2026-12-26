@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -25,7 +26,7 @@ var (
 func (s *shell) openSettingsFile() {
 	go func() {
 		if err := openSettings(s.svc.System); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -35,7 +36,7 @@ func (s *shell) openSettingsFile() {
 func (s *shell) showSettingsFile() {
 	go func() {
 		if err := showSettings(s.svc.System); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -46,6 +47,9 @@ func (s *shell) showSettingsFile() {
 // settings the window had.
 func (s *shell) followSettings(old settings.Settings) {
 	s.resetSuggestionSources(old, s.set)
+	if old.LyricsOffset != s.set.LyricsOffset {
+		s.bumpLyricsTiming()
+	}
 	if old.Panel != s.set.Panel {
 		s.panel = shownPanel(s.set.Panel)
 	}
@@ -67,8 +71,20 @@ func (s *shell) followSettings(old settings.Settings) {
 	}
 }
 
-// fileToast tells, in the main window, what became of settings.json.
-func (s *shell) fileToast(c *ui.Context) {
+// fileToast tells, in the main window, what became of settings.json, as
+// the app tells the window of a change.
+func (s *shell) fileToast() {
+	c := ui.Current()
+	rev := ui.NewSignal(0)
+	stop := s.a.Watch(func() {
+		c.Post(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	ui.Watch(rev.Get, func(_, _ int) { s.showFileNotice(c) })
+	s.showFileNotice(c)
+}
+
+func (s *shell) showFileNotice(c *ui.Context) {
 	n := s.fileNotice
 	if n == nil {
 		return
@@ -128,14 +144,20 @@ func sentence(text string) string {
 
 // settingsFileProblem is the problem panel at the top of the settings,
 // while settings.json has a mistake.
-func (s *shell) settingsFileProblem(c *ui.Context) {
-	p := s.file.Problem
-	if p == "" {
-		return
-	}
-	s.alert(c, locales.SettingsFileMistake(), locales.SettingsFileGoesOn(sentence(p)), func() {
-		if s.button(c, "settings-file-fix", locales.SettingsFileOpenJSON(), true).Clicked() {
-			s.openSettingsFile()
+func (s *shell) settingsFileProblem() {
+	problem := ui.NewSignal(s.file.Problem)
+	stop := s.a.Watch(func() {
+		s.update(func() { problem.Set(s.file.Problem) })
+	})
+	ui.OnCleanup(stop)
+	ui.DynamicOn(problem.Get, func(p string) {
+		if p == "" {
+			return
 		}
-	}).Margin(0, 0, 32)
+		s.alert(locales.SettingsFileMistake(), locales.SettingsFileGoesOn(sentence(p)), func() {
+			s.button("settings-file-fix", locales.SettingsFileOpenJSON(), true).OnClick(func() {
+				s.openSettingsFile()
+			})
+		}).Style(style.Margin(0, 0, 32))
+	})
 }

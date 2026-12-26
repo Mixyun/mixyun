@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -83,6 +84,7 @@ func (s *shell) episodesOf(key string, first *loaded[media.Podcast]) *episodePag
 // loadMoreEpisodes reads the page of episodes after those e holds.
 func (s *shell) loadMoreEpisodes(e *episodePages, show media.Ref) {
 	e.loading = true
+	s.refreshPageView()
 	more := e.more
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -92,7 +94,7 @@ func (s *shell) loadMoreEpisodes(e *episodePages, show media.Ref) {
 			e.loading = false
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case e.more == more:
 				e.episodes = append(e.episodes, page.Episodes...)
 				e.more = page.More
@@ -103,23 +105,23 @@ func (s *shell) loadMoreEpisodes(e *episodePages, show media.Ref) {
 
 // podcastPage is a podcast's page: its head, then its episodes, the
 // newest first.
-func (s *shell) podcastPage(c *ui.Context, id string) {
+func (s *shell) podcastPage(id string) {
 	key := "podcast:" + id
 	res := fetch(s, key, func(ctx context.Context) (media.Podcast, error) { return s.svc.Catalog.Podcast(ctx, id) })
 	switch {
 	case !res.done:
-		s.pageLoading(c, locales.PodcastsKind())
+		s.pageLoading(locales.PodcastsKind())
 		return
 	case res.err != nil:
-		s.pageProblem(c, locales.PodcastsKind(), res.err, key)
+		s.pageProblem(locales.PodcastsKind(), res.err, key)
 		return
 	}
 	p := res.value
 	pages := s.episodesOf(key, res)
 	episodes := pages.episodes
 	k := &s.lk
-	s.pageScroll(c, func() {
-		s.pageHeader(c, p.Title, nil, nil)
+	s.pageScroll(func() {
+		s.pageHeader(p.Title, nil, nil)
 		facts := []fact{{text: locales.PodcastsKind()}, {artists: p.Authors}}
 		if p.EpisodeCount > 0 {
 			facts = append(facts, fact{text: locales.PodcastsEpisodeCount(p.EpisodeCount)})
@@ -137,20 +139,20 @@ func (s *shell) podcastPage(c *ui.Context, id string) {
 				h.play = func() { s.playTracks(episodes, i) }
 			}
 		}
-		s.collectionHead(c, h)
+		s.collectionHead(h)
 		if p.Source == media.SourceSpotify && !s.svc.Catalog.SpotifyEpisodesPlay() {
-			ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 16).Children(func() {
-				ui.Text(c, locales.PodcastsSpotifyOnlyLead())
-				s.linkOf(c, locales.PodcastsSettingsContent(), "/settings/content")
-				ui.Text(c, locales.PodcastsSpotifyOnlyTail())
-			})
+			ui.RichText(func() {
+				ui.Text(locales.PodcastsSpotifyOnlyLead())
+				s.linkOf(locales.PodcastsSettingsContent(), "/settings/content")
+				ui.Text(locales.PodcastsSpotifyOnlyTail())
+			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 16))
 		}
-		s.episodeList(c, "episodes", episodes, episodeListOptions{empty: locales.PodcastsNoEpisodes()})
+		s.episodeList("episodes", episodes, episodeListOptions{empty: locales.PodcastsNoEpisodes()})
 		if pages.more != "" {
-			ui.Row(c).Margin(16, 0, 0).Children(func() {
-				if s.button(c, "more-episodes", locales.PodcastsLoadMore(), false).Disabled(pages.loading).Clicked() {
+			ui.Row().Style(style.Margin(16, 0, 0, 0)).Children(func() {
+				s.button("more-episodes", locales.PodcastsLoadMore(), false).Disabled(pages.loading).OnClick(func() {
 					s.loadMoreEpisodes(pages, media.Ref{ID: p.ID, Name: p.Title})
-				}
+				})
 			})
 		}
 	})
@@ -185,6 +187,7 @@ func (s *shell) followsPodcast(p media.Podcast) bool {
 // page's word, and the podcasts saved there then tell.
 func (s *shell) followPodcast(key string, p media.Podcast, saved *bool, on bool) {
 	s.keeping[key] = true
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -192,13 +195,13 @@ func (s *shell) followPodcast(key string, p media.Podcast, saved *bool, on bool)
 		s.update(func() {
 			delete(s.keeping, key)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			if on {
-				s.notes = append(s.notes, notice(locales.PodcastsFollowed(p.Title)))
+				s.pushNote(notice(locales.PodcastsFollowed(p.Title)))
 			} else {
-				s.notes = append(s.notes, notice(locales.PodcastsUnfollowed(p.Title)))
+				s.pushNote(notice(locales.PodcastsUnfollowed(p.Title)))
 			}
 			if s.signedIn(p.Source) {
 				*saved = on
@@ -248,25 +251,25 @@ type episodeListOptions struct {
 // episodeList lists episodes: their artwork, title, day, length and what
 // is left of them, the playing one flooded with the accent. Playing one
 // plays the list from it.
-func (s *shell) episodeList(c *ui.Context, key string, episodes []media.Track, o episodeListOptions) {
+func (s *shell) episodeList(key string, episodes []media.Track, o episodeListOptions) {
 	if len(episodes) == 0 {
-		s.emptyLine(c, o.empty)
+		s.emptyLine(o.empty)
 		return
 	}
 	row := s.episodeRowHeight()
 	cur, hasCur := s.st.Current()
-	list := ui.Column(c.Key(key))
-	from, to := s.nearRows(c, key, list, len(episodes), row)
+	list := ui.Column().Key(key)
+	from, to := s.nearRows(key, list, len(episodes), row)
 	now := time.Now()
 	list.Children(func() {
 		if from > 0 {
-			ui.Box(c).Height(float32(from) * row)
+			ui.Box().Style(style.Height(float32(from) * row))
 		}
 		for i := from; i < to; i++ {
-			s.episodeRow(c, key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
+			s.episodeRow(key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
 		}
 		if to < len(episodes) {
-			ui.Box(c).Height(float32(len(episodes)-to) * row)
+			ui.Box().Style(style.Height(float32(len(episodes)-to) * row))
 		}
 	})
 }
@@ -275,18 +278,19 @@ func (s *shell) episodeList(c *ui.Context, key string, episodes []media.Track, o
 // room for the second line.
 func (s *shell) episodeRowHeight() float32 { return max(s.lk.row, 64) }
 
-func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Track, current bool, o episodeListOptions, now time.Time) {
+func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bool, o episodeListOptions, now time.Time) {
 	k := &s.lk
 	t := episodes[i]
-	row := ui.Row(c.Key(key+"-"+count(i)+"-"+t.ID)).Height(s.episodeRowHeight()).Padding(0, 8).Gap(16).Radius(k.radiusSm)
+	rowAttrs := []style.Attr{style.Height(s.episodeRowHeight()), style.Padding(0, 8), style.Gap(16), style.Radius(k.radiusSm)}
 	ink, sub := k.text, k.muted
 	switch {
 	case current:
-		row.Background(k.selected)
+		rowAttrs = append(rowAttrs, style.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
-	case hovers(c, row):
-		row.Background(k.hover)
+	default:
+		rowAttrs = append(rowAttrs, style.Hover(style.Background(k.hover)))
 	}
+	row := ui.Row().Key(key + "-" + count(i) + "-" + t.ID).Style(rowAttrs...)
 	play := func() {
 		if current {
 			s.p.Toggle()
@@ -294,48 +298,54 @@ func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Tr
 			s.playTracks(episodes, i)
 		}
 	}
-	if row.DoubleClicked() {
-		play()
-	}
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
+			play()
+		}
+	})
 	menu := func(m *ui.Menu) { s.trackMenu(m, t) }
 	row.ContextMenu(menu)
-	hovered := hovers(c, row)
+	hovered := ui.NewSignal(false)
+	row.OnHover(hovered.Set)
 	const art = 48
 	row.Children(func() {
-		lead := s.buttonBase(c.Key(key+"-lead-"+count(i))).Size(art, art).Shrink(0).Cursor(ui.CursorPointer)
+		lead := s.buttonBase().Style(style.Width(art), style.Height(art), style.NoShrink(true), style.Cursor(style.CursorPointer))
 		label := locales.PodcastsPlayTitle(t.Title)
 		if current && s.st.Playing {
 			label = locales.PodcastsPauseTitle(t.Title)
 		}
-		if lead.Label(label).Clicked() {
+		lead.Label(label).OnClick(func() {
 			play()
-		}
+		})
 		lead.Children(func() {
-			s.cover(c, key+"-cover-"+count(i), t.Artwork, art, false)
-			if hovered || current {
+			s.cover(key+"-cover-"+count(i), t.Artwork, art, false)
+			ui.Show(func() bool { return hovered.Get() || current }, func() {
 				name := "play"
 				if current && s.st.Playing {
 					name = "pause"
 				}
-				ui.Box(c).Absolute().Top(0).Left(0).Size(art, art).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
-					ui.Icon(c, icon(name)).FontSize(16).TextColor(k.text)
+				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(art), style.Height(art), style.Background(k.scrim), style.Radius(k.scrimRadius()), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(icon(name)).Style(style.FontSize(16), style.TextColor(k.text))
 				})
-			}
+			})
 		})
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).MaxLines(1).MinWidth(0)
-			ui.Text(c, s.episodeLine(t, o.show, now)).FontSize(k.smallSize()).TextColor(sub).SingleLine().MinWidth(0)
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4)).Children(func() {
+			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.MaxLines(1), style.MinWidth(0))
+			ui.Text(s.episodeLine(t, o.show, now)).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0))
 		})
-		s.sourceMark(c, t.Source, current)
+		s.sourceMark(t.Source, current)
 		duration := ""
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
-		ui.Text(c, duration).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").Width(64).TextAlign(ui.End).Shrink(0)
-		more := s.iconButton(c, key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
-		if !hovered && !more.FocusVisible() {
-			more.Opacity(0)
-		}
+		ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
+		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
+		more.Style(style.Opacity(func() float32 {
+			if hovered.Get() {
+				return 1
+			}
+			return 0
+		}), style.FocusVisible(style.Opacity(1)))
 	})
 }
 
@@ -390,8 +400,10 @@ func (s *shell) episodeItems(m *ui.Menu, t media.Track) {
 	if t.Episode == nil {
 		return
 	}
-	if id := t.Episode.Show.ID; id != "" && m.Item(locales.PodcastsGoToPodcast()).Chosen() {
-		s.navigate(podcastPath(id))
+	if id := t.Episode.Show.ID; id != "" {
+		m.Item(locales.PodcastsGoToPodcast()).OnClick(func() {
+			s.navigate(podcastPath(id))
+		})
 	}
 	played := t.Episode.Played
 	if pos, ok := s.svc.Collection.Position(t.ID); ok {
@@ -401,33 +413,28 @@ func (s *shell) episodeItems(m *ui.Menu, t media.Track) {
 	if played {
 		label = locales.PodcastsMarkUnplayed()
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
 		s.svc.Collection.SetPlayed(t, !played)
-	}
+		s.refreshPageView()
+	})
 }
 
 // podcastTile is a podcast's tile: it opens its page, and its play circle
 // plays its newest episode, or the one the user left partway.
-func (s *shell) podcastTile(c *ui.Context, key string, p media.Podcast) {
+func (s *shell) podcastTile(key string, p media.Podcast) {
 	sub := names(p.Authors)
 	if sub == "" {
 		sub = locales.PodcastsPodcast()
 	}
-	open, play := s.artTile(c, key, p.Artwork, p.Title, sub, p.Source, false, false, true, func(m *ui.Menu) {
-		if m.Item(locales.PodcastsOpen()).Chosen() {
+	s.artTile(key, p.Artwork, p.Title, sub, p.Source, false, false, true, func(m *ui.Menu) {
+		m.Item(locales.PodcastsOpen()).OnClick(func() {
 			s.navigate(podcastPath(p.ID))
-		}
-		if m.Item(locales.PodcastsPlay()).Chosen() {
+		})
+		m.Item(locales.PodcastsPlay()).OnClick(func() {
 			s.playPodcast(p.ID)
-		}
+		})
 		s.copyLinkItem(m, p.URL)
-	})
-	switch {
-	case play:
-		s.playPodcast(p.ID)
-	case open:
-		s.navigate(podcastPath(p.ID))
-	}
+	}, func() { s.navigate(podcastPath(p.ID)) }, func() { s.playPodcast(p.ID) })
 }
 
 // playPodcast fetches a podcast's newest episodes and plays them: from the
@@ -440,9 +447,9 @@ func (s *shell) playPodcast(id string) {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case len(p.Episodes) == 0:
-				s.notes = append(s.notes, notice(locales.PodcastsNothingToPlay()))
+				s.pushNote(notice(locales.PodcastsNothingToPlay()))
 			default:
 				s.playTracks(p.Episodes, max(s.resumable(p.Episodes), 0))
 			}
@@ -452,33 +459,33 @@ func (s *shell) playPodcast(id string) {
 
 // podcastSearch shows the podcasts and the episodes the search finds, of
 // the services of scope.
-func (s *shell) podcastSearch(c *ui.Context, q string) {
+func (s *shell) podcastSearch(q string) {
 	key := "search-podcasts:" + q
 	res := fetch(s, key, func(ctx context.Context) (app.PodcastSearch, error) { return s.svc.Catalog.SearchPodcasts(ctx, q) })
 	switch {
 	case !res.done:
-		s.loading(c)
+		s.loading()
 		return
 	case res.err != nil:
-		s.problem(c, res.err, func() { s.forget(key) })
+		s.problem(res.err, func() { s.forget(key) })
 		return
 	}
 	k := &s.lk
 	if len(res.value.Errors) > 0 {
-		ui.Text(c, strings.Join(res.value.Errors, " · ")).FontSize(k.smallSize()).TextColor(k.danger).Margin(0, 0, 16)
+		ui.Text(strings.Join(res.value.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.Margin(0, 0, 16))
 	}
 	r := s.mergedPodcasts(res)
 	if len(r.Podcasts) > 0 {
-		ui.Column(c).Margin(0, 0, 48).Children(func() {
-			s.tileWrap(c, func() {
+		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+			s.tileWrap(func() {
 				for i, p := range r.Podcasts {
-					s.podcastTile(c, "podcast-"+count(i), p)
+					s.podcastTile("podcast-"+count(i), p)
 				}
 			})
 		})
 	}
-	s.sectionTitle(c, locales.PodcastsEpisodes())
-	s.episodeList(c, "search-episodes", r.Episodes, episodeListOptions{show: true, empty: locales.PodcastsNoMatch()})
+	s.sectionTitle(locales.PodcastsEpisodes())
+	s.episodeList("search-episodes", r.Episodes, episodeListOptions{show: true, empty: locales.PodcastsNoMatch()})
 }
 
 // mergedPodcasts are the podcasts of res of the services of the search's
@@ -523,48 +530,48 @@ func (s *shell) podcastCount(q string) int {
 // podcastLibrary is Library › Podcasts: the episodes the user left
 // partway, the podcasts they follow, and those they saved on the services
 // they signed in to.
-func (s *shell) podcastLibrary(c *ui.Context) {
+func (s *shell) podcastLibrary() {
 	k := &s.lk
 	if listening := s.listening(); len(listening) > 0 {
-		s.sectionTitle(c, locales.PodcastsKeepListening())
-		ui.Column(c).Margin(0, 0, 48).Children(func() {
-			s.episodeList(c, "keep-listening", listening, episodeListOptions{show: true})
+		s.sectionTitle(locales.PodcastsKeepListening())
+		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+			s.episodeList("keep-listening", listening, episodeListOptions{show: true})
 		})
 	}
 	following := s.svc.Collection.Podcasts()
 	if len(following) == 0 {
-		ui.Text(c, k.words(locales.PodcastsNothingFollowed())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-		ui.Text(c, locales.PodcastsFollowHint()).
-			FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640).Margin(0, 0, 48)
+		ui.Text(k.words(locales.PodcastsNothingFollowed())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+		ui.Text(locales.PodcastsFollowHint()).
+			Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 48))
 	} else {
-		s.sectionTitle(c, locales.PodcastsFollowingTitle())
-		ui.Column(c).Margin(0, 0, 48).Children(func() {
-			s.tileWrap(c, func() {
+		s.sectionTitle(locales.PodcastsFollowingTitle())
+		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
+			s.tileWrap(func() {
 				for i, p := range following {
-					s.podcastTile(c, "following-"+count(i), p)
+					s.podcastTile("following-"+count(i), p)
 				}
 			})
 		})
 	}
 	accounts := s.accounts()
 	if accounts.Spotify.SignedIn {
-		s.savedPodcasts(c, "spotify", locales.PodcastsSavedOn(sourceName(media.SourceSpotify)), s.savedOn(media.SourceSpotify))
+		s.savedPodcasts("spotify", locales.PodcastsSavedOn(sourceName(media.SourceSpotify)), s.savedOn(media.SourceSpotify))
 	}
 	if accounts.YouTube.SignedIn {
-		s.savedPodcasts(c, "youtube", locales.PodcastsSavedOn(sourceName(media.SourceYouTube)), s.savedOn(media.SourceYouTube))
+		s.savedPodcasts("youtube", locales.PodcastsSavedOn(sourceName(media.SourceYouTube)), s.savedOn(media.SourceYouTube))
 	}
 }
 
 // savedPodcasts is a shelf of the podcasts saved on a service, past those
 // the user follows in MixMusic, which show above. A list that came in
 // part shows what came, and says how much, with Try again.
-func (s *shell) savedPodcasts(c *ui.Context, key, title string, saved *loaded[[]media.Podcast]) {
+func (s *shell) savedPodcasts(key, title string, saved *loaded[[]media.Podcast]) {
 	switch {
 	case !saved.done:
 		return
 	case saved.err != nil:
-		if !s.shortListLine(c, key+"-podcasts", "podcasts", media.Source(key), saved.err, func() { s.refetch(key + ":podcasts") }) {
-			s.problem(c, saved.err, func() { s.forget(key + ":podcasts") })
+		if !s.shortListLine(key+"-podcasts", "podcasts", media.Source(key), saved.err, func() { s.refetch(key + ":podcasts") }) {
+			s.problem(saved.err, func() { s.forget(key + ":podcasts") })
 			return
 		}
 	}
@@ -577,10 +584,10 @@ func (s *shell) savedPodcasts(c *ui.Context, key, title string, saved *loaded[[]
 	if len(shown) == 0 {
 		return
 	}
-	s.shelf(c, key+"-podcasts", title, func() {
-		s.nearShelfTiles(c, key+"-podcasts", len(shown), func(j int) {
+	s.shelf(key+"-podcasts", title, func() {
+		s.nearShelfTiles(key+"-podcasts", len(shown), func(j int) {
 			i := shown[j]
-			s.podcastTile(c, key+"-podcast-"+count(i), saved.value[i])
+			s.podcastTile(key+"-podcast-"+count(i), saved.value[i])
 		})
 	})
 }

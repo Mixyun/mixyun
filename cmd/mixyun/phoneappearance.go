@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -20,7 +21,7 @@ const (
 var timeWheelSnap = ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut}
 
 type timeWheelAxis struct {
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	target int
 }
 
@@ -38,25 +39,42 @@ func parseClock(v string) (hour, minute int) {
 
 // Check at each local minute boundary, and whenever the window redraws,
 // including the first frame after it returns from the background.
-func (s *shell) followDarkModeSchedule(c *ui.Context) {
+func (s *shell) followDarkModeSchedule() {
+	c := ui.Current()
+	if s.darkCancel != nil {
+		if s.set.ScheduleDarkMode {
+			return
+		}
+		s.darkCancel()
+		s.darkCancel = nil
+	}
 	if !s.set.ScheduleDarkMode {
 		return
 	}
-	now := c.Now().Local()
-	if s.set.ScheduledDark(now) != s.lk.systemDark {
-		s.restyleAt(now)
+	var check func()
+	check = func() {
+		s.darkCancel = nil
+		if !s.set.ScheduleDarkMode {
+			return
+		}
+		now := c.Now().Local()
+		if s.set.ScheduledDark(now) != s.lk.systemDark {
+			s.restyleAt(now)
+		}
+		next := now.Truncate(time.Minute).Add(time.Minute)
+		s.darkCancel = c.After(next.Sub(now), check)
 	}
-	c.After(time.Minute - time.Duration(now.Second())*time.Second - time.Duration(now.Nanosecond()))
+	check()
 }
 
-func (s *shell) phoneAppearance(c *ui.Context) {
+func (s *shell) phoneAppearance() {
 	mode := locales.AppearanceDisplayMode()
-	s.group(c, locales.AppearanceThemeTitle(), func() {
+	s.group(locales.AppearanceThemeTitle(), func() {
 		manual := locales.AppearanceManualMode()
 		system := locales.AppearanceFollowSystem()
 		scheduled := locales.AppearanceScheduledDarkMode()
 		if s.findable(mode, "", system, scheduled, manual) {
-			s.show(c, func() {
+			s.show(func() {
 				chosen := manual
 				switch {
 				case s.set.ScheduleDarkMode:
@@ -64,26 +82,40 @@ func (s *shell) phoneAppearance(c *ui.Context) {
 				case s.set.FollowSystem:
 					chosen = system
 				}
-				s.phoneMenuButton(c, "appearance-mode", chosen, mode, func(m *ui.Menu) {
+				s.phoneMenuButton("appearance-mode", chosen, mode, func(m *ui.Menu) {
+					current := manual
+					switch {
+					case s.set.ScheduleDarkMode:
+						current = scheduled
+					case s.set.FollowSystem:
+						current = system
+					}
 					for _, option := range []string{system, scheduled, manual} {
-						if m.Item(option).Checked(chosen == option).Chosen() && chosen != option {
+						option := option
+						m.Item(option).Checked(current == option).OnClick(func() {
+							if current == option {
+								return
+							}
 							s.tick(feelSelection)
 							s.set.FollowSystem, s.set.ScheduleDarkMode = option == system, option == scheduled
+							next := ""
 							if option == scheduled {
-								s.phone.darkWheelOpen = "dark-mode-start"
-							} else {
-								s.phone.darkWheelOpen = ""
+								next = "dark-mode-start"
+							}
+							s.phone.darkWheelOpen = next
+							if s.phone.darkWheelOpenSig != nil {
+								s.phone.darkWheelOpenSig.Set(next)
 							}
 							s.save()
 							s.restyle()
-						}
+						})
 					}
-				}).MarginY(12)
+				}).Style(style.Margin(12, 0, 12, 0))
 			})
 		}
 		if s.set.ScheduleDarkMode {
-			s.darkModeTime(c, "dark-mode-start", locales.AppearanceDarkModeStart(), &s.set.DarkModeStart)
-			s.darkModeTime(c, "dark-mode-end", locales.AppearanceDarkModeEnd(), &s.set.DarkModeEnd)
+			s.darkModeTime("dark-mode-start", locales.AppearanceDarkModeStart(), &s.set.DarkModeStart)
+			s.darkModeTime("dark-mode-end", locales.AppearanceDarkModeEnd(), &s.set.DarkModeEnd)
 		}
 		title := locales.AppearanceThemes()
 		keywords := []string{locales.AppearanceInLightMode(), locales.AppearanceInDarkMode()}
@@ -93,46 +125,75 @@ func (s *shell) phoneAppearance(c *ui.Context) {
 			}
 		}
 		if s.findable(title, "", keywords...) {
-			s.show(c, func() { s.listRow(c, "appearance-themes", title, icon("palette"), phoneThemesPath) })
+			s.show(func() { s.listRow("appearance-themes", title, icon("palette"), phoneThemesPath) })
 		}
 	})
 }
 
-func (s *shell) darkModeTime(c *ui.Context, key, label string, value *string) {
-	s.found(c, label, "", func() {
+func (s *shell) phoneDarkWheelOpen() *ui.Signal[string] {
+	if s.phone.darkWheelOpenSig == nil {
+		s.phone.darkWheelOpenSig = ui.NewSignal(s.phone.darkWheelOpen)
+	}
+	return s.phone.darkWheelOpenSig
+}
+
+func (s *shell) darkModeTime(key, label string, value *string) {
+	s.found(label, "", func() {
 		k := &s.lk
 		h, m := parseClock(*value)
 		formatted := fmt.Sprintf("%02d:%02d", h, m)
-		open := s.phone.darkWheelOpen == key
-		ui.Column(c.Key(key + "-row")).Children(func() {
-			row := s.buttonBase(c.Key(key)).Height(52).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).
-				Label(label + " " + formatted).Expanded(open).Cursor(ui.CursorPointer)
-			if row.Clicked() {
-				if open {
+		shown := ui.NewSignal(formatted)
+		open := s.phoneDarkWheelOpen()
+		isOpen := ui.NewMemo(func() bool { return open.Get() == key })
+		ui.Column().Key(key + "-row").Children(func() {
+			row := s.buttonBase().Key(key+"-row-head").Style(
+				style.Height(52), style.Width(style.Fill), style.Justify(style.SpaceBetween),
+				style.Align(style.Center), style.Cursor(style.CursorPointer),
+			).Label(func() string {
+				return label + " " + shown.Get()
+			}).Expanded(isOpen)
+			row.OnClick(func() {
+				if open.Peek() == key {
 					s.phone.darkWheelOpen = ""
+					open.Set("")
+					s.restyle()
 				} else {
 					s.phone.darkWheelOpen = key
+					open.Set(key)
 				}
-				open = !open
-			}
+			})
 			row.Children(func() {
-				ui.Text(c, label).FontSize(k.bodySize()).Grow(1).MinWidth(0).SingleLine()
-				pillBg, pillInk := k.surface2, k.text
-				if open {
-					pillBg, pillInk = k.selected, k.selectedText
-				}
-				ui.Row(c).Height(34).PaddingX(14).Radius(k.round(34)).Background(pillBg).Center().Shrink(0).Children(func() {
-					ui.Text(c, formatted).FontSize(k.bodySize()).FontWeight(600).FontFeatures("tnum").TextColor(pillInk).SingleLine()
+				ui.Text(label).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				ui.Row().Style(
+					style.Height(34), style.Padding(0, 14, 0, 14), style.Radius(k.round(34)),
+					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+					style.Dynamic(func() style.Attr {
+						if isOpen.Get() {
+							return style.Of(style.Background(k.selected))
+						}
+						return style.Of(style.Background(k.surface2))
+					}),
+				).Children(func() {
+					ui.Text(shown).Style(
+						style.FontSize(k.bodySize()), style.FontWeight(600), style.FontFeatures("tnum"),
+						style.TextColor(func() style.Color {
+							if isOpen.Get() {
+								return k.selectedText
+							}
+							return k.text
+						}),
+						style.SingleLine(true),
+					)
 				})
 			})
-			if open {
-				s.darkModeTimeWheel(c, key, h, m, formatted, value)
-			}
+			ui.Show(isOpen, func() {
+				s.darkModeTimeWheel(key, h, m, shown, value)
+			})
 		})
 	})
 }
 
-func (s *shell) darkModeTimeWheel(c *ui.Context, key string, h, m int, formatted string, value *string) {
+func (s *shell) darkModeTimeWheel(key string, h, m int, shown *ui.Signal[string], value *string) {
 	k := &s.lk
 	if s.phone.darkWheels == nil {
 		s.phone.darkWheels = map[string]*timeWheelState{}
@@ -140,105 +201,139 @@ func (s *shell) darkModeTimeWheel(c *ui.Context, key string, h, m int, formatted
 	st := s.phone.darkWheels[key]
 	if st == nil {
 		st = &timeWheelState{
-			hour:   timeWheelAxis{target: -1},
-			minute: timeWheelAxis{target: -1},
+			hour:   timeWheelAxis{scroll: ui.NewScrollState(), target: -1},
+			minute: timeWheelAxis{scroll: ui.NewScrollState(), target: -1},
 		}
 		s.phone.darkWheels[key] = st
 	}
+	formatted := shown.Peek()
 	if st.synced != formatted {
-		st.hour.scroll.Y = float32(h) * timeWheelItemH
-		st.minute.scroll.Y = float32(m) * timeWheelItemH
+		st.hour.scroll.ScrollTo(0, float32(h)*timeWheelItemH)
+		st.minute.scroll.ScrollTo(0, float32(m)*timeWheelItemH)
 		st.hour.target, st.minute.target = -1, -1
 		st.synced = formatted
 	}
 	wheelH := timeWheelRows * timeWheelItemH
-	var nextH, nextM int
-	ui.Box(c.Key(key+"-wheel")).Height(wheelH).FillWidth().Margin(4, 0, 12).Clip().Children(func() {
-		ui.Box(c).Absolute().Left(0).Right(0).Top(2 * timeWheelItemH).Height(timeWheelItemH).
-			Radius(k.radiusSm + 4).Background(k.text.Alpha(0.08)).PassThrough()
-		ui.Row(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
-			nextH = s.timeWheelColumn(c, key+"-hour", 24, h, &st.hour)
-			ui.Text(c, ":").FontSize(k.subtitleSize()).FontWeight(600).TextColor(k.text).Padding(0, 2).SingleLine()
-			nextM = s.timeWheelColumn(c, key+"-minute", 60, m, &st.minute)
-		})
-	})
-	if next := fmt.Sprintf("%02d:%02d", nextH, nextM); next != formatted {
+	nextH, nextM := h, m
+	update := func() {
+		next := fmt.Sprintf("%02d:%02d", nextH, nextM)
+		if next == shown.Peek() {
+			return
+		}
 		s.tick(feelSelection)
 		*value = next
-		st.synced = next
+		shown.Set(next)
 		s.save()
-		s.restyle()
 	}
+	ui.Box().Key(key+"-wheel").Style(style.Height(wheelH), style.Width(style.Fill), style.Overflow(style.Clip), style.Margin(4, 0, 12)).Children(func() {
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(2*timeWheelItemH), style.Height(timeWheelItemH), style.Radius(k.radiusSm+4), style.Background(k.text.Alpha(0.08))).PassThrough(true)
+		ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Justify(style.Center), style.Align(style.Center), style.Gap(8)).Children(func() {
+			nextH = s.timeWheelColumn(key+"-hour", 24, h, &st.hour, func(v int) {
+				nextH = v
+				update()
+			})
+			ui.Text(":").Style(style.FontSize(k.subtitleSize()), style.FontWeight(600), style.TextColor(k.text), style.Padding(0, 2), style.SingleLine(true))
+			nextM = s.timeWheelColumn(key+"-minute", 60, m, &st.minute, func(v int) {
+				nextM = v
+				update()
+			})
+		})
+	})
 }
 
-func (s *shell) timeWheelColumn(c *ui.Context, key string, total, current int, axis *timeWheelAxis) int {
+func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelAxis, changed func(int)) int {
 	k := &s.lk
 	wheelH := timeWheelRows * timeWheelItemH
-	clicked := -1
-	sc := ui.Scroll(c.Key(key)).Height(wheelH).Width(84).Scrollbars(false).ScrollSnap(ui.SnapMandatory).TrackScroll(&axis.scroll)
-	sc.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputScroll || (ev.Kind == ui.InputPointerMove && ev.Button >= 0) {
+	if axis.scroll == nil {
+		axis.scroll = ui.NewScrollState()
+	}
+	sc := axis.scroll
+	view := ui.ScrollView().Key(key).Style(style.Height(wheelH), style.Width(84)).Scrollbars(false).ScrollSnap(style.SnapMandatory).TrackScroll(sc)
+	view.OnScroll(func(ev ui.ScrollEvent) bool {
+		axis.target = -1
+		s.pull.inside = true
+		return false
+	})
+	view.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerMove && ev.Button >= 0 {
 			axis.target = -1
 		}
-		return s.scrollsInside(ev)
 	})
-	pos := axis.scroll.Y / timeWheelItemH
-	sc.Children(func() {
-		ui.Box(c).Height(2 * timeWheelItemH).Shrink(0)
+	last := current
+	started := false
+	ui.Watch(func() int {
+		y := sc.Y()
+		snapped := min(max(int(math.Round(float64(y/timeWheelItemH))), 0), total-1)
+		if axis.target >= 0 && sc.Scrolling() {
+			return last
+		}
+		return snapped
+	}, func(v, _ int) {
+		if !started {
+			started = true
+			last = v
+			return
+		}
+		if !sc.Scrolling() && axis.target >= 0 && v == axis.target {
+			axis.target = -1
+		}
+		if v != last {
+			last = v
+			changed(v)
+		}
+	})
+	view.Children(func() {
+		ui.Box().Style(style.Height(2*timeWheelItemH), style.NoShrink(true))
 		for i := range total {
+			i := i
 			text := fmt.Sprintf("%02d", i)
-			absDist := float32(math.Abs(float64(float32(i) - pos)))
-			size, weight, ink := k.bodySize(), 400, k.muted
-			opacity := max(float32(0.22), 1-0.38*absDist)
-			switch {
-			case absDist < 0.5:
-				size, weight, ink, opacity = k.subtitleSize(), 600, k.text, 1
-			case absDist < 1.5:
-				size, weight = k.size(1.125), 500
-			}
-			item := s.buttonBase(c.Key(key + "-" + text)).Height(timeWheelItemH).FillWidth().Shrink(0).
-				SnapAlignY(ui.Center).Center().Label(text).Cursor(ui.CursorPointer)
-			if item.Clicked() {
-				clicked = i
+			item := s.buttonBase().Key(key+"-"+text).Style(style.Height(timeWheelItemH), style.Width(style.Fill), style.NoShrink(true), style.SnapAlignY(style.Center), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label(text)
+			item.OnClick(func() {
 				axis.target = i
-				axis.scroll.ScrollTo(0, float32(i)*timeWheelItemH, timeWheelSnap)
-			}
+				changed(i)
+				sc.ScrollTo(0, float32(i)*timeWheelItemH, timeWheelSnap)
+			})
 			item.Children(func() {
-				ui.Text(c, text).FontSize(size).FontWeight(weight).FontFeatures("tnum").TextColor(ink).Opacity(opacity).SingleLine()
+				ui.Text(text).Style(
+					style.FontFeatures("tnum"),
+					style.SingleLine(true),
+					style.Dynamic(func() style.Attr {
+						pos := sc.Y() / timeWheelItemH
+						absDist := float32(math.Abs(float64(float32(i) - pos)))
+						size, weight, ink := k.bodySize(), 400, k.muted
+						opacity := max(float32(0.22), 1-0.38*absDist)
+						switch {
+						case absDist < 0.5:
+							size, weight, ink, opacity = k.subtitleSize(), 600, k.text, 1
+						case absDist < 1.5:
+							size, weight = k.size(1.125), 500
+						}
+						return style.Of(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Opacity(opacity))
+					}),
+				)
 			})
 		}
-		ui.Box(c).Height(2 * timeWheelItemH).Shrink(0)
+		ui.Box().Style(style.Height(2*timeWheelItemH), style.NoShrink(true))
 	})
-	if clicked >= 0 {
-		return clicked
-	}
-	snapped := min(max(int(math.Round(float64(axis.scroll.Y/timeWheelItemH))), 0), total-1)
-	if axis.target >= 0 {
-		if !axis.scroll.Scrolling() || snapped == axis.target {
-			axis.target = -1
-		} else {
-			return current
-		}
-	}
-	return snapped
+	return current
 }
 
-func (s *shell) themesPage(c *ui.Context) {
+func (s *shell) themesPage() {
 	k := &s.lk
-	s.pageScroll(c, func() {
-		s.pageHeader(c, locales.AppearanceThemes(), nil, nil)
+	s.pageScroll(func() {
+		s.pageHeader(locales.AppearanceThemes(), nil, nil)
 		if s.set.FollowSystem || s.set.ScheduleDarkMode {
-			s.group(c, locales.AppearanceDisplayMode(), func() {
-				s.automaticThemeSettings(c)
+			s.group(locales.AppearanceDisplayMode(), func() {
+				s.automaticThemeSettings()
 			})
 		} else if !s.wornColors().Empty() {
-			s.hint(c, locales.AppearanceColourFileSetsColours())
+			s.hint(locales.AppearanceColourFileSetsColours())
 		}
-		ui.Row(c).Margin(0, 0, 8).PaddingX(12).Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, k.words(locales.AppearanceThemeTitle())).FontSize(k.smallSize()).FontWeight(600).TextColor(k.muted).Grow(1).MinWidth(0)
-			ui.Row(c).Gap(16).Shrink(0).Children(func() { s.themeLinks(c) })
+		ui.Row().Style(style.Padding(0, 12, 0, 12), style.Gap(16), style.Align(style.Center), style.Margin(0, 0, 8)).Children(func() {
+			ui.Text(k.words(locales.AppearanceThemeTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0))
+			ui.Row().Style(style.Gap(16), style.NoShrink(true)).Children(func() { s.themeLinks() })
 		})
-		s.themeCards(c)
-		s.themeOptionSettings(c)
+		s.themeCards()
+		s.themeOptionSettings()
 	})
 }

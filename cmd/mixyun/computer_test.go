@@ -130,11 +130,13 @@ func TestComputerLibrary(t *testing.T) {
 	}
 	// The library's own pivots are named as the sections are.
 	s.computer.view = 1
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Kites") || !tt.HasText("Shore") || tt.HasText("Slow Tide") {
 		t.Errorf("the albums: %q", tt.Texts())
 	}
 	s.computer.view = 2
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Ada Field") || !tt.HasText("The Harbour Lights") || tt.HasText("Shore") {
 		t.Errorf("the artists: %q", tt.Texts())
@@ -210,15 +212,10 @@ func TestComputerPages(t *testing.T) {
 	}
 	tt := testerOf(t, s, 1280, 1400)
 	show(s, tt, albumPath(kites.ID))
-	s.settle(t, nil)
-	tt.Frame()
-	if !tt.HasText("Paper Kites") || !tt.HasText("String Theory") {
-		t.Errorf("the album: %q", tt.Texts())
-	}
+	until(t, s, tt, "the album", func() bool { return tt.HasText("Paper Kites") && tt.HasText("String Theory") })
 	show(s, tt, artistPath(kites.Artists[0].ID))
-	s.settle(t, nil)
-	tt.Frame()
-	if !tt.HasText("Paper Kites") || tt.HasText("follow") {
+	until(t, s, tt, "the artist", func() bool { return tt.HasText("Paper Kites") })
+	if tt.HasText("follow") {
 		t.Errorf("the artist: %q", tt.Texts())
 	}
 }
