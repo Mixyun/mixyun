@@ -1765,12 +1765,36 @@ func TestNarrowRail(t *testing.T) {
 	if s.railFolded() {
 		t.Fatal("the wide window's rail is folded")
 	}
-	tt.Click("Collapse the sidebar")
-	// As the app tells the window of the settings it saved.
-	s.refresh()
-	tt.Frame()
-	if !s.svc.Preferences.Get().SidebarCollapsed || !s.railFolded() {
-		t.Error("folding the wide window's rail doesn't keep it in the settings")
+	for _, folded := range []bool{true, false} {
+		button, next := "Collapse the sidebar", "Expand the sidebar"
+		if !folded {
+			button, next = next, button
+		}
+		if err := tt.Click(button); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if s.svc.Preferences.Get().SidebarCollapsed != folded || s.railFolded() != folded || !tt.HasText(next) {
+			t.Fatalf("after %q: saved=%v folded=%v, want %q", button, s.svc.Preferences.Get().SidebarCollapsed, s.railFolded(), next)
+		}
+	}
+}
+
+func TestFoldedRailMixes(t *testing.T) {
+	s := newTestShell(t)
+	mix, err := s.svc.Collection.CreatePlaylist("Night drive", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := testerOf(t, s, 1100, 540)
+	if err := tt.Click("Your mixes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(mix.Title); err != nil {
+		t.Fatal(err)
+	}
+	if !s.railFolded() || s.router.Path() != playlistPath(mix.ID) {
+		t.Fatalf("opening a mix: folded=%v path=%q", s.railFolded(), s.router.Path())
 	}
 }
 
