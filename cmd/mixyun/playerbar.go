@@ -221,12 +221,15 @@ func (s *shell) dislikeButton(c *ui.Context, key string, t media.Track, size flo
 	}
 }
 
-// ratingButton is a 32px button of the icon name, which tells whether the
+// ratingButton is a button of the icon name, which tells whether the
 // user rates the track so: muted, in ink under the pointer, and filled
 // with the accent when on. It reports whether it was clicked.
 func (s *shell) ratingButton(c *ui.Context, key, name, label string, on bool, size float32) bool {
 	k := &s.lk
 	b := s.buttonBase(c.Key(key)).Size(32, 32).Radius(k.round(32)).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	if s.phone.on && size >= 20 {
+		b.Size(44, 44).Radius(k.round(44)).Shrink(0)
+	}
 	ink := k.muted
 	switch {
 	case on:
@@ -325,12 +328,19 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 	if deck {
 		row.FillWidth().Gap(0).Justify(ui.SpaceBetween)
 		button = s.deckButton
+	} else if s.phone.on {
+		row.FillWidth().Gap(0).Justify(ui.SpaceBetween).AlignItems(ui.Center)
+		button = s.sheetTransportButton
 	}
 	row.Children(func() {
 		if deck {
 			s.miniVolume(c)
 		}
-		if s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Clicked() {
+		shuffle := s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18)
+		if s.phone.on {
+			shuffle.Size(44, 44)
+		}
+		if shuffle.Clicked() {
 			s.tick(feelSelection)
 			s.p.ToggleShuffle()
 		}
@@ -340,17 +350,7 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 		}
 		name, label := toggleOf(s.st)
 		main := button(c, "toggle", name, label, true, s.st.Loading || !hasTrack && len(s.st.Queue) == 0)
-		if pulses(s.st) {
-			opacity := float32(0.7)
-			if !c.Preferences().ReduceMotion {
-				opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
-			}
-			main.Opacity(opacity)
-		}
-		if main.Clicked() {
-			s.tick(feelLight)
-			s.p.Toggle()
-		}
+		s.playToggle(c, main)
 		if button(c, "next", "next", locales.PlayerNext(), false, false).Clicked() {
 			s.tick(feelLight)
 			s.nextTrack()
@@ -362,7 +362,11 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 		case player.RepeatOne:
 			rep, label = "repeatOne", locales.PlayerRepeatOne()
 		}
-		if s.iconButton(c, "repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).Clicked() {
+		repeat := s.iconButton(c, "repeat", rep, label, s.st.Repeat != player.RepeatOff, 18)
+		if s.phone.on {
+			repeat.Size(44, 44)
+		}
+		if repeat.Clicked() {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
 		}
@@ -370,6 +374,20 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 			s.togglePanel("queue")
 		}
 	})
+}
+
+func (s *shell) playToggle(c *ui.Context, main ui.Element) {
+	if pulses(s.st) {
+		opacity := float32(0.7)
+		if !c.Preferences().ReduceMotion {
+			opacity = 0.55 + 0.45*main.Loop("busy", 900*time.Millisecond, ui.EaseInOut)
+		}
+		main.Opacity(opacity)
+	}
+	if main.Clicked() {
+		s.tick(feelLight)
+		s.p.Toggle()
+	}
 }
 
 // toggleOf is the icon and the label of the play button, which tells

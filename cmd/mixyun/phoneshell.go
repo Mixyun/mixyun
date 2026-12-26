@@ -427,12 +427,11 @@ func (s *shell) focusSearch() {
 	s.searchBox.Focus()
 }
 
-// phonePlayerBar is the phone's player bar: the artwork, the title and
-// the artists of what plays, which open the now playing sheet, then like,
-// play or pause, and next, in a pill that floats over the tabs.
+// Only the cover and credits take swipes, so dragging off a transport
+// button can't change tracks.
 func (s *shell) phonePlayerBar(c *ui.Context) {
 	k := &s.lk
-	bar := s.floatingPill(ui.Row(c.Key("phone-player")), phoneBar).PaddingStart(8).PaddingEnd(4).Gap(4).AlignItems(ui.Center)
+	bar := s.floatingPill(ui.Row(c.Key("phone-player")), phoneBar).PaddingStart(8).PaddingEnd(4).AlignItems(ui.Center)
 	cur, playing := s.st.Current()
 	bar.Children(func() {
 		if !playing {
@@ -440,16 +439,18 @@ func (s *shell) phonePlayerBar(c *ui.Context) {
 				Grow(1).MinWidth(0).PaddingX(8).SingleLine()
 		} else {
 			t := cur.Track
-			open := s.buttonBase(c.Key("phone-now")).Grow(1).MinWidth(0).Gap(10).Justify(ui.Start).
+			open := s.buttonBase(c.Key("phone-now")).Grow(1).MinWidth(0).Gap(10).FillHeight().Clip().Justify(ui.Start).
 				Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+			s.phoneBarProgress(c, bar, open)
+			dx := s.phoneTrackSwipe(open, cur.UID)
 			if open.Clicked() {
 				s.tick(feelLight)
 				s.openNowSheet()
 			}
 			open.Children(func() {
-				s.cover(c, "phone-cover", t.Artwork, phoneArt, false)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				s.cover(c, "phone-cover", t.Artwork, phoneArt, false).Translate(dx, 0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Translate(dx, 0).Children(func() {
 					ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0)
 					ui.Text(c, s.artistsLine(t)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
 				})
@@ -457,19 +458,78 @@ func (s *shell) phonePlayerBar(c *ui.Context) {
 			s.likeButton(c, "phone-like", t, 20)
 		}
 		name, label := toggleOf(s.st)
-		toggle := s.round(c, "toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
-		if pulses(s.st) {
-			toggle.Opacity(0.55 + 0.45*toggle.Loop("busy", 900*time.Millisecond, ui.EaseInOut))
-		}
-		if toggle.Clicked() {
-			s.tick(feelLight)
-			s.p.Toggle()
-		}
-		if s.round(c, "next", "next", locales.PlayerNext(), false, !playing, 44, 20).Clicked() {
+		toggle := s.round(c, "toggle", name, label, true, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
+		s.playToggle(c, toggle)
+		if s.iconButton(c, "next", "next", locales.PlayerNext(), false, 22).Size(44, 44).Disabled(!playing).Clicked() {
 			s.tick(feelLight)
 			s.nextTrack()
 		}
+		if len(s.st.Queue) > 0 && s.iconButton(c, "phone-queue", "queue", locales.PlayerQueue(), false, 22).Size(44, 44).Clicked() {
+			s.tick(feelLight)
+			s.openNowSheet()
+			s.phone.pages.Page = sheetQueue
+		}
 	})
+}
+
+func (s *shell) phoneBarProgress(c *ui.Context, bar, open ui.Element) {
+	if s.st.Live {
+		open.Value(locales.PlayerLive())
+		return
+	}
+	duration := s.miniDuration()
+	if duration <= 0 {
+		return
+	}
+	position := min(max(s.st.Position, 0), duration)
+	open.Value(locales.MiniSeekValue(clock(position), clockLength(duration)))
+	fraction := float32(position) / float32(duration)
+	rtl := c.Direction() == ui.RightToLeft
+	ink := s.lk.accent
+	bar.Draw(func(p *ui.Painter, r ui.Rect) {
+		line := ui.Rect{X: r.X + 24, Y: r.Y + r.H - 4, W: max(0, r.W-48), H: 2}
+		p.Fill(line, ink.Alpha(0.22), 1)
+		if rtl {
+			line.X += line.W * (1 - fraction)
+		}
+		line.W *= fraction
+		p.Fill(line, ink, 1)
+	})
+}
+
+type phoneSwipe struct {
+	uid  string
+	x, y float32
+}
+
+// Commit on release only if the same queue entry is still playing.
+func (s *shell) phoneTrackSwipe(open ui.Element, uid string) float32 {
+	// Pin the hit target while the cover and title follow the finger.
+	open.Draggable(nil, ui.DraggableOptions{Axis: ui.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
+	drag := ui.Local(open, "swipe", func() phoneSwipe { return phoneSwipe{} })
+	if dx, dy, held := open.Dragged(); held {
+		if drag.uid == "" {
+			drag.uid = uid
+		}
+		drag.x += dx
+		drag.y += dy
+		if abs32(drag.x) > abs32(drag.y) {
+			return ui.Rubberband(drag.x, 0, 0, 48)
+		}
+		return 0
+	}
+	_, _, ended := open.DragEnded()
+	swipe := *drag
+	*drag = phoneSwipe{}
+	if ended && swipe.uid == uid && abs32(swipe.x) >= 40 && abs32(swipe.x) > abs32(swipe.y) {
+		s.tick(feelLight)
+		if swipe.x < 0 {
+			s.nextTrack()
+		} else {
+			s.prevTrack()
+		}
+	}
+	return 0
 }
 
 // morePages are the rail's pages that the phone's bar has no room for,
