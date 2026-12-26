@@ -26,6 +26,7 @@ func TestNowPlayingReplacesTranslationWithLyricsProvider(t *testing.T) {
 	s.set.LyricsTranslate = []string{"es"}
 	s.set.LyricsTranslateTo = "en"
 	s.panel = ""
+	s.refreshChrome()
 
 	register := func(original, translation string) {
 		t.Cleanup(s.a.RegisterLyricsProvider(app.LyricsProvider{

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -56,23 +57,41 @@ func shownZoom(chosen, room float64) float64 {
 // percent writes a zoom as a percentage, rounded down, as "139%".
 func percent(z float64) string { return fmt.Sprintf("%d%%", int(math.Floor(z*100+1e-6))) }
 
+// zoomKey is what the main window's zoom follows: its window size in the
+// window's DIPs, the zoom chosen and the shell's chrome revision, which
+// settings changes bump.
+type zoomKey struct {
+	chrome uint64
+	w, h   float32
+	chosen float64
+}
+
 // applyZoom zooms the main window by the zoom chosen, as far as it has
-// room for, and shows the toast of a change. It runs first in the frame,
-// which then builds at the new size.
-func (s *shell) applyZoom(c *ui.Context) {
-	w, h := c.Size()
-	z := c.Zoom()
-	if z <= 0 {
-		z = 1
-	}
-	s.zoomRoom = s.room(w*z, h*z)
-	s.zoom = shownZoom(s.set.Zoom, s.zoomRoom)
-	c.SetZoom(float32(s.zoom))
-	if s.zoomToast {
-		s.zoomToast = false
-		c.AddToast(ui.Toast{ID: "zoom", Title: locales.MenuZoomTitle(percent(s.set.Zoom)), Description: s.zoomLimit(),
-			Action: locales.ZoomMenuReset(), OnAction: func() { s.setZoom(1) }})
-	}
+// room for, and shows the toast of a change. It follows the window size,
+// the zoom chosen and settings changes through signals.
+func (s *shell) applyZoom() {
+	c := ui.Current()
+	ui.Watch(func() zoomKey {
+		var chrome uint64
+		if s.chromeRev != nil {
+			chrome = s.chromeRev.Get()
+		}
+		sz := c.Size().Get()
+		z := c.Zoom()
+		if z <= 0 {
+			z = 1
+		}
+		return zoomKey{chrome: chrome, w: sz.Width * z, h: sz.Height * z, chosen: s.set.Zoom}
+	}, func(k, _ zoomKey) {
+		s.zoomRoom = s.room(k.w, k.h)
+		s.zoom = shownZoom(k.chosen, s.zoomRoom)
+		c.SetZoom(float32(s.zoom))
+		if s.zoomToast {
+			s.zoomToast = false
+			c.AddToast(ui.Toast{ID: "zoom", Title: locales.MenuZoomTitle(percent(k.chosen)), Description: s.zoomLimit(),
+				Action: locales.ZoomMenuReset(), OnAction: func() { s.setZoom(1) }})
+		}
+	})
 }
 
 // zoomLimit tells, when the window shows less than the zoom chosen, how
@@ -122,6 +141,10 @@ func (s *shell) setZoom(z float64) {
 		s.miniChoose(z)
 	}
 	s.save()
+	// The zoom is shown from a signal the view follows; bumping the chrome
+	// revision tells every window's zoom binding of the new choice without
+	// rebuilding any page.
+	s.refreshChrome()
 	if s.win != nil {
 		s.win.Invalidate()
 	}
@@ -198,7 +221,7 @@ func init() { addSettings(colorTypeRows, 30, (*shell).zoomRow) }
 
 // zoomRow is the setting of the zoom, in Settings › Appearance. A phone
 // has its own, with the text size beside it.
-func (s *shell) zoomRow(c *ui.Context) {
+func (s *shell) zoomRow() {
 	if onPhone {
 		return
 	}
@@ -209,7 +232,7 @@ func (s *shell) zoomRow(c *ui.Context) {
 	if limit := s.zoomLimit(); limit != "" {
 		description += " " + limit
 	}
-	s.row(c, locales.MenuZoomLabel(), description, func() {
+	s.row(locales.MenuZoomLabel(), description, func() {
 		labels := make([]string, len(settings.ZoomSteps))
 		chosen := ""
 		for i, z := range settings.ZoomSteps {
@@ -218,13 +241,15 @@ func (s *shell) zoomRow(c *ui.Context) {
 				chosen = labels[i]
 			}
 		}
-		if s.selectOf(c.Key("zoom"), &chosen, labels).Width(120).Label(locales.MenuZoomLabel()).Changed() {
+		choice := ui.NewSignal(chosen)
+		s.pointerKeys(ui.Select(choice, labels)).Style(style.Width(120)).Label(locales.MenuZoomLabel()).OnChange(func() {
+			picked := choice.Peek()
 			for i, l := range labels {
-				if l == chosen {
+				if l == picked {
 					s.setZoom(settings.ZoomSteps[i])
 				}
 			}
-		}
+		})
 	}, "scale")
 }
 

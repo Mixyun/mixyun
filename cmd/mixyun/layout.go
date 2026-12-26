@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -173,9 +174,9 @@ func (k *look) sentence(s string) string {
 func (k *look) labelWeight(t ui.Element) {
 	switch k.headings {
 	case headingsRegular:
-		t.FontWeight(500)
+		t.Style(style.FontWeight(500))
 	case headingsBold:
-		t.FontWeight(600)
+		t.Style(style.FontWeight(600))
 	}
 }
 

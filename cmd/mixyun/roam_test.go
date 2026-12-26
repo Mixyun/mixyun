@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/builtin"
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -34,6 +35,8 @@ func TestRoamLearningControls(t *testing.T) {
 		}
 		click(t, shell, window, locales.RoamLearn())
 		shell.settle(t, func(st player.State) bool { return st.Learning })
+		// A dialog rebuild before playback publishes another frame must keep the saved choice.
+		shell.refreshDialogs()
 		window.Frame()
 		click(t, shell, window, locales.RoamLearn())
 		shell.settle(t, func(st player.State) bool { return !st.Learning })
@@ -164,7 +167,7 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mode slider")
 	}
-	tt.ClickAt(bar.X+14, bar.Y+bar.H/2)
+	tt.ClickAt(ui.Point{X: bar.X + 14, Y: bar.Y + bar.H/2})
 	s.drain()
 	tt.Frame()
 	if s.roamContext != nil || len(s.p.State().Queue) != 0 {
@@ -181,7 +184,7 @@ func TestRoamModeSwitcherAndRestartPersistence(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mode slider")
 	}
-	tt.ClickAt(bar.X+bar.W-32, bar.Y+bar.H/2)
+	tt.ClickAt(ui.Point{X: bar.X + bar.W - 32, Y: bar.Y + bar.H/2})
 	s.drain()
 	tt.Frame()
 	click(t, s, tt, locales.RoamPreferences())
@@ -251,11 +254,13 @@ func TestRoamReasonsAndNotInterestedUndo(t *testing.T) {
 
 	// Queue panel also displays the recommendation reason.
 	s.panel = "queue"
+	s.refreshChrome()
 	tt.Frame()
 	if !tt.HasText(locales.RoamQueueLine("Artist One", wantReason)) {
 		t.Fatalf("missing queue reason in %q", tt.Texts())
 	}
 	s.panel = ""
+	s.refreshChrome()
 
 	// Now Playing page also displays the recommendation reason.
 	show(s, tt, "/now-playing")
@@ -445,6 +450,7 @@ func TestRoamPluginRemoval(t *testing.T) {
 	show(s, window, "/roam")
 	version := s.roamPreviewVersion
 	remove()
+	s.refreshPageView()
 	window.Frame()
 	if version == s.roamPreviewVersion {
 		t.Fatal("plugin removal retained the cached preview")

@@ -33,28 +33,28 @@ func TestArtworkBackdropCache(t *testing.T) {
 	const second = "https://covers.test/second.jpg"
 	a := newTestArt(stageCover{})
 	images := []media.Image{{URL: first, Width: backdropPixels}}
-	if a.backdrop(nil, nil) != nil || len(a.m) != 0 {
+	if a.backdrop(nil) != nil || len(a.m) != 0 {
 		t.Fatal("missing artwork created a cache entry")
 	}
-	if a.backdrop(nil, images) != nil {
+	if a.backdrop(images) != nil {
 		t.Fatal("backdrop was ready before its worker finished")
 	}
 	a.settle(t)
-	b := a.backdrop(nil, images)
-	if b == nil || a.backdrop(nil, images) != b {
+	b := a.backdrop(images)
+	if b == nil || a.backdrop(images) != b {
 		t.Fatal("the same artwork did not reuse its backdrop")
 	}
-	a.get(nil, first, backdropPixels)
+	a.get(first, backdropPixels)
 	a.settle(t)
-	if plain := a.get(nil, first, backdropPixels); plain == nil || plain == b {
+	if plain := a.get(first, backdropPixels); plain == nil || plain == b {
 		t.Fatal("plain artwork did not get its own bitmap")
 	}
 	images[0].URL = second
-	if a.backdrop(nil, images) != nil {
+	if a.backdrop(images) != nil {
 		t.Fatal("changed artwork returned a stale backdrop")
 	}
 	a.settle(t)
-	if next := a.backdrop(nil, images); next == nil || next == b {
+	if next := a.backdrop(images); next == nil || next == b {
 		t.Fatal("changed artwork did not get a new backdrop")
 	}
 }

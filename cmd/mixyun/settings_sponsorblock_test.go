@@ -35,7 +35,7 @@ func TestSkipPartsSettings(t *testing.T) {
 	if !ok || sw.Checked {
 		t.Fatalf("no switch, or on at first: %+v", sw)
 	}
-	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 	s.drain()
 	tt.Frame()
 	if !s.svc.Preferences.Get().SkipParts.On {
@@ -43,7 +43,7 @@ func TestSkipPartsSettings(t *testing.T) {
 	}
 	tt.Frame()
 	for _, kind := range sponsorblock.Kinds {
-		a, ok := tt.Access("Skip " + kind.Name())
+		a, ok := tt.AccessNamed("Skip " + kind.Name())
 		if !ok {
 			t.Fatalf("no box of %s: %q", kind.Name(), tt.Texts())
 		}
@@ -57,8 +57,8 @@ func TestSkipPartsSettings(t *testing.T) {
 	if !reveal(tt, "Filler") {
 		t.Fatalf("Filler doesn't come into view: %q", tt.Texts())
 	}
-	filler, _ := tt.Access("Skip Filler")
-	tt.ClickAt(filler.Bounds.X+filler.Bounds.W/2, filler.Bounds.Y+filler.Bounds.H/2)
+	filler, _ := tt.AccessNamed("Skip Filler")
+	tt.ClickAt(ui.Point{X: filler.Bounds.X + filler.Bounds.W/2, Y: filler.Bounds.Y + filler.Bounds.H/2})
 	s.drain()
 	tt.Frame()
 	if got := s.svc.Preferences.Get().SkipParts.Kinds; !slices.Contains(got, sponsorblock.Filler) {

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -34,7 +35,7 @@ type youtubeBrowserSignIn struct {
 // youtubeBrowserSignIn offers to sign in to YouTube Music in a browser of
 // the user's, of those found; busy is set while a sign-in of YouTube Music
 // waits. While this one waits, it can be cancelled.
-func (s *shell) youtubeBrowserSignIn(c *ui.Context, busy bool) {
+func (s *shell) youtubeBrowserSignIn(busy bool) {
 	yb := &s.youtubeBrowser
 	if !yb.looked {
 		yb.looked = true
@@ -49,31 +50,38 @@ func (s *shell) youtubeBrowserSignIn(c *ui.Context, busy bool) {
 	if !s.findable(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserForm(), yb.problem) {
 		return
 	}
-	s.show(c, func() {
+	s.show(func() {
 		if yb.problem != "" {
-			s.alert(c, locales.YoutubeBrowserDidntSignIn(), yb.problem, nil).Margin(12, 0)
+			s.alert(locales.YoutubeBrowserDidntSignIn(), yb.problem, nil).Style(style.Margin(12, 0))
 		}
 		if len(yb.names) == 0 {
-			s.row(c, locales.YoutubeBrowserTitle(), locales.YoutubeBrowserNone(), func() {})
+			s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserNone(), func() {})
 			return
 		}
-		s.row(c, locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
-			s.selectOf(c.Key("youtube-sign-in-browser"), &yb.chosen, yb.names).Width(200).Label(locales.YoutubeBrowserChoose())
+		s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
+			chosen := ui.NewSignal(yb.chosen)
+			s.pointerKeys(ui.Select(chosen, yb.names)).Style(style.Width(200)).Label(locales.YoutubeBrowserChoose()).OnChange(func() {
+				yb.chosen = chosen.Peek()
+			})
 		})
-		ui.Row(c).Gap(8).Padding(12, 0).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 			waiting := s.signingIn == "youtube-browser"
 			label := locales.YoutubeBrowserSignInWith(yb.chosen)
 			if waiting {
 				label = locales.YoutubeBrowserWaiting(yb.waiting)
 			}
-			if s.button(c, "youtube-browser-in", label, false).Disabled(busy).Clicked() {
+			s.button("youtube-browser-in", label, false).Disabled(busy).OnClick(func() {
 				s.signInWithBrowser()
-			}
-			if waiting && yb.cancel != nil && s.button(c, "youtube-browser-cancel", locales.LibraryCancel(), false).Clicked() {
-				yb.cancel()
+			})
+			if waiting && yb.cancel != nil {
+				s.button("youtube-browser-cancel", locales.LibraryCancel(), false).OnClick(func() {
+					if yb.cancel != nil {
+						yb.cancel()
+					}
+				})
 			}
 		})
-		s.hint(c, locales.YoutubeBrowserHint())
+		s.hint(locales.YoutubeBrowserHint())
 	})
 }
 
@@ -92,7 +100,7 @@ func (s *shell) signInWithBrowser() {
 	s.signingIn = "youtube-browser"
 	yb.waiting, yb.cancel, yb.problem = b.Name, cancel, ""
 	s.youtubeCookies.problem, s.youtubePick = "", false
-	s.notes = append(s.notes, notice(locales.YoutubeBrowserSignInNotice(b.Name)))
+	s.pushNote(notice(locales.YoutubeBrowserSignInNotice(b.Name)))
 	go func() {
 		defer cancel()
 		_, err := s.svc.Accounts.YouTubeBrowserLogin(ctx, b.ID)
@@ -113,7 +121,7 @@ func (s *shell) signInWithBrowser() {
 				s.forget("accounts")
 			default:
 				s.youtubePick = true
-				s.notes = append(s.notes, notice(locales.YoutubeBrowserSignedIn()))
+				s.pushNote(notice(locales.YoutubeBrowserSignedIn()))
 				clear(s.loads)
 			}
 		})

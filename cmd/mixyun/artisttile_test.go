@@ -36,7 +36,7 @@ func TestArtistTilePlaysAllSongs(t *testing.T) {
 	if !ok {
 		t.Fatalf("the tile isn't shown: %q", tt.Texts())
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(r.Center())
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("Shuffle " + artist.Name); err != nil {
@@ -49,6 +49,9 @@ func TestArtistTilePlaysAllSongs(t *testing.T) {
 	}
 
 	for _, item := range []string{"Play", "Shuffle"} {
+		// Background loads of the page (the accounts, the NAS library)
+		// arriving remake it on the next frame.
+		tt.Frame()
 		if err := tt.RightClick(artist.Name); err != nil {
 			t.Fatal(err)
 		}
@@ -64,6 +67,7 @@ func TestArtistTilePlaysAllSongs(t *testing.T) {
 	if got := s.router.Path(); got != start {
 		t.Errorf("playing opened %s", got)
 	}
+	tt.Frame()
 	if err := tt.RightClick(artist.Name); err != nil {
 		t.Fatal(err)
 	}

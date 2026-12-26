@@ -8,6 +8,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -25,33 +26,35 @@ type remoteDrag struct{ entry string }
 // cross, or its menu, takes it out; dragging it onto another moves it to
 // that one's place; and Clear empties the queue there. Those of a
 // computer whose MixMusic is older only show.
-func (s *shell) remoteQueue(c *ui.Context, id string, v app.RemoteView) {
+func (s *shell) remoteQueue(id string, v app.RemoteView) {
 	k := &s.lk
 	name := v.Computer.Name
 	if len(v.State.Next) == 0 {
 		return
 	}
-	s.sectionHead(c, locales.RemoteQueueNext(name), func() {
+	s.sectionHead(locales.RemoteQueueNext(name), func() {
 		if !v.CanQueue {
 			return
 		}
-		clear := s.buttonBase(c.Key("remote-clear")).Label(locales.RemoteQueueClearLabel(name)).Cursor(ui.CursorPointer)
-		if clear.Clicked() {
+		clear := s.buttonBase().Label(locales.RemoteQueueClearLabel(name)).Style(style.Cursor(style.CursorPointer))
+		clear.OnClick(func() {
 			s.remoteDo(id, remote.Command{Op: remote.OpClear})
-		}
-		clear.Children(func() { ui.Text(c, k.words(locales.RemoteQueueClear())).FontSize(k.smallSize()).TextColor(k.accent) })
+		})
+		clear.Children(func() {
+			ui.Text(k.words(locales.RemoteQueueClear())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent))
+		})
 	})
-	ui.Column(c).Gap(2).MaxWidth(640).Children(func() {
+	ui.Column().Style(style.Gap(2), style.MaxWidth(640)).Children(func() {
 		for _, t := range v.State.Next {
 			if v.CanQueue && t.Entry != "" {
-				s.remoteQueueRow(c, id, name, t)
+				s.remoteQueueRow(id, name, t)
 				continue
 			}
 			line := t.Title
 			if len(t.Artists) > 0 {
 				line = locales.RemoteQueueLine(t.Title, strings.Join(t.Artists, ", "))
 			}
-			ui.Text(c, line).FontSize(k.smallSize()).SingleLine().MinWidth(0)
+			ui.Text(line).Style(style.FontSize(k.smallSize()), style.SingleLine(true), style.MinWidth(0))
 		}
 	})
 }
@@ -59,74 +62,80 @@ func (s *shell) remoteQueue(c *ui.Context, id string, v app.RemoteView) {
 // remoteQueueRow is the track t of the queue of the computer id, named
 // name, which the user plays, moves and takes out as an entry of this
 // computer's queue.
-func (s *shell) remoteQueueRow(c *ui.Context, id, name string, t remote.Track) {
+func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 	k := &s.lk
+	c := ui.Current()
+	hoverAllowed := !onPhone && !ui.Untrack(func() bool { return c.Preferences().NoHover })
+	hovered := ui.NewSignal(false)
+	dragging := ui.NewSignal(false)
+	over := ui.NewSignal(false)
 	play := func() { s.remoteDo(id, remote.Command{Op: remote.OpPlayEntry, Entry: t.Entry}) }
 	remove := func() { s.remoteDo(id, remote.Command{Op: remote.OpRemove, Entry: t.Entry}) }
-	row := ui.Row(c.Key("rq-"+t.Entry)).Height(queueRowHeight).Padding(0, 8).Gap(10).Radius(k.radiusSm).Cursor(ui.CursorDefault)
-	if hovers(c, row) {
-		row.Background(k.hover)
-	}
+	row := ui.Row().Key("rq-"+t.Entry).Style(
+		style.Height(queueRowHeight), style.Padding(0, 8), style.Gap(10), style.Radius(k.radiusSm), style.Cursor(style.CursorDefault),
+		style.When(hoverAllowed, style.Hover(style.Background(k.hover))),
+		style.When(dragging, style.Opacity(0.4)),
+		style.When(over, style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 0, Spread: 0, Color: k.accent, Inset: true})),
+	)
 	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.PlayerPlay()).Chosen() {
+		m.Item(locales.PlayerPlay()).OnClick(func() {
 			play()
-		}
-		if m.Item(locales.RemoteQueueRemove()).Chosen() {
+		})
+		m.Item(locales.RemoteQueueRemove()).OnClick(func() {
 			remove()
+		})
+	})
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 {
+			play()
 		}
 	})
-	if row.DoubleClicked() {
-		play()
-	}
 	row.Drag(remoteDrag{t.Entry})
-	if row.Dragging() {
-		row.Opacity(0.4)
-	}
-	if _, over := ui.DragOver[remoteDrag](row); over {
-		row.InsetShadow(0, 2, 0, 0, k.accent)
-	}
-	if d, ok := ui.Drop[remoteDrag](row); ok && d.entry != t.Entry {
-		s.remoteDo(id, remote.Command{Op: remote.OpMove, Entry: d.entry, To: t.Entry})
-	}
-	hovered := hovers(c, row)
-	row.Children(func() {
-		art := s.buttonBase(c.Key("rq-art-"+t.Entry)).Size(40, 40).Shrink(0).Label(locales.RemoteQueuePlayOn(t.Title, name)).
-			Cursor(ui.CursorPointer)
-		if art.Clicked() {
-			play()
+	row.OnDragging(func(on bool) { dragging.Set(on) })
+	row.OnDragOver(func(_ remoteDrag, on bool) { over.Set(on) })
+	row.OnDrop(func(d remoteDrag, _ ui.Point) {
+		if d.entry != t.Entry {
+			s.remoteDo(id, remote.Command{Op: remote.OpMove, Entry: d.entry, To: t.Entry})
 		}
+	})
+	row.OnHover(func(in bool) { hovered.Set(hoverAllowed && in) })
+	row.Children(func() {
+		art := s.buttonBase().Style(style.Width(40), style.Height(40), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.RemoteQueuePlayOn(t.Title, name))
+		art.OnClick(func() {
+			play()
+		})
 		art.Children(func() {
 			var images []media.Image
 			if t.Artwork != "" {
 				images = []media.Image{{URL: t.Artwork}}
 			}
-			s.cover(c, "rq-cover-"+t.Entry, images, 40, false)
-			if hovered {
-				ui.Box(c).Absolute().Top(0).Left(0).Size(40, 40).Background(k.scrim).Radius(k.scrimRadius()).Center().Children(func() {
-					ui.Icon(c, icon("play")).FontSize(14).TextColor(k.text)
+			s.cover("rq-cover-"+t.Entry, images, 40, false)
+			ui.Show(hovered, func() {
+				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(40), style.Height(40), style.Background(k.scrim), style.Radius(k.scrimRadius()), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(icon("play")).Style(style.FontSize(14), style.TextColor(k.text))
 				})
-			}
+			})
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true))
 			if len(t.Artists) > 0 {
-				ui.Text(c, strings.Join(t.Artists, ", ")).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
+				ui.Text(strings.Join(t.Artists, ", ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 			}
 		})
-		if hovered {
-			if s.iconButton(c, "rq-remove-"+t.Entry, "close", locales.RemoteQueueRemoveOn(t.Title, name), false, 14).Clicked() {
+		ui.Show(hovered, func() {
+			s.iconButton("rq-remove-"+t.Entry, "close", locales.RemoteQueueRemoveOn(t.Title, name), false, 14).OnClick(func() {
 				remove()
-			}
-		}
+			})
+		})
 	})
 }
 
 // remoteOlder tells what the computer of v can't do from here, as its
 // MixMusic is older.
-func (s *shell) remoteOlder(c *ui.Context, v app.RemoteView) {
+func (s *shell) remoteOlder(v app.RemoteView) {
 	if v.CanQueue && v.CanHandOver {
 		return
 	}
-	ui.Text(c, locales.RemoteQueueOlder(v.Computer.Name)).
-		FontSize(s.lk.smallSize()).TextColor(s.lk.muted).MaxWidth(640)
+	ui.Text(locales.RemoteQueueOlder(v.Computer.Name)).
+		Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.MaxWidth(640))
 }

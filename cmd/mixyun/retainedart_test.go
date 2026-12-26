@@ -1,0 +1,186 @@
+package main
+
+import (
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/fzn0x/mixmusic/internal/media"
+)
+
+func TestPhoneRouteSelection(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 360, 810)
+	defer tt.Close()
+	for _, x := range []struct {
+		path string
+		tab  int
+	}{{"/stats", 3}, {"/library", 2}, {"/search", 0}} {
+		show(s, tt, x.path)
+		if s.phone.tab != x.tab {
+			t.Errorf("%s: tab %d, want %d", x.path, s.phone.tab, x.tab)
+		}
+	}
+}
+
+func TestRetainedArtwork(t *testing.T) {
+	a := newTestArt(&scriptedArt{})
+	n := 0
+	visible := ui.NewSignal(2)
+	tt := ui.NewTester(func() {
+		for i := 0; i < 2; i++ {
+			ui.Dynamic(func() {
+				if visible.Get() > i {
+					a.watch("a", 64)
+					n++
+				}
+			})
+		}
+	}, 120, 80)
+	defer tt.Close()
+	tt.Frame()
+	a.settle(t)
+	tt.Frame()
+	if n != 4 {
+		t.Fatalf("two tracked views ran %d times through completion, want 4", n)
+	}
+	before := n
+	a.get("b", 64)
+	a.settle(t)
+	tt.Frame()
+	if n != before {
+		t.Errorf("unrelated completion rebuilt %d covers", n-before)
+	}
+	for _, want := range []int{2, 1, 0} {
+		visible.Set(want)
+		tt.Frame()
+		a.trim()
+		if (a.entry("a") != nil) != (want > 0) {
+			t.Fatalf("cache with %d consumers: %v", want, a.entry("a"))
+		}
+	}
+}
+
+func TestArtworkQuietRetry(t *testing.T) {
+	a := newTestArt(&scriptedArt{fails: map[string][]error{"a": {errOffline}}})
+	a.jitter = func(time.Duration) time.Duration { return 100 * time.Millisecond }
+	tt := ui.NewTester(func() { ui.Dynamic(func() { a.watch("a", 64) }) }, 120, 80)
+	defer tt.Close()
+	tt.Frame()
+	a.settle(t)
+	tt.Frame()
+	a.at = a.at.Add(time.Second)
+	select {
+	case wake := <-a.updates:
+		wake()
+	case <-time.After(time.Second):
+		t.Fatal("no retry while idle")
+	}
+	a.settle(t)
+	tt.Frame()
+	if a.entry("a").bmp == nil {
+		t.Fatal("missing bitmap")
+	}
+}
+
+func TestArtworkCancelPostedRetry(t *testing.T) {
+	src := &scriptedArt{fails: map[string][]error{"a": {errOffline}}}
+	a := newTestArt(src)
+	a.jitter = func(time.Duration) time.Duration { return time.Millisecond }
+	tt := ui.NewTester(func() { ui.Dynamic(func() { a.watch("a", 64) }) }, 100, 80)
+	tt.Frame()
+	a.settle(t)
+	tt.Frame()
+	select {
+	case wake := <-a.updates:
+		tt.Close()
+		a.at = a.at.Add(time.Hour)
+		wake()
+		if e := a.entry("a"); e.refs != 0 || e.retry != nil || e.loading || src.count("a") != 1 {
+			t.Fatalf("unmounted consumer retried: %+v", e)
+		}
+	case <-time.After(2 * time.Second):
+		tt.Close()
+		t.Fatal("missing timer callback")
+	}
+}
+
+func TestArtworkSharedBuckets(t *testing.T) {
+	a := newTestArt(&scriptedArt{})
+	var small, large *ui.Bitmap
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() { small = a.watch("a", 64) })
+		ui.Dynamic(func() { large = a.watch("a", 512) })
+	}, 100, 80)
+	tt.Frame()
+	a.settle(t)
+	a.settle(t)
+	tt.Frame()
+	a.trim()
+	if small == nil || small != large || len(a.m) != 1 {
+		t.Fatal("concurrent consumers did not converge on the original")
+	}
+	tt.Close()
+	a.trim()
+	if len(a.m) != 0 || a.bytes != 0 {
+		t.Fatal("shared pixels retained after close")
+	}
+}
+
+// Scrolling a shelf must not detach the visible covers. Even a cache hit
+// would otherwise show a placeholder until InView runs after layout.
+func TestShelfRetainsVisibleCovers(t *testing.T) {
+	s := newTestShell(t)
+	s.pagePath = "/"
+	src := &scriptedArt{}
+	s.art.src = src
+	mounts, releases := 0, 0
+	tt := ui.NewTester(func() {
+		s.shelf("albums", "Albums", func() {
+			s.nearShelfTiles("albums", 40, func(i int) {
+				if i == 1 {
+					mounts++
+					ui.OnCleanup(func() { releases++ })
+				}
+				s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+			})
+		})
+	}, 1280, 820)
+	defer tt.Close()
+	until(t, s, tt, "second cover", func() bool {
+		for k, e := range s.art.m {
+			if k.url == "fixture:1" && e.bmp != nil && e.refs > 0 {
+				return true
+			}
+		}
+		return false
+	})
+	for range 3 {
+		tt.Frame()
+	}
+	before := mounts
+	for range 4 {
+		s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		tt.Frame()
+	}
+	if mounts != before {
+		t.Errorf("vertical scrolling remounted a visible tile %d times", mounts-before)
+	}
+	st := s.shelfScroll["/ albums"]
+	before = mounts
+	for _, x := range []float32{10, 40, 100, s.lk.tileWidth(), 0} {
+		st.ScrollTo(x, 0)
+		tt.Frame()
+		tt.Frame()
+	}
+	if st.MaxX() <= 0 || mounts != before || src.count("fixture:1") != 1 {
+		t.Errorf("horizontal scroll: max %v, remounts %d, loads %d", st.MaxX(), mounts-before, src.count("fixture:1"))
+	}
+	st.ScrollTo(st.MaxX(), 0)
+	tt.Frame()
+	tt.Frame()
+	if releases != mounts {
+		t.Error("distant tile still mounted")
+	}
+}

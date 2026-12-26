@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/glass"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -43,10 +44,16 @@ type phoneTabDrag struct {
 	dragging bool
 	origin   int
 	startX   float32
+	pressX   float32
+	pressY   float32
+	lastX    float32
+	lastT    time.Time
+	vx       float32
 	dx, dy   float32
 	pos      float32
 	hover    int
 	releaseV float32
+	suppress bool
 }
 
 const (
@@ -69,14 +76,15 @@ type phoneState struct {
 	foot float32
 	// sheet is set while the now playing sheet shows (nowsheet.go),
 	// opened over the page at sheetAt, and pages is its page.
-	sheet           bool
-	sheetAt         string
-	timingTrack     string
-	pages           sheetPagerState
-	search          phoneSearchScroll
-	searchSubmitted bool
-	darkWheelOpen   string
-	darkWheels      map[string]*timeWheelState
+	sheet            bool
+	sheetAt          string
+	timingTrack      string
+	pages            sheetPagerState
+	search           phoneSearchScroll
+	searchSubmitted  bool
+	darkWheelOpen    string
+	darkWheelOpenSig *ui.Signal[string]
+	darkWheels       map[string]*timeWheelState
 }
 
 // morePath is the former path of the More tab, kept as a redirect to
@@ -120,8 +128,24 @@ func tabOf(path string) int {
 // take a row over every page, a tab's too, which the tabs already name. A
 // window that widens takes the computer's layout again, as an iPad does
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
-func (s *shell) usePhone(c *ui.Context) {
-	w, h := c.Size()
+func (s *shell) usePhone() {
+	c := ui.Current()
+	sz := c.Size().Peek()
+	s.applyPhoneSize(sz.Width, sz.Height)
+	ui.Watch(func() ui.Size { return c.Size().Get() }, func(sz, prev ui.Size) {
+		if sz == prev {
+			return
+		}
+		s.applyPhoneSize(sz.Width, sz.Height)
+		s.refreshChrome()
+	})
+	ui.Watch(func() bool { return s.stageOpenSignal().Get() }, func(_, _ bool) {
+		sz := c.Size().Peek()
+		s.turnScreen(sz.Width, sz.Height)
+	})
+}
+
+func (s *shell) applyPhoneSize(w, h float32) {
 	on := w < phoneWidth
 	s.phone.on = on
 	s.phoneLook(on)
@@ -134,6 +158,12 @@ func (s *shell) usePhone(c *ui.Context) {
 	} else {
 		// A window that widens shows the computer's now playing.
 		s.phone.sheet = false
+	}
+	if (w <= narrowWidth) != s.narrow {
+		s.narrow, s.narrowFold = w <= narrowWidth, nil
+	}
+	if s.narrow && !s.canExpandRail() {
+		s.narrowFold = nil
 	}
 	s.turnScreen(w, h)
 	if t := tabOf(s.router.Path()); t >= 0 {
@@ -153,24 +183,26 @@ func (s *shell) phoneLook(on bool) {
 // window, under a bar with the way back past a tab's first page, with the
 // search box floating over its head, and the player bar and the tabs
 // floating over its foot, so that the page shows around them.
-func (s *shell) phoneShell(c *ui.Context) {
-	if s.router.CanGoBack() {
-		s.phoneTopBar(c)
+func (s *shell) phoneShell() {
+	if ui.Untrack(s.router.CanGoBack) {
+		s.phoneTopBar()
 	}
-	sec := section(s.router.Path())
+	sec := section(ui.Untrack(s.router.Path))
 	search := sec == "home" || sec == "search"
 	if search && !onPhone {
-		ui.Row(c.Key("phone-search")).Shrink(0).Padding(phoneSearchPadding, phoneGutter).Children(func() { s.searchField(c) })
+		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(func() { s.searchField() })
 	}
-	pane := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	pane := ui.Row().Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch))
 	newSearch := false
 	if search && onPhone {
-		pane.Clip()
-		if loc := s.router.Location(); loc != s.phone.search.location {
+		pane.Style(mygostyle.Overflow(mygostyle.Clip))
+		if loc := ui.Untrack(s.router.Location); loc != s.phone.search.location {
 			newSearch = true
 			if s.phone.search.location != "" {
 				// The router shares the same scroll container across queries.
-				s.here.scroll.Y = 0
+				if s.here.scroll != nil {
+					s.here.scroll.ScrollTo(0, 0)
+				}
 			}
 			s.phone.search = phoneSearchScroll{location: loc}
 		}
@@ -178,25 +210,26 @@ func (s *shell) phoneShell(c *ui.Context) {
 		s.phone.search = phoneSearchScroll{}
 	}
 	pane.Children(func() {
-		s.mainPane(c)
+		s.mainPane()
 		if search && onPhone {
-			s.phoneSearchBar(c, newSearch)
+			s.phoneSearchBar(newSearch)
 		}
 	})
-	foot := ui.Column(c.Key("phone-foot")).Shrink(0).Absolute().Left(0).Right(0).Bottom(0).
-		Padding(0, 12, phoneFloat).Gap(phoneFloat).PassThrough()
+	foot := ui.Column().Key("phone-foot").Style(mygostyle.NoShrink(true), mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Gap(phoneFloat), mygostyle.Padding(0, 12, phoneFloat)).PassThrough(true)
 	foot.Children(func() {
-		s.phonePlayerBar(c)
-		s.phoneTabBar(c)
+		s.phonePlayerBar()
+		s.phoneTabBar()
 	})
-	s.phone.foot = foot.Bounds().H
-	s.nowSheet(c)
+	ui.Watch(func() float32 { return foot.Size().Get().Height }, func(v, _ float32) {
+		s.phone.foot = v
+	})
+	s.nowSheet()
 }
 
 // phoneSearchShown tells whether the search box shows over the page: over
 // Home, whose box searches both services, and over the search's page.
 func (s *shell) phoneSearchShown() bool {
-	switch section(s.router.Path()) {
+	switch section(ui.Untrack(s.router.Path)) {
 	case "home", "search":
 		return true
 	}
@@ -213,19 +246,21 @@ func (s *shell) phonePageTop() float32 {
 }
 
 // phoneGlassOverContent lets the bottom bars sample the page under them.
-func (s *shell) phoneGlassOverContent(c *ui.Context) bool {
-	_, _, bottom, _ := c.SafeArea()
-	return s.phone.on && s.set.FrostedGlass && !c.Preferences().ReduceTransparency && bottom <= 120
+func (s *shell) phoneGlassOverContent() bool {
+	c := ui.Current()
+	bottom := c.SafeArea().Peek().Bottom
+	return s.phone.on && s.set.FrostedGlass && !ui.Untrack(func() bool { return c.Preferences().ReduceTransparency }) && bottom <= 120
 }
 
 // phoneTopBar is the bar over a page that the user went to from another:
 // the way back, and once the page scrolled its head away, the head, small.
-func (s *shell) phoneTopBar(c *ui.Context) {
-	ui.Row(c.Key("phone-top")).Height(48).Shrink(0).PaddingX(8).Gap(4).AlignItems(ui.Center).Children(func() {
-		if s.iconButton(c, "back", "back", locales.TopbarBack(), false, 18).Clicked() {
+func (s *shell) phoneTopBar() {
+	fade := s.barHeadFade(s.lk.spring(false))
+	ui.Row().Key("phone-top").Style(mygostyle.Height(48), mygostyle.NoShrink(true), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).Children(func() {
+		s.iconButton("back", "back", locales.TopbarBack(), false, 18).OnClick(func() {
 			s.router.Back()
-		}
-		s.topBarHead(c)
+		})
+		s.topBarHead(fade)
 	})
 }
 
@@ -236,130 +271,195 @@ func (s *shell) phoneTopBar(c *ui.Context) {
 // shown, tapped again, goes back to its first page. Dragging horizontally
 // across the bar slides the active pill across tabs and switches on release.
 // The keyboard covers it, as it does the system's bars.
-func (s *shell) phoneTabBar(c *ui.Context) {
+func (s *shell) phoneTabBar() {
+	c := ui.Current()
 	k := &s.lk
 	d := &s.phone.tabDrag
-	bar := s.floatingPill(ui.Row(c.Key("phone-tabs")), phoneTabH).Padding(4).Role(ui.RoleTabList)
-	if _, _, bottom, _ := c.SafeArea(); bottom > 120 {
-		*d = phoneTabDrag{}
-		bar.Hidden(true)
-		return
-	}
+	safe := c.SafeArea()
+	bar := s.floatingPill(ui.Row().Key("phone-tabs"), phoneTabH).Style(mygostyle.Padding(4)).Role(ui.RoleTabList)
+	bar.Hidden(func() bool { return safe.Get().Bottom > 120 })
+	ui.Watch(func() bool { return safe.Get().Bottom > 120 }, func(hidden, _ bool) {
+		if hidden {
+			*d = phoneTabDrag{}
+		}
+	})
 	n := len(phoneTabs)
 	const pad = float32(4)
-	innerW := bar.Bounds().W - 2*pad
-	slotW := innerW / float32(n)
+	slot := func() float32 {
+		w := bar.Bounds().W - 2*pad
+		if w <= 0 {
+			return 0
+		}
+		return w / float32(n)
+	}
+
+	if tab := tabOf(ui.Untrack(s.router.Path)); tab >= 0 {
+		s.phone.tab = tab
+	}
+	tabSig := ui.NewSignal(s.phone.tab)
+	draggingSig := ui.NewSignal(d.dragging)
+	hoverSig := ui.NewSignal(d.hover)
+	settle := ui.Animation{Spring: ui.SpringOptions{Duration: 300 * time.Millisecond, Bounce: 0.14}}
+	initialPos := float32(s.phone.tab)
+	if d.dragging {
+		initialPos = d.pos
+	}
+	pillPos := ui.NewAnimated(initialPos, settle)
+	// Deep links, back and programmatic navigation bypass the tab buttons.
+	ui.Watch(s.router.Path, func(path, _ string) {
+		if tab := tabOf(path); tab >= 0 && tab != tabSig.Peek() {
+			s.phone.tab = tab
+			tabSig.Set(tab)
+			pillPos.Set(float32(tab))
+		}
+	})
+	dragMix := ui.AnimateTo(func() float32 {
+		if draggingSig.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 140 * time.Millisecond, NonMotion: true})
 
 	bar.Children(func() {
-		active := s.phone.tab
-		if d.dragging {
-			active = d.hover
-		}
 		for i, t := range phoneTabs {
-			on := i == s.phone.tab
-			ink := k.muted
-			if i == active {
-				ink = k.accent
-			}
-			item := s.buttonBase(c.Key("tab-" + t.path)).Grow(1).Basis(0).FillHeight().
-				Radius(k.round(phoneTabH - 8)).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
-
-			dx, dy, held := item.Dragged()
-			lx, _, _ := item.PointerPosition()
-			canceled := item.PressCanceled()
-			vx, _, ended := item.DragEnded()
-
-			wasDragging := d.dragging && d.pressing && d.origin == i
-			switch {
-			case held:
-				if !d.pressing || d.origin != i {
+			i, t := i, t
+			on := func() bool { return tabSig.Get() == i }
+			item := s.buttonBase().Key("phone-tab-"+t.icon).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Height(mygostyle.Fill), mygostyle.Radius(k.round(phoneTabH-8))).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
+			item.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					if ev.Button != 0 {
+						return
+					}
 					d.pressing = true
 					d.dragging = false
+					d.suppress = false
 					d.origin = i
 					d.dx, d.dy = 0, 0
-					d.pos = float32(s.phone.tab)
-					d.hover = s.phone.tab
-					if slotW > 0 {
-						d.startX = float32(i)*slotW + lx - dx
+					d.pos = float32(tabSig.Peek())
+					d.hover = tabSig.Peek()
+					if width := slot(); width > 0 {
+						d.startX = float32(i)*width + ev.X
 					}
-				}
-				d.dx += dx
-				d.dy += dy
-				if !d.dragging && slotW > 0 && abs32(d.dx) >= phoneTabDragSlop && abs32(d.dx) >= abs32(d.dy) {
-					d.dragging = true
-				}
-				if d.dragging && slotW > 0 {
-					curX := d.startX + d.dx
-					var grabOff float32
-					if d.origin == s.phone.tab {
-						grabOff = (d.startX - slotW/2) - float32(s.phone.tab)*slotW
+					d.pressX, d.pressY = ev.X, ev.Y
+					d.lastX, d.lastT = ev.X, ui.Current().Now()
+					d.vx = 0
+					draggingSig.Set(false)
+				case ui.PointerMove:
+					if !d.pressing || d.origin != i {
+						return
 					}
-					blend := max(float32(0), 1-abs32(d.dx)/40)
-					rawX := (curX - slotW/2) - grabOff*blend
-					maxX := float32(n-1) * slotW
-					bandedX := ui.Rubberband(rawX, 0, maxX, slotW)
-					d.pos = bandedX / slotW
-					hover := max(0, min(n-1, int(math.Round(float64(d.pos)))))
-					if hover != d.hover {
-						d.hover = hover
-						s.tick(feelSelection)
-						c.AnimationFrame()
+					d.dx = ev.X - d.pressX
+					d.dy = ev.Y - d.pressY
+					now := ui.Current().Now()
+					if dt := float32(now.Sub(d.lastT).Seconds()); dt > 0 {
+						d.vx = (ev.X - d.lastX) / dt
+						d.lastX, d.lastT = ev.X, now
 					}
-					if i == d.hover {
-						ink = k.accent
-					} else {
-						ink = k.muted
+					width := slot()
+					if !d.dragging && width > 0 && abs32(d.dx) >= phoneTabDragSlop && abs32(d.dx) >= abs32(d.dy) {
+						d.dragging = true
+						draggingSig.Set(true)
 					}
-				}
-			case d.pressing && d.origin == i:
-				d.pressing = false
-				d.dragging = false
-				if wasDragging && !canceled && ended {
-					target := d.hover
-					if target == s.phone.tab && abs32(vx) > phoneTabFlickRate {
-						if vx > 0 && d.dx > 0 && target+1 < n {
-							target++
-						} else if vx < 0 && d.dx < 0 && target > 0 {
-							target--
+					if d.dragging && width > 0 {
+						curX := d.startX + d.dx
+						var grabOff float32
+						if d.origin == tabSig.Peek() {
+							grabOff = (d.startX - width/2) - float32(tabSig.Peek())*width
 						}
-					}
-					if slotW > 0 {
-						d.releaseV = max(-phoneTabMaxSpring, min(vx/slotW, phoneTabMaxSpring))
-					}
-					if target != s.phone.tab {
-						if target != d.hover {
+						blend := max(float32(0), 1-abs32(d.dx)/40)
+						rawX := (curX - width/2) - grabOff*blend
+						maxX := float32(n-1) * width
+						bandedX := ui.Rubberband(rawX, 0, maxX, width)
+						d.pos = bandedX / width
+						hover := max(0, min(n-1, int(math.Round(float64(d.pos)))))
+						if hover != d.hover {
+							d.hover = hover
+							hoverSig.Set(hover)
 							s.tick(feelSelection)
 						}
-						s.phone.tab = target
-						s.toTab(phoneTabs[target].path)
+						pillPos.Jump(d.pos)
+					}
+				case ui.PointerRelease, ui.PointerCancel:
+					if !d.pressing || d.origin != i {
+						return
+					}
+					wasDragging := d.dragging
+					canceled := ev.Kind == ui.PointerCancel
+					d.pressing = false
+					d.dragging = false
+					d.suppress = wasDragging
+					draggingSig.Set(false)
+					if wasDragging {
+						vx := d.vx
+						target := d.hover
+						if canceled {
+							vx = 0
+							target = tabSig.Peek()
+						}
+						if target == tabSig.Peek() && !canceled && abs32(vx) > phoneTabFlickRate {
+							if vx > 0 && d.dx > 0 && target+1 < n {
+								target++
+							} else if vx < 0 && d.dx < 0 && target > 0 {
+								target--
+							}
+						}
+						if width := slot(); width > 0 && !canceled {
+							d.releaseV = max(-phoneTabMaxSpring, min(vx/width, phoneTabMaxSpring))
+						} else {
+							d.releaseV = 0
+						}
+						if target != tabSig.Peek() {
+							if target != d.hover {
+								s.tick(feelSelection)
+							}
+							s.phone.tab = target
+							tabSig.Set(target)
+							s.toTab(phoneTabs[target].path)
+						}
+						move := ui.Animation{Spring: ui.SpringOptions{Duration: 300 * time.Millisecond, Bounce: 0.14, Velocity: d.releaseV}}
+						pillPos.Animate(float32(tabSig.Peek()), move)
+						d.releaseV = 0
 					}
 				}
-			}
-			if !wasDragging && item.Clicked() && (!on || s.router.Path() != t.path) {
+			})
+			item.OnClick(func() {
+				if d.suppress {
+					d.suppress = false
+					return
+				}
+				current := tabSig.Peek()
+				if current == i && s.router.Path() == t.path {
+					return
+				}
 				s.tick(feelSelection)
 				s.phone.tab = i
+				tabSig.Set(i)
+				pillPos.Set(float32(i))
 				s.toTab(t.path)
-			}
+			})
 			item.Children(func() {
-				ui.Icon(c, icon(t.icon)).FontSize(24).TextColor(ink)
+				ui.Icon(icon(t.icon)).Style(mygostyle.FontSize(24), mygostyle.TextColor(func() mygostyle.Color {
+					active := tabSig.Get()
+					if draggingSig.Get() {
+						active = hoverSig.Get()
+					}
+					if active == i {
+						return k.accent
+					}
+					return k.muted
+				}))
 			})
 		}
 	})
 
-	var dragTarget float32
-	if d.dragging {
-		dragTarget = 1
-	}
-	dragMix := bar.AnimateTo("tab-pill-drag", dragTarget, ui.Animation{Duration: 140 * time.Millisecond, NonMotion: true})
-	var shownPos float32
-	if d.dragging {
-		shownPos = bar.Jump("tab-pill", d.pos)
-	} else {
-		shownPos = bar.AnimateTo("tab-pill", float32(s.phone.tab), ui.Animation{
-			Spring: ui.SpringOptions{Duration: 300 * time.Millisecond, Bounce: 0.14, Velocity: d.releaseV},
-		})
-		d.releaseV = 0
-	}
+	// The pill is drawn by the bar: repaint whenever either animated value
+	// changes, while they run on the window's frame clock.
+	ui.Effect(func() {
+		pillPos.Get()
+		dragMix.Get()
+		bar.Repaint()
+	})
 	bar.Draw(func(p *ui.Painter, r ui.Rect) {
 		innerW := r.W - 2*pad
 		pillH := r.H - 2*pad
@@ -367,7 +467,9 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 			return
 		}
 		slotW := innerW / float32(n)
-		grow := 1.5 * dragMix
+		shownPos := pillPos.Peek()
+		drag := dragMix.Peek()
+		grow := 1.5 * drag
 		pill := ui.Rect{
 			X: r.X + pad + shownPos*slotW - grow,
 			Y: r.Y + pad - grow,
@@ -375,10 +477,10 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 			H: pillH + 2*grow,
 		}
 		radius := k.round(pill.H)
-		alpha := float32(0.16) + 0.08*dragMix
+		alpha := float32(0.16) + 0.08*drag
 		p.Fill(pill, k.accent.Alpha(alpha), radius)
-		if dragMix > 0.01 {
-			p.Stroke(pill, k.accent.Alpha(0.18*dragMix), radius, 1)
+		if drag > 0.01 {
+			p.Border(pill, k.accent.Alpha(0.18*drag), 1, radius)
 		}
 	})
 }
@@ -393,8 +495,11 @@ func (s *shell) floatingPill(e ui.Element, h float32) ui.Element {
 	if k.dark {
 		shade = 0.4
 	}
-	e.Height(h).Shrink(0).Clip().Radius(k.round(h)).Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).
-		Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, float32(shade)))
+	e.Style(
+		mygostyle.Height(h), mygostyle.NoShrink(true), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(k.round(h)),
+		mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
+		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, float32(shade))}),
+	)
 	if s.set.FrostedGlass {
 		e.Material(s.phoneFrost())
 	}
@@ -430,45 +535,51 @@ func (s *shell) focusSearch() {
 // phonePlayerBar is the phone's player bar: the artwork, the title and
 // the artists of what plays, which open the now playing sheet, then like,
 // play or pause, and next, in a pill that floats over the tabs.
-func (s *shell) phonePlayerBar(c *ui.Context) {
+func (s *shell) phonePlayerBar() {
 	k := &s.lk
-	bar := s.floatingPill(ui.Row(c.Key("phone-player")), phoneBar).PaddingStart(8).PaddingEnd(4).Gap(4).AlignItems(ui.Center)
+	bar := s.floatingPill(ui.Row().Key("phone-player"), phoneBar).Style(mygostyle.PaddingStart(8), mygostyle.PaddingEnd(4), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center))
 	cur, playing := s.st.Current()
 	bar.Children(func() {
 		if !playing {
-			ui.Text(c, k.words(locales.PlayerPickSomething())).FontSize(k.smallSize()).TextColor(k.muted).
-				Grow(1).MinWidth(0).PaddingX(8).SingleLine()
+			ui.Text(k.words(locales.PlayerPickSomething())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Padding(0, 8, 0, 8), mygostyle.SingleLine(true))
 		} else {
 			t := cur.Track
-			open := s.buttonBase(c.Key("phone-now")).Grow(1).MinWidth(0).Gap(10).Justify(ui.Start).
-				Label(locales.PlayerOpenNowPlaying()).Cursor(ui.CursorPointer)
+			open := s.buttonBase().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-			if open.Clicked() {
+			open.OnClick(func() {
 				s.tick(feelLight)
 				s.openNowSheet()
-			}
+			})
 			open.Children(func() {
-				s.cover(c, "phone-cover", t.Artwork, phoneArt, false)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, t.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0)
-					ui.Text(c, s.artistsLine(t)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
+				s.cover("phone-cover", t.Artwork, phoneArt, false)
+				ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
+					ui.Text(t.Title).Style(mygostyle.FontSize(k.bodySize()), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+					line := func() string {
+						if s.playback != nil {
+							return s.artistsLineFrom(t, s.playback.Source.Get())
+						}
+						return names(t.Artists)
+					}
+					artists := ui.Text(line).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+					artists.Tooltip(line)
 				})
 			})
-			s.likeButton(c, "phone-like", t, 20)
+			s.likeButton("phone-like", t, 20)
 		}
 		name, label := toggleOf(s.st)
-		toggle := s.round(c, "toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
+		toggle := s.round("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
 		if pulses(s.st) {
-			toggle.Opacity(0.55 + 0.45*toggle.Loop("busy", 900*time.Millisecond, ui.EaseInOut))
+			pulse := ui.Loop(900*time.Millisecond, ui.EaseInOut)
+			toggle.Style(ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() }))
 		}
-		if toggle.Clicked() {
+		toggle.OnClick(func() {
 			s.tick(feelLight)
 			s.p.Toggle()
-		}
-		if s.round(c, "next", "next", locales.PlayerNext(), false, !playing, 44, 20).Clicked() {
+		})
+		s.round("next", "next", locales.PlayerNext(), false, !playing, 44, 20).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
-		}
+		})
 	})
 }
 
@@ -493,31 +604,41 @@ func (s *shell) morePages() []navItem {
 
 // phoneMoreGroup lists under Settings the rail's pages that the phone's
 // tab bar has no room for, and the plugins' pages.
-func (s *shell) phoneMoreGroup(c *ui.Context) {
+func (s *shell) phoneMoreGroup() {
+	ui.DynamicOn(func() uint64 {
+		if s.pluginsRev != nil {
+			return s.pluginsRev.Get()
+		}
+		return 0
+	}, func(_ uint64) {
+		s.phoneMoreGroupContent()
+	})
+}
+
+func (s *shell) phoneMoreGroupContent() {
 	pages := s.morePages()
 	plugins := s.plugins.SidebarItems()
 	if len(pages)+len(plugins) == 0 {
 		return
 	}
-	s.listGroup(c, func() {
+	s.listGroup(func() {
 		for _, n := range pages {
-			s.listRow(c, "more-"+n.id, n.label(), icon(n.icon), n.path)
+			s.listRow("more-"+n.id, n.label(), icon(n.icon), n.path)
 		}
 		for _, it := range plugins {
-			s.listRow(c, "more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
+			s.listRow("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
 		}
 	})
 }
 
 // phoneMenuButton shows the current choice and opens a labeled menu styled
 // to match the phone's cards and floating controls.
-func (s *shell) phoneMenuButton(c *ui.Context, key, text, label string, build func(m *ui.Menu)) ui.Element {
+func (s *shell) phoneMenuButton(key, text, label string, build func(m *ui.Menu)) ui.Element {
 	k := &s.lk
-	button := s.buttonBase(c.Key(key)).Height(44).MinWidth(0).PaddingX(12).Gap(8).
-		Radius(k.round(44)).Background(k.selected).Label(label).Cursor(ui.CursorPointer)
+	button := s.buttonBase().Style(mygostyle.Height(44), mygostyle.MinWidth(0), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(8), mygostyle.Radius(k.round(44)), mygostyle.Background(k.selected), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label)
 	button.Children(func() {
-		k.labelWeight(ui.Text(c, k.sentence(text)).FontSize(k.smallSize()).TextColor(k.selectedText).MinWidth(0).SingleLine())
-		ui.Icon(c, icon("chevronDown")).FontSize(16).TextColor(k.selectedText).Shrink(0)
+		k.labelWeight(ui.Text(k.sentence(text)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.selectedText), mygostyle.MinWidth(0), mygostyle.SingleLine(true)))
+		ui.Icon(icon("chevronDown")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
 	})
 	return button.PopoverMenuButton(build, s.phoneMenuOptions(button))
 }
@@ -533,45 +654,37 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 	panelRadius := k.radiusSm + max(8, 0.75*k.gap)
 	itemRadius := max(k.radiusSm, panelRadius-6)
 	return ui.PopoverMenuButtonOptions{
-		Panel: func(panel ui.Element) {
-			panel.MinWidth(max(anchor.Bounds().W, 180)).Padding(6).Gap(2).Clip().Radius(panelRadius).
-				Background(col(over(nrgba(k.surface2), nrgba(k.bg)))).
-				Border(1, k.border).
-				NoShadow().Shadow(0, 6, 20, -6, ui.RGBA(0, 0, 0, shade))
-			if s.set.FrostedGlass {
-				panel.Material(s.phoneFrost())
-			}
-		},
-		Item: func(item ui.Element) {
-			item.MinHeight(44).Padding(10, 14).Radius(itemRadius)
-		},
+		Panel: mygostyle.Of(
+			mygostyle.MinWidth(max(anchor.Size().Peek().Width, 180)),
+			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(panelRadius),
+			mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
+			mygostyle.BorderWidth(1), mygostyle.BorderColor(k.border),
+			mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, shade)}),
+		),
+		Item: mygostyle.Of(mygostyle.MinHeight(44), mygostyle.Padding(10, 14), mygostyle.Radius(itemRadius)),
 	}
 }
 
 // listGroup sets rows of a phone's list together in a card, a line
 // between each, as the settings' groups.
-func (s *shell) listGroup(c *ui.Context, rows func()) {
+func (s *shell) listGroup(rows func()) {
 	k := &s.lk
-	ui.Column(c).Margin(0, 0, 2*k.gap).Background(k.surface).Radius(k.radiusSm+max(8, 0.75*k.gap)).Clip().
-		Dividers(1, k.border).Children(rows)
+	ui.Column().Style(mygostyle.Background(k.surface), mygostyle.Radius(k.radiusSm+max(8, 0.75*k.gap)), mygostyle.Overflow(mygostyle.Clip), mygostyle.Margin(0, 0, 2*k.gap)).
+		Dividers(mygostyle.Rule{Width: 1, Color: k.border}).Children(rows)
 }
 
 // listRow is a row of a phone's list, which opens the page at path: its
 // icon, bare as the rail's, its label, and a chevron.
-func (s *shell) listRow(c *ui.Context, key, label string, svg *ui.SVG, path string) {
+func (s *shell) listRow(key, label string, svg *ui.SVG, path string) {
 	k := &s.lk
-	row := s.buttonBase(c.Key(key)).Height(max(k.row, 52)).PaddingX(12).Gap(14).Justify(ui.Start).
-		Label(k.words(label)).Cursor(ui.CursorPointer)
-	if row.Pressed() {
-		row.Background(k.press)
-	}
-	if row.Clicked() {
+	row := s.buttonBase().Style(mygostyle.Height(max(k.row, 52)), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(14), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label))
+	row.OnClick(func() {
 		s.navigate(path)
-	}
+	})
 	row.Children(func() {
-		ui.Icon(c, svg).FontSize(20).TextColor(k.text).Shrink(0)
-		ui.Text(c, k.words(label)).FontSize(k.bodySize()).Grow(1).MinWidth(0).SingleLine()
-		ui.Icon(c, icon("chevronRight")).FontSize(16).TextColor(k.muted).Shrink(0)
+		ui.Icon(svg).Style(mygostyle.FontSize(20), mygostyle.TextColor(k.text), mygostyle.NoShrink(true))
+		ui.Text(k.words(label)).Style(mygostyle.FontSize(k.bodySize()), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))
+		ui.Icon(icon("chevronRight")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.muted), mygostyle.NoShrink(true))
 	})
 }
 
