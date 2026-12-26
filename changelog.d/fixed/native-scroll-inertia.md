@@ -1,0 +1,1 @@
+- Use MyGo's native Linux/Wayland touchpad scrolling and system momentum for browser-like page scrolling.
