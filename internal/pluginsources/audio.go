@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	pluginAudioBlockLimit = 1 << 20
+	pluginAudioBlockLimit = 256 << 10
 	pluginAudioMaxSize    = 1 << 30
 	pluginUserAgent       = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
 		"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -176,7 +176,7 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 		mimeType:    held.Audio.MimeType,
 		interrupted: interrupted,
 	}
-	ranges, err := stream.OpenRangeReader(ctx, reader.readBlock)
+	ranges, err := stream.OpenRangeReader(ctx, reader.bufferedBlock)
 	if err != nil {
 		reader.closeBlock()
 		return nil, pluginAudioError(err)
@@ -187,6 +187,7 @@ func OpenAudio(ctx context.Context, reg *Registry, token string, interrupted fun
 
 type pluginAudio struct {
 	*stream.Ranges
+	next        *audioPrefetch
 	stall       time.Duration
 	client      *http.Client
 	request     *http.Request
@@ -229,6 +230,61 @@ func (r *pluginAudio) Wake() {
 	if cancel != nil && interrupted != nil && interrupted() {
 		cancel()
 	}
+}
+
+// A decoder can have barely a second of PCM queued. Fetch one validated
+// range while it consumes the current one, keeping requests serial.
+// Only the decoder owns next. Wake and Close interrupt readBlock as usual.
+type audioPrefetch struct {
+	offset int64
+	cancel context.CancelFunc
+	done   chan struct{}
+	data   []byte
+	size   int64
+	err    error
+}
+
+func (r *pluginAudio) bufferedBlock(ctx context.Context, offset, length int64) ([]byte, int64, error) {
+	length = min(length, pluginAudioBlockLimit)
+	var data []byte
+	var size int64
+	if p := r.next; p != nil {
+		r.next = nil
+		if p.offset != offset {
+			p.cancel()
+		}
+		// Join before starting another request: Wake has a single cancel slot.
+		<-p.done
+		p.cancel()
+		if p.offset == offset && p.err == nil && int64(len(p.data)) <= length {
+			data, size = p.data, p.size
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	if r.interrupted != nil && r.interrupted() {
+		return nil, 0, stream.ErrInterrupted
+	}
+	if data == nil {
+		// A seek may have interrupted the speculative request. Retry on demand.
+		var err error
+		data, size, err = r.readBlock(ctx, offset, length)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	if end := offset + int64(len(data)); end < size {
+		child, cancel := context.WithCancel(ctx)
+		p := &audioPrefetch{offset: end, cancel: cancel, done: make(chan struct{})}
+		r.next = p
+		go func() {
+			defer close(p.done)
+			defer cancel()
+			p.data, p.size, p.err = r.readBlock(child, end, min(2*length, pluginAudioBlockLimit, size-end))
+		}()
+	}
+	return data, size, nil
 }
 
 func (r *pluginAudio) readBlock(parent context.Context, offset, length int64) ([]byte, int64, error) {
