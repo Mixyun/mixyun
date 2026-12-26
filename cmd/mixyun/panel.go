@@ -1047,6 +1047,13 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if !o.sheet || ev.DY != 0 {
 			markRead()
 		}
+		// OnScroll replaces the virtual list's wheel handler. Move its
+		// tracked viewport as well as suspending automatic following.
+		if largePage && ev.DY != 0 {
+			sc := view.scroll
+			sc.ScrollTo(0, min(max(sc.Y()+ev.DY, 0), sc.MaxY()))
+			return true
+		}
 		return s.scrollsInside(ev)
 	})
 	if !o.sheet {

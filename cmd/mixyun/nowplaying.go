@@ -256,6 +256,16 @@ func (s *shell) nowPlayingContent() {
 						width = w - left - lay.PadX
 					}
 					lyrics := ui.Column().Style(style.Grow(1), style.MinHeight(0))
+					// Clip the covered strip without moving the active line.
+					if edges := s.nowControls; !lay.Stack && edges.active && edges.vis != nil {
+						height := max(c.TitleBar().Peek().Height, 48)
+						lyrics.Style(style.ClipInset(func() style.Inset {
+							if edges.vis.Get() {
+								return style.Inset{Top: height}
+							}
+							return style.Inset{}
+						}))
+					}
 					lyrics.Children(func() { s.lyricsWith(lyricsOptions{large: true, pageWidth: width}) })
 					s.pluginWidgets()
 				})
