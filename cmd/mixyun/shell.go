@@ -129,6 +129,7 @@ const playbackIdle = 3 * time.Second
 type playbackEdges struct {
 	active, over, visible bool
 	expanded              bool
+	topInset              float32
 	x, y                  float32
 	until                 time.Time
 }
@@ -146,15 +147,16 @@ func (p *playbackEdges) track(c *ui.Context, body ui.Element) {
 	}
 }
 
-func (p playbackEdges) slide(c *ui.Context, bar ui.Element, dx, dy float32) {
+func (p playbackEdges) slide(c *ui.Context, bar ui.Element, dx, dy float32) float32 {
 	if !p.active {
-		return
+		return 0
 	}
 	shown := b2f(p.visible || bar.FocusWithin())
 	if !c.Preferences().ReduceMotion {
 		shown = bar.Animate("edge", shown, 180*time.Millisecond)
 	}
 	bar.Translate(dx*(shown-1), dy*(shown-1)).Opacity(shown)
+	return shown
 }
 
 // dialogs are the window's palette and dialogs, and what follows the

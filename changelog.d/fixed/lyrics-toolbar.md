@@ -1,0 +1,1 @@
+- Keep scrolling lyrics clear of the desktop toolbar while it slides into view on Now Playing (#110).

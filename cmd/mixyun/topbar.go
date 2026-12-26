@@ -24,7 +24,7 @@ func (s *shell) topBar(c *ui.Context, edges playbackEdges) {
 	if edges.active {
 		row.Absolute().Top(0).Left(0).Right(0).Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16).ZIndex(1)
 	}
-	edges.slide(c, row, 0, height)
+	s.nowControls.topInset = height * edges.slide(c, row, 0, height)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
