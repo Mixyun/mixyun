@@ -167,6 +167,11 @@ func (s *shell) nowPlayingPage(c *ui.Context) {
 					return
 				}
 				lyrics := ui.Column(c).Grow(1).MinHeight(0)
+				// The toolbar overlays the desktop page. Clip only the covered
+				// strip so showing controls never moves the current lyric.
+				if inset := s.nowControls.topInset; !lay.Stack && inset > 0 {
+					lyrics.ClipInset(inset, 0, 0, 0, 0)
+				}
 				width := lay.LyricsMax
 				if lay.Stack {
 					width = w - left - lay.PadX
