@@ -232,7 +232,8 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 						label = locales.MarketplaceUpdateTo(e.Version)
 					}
 					if s.button(c, "install-"+e.ID, label, true).Disabled(busy).Clicked() {
-						if kind == addons.KindPlugin && !outdated {
+						installed, found := s.installedPlugin(e)
+						if kind == addons.KindPlugin && (!found || e.AddsPermissions(installed.Permissions)) {
 							s.pluginToInstall, s.pluginSource, s.confirmingPlugin = e, sourceURL, true
 						} else {
 							s.install(kind, e, sourceURL)
@@ -262,7 +263,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 	s.installingAddon = e.ID
 	_, _, had := s.installed(kind, e.ID)
 	go func() {
-		inv, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e.ID)
+		inv, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e)
 		autoSignIn := false
 		sourceID := e.Source
 		if err == nil && kind == addons.KindPlugin && !had {

@@ -163,19 +163,21 @@ func (s *Addons) Registry(ctx context.Context, refresh bool) (addons.Registry, e
 	return r, nil
 }
 
-// Install installs, or updates, an add-on of the current community registry.
+// Install installs a theme or a plugin requiring no permissions by ID.
+// For a plugin with permissions, pass its reviewed card to InstallFrom.
 func (s *Addons) Install(ctx context.Context, kind addons.Kind, id string) (addons.Inventory, error) {
 	st := s.a.settings.Get().Clean()
 	if st.RegistryOff {
 		return addons.Inventory{}, ErrMarketplaceOff
 	}
-	return s.InstallFrom(ctx, st.RegistryURL, kind, id)
+	return s.InstallFrom(ctx, st.RegistryURL, kind, addons.Entry{ID: id})
 }
 
 // InstallFrom installs or updates an add-on from the registry source that
 // the card was shown from. A registry switch before the install is refused
 // instead of downloading the add-on from the new source.
-func (s *Addons) InstallFrom(ctx context.Context, sourceURL string, kind addons.Kind, id string) (addons.Inventory, error) {
+func (s *Addons) InstallFrom(ctx context.Context, sourceURL string, kind addons.Kind, shown addons.Entry) (addons.Inventory, error) {
+	id := shown.ID
 	st := s.a.settings.Get().Clean()
 	if st.RegistryOff {
 		return addons.Inventory{}, ErrMarketplaceOff
@@ -196,6 +198,13 @@ func (s *Addons) InstallFrom(ctx context.Context, sourceURL string, kind addons.
 	}
 	if r.SourceURL != sourceURL {
 		return addons.Inventory{}, ErrRegistryChanged
+	}
+	// A refresh can replace the card while its confirmation is open.
+	if kind == addons.KindPlugin {
+		current, ok := r.Find(kind, id)
+		if !ok || current.AddsPermissions(shown.Permissions) || (shown.Version != "" && current.Version != shown.Version) {
+			return addons.Inventory{}, ErrRegistryChanged
+		}
 	}
 	if err := s.a.addons.Install(ctx, r, kind, id); err != nil {
 		return addons.Inventory{}, err

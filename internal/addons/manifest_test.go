@@ -170,13 +170,13 @@ func TestCheckManifestAPICompatibility(t *testing.T) {
 	manifest := func(api string) []byte {
 		return []byte(`{"id": "x", "name": "X", "version": "1.0.0", "author": "A", "main": "index.js"` + api + `}`)
 	}
-	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 2`)); err != nil {
+	if err := checkManifest(KindPlugin, Entry{ID: "x"}, manifest(`, "api": 2`)); err != nil {
 		t.Fatalf("current api refused: %v", err)
 	}
-	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 3, "apiMin": 3, "apiMax": 4`)); err == nil || !strings.Contains(err.Error(), "needs plugin API 3") {
+	if err := checkManifest(KindPlugin, Entry{ID: "x"}, manifest(`, "api": 3, "apiMin": 3, "apiMax": 4`)); err == nil || !strings.Contains(err.Error(), "needs plugin API 3") {
 		t.Errorf("future api = %v", err)
 	}
-	if err := checkManifest(KindPlugin, "x", manifest(`, "api": 1`)); err == nil || !strings.Contains(err.Error(), "web interface") {
+	if err := checkManifest(KindPlugin, Entry{ID: "x"}, manifest(`, "api": 1`)); err == nil || !strings.Contains(err.Error(), "web interface") {
 		t.Errorf("old api = %v", err)
 	}
 }
