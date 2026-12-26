@@ -618,13 +618,13 @@ func (n *notch) body(m *playbackui.Model, t media.Track) {
 // while it loads.
 func (n *notch) cover(m *playbackui.Model, key string, side float32) ui.Element {
 	s := n.s
-	bmp := func() *ui.Bitmap {
+	bmp := ui.NewMemo(func() *ui.Bitmap {
 		t := m.Track.Get()
 		if !t.Present {
 			return nil
 		}
-		return s.art.get(artworkURL(t.Track.Artwork, notchArtPixels), notchArtPixels)
-	}
+		return s.art.watch(artworkURL(t.Track.Artwork, notchArtPixels), notchArtPixels)
+	}).Get
 	box := ui.Box().Key(key).Style(
 		style.Width(side), style.Height(side), style.NoShrink(true), style.Overflow(style.Clip),
 		style.Dynamic(func() style.Attr {

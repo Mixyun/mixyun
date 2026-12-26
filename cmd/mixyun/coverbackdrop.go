@@ -4,7 +4,6 @@ import (
 	"image"
 	"image/draw"
 	"math"
-	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -59,12 +58,12 @@ type backdropState struct {
 }
 
 func (a *artworks) backdrop(images []media.Image) *ui.Bitmap {
-	return a.bitmap(artKey{
+	return a.lookup(artKey{
 		url:      artworkURL(images, backdropPixels),
 		px:       backdropPixels,
 		phosphor: a.phosphor,
 		backdrop: true,
-	})
+	}, true)
 }
 
 // backdropImage keeps the same crop as the padded cover used for the
@@ -148,14 +147,8 @@ func (s *shell) coverBackdrop() {
 			if !ok {
 				return ""
 			}
-			rev := uint64(0)
-			if s.art.rev != nil {
-				rev = s.art.rev.Get()
-			}
-			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels) + "\x00" + strconv.FormatUint(rev, 10)
-		}, func(string) {
-			s.coverBackdropView()
-		})
+			return cur.ID + "\x00" + artworkURL(cur.Artwork, backdropPixels)
+		}, func(string) { ui.Dynamic(s.coverBackdropView) })
 	})
 }
 
@@ -170,7 +163,7 @@ func (s *shell) coverBackdropView() {
 	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
 	amb := s.ambientOf(cur.Artwork)
 	key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
-	bitmap := s.art.bitmap(key)
+	bitmap := s.art.lookup(key, true)
 	// Only a cover actually drawn can become the outgoing image. A skipped
 	// track may finish loading while the next one is still pending.
 	if bitmap == nil {
@@ -178,7 +171,7 @@ func (s *shell) coverBackdropView() {
 		if entry != nil && entry.loading && backdropCrossfade(s.backdrop.url, url, reduce) {
 			url = s.backdrop.url
 			key.url = url
-			bitmap = s.art.backdropURL(url)
+			bitmap = s.art.lookup(key, true)
 		}
 		s.backdrop.prevURL = ""
 	}

@@ -54,13 +54,11 @@ const (
 // They belong to the main thread.
 type movingCovers struct {
 	m map[string]*gifCover
-	// sweep lets go of the GIFs no page showed, as no frame comes to.
-	sweep *time.Timer
+	// sweep lets go of idle GIFs even when no frame runs.
+	sweep  *time.Timer
+	closed bool
 	// now is time.Now, which tests replace.
 	now func() time.Time
-	// frameAt is when the last frame of the main window began: the GIFs it
-	// built are those trim keeps.
-	frameAt time.Time
 	// clips are the albums' clips (movingclip.go).
 	clips movingClips
 }
@@ -70,6 +68,8 @@ type gifCover struct {
 	// loading is set while it decodes, and still once it can't move: no
 	// GIF, one of a frame, too large or broken.
 	loading, still bool
+	refs           int
+	ready          *ui.Signal[bool]
 	dec            ui.VideoDecoder
 	bmp            *ui.Bitmap
 	// pos is how long the frame shown has shown, of end, how long it
@@ -87,12 +87,12 @@ var errStill = errors.New("it doesn't move")
 // desktop doesn't ask for less motion.
 func (s *shell) movingOn() bool {
 	c := ui.Current()
-	return s.set.MovingCovers && !c.Preferences().ReduceMotion
+	// Always subscribe to preference changes, including while disabled.
+	return !c.Preferences().ReduceMotion && s.set.MovingCovers
 }
 
-// gifOf returns the GIF of the cover at url once it decoded, or nil while
-// it decodes, or when it can't move. The first ask decodes it, beside the
-// main thread.
+// gifOf starts decoding on the first visible request. The entry's ready
+// signal wakes only views waiting on this URL.
 func (s *shell) gifOf(url string) *gifCover {
 	if url == "" {
 		return nil
@@ -104,14 +104,11 @@ func (s *shell) gifOf(url string) *gifCover {
 	now := m.clock()
 	g, ok := m.m[url]
 	if !ok {
-		g = &gifCover{loading: true}
+		g = &gifCover{loading: true, ready: ui.NewSignal(false)}
 		m.m[url] = g
 		go s.decodeGIF(url, g)
 	}
 	g.built = now
-	if g.loading || g.still {
-		return nil
-	}
 	return g
 }
 
@@ -129,8 +126,12 @@ func (s *shell) decodeGIF(url string, g *gifCover) {
 	if err == nil {
 		bmp = ui.NewBitmap(first.Image)
 	}
-	s.update(func() {
+	s.postUI(func() {
 		g.loading = false
+		defer s.sweepMovingCovers()
+		if g.ready != nil {
+			defer g.ready.Set(true)
+		}
 		if err != nil {
 			g.still = true
 			if !errors.Is(err, errStill) {
@@ -273,13 +274,21 @@ func (s *shell) movingCover(key string, images []media.Image, size float32, play
 	hidden := c.WindowHidden()
 	frame := ui.Box().Key(key+"-slot").Style(style.Width(size), style.Height(size), style.NoShrink(true))
 	inView := frame.InView(ui.InViewOptions{})
-	started := false
-	ui.AfterFrame(func() {
-		if started || !inView.Peek() || !s.movingOn() {
+	// A cached GIF can paint immediately on remount. Begin new decodes
+	// only once layout has established visibility.
+	url := s.artAt(images, size)
+	current := ui.NewSignal(s.moving.m[url])
+	laidOut := frame.Size()
+	ui.Effect(func() {
+		if !s.movingOn() {
+			current.Set(nil)
 			return
 		}
-		started = true
-		s.gifOf(s.artAt(images, size))
+		if inView.Get() {
+			current.Set(s.gifOf(url))
+		} else if laidOut.Get().Width > 0 {
+			current.Set(nil)
+		}
 	})
 	var frames ui.Element
 	ui.Effect(func() {
@@ -294,12 +303,20 @@ func (s *shell) movingCover(key string, images []media.Image, size float32, play
 		ui.Dynamic(func() {
 			var g *gifCover
 			if s.movingOn() {
-				if m := s.moving.m; m != nil {
-					g = m[s.artAt(images, size)]
-				}
+				g = current.Get()
+			}
+			if g != nil && g.ready != nil {
+				g.ready.Get()
 			}
 			if g != nil && !g.loading && !g.still {
-				g.built = s.moving.clock()
+				g.refs++
+				ui.OnCleanup(func() {
+					g.refs--
+					if g.refs == 0 {
+						g.built = s.moving.clock()
+						s.sweepMovingCovers()
+					}
+				})
 			} else {
 				g = nil
 			}
@@ -318,9 +335,8 @@ func (s *shell) movingCover(key string, images []media.Image, size float32, play
 	})
 }
 
-// sweepMovingCovers lets go of the GIFs no page built for movingCoverKeep,
-// and of the oldest past movingCoverHeld, after each frame, and once no
-// frame comes, as while the window is hidden.
+// sweepMovingCovers lets go of the GIFs no page has used for movingCoverKeep,
+// and of the oldest past movingCoverHeld, after decode, release, or an idle timer.
 func (s *shell) sweepMovingCovers() {
 	m := &s.moving
 	if len(m.m) == 0 {
@@ -328,27 +344,31 @@ func (s *shell) sweepMovingCovers() {
 	}
 	now := m.clock()
 	held := 0
+	idle := false
 	for url, g := range m.m {
 		switch {
-		case g.loading:
+		case g.loading || g.refs > 0:
 		case now.Sub(g.built) >= movingCoverKeep:
 			delete(m.m, url)
-		case g.dec != nil:
-			held++
+		default:
+			idle = true
+			if g.dec != nil {
+				held++
+			}
 		}
 	}
 	for ; held > movingCoverHeld; held-- {
 		oldest := ""
 		for url, g := range m.m {
-			if g.dec != nil && (oldest == "" || g.built.Before(m.m[oldest].built)) {
+			if g.refs == 0 && g.dec != nil && (oldest == "" || g.built.Before(m.m[oldest].built)) {
 				oldest = url
 			}
 		}
 		delete(m.m, oldest)
 	}
-	if m.sweep == nil && len(m.m) > 0 {
+	if idle && !m.closed && m.sweep == nil && len(m.m) > 0 {
 		m.sweep = time.AfterFunc(movingCoverKeep, func() {
-			s.update(func() {
+			s.postUI(func() {
 				m.sweep = nil
 				s.sweepMovingCovers()
 			})

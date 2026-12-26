@@ -186,7 +186,7 @@ func (s *shell) miniArtBitmap(m *playbackui.Model) *ui.Bitmap {
 	if !t.Present {
 		return nil
 	}
-	return s.art.get(s.artAt(t.Track.Artwork, miniArt), s.artPixels(miniArt))
+	return s.art.watch(s.artAt(t.Track.Artwork, miniArt), s.artPixels(miniArt))
 }
 
 // miniArtwork is the artwork of what plays, side wide and as tall as the
@@ -194,10 +194,11 @@ func (s *shell) miniArtBitmap(m *playbackui.Model) *ui.Bitmap {
 func (s *shell) miniArtwork(m *playbackui.Model, layout *ui.Memo[miniLayout]) {
 	w := func() float32 { return layout.Get().side }
 	h := func() float32 { return layout.Get().part }
+	bmp := ui.NewMemo(func() *ui.Bitmap { return s.miniArtBitmap(m) })
 	art := ui.Box().Key("mini-art").Style(
 		style.Width(w), style.Height(h), style.NoShrink(true), style.Overflow(style.Clip),
 		style.Dynamic(func() style.Attr {
-			if s.miniArtBitmap(m) == nil {
+			if bmp.Get() == nil {
 				return style.Background(s.lk.surface3)
 			}
 			return style.Attr{}
@@ -205,7 +206,7 @@ func (s *shell) miniArtwork(m *playbackui.Model, layout *ui.Memo[miniLayout]) {
 	)
 	art.Children(func() {
 		ui.Dynamic(func() {
-			b := s.miniArtBitmap(m)
+			b := bmp.Get()
 			if b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(style.Width(w), style.Height(h))
 			}

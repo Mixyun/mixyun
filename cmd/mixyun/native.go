@@ -590,7 +590,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 	s.router.Transition = ui.PageFade
 	// The covers the downloads keep show without the network, as those of
 	// the music on this computer do.
-	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
+	s.art = newArtworks(s.postUI, keptArt{s.localArt, s.svc.System.Artwork()})
 	s.stop = append(s.stop, s.followCast(), s.followRemote())
 	s.syncRemoteCode()
 	s.kept = s.svc.Downloads.Snapshot()
@@ -652,6 +652,10 @@ func (s *shell) follow(stop ...func()) {
 	)
 	s.stop = append(s.stop, stop...)
 	s.win.OnClosed(func() {
+		if s.moving.sweep != nil {
+			s.moving.sweep.Stop()
+		}
+		s.moving.closed = true
 		s.cancelPluginQR()
 		s.closePlayback()
 		if s.move.leaveCancel != nil {
@@ -695,6 +699,12 @@ func (s *shell) updateWith(fn func(), page func() bool) {
 			s.suggestRev.Set(s.suggestRev.Peek() + 1)
 		}
 	}
+	s.postUI(wrapped)
+}
+
+// postUI dispatches changes with their own reactive dependencies without
+// invalidating the whole page, dialogs and suggestions.
+func (s *shell) postUI(wrapped func()) {
 	s.pendingMu.Lock()
 	win := s.win
 	if win == nil {
@@ -1044,11 +1054,12 @@ func (s *shell) open(target string) {
 
 // loaded is what a page shows that comes from the network.
 type loaded[T any] struct {
-	used    uint64
-	pending bool
-	value   T
-	err     error
-	done    bool
+	readySig *ui.Signal[int]
+	used     uint64
+	pending  bool
+	value    T
+	err      error
+	done     bool
 	// again has fetch ask once more; asks counts the times it asked, and
 	// answers the answers it took.
 	again   bool
@@ -1062,6 +1073,15 @@ type loaded[T any] struct {
 	quiet       bool
 	at, askedAt time.Time
 	start       func()
+}
+
+// ready lets a retained child started after page collection follow its own load.
+func (l *loaded[T]) ready() bool {
+	if l.readySig == nil {
+		l.readySig = ui.NewSignal(l.answers)
+	}
+	l.readySig.Get()
+	return l.done
 }
 
 // fetch returns what get gives for key, which it asks for once, beside the
@@ -1146,6 +1166,12 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 				l.value, l.err, l.done = v, err, true
 				l.at = time.Now().Round(0)
 				l.answers++
+				if key == "accounts" && changed && s.lyricsView.frameSeeded {
+					s.keepMenuLists()
+				}
+				if l.readySig != nil {
+					l.readySig.Set(l.answers)
+				}
 				if key == outputDevicesKey {
 					if s.outputDevicesRev != nil {
 						s.outputDevicesRev.Set(s.outputDevicesRev.Peek() + 1)

@@ -233,11 +233,13 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 							key = e.Version
 						}
 						iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
-						if image := s.art.get(iconURL, s.artPixels(52)); image != nil {
-							ui.Image(image).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
-							return
-						}
-						brandFallback()
+						ui.Dynamic(func() {
+							if image := s.art.watch(iconURL, s.artPixels(52)); image != nil {
+								ui.Image(image).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
+								return
+							}
+							brandFallback()
+						})
 					}, brandFallback)
 				} else {
 					brandFallback()
@@ -245,9 +247,11 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 			case e.Preview != "":
 				// Only a preview in view downloads, and tries again.
 				ui.Show(func() bool { return shows.Get() }, func() {
-					if b := s.art.get(baseURL+e.Path+"/"+e.Preview, 600); b != nil {
-						ui.Image(b).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
-					}
+					ui.Dynamic(func() {
+						if b := s.art.watch(baseURL+e.Path+"/"+e.Preview, 600); b != nil {
+							ui.Image(b).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
+						}
+					})
 				})
 			default:
 				ui.Row().Style(style.Gap(4)).Children(func() {

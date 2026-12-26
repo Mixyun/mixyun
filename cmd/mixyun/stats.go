@@ -477,7 +477,7 @@ func (s *shell) artistRanking(artists []library.ArtistPlays) {
 		label := locales.StatsArtistPlays(name, artist.Plays)
 		button := s.buttonBase().Style(
 			style.Width(style.Fill), style.Height(48), style.Gap(10), style.Padding(0, 6, 0, 6),
-			style.Align(style.Center), style.Background(look.surface2),
+			style.Align(style.Center),
 		).Label(label).Tooltip(label).Disabled(id == "")
 		if id != "" {
 			button.Style(style.Cursor(style.CursorPointer), style.Hover(style.Background(look.surface2)))
@@ -487,19 +487,21 @@ func (s *shell) artistRanking(artists []library.ArtistPlays) {
 		}
 		button.Children(func() {
 			ui.Text(count(index+1)).Style(style.Width(20), style.FontSize(look.smallSize()), style.TextColor(look.muted), style.FontFeatures("tnum"))
-			var art []media.Image
-			if id != "" && s.inView(button) {
-				if result := fetch(s, "artist:"+id, func(ctx context.Context) (media.Artist, error) { return s.svc.Catalog.Artist(ctx, id) }); result.done {
-					art = result.value.Artwork
+			ui.Dynamic(func() {
+				var art []media.Image
+				if id != "" && button.InView(ui.InViewOptions{}).Get() {
+					if result := fetch(s, "artist:"+id, func(ctx context.Context) (media.Artist, error) { return s.svc.Catalog.Artist(ctx, id) }); result.ready() {
+						art = result.value.Artwork
+					}
 				}
-			}
-			if len(art) > 0 {
-				s.cover("stat-artist-art-"+count(index), art, 34, true)
-			} else {
-				ui.Box().Style(style.Width(34), style.Height(34), style.NoShrink(true), style.Radius(17), style.Background(look.surface2), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					ui.Icon(icon("user")).Style(style.FontSize(17), style.TextColor(look.muted))
-				})
-			}
+				if len(art) > 0 {
+					s.cover("stat-artist-art-"+count(index), art, 34, true)
+				} else {
+					ui.Box().Style(style.Width(34), style.Height(34), style.NoShrink(true), style.Radius(17), style.Background(look.surface2), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(icon("user")).Style(style.FontSize(17), style.TextColor(look.muted))
+					})
+				}
+			})
 			ui.Text(name).Style(style.FontSize(look.bodySize()), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 			ui.Text(locales.RecapPlays(artist.Plays)).Style(style.FontFeatures("tnum"), style.FontSize(look.smallSize()), style.TextColor(look.muted), style.NoShrink(true))
 		})

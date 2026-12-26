@@ -315,11 +315,15 @@ func (s *shell) pluginNode(key string, v *plugins.View, n plugins.Node) {
 			radius = size / 2
 		}
 		frame := ui.Box().Key(key).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(radius), style.Overflow(style.Clip), style.Background(k.surface3))
-		if b := s.art.get(n.URL, s.artPixels(size)); b != nil {
-			frame.Children(func() {
-				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
+		frame.Children(func() {
+			ui.Dynamic(func() {
+				if frame.InView(ui.InViewOptions{}).Get() {
+					if b := s.art.watch(n.URL, s.artPixels(size)); b != nil {
+						ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
+					}
+				}
 			})
-		}
+		})
 	case "spacer":
 		ui.Box().Style(style.Height(n.Height), style.Width(1))
 	case "toggle":

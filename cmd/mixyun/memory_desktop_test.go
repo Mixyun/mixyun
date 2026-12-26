@@ -56,21 +56,33 @@ func TestTrimKeepsActiveQueries(t *testing.T) {
 
 func TestArtworkVisibleBudget(t *testing.T) {
 	a := newTestArt(&scriptedArt{})
-	a.startFrame()
+	old := ui.NewSignal(true)
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			if old.Get() {
+				a.watch("old", 64)
+			}
+		})
+		ui.Dynamic(func() { a.watch("new", 64) })
+	}, 80, 80)
+	defer tt.Close()
+	tt.Frame()
+	a.settle(t)
+	a.settle(t)
+	tt.Frame()
 	for _, url := range []string{"old", "new"} {
-		a.get(url, 64)
-		a.settle(t)
 		e := a.entry(url)
 		a.bytes -= e.size
 		e.size = artBudget/2 + 1
 		a.bytes += e.size
 	}
-	a.startFrame()
+	a.evict()
 	if a.entry("old") == nil || a.entry("new") == nil {
 		t.Fatal("evicted visible artwork")
 	}
-	a.get("new", 64)
-	a.startFrame()
+	old.Set(false)
+	tt.Frame()
+	a.settle(t)
 	if a.entry("old") != nil || a.entry("new") == nil || a.bytes != artBudget/2+1 {
 		t.Fatal("did not shed offscreen pixels")
 	}

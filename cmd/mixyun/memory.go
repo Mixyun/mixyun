@@ -41,11 +41,10 @@ func (s *shell) freeMemory() {
 	s.moving.trim()
 }
 
-// trim lets go of the GIFs the last frame didn't build, but those that
-// decode.
+// trim keeps visible GIFs and pending decodes.
 func (m *movingCovers) trim() {
 	for url, g := range m.m {
-		if !g.loading && g.built.Before(m.frameAt) {
+		if g.refs == 0 && !g.loading {
 			delete(m.m, url)
 		}
 	}

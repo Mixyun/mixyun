@@ -133,13 +133,15 @@ func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title
 	if onClick != nil {
 		t.OnClick(onClick)
 	}
-	shows := len(art) > 0 && s.inView(t)
+	shows := t.InView(ui.InViewOptions{})
 	t.Children(func() {
-		if shows {
-			if b := s.art.get(artworkURL(art, 600), 600); b != nil {
-				ui.Image(b).Fit(ui.Cover).Grayscale(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Opacity(0.22))
+		ui.Dynamic(func() {
+			if len(art) > 0 && shows.Get() {
+				if b := s.art.watch(artworkURL(art, 600), 600); b != nil {
+					ui.Image(b).Fit(ui.Cover).Grayscale(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Opacity(0.22))
+				}
 			}
-		}
+		})
 		if texture, ink := k.fx.texture, k.tileText; texture != "" {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true).
 				Draw(func(p *ui.Painter, r ui.Rect) { paintTexture(p, r, texture, ink) })
@@ -194,18 +196,20 @@ func (s *shell) cardTile(t ui.Element, tone int, large bool, title, caption stri
 		ui.Text(title).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LineHeight(1.1), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.text))
 	}
 	if len(art) > 0 {
-		shows := s.inView(t)
+		shows := t.InView(ui.InViewOptions{})
 		t.Children(func() {
 			heading()
 			ui.Row().Style(style.Gap(tok.Space4), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				side := min(float32(136), s.discoveryWidth()*0.23)
 				frame := ui.Box().Style(style.Width(side), style.Height(side), style.NoShrink(true), style.Radius(k.radiusSm), style.Background(k.surface3), style.Overflow(style.Clip))
 				frame.Children(func() {
-					if shows {
-						if b := s.art.get(artworkURL(art, 300), 300); b != nil {
-							ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(side))
+					ui.Dynamic(func() {
+						if len(art) > 0 && shows.Get() {
+							if b := s.art.watch(artworkURL(art, 300), 300); b != nil {
+								ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(side))
+							}
 						}
-					}
+					})
 				})
 				ui.Column().Style(style.Gap(tok.Space3), style.MinWidth(0), style.Align(style.Start)).Children(func() {
 					k.labelWeight(ui.Text(caption).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.MaxLines(3)))

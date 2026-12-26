@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -181,9 +182,29 @@ func renderDesign(t *testing.T, dir string, layout settings.Layout, theme string
 		{Title: "Genres", Moods: []youtube.Mood{{Title: "Ambient", Params: "g"}, {Title: "Electronic", Params: "h"}, {Title: "Hip-hop", Params: "i"}}},
 	}}
 
+	// A new tester has no layout until the first frame. Wait for visible
+	// covers from the fixture server before comparing the pixels.
+	renderDesignFrame := func(tt *ui.Tester, name string) {
+		s.drain()
+		tt.Frame()
+		tt.Advance(2 * time.Second)
+		// Layout publishes InView after the frame; mount its children first.
+		tt.Frame()
+		until(t, s, tt, "visible fixture covers", func() bool {
+			for k, e := range s.art.m {
+				if strings.HasPrefix(k.url, base) && e.refs > 0 && e.loading {
+					return false
+				}
+			}
+			return true
+		})
+		tt.Advance(2 * time.Second)
+		saveRenderFrame(t, tt, dir, name)
+	}
 	name := string(layout) + "-" + theme
 	tt := ui.NewTester(s.view, 1280, 820)
-	renderTo(t, s, tt, dir, name+"-home-idle")
+	defer tt.Close()
+	renderDesignFrame(tt, name+"-home-idle")
 	s.p.PlayTracks(tracks, 1)
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	for _, page := range []struct{ name, path string }{
@@ -192,18 +213,22 @@ func renderDesign(t *testing.T, dir string, layout settings.Layout, theme string
 		{"stats", "/stats"}, {"settings-appearance", "/settings/appearance"}, {"settings-playback", "/settings/playback"},
 	} {
 		s.navigate(page.path)
-		// The covers come from the server, and their colour.
-		renderTo(t, s, tt, dir, name+"-"+page.name)
-		renderTo(t, s, tt, dir, name+"-"+page.name)
+		renderDesignFrame(tt, name+"-"+page.name)
 	}
 	s.navigate("/")
-	renderTo(t, s, ui.NewTester(s.view, 1280, 1500), dir, name+"-home-tall")
+	tall := ui.NewTester(s.view, 1280, 1500)
+	renderDesignFrame(tall, name+"-home-tall")
+	tall.Close()
 	s.setPaletteOpen(true)
 	renderTo(t, s, tt, dir, name+"-palette")
 	s.setPaletteOpen(false)
 	s.ask("enable Hello", enableMessage, "enable", func() {})
 	renderTo(t, s, tt, dir, name+"-dialog")
 	s.asking = nil
-	renderTo(t, s, ui.NewTester(s.miniView, 420, 132), dir, name+"-mini")
-	renderTo(t, s, ui.NewTester(s.view, 960, 640), dir, name+"-narrow")
+	mini := ui.NewTester(s.miniView, 420, 132)
+	renderDesignFrame(mini, name+"-mini")
+	mini.Close()
+	narrow := ui.NewTester(s.view, 960, 640)
+	renderDesignFrame(narrow, name+"-narrow")
+	narrow.Close()
 }

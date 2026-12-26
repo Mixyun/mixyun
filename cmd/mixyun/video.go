@@ -544,17 +544,15 @@ func (s *shell) videoSource(rec media.Track) *loaded[app.VideoSource] {
 // videoCover is the thumbnail of a music video, filling a frame of w × h.
 func (s *shell) videoCover(images []media.Image, w, h float32) {
 	frame := ui.Box().Key("sleeve").Style(style.Width(w), style.Height(h), style.NoShrink(true))
-	var b *ui.Bitmap
-	if s.inView(frame) {
-		b = s.art.get(s.artAt(images, w), s.artPixels(w))
-	}
-	if b == nil {
-		frame.Style(style.Background(s.lk.surface3))
-	}
+	frame.Style(style.Background(s.lk.surface3))
 	frame.Children(func() {
-		if b != nil {
-			ui.Image(b).Fit(ui.Cover).Style(style.Width(w), style.Height(h))
-		}
+		ui.Dynamic(func() {
+			if frame.InView(ui.InViewOptions{}).Get() {
+				if b := s.art.watch(s.artAt(images, w), s.artPixels(w)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(style.Width(w), style.Height(h))
+				}
+			}
+		})
 	})
 }
 

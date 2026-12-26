@@ -147,6 +147,20 @@ jobs:
           name: timings-${{ runner.os }}
           path: ${{ runner.temp }}/mixyun-tests/*.jsonl
           retention-days: 8
+      - name: Retained UI benchmarks (advisory)
+        if: env.CHECKS == 'full' && runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./cmd/mixyun -run '^$' -bench '^Benchmark(RetainedNavigation|NASScroll10000|MovingCover)$' -benchmem -benchtime=120x -count=3 | tee "$RUNNER_TEMP/ui.bench"
+      - uses: actions/upload-artifact@v7
+        if: always() && env.CHECKS == 'full' && runner.os == 'Linux'
+        continue-on-error: true
+        with:
+          name: ui-benchmarks
+          path: ${{ runner.temp }}/ui.bench
+          retention-days: 30
       - name: Check the mixyun terminal command
         if: env.CHECKS == 'full'
         shell: bash

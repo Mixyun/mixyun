@@ -153,15 +153,17 @@ func (s *shell) youtubePlaylists() *loaded[[]media.Playlist] {
 	return wholeList(s, "youtube:playlists", func(ctx context.Context) ([]media.Playlist, error) { return list(s, ctx) })
 }
 
-// keepYouTubePlaylists fetches the user's playlists on YouTube Music once
-// they're signed in, before any track menu opens: the system's menus show
-// what they held as they opened, so a menu that asked for them itself
-// said "Loading your playlists…" until it opened again (#260). Signed
-// out, nothing is asked; signing in or out, or choosing another channel,
-// forgets them, and they're asked for again.
-func (s *shell) keepYouTubePlaylists() {
-	if s.accounts().YouTube.SignedIn {
+// keepMenuLists primes track menus when account results arrive or a page
+// is built after an invalidation. System menus keep their initial contents: a
+// fetch started on open would leave the menu showing Loading (#260).
+func (s *shell) keepMenuLists() {
+	accounts := s.accounts()
+	if accounts.YouTube.SignedIn {
 		s.youtubePlaylists()
+		s.youtubeSongs()
+	}
+	if accounts.Spotify.SignedIn {
+		s.spotifyPlaylists()
 	}
 }
 

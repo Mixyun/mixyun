@@ -312,7 +312,7 @@ func (s *shell) lyricStage(window ui.Element) {
 							ui.Box().Key("stage-focus").Style(
 								mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Width(1), mygostyle.Height(1),
 							).Label(locales.LyricsFullScreen()).Focusable().AutoFocus().FocusRing(false)
-							s.stageGround(panel, t, style)
+							ui.Dynamic(func() { s.stageGround(panel, t, style) })
 							s.stageKeys()
 							top, bottom := k.top, k.bottom
 							if w < phoneWidth {
@@ -489,17 +489,15 @@ func (s *shell) stageCover(t media.Track, size float32, st lyricStyle) {
 		mygostyle.Radius(st.cover), mygostyle.Overflow(mygostyle.Clip),
 		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14, Blur: 44, Spread: 0, Color: mygostyle.RGBA(0, 0, 0, 140.0/255)}),
 	)
-	var b *ui.Bitmap
-	if len(t.Artwork) > 0 {
-		b = s.art.get(s.artAt(t.Artwork, size), s.artPixels(size))
-	}
-	if b == nil {
-		frame.Style(mygostyle.Background(stageInk.Alpha(0.12)))
-	}
+	frame.Style(mygostyle.Background(stageInk.Alpha(0.12)))
 	frame.Children(func() {
-		if b != nil {
-			ui.Image(b).Fit(ui.Cover).Style(mygostyle.Width(size), mygostyle.Height(size))
-		}
+		ui.Dynamic(func() {
+			if len(t.Artwork) > 0 {
+				if b := s.art.watch(s.artAt(t.Artwork, size), s.artPixels(size)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(mygostyle.Width(size), mygostyle.Height(size))
+				}
+			}
+		})
 	})
 }
 

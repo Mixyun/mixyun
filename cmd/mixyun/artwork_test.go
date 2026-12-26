@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/artwork"
 )
 
@@ -236,5 +238,22 @@ func TestArtworkSharesOriginal(t *testing.T) {
 		if a.originalCover(artKey{url: "cover", px: 2}) != nil || a.originalCover(artKey{url: "cover", px: 128, backdrop: true}) != nil || a.originalCover(artKey{url: "cover", px: 128, phosphor: true}) != nil {
 			t.Fatal("shared across different transformations")
 		}
+	}
+}
+
+func TestArtworkRecoveryRespectsServerDeadline(t *testing.T) {
+	const url = "https://example.org/limited"
+	busy := &artwork.Error{Temporary: true, RetryAfter: time.Minute, Status: 429}
+	src := &scriptedArt{fails: map[string][]error{url: {busy}}}
+	a := newTestArt(src)
+	tt := ui.NewTester(func() { ui.Dynamic(func() { a.watch(url, 64) }) }, 80, 80)
+	defer tt.Close()
+	tt.Frame()
+	a.settle(t)
+	tt.Frame()
+	a.get("https://example.org/ok", 64)
+	a.settle(t)
+	if e := a.entry(url); e.retryAt != a.at.Add(time.Minute) || e.retry == nil || e.loading {
+		t.Fatalf("Retry-After lost on recovery: %+v", e)
 	}
 }

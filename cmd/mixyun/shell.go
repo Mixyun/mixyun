@@ -41,9 +41,7 @@ func (s *shell) view() {
 	// labels and the results read by an index must agree throughout it.
 	s.captureSearchSources()
 	s.syncPluginSourceLoads()
-	s.art.startFrame()
 	s.followDarkModeSchedule()
-	s.moving.frameAt = s.moving.clock()
 	s.startPage()
 	s.kept = s.svc.Downloads.Snapshot()
 	s.applyZoom()
@@ -56,9 +54,7 @@ func (s *shell) view() {
 		s.svc.System.PerformanceFrame(performancePage(ui.Untrack(s.router.Path), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
 	}
 	s.followArtwork()
-	s.keepYouTubePlaylists()
-	s.keepSpotifyPlaylists()
-	s.keepYouTubeSongs()
+	s.keepMenuLists()
 	c.SetTheme(&s.lk.theme)
 	if onPhone {
 		c.SetMenuPresentation(ui.PopoverMenus)
@@ -267,7 +263,6 @@ func (s *shell) dialogs() {
 	s.sweepDialogs()
 	s.sweepViews()
 	s.followVideo()
-	s.sweepMovingCovers()
 }
 
 // mainPane shows the page of the router's path. Pages scroll themselves,
@@ -303,9 +298,7 @@ func (s *shell) titleByHead(r *ui.Route) { r.Title(s.headTitle) }
 
 // page builds the page of a route.
 func (s *shell) page(r *ui.Route) {
-	s.keepYouTubePlaylists()
-	s.keepSpotifyPlaylists()
-	s.keepYouTubeSongs()
+	s.keepMenuLists()
 	s.syncPluginSourceLoads()
 	s.pagePath = r.Path()
 	s.headTitle = ""

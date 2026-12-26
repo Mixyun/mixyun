@@ -225,14 +225,20 @@ func TestBackdropSkipsUnseenArtwork(t *testing.T) {
 	showCover(a)
 	showCover(b)
 	showCover(c)
-	s.art.m[key(b)] = ready
-	s.art.bump()
+	loaded := s.art.m[key(b)]
+	loaded.loading = false
+	loaded.bmp = ready.bmp
+	loaded.bump()
 	tt.Frame()
 	if s.backdrop.url != a {
 		t.Fatalf("while C loads, fading from %q; B was skipped before it loaded", s.backdrop.url)
 	}
-	s.art.m[key(c)] = &artEntry{fails: 1, retryAt: time.Now().Add(time.Hour)}
-	s.art.bump()
+	failed := s.art.m[key(c)]
+	failed.loading = false
+	failed.fails = 1
+	failed.retryAt = time.Now().Add(time.Hour)
+	failed.bump()
+	defer failed.cancelRetry()
 	tt.Frame()
 	if s.backdrop.url != "" {
 		t.Fatal("failed cover kept the old song's background")

@@ -249,9 +249,11 @@ func (s *shell) discordPicture(a *discord.Activity) {
 				discordBadgeBox("discord-large-badge", badge, a.LargeText, size, false)
 				return
 			}
-			if b := s.art.get(a.LargeImage, s.artPixels(size)); b != nil {
-				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
-			}
+			ui.Dynamic(func() {
+				if b := s.art.watch(a.LargeImage, s.artPixels(size)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
+				}
+			})
 		})
 		if badge := app.DiscordBadge(a.SmallImage); badge != "" {
 			// A ring of the card's colour parts the badge from the cover.

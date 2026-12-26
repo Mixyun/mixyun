@@ -550,13 +550,13 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 			if !frame.InView(ui.InViewOptions{}).Get() {
 				return
 			}
-			b := s.art.get(s.artAt(images, size), s.artPixels(size))
+			b := s.art.watch(s.artAt(images, size), s.artPixels(size))
 			// Hold the bar thumbnail while the full-size sleeve loads.
 			if b == nil && key == "sleeve" {
 				small := k.playerArtSize()
 				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
 				if cached := s.art.m[k]; cached != nil {
-					b = cached.bmp
+					b = s.art.observe(k, cached, true)
 				}
 			}
 			if b != nil {
@@ -568,17 +568,6 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 		})
 	})
 	return frame
-}
-
-// inView reports whether e showed in the window in the frame before; for
-// an element new to the window, it asks for another frame to tell.
-func (s *shell) inView(e ui.Element) bool {
-	c := ui.Current()
-	_ = c
-	if e.InView(ui.InViewOptions{}).Peek() {
-		return true
-	}
-	return false
 }
 
 // pageViewKey is what the virtualized rows and shelves follow: where the

@@ -507,13 +507,13 @@ type floatUnderKey floatLineKey
 // floatCover is the cover of what plays, size DIPs across.
 func (s *shell) floatCover(m *playbackui.Model, layout *ui.Memo[floatLayout]) {
 	size := func() float32 { return layout.Get().art }
-	bmp := func() *ui.Bitmap {
+	bmp := ui.NewMemo(func() *ui.Bitmap {
 		t := m.Track.Get()
 		if !t.Present {
 			return nil
 		}
-		return s.art.get(s.artAt(t.Track.Artwork, floatArtMax), s.artPixels(floatArtMax))
-	}
+		return s.art.watch(s.artAt(t.Track.Artwork, floatArtMax), s.artPixels(floatArtMax))
+	}).Get
 	art := ui.Box().Key("float-art").Style(
 		style.Width(size), style.Height(size), style.NoShrink(true),
 		style.Radius(func() float32 { return min(12, size()/5) }),

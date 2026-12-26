@@ -24,16 +24,6 @@ func (s *shell) youtubeSongs() *loaded[[]media.Track] {
 	return wholeList(s, youtubeSongsKey, s.svc.Collection.YouTubeSongs)
 }
 
-// keepYouTubeSongs fetches the songs of the user's library on YouTube
-// Music once they're signed in, before any track menu opens, which tells
-// from them whether a song is there: the system's menus show what they
-// held as they opened, as keepYouTubePlaylists says.
-func (s *shell) keepYouTubeSongs() {
-	if s.accounts().YouTube.SignedIn {
-		s.youtubeSongs()
-	}
-}
-
 // songInLibrary reports whether a song is in the user's library on
 // YouTube Music, as far as the songs fetched say.
 func (s *shell) songInLibrary(id string) bool {

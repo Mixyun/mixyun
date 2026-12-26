@@ -246,14 +246,6 @@ func (s *shell) spotifyPlaylists() *loaded[[]media.Playlist] {
 	return fetch(s, "spotify:playlists", s.svc.Collection.SpotifyPlaylists)
 }
 
-// keepSpotifyPlaylists fetches the user's playlists on Spotify once they're
-// signed in, before any track menu opens, as keepYouTubePlaylists does.
-func (s *shell) keepSpotifyPlaylists() {
-	if s.accounts().Spotify.SignedIn {
-		s.spotifyPlaylists()
-	}
-}
-
 // addToSpotifyMenu is the track menu's way to add Spotify tracks to a
 // playlist on Spotify, the user's or one they collaborate on, which tells
 // whose it is. Spotify's playlists hold Spotify's tracks alone.

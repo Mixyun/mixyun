@@ -230,6 +230,12 @@ func TestMovingCoverLetGo(t *testing.T) {
 	track := localGIF(t, s, "moving.gif", solidGIF(t, 64, 64, 10, gifColors...))
 	tt := movingShell(t, s, track, true)
 	until(t, s, tt, "the GIF", func() bool { _, ok := tt.Find("Moving cover: " + track.Title); return ok })
+	now = now.Add(2 * movingCoverKeep)
+	s.sweepMovingCovers()
+	s.moving.trim()
+	if s.moving.m[track.Artwork[0].URL] == nil {
+		t.Fatal("visible GIF expired")
+	}
 	show(s, tt, "/")
 	now = now.Add(movingCoverKeep / 2)
 	s.refreshChrome()
@@ -238,6 +244,7 @@ func TestMovingCoverLetGo(t *testing.T) {
 		t.Fatal("the GIF went at once")
 	}
 	now = now.Add(movingCoverKeep)
+	s.sweepMovingCovers()
 	s.refreshChrome()
 	tt.Frame()
 	if len(s.moving.m) != 0 {

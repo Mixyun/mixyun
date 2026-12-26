@@ -97,16 +97,11 @@ func (s *shell) lyricPreview() {
 			}
 		})
 		tick(c.Now())
-		ui.DynamicOn(func() string {
+		ui.Dynamic(func() {
 			cur, ok := s.currentTrack()
-			if !ok || len(cur.Artwork) == 0 {
-				return ""
-			}
-			return artworkURL(cur.Artwork, 64)
-		}, func(art string) {
 			var b *ui.Bitmap
-			if art != "" {
-				b = s.art.get(art, 64)
+			if ok && len(cur.Artwork) > 0 {
+				b = s.art.watch(artworkURL(cur.Artwork, 64), 64)
 			}
 			accent := k.accent
 			lyricStyle := lyricStyleOf(s.set.LyricsStyle)

@@ -293,6 +293,9 @@ func (s *shell) phoneTabBar() {
 		return w / float32(n)
 	}
 
+	if tab := tabOf(ui.Untrack(s.router.Path)); tab >= 0 {
+		s.phone.tab = tab
+	}
 	tabSig := ui.NewSignal(s.phone.tab)
 	draggingSig := ui.NewSignal(d.dragging)
 	hoverSig := ui.NewSignal(d.hover)
@@ -302,6 +305,14 @@ func (s *shell) phoneTabBar() {
 		initialPos = d.pos
 	}
 	pillPos := ui.NewAnimated(initialPos, settle)
+	// Deep links, back and programmatic navigation bypass the tab buttons.
+	ui.Watch(s.router.Path, func(path, _ string) {
+		if tab := tabOf(path); tab >= 0 && tab != tabSig.Peek() {
+			s.phone.tab = tab
+			tabSig.Set(tab)
+			pillPos.Set(float32(tab))
+		}
+	})
 	dragMix := ui.AnimateTo(func() float32 {
 		if draggingSig.Get() {
 			return 1

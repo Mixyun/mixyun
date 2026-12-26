@@ -80,13 +80,13 @@ func (s *shell) taskbarPlayerView() {
 		style.Padding(16), style.Gap(10),
 	).Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
-			artBmp := func() *ui.Bitmap {
+			artBmp := ui.NewMemo(func() *ui.Bitmap {
 				t := m.Track.Get()
 				if !t.Present {
 					return nil
 				}
-				return s.art.get(s.artAt(t.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
-			}
+				return s.art.watch(s.artAt(t.Track.Artwork, taskbarPlayerArt), s.artPixels(taskbarPlayerArt))
+			}).Get
 			art := ui.Box().Key("art").Style(
 				style.Width(taskbarPlayerArt), style.Height(taskbarPlayerArt),
 				style.NoShrink(true), style.Radius(8), style.Overflow(style.Clip),

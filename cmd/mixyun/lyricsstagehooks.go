@@ -1,104 +1,22 @@
 package main
 
-// The shell's retained parts keep some state that shared shell fields still
-// write directly: the Now Playing controls shown while the pointer rests, the
-// Now Playing queue switch, the settings snapshot our views read, and the
-// moving covers and video that are swept after each frame. A root-level
-// AfterFrame keeps those plain fields in step with the window's coarse chrome
-// revision and runs the per-frame maintenance these pieces used to do in the
-// immediate view.
-
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-type uiFrameSnap struct {
-	active, over, visible, expanded bool
-	nowQueue                        bool
-	wavy                            bool
-	lyricsStyle                     settings.LyricStyle
-	lyricsSize                      float64
-	lyricsBall                      bool
-	lyricsBallMotion                settings.LyricBallMotion
-	lyricsPlain                     bool
-	lyricsOffset                    int
-	lyricsTranslateTo               string
-	lyricsTranslate                 []string
-	lyricsRomanize                  map[string]string
-	movingCovers                    bool
-	musicVideos                     bool
-	showSpectrum                    bool
-	spectrumPosition                settings.SpectrumPosition
-	coverBackdrop                   bool
-	zoom                            float64
-}
+// Compare only the two pointer flags that affect the retained chrome.
+// Copying lyrics settings here used to allocate on every playback frame.
+type uiFrameSnap struct{ active, expanded bool }
 
 func (s *shell) frameSnap() uiFrameSnap {
-	return uiFrameSnap{
-		active: s.nowControls.active, over: s.nowControls.over,
-		visible: s.nowControls.visible, expanded: s.nowControls.expanded,
-		nowQueue: s.nowQueue, wavy: s.set.WavyProgress,
-		lyricsStyle: s.set.LyricsStyle, lyricsSize: s.set.LyricsSize,
-		lyricsBall: s.set.LyricsBall, lyricsBallMotion: s.set.LyricsBallMotion,
-		lyricsPlain: s.set.LyricsPlain, lyricsOffset: s.set.LyricsOffset,
-		lyricsTranslateTo: s.set.LyricsTranslateTo,
-		lyricsTranslate:   slices.Clone(s.set.LyricsTranslate),
-		lyricsRomanize:    maps.Clone(s.set.LyricsRomanize),
-		movingCovers:      s.set.MovingCovers, musicVideos: s.set.MusicVideos,
-		showSpectrum: s.set.ShowSpectrum, spectrumPosition: s.set.SpectrumPosition,
-		coverBackdrop: s.set.CoverBackdrop,
-		zoom:          s.set.Zoom,
-	}
-}
-
-// settingsSame reports whether the settings and look snapshots a and b
-// agree, leaving aside the pointer's controls and timer state.
-func (a uiFrameSnap) settingsSame(b uiFrameSnap) bool {
-	return a.nowQueue == b.nowQueue && a.wavy == b.wavy &&
-		a.lyricsStyle == b.lyricsStyle && a.lyricsSize == b.lyricsSize &&
-		a.lyricsBall == b.lyricsBall && a.lyricsBallMotion == b.lyricsBallMotion &&
-		a.lyricsPlain == b.lyricsPlain && a.lyricsOffset == b.lyricsOffset &&
-		a.lyricsTranslateTo == b.lyricsTranslateTo &&
-		slices.Equal(a.lyricsTranslate, b.lyricsTranslate) &&
-		maps.Equal(a.lyricsRomanize, b.lyricsRomanize) &&
-		a.movingCovers == b.movingCovers && a.musicVideos == b.musicVideos &&
-		a.showSpectrum == b.showSpectrum && a.spectrumPosition == b.spectrumPosition &&
-		a.coverBackdrop == b.coverBackdrop && a.zoom == b.zoom
-}
-
-func (a *uiFrameSnap) takeSettings(b uiFrameSnap) {
-	a.nowQueue, a.wavy = b.nowQueue, b.wavy
-	a.lyricsStyle, a.lyricsSize = b.lyricsStyle, b.lyricsSize
-	a.lyricsBall, a.lyricsBallMotion = b.lyricsBall, b.lyricsBallMotion
-	a.lyricsPlain, a.lyricsOffset = b.lyricsPlain, b.lyricsOffset
-	a.lyricsTranslateTo, a.lyricsTranslate = b.lyricsTranslateTo, b.lyricsTranslate
-	a.lyricsRomanize = b.lyricsRomanize
-	a.movingCovers, a.musicVideos = b.movingCovers, b.musicVideos
-	a.showSpectrum, a.spectrumPosition = b.showSpectrum, b.spectrumPosition
-	a.coverBackdrop = b.coverBackdrop
-	a.zoom = b.zoom
-}
-
-func (a uiFrameSnap) same(b uiFrameSnap) bool {
-	return a.nowQueue == b.nowQueue && a.wavy == b.wavy &&
-		a.lyricsStyle == b.lyricsStyle && a.lyricsSize == b.lyricsSize &&
-		a.lyricsBall == b.lyricsBall && a.lyricsBallMotion == b.lyricsBallMotion &&
-		a.lyricsPlain == b.lyricsPlain && a.lyricsOffset == b.lyricsOffset &&
-		a.lyricsTranslateTo == b.lyricsTranslateTo &&
-		slices.Equal(a.lyricsTranslate, b.lyricsTranslate) &&
-		maps.Equal(a.lyricsRomanize, b.lyricsRomanize) &&
-		a.movingCovers == b.movingCovers && a.musicVideos == b.musicVideos &&
-		a.showSpectrum == b.showSpectrum && a.spectrumPosition == b.spectrumPosition &&
-		a.coverBackdrop == b.coverBackdrop
+	return uiFrameSnap{active: s.nowControls.active, expanded: s.nowControls.expanded}
 }
 
 // hookFrame installs this window's root frame hook and long-lived wave value.
@@ -133,13 +51,8 @@ func (s *shell) refreshChromeLater() {
 }
 
 func (s *shell) frameTick() {
-	s.art.startFrame()
-	s.moving.frameAt = s.moving.clock()
 	s.followDarkModeSchedule()
 	s.followArtwork()
-	s.keepYouTubePlaylists()
-	s.keepSpotifyPlaylists()
-	s.keepYouTubeSongs()
 	if s.desktopPlaying() && !s.stageOpenSignal().Peek() {
 		s.nowControls.active = true
 	}
@@ -148,14 +61,10 @@ func (s *shell) frameTick() {
 	// The playback controls the pointer shows are remade after the pointer
 	// rests a moment, so a click that moved it finishes before its button is
 	// made again.
-	activeChanged := snap.active != stored.active
-	expandedChanged := snap.expanded != stored.expanded
-	stored.active, stored.over, stored.visible, stored.expanded =
-		snap.active, snap.over, snap.visible, snap.expanded
-	if activeChanged || expandedChanged {
+	if snap != *stored {
+		*stored = snap
 		s.refreshChromeLater()
 	}
-	s.sweepMovingCovers()
 	s.followVideo()
 }
 
