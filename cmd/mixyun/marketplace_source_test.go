@@ -200,7 +200,75 @@ func TestMarketplaceRegistryVerificationDoesNotFallBack(t *testing.T) {
 	if _, err := s.svc.Addons.UseRegistry(ctx, srv.server.URL+"/b/registry.json"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.svc.Addons.InstallFrom(ctx, urlA, addons.KindTheme, "aurora"); !errors.Is(err, app.ErrRegistryChanged) {
+	if _, err := s.svc.Addons.InstallFrom(ctx, urlA, addons.KindTheme, addons.Entry{ID: "aurora"}); !errors.Is(err, app.ErrRegistryChanged) {
 		t.Fatalf("old-source install = %v, want ErrRegistryChanged", err)
+	}
+}
+
+// TestMarketplacePermissionUpdate checks that cancelling an update leaves the
+// installed version in place. A refresh at the same URL cannot widen consent.
+func TestMarketplacePermissionUpdate(t *testing.T) {
+	var mu sync.Mutex
+	version, perms := "1.0.0", `["storage"]`
+	downloads := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/registry.json":
+			fmt.Fprintf(w, `{"version":2,"plugins":[{"id":"hello","name":"Hello","version":%q,"author":"A","path":"plugins/hello","files":["plugin.json","index.js"],"permissions":%s,"api":2}]}`, version, perms)
+		case "/plugins/hello/plugin.json":
+			downloads++
+			fmt.Fprintf(w, `{"id":"hello","name":"Hello","version":%q,"author":"A","main":"index.js","api":2,"permissions":%s}`, version, perms)
+		case "/plugins/hello/index.js":
+			fmt.Fprint(w, "export default () => {}")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s := marketplaceSourceShell(t, srv.Client())
+	ctx := context.Background()
+	url := srv.URL + "/registry.json"
+	r, err := s.svc.Addons.UseRegistry(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.svc.Addons.InstallFrom(ctx, url, addons.KindPlugin, r.Plugins[0]); err != nil {
+		t.Fatal(err)
+	}
+	s.refresh()
+	mu.Lock()
+	version, perms = "2.0.0", `["storage","network"]`
+	mu.Unlock()
+	r, err = s.svc.Addons.Registry(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := r.Plugins[0]
+	stale := shown
+	stale.Permissions = []string{"storage"}
+	if _, err = s.svc.Addons.InstallFrom(ctx, url, addons.KindPlugin, stale); !errors.Is(err, app.ErrRegistryChanged) {
+		t.Fatalf("changed permissions: %v", err)
+	}
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	update := locales.MarketplaceUpdateTo(shown.Version)
+	waitText(t, s, tt, update)
+	click(t, s, tt, update)
+	waitText(t, s, tt, warningOf(shown))
+	click(t, s, tt, locales.ShortcutsCancel())
+	mu.Lock()
+	n := downloads
+	mu.Unlock()
+	if n != 1 || s.installingAddon != "" || s.confirmingPlugin {
+		t.Fatalf("cancelled update: %d manifest downloads, installing %q", n, s.installingAddon)
+	}
+	click(t, s, tt, update)
+	click(t, s, tt, locales.MarketplaceInstall())
+	until(t, s, tt, "update completed", func() bool { return s.installingAddon == "" })
+	p, ok := pluginOfInventory(s.svc.Addons.List(), shown.ID)
+	if !ok || p.Version != shown.Version || !p.HasPermission("network") {
+		t.Fatalf("confirmed update: %+v", p)
 	}
 }
