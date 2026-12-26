@@ -999,6 +999,19 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return mygostyle.Padding(pad, lyricsRailWidth, pad, 0)
 		}))
 		list.Scrollbars(false)
+		// Clip only the scrolling viewport. The translation and dictionary
+		// retry controls above it must stay reachable when the bar appears.
+		if edges := s.nowControls; edges.active && edges.vis != nil {
+			height := max(c.TitleBar().Peek().Height, 48)
+			covered := ui.NewSignal(float32(0))
+			ui.AfterFrame(func() { covered.Set(max(0, height-list.LayoutBounds().Y)) })
+			list.Style(mygostyle.ClipInset(func() mygostyle.Inset {
+				if edges.vis.Get() {
+					return mygostyle.Inset{Top: covered.Get()}
+				}
+				return mygostyle.Inset{}
+			}))
+		}
 		ui.AfterFrame(func() {
 			if !s.lyricPick.picking(t.ID) {
 				pad := max(0, list.LayoutBounds().H/2-size)
@@ -1046,6 +1059,13 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	list.OnScroll(func(ev ui.ScrollEvent) bool {
 		if !o.sheet || ev.DY != 0 {
 			markRead()
+		}
+		// OnScroll replaces the virtual list's wheel handler. Move its
+		// tracked viewport as well as suspending automatic following.
+		if largePage && ev.DY != 0 {
+			sc := view.scroll
+			sc.ScrollTo(0, min(max(sc.Y()+ev.DY, 0), sc.MaxY()))
+			return true
 		}
 		return s.scrollsInside(ev)
 	})
