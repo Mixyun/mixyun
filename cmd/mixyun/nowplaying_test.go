@@ -246,3 +246,46 @@ func checkSeekAfterScroll(t *testing.T, mode string) {
 	}
 	capture("05-follow")
 }
+
+// Centering the first and last lines leaves large scroll padding. In the
+// middle of a song the list must also paint the lines inside that padding.
+func TestLyricsFillTallWindow(t *testing.T) {
+	lines := make([]lyrics.Line, 80)
+	for i := range lines {
+		lines[i] = lyrics.Line{TimeMs: i * 2000, Text: "Line " + count(i)}
+	}
+	for _, stage := range []bool{false, true} {
+		var tt *ui.Tester
+		if stage {
+			_, tt = stageOn(t, lines, 81*time.Second, false)
+		} else {
+			_, tt = sungOn(t, "/now-playing", "en", lines, 81*time.Second)
+		}
+		defer tt.Close()
+		tt.Resize(1101, 1196)
+		for range 5 {
+			tt.Frame()
+		}
+		tt.Advance(time.Second)
+		top, bottom := float32(1196), float32(0)
+		for _, line := range lines {
+			if r, ok := tt.Find(line.Text); ok && r.Y >= 0 && r.Y+r.H <= 1196 {
+				top = min(top, r.Y)
+				bottom = max(bottom, r.Y+r.H)
+			}
+		}
+		if r, ok := tt.Find(lines[40].Text); !ok || stageAbs(r.Y+r.H/2-598) > 45 {
+			t.Errorf("stage=%v: current line off center: %v", stage, r)
+		}
+		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+			name := "tall-page"
+			if stage {
+				name = "tall-stage"
+			}
+			saveRenderFrame(t, tt, dir, name)
+		}
+		if top > 200 || bottom < 996 {
+			t.Errorf("stage=%v: lyrics only span y=%.0f..%.0f in a 1196 DIP window", stage, top, bottom)
+		}
+	}
+}

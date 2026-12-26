@@ -976,7 +976,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// Room above the first line and below the last, so that the line sung
 		// can sit in the middle of the window even at the song's ends.
 		wh := c.Size().Peek().Height
-		list.Style(mygostyle.Padding(0.38*wh, 0))
+		pad := 0.38 * wh
+		list.Style(mygostyle.Padding(pad, 0))
+		font := k.size(o.stage.size*float32(s.set.LyricsSize)) * s.stage.lineScale()
+		list.Overscan(lyricOverscan(pad, font*(o.stage.leading+0.28)))
 	}
 	if where == "page" {
 		// Clear of the choices at their side (lyricsRail), which leave no room
@@ -988,6 +991,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			initialPad = max(0, list.LayoutBounds().H/2-size)
 		}
 		padSig := ui.NewSignal(initialPad)
+		// The virtual list counts only the unpadded center as its viewport.
+		// Keep enough adjacent lines mounted to fill the fading edges too.
+		ui.Effect(func() { list.Overscan(lyricOverscan(padSig.Get(), size*1.68)) })
 		list.Style(mygostyle.Dynamic(func() mygostyle.Attr {
 			pad := padSig.Get()
 			return mygostyle.Padding(pad, lyricsRailWidth, pad, 0)
@@ -1351,3 +1357,7 @@ func (s *shell) queueTrack(t media.Track) {
 	s.p.Enqueue([]media.Track{t})
 	s.pushNote(notice(locales.PanelAddedToQueue(t.Title)))
 }
+
+// lyricOverscan covers each end pad with single-line rows, plus one for
+// fractional scrolling. Wrapped lines and translations take more room.
+func lyricOverscan(pad, pitch float32) int { return max(2, int(pad/max(1, pitch))+2) }
