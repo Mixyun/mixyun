@@ -84,6 +84,7 @@ func (s *shell) writePluginLike(entry pluginsources.Entry, st pluginsources.Acco
 		s.update(func() {
 			s.pluginLikeBusy = false
 			s.forget("plugin-liked:" + string(t.Source))
+			s.forget("plugin-lists:" + string(t.Source))
 			if err != nil {
 				s.notes = append(s.notes, notice(locales.PluginLikeFailed(entry.Name)))
 				return
