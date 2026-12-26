@@ -35,6 +35,8 @@ func TestRoamLearningControls(t *testing.T) {
 		}
 		click(t, shell, window, locales.RoamLearn())
 		shell.settle(t, func(st player.State) bool { return st.Learning })
+		// A dialog rebuild before playback publishes another frame must keep the saved choice.
+		shell.refreshDialogs()
 		window.Frame()
 		click(t, shell, window, locales.RoamLearn())
 		shell.settle(t, func(st player.State) bool { return !st.Learning })
