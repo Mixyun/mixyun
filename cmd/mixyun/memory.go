@@ -62,7 +62,7 @@ func phoneEffects(fx effects) effects {
 func (s *shell) idleWindow() {
 	s.idleVideo()
 	s.freeMemory()
-	s.releaseIdleHeap(time.Now())
+	s.releaseIdleHeap(time.Now(), true)
 }
 
 // Only bound reproducible query results. Other loads include mutable playlist
@@ -147,7 +147,7 @@ func (s *shell) playbackMemory(c *ui.Context) {
 	}
 	s.playerTrimmed = true
 	s.freeMemory()
-	s.releaseIdleHeap(time.Now())
+	s.releaseIdleHeap(time.Now(), false)
 }
 
 const playerGrace = 10 * time.Second
@@ -157,7 +157,7 @@ var trimNativeHeap = func() {}
 // A burst of large temporary images can leave many pages resident until
 // the next GC. Only scavenge a large heap after settling or hiding, off
 // the UI thread, and at most once per minute across those events.
-func (s *shell) releaseIdleHeap(now time.Time) {
+func (s *shell) releaseIdleHeap(now time.Time, hidden bool) {
 	if runtime.GOOS != "linux" || !s.main || now.Sub(s.lastRelease) < time.Minute {
 		return
 	}
@@ -173,8 +173,12 @@ func (s *shell) releaseIdleHeap(now time.Time) {
 		for _, sample := range samples {
 			heap += sample.Value.Uint64()
 		}
-		if heap >= 96<<20 {
+		large := heap >= 96<<20
+		if large {
 			debug.FreeOSMemory()
+		}
+		// Hiding can free native window buffers even with a small Go heap.
+		if hidden || large {
 			trimNativeHeap()
 		}
 	}()
