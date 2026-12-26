@@ -224,11 +224,14 @@ func (p *playbackEdges) track(body ui.Element) {
 	})
 }
 
-func (p playbackEdges) slide(bar ui.Element, dx, dy float32) {
+func (p playbackEdges) slide(bar ui.Element, dx, dy float32, focus *ui.Signal[bool]) {
 	if !p.active {
 		return
 	}
 	visible := func() bool {
+		if focus != nil && focus.Get() {
+			return true
+		}
 		if p.vis != nil {
 			return p.vis.Get()
 		}

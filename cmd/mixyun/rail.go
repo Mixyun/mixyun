@@ -23,7 +23,6 @@ type navItem struct {
 
 var nav = []navItem{
 	{"home", locales.RailHome, "home", "/"},
-	{"search", locales.RailSearch, "search", "/search"},
 	{"explore", locales.ExploreTitle, "compass", "/explore"},
 	{"roam", locales.RoamTitle, "shuffle", "/roam"},
 	{"library", locales.RailLibrary, "library", "/library"},
@@ -103,9 +102,11 @@ func (s *shell) toggleRail() {
 // half. In a short window the entries of tonal controls tighten as far as
 // tightEntry, the least height Apple's guidelines give what is clicked.
 const (
-	railGap    = 24
-	mixesLeast = 88
-	tightEntry = 44
+	railPadding      = 16
+	railGap          = 16
+	railSearchHeight = 34
+	mixesLeast       = 88
+	tightEntry       = 44
 )
 
 // rail is the sidebar with navigation and the user's mixes.
@@ -126,7 +127,7 @@ func (s *shell) railContent(edges playbackEdges) {
 	collapsed := s.railFolded()
 	path := ui.Untrack(s.router.Path)
 	current := section(path)
-	pad := float32(16)
+	pad := float32(railPadding)
 	if collapsed {
 		pad = 17
 	}
@@ -143,15 +144,22 @@ func (s *shell) railContent(edges playbackEdges) {
 		railGround = style.Color{} // the cover's backdrop shows through
 	}
 	extra := s.playerExtra()
-	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Overflow(style.Clip), style.Padding(0, pad, k.barRoom()-k.player)}
+	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Padding(0, pad, k.barRoom()-k.player)}
+	// A focused search field can extend past the folded rail.
+	if collapsed {
+		railAttrs = append(railAttrs, style.ZIndex(1))
+	} else {
+		railAttrs = append(railAttrs, style.Overflow(style.Clip))
+	}
 	if edges.active {
 		railAttrs = append(railAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.ZIndex(2))
 	}
 	rail := ui.Column().Style(railAttrs...)
-	edges.slide(rail, s.railWidth(), 0)
+	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(railGap)).Children(func() {
-			least := s.brand(collapsed, s.railWidth()-2*pad) + railGap + navLeast
+			least := s.brand(collapsed, s.railWidth()-2*pad) + 2*railGap + railSearchHeight + navLeast
+			s.searchField()
 			h := c.Size().Peek().Height
 			if !collapsed {
 				least += railGap + mixesLeast
@@ -170,8 +178,8 @@ func (s *shell) railContent(edges playbackEdges) {
 					s.navEntry("plugin-"+it.ID, k.words(it.Label), s.svgOf(it.Icon), it.Path, path == it.Path, reveal)
 				}
 			}
-			// Keep the brand fixed and the mixes reachable even with extra plugin
-			// entries. Only introduce a scroll area when the minimum heights overflow.
+			// Keep the brand, search and mixes fixed. Scroll only the pages
+			// when their minimum heights overflow.
 			if h-k.barRoom()-extra < least {
 				scroll := ui.ScrollView().Key("rail-pages").Style(style.Grow(1), style.MinHeight(0))
 				reveal = false

@@ -103,10 +103,13 @@ func TestSuggestedItemsFit(t *testing.T) {
 	}
 	tt.Type("daft")
 	tt.Advance(time.Second)
-	// The box holds the input 38 from its left (padding, icon and gap) and
-	// 12 from its right; the popup is as wide, or 360 in a narrower box.
+	// Focusing the folded field gives the query room over the page. Long
+	// suggestions may extend to 360 DIPs from the field's left edge.
 	in, _ := tt.Find("Search")
-	if row, ok := tt.Find(long); !ok || row.X+row.W > in.X-38+max(in.W+50, 360) {
+	if in.X >= s.railWidth() || in.W <= s.railWidth() {
+		t.Fatalf("the folded search field didn't expand: %v", in)
+	}
+	if row, ok := tt.Find(long); !ok || row.X+row.W > in.X+360 {
 		t.Errorf("the long title shows at %v, the box's input at %v", row, in)
 	}
 	last, ok := tt.Find("Song e")
@@ -122,6 +125,11 @@ func TestSuggestedItemsFit(t *testing.T) {
 	}
 	if last, _ := tt.Find("Song e"); last.Y+last.H > h {
 		t.Errorf("the last song, reached by the arrows, stays below the window, at %v", last)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if box, ok := tt.Find("Search"); !ok || box.X+box.W > s.railWidth() {
+		t.Errorf("the field still covers the page after choosing a suggestion: %v", box)
 	}
 }
 

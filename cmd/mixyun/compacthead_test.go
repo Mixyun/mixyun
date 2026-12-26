@@ -186,7 +186,8 @@ func TestPinnedSearch(t *testing.T) {
 func TestBarHeadNarrow(t *testing.T) {
 	s := newTestShell(t)
 	p := longPlaylist(s, "yt:PLlong", "Late night drive", 80)
-	tt := testerOf(t, s, 800, 600)
+	s.panel = ""
+	tt := testerOf(t, s, phoneWidth, 600)
 	show(s, tt, playlistPath(p.ID))
 	scrollBy(tt, 1500)
 	if !topBarHas(tt, "Play "+p.Title) || topBarHas(tt, "download") {
