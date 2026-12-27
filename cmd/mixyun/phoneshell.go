@@ -15,7 +15,6 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -70,6 +69,14 @@ type phoneState struct {
 	// as an album's, keeps.
 	tab     int
 	tabDrag phoneTabDrag
+	glows   [4]*ui.AnimatedColor
+	actions *ui.Signal[*phoneTrackActions]
+	// Each tab owns its navigation history. The window reuses one scroll
+	// handle, so save its position before unmounting the active router.
+	stacks        [len(phoneTabs)]*ui.Router
+	offsets       [len(phoneTabs)]float32
+	restoreScroll bool
+
 	// foot is how tall the bars at the foot were as laid out last: the
 	// player bar and the tabs, which what floats over the pages, as the
 	// bar of the tracks picked, keeps above.
@@ -78,6 +85,8 @@ type phoneState struct {
 	// opened over the page at sheetAt, and pages is its page.
 	sheet            bool
 	sheetAt          string
+	queue            *ui.Signal[bool]
+	queueAt          string
 	timingTrack      string
 	pages            sheetPagerState
 	search           phoneSearchScroll
@@ -99,27 +108,11 @@ type phoneTab struct {
 }
 
 // phoneTabs are the tabs of the phone's bar, in their order.
-var phoneTabs = []phoneTab{
+var phoneTabs = [...]phoneTab{
 	{locales.RailHome, "home", "/"},
 	{locales.RoamTitle, "shuffle", "/roam"},
 	{locales.RailLibrary, "library", "/library"},
 	{locales.RailSettings, "settings", "/settings"},
-}
-
-// tabOf is the tab of the phone's bar the page at path belongs to, or -1
-// for one that any tab reaches, as an album's.
-func tabOf(path string) int {
-	switch section(path) {
-	case "home", "search": // the search box is Home's
-		return 0
-	case "roam":
-		return 1
-	case "library":
-		return 2
-	case "more", "settings", "stats", "explore", "marketplace", "plugin":
-		return 3
-	}
-	return -1
 }
 
 // usePhone lays the window out as a phone's while it is narrower than
@@ -147,6 +140,34 @@ func (s *shell) usePhone() {
 
 func (s *shell) applyPhoneSize(w, h float32) {
 	on := w < phoneWidth
+	if on && !s.phone.on {
+		// Desktop navigation may have moved the shared router to a different tab.
+		for i, r := range s.phone.stacks {
+			if r == s.router {
+				s.phone.stacks[i] = nil
+			}
+		}
+		if s.router.Path() == "/now-playing" {
+			if s.router.CanGoBack() {
+				s.router.Back()
+			} else {
+				s.router.Replace("/")
+			}
+			s.openNowSheet()
+		}
+		for i, tab := range phoneTabs {
+			if section(tab.path) == section(s.router.Path()) {
+				s.phone.tab = i
+			}
+		}
+		root := phoneTabs[s.phone.tab].path
+		if !s.router.CanGoBack() && s.router.Location() != root {
+			location := s.router.Location()
+			s.router.Replace(root)
+			s.router.Push(location)
+		}
+		s.phone.stacks[s.phone.tab] = s.router
+	}
 	s.phone.on = on
 	s.phoneLook(on)
 	if on {
@@ -158,6 +179,11 @@ func (s *shell) applyPhoneSize(w, h float32) {
 	} else {
 		// A window that widens shows the computer's now playing.
 		s.phone.sheet = false
+		s.sheetOpenSignal().Set(false)
+		s.queueOpenSignal().Set(false)
+		if s.phone.actions != nil {
+			s.phone.actions.Set(nil)
+		}
 	}
 	if (w <= narrowWidth) != s.narrow {
 		s.narrow, s.narrowFold = w <= narrowWidth, nil
@@ -166,9 +192,6 @@ func (s *shell) applyPhoneSize(w, h float32) {
 		s.narrowFold = nil
 	}
 	s.turnScreen(w, h)
-	if t := tabOf(s.router.Path()); t >= 0 {
-		s.phone.tab = t
-	}
 }
 
 // phoneLook gives the look the phone's measures, on, or the computer's.
@@ -184,20 +207,26 @@ func (s *shell) phoneLook(on bool) {
 // search box floating over its head, and the player bar and the tabs
 // floating over its foot, so that the page shows around them.
 func (s *shell) phoneShell() {
-	if ui.Untrack(s.router.CanGoBack) {
+	if ui.Untrack(s.router.CanGoBack) && !s.phoneSearchShown() {
 		s.phoneTopBar()
 	}
 	sec := section(ui.Untrack(s.router.Path))
 	search := sec == "home" || sec == "search"
 	if search && !onPhone {
-		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(func() { s.searchField() })
+		ui.Row().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(s.phoneSearchField)
 	}
-	pane := ui.Row().Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch))
+	pane := ui.Row().Key(phoneTabs[s.phone.tab].path).Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch))
 	newSearch := false
 	if search && onPhone {
 		pane.Style(mygostyle.Overflow(mygostyle.Clip))
 		if loc := ui.Untrack(s.router.Location); loc != s.phone.search.location {
 			newSearch = true
+			if sec == "search" {
+				q := ui.Untrack(func() string { return s.router.Query("q") })
+				if q != s.query {
+					s.setSearchQuery(q)
+				}
+			}
 			if s.phone.search.location != "" {
 				// The router shares the same scroll container across queries.
 				if s.here.scroll != nil {
@@ -216,14 +245,22 @@ func (s *shell) phoneShell() {
 		}
 	})
 	foot := ui.Column().Key("phone-foot").Style(mygostyle.NoShrink(true), mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Gap(phoneFloat), mygostyle.Padding(0, 12, phoneFloat)).PassThrough(true)
+	safe := ui.Current().SafeArea()
+	foot.Hidden(func() bool { return safe.Get().Bottom > 120 })
 	foot.Children(func() {
 		s.phonePlayerBar()
 		s.phoneTabBar()
 	})
-	ui.Watch(func() float32 { return foot.Size().Get().Height }, func(v, _ float32) {
+	ui.Watch(func() float32 {
+		if safe.Get().Bottom > 120 {
+			return 0
+		}
+		return phoneFoot
+	}, func(v, _ float32) {
 		s.phone.foot = v
 	})
 	s.nowSheet()
+	s.phoneTrackSheet()
 }
 
 // phoneSearchShown tells whether the search box shows over the page: over
@@ -293,9 +330,6 @@ func (s *shell) phoneTabBar() {
 		return w / float32(n)
 	}
 
-	if tab := tabOf(ui.Untrack(s.router.Path)); tab >= 0 {
-		s.phone.tab = tab
-	}
 	tabSig := ui.NewSignal(s.phone.tab)
 	draggingSig := ui.NewSignal(d.dragging)
 	hoverSig := ui.NewSignal(d.hover)
@@ -305,14 +339,6 @@ func (s *shell) phoneTabBar() {
 		initialPos = d.pos
 	}
 	pillPos := ui.NewAnimated(initialPos, settle)
-	// Deep links, back and programmatic navigation bypass the tab buttons.
-	ui.Watch(s.router.Path, func(path, _ string) {
-		if tab := tabOf(path); tab >= 0 && tab != tabSig.Peek() {
-			s.phone.tab = tab
-			tabSig.Set(tab)
-			pillPos.Set(float32(tab))
-		}
-	})
 	dragMix := ui.AnimateTo(func() float32 {
 		if draggingSig.Get() {
 			return 1
@@ -413,7 +439,7 @@ func (s *shell) phoneTabBar() {
 							if target != d.hover {
 								s.tick(feelSelection)
 							}
-							s.phone.tab = target
+
 							tabSig.Set(target)
 							s.toTab(phoneTabs[target].path)
 						}
@@ -428,12 +454,7 @@ func (s *shell) phoneTabBar() {
 					d.suppress = false
 					return
 				}
-				current := tabSig.Peek()
-				if current == i && s.router.Path() == t.path {
-					return
-				}
 				s.tick(feelSelection)
-				s.phone.tab = i
 				tabSig.Set(i)
 				pillPos.Set(float32(i))
 				s.toTab(t.path)
@@ -515,18 +536,45 @@ func (s *shell) phoneFrost() ui.Material {
 	return frost{glass.Blur{Radius: 20}, col(over(nrgba(k.surface2), nrgba(k.bg))).Alpha(0.72)}
 }
 
-// toTab shows the page at path as the first of the history: back to its
-// start, which the router keeps 100 entries of, and that entry replaced.
 func (s *shell) toTab(path string) {
-	s.router.Go(-1 << 20)
-	s.router.Replace(path)
+	for i, t := range phoneTabs {
+		if t.path != path {
+			continue
+		}
+		p := &s.phone
+		if i == p.tab {
+			if path == "/" {
+				s.home.editing.Set(false)
+				s.setSearchQuery("")
+			}
+			s.router.Go(-1 << 20)
+			if s.router.Location() != path {
+				s.router.Replace(path)
+			}
+			s.pageScrolled().ScrollTo(0, 0)
+			p.offsets[i] = 0
+		} else {
+			p.offsets[p.tab] = s.pageY()
+			p.stacks[p.tab] = s.router
+			if p.stacks[i] == nil {
+				p.stacks[i] = ui.NewRouter(path)
+				p.stacks[i].Transition = ui.PageFade
+			}
+			p.tab = i
+			s.router = p.stacks[i]
+			s.here = shownPage{}
+			s.refreshChrome()
+			p.restoreScroll = true
+		}
+		return
+	}
 }
 
 // focusSearch puts the keyboard's focus in the search box: on a phone,
 // whose box shows over the search's page alone, on that page.
 func (s *shell) focusSearch() {
 	if s.phone.on && section(s.router.Path()) != "search" {
-		s.toTab("/search")
+		s.navigate("/search")
 	}
 	s.phone.search.reveal(s.pageY())
 	// The idle playback rail must become visible before its input can
@@ -543,11 +591,27 @@ func (s *shell) phonePlayerBar() {
 	cur, playing := s.st.Current()
 	bar.Children(func() {
 		if !playing {
-			ui.Text(k.words(locales.PlayerPickSomething())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Padding(0, 8, 0, 8), mygostyle.SingleLine(true))
+			s.buttonBase().Key("phone-pick").Label(locales.PlayerPickSomething()).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Height(mygostyle.Fill)).OnClick(s.focusSearch).Children(func() {
+				ui.Text(k.words(locales.PlayerPickSomething())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Padding(0, 8, 0, 8), mygostyle.SingleLine(true))
+			})
 		} else {
 			t := cur.Track
-			open := s.buttonBase().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
+			open := s.buttonBase().Key("phone-now").Style(mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+			s.phoneBarProgress(bar, open)
+			offset := ui.NewSignal(ui.Point{})
+			open.Draggable(offset, ui.DraggableOptions{Axis: mygostyle.Horizontal, Snap: func(_ ui.Point) ui.Point {
+				at := offset.Peek()
+				if current, ok := s.st.Current(); ok && current.UID == cur.UID && abs32(at.X) >= 40 {
+					s.tick(feelLight)
+					if at.X < 0 {
+						s.nextTrack()
+					} else {
+						s.prevTrack()
+					}
+				}
+				return ui.Point{}
+			}})
 			open.OnClick(func() {
 				s.tick(feelLight)
 				s.openNowSheet()
@@ -566,10 +630,12 @@ func (s *shell) phonePlayerBar() {
 					artists.Tooltip(line)
 				})
 			})
-			s.likeButton("phone-like", t, 20)
+			if ui.Current().Size().Peek().Width >= 360 {
+				s.likeButton("phone-like", t, 20)
+			}
 		}
 		name, label := toggleOf(s.st)
-		toggle := s.round("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
+		toggle := s.round("toggle", name, label, true, s.st.Loading || !playing && len(s.st.Queue) == 0, 44, 22)
 		if pulses(s.st) {
 			pulse := ui.Loop(900*time.Millisecond, ui.EaseInOut)
 			toggle.Style(ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() }))
@@ -582,30 +648,53 @@ func (s *shell) phonePlayerBar() {
 			s.tick(feelLight)
 			s.nextTrack()
 		})
+		if len(s.st.Queue) > 0 {
+			s.iconButton("phone-queue", "queue", locales.PlayerQueue(), false, 22).Style(mygostyle.Width(44), mygostyle.Height(44)).OnClick(func() {
+				s.openPhoneQueue()
+			})
+		}
 	})
 }
 
-// morePages are the rail's pages that the phone's bar has no room for,
-// shown under Settings on a phone, with the podcasts the library keeps.
+func (s *shell) phoneBarProgress(bar, open ui.Element) {
+	if s.st.Live {
+		open.Value(locales.PlayerLive())
+		return
+	}
+	m := s.playback
+	if m == nil {
+		return
+	}
+	ink := s.lk.accent
+	ui.Watch(m.Position.Get, func(_, _ time.Duration) { bar.Repaint() })
+	rtl := ui.Untrack(ui.Current().Direction) == ui.RightToLeft
+	bar.Draw(func(p *ui.Painter, r ui.Rect) {
+		duration := ui.Untrack(func() time.Duration { return playbackDuration(m) })
+		if duration <= 0 {
+			return
+		}
+		fraction := float32(min(max(m.Position.Peek(), 0), duration)) / float32(duration)
+		line := ui.Rect{X: r.X + 24, Y: r.Y + r.H - 4, W: max(0, r.W-48), H: 2}
+		p.Fill(line, ink.Alpha(0.22), 1)
+		if rtl {
+			line.X += line.W * (1 - fraction)
+		}
+		line.W *= fraction
+		p.Fill(line, ink, 1)
+	})
+}
+
+// morePages lists additional destinations below the library groups.
 func (s *shell) morePages() []navItem {
 	var pages []navItem
 	for _, n := range s.railPages() {
-		switch n.id {
-		case "home", "roam", "library", "settings":
-			continue
-		case "stats":
-			if !s.set.SourceOn(settings.SourcePodcasts) {
-				break
-			}
-			pages = append(pages, navItem{"podcasts", locales.LibraryPodcasts, "mic", "/library/podcasts"})
+		if n.id == "stats" || n.id == "marketplace" {
+			pages = append(pages, n)
 		}
-		pages = append(pages, n)
 	}
 	return pages
 }
 
-// phoneMoreGroup lists under Settings the rail's pages that the phone's
-// tab bar has no room for, and the plugins' pages.
 func (s *shell) phoneMoreGroup() {
 	ui.DynamicOn(func() uint64 {
 		if s.pluginsRev != nil {

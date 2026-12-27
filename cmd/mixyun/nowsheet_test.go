@@ -50,33 +50,63 @@ func fingerSwipe(tt *ui.Tester, x0, y0, x1, y1 float32) {
 	settle(tt)
 }
 
-// TestPhoneNowPlayingSheet opens the now playing sheet from the phone's
-// player bar, over the page shown: the cover and the controls first, then
-// the queue by its chip and the lyrics by a swipe. Escape, as Android's
-// back, closes it.
-func TestPhoneNowPlayingSheet(t *testing.T) {
-	s, tt := sheetShell(t)
-	if s.router.Path() != "/" {
-		t.Errorf("the sheet went to %q", s.router.Path())
-	}
-	for _, label := range []string{locales.PlayerShuffle(), locales.PlayerPrevious(), locales.PlayerSeek(), locales.LyricsFullScreen()} {
-		if _, ok := tt.Find(label); !ok {
-			t.Errorf("the sheet's first page has no %q", label)
+func sheetControl(t *testing.T, tt *ui.Tester, label string) ui.Rect {
+	t.Helper()
+	var rect ui.Rect
+	for _, node := range tt.AccessAll() {
+		if node.Name == label && node.Role == ui.RoleButton {
+			rect = node.Bounds
 		}
 	}
-	tapOn(t, s, tt, s.lk.words(locales.PanelUpNext()))
-	settle(tt)
-	if s.phone.pages.pageSignal().Peek() != sheetQueue || !tt.HasText("Strobe") {
-		t.Fatalf("Up next shows page %d: %q", s.phone.pages.pageSignal().Peek(), tt.Texts())
+	if rect.H == 0 {
+		t.Fatalf("missing %q", label)
 	}
-	fingerSwipe(tt, 60, 500, 340, 500)
-	if s.phone.pages.pageSignal().Peek() != sheetLyrics {
-		t.Errorf("a swipe from the queue went to page %d, want the lyrics", s.phone.pages.pageSignal().Peek())
+	return rect
+}
+
+// The half-height queue dismisses independently of the playing sheet.
+func TestPhoneNowPlayingSheet(t *testing.T) {
+	s, tt := sheetShell(t)
+	for _, label := range []string{locales.PlayerPrevious(), locales.PlayerNext(), locales.PlayerSeek(), locales.PlayerQueue()} {
+		if _, ok := tt.Find(label); !ok {
+			t.Errorf("missing control %q", label)
+		}
+	}
+	for _, label := range []string{locales.PanelClose(locales.NowPlayingTitle()), locales.LyricsFullScreen()} {
+		if _, ok := tt.Find(label); ok {
+			t.Errorf("obsolete control %q", label)
+		}
+	}
+	queue := sheetControl(t, tt, locales.PlayerQueue())
+	tap(s, tt, queue.X+queue.W/2, queue.Y+queue.H/2)
+	settle(tt)
+	dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.PlayerQueue())
+	if !ok || dialog.Bounds.Y < 421 || dialog.Bounds.Y > 423 || dialog.Bounds.H < 421 || dialog.Bounds.H > 423 || !tt.HasText("Strobe") {
+		t.Fatalf("queue %v, texts %q", dialog.Bounds, tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	settle(tt)
-	if _, ok := tt.Find(locales.PlayerShuffle()); s.phone.sheet || ok {
-		t.Errorf("Escape left the sheet open %v, its controls showing %v", s.phone.sheet, ok)
+	if s.queueOpenSignal().Peek() || !s.phone.sheet {
+		t.Fatal("back should close only the queue")
+	}
+	for _, dismiss := range []func(){
+		func() { tap(s, tt, 195, 200); settle(tt) },
+		func() { fingerSwipe(tt, 195, 439, 195, 810) },
+	} {
+		tap(s, tt, queue.X+queue.W/2, queue.Y+queue.H/2)
+		settle(tt)
+		if !s.queueOpenSignal().Peek() {
+			t.Fatal("queue did not reopen")
+		}
+		dismiss()
+		if s.queueOpenSignal().Peek() || !s.phone.sheet {
+			t.Fatal("dismissal should close only the queue")
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	if s.phone.sheet || s.router.Path() != "/" {
+		t.Fatal("back should return to the original page")
 	}
 }
 
@@ -124,21 +154,12 @@ func TestPhoneSheetSeekKeepsTheFinger(t *testing.T) {
 	}
 }
 
-// TestPhoneNowPlayingSheetCloses closes the sheet by a swipe down from its
-// top, by its button, as the window widens past a phone's, and as a link in
-// it opens another page.
+// A swipe down, a wider window or a navigation closes the sheet.
 func TestPhoneNowPlayingSheetCloses(t *testing.T) {
 	s, tt := sheetShell(t)
 	fingerSwipe(tt, 195, 60, 195, 820)
 	if s.phone.sheet {
 		t.Error("a swipe down left the sheet open")
-	}
-
-	s, tt = sheetShell(t)
-	tapOn(t, s, tt, locales.PanelClose(locales.NowPlayingTitle()))
-	settle(tt)
-	if s.phone.sheet {
-		t.Error("its close button left the sheet open")
 	}
 
 	s, tt = sheetShell(t)
@@ -164,7 +185,7 @@ func TestPhoneSheetFillsTheScreen(t *testing.T) {
 	for _, d := range []struct {
 		w, h int
 		tall bool
-	}{{412, 915, true}, {360, 640, false}} {
+	}{{412, 915, true}, {360, 640, false}, {320, 568, false}} {
 		asDevice(t, "android", d.w, d.h)
 		s := newTestShell(t)
 		s.p.PlayTracks(testTracks[:1], 0)
@@ -178,44 +199,40 @@ func TestPhoneSheetFillsTheScreen(t *testing.T) {
 		if !ok {
 			t.Fatalf("%dx%d: the sheet shows no seek bar: %q", d.w, d.h, tt.Texts())
 		}
-		// The sheet's like button, under its seek bar: the player bar under
-		// the sheet has one too.
-		var like ui.Rect
-		for _, a := range tt.AccessAll() {
-			if a.Name == locales.PlayerLike() && a.Bounds.Y > bar.Y {
-				like = a.Bounds
-			}
+		dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.NowPlayingTitle())
+		if !ok || dialog.Bounds.Y > 0.5 || dialog.Bounds.H < float32(d.h)-0.5 {
+			t.Fatalf("player bounds %v", dialog.Bounds)
 		}
-		if like.H == 0 {
-			t.Fatalf("%dx%d: the sheet shows no like button under its seek bar", d.w, d.h)
+		like := sheetControl(t, tt, locales.PlayerLike())
+		if like.H < 44 || like.Y+like.H > bar.Y {
+			t.Errorf("like button %v should sit above seek %v", like, bar)
 		}
-		// The page's foot: the screen's, over the home bar, less the page's
-		// padding and the buttons' room.
-		if foot := float32(d.h - 48 - 24 - 48); d.tall && like.Y+like.H < foot {
-			t.Errorf("%dx%d: the buttons end at %v, over an empty foot from %v", d.w, d.h, like.Y+like.H, foot)
+		next := sheetControl(t, tt, locales.PlayerNext())
+		if next.Y < bar.Y+bar.H || next.Y+next.H > float32(d.h-48) || d.tall && next.Y+next.H < float32(d.h-112) {
+			t.Errorf("%dx%d: next button %v", d.w, d.h, next)
 		}
 	}
 }
 
-// TestPhoneNowPlayingSheetStage opens the full-screen lyrics from the
-// sheet's first page and from its lyrics.
-func TestPhoneNowPlayingSheetStage(t *testing.T) {
+// Changing between cover and lyrics keeps the seek bar in place.
+func TestPhoneNowPlayingSheetLyrics(t *testing.T) {
 	s, tt := sheetShell(t)
-	tapOn(t, s, tt, locales.LyricsFullScreen())
-	if !s.stageOpenSignal().Peek() {
-		t.Error("the sheet's full screen button left the lyrics closed")
+	before, _ := tt.Find(locales.PlayerSeek())
+	fingerSwipe(tt, 320, 300, 70, 300)
+	if after, ok := tt.Find(locales.PlayerSeek()); !ok || before != after || s.phone.pages.pageSignal().Peek() != sheetLyrics {
+		t.Fatalf("seek moved from %v to %v on page %d", before, after, s.phone.pages.pageSignal().Peek())
 	}
-	s.stageOpenSignal().Set(false)
-	s.phone.pages.pageSignal().Set(sheetLyrics)
-	settle(tt)
-	// The pager keeps the page before off screen, whose clipped button comes
-	// first in the tree; click finds the button that shows and takes clicks.
-	if err := tt.Click(locales.LyricsFullScreen()); err != nil {
-		t.Fatalf("no full screen button on the sheet's lyrics: %v", err)
+	if _, ok := tt.Find(locales.LyricsFullScreen()); ok {
+		t.Error("unexpected expand button")
 	}
+	fingerSwipe(tt, 70, 300, 320, 300)
+	if s.phone.pages.pageSignal().Peek() != sheetPlaying {
+		t.Fatal("swipe back did not reveal cover")
+	}
+	tapOn(t, s, tt, s.lyricsTitle())
 	settle(tt)
-	if !s.stageOpenSignal().Peek() {
-		t.Error("the sheet's lyrics' full screen button left them closed")
+	if s.phone.pages.pageSignal().Peek() != sheetLyrics {
+		t.Error("cover tap did not open lyrics")
 	}
 }
 
@@ -229,7 +246,7 @@ func TestPhoneLyricsStayWhereScrolled(t *testing.T) {
 		t.Fatalf("at 20 s the lyrics follow line %d, want 10", got)
 	}
 	// A finger scrolls ahead, then rests as its user reads.
-	x, y := float32(196), float32(700)
+	x, y := float32(196), float32(520)
 	tt.FingerDown(ui.Point{X: x, Y: y})
 	for i := 1; i <= 10; i++ {
 		tt.FingerMove(ui.Point{X: x, Y: y - float32(i)*30})
@@ -406,21 +423,17 @@ func absInt(n int) int {
 	return n
 }
 
-// TestPhoneLyricsSheetSwipe verifies that a moderate horizontal swipe on the
-// lyrics sheet crosses cleanly without marking lyrics as user-scrolled, and
-// consecutive swipes mid-transition continue on to the next page.
+// A second swipe may reverse the first before its spring settles.
 func TestPhoneLyricsSheetSwipe(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
-	// A moderate ~35% swipe left crosses cleanly from Lyrics to Up next.
-	fingerSwipe(tt, 280, 500, 140, 500)
-	if s.phone.pages.pageSignal().Peek() != sheetQueue {
-		t.Fatalf("35%% swipe left from lyrics landed on page %d, want queue (%d)", s.phone.pages.pageSignal().Peek(), sheetQueue)
+	fingerSwipe(tt, 120, 500, 280, 500)
+	if s.phone.pages.pageSignal().Peek() != sheetPlaying {
+		t.Fatal("swipe from lyrics did not reveal cover")
 	}
 	if readingLyrics(&s.lyricsView.sheet) {
 		t.Errorf("horizontal pager swipe on lyrics falsely triggered reading mode")
 	}
-	// Two consecutive swipes right without waiting for the first spring to stop
-	// cross from Up next -> Lyrics -> Now playing without stalling on Lyrics.
+	// Reverse direction before the first spring comes to rest.
 	quickSwipe := func(x0, x1 float32) {
 		tt.FingerDown(ui.Point{X: x0, Y: 500})
 		for i := float32(1); i <= 6; i++ {
@@ -430,13 +443,138 @@ func TestPhoneLyricsSheetSwipe(t *testing.T) {
 		tt.FingerUp(ui.Point{X: x1, Y: 500})
 		tt.Advance(48 * time.Millisecond)
 	}
-	quickSwipe(120, 280)
+	quickSwipe(280, 120)
 	if s.phone.pages.pageSignal().Peek() != sheetLyrics {
-		t.Fatalf("first quick swipe right landed on page %d, want lyrics (%d)", s.phone.pages.pageSignal().Peek(), sheetLyrics)
+		t.Fatalf("first quick swipe left landed on page %d, want lyrics (%d)", s.phone.pages.pageSignal().Peek(), sheetLyrics)
 	}
 	quickSwipe(120, 280)
 	settle(tt)
 	if s.phone.pages.pageSignal().Peek() != sheetPlaying {
 		t.Fatalf("second quick swipe right mid-transition landed on page %d, want playing (%d)", s.phone.pages.pageSignal().Peek(), sheetPlaying)
+	}
+}
+
+func TestPhoneBarSwipe(t *testing.T) {
+	asDevice(t, "android", 360, 640)
+	s := newTestShell(t)
+	s.p.PlayTracks(testTracks[:3], 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 360, 640)
+	show(s, tt, "/library")
+	settle(tt)
+	r, ok := tt.Find(locales.PlayerOpenNowPlaying())
+	if !ok {
+		t.Fatal("missing phone player")
+	}
+	x, y := r.X+r.W-20, r.Y+r.H/2
+	fingerSwipe(tt, x, y, x-24, y)
+	fingerSwipe(tt, x, y, x-52, y-90)
+	tt.FingerDown(ui.Point{X: x, Y: y})
+	tt.FingerMove(ui.Point{X: x - 80, Y: y})
+	tt.Frame()
+	tt.FingerCancel()
+	settle(tt)
+	if s.phone.sheet || s.p.State().Index != 0 {
+		t.Fatal("short, vertical or canceled swipe activated the player")
+	}
+	fingerSwipe(tt, x, y, x-80, y)
+	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing && !st.Loading })
+	tt.Frame()
+	fingerSwipe(tt, x-80, y, x, y)
+	s.settle(t, func(st player.State) bool { return st.Index == 0 && st.Playing && !st.Loading })
+	if s.phone.sheet {
+		t.Fatal("a swipe opened the sheet")
+	}
+	tapOn(t, s, tt, locales.PlayerOpenNowPlaying())
+	if !s.phone.sheet || s.phone.pages.pageSignal().Peek() != sheetPlaying {
+		t.Fatal("a tap after a swipe didn't open Now playing")
+	}
+}
+
+func TestPhoneQueueShortcutAndTouch(t *testing.T) {
+	asDevice(t, "android", 360, 640)
+	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:3]})
+	tt := testerOf(t, s, 360, 640)
+	show(s, tt, "/library")
+	tapOn(t, s, tt, locales.PlayerQueue())
+	settle(tt)
+	if s.phone.sheet || !s.queueOpenSignal().Peek() || !tt.HasText(locales.LibraryTrackCount(2)) {
+		t.Fatalf("queue shortcut opened page %d: %q", s.phone.pages.pageSignal().Peek(), tt.Texts())
+	}
+	a, ok := tt.Find(locales.PanelPlayTrack(testTracks[1].Title))
+	b, found := tt.Find(locales.PanelPlayTrack(testTracks[2].Title))
+	if !ok || !found || a.X < 0 || a.X >= 360 {
+		t.Fatalf("queue covers missing: %v and %v", a, b)
+	}
+	x := a.X - gripDragWidth/2
+	fingerSwipe(tt, x, a.Y+a.H/2, x, b.Y+b.H/2)
+	s.settle(t, func(st player.State) bool { return st.Queue[1].Track.ID == testTracks[2].ID })
+	tt.Frame()
+	if s.p.State().Index != 0 {
+		t.Fatal("drag played a track")
+	}
+	tapOn(t, s, tt, locales.TracksMoreFor(testTracks[1].Title))
+	if s.p.State().Index != 0 {
+		t.Fatal("opening the menu played the track")
+	}
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelRemoveFromQueue())
+	settle(tt)
+	tt.Frame()
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 2 })
+	tt.Frame()
+	tapOn(t, s, tt, testTracks[2].Title)
+	s.settle(t, func(st player.State) bool { return st.Index == 1 && st.Playing })
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	tapOn(t, s, tt, locales.PlayerOpenNowPlaying())
+	settle(tt)
+	if s.router.Path() != "/library" || s.phone.pages.pageSignal().Peek() != sheetPlaying || !s.phone.sheet {
+		t.Fatal("opening Now playing from the bar lost the previous page or reopened the queue")
+	}
+	tapOn(t, s, tt, locales.TracksMoreFor(testTracks[2].Title))
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelGoToAlbum())
+	tt.Frame()
+	settle(tt)
+	if s.router.Location() != albumPath(testTracks[2].Album.ID) || s.phone.sheet {
+		t.Fatalf("album link opened %q, sheet open %v", s.router.Location(), s.phone.sheet)
+	}
+}
+
+// Swiping the credits should scroll a long queue, even though its rows
+// support both tapping and drag-and-drop.
+func TestPhoneQueueScroll(t *testing.T) {
+	asDevice(t, "android", 360, 640)
+	s := newTestShell(t)
+	var tracks []media.Track
+	for range 5 {
+		tracks = append(tracks, testTracks...)
+	}
+	s.p.PlayTracks(tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 360, 640)
+	settle(tt)
+	tapOn(t, s, tt, locales.PlayerQueue())
+	settle(tt)
+	before, ok := tt.Find(testTracks[2].Title)
+	if !ok || before.Y > 600 {
+		t.Fatalf("missing queue title at %v", before)
+	}
+	x, y := before.X+10, before.Y+before.H/2
+	tt.FingerDown(ui.Point{X: x, Y: y})
+	for i := float32(1); i <= 8; i++ {
+		tt.FingerMove(ui.Point{X: x, Y: y - 16*i})
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.Advance(300 * time.Millisecond)
+	tt.FingerUp(ui.Point{X: x, Y: y - 128})
+	settle(tt)
+	if after, ok := tt.Find(testTracks[2].Title); !ok || after.Y >= before.Y-60 || !s.queueOpenSignal().Peek() {
+		t.Fatalf("scroll moved title from %v to %v, sheet open %v", before, after, s.queueOpenSignal().Peek())
+	}
+	st := s.p.State()
+	if st.Index != 0 || st.Queue[4].Track.ID != testTracks[4].ID {
+		t.Fatal("scroll selected or reordered a track")
 	}
 }

@@ -205,7 +205,11 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
 	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
-	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(300), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
+	width := float32(300)
+	if s.phone.on {
+		width = s.catalogWidth()
+	}
+	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(width), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
 		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
 			if bg, ok := parseColor(e.Colors["bg"]); ok {
@@ -213,6 +217,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 			}
 		} else {
 			previewAttrs = append(previewAttrs, style.Background(k.surface2))
+		}
+		if s.phone.on {
+			previewAttrs = append(previewAttrs, style.Height(80))
 		}
 		preview := ui.Box().Key("preview").Style(previewAttrs...)
 		shows := preview.InView(ui.InViewOptions{})
@@ -273,7 +280,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
-			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0), style.Wrap(s.phone.on)).Children(func() {
 				switch {
 				case builtin:
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
@@ -312,6 +319,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				// is the light or the dark one.
 				if has && kind == addons.KindTheme && s.set.ActiveTheme(s.lk.systemDark) != e.ID {
 					use := s.buttonBase().Label(locales.MarketplaceUse(e.Name)).Style(style.Cursor(style.CursorPointer))
+					if s.phone.on {
+						use.Style(style.MinHeight(44), style.Padding(0, 10))
+					}
 					use.OnClick(func() {
 						s.chooseTheme(e.ID)
 					})

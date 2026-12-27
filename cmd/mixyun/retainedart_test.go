@@ -16,13 +16,14 @@ func TestPhoneRouteSelection(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 360, 810)
 	defer tt.Close()
-	for _, x := range []struct {
-		path string
-		tab  int
-	}{{"/stats", 3}, {"/library", 2}, {"/search", 0}} {
-		show(s, tt, x.path)
-		if s.phone.tab != x.tab {
-			t.Errorf("%s: tab %d, want %d", x.path, s.phone.tab, x.tab)
+	// A link belongs to the tab from which the user followed it.
+	for i, tab := range phoneTabs {
+		s.toTab(tab.path)
+		for _, path := range []string{"/stats", "/library/liked", "/search"} {
+			show(s, tt, path)
+			if s.phone.tab != i {
+				t.Errorf("%s from %s: tab %d, want %d", path, tab.path, s.phone.tab, i)
+			}
 		}
 	}
 }

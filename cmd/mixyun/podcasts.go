@@ -298,11 +298,15 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 			s.playTracks(episodes, i)
 		}
 	}
-	row.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
-			play()
-		}
-	})
+	if s.phone.on {
+		row.Style(style.Gap(8), style.Padding(0)).OnClick(play)
+	} else {
+		row.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
+				play()
+			}
+		})
+	}
 	menu := func(m *ui.Menu) { s.trackMenu(m, t) }
 	row.ContextMenu(menu)
 	hovered := ui.NewSignal(false)
@@ -338,8 +342,14 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
-		ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
-		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
+		if !s.phone.on {
+			ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
+		}
+		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18)
+		s.trackActionsButton(more, t, "", menu)
+		if s.phone.on {
+			return
+		}
 		more.Style(style.Opacity(func() float32 {
 			if hovered.Get() {
 				return 1

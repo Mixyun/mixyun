@@ -386,6 +386,9 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 				if links != nil {
 					links()
 				}
+				if s.phone.on {
+					return
+				}
 				s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
 					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
 				})

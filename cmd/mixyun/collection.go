@@ -80,20 +80,33 @@ func (s *shell) collectionHead(h headProps) {
 		size = min(size, width*0.18)
 		headAttrs = append(headAttrs, style.Gap(tok.Space4))
 	}
+	if s.phone.on {
+		size = min(width*0.46, 180)
+		headAttrs = append(headAttrs, style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(12), style.Margin(0, 0, 16))
+	}
 	head := ui.Row().Style(headAttrs...)
 	if h.title != "" {
 		s.headed(head, barHead{title: h.title, art: h.art, round: h.round, play: h.play, shuffle: h.shuffle,
 			download: h.download, menu: h.menu})
 	}
 	head.Children(func() {
-		if h.moving {
-			s.movingCover("head-cover", h.art, size, true, locales.CollectionMovingCover(h.title))
+		art := func() {
+			if h.moving {
+				s.movingCover("head-cover", h.art, size, true, locales.CollectionMovingCover(h.title))
+			} else {
+				s.cover("head-cover", h.art, size, h.round)
+			}
+		}
+		if s.phone.on {
+			ui.Row().Style(style.Justify(style.Center)).Children(art)
 		} else {
-			s.cover("head-cover", h.art, size, h.round)
+			art()
 		}
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(tok.Space3)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
-				s.sourceMark(h.source, false)
+				if !s.phone.on {
+					s.sourceMark(h.source, false)
+				}
 				ui.RichText(func() {
 					ui.Text(sourceName(h.source))
 					for _, f := range h.facts {
@@ -129,14 +142,17 @@ func (s *shell) collectionHead(h headProps) {
 					if label == "" {
 						label = locales.LibraryPlay()
 					}
-					s.button("head-play", label, true).OnClick(func() {
-						h.play()
-					})
+					play := s.button("head-play", label, true).OnClick(h.play)
+					if s.phone.on {
+						play.Style(style.Grow(1), style.MinWidth(100), style.Height(48))
+					}
 				}
 				if h.shuffle != nil {
-					s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
-						h.shuffle()
-					})
+					if s.phone.on {
+						s.round("head-shuffle", "shuffle", locales.LibraryShuffle(), false, false, 48, 22).OnClick(h.shuffle)
+					} else {
+						s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(h.shuffle)
+					}
 				}
 				if h.keep != nil {
 					label := h.keepLabel
@@ -156,7 +172,10 @@ func (s *shell) collectionHead(h headProps) {
 					s.downloadButton(h.download)
 				}
 				if h.menu != nil {
-					s.roundButton("head-more", "more", locales.CollectionMore(), false, false).Menu(h.menu)
+					more := s.roundButton("head-more", "more", locales.CollectionMore(), false, false).Menu(h.menu)
+					if s.phone.on {
+						more.Style(style.Width(46), style.Height(46))
+					}
 				}
 			})
 		})
@@ -502,7 +521,7 @@ func (s *shell) mixDialogs(key string) {
 			st.renaming.Set(false)
 		}
 		s.dialog(&st.renaming, dialogOptions{key: "rename", title: locales.CollectionRenameMix()}, func() {
-			keyboard(ui.TextInputBase(&st.renameTo), fieldName).OnSubmit(rename).Key("rename").AutoFocus().Label(locales.RailName()).Style(style.Width(360))
+			keyboard(ui.TextInputBase(&st.renameTo), fieldName).OnSubmit(rename).Key("rename").AutoFocus().Label(locales.RailName()).Style(style.Width(360), style.MaxWidth(style.Percent(100)))
 		}, func() {
 			s.dialogButton("rename-cancel", locales.LibraryCancel(), false).OnClick(func() {
 				st.renaming.Set(false)

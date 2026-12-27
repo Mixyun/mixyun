@@ -444,20 +444,36 @@ func (p *Player) SetShuffle(on bool) { p.do(func() { p.setShuffle(on) }) }
 // ToggleShuffle shuffles or unshuffles.
 func (p *Player) ToggleShuffle() { p.do(func() { p.setShuffle(!p.s.Shuffle) }) }
 
-// CycleRepeat repeats the queue, then the track, then nothing.
-func (p *Player) CycleRepeat() {
+// CyclePlayMode combines the phone's shuffle and repeat control. Change both
+// in the same player command so observers see only the resulting mode.
+func (p *Player) CyclePlayMode() {
 	p.do(func() {
-		switch p.s.Repeat {
-		case RepeatOff:
+		switch {
+		case p.s.Shuffle:
 			p.s.Repeat = RepeatAll
-		case RepeatAll:
-			p.s.Repeat = RepeatOne
+			p.setShuffle(false)
+		case p.s.Repeat == RepeatOff:
+			p.setShuffle(true)
 		default:
-			p.s.Repeat = RepeatOff
+			p.cycleRepeat()
 		}
-		p.report()
-		p.emit(StateChange)
 	})
+}
+
+// CycleRepeat repeats the queue, then the track, then nothing.
+func (p *Player) CycleRepeat() { p.do(p.cycleRepeat) }
+
+func (p *Player) cycleRepeat() {
+	switch p.s.Repeat {
+	case RepeatOff:
+		p.s.Repeat = RepeatAll
+	case RepeatAll:
+		p.s.Repeat = RepeatOne
+	default:
+		p.s.Repeat = RepeatOff
+	}
+	p.report()
+	p.emit(StateChange)
 }
 
 func (p *Player) items(tracks []media.Track) []Item {

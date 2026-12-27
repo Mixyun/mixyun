@@ -87,13 +87,24 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 		s.filterBox(key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
-		sortSel := ui.NewSignal(chosen)
-		s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
-			if i := slices.Index(labels, sortSel.Peek()); i >= 0 && trackSorts[i] != tool.sort {
-				tool.sort = trackSorts[i]
-				s.refreshPageView()
-			}
-		})
+		if s.phone.on {
+			b := s.iconButton(key+"-sort", "sort", locales.TrackToolsSortBy()+" · "+chosen, tool.sort != "order", 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
+			opts := s.phoneMenuOptions(b)
+
+			b.PopoverMenuButton(func(m *ui.Menu) {
+				for i, label := range labels {
+					m.Item(label).Checked(chosen == label).OnClick(func() { tool.sort = trackSorts[i]; s.refreshPageView() })
+				}
+			}, opts)
+		} else {
+			sortSel := ui.NewSignal(chosen)
+			s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+				if i := slices.Index(labels, sortSel.Peek()); i >= 0 && trackSorts[i] != tool.sort {
+					tool.sort = trackSorts[i]
+					s.refreshPageView()
+				}
+			})
+		}
 		if strings.TrimSpace(tool.query) != "" {
 			ui.Text(locales.TrackToolsShown(len(view.tracks), len(tracks))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		}
@@ -132,6 +143,9 @@ func (s *shell) filterBox(key, placeholder, label string, query *string, focus b
 	}
 	boxStyle = append(boxStyle, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent)))
 	box := ui.Row().Style(boxStyle...)
+	if s.phone.on {
+		box.Style(style.Height(44), style.MinWidth(0), style.Grow(1), style.PaddingEnd(4))
+	}
 	q := ui.NewSignal(*query)
 	var in ui.Element
 	box.Children(func() {
@@ -153,6 +167,11 @@ func (s *shell) filterBox(key, placeholder, label string, query *string, focus b
 			s.refreshPageView()
 			return true
 		})
+		if s.phone.on {
+			ui.Show(func() bool { return q.Get() != "" }, func() {
+				s.iconButton(key+"-clear", "close", locales.SearchClear(), false, 18).Style(style.Width(40), style.Height(40), style.NoShrink(true)).OnClick(func() { q.Set(""); *query = ""; clear(); in.Focus(); s.refreshPageView() })
+			})
+		}
 		if focus {
 			in.AutoFocus()
 		}

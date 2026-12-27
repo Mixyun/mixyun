@@ -250,168 +250,97 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 	}
 }
 
-// TestPhoneTabs goes from tab to tab of the phone's bar with a finger. A
-// tab starts the history afresh, with no way back to another; a page it
-// opens has a way back, in the window's own bar where the system shows
-// none, and keeps its tab lit. Settings lists its pages followed by the
-// pages the bar has no room for, and Home shows the search box.
+// Each tab keeps its history until the user taps the selected tab again.
 func TestPhoneTabs(t *testing.T) {
 	for _, size := range testPhones {
 		w, h := size[0], size[1]
+		asDevice(t, "android", w, h)
 		s := newTestShell(t)
 		tt := testerOf(t, s, w, h)
-		show(s, tt, "/")
-		if s.phone.tab != 0 {
-			t.Fatalf("%dx%d: Home shows tab %d", w, h, s.phone.tab)
+		check := func(path string, tab int, back bool) {
+			t.Helper()
+			if s.router.Path() != path || s.phone.tab != tab || s.router.CanGoBack() != back {
+				t.Fatalf("got %q tab %d back %v, want %q tab %d back %v", s.router.Path(), s.phone.tab, s.router.CanGoBack(), path, tab, back)
+			}
 		}
-		if _, ok := tt.Find(locales.TopbarSearch()); !ok {
-			t.Errorf("%dx%d: no search box on Home: %q", w, h, tt.Texts())
-		}
+		check("/", 0, false)
+		tapOn(t, s, tt, locales.RailLikedSongs())
+		check("/library/liked", 0, true)
 		tapTab(s, tt, w, h, 0, 1)
-		if s.router.Path() != "/roam" || s.phone.tab != 1 || s.router.CanGoBack() {
-			t.Fatalf("%dx%d: Roam's tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
-		}
-		if _, ok := tt.Find(locales.TopbarBack()); ok {
-			t.Errorf("%dx%d: a way back on a tab's first page", w, h)
-		}
+		check("/roam", 1, false)
+		tapTab(s, tt, w, h, 0, 2)
+		check("/library", 2, false)
 		tapTab(s, tt, w, h, 0, 3)
-		if s.router.Path() != "/settings" || s.phone.tab != 3 || s.router.CanGoBack() {
-			t.Fatalf("%dx%d: Settings' tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
-		}
+		check("/settings", 3, false)
 		for _, section := range shownSettingsTabs() {
 			label := s.lk.words(s.lk.sentence(settingsTabName(section)))
 			if _, ok := tt.Find(label); !ok {
-				t.Errorf("%dx%d: Settings has no %q: %q", w, h, label, tt.Texts())
-			}
-		}
-		for _, page := range []string{"explore", "podcasts", "stats", "marketplace"} {
-			if _, ok := tt.Find(page); !ok {
-				t.Errorf("%dx%d: Settings has no %s: %q", w, h, page, tt.Texts())
+				t.Errorf("missing setting %q", label)
 			}
 		}
 		tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
-		if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
-			t.Fatalf("%dx%d: Settings' Playback went to %q, tab %d", w, h, s.router.Path(), s.phone.tab)
+		check("/settings/playback", 3, true)
+		tapTab(s, tt, w, h, 0, 0)
+		check("/library/liked", 0, true)
+		tapTab(s, tt, w, h, 0, 0)
+		check("/", 0, false)
+		tapOn(t, s, tt, locales.TopbarSearch())
+		check("/search", 0, true)
+		if !tt.Focused(locales.TopbarSearch()) {
+			t.Error("tapping search did not focus the keyboard")
 		}
+		tapOn(t, s, tt, s.lk.words(locales.ExploreTitle()))
+		check("/explore", 0, true)
+		tapTab(s, tt, w, h, 0, 3)
+		check("/settings/playback", 3, true)
 		tapOn(t, s, tt, locales.TopbarBack())
-		if s.router.Path() != "/settings" {
-			t.Fatalf("%dx%d: back from Playback went to %q", w, h, s.router.Path())
-		}
-		tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 10_000)
-		tt.Advance(time.Second)
-		tapOn(t, s, tt, "stats")
-		if s.router.Path() != "/stats" || s.phone.tab != 3 {
-			t.Fatalf("%dx%d: Settings' stats went to %q, tab %d", w, h, s.router.Path(), s.phone.tab)
-		}
-		tapOn(t, s, tt, locales.TopbarBack())
-		if s.router.Path() != "/settings" {
-			t.Fatalf("%dx%d: back from stats went to %q", w, h, s.router.Path())
-		}
+		check("/settings", 3, false)
 		tapTab(s, tt, w, h, 0, 2)
-		if s.router.Path() != "/library" || s.phone.tab != 2 || s.router.CanGoBack() {
-			t.Errorf("%dx%d: Library's tab went to %q, tab %d, back %v", w, h, s.router.Path(), s.phone.tab, s.router.CanGoBack())
+		check("/library", 2, false)
+	}
+}
+
+// Library destinations stay clear of the floating player on short screens.
+func TestPhoneLibraryDestinations(t *testing.T) {
+	for _, size := range [][2]int{{320, 480}, {390, 844}} {
+		w, h := size[0], size[1]
+		asDevice(t, "android", w, h)
+		s := newTestShell(t)
+		tt := testerOf(t, s, w, h)
+		tt.SetInsets(24, 0, 24, 0)
+		tapTab(s, tt, w, h, 24, 2)
+		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.RailMarketplace(), "/marketplace"}} {
+			tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 10000)
+			tt.Advance(time.Second)
+			label := s.lk.words(dest.label)
+			r, ok := tt.Find(label)
+			if !ok || r.Y+r.H > float32(h-24-phoneFoot) {
+				t.Fatalf("%q doesn't clear navigation: %v", label, r)
+			}
+			tapOn(t, s, tt, label)
+			if s.router.Path() != dest.path {
+				t.Fatalf("tapping %q opened %q", label, s.router.Path())
+			}
+			tapOn(t, s, tt, locales.TopbarBack())
+		}
+		show(s, tt, morePath)
+		tt.Frame()
+		if s.router.Path() != "/settings" || s.phone.tab != 2 {
+			t.Fatalf("legacy route opened %q, tab %d", s.router.Path(), s.phone.tab)
+		}
+		s.set.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourcePodcasts}
+		tapTab(s, tt, w, h, 24, 2)
+		if _, ok := tt.Find(s.lk.words(locales.LibraryPodcasts())); ok {
+			t.Error("disabled podcasts shown")
+		}
+		tapTab(s, tt, w, h, 24, 0)
+		tapOn(t, s, tt, locales.TopbarSearch())
+		if _, ok := tt.Find(s.lk.words(locales.ExploreTitle())); ok {
+			t.Error("disabled explore shown")
 		}
 	}
 }
 
-// TestPhoneMorePages lists under Settings the rail's pages the phone's bar
-// has no room for, with the podcasts, and no Explore while YouTube Music is
-// off, as the rail does. Roam and Settings have tabs of their own.
-func TestPhoneMorePages(t *testing.T) {
-	s := newTestShell(t)
-	ids := func() (out []string) {
-		for _, n := range s.morePages() {
-			out = append(out, n.id)
-		}
-		return out
-	}
-	if got, want := ids(), []string{"explore", "podcasts", "stats", "marketplace"}; !slices.Equal(got, want) {
-		t.Errorf("morePages lists %q, want %q", got, want)
-	}
-	s.set.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourcePodcasts}
-	s.set.SidebarHidden = []string{"roam"}
-	if got, want := ids(), []string{"stats", "marketplace"}; !slices.Equal(got, want) {
-		t.Errorf("without YouTube Music, podcasts and Roam, morePages lists %q, want %q", got, want)
-	}
-}
-
-// TestPhoneSettingsStacksMorePages verifies that the Settings tab stacks the
-// Settings pages above the remaining pages (Explore, Podcasts, Stats,
-// Marketplace) in one scrollable view, keeps the last row clear of the
-// floating bars once scrolled, and redirects the legacy /more route.
-func TestPhoneSettingsStacksMorePages(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		w, h  int
-		glass bool
-	}{
-		{"tall", 390, 844, false},
-		{"compact", 320, 480, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			const top, bottom = 24, 24
-			asDevice(t, "android", tc.w, tc.h)
-			s := newTestShell(t)
-			s.set.FrostedGlass = tc.glass
-			tt := testerOf(t, s, tc.w, tc.h)
-			tt.SetInsets(top, 0, bottom, 0)
-			find := func(label string) ui.Rect {
-				t.Helper()
-				r, ok := tt.Find(label)
-				if !ok {
-					t.Fatalf("no %q on Settings: %q", label, tt.Texts())
-				}
-				return r
-			}
-			tapTab(s, tt, tc.w, tc.h, bottom, 3)
-			if s.router.Path() != "/settings" {
-				t.Fatalf("Settings tab opened %q", s.router.Path())
-			}
-			if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
-				renderTo(t, s, tt, dir, "phone-settings-"+tc.name)
-			}
-			about := find(s.lk.words(s.lk.sentence(locales.SettingsTabAbout())))
-			explore := find(s.lk.words(locales.ExploreTitle()))
-			if about.Y+about.H >= explore.Y {
-				t.Fatalf("More group at %v should sit below Settings group ending at %v", explore, about)
-			}
-			{
-				tt.Scroll(ui.Point{X: float32(tc.w) / 2, Y: 160}, 0, 10_000)
-				tt.Advance(time.Second)
-				playerTop := float32(tc.h - bottom - phoneFoot)
-				market := find(s.lk.words(locales.RailMarketplace()))
-				if market.Y+market.H > playerTop {
-					t.Fatalf("Marketplace at %v did not scroll clear of the player at %v", market, playerTop)
-				}
-			}
-			for _, dest := range []struct {
-				label, path string
-			}{
-				{locales.RailStats(), "/stats"},
-				{locales.RailMarketplace(), "/marketplace"},
-			} {
-				tapTab(s, tt, tc.w, tc.h, bottom, 3)
-				tt.Scroll(ui.Point{X: float32(tc.w) / 2, Y: 160}, 0, 10_000)
-				tt.Advance(time.Second)
-				label := s.lk.words(dest.label)
-				tapOn(t, s, tt, label)
-				if s.router.Path() != dest.path {
-					t.Fatalf("tapping %q opened %q, want %q", label, s.router.Path(), dest.path)
-				}
-			}
-			// Legacy /more route redirects cleanly to /settings.
-			show(s, tt, morePath)
-			tt.Frame()
-			if s.router.Path() != "/settings" || s.phone.tab != 3 {
-				t.Fatalf("legacy %q landed on %q, tab %d", morePath, s.router.Path(), s.phone.tab)
-			}
-		})
-	}
-}
-
-// TestPhoneHeadsUnderTheTabs shows no heading on a page the tabs name
-// (#1032). Its pivots stay, and a page without pivots shows no head at
-// all. A page the tabs don't name keeps its heading.
 func TestPhoneHeadsUnderTheTabs(t *testing.T) {
 	asDevice(t, "android", 360, 800)
 	s := newTestShell(t)
@@ -475,15 +404,16 @@ func TestPhoneSafeArea(t *testing.T) {
 		if !ok || home.Y+home.H > float32(c.h)-c.bottom || home.Y < float32(c.h)-c.bottom-tabBarHeight() {
 			t.Errorf("%dx%d: Home's tab at %v, not in the bar above the home bar's %v", c.w, c.h, home, c.bottom)
 		}
-		play, ok := tt.Find(locales.PlayerPlay())
-		if !ok || play.Y+play.H > float32(c.h)-c.bottom-tabBarHeight() {
-			t.Errorf("%dx%d: the play button at %v, not above the tabs", c.w, c.h, play)
+		if _, ok := tt.Find(locales.PlayerPlay()); !ok || s.phone.foot != phoneFoot {
+			t.Errorf("missing floating player, foot height: %v", s.phone.foot)
 		}
-		// What floats over the page, as the bar of the tracks picked,
-		// keeps above the player bar and the tabs, not the home bar too.
-		if least := phoneBar + tabBarHeight(); s.phone.foot < least || s.phone.foot > least+16 {
-			t.Errorf("%dx%d: the foot is %v tall, want the bars' %v", c.w, c.h, s.phone.foot, least)
+		tt.SetInsets(c.top, 0, 280, 0)
+		tt.Frame()
+		if s.phone.foot != 0 {
+			t.Fatal("keyboard didn't hide navigation")
 		}
+		tt.SetInsets(c.top, 0, c.bottom, 0)
+		tt.Frame()
 		tapTab(s, tt, c.w, c.h, c.bottom, 0)
 		if s.router.Path() != "/" {
 			t.Errorf("%dx%d: Home's tab above the home bar went to %q", c.w, c.h, s.router.Path())
@@ -539,10 +469,14 @@ func TestPhonePlayerBar(t *testing.T) {
 	tt = testerOf(t, s, 390, 844)
 	show(s, tt, "/")
 	if !tt.HasText(s.lk.words(locales.PlayerPickSomething())) {
-		t.Errorf("an empty player bar says nothing: %q", tt.Texts())
+		t.Errorf("missing song picker: %q", tt.Texts())
 	}
 	if _, ok := tt.Find(locales.PlayerOpenNowPlaying()); ok {
 		t.Error("an empty player bar opens now playing")
+	}
+	tapOn(t, s, tt, locales.PlayerPickSomething())
+	if s.router.Path() != "/search" || !tt.Focused(locales.TopbarSearch()) {
+		t.Error("the empty player did not open search")
 	}
 }
 
@@ -586,14 +520,9 @@ func TestPhoneTabPageHasNoTopBar(t *testing.T) {
 	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-library")
 	}
-	s.toTab("/settings")
-	tt.Frame()
-	if _, back := tt.Find(locales.TopbarBack()); back || !tt.HasText(s.lk.words(locales.SettingsTitle())) {
-		t.Errorf("Settings' tab shows the way back %v, heading %v", back, tt.HasText(s.lk.words(locales.SettingsTitle())))
-	}
-	show(s, tt, "/stats")
-	if _, back := tt.Find(locales.TopbarBack()); !back {
-		t.Errorf("Stats, reached from Settings, shows no way back")
+	tapOn(t, s, tt, s.lk.words(locales.LibraryHistory()))
+	if _, back := tt.Find(locales.TopbarBack()); !back || s.router.Path() != "/library/history" {
+		t.Error("history should have a way back to library")
 	}
 }
 
@@ -733,7 +662,75 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
-	if s.router.Path() != "/settings" || s.phone.tab != 3 {
+	if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
 		t.Fatalf("mouse drag 1->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
+}
+
+func TestPhoneTabScroll(t *testing.T) {
+	const w, h = 360, 640
+	asDevice(t, "android", w, h)
+	s := newTestShell(t)
+	tt := testerOf(t, s, w, h)
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(6, 5)}
+	show(s, tt, "/")
+	scrollBy(tt, 220)
+	y := s.pageY()
+	if y < 100 {
+		t.Fatalf("home did not scroll: %v", y)
+	}
+	tapTab(s, tt, w, h, 0, 2)
+	if s.pageY() != 0 {
+		t.Fatalf("new tab inherited scroll %v", s.pageY())
+	}
+	tapTab(s, tt, w, h, 0, 0)
+	if abs32(s.pageY()-y) > 1 {
+		t.Fatalf("home scroll %v, want %v", s.pageY(), y)
+	}
+	tapTab(s, tt, w, h, 0, 0)
+	if s.pageY() != 0 {
+		t.Fatalf("repeat tap left scroll %v", s.pageY())
+	}
+}
+
+func TestPhoneCreateMixWithKeyboard(t *testing.T) {
+	const w, h = 320, 568
+	asDevice(t, "android", w, h)
+	s := newTestShell(t)
+	tt := testerOf(t, s, w, h)
+	tapTab(s, tt, w, h, 0, 2)
+	tapOn(t, s, tt, locales.RailNewMix())
+	tt.SetInsets(24, 0, 240, 0)
+	tt.Frame()
+	tt.Type("Concert")
+	tt.Frame()
+	for _, label := range []string{locales.RailName(), locales.RailCreate()} {
+		r, ok := tt.Find(label)
+		if !ok || r.X < 0 || r.X+r.W > w || r.Y < 24 || r.Y+r.H > h-240 {
+			t.Fatalf("%s outside keyboard-safe area: %v", label, r)
+		}
+	}
+	tapOn(t, s, tt, locales.RailCreate())
+	if len(s.svc.Collection.Playlists()) != 1 || section(s.router.Path()) != "playlist" {
+		t.Fatalf("create opened %q", s.router.Path())
+	}
+}
+
+func TestPhoneTrackActionsBack(t *testing.T) {
+	asDevice(t, "android", 360, 640)
+	s, tt, _ := touchAlbum(t, true, 360, 640)
+	tapOn(t, s, tt, locales.TracksMoreFor("Lantern 1"))
+	settle(tt)
+	if s.actionSheetSignal().Peek() == nil || titlePlaying(t, s) != "" {
+		t.Fatal("more should open actions without starting playback")
+	}
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	if s.actionSheetSignal().Peek() != nil || s.router.Path() != "/album/al-x" {
+		t.Fatal("Back did not dismiss just the track actions")
+	}
+	tapOn(t, s, tt, locales.TracksMoreFor("Lantern 1"))
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelAddToQueue())
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.Title == "Lantern 1" })
 }

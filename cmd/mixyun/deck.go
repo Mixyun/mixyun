@@ -55,6 +55,9 @@ func (s *shell) deckButton(key, name, label string, main, disabled bool) ui.Elem
 func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {
 	c := ui.Current()
 	sl := ui.SliderBase(at, 0, most).Key("seek").Style(style.Height(20), style.Padding(0, 4, 0, 4))
+	if s.phone.on {
+		sl.Style(style.Height(36))
+	}
 	rtl := ui.Untrack(c.Direction) == ui.RightToLeft
 	ink := s.lk.text
 	sl.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -73,7 +76,8 @@ func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {
 			line.X = x
 		}
 		p.Fill(line, withAlpha(ink, 0.88), 1.5)
-		p.Fill(ui.Rect{X: x - knob/2, Y: mid - knob/2, W: knob, H: knob}, ink, knob/2)
+		var thumb ui.Path
+		p.FillPath(thumb.Circle(x, mid, knob/2), ink)
 	})
 	return sl
 }

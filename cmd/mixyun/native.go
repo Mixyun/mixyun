@@ -822,7 +822,7 @@ func (s *shell) restyleAt(now time.Time) {
 	// status bar draws its icons to read on the theme's ground.
 	s.phoneLook(s.phone.on)
 	if onPhone {
-		setBarStyle(barStyleOf(s.lk.dark))
+		setBarStyle(barStyleOf(s.lk.dark || s.phone.sheet))
 	}
 	s.refreshChrome()
 	s.repaintGrounds()
@@ -879,6 +879,9 @@ func (s *shell) followArtwork() {
 				// The palette becomes the new cover's only now: until here
 				// the previous cover's palette stays under its own key.
 				s.artPalette, s.artPaletteOK, s.artPaletteKey = pal, true, key
+				if s.phone.sheet {
+					s.refreshChrome()
+				}
 			}
 			if color != s.artColor {
 				s.artColor = color
@@ -900,7 +903,7 @@ func paletteKey(url string, dark bool) string {
 // wantsArtworkPalette reports whether the cover's palette is used now: by
 // the accent, a theme's ground, or the now playing page's backdrop.
 func (s *shell) wantsArtworkPalette() bool {
-	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
+	return s.phone.sheet || s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
 		(s.set.CoverBackdrop && ui.Untrack(s.router.Path) == "/now-playing")
 }
 
@@ -976,6 +979,9 @@ func (s *shell) promptDialog() {
 		input := ui.TextInput(value)
 		input.OnSubmit(submit)
 		keyboard(input, fieldName).Key("prompt").AutoFocus().Label(p.label).Style(style.Width(360))
+		if s.phone.on {
+			input.Style(style.Width(style.Fill), style.MinHeight(44))
+		}
 	}, func() {
 		s.dialogButton("prompt-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 			open.Set(false)
@@ -1037,11 +1043,20 @@ var setAppearance = func(source mygo.ThemeSource) {
 var copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 
 // navigate shows the page at path.
-func (s *shell) navigate(path string) { s.router.Push(path) }
+func (s *shell) navigate(path string) {
+	if s.phone.on && (path == "/now-playing" || path == "/lyrics") {
+		s.openNowSheet()
+		if path == "/lyrics" {
+			s.phone.pages.pageSignal().Set(sheetLyrics)
+		}
+		return
+	}
+	s.router.Push(path)
+}
 
 // Legacy lyrics links open Now Playing. A search fills the search box too.
 func (s *shell) open(target string) {
-	if target == "/lyrics" {
+	if target == "/lyrics" && !s.phone.on {
 		if s.router.Path() != "/now-playing" {
 			s.navigate("/now-playing")
 		}

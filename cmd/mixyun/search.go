@@ -281,8 +281,11 @@ func (s *shell) searchPage(q string) {
 			}
 			if !s.phone.on {
 				s.pageHeaderCounts(q, pivots, counts, pivotSel)
+			} else if pivotSel != nil {
+				pivots[0] = locales.SearchAllResults()
+				s.chips(pivots, nil, pivotSel)
 			}
-			order := s.searchFilters(q, scopes, pivots)
+			order := s.searchFilters(q, scopes)
 			if s.searchScope == youtubeScope {
 				s.youtubeResults(q, order)
 				return
@@ -311,7 +314,7 @@ func (s *shell) searchPage(q string) {
 				return
 			}
 			ui.Show(func() bool {
-				return !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope)
+				return !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (!s.phone.on && s.searchScope == allScope || s.searchScope == spotifyScope)
 			}, func() {
 				ui.RichText(func() {
 					s.linkOf(locales.SearchSignInSpotify(), "/settings/accounts")
@@ -458,7 +461,7 @@ func (s *shell) searchPage(q string) {
 	})
 }
 
-func (s *shell) searchFilters(q string, scopes []int, pivots []string) string {
+func (s *shell) searchFilters(q string, scopes []int) string {
 	c := ui.Current()
 	order := sortBestMatch
 	rowAttrs := []style.Attr{style.Align(style.Center)}
@@ -470,25 +473,6 @@ func (s *shell) searchFilters(q string, scopes []int, pivots []string) string {
 	}
 	row := ui.Row().Key("search-filters").Style(rowAttrs...)
 	row.Children(func() {
-		if s.phone.on && len(pivots) > 0 {
-			label := pivots[s.searchPivot]
-			if s.searchPivot == 0 {
-				label = locales.SearchAllResults()
-			}
-			s.phoneMenuButton("search-type", label, label, func(m *ui.Menu) {
-				for i, name := range pivots {
-					if i == 0 {
-						name = locales.SearchAllResults()
-					}
-					m.Item(name).Checked(i == s.searchPivot).OnClick(func() {
-						if s.searchPivot != i {
-							s.searchPivot = i
-							s.refreshPageView()
-						}
-					})
-				}
-			})
-		}
 		if len(scopes) > 1 {
 			all := s.searchScopeLabels()
 			if s.phone.on {
@@ -595,8 +579,13 @@ func (s *shell) recentSearches() {
 				s.searchBox.Focus()
 			})
 		})
-	} else if len(searches) == 0 {
-		s.emptyLine(locales.SearchIntro())
+	} else {
+		if s.sourceOn(media.SourceYouTube) {
+			s.listGroup(func() { s.listRow("explore", locales.ExploreTitle(), icon("compass"), "/explore") })
+		}
+		if len(searches) == 0 {
+			s.emptyLine(locales.SearchIntro())
+		}
 	}
 	if len(searches) == 0 {
 		return
@@ -613,7 +602,11 @@ func (s *shell) recentSearches() {
 				chipAttrs = append(chipAttrs, style.BorderWidth(2), style.BorderColor(k.outline), style.Hover(style.Background(k.hover), style.BorderColor(k.outline)))
 			}
 			chip := s.buttonBase().Style(chipAttrs...).Label(q)
+			if s.phone.on {
+				chip.Style(style.Height(44), style.MaxWidth(s.catalogWidth()))
+			}
 			chip.OnClick(func() {
+				s.phone.searchSubmitted = s.phone.on && onPhone
 				s.setSearchQuery(q)
 				s.searchQuerySignal().Set(q)
 				s.navigate(searchPath(q))
@@ -624,6 +617,9 @@ func (s *shell) recentSearches() {
 		}
 	})
 	clear := s.buttonBase().Style(style.Margin(16, 0, 0, 0), style.AlignSelf(style.Start), style.Cursor(style.CursorPointer)).Label(locales.SearchClearRecent())
+	if s.phone.on {
+		clear.Style(style.MinHeight(44))
+	}
 	clear.OnClick(func() {
 		if err := s.svc.Collection.ClearSearches(); err != nil {
 			s.pushNote(noticeOf(err))

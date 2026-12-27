@@ -181,9 +181,22 @@ func (s *shell) searchField() {
 		if !phone {
 			input.Style(style.AlignSelf(style.Stretch))
 			input = input.Placeholder(k.words(locales.RailSearch()))
+		} else {
+			input = input.Placeholder(k.words(locales.HomeSearchMusic()))
+			ui.Show(func() bool { return query.Get() != "" }, func() {
+				s.iconButton("clear-query", "close", locales.SearchClear(), false, 18).Style(style.Width(40), style.Height(40), style.NoShrink(true)).OnClick(func() {
+					s.setSearchQuery("")
+					cb.SetOpen(false)
+					s.router.Replace("/search")
+					input.Focus()
+				})
+			})
 		}
 		s.searchBox = input.FocusBind(s.searchFocused, true)
 		cb.Popup(func(panel ui.Element) {
+			if phone {
+				panel.Hidden(func() bool { return query.Get() == "" })
+			}
 			panel.Style(
 				style.MarginLeft(func() float32 { return box.Bounds().X - input.Bounds().X }),
 				style.MinWidth(func() float32 { return box.Size().Get().Width }),

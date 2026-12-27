@@ -228,7 +228,7 @@ func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, transla
 				s.setTranslate(extra, lines.Language, !extra.translate)
 			})
 		}
-		s.sheetStageButton()
+
 		more := s.iconButton("lyrics-more-sheet", "more", locales.CompactHeadMore(s.lyricsTitle()), false, 18).Style(style.Width(44), style.Height(44))
 		more.PopoverMenuButton(func(menu *ui.Menu) {
 			if lines.Synced {

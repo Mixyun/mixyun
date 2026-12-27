@@ -21,6 +21,10 @@ paragraphs below about iOS say what Mixyun does there.
   one for the emulator, and `android` one of all three, each signed with
   the debug key, as `build/android/mixmusic-<version>.apk`. Android knows
   the app as `app.mixyun` (`android.identifier`).
+  Android builds use `scripts/mygo.mjs` to give MyGo's OpenGL renderer,
+  software renderer and hit tests the same fourth-power superellipse
+  corners. The build uses a temporary Go workspace and a private copy of
+  the pinned MyGo module. Review the geometry changes on MyGo upgrades.
 - **iPhone and iPad**: a Mac with Xcode. `bun run build -- -platform
   ios/simulator` builds the app for the simulator, which
   `xcrun simctl install booted build/ios-simulator/MixMusic.app` installs.
@@ -244,11 +248,12 @@ A phone never quits an app either: the user leaves it, and the system may
 end it in the background without a word, so that the handlers of a quit
 never run (#886). MyGo tells the app's going to the background as the
 computer's sleep (`Power.OnSuspend`), on the main thread, and there
-`save` (`internal/app/flush.go`, `lifecycle.go`) saves at once what
+`SavePending` (`internal/app/flush.go`, `lifecycle.go`) saves at once what
 waits a moment to be saved: what the windows hold back, the queue and the
 volume, the downloads' index, where episodes were left and the settings.
-It saves as a computer goes to sleep too. What only a quit does waits for
-one: the backup of each quit, and the end of following `settings.json`.
+It saves as a computer goes to sleep too. Plugins keep running so QR
+sign-in can finish while the user switches apps. Quitting stops the
+plugins and the settings watcher and runs the backup configured for quit.
 MyGo also asks what to keep as the app goes to the background
 (`App.OnSaveState`): the main window keeps the page it shows and how far
 it scrolled (`place.go`). The next start gets them back
@@ -269,15 +274,13 @@ bar or side panel:
 - Under them, a player bar of one row: the artwork, the title and the
   artists, which open the now playing sheet, then like, play or pause and
   next, over a line that fills as the track plays.
-- The now playing sheet (#890, `nowsheet.go`) is MyGo's `mobile.Sheet`,
-  as tall as the window under its status bar, over the page. Its pages,
-  in a `mobile.PageView` that a finger swipes and its chips choose, hold
-  the cover with the transport and the seek bar, the lyrics (their own
-  `lyricsView.sheet`, with the full-screen lyrics and their search), and
-  the queue (`queueEntries`, the queue panel's list). A swipe down, a tap
-  above it, back and its button close it, and so does a link in it that
-  shows another page, as an artist's, or a window that widens past a
-  phone's. It shows the picture of the music video that plays, or the
+- The now playing sheet (#890, `nowsheet.go`) fills the screen. The
+  cover colours extend under both system bars. A horizontal pager switches
+  between the cover and lyrics while the controls stay above the navigation
+  inset. The queue opens as a second half-height `mobile.Sheet` from either
+  player. Back or a downward swipe dismisses the top sheet. Navigation to
+  another page and switching to a wide layout close both sheets.
+  It shows the picture of the music video that plays, or the
   clip of the album that loops, in place of the cover, as the now playing
   page does (`sheetSleeve`, #904), under the box that keeps the finger
   from the page and opens the track's menu. The picture's page may play

@@ -369,8 +369,9 @@ type App struct {
 	// profileErrs is why the accounts' profiles could not be read, until
 	// they are, or the user signs in or out.
 	profileErrs profileErrors
-	// flushers save what the windows hold back, as MixMusic quits.
-	flushers []*func()
+	// flushers run on suspend and quit. quitHooks run only at shutdown.
+	flushers  []*func()
+	quitHooks []func()
 	// stopWatch stops the watch of settings.json, as MixMusic quits.
 	stopWatch context.CancelFunc
 

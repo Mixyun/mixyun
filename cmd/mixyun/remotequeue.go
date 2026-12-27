@@ -85,12 +85,16 @@ func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 			remove()
 		})
 	})
-	row.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 {
-			play()
-		}
-	})
-	row.Drag(remoteDrag{t.Entry})
+	if s.phone.on {
+		row.OnClick(play)
+	} else {
+		row.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 {
+				play()
+			}
+		})
+		row.Drag(remoteDrag{t.Entry})
+	}
 	row.OnDragging(func(on bool) { dragging.Set(on) })
 	row.OnDragOver(func(_ remoteDrag, on bool) { over.Set(on) })
 	row.OnDrop(func(d remoteDrag, _ ui.Point) {
@@ -100,6 +104,9 @@ func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 	})
 	row.OnHover(func(in bool) { hovered.Set(hoverAllowed && in) })
 	row.Children(func() {
+		if s.phone.on {
+			s.gripDrag("remote-grip-"+t.Entry, remoteDrag{t.Entry})
+		}
 		art := s.buttonBase().Style(style.Width(40), style.Height(40), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.RemoteQueuePlayOn(t.Title, name))
 		art.OnClick(func() {
 			play()
@@ -122,7 +129,7 @@ func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 				ui.Text(strings.Join(t.Artists, ", ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 			}
 		})
-		ui.Show(hovered, func() {
+		ui.Show(func() bool { return s.phone.on || hovered.Get() }, func() {
 			s.iconButton("rq-remove-"+t.Entry, "close", locales.RemoteQueueRemoveOn(t.Title, name), false, 14).OnClick(func() {
 				remove()
 			})

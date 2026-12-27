@@ -164,10 +164,7 @@ func (s *shell) settingsPage(tab, q string) {
 	// search box under them, and scroll with it.
 	switch {
 	case s.phone.on:
-		// A phone's settings are two levels: the sections listed under the
-		// search box, followed by the pages the tab bar has no room for, and
-		// a section's page, which the section's row opens over the list, as
-		// a phone's settings do.
+
 		s.pageScroll(func() {
 			hasSection := tab != ""
 			if hasSection {
@@ -189,7 +186,7 @@ func (s *shell) settingsPage(tab, q string) {
 			if hasSection {
 				findWrap.Hidden(func() bool { return !pg.searchingQ(pg.query.Get()) })
 			}
-			// The sections list, with the pages the tab bar has no room for.
+			// The sections list.
 			listView := ui.Column()
 			if !hasSection {
 				listView.Children(func() {
@@ -203,7 +200,7 @@ func (s *shell) settingsPage(tab, q string) {
 							}
 						})
 					}
-					s.phoneMoreGroup()
+
 				})
 				listView.Hidden(func() bool { return pg.searchingQ(pg.query.Get()) })
 			}
@@ -243,7 +240,7 @@ func (s *shell) settingsHeading(title func() string) {
 	k := &s.lk
 	s.headTitle = k.sentence(title())
 	if !tabBarNames(s) {
-		attrs := []style.Attr{style.FontSize(k.size(1.875)), style.FontWeight(650), style.Padding(12, 0, 20)}
+		attrs := []style.Attr{style.FontSize(k.size(1.5)), style.FontWeight(650), style.Padding(6, 0, 14)}
 		if !s.phone.on {
 			tok := k.tokens()
 			attrs = append(attrs,

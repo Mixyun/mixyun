@@ -145,7 +145,12 @@ func (s *shell) homePage() {
 				// A phone's Home has the search box over it: no tile to search.
 				if last != nil || !s.phone.on {
 					s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
-						if last != nil {
+						if cur, ok := s.st.Current(); s.phone.on && ok && last != nil && cur.Track.ID == last.ID {
+							if !s.st.Playing && !s.st.Loading {
+								s.p.Toggle()
+							}
+							s.openNowSheet()
+						} else if last != nil {
 							s.playTracks([]media.Track{*last}, 0)
 						} else {
 							s.navigate("/search")
@@ -200,7 +205,11 @@ func (s *shell) homePage() {
 					})
 				default:
 					key := g.key
-					s.problem(g.err, func() { s.forget(key) })
+					if s.phone.on {
+						s.phoneSourceError(g)
+					} else {
+						s.problem(g.err, func() { s.forget(key) })
+					}
 					// Offline, the downloads still play: they're offered once,
 					// under the first service that failed.
 					if !failed && !networkOnline(s) && s.kept.Status().Tracks > 0 {
@@ -294,6 +303,15 @@ func (s *shell) pageScroll(content func()) {
 			top = s.phonePageTop()
 		}
 		colAttrs := []style.Attr{style.Padding(top, s.lk.gutter, bottom, s.lk.gutter)}
+		if s.phone.on {
+			safe := ui.Current().SafeArea()
+			colAttrs = append(colAttrs, style.Dynamic(func() style.Attr {
+				if safe.Get().Bottom > 120 {
+					return style.PaddingBottom(phoneFloat)
+				}
+				return style.PaddingBottom(bottom)
+			}))
+		}
 		col := ui.Column().Key("page-content")
 		if track != nil {
 			s.takeContent(page, col)
@@ -312,4 +330,22 @@ func (s *shell) pageScroll(content func()) {
 	case track != nil:
 		page.TrackScroll(track).OnScroll(s.pullInput)
 	}
+}
+
+// Keep lengthy connection errors from displacing the working shelves.
+func (s *shell) phoneSourceError(g *homeGroup) {
+	k := &s.lk
+	expanded := ui.NewSignal(false)
+	ui.Column().Key("offline-"+g.key).Style(style.Background(k.surface), style.Radius(14), style.Padding(8, 12), style.Gap(8), style.Margin(0, 0, 12)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
+			details := s.buttonBase().Key("details").Style(style.Grow(1), style.MinWidth(0), style.Height(46), style.Justify(style.Start), style.Gap(8)).Expanded(expanded.Get).Label(locales.PlaybackErrorsDetailsOf(sourceName(g.source)))
+			details.OnClick(func() { expanded.Set(!expanded.Peek()) })
+			details.Children(func() {
+				ui.Text(sourceName(g.source)).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MinWidth(0), style.SingleLine(true))
+				ui.Icon(icon("chevronDown")).Style(style.FontSize(16), style.TextColor(k.muted))
+			})
+			s.button("retry", locales.WidgetsTryAgain(), false).OnClick(func() { s.forget(g.key) })
+		})
+		ui.Show(expanded, func() { ui.Text(g.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)) })
+	})
 }

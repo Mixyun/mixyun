@@ -18,6 +18,8 @@ import (
 // immersive player draws its backdrop and highlights with, and the base
 // of the shared design tokens.
 type Palette struct {
+	// Regions holds the top left, top right, bottom left and bottom right cover colours.
+	Regions    [4]color.RGBA
 	Accent     color.RGBA
 	Background color.RGBA
 	Surface    color.RGBA
@@ -38,8 +40,27 @@ func PickPalette(img image.Image, dark bool) Palette {
 		return FallbackPalette(defaultAccent, dark)
 	}
 	accent := Pick(img)
-	avg := averageColor(img)
-	return paletteOf(avg, accent, dark)
+	bounds := img.Bounds()
+	avg := averageColor(img, bounds)
+	pal := paletteOf(avg, accent, dark)
+	mid := bounds.Min.Add(bounds.Size().Div(2))
+	for i := range pal.Regions {
+		region := bounds
+		if i%2 == 0 {
+			region.Max.X = mid.X
+		} else {
+			region.Min.X = mid.X
+		}
+		if i < 2 {
+			region.Max.Y = mid.Y
+		} else {
+			region.Min.Y = mid.Y
+		}
+		if !region.Empty() {
+			pal.Regions[i] = averageColor(img, region)
+		}
+	}
+	return pal
 }
 
 // FallbackPalette returns the palette used when no cover is available,
@@ -91,6 +112,7 @@ func paletteOf(avg, accent color.RGBA, dark bool) Palette {
 	ink := inkOn(bg)
 	muted := readableAt(mixRGB(ink, bg, 0.38), bg, 4.5)
 	return Palette{
+		Regions:    [4]color.RGBA{avg, avg, avg, avg},
 		Accent:     accent,
 		Background: bg,
 		Surface:    surface,
@@ -101,8 +123,7 @@ func paletteOf(avg, accent color.RGBA, dark bool) Palette {
 
 // averageColor is the mean colour of img, sampled on the same grid as
 // Pick so that it stays cheap on large covers.
-func averageColor(img image.Image) color.RGBA {
-	bounds := img.Bounds()
+func averageColor(img image.Image, bounds image.Rectangle) color.RGBA {
 	stepX := max(bounds.Dx()/48, 1)
 	stepY := max(bounds.Dy()/48, 1)
 	var r, g, b, n float64
