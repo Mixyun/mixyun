@@ -22,6 +22,7 @@ type AuthHooks struct {
 
 type AccountStatus struct {
 	SignedIn bool   `json:"signedIn"`
+	ID       string `json:"-"` // Source-scoped identity; never publish it in status JSON.
 	Name     string `json:"name"`
 	Avatar   string `json:"avatar"`
 	Benefit  string `json:"benefit"`
@@ -65,8 +66,22 @@ func (r *Registry) entry(source media.Source) (*Entry, error) {
 	return entry, nil
 }
 
+// An account read must still belong to the same plugin instance and session
+// when its asynchronous callback returns. Never hold the lock across JS.
+func (r *Registry) accountEntry(source media.Source) (*Entry, uint64, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entry := r.bySource[source]
+	if entry == nil {
+		return nil, 0, ErrDisabled
+	}
+	return entry, entry.accountRevision, nil
+}
+
+var ErrAccountChanged = errors.New("plugin account changed; refresh and try again")
+
 func (r *Registry) Account(ctx context.Context, source media.Source) (AccountStatus, error) {
-	entry, err := r.entry(source)
+	entry, rev, err := r.accountEntry(source)
 	if err != nil {
 		return AccountStatus{}, err
 	}
@@ -74,9 +89,25 @@ func (r *Registry) Account(ctx context.Context, source media.Source) (AccountSta
 		return AccountStatus{}, errors.New("this source has no account")
 	}
 	status, err := entry.auth.Status(ctx)
-	if err != nil || !status.SignedIn {
+	if err != nil {
 		return AccountStatus{}, err
 	}
+	if !status.SignedIn {
+		status = AccountStatus{}
+	}
+	// Reject malformed identifiers whole: trimming or truncating could merge accounts.
+	if !media.ValidPluginNative(status.ID) {
+		status.ID = ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bySource[source] != entry || entry.accountRevision != rev {
+		return AccountStatus{}, ErrAccountChanged
+	}
+	if entry.accountKnown && (entry.signedIn != status.SignedIn || entry.accountID != status.ID) {
+		r.resetAccountLocked(entry)
+	}
+	entry.accountKnown, entry.signedIn, entry.accountID = true, status.SignedIn, status.ID
 	status.Name = truncateUTF8(strings.TrimSpace(status.Name), 256)
 	status.Benefit = truncateUTF8(strings.TrimSpace(status.Benefit), 256)
 	status.Avatar = sanitizePageURL(entry, status.Avatar)
@@ -195,21 +226,27 @@ func (r *Registry) accountChanged(entry *Entry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.bySource[entry.Source] == entry {
-		r.revision++
-		entry.accountRevision = r.revision
-		entry.details = nil
-		entry.access = nil
-		for token, held := range r.held {
-			if held.Source == entry.Source {
-				delete(r.held, token)
-			}
+		r.resetAccountLocked(entry)
+	}
+}
+
+func (r *Registry) resetAccountLocked(entry *Entry) {
+	entry.accountKnown, entry.signedIn, entry.accountID = false, false, ""
+	r.dropTracks(entry.Source)
+	r.revision++
+	entry.accountRevision = r.revision
+	entry.details = nil
+	entry.access = nil
+	for token, held := range r.held {
+		if held.Source == entry.Source {
+			delete(r.held, token)
 		}
 	}
 }
 
 // PersonalPlaylists returns the source's playlist summaries for Library.
 func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) ([]media.Playlist, error) {
-	entry, err := r.entry(source)
+	entry, rev, err := r.accountEntry(source)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +257,13 @@ func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) (
 	if err != nil {
 		return nil, err
 	}
-	return playlistSummaries(entry, lists, 1000), nil
+	out := playlistSummaries(entry, lists, 1000)
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.bySource[source] != entry || entry.accountRevision != rev {
+		return nil, ErrAccountChanged
+	}
+	return out, nil
 }
 
 func playlistSummaries(entry *Entry, lists []media.Playlist, limit int) []media.Playlist {
@@ -244,7 +287,7 @@ func playlistSummaries(entry *Entry, lists []media.Playlist, limit int) []media.
 
 // Liked returns a source's personal liked tracks with canonical IDs.
 func (r *Registry) Liked(ctx context.Context, source media.Source) ([]media.Track, error) {
-	entry, err := r.entry(source)
+	entry, rev, err := r.accountEntry(source)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +299,12 @@ func (r *Registry) Liked(ctx context.Context, source media.Source) ([]media.Trac
 		return nil, err
 	}
 	out := sanitizeTracks(entry, tracks, 5000)
-	r.rememberTracks(entry, out)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bySource[source] != entry || entry.accountRevision != rev {
+		return nil, ErrAccountChanged
+	}
+	r.rememberTracksLocked(out)
 	return out, nil
 }
 
@@ -269,7 +317,7 @@ type HomeShelf struct {
 }
 
 func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf, error) {
-	entry, err := r.entry(source)
+	entry, rev, err := r.accountEntry(source)
 	if err != nil || entry.home == nil {
 		return nil, err
 	}
@@ -277,6 +325,7 @@ func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf
 	if err != nil {
 		return nil, err
 	}
+	var cache []media.Track
 	var out []media.Shelf
 	seen := make(map[string]bool)
 	for _, shelf := range shelves {
@@ -289,7 +338,7 @@ func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf
 		for i := range tracks {
 			sh.Items = append(sh.Items, media.Item{Kind: media.ItemTrack, Track: &tracks[i]})
 		}
-		r.rememberTracks(entry, tracks)
+		cache = append(cache, tracks...)
 		if entry.Playlist {
 			for _, p := range playlistSummaries(entry, shelf.Playlists, 40-len(sh.Items)) {
 				sh.Items = append(sh.Items, media.Item{Kind: media.ItemPlaylist, Playlist: &p})
@@ -303,6 +352,12 @@ func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf
 			break
 		}
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bySource[source] != entry || entry.accountRevision != rev {
+		return nil, ErrAccountChanged
+	}
+	r.rememberTracksLocked(cache)
 	return out, nil
 }
 

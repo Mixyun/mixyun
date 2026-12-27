@@ -51,7 +51,7 @@ export default function activate(api) {
     async radio(seed) { return { tracks: [mkTrack(two, "Like")] }; },
     async suggestions(query) { return { searches: ["a", "a", "b"], tracks: [mkTrack(one, "S")] }; },
     auth: {
-      status() { return { signedIn: true, name: " User ", avatar: "http://localhost/" }; },
+      status() { return { signedIn: true, id: "000123", name: " User ", avatar: "http://localhost/" }; },
       signOut() {},
       qr: {
         start() { return { url: "https://music.kugou.com/login?key=demo", key: "demo" }; },
@@ -107,7 +107,7 @@ func TestPluginSourceExtendedCapabilities(t *testing.T) {
 		t.Fatal("missing cached access")
 	}
 	st, err := reg.Account(ctx, source)
-	if err != nil || !st.SignedIn || st.Name != "User" || st.Avatar != "" {
+	if err != nil || !st.SignedIn || st.ID != "000123" || st.Name != "User" || st.Avatar != "" {
 		t.Fatalf("account = %+v, %v", st, err)
 	}
 	qr, err := reg.QRStart(ctx, source, entry.Generation)

@@ -1,0 +1,1 @@
+- Keep word-by-word lyrics in sync when changing playback speed between progress updates, including with Reduce Motion enabled (#110).
