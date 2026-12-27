@@ -66,6 +66,12 @@ const (
 	phoneTabMaxSpring = 18
 )
 
+// A tab keeps the scroll position of each location in its own history.
+type phoneStack struct {
+	router  *ui.Router
+	scrolls map[string]*ui.ScrollState
+}
+
 // phoneState is what the main window keeps of the phone's layout.
 type phoneState struct {
 	// on is set while the frame lays the window out as a phone's.
@@ -76,11 +82,8 @@ type phoneState struct {
 	tabDrag phoneTabDrag
 	glows   [4]*ui.AnimatedColor
 	actions *ui.Signal[*phoneTrackActions]
-	// Each tab owns its navigation history. The window reuses one scroll
-	// handle, so save its position before unmounting the active router.
-	stacks        [len(phoneTabs)]*ui.Router
-	offsets       [len(phoneTabs)]float32
-	restoreScroll bool
+	// Only inactive stacks live here. The shell owns the active one.
+	stacks [len(phoneTabs)]phoneStack
 
 	// foot is how tall the bars at the foot were as laid out last: the
 	// player bar and the tabs, which what floats over the pages, as the
@@ -92,6 +95,7 @@ type phoneState struct {
 	sheetAt          string
 	queue            *ui.Signal[bool]
 	queueAt          string
+	queueScroll      *ui.ScrollState
 	timingTrack      string
 	pages            sheetPagerState
 	search           phoneSearchScroll
@@ -146,12 +150,6 @@ func (s *shell) usePhone() {
 func (s *shell) applyPhoneSize(w, h float32) {
 	on := w < phoneWidth
 	if on && !s.phone.on {
-		// Desktop navigation may have moved the shared router to a different tab.
-		for i, r := range s.phone.stacks {
-			if r == s.router {
-				s.phone.stacks[i] = nil
-			}
-		}
 		if s.router.Path() == "/now-playing" {
 			if s.router.CanGoBack() {
 				s.router.Back()
@@ -171,7 +169,8 @@ func (s *shell) applyPhoneSize(w, h float32) {
 			s.router.Replace(root)
 			s.router.Push(location)
 		}
-		s.phone.stacks[s.phone.tab] = s.router
+		// A wide window may have navigated to another tab in the meantime.
+		s.phone.stacks[s.phone.tab] = phoneStack{}
 	}
 	s.phone.on = on
 	s.phoneLook(on)
@@ -183,12 +182,7 @@ func (s *shell) applyPhoneSize(w, h float32) {
 		k.cover = min(designOf(s.set.Layout).cover, 148, max(1, available))
 	} else {
 		// A window that widens shows the computer's now playing.
-		s.phone.sheet = false
-		s.sheetOpenSignal().Set(false)
-		s.queueOpenSignal().Set(false)
-		if s.phone.actions != nil {
-			s.phone.actions.Set(nil)
-		}
+		s.closePhoneSheets()
 	}
 	if (w <= narrowWidth) != s.narrow {
 		s.narrow, s.narrowFold = w <= narrowWidth, nil
@@ -307,10 +301,9 @@ func (s *shell) phoneTopBar() {
 }
 
 // phoneTabBar is the bar of the tabs along the window's foot, a pill that
-// floats over it: Home, Library and Settings, icons that their labels
-// name to a screen reader. A tab shows its page afresh, as the first of the
-// history, as a phone's tabs do: there is no way back to another tab. The tab
-// shown, tapped again, goes back to its first page. Dragging horizontally
+// floats over it: Home, Roam, Library and Settings, icons that their labels
+// name to a screen reader. Each tab resumes its own history. Tapping the
+// selected tab again returns to the top of its first page. Dragging horizontally
 // across the bar slides the active pill across tabs and switches on release.
 // The keyboard covers it, as it does the system's bars.
 func (s *shell) phoneTabBar() {
@@ -552,25 +545,24 @@ func (s *shell) toTab(path string) {
 				s.home.editing.Set(false)
 				s.setSearchQuery("")
 			}
-			s.router.Go(-1 << 20)
-			if s.router.Location() != path {
-				s.router.Replace(path)
+			s.router.Reset(path)
+			if root := s.pageScrolls[path]; root != nil {
+				root.ScrollTo(0, 0)
 			}
-			s.pageScrolled().ScrollTo(0, 0)
-			p.offsets[i] = 0
-		} else {
-			p.offsets[p.tab] = s.pageY()
-			p.stacks[p.tab] = s.router
-			if p.stacks[i] == nil {
-				p.stacks[i] = ui.NewRouter(path)
-				p.stacks[i].Transition = ui.PageFade
-			}
-			p.tab = i
-			s.router = p.stacks[i]
-			s.here = shownPage{}
-			s.refreshChrome()
-			p.restoreScroll = true
+			return
 		}
+		p.stacks[p.tab] = phoneStack{router: s.router, scrolls: s.pageScrolls}
+		next := p.stacks[i]
+		if next.router == nil {
+			next.router = ui.NewRouter(path)
+			next.router.Transition = ui.PageFade
+			next.scrolls = make(map[string]*ui.ScrollState)
+		}
+		p.stacks[i] = phoneStack{}
+		p.tab = i
+		s.router, s.pageScrolls = next.router, next.scrolls
+		s.here = shownPage{}
+		s.refreshChrome()
 		return
 	}
 }

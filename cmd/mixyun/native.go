@@ -1051,6 +1051,11 @@ func (s *shell) navigate(path string) {
 		}
 		return
 	}
+	// Pushing the current location produces no route change to dismiss the sheets.
+	if s.phone.on && path == s.router.Location() {
+		s.closePhoneSheets()
+		return
+	}
 	s.router.Push(path)
 }
 

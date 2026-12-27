@@ -543,6 +543,101 @@ func TestPhoneQueueShortcutAndTouch(t *testing.T) {
 	}
 }
 
+// A second controller can reorder the queue between press and release.
+// Two occurrences of the same track must still be independently removable.
+func TestPhoneQueueMenuFollowsEntry(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	s.p.PlayTracks([]media.Track{testTracks[0], testTracks[1], testTracks[1]}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 390, 844)
+	tapOn(t, s, tt, locales.PlayerQueue())
+	settle(tt)
+	tapOn(t, s, tt, locales.TracksMoreFor(testTracks[1].Title))
+	settle(tt)
+	a := s.actionSheetSignal().Peek()
+	if a == nil || a.uid == "" {
+		t.Fatal("missing queue actions")
+	}
+	tapOn(t, s, tt, locales.CollectionMore())
+	settle(tt)
+	remove, ok := tt.AccessByRole(ui.RoleMenuItem, locales.PanelRemoveFromQueue())
+	if !ok {
+		t.Fatalf("missing removal in %q", menuLabels(tt))
+	}
+	before := s.p.State().Queue
+	pos := ui.Point{X: remove.Bounds.X + 10, Y: remove.Bounds.Y + remove.Bounds.H/2}
+	tt.FingerDown(pos)
+	s.p.MoveEntry(before[1].UID, before[2].UID)
+	s.settle(t, func(st player.State) bool { return st.Queue[1].UID == before[2].UID })
+	tt.FingerUp(pos)
+	settle(tt)
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 2 })
+	if got := s.p.State().Queue[1].UID; got == a.uid {
+		t.Errorf("removed the wrong occurrence, selected UID %q remains", got)
+	}
+}
+
+func TestPhoneQueueScrollAfterRemoval(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	album := pullAlbum(s, 50)
+	s.p.PlayTracks(album.value.Tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 390, 844)
+	tapOn(t, s, tt, locales.PlayerQueue())
+	settle(tt)
+	tt.Scroll(ui.Point{X: 150, Y: 680}, 0, 600)
+	settle(tt)
+	before, ok := tt.Find("Lantern 13")
+	if !ok || before.Y < 422 || before.Y+before.H > 844 {
+		t.Fatalf("queue did not scroll to the target: %v", before)
+	}
+	tapOn(t, s, tt, locales.TracksMoreFor("Lantern 13"))
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelRemoveFromQueue())
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 49 })
+	settle(tt)
+	if after, ok := tt.Find("Lantern 14"); !ok || abs32(after.Y-before.Y) > 1 {
+		t.Errorf("next row moved to %v, want %v", after, before)
+	}
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	tapOn(t, s, tt, locales.PlayerQueue())
+	settle(tt)
+	if y := s.phone.queueScroll.Y(); y != 0 {
+		t.Errorf("queue reopened at %v", y)
+	}
+}
+
+func TestPhoneGoToAlbumAlreadyShowing(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	album := pullAlbum(s, 10).value
+	album.Tracks[1].Album = &media.Ref{ID: album.ID, Name: album.Title}
+	s.p.PlayTracks(album.Tracks, 1)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 390, 844)
+	path := albumPath(album.ID)
+	show(s, tt, path)
+	for _, button := range []string{locales.PlayerOpenNowPlaying(), locales.PlayerQueue()} {
+		tapOn(t, s, tt, button)
+		settle(tt)
+		more := sheetControl(t, tt, locales.TracksMoreFor(album.Tracks[1].Title))
+		tap(s, tt, more.X+more.W/2, more.Y+more.H/2)
+		settle(tt)
+		tapOn(t, s, tt, locales.PanelGoToAlbum())
+		settle(tt)
+		if s.router.Location() != path || s.phone.sheet || s.queueOpenSignal().Peek() || s.actionSheetSignal().Peek() != nil {
+			t.Fatalf("going to the album from %q did not reveal %q", button, path)
+		}
+	}
+	s.router.Back()
+	if s.router.Location() != "/" {
+		t.Errorf("album navigation added history: back to %q", s.router.Location())
+	}
+}
+
 // Swiping the credits should scroll a long queue, even though its rows
 // support both tapping and drag-and-drop.
 func TestPhoneQueueScroll(t *testing.T) {

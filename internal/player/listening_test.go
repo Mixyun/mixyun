@@ -111,6 +111,13 @@ func TestStateRoamingLifecycle(t *testing.T) {
 	h.p.PlayEndless(queue, func(context.Context) ([]media.Track, error) { return nil, nil })
 	h.wait("roaming active again", func(p *Player) bool { return p.s.Roaming })
 
+	h.p.RemoveEntry(h.uid("two"))
+	h.wait("roaming cleared on tail removal", func(p *Player) bool {
+		return len(p.s.Queue) == 1 && !p.s.Roaming && p.more == nil && p.nextBatch == nil
+	})
+
+	h.p.PlayEndless(queue, func(context.Context) ([]media.Track, error) { return nil, nil })
+	h.wait("roaming before replacement", func(p *Player) bool { return p.s.Roaming })
 	h.p.PlayTracks(tracks("three"), 0)
 	h.wait("roaming cleared on PlayTracks", func(p *Player) bool { return !p.s.Roaming })
 }

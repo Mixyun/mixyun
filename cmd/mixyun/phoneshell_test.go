@@ -693,6 +693,51 @@ func TestPhoneTabScroll(t *testing.T) {
 	}
 }
 
+func TestPhoneTabScrollHistory(t *testing.T) {
+	const w, h = 360, 640
+	asDevice(t, "android", w, h)
+	s := newTestShell(t)
+	tt := testerOf(t, s, w, h)
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(8, 5)}
+	show(s, tt, "/")
+	scrollBy(tt, 260)
+	if s.pageY() < 100 {
+		t.Fatal("home did not scroll")
+	}
+	tapTab(s, tt, w, h, 0, 2)
+	tapTab(s, tt, w, h, 0, 0)
+	album := pullAlbum(s, 35)
+	path := albumPath(album.value.ID)
+	show(s, tt, path)
+	if y := s.pageY(); y != 0 {
+		t.Errorf("new album inherited home scroll %v", y)
+	}
+	scrollBy(tt, 260)
+	first := s.pageY()
+	tapTab(s, tt, w, h, 0, 2)
+	show(s, tt, path)
+	if y := s.pageY(); y != 0 {
+		t.Errorf("library inherited another tab's album scroll %v", y)
+	}
+	scrollBy(tt, 180)
+	second := s.pageY()
+	if first <= 0 || second <= 0 || first == second {
+		t.Fatalf("expected distinct scroll positions, got %v and %v", first, second)
+	}
+	tapTab(s, tt, w, h, 0, 0)
+	if s.router.Location() != path || s.pageY() != first {
+		t.Errorf("home resumed at %q, %v, want %q, %v", s.router.Location(), s.pageY(), path, first)
+	}
+	tapTab(s, tt, w, h, 0, 0)
+	if s.router.Location() != "/" || s.pageY() != 0 || s.router.CanGoBack() {
+		t.Errorf("retap left home at %q, %v", s.router.Location(), s.pageY())
+	}
+	tapTab(s, tt, w, h, 0, 2)
+	if s.router.Location() != path || s.pageY() != second {
+		t.Errorf("library resumed at %q, %v, want %q, %v", s.router.Location(), s.pageY(), path, second)
+	}
+}
+
 func TestPhoneCreateMixWithKeyboard(t *testing.T) {
 	const w, h = 320, 568
 	asDevice(t, "android", w, h)

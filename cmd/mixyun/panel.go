@@ -73,7 +73,7 @@ func (s *shell) panelHead(title string, actions func()) {
 // queuePanel lists the track playing, and what plays next.
 func (s *shell) queuePanel() {
 	s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
-	s.queueEntries()
+	s.queueScroll(false, ui.NewScrollState())
 }
 
 // The deck already shows the current song. Give the first upcoming track
@@ -98,7 +98,7 @@ func (s *shell) playbackQueue(stacked bool) {
 			s.clearQueueButton()
 			s.closeQueueButton(title)
 		})
-		s.queueScroll(true)
+		s.queueScroll(true, ui.NewScrollState())
 	})
 }
 
@@ -138,13 +138,8 @@ func (s *shell) clearQueueButton() {
 	})
 }
 
-// queueEntries is the track playing and what plays next, as the queue panel
-// and the phone's now playing sheet list them.
-func (s *shell) queueEntries() {
-	s.queueScroll(false)
-}
-
-func (s *shell) queueScroll(upcomingOnly bool) {
+// The phone sheet keeps its scroll state across edits until it closes.
+func (s *shell) queueScroll(upcomingOnly bool, scrollState *ui.ScrollState) {
 	k := &s.lk
 	q, at := s.st.Queue, s.st.Index
 	upcoming := s.upcoming()
@@ -152,7 +147,6 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	if upcomingOnly {
 		scrollAttrs = append(scrollAttrs, mygostyle.Padding(0, 0, 16, 0))
 	}
-	scrollState := ui.NewScrollState()
 	scroll := ui.ScrollView().Style(scrollAttrs...).TrackScroll(scrollState)
 	seen := false
 	ui.Watch(func() float32 { return scrollState.Y() }, func(y, _ float32) {
@@ -257,7 +251,7 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	}
 	row := ui.Row().Key("q-" + it.UID).Style(rowAttrs...)
 	row.OnHover(hovered.Set)
-	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
+	row.ContextMenu(func(m *ui.Menu) { s.trackMenuForEntry(m, t, it.UID) })
 	if s.phone.on {
 		row.Style(mygostyle.Gap(8), mygostyle.Radius(phoneBlockRadius), mygostyle.Align(mygostyle.Center))
 		if !current {
@@ -366,7 +360,7 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 		if playback {
 			ui.Row().Style(mygostyle.Width(40), mygostyle.NoShrink(true), mygostyle.Justify(mygostyle.End)).Children(func() {
 				ui.Show(func() bool { return !current && hovered.Get() }, func() {
-					s.removeQueueButton(it, i)
+					s.removeQueueButton(it)
 				}, func() {
 					if t.DurationMs > 0 {
 						ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
@@ -384,14 +378,14 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
 		}
 		ui.Show(func() bool { return !current && hovered.Get() }, func() {
-			s.removeQueueButton(it, i)
+			s.removeQueueButton(it)
 		})
 	})
 }
 
-func (s *shell) removeQueueButton(it player.Item, i int) {
+func (s *shell) removeQueueButton(it player.Item) {
 	s.iconButton("q-remove-"+it.UID, "close", locales.PanelRemoveTrack(it.Track.Title), false, 14).OnClick(func() {
-		s.p.RemoveAt(i)
+		s.p.RemoveEntry(it.UID)
 	})
 }
 
@@ -1249,12 +1243,11 @@ func (s *shell) emptyIn(text string) {
 // trackMenu is the menu of a track: play it, queue it, start its radio,
 // like it, keep it in a mix, go to its artist or album, open it on its
 // service.
-func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuAt(m, t, -1) }
+func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuForEntry(m, t, "") }
 
-// trackMenuAt is the menu of a track of the queue, the entry at queued, or
-// of another track when queued is -1: in the queue, Play plays that entry,
-// and the entry can be taken out, but the current one.
-func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
+// An empty UID denotes a track outside the queue. A menu can outlive a
+// reorder, so resolve queued actions on the player goroutine by entry UID.
+func (s *shell) trackMenuForEntry(m *ui.Menu, t media.Track, uid string) {
 	one := []media.Track{t}
 	if s.a.RecordingChoice(t.ID).Separate {
 		m.Item(locales.SearchGroupRestore()).OnClick(func() {
@@ -1262,21 +1255,20 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		})
 		m.Separator()
 	}
-	switch {
-	case queued >= 0:
+	if uid != "" {
 		m.Item(locales.PlayerPlay()).OnClick(func() {
-			s.playAt(queued)
+			s.p.PlayEntry(uid)
 		})
-		if queued != s.st.Index {
+		if cur, ok := s.st.Current(); !ok || uid != cur.UID {
 			m.Item(locales.PanelPlayNext()).OnClick(func() {
-				s.p.PlayNextAt(queued)
+				s.p.PlayNextEntry(uid)
 				s.pushNote(notice(locales.PanelPlaysNext(t.Title)))
 			})
 			m.Item(locales.PanelRemoveFromQueue()).OnClick(func() {
-				s.p.RemoveAt(queued)
+				s.p.RemoveEntry(uid)
 			})
 		}
-	default:
+	} else {
 		m.Item(locales.PlayerPlay()).OnClick(func() {
 			s.playTracks(one, 0)
 		})

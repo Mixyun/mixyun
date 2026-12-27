@@ -73,7 +73,17 @@ func (s *shell) queueOpenSignal() *ui.Signal[bool] {
 func (s *shell) openPhoneQueue() {
 	s.tick(feelLight)
 	s.phone.queueAt = s.router.Location()
+	s.phone.queueScroll = ui.NewScrollState()
 	s.queueOpenSignal().Set(true)
+}
+
+func (s *shell) closePhoneSheets() {
+	s.phone.sheet = false
+	s.sheetOpenSignal().Set(false)
+	s.queueOpenSignal().Set(false)
+	if s.phone.actions != nil {
+		s.phone.actions.Set(nil)
+	}
 }
 
 // Only the artwork and lyrics move horizontally. The track and transport
@@ -124,7 +134,7 @@ func (s *shell) nowSheet() {
 					s.clearQueueButton()
 				}
 			})
-			s.queueEntries()
+			s.queueScroll(false, s.phone.queueScroll)
 		})
 	})
 }
@@ -394,12 +404,7 @@ func (s *shell) phoneTrackSheet() {
 		t, k := a.track, &s.lk
 		index := -1
 		if a.uid != "" {
-			for i, it := range s.st.Queue {
-				if it.UID == a.uid {
-					index = i
-					break
-				}
-			}
+			index = queueIndexOf(s.st.Queue, a.uid)
 			if index < 0 {
 				ui.AfterFrame(func() {
 					if actions.Peek() == a {
@@ -481,7 +486,7 @@ func (s *shell) phoneTrackSheet() {
 				more := action("more", "more", locales.CollectionMore())
 				menu := a.menu
 				if menu == nil {
-					menu = func(m *ui.Menu) { s.trackMenuAt(m, t, index) }
+					menu = func(m *ui.Menu) { s.trackMenuForEntry(m, t, a.uid) }
 				}
 				more.PopoverMenuButton(menu, s.phoneMenuOptions(more))
 			})

@@ -248,7 +248,7 @@ func (s *shell) roamPreview() {
 	}
 	ui.Box().Key("roam-picks").Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(tok.Space5), style.GapY(tok.Space1)).Children(func() {
 		for i, ch := range res.value {
-			s.roamSongRow(i, ch.Track, localizeRoamReason(ch.Reason), false)
+			s.roamSongRow(i, ch.Track, localizeRoamReason(ch.Reason), "")
 		}
 	})
 }
@@ -263,21 +263,21 @@ func (s *shell) roamUpcoming() {
 		if shown == 0 {
 			s.sectionTitle(locales.PanelUpNext())
 		}
-		s.roamSongRow(i, item.Track, s.roamReasonLabel(item.Track.ID), true)
+		s.roamSongRow(i, item.Track, s.roamReasonLabel(item.Track.ID), item.UID)
 		shown++
 	}
 }
 
-func (s *shell) roamSongRow(index int, t media.Track, reason string, queued bool) {
+func (s *shell) roamSongRow(index int, t media.Track, reason, uid string) {
 	k := &s.lk
 	tok := k.tokens()
 	width := s.discoveryWidth()
-	inlineReason := queued && width >= k.size(42) && reason != ""
+	inlineReason := uid != "" && width >= k.size(42) && reason != ""
 	key := "roam-song-" + count(index) + "-" + t.ID
 	row := ui.Row().Key(key).Style(style.Padding(tok.Space2), style.Gap(tok.Space3), style.Align(style.Center), style.Radius(tok.RadiusMd), style.Hover(style.Background(k.hover)))
 	play := func() {
-		if queued {
-			s.playAt(index)
+		if uid != "" {
+			s.p.PlayEntry(uid)
 		} else {
 			s.playTracks([]media.Track{t}, 0)
 		}
@@ -286,11 +286,7 @@ func (s *shell) roamSongRow(index int, t media.Track, reason string, queued bool
 		row.Style(style.Padding(8, 0)).Role(ui.RoleButton).Label(locales.PanelPlayTrack(t.Title)).OnClick(play)
 	}
 	row.ContextMenu(func(m *ui.Menu) {
-		if queued {
-			s.trackMenuAt(m, t, index)
-		} else {
-			s.trackMenu(m, t)
-		}
+		s.trackMenuForEntry(m, t, uid)
 	})
 	row.Children(func() {
 		size := float32(64)

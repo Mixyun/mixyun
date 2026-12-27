@@ -89,6 +89,9 @@ func (p *Player) editUpcoming(uid, to string) error {
 		q = slices.Insert(q, at, moved)
 	}
 	p.s.Queue = q
+	if at < 0 {
+		p.syncRoaming()
+	}
 	p.emit(QueueChange)
 	return nil
 }
