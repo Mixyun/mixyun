@@ -342,6 +342,7 @@ func TestJellyfinUserIdentityPlaylistPaginationAndFiltering(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	acc := connectPlaylistUser(t, a, f, "tok-a")
 	if !acc.SignedIn || acc.UserID != "user-a" || acc.UserName != "Alice" {
 		t.Fatalf("connected account = %+v", acc)
@@ -446,6 +447,7 @@ func TestJellyfinAPIKeyKeepsSearchAndPlaybackAndNeedsUserToken(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	acc := connectPlaylistUser(t, a, f, "api-key")
 	if acc.UserID != "" || acc.UserName != "" {
 		t.Fatalf("API key account = %+v, want no user identity", acc)
@@ -476,6 +478,7 @@ func TestJellyfinOldCredentialResolvesUserAndPersists(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	legacy := []byte(fmt.Sprintf(`{"server":%q,"token":"tok-a","serverId":"srv-a","libraryId":"lib-shared","libraryName":"Music"}`, f.server.URL))
 	if err := keeper.Set(jellyfinSecret, legacy); err != nil {
 		t.Fatal(err)
@@ -496,6 +499,7 @@ func TestJellyfinOldCredentialResolvesUserAndPersists(t *testing.T) {
 	}
 
 	restarted := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, restarted)
 	restarted.openJellyfin()
 	if got := restarted.jellyfinAccount(); got.UserID != "user-a" || got.UserName != "Alice" || got.LibraryID != "lib-shared" {
 		t.Fatalf("restarted legacy account = %+v", got)
@@ -509,6 +513,7 @@ func TestJellyfinOldAPICredentialKeepsSearchAndNeedsUserToken(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	legacy := []byte(fmt.Sprintf(`{"server":%q,"token":"api-key","serverId":"srv-a","libraryId":"lib-shared","libraryName":"Music"}`, f.server.URL))
 	if err := keeper.Set(jellyfinSecret, legacy); err != nil {
 		t.Fatal(err)
@@ -529,6 +534,7 @@ func TestJellyfinPlaylistSourceServerAndUserIsolation(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	uninstall := installTestJellyfin(t, a)
 	connectPlaylistUser(t, a, f, "tok-a")
 	pls, err := (&Collection{a: a}).JellyfinPlaylists(t.Context())
 	if err != nil {
@@ -540,7 +546,7 @@ func TestJellyfinPlaylistSourceServerAndUserIsolation(t *testing.T) {
 		t.Fatalf("playlist start = %+v, %v", p, err)
 	}
 
-	setJellyfinSource(t, a, false)
+	uninstall()
 	if _, err := (&Accounts{a: a}).JellyfinPlaylists(t.Context(), 10, 0); err == nil || err.Error() != "source disabled" {
 		t.Fatalf("playlists with source off = %v", err)
 	}
@@ -550,7 +556,7 @@ func TestJellyfinPlaylistSourceServerAndUserIsolation(t *testing.T) {
 	if _, err := (&Catalog{a: a}).ReadOn(t.Context(), p, nil); err == nil || err.Error() != "source disabled" {
 		t.Fatalf("ReadOn with source off = %v", err)
 	}
-	setJellyfinSource(t, a, true)
+	installTestJellyfin(t, a)
 
 	f.setServerID("srv-b")
 	if _, err := (&Accounts{a: a}).JellyfinPlaylists(t.Context(), 10, 0); !errors.Is(err, ErrJellyfinServerChanged) {
@@ -600,6 +606,7 @@ func TestJellyfinPlaylistLateLogoutAndAccountSwitch(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	accounts := &Accounts{a}
 	connectPlaylistUser(t, a, f, "tok-a")
 
@@ -671,6 +678,7 @@ func TestJellyfinPlaylistBatchesLookupsAndKeepsOrder(t *testing.T) {
 	f.playlists["big"] = jfTestPlaylist{Info: jellyfin.Playlist{ID: "big", Name: "Big Mix", OwnerID: "user-a", ChildCount: len(ids)}, ItemIDs: ids}
 	f.mu.Unlock()
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	connectPlaylistUser(t, a, f, "tok-a")
 	pid := media.ID(media.SourceJellyfin, "srv-a.user-a.big")
 	p, err := (&Catalog{a: a}).Playlist(t.Context(), pid)
@@ -709,6 +717,7 @@ func TestJellyfinPlaylistContinuationBindsLibraryAndSession(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinPlaylistFixture(t)
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	connectPlaylistUser(t, a, f, "tok-a")
 	foreignID := media.ID(media.SourceJellyfin, "srv-a.user-a.foreign")
 	p, err := (&Catalog{a: a}).PlaylistStart(t.Context(), foreignID)
@@ -725,6 +734,7 @@ func TestJellyfinPlaylistContinuationBindsLibraryAndSession(t *testing.T) {
 
 	// Reconnecting the same session also invalidates the continuation.
 	a2 := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a2)
 	connectPlaylistUser(t, a2, f, "tok-a")
 	p2, err := (&Catalog{a: a2}).PlaylistStart(t.Context(), foreignID)
 	if err != nil || p2.More == "" || len(p2.Tracks) != 0 {

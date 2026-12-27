@@ -45,6 +45,11 @@ func (c *Client) Search(ctx context.Context, query string, filter Filter) ([]med
 	if !ok {
 		return nil, ErrUnknownFilter
 	}
+	return c.SearchShelf(ctx, query, params)
+}
+
+// SearchShelf requests a single filter supplied by the music plugin.
+func (c *Client) SearchShelf(ctx context.Context, query, params string) ([]media.Item, error) {
 	n, err := c.call(ctx, "search", map[string]any{"query": query, "params": params}, nil)
 	if err != nil {
 		return nil, err
@@ -59,20 +64,31 @@ func (c *Client) Search(ctx context.Context, query string, filter Filter) ([]med
 // sends neither the account's cookies nor its visitor ID, and keeps
 // none of the answer's.
 func (c *Client) SearchWeb(ctx context.Context, query string) (media.SearchResults, error) {
-	n, err := c.callWith(ctx, webClient, "search", map[string]any{"query": query}, nil, callOptions{
-		baseURL:   webBaseURL,
-		anonymous: true,
-	})
+	n, err := c.webResults(ctx, query)
 	if err != nil {
 		return media.SearchResults{}, err
 	}
-	return media.SearchResults{
-		Tracks:    []media.Track{},
-		Videos:    parseWebSearch(n),
-		Albums:    []media.Album{},
-		Artists:   []media.Artist{},
-		Playlists: []media.Playlist{},
-	}, nil
+	return media.SearchResults{Videos: parseWebSearch(n)}, nil
+}
+
+// WebSections strips session metadata before handing sections to the plugin.
+func (c *Client) WebSections(ctx context.Context, query string) (any, error) {
+	n, err := c.webResults(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	sections, _ := n.get("contents", "twoColumnSearchResultsRenderer", "primaryContents", "sectionListRenderer", "contents").v.([]any)
+	if sections == nil {
+		sections = []any{}
+	}
+	return sections, nil
+}
+
+func (c *Client) webResults(ctx context.Context, query string) (node, error) {
+	return c.callWith(ctx, webClient, "search", map[string]any{"query": query}, nil, callOptions{
+		baseURL:   webBaseURL,
+		anonymous: true,
+	})
 }
 
 // parseWebSearch reads the videos of the website's search response, in

@@ -170,6 +170,22 @@ func (pl *plugin) requirePermission(permission string) {
 	}
 }
 
+func (pl *plugin) registerProvider(id string, fn jsFunc) (func(), error) {
+	pl.sourcesMu.Lock()
+	defer pl.sourcesMu.Unlock()
+	if pl.ctx.Err() != nil || pl.stopping {
+		return nil, errors.New("the plugin is stopping")
+	}
+	remove, err := pl.h.env.PluginSources().RegisterProvider(id, func(ctx context.Context, method string, input any) (json.RawMessage, error) {
+		out, err := pl.callJSON(ctx, fn, method, input)
+		return json.RawMessage(out), err
+	})
+	if err == nil {
+		pl.sourceRemovers = append(pl.sourceRemovers, remove)
+	}
+	return remove, err
+}
+
 func (pl *plugin) addSourceRemover(remove func()) {
 	pl.sourcesMu.Lock()
 	pl.sourceRemovers = append(pl.sourceRemovers, remove)

@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -378,6 +379,27 @@ func TestTakesFromCache(t *testing.T) {
 }
 
 // TestCancelRemovesPart stops a download under way, and drops what came.
+func TestSourceRemovalPausesAndReinstallResumes(t *testing.T) {
+	var installed atomic.Bool
+	installed.Store(true)
+	f := &fetcher{hold: 1000, holding: make(chan string, 1)}
+	m := open(t, t.TempDir(), Options{Fetcher: f, SourceEnabled: func(media.Track) bool { return installed.Load() }})
+	track := yt("jjjjjjjjjjj", "Long")
+	m.Add([]media.Track{track}, "best")
+	m.Start()
+	select {
+	case <-f.holding:
+	case <-time.After(5 * time.Second):
+		t.Fatal("download never started")
+	}
+	installed.Store(false)
+	m.SourcesChanged()
+	until(t, "download to pause", func() bool { return kind(m, track.ID) == Waiting })
+	installed.Store(true)
+	m.SourcesChanged()
+	until(t, "download to resume", func() bool { return m.Status().Tracks == 1 })
+}
+
 func TestCancelRemovesPart(t *testing.T) {
 	dir := t.TempDir()
 	f := &fetcher{hold: 1000, holding: make(chan string, 1)}

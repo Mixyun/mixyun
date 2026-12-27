@@ -2,8 +2,7 @@ package app
 
 // The built-in multi-source roam: Mixyun owns candidate selection and ranking,
 // while every enabled playable source contributes candidates. Sources that
-// fail or are unavailable are skipped; the local library and local files
-// keep roam usable with no plugin installed.
+// fail or are unavailable are skipped, including uninstalled providers.
 
 import (
 	"context"
@@ -60,7 +59,7 @@ func (a *App) enrichPersonal(ctx context.Context, tracks, likes []media.Track, o
 	var wg sync.WaitGroup
 	for src, targets := range groups {
 		entry, ok := reg.Get(src)
-		if !ok || !entry.Metadata || !a.roamMediaOn(src) {
+		if !ok || !entry.Metadata || !a.mediaOn(src) {
 			continue
 		}
 		wg.Go(func() {
@@ -91,7 +90,7 @@ func (c *Catalog) indexedRoamSources() []roamCandidateFetcher {
 		tracks, _ := c.a.localRoamCandidates(RoamPersonal)
 		return tracks, nil
 	}}}
-	if c.a.roamSourceOn(settings.SourceNAS) && c.a.nasStore.secret != nil {
+	if c.a.sourceOn(settings.SourceNAS) && c.a.nasStore.secret != nil {
 		sources = append(sources, roamCandidateFetcher{name: "nas", fetch: func(ctx context.Context, _ string) ([]media.Track, error) {
 			lib, err := (&Accounts{c.a}).NASLibrary(ctx)
 			if err != nil || lib == nil {
@@ -142,13 +141,13 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 	add := func(src media.Source, likes bool, load func(context.Context) ([]media.Track, error)) {
 		sources = append(sources, roamCandidateFetcher{name: string(src), likes: likes, fetch: func(ctx context.Context, _ string) ([]media.Track, error) { return load(ctx) }})
 	}
-	if a.youtube != nil && a.roamMediaOn(media.SourceYouTube) && a.youtube.SignedIn() {
+	if a.youtube != nil && a.mediaOn(media.SourceYouTube) && a.youtube.SignedIn() {
 		add(media.SourceYouTube, true, func(ctx context.Context) ([]media.Track, error) {
 			liked, err := a.youtube.LikedSongs(ctx)
 			return liked.Tracks, err
 		})
 	}
-	if a.spotify != nil && a.roamMediaOn(media.SourceSpotify) && a.spotify.SignedIn() {
+	if a.spotify != nil && a.mediaOn(media.SourceSpotify) && a.spotify.SignedIn() {
 		add(media.SourceSpotify, true, func(ctx context.Context) ([]media.Track, error) {
 			tracks, _, err := a.spotify.SavedTracks(ctx, 0)
 			return tracks, err
@@ -156,7 +155,7 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 	}
 	for _, src := range []media.Source{media.SourceYouTube, media.SourceSpotify, media.SourceNavidrome, media.SourceJellyfin} {
 		seed, ok := seeds[src]
-		if !ok {
+		if !ok || !a.mediaOn(src) {
 			continue
 		}
 		switch src {
@@ -167,7 +166,7 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 		case media.SourceNavidrome:
 			if a.navidrome != nil && a.navidromeAccount().SignedIn {
 				add(src, false, func(ctx context.Context) ([]media.Track, error) {
-					found, err := a.navidrome.SearchTracks(ctx, seed.Artists[0].Name)
+					found, err := c.RetrySource(ctx, seed.Artists[0].Name, src)
 					return found.Tracks, err
 				})
 			}
@@ -183,7 +182,7 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 	}
 	for _, entry := range a.PluginSources().List() {
 		src := entry.Source
-		if !a.roamMediaOn(src) {
+		if !a.mediaOn(src) {
 			continue
 		}
 		if entry.LibraryLiked {
@@ -213,7 +212,7 @@ func (c *Catalog) Roam(ctx context.Context, tag string) ([]media.Track, error) {
 // autoplay disabled the initial queue must hold the whole selection.
 func (c *Catalog) RoamBatch(ctx context.Context, tag string, queued []media.Track) ([]media.Track, error) {
 	limit := 0
-	if c.a.settings == nil || c.a.settings.Get().Autoplay {
+	if c.a.settings == nil || c.a.currentSettings().Autoplay {
 		limit = roamBatchSize
 	}
 	choices, err := c.roamChoices(ctx, tag, queued, limit)
@@ -250,7 +249,7 @@ func (c *Catalog) filterRoam(tracks, queued []media.Track) []media.Track {
 		seen[excluded.Key(track)] = true
 	}
 	if c.a.settings != nil {
-		set := c.a.settings.Get()
+		set := c.a.currentSettings()
 		if set.HideExplicit {
 			tracks = media.WithoutExplicit(tracks)
 		}
@@ -407,7 +406,7 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	}
 
 	// WebDAV / NAS, from the cached index, when connected and enabled.
-	if tag != RoamLiked && a.roamSourceOn(settings.SourceNAS) && a.nasStore.secret != nil {
+	if tag != RoamLiked && a.sourceOn(settings.SourceNAS) && a.nasStore.secret != nil {
 		add("nas", func(ctx context.Context, _ string) ([]media.Track, error) {
 			lib, err := (&Accounts{a}).NASLibrary(ctx)
 			if err != nil || lib == nil {
@@ -427,13 +426,13 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	}
 
 	// YouTube Music.
-	if a.youtube != nil && a.roamMediaOn(media.SourceYouTube) && (tag != RoamLiked || a.youtube.SignedIn()) {
+	if a.youtube != nil && a.mediaOn(media.SourceYouTube) && (tag != RoamLiked || a.youtube.SignedIn()) {
 		addSearch("youtube", func(ctx context.Context, _ string) ([]media.Track, error) {
 			if tag == RoamLiked {
 				liked, err := a.youtube.LikedSongs(ctx)
 				return liked.Tracks, err
 			}
-			found, err := a.youtube.SearchAll(ctx, tag)
+			found, err := c.RetrySource(ctx, tag, media.SourceYouTube)
 			if err != nil {
 				return nil, err
 			}
@@ -445,27 +444,27 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	}
 
 	// Spotify, when signed in.
-	if a.spotify != nil && a.roamMediaOn(media.SourceSpotify) && a.spotify.SignedIn() {
+	if a.spotify != nil && a.mediaOn(media.SourceSpotify) && a.spotify.SignedIn() {
 		addSearch("spotify", func(ctx context.Context, _ string) ([]media.Track, error) {
 			if tag == RoamLiked {
 				tracks, _, err := a.spotify.SavedTracks(ctx, 0)
 				return tracks, err
 			}
-			found, err := a.spotify.Search(ctx, tag, "")
+			found, err := c.RetrySource(ctx, tag, media.SourceSpotify)
 			return found.Tracks, err
 		})
 	}
 
 	// Navidrome, when connected.
-	if tag != RoamLiked && a.navidrome != nil && a.navidromeAccount().SignedIn {
+	if tag != RoamLiked && a.mediaOn(media.SourceNavidrome) && a.navidrome != nil && a.navidromeAccount().SignedIn {
 		addSearch("navidrome", func(ctx context.Context, _ string) ([]media.Track, error) {
-			found, err := a.navidrome.SearchTracks(ctx, tag)
+			found, err := c.RetrySource(ctx, tag, media.SourceNavidrome)
 			return found.Tracks, err
 		})
 	}
 
 	// Jellyfin, when a music library is selected.
-	if tag != RoamLiked && a.jellyfinSearchReady() && a.roamMediaOn(media.SourceJellyfin) {
+	if tag != RoamLiked && a.jellyfinSearchReady() && a.mediaOn(media.SourceJellyfin) {
 		addSearch("jellyfin", func(ctx context.Context, _ string) ([]media.Track, error) {
 			found, err := a.jellyfinSearch(ctx, tag)
 			return found.Tracks, err
@@ -476,7 +475,7 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 	// one (stage 2), otherwise their existing search.
 	for _, entry := range a.PluginSources().List() {
 		source := entry.Source
-		if !a.roamMediaOn(source) {
+		if !a.mediaOn(source) {
 			continue
 		}
 		if entry.Roam {
@@ -498,29 +497,6 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 		})
 	}
 	return out
-}
-
-func (a *App) roamSourceOn(key string) bool {
-	return a.settings == nil || a.settings.Get().SourceOn(key)
-}
-
-func (a *App) roamMediaOn(source media.Source) bool {
-	return a.settings == nil || a.settings.Get().MediaOn(source)
-}
-
-func (a *App) trackSourceEnabled(track media.Track) bool {
-	src := pluginRecording(track).RecordingSource()
-	if src == "" || track.ID == "" {
-		return false
-	}
-	if !a.roamMediaOn(src) {
-		return false
-	}
-	if _, _, isPlugin := media.ParsePluginSource(src); isPlugin {
-		return a.PluginSources().Has(src)
-	}
-	// Legacy service IDs can survive in the library after a source moves to a plugin.
-	return src.Info().Playback != media.NoPlayback
 }
 
 func (a *App) roamPlaylists() [][]media.Track {
@@ -570,7 +546,7 @@ func (a *App) localRoamCandidates(tag string) (matched, fallback []media.Track) 
 			appendAllowed(tracks)
 		}
 	}
-	if a.localFiles != nil && a.roamSourceOn(settings.SourceFiles) {
+	if a.localFiles != nil && a.sourceOn(settings.SourceFiles) {
 		appendAllowed(a.localFiles.Tracks())
 	}
 	if tag == RoamPersonal {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,17 +41,41 @@ type PodcastSearch struct {
 func (c *Catalog) SearchPodcasts(ctx context.Context, query string) (PodcastSearch, error) {
 	query = strings.TrimSpace(query)
 	res := PodcastSearch{YouTube: media.EmptyPodcastResults(), Spotify: media.EmptyPodcastResults(),
-		SpotifySignedIn: c.a.spotify.SignedIn(), Errors: []string{}}
+		SpotifySignedIn: c.sourceOn(settings.SourceSpotify) && c.a.spotify.SignedIn(), Errors: []string{}}
+	if !c.sourceOn(settings.SourcePodcasts) {
+		return res, errSourceUnavailable
+	}
 	if query == "" {
 		return res, nil
+	}
+	yt := c.sourceOn(settings.SourceYouTubeMusic)
+	providers := c.a.PluginSources()
+	if providers.Managed() {
+		var requests []string
+		if err := providers.CallProvider(ctx, settings.SourcePodcasts, "search", map[string]bool{"youtube": yt, "spotify": res.SpotifySignedIn}, &requests); err != nil {
+			return res, err
+		}
+		yt = yt && slices.Contains(requests, "youtube-music")
+		res.SpotifySignedIn = res.SpotifySignedIn && slices.Contains(requests, "spotify")
+	}
+	search := func(fetch func(context.Context, string) (media.PodcastResults, error)) (media.PodcastResults, error) {
+		page, err := fetch(ctx, query)
+		if err != nil || !providers.Managed() {
+			return page, err
+		}
+		var result media.PodcastResults
+		err = providers.CallProvider(ctx, settings.SourcePodcasts, "results", page, &result)
+		return result, err
 	}
 	var (
 		wg           sync.WaitGroup
 		ytErr, spErr error
 	)
-	wg.Go(func() { res.YouTube, ytErr = c.a.youtube.SearchPodcasts(ctx, query) })
+	if yt {
+		wg.Go(func() { res.YouTube, ytErr = search(c.a.youtube.SearchPodcasts) })
+	}
 	if res.SpotifySignedIn {
-		wg.Go(func() { res.Spotify, spErr = c.a.spotify.SearchPodcasts(ctx, query) })
+		wg.Go(func() { res.Spotify, spErr = search(c.a.spotify.SearchPodcasts) })
 	}
 	wg.Wait()
 	if ytErr != nil {
@@ -61,8 +86,8 @@ func (c *Catalog) SearchPodcasts(ctx context.Context, query string) (PodcastSear
 		res.Spotify = media.EmptyPodcastResults()
 		res.Errors = append(res.Errors, spErr.Error())
 	}
-	if ytErr != nil && (spErr != nil || !res.SpotifySignedIn) {
-		return res, ytErr
+	if (!yt || ytErr != nil) && (spErr != nil || !res.SpotifySignedIn) {
+		return res, errors.Join(ytErr, spErr)
 	}
 	return res, nil
 }
@@ -73,6 +98,9 @@ func (c *Catalog) Podcast(ctx context.Context, id string) (media.Podcast, error)
 	source, native, err := media.ParseID(id)
 	if err != nil {
 		return media.Podcast{}, err
+	}
+	if !c.a.podcastOn(source) {
+		return media.Podcast{}, errSourceUnavailable
 	}
 	switch source {
 	case media.SourceYouTube:
@@ -97,6 +125,9 @@ func (c *Catalog) MoreEpisodes(ctx context.Context, show media.Ref, more string)
 	if err != nil {
 		return media.EpisodePage{}, err
 	}
+	if !c.a.podcastOn(source) {
+		return media.EpisodePage{}, errSourceUnavailable
+	}
 	switch source {
 	case media.SourceYouTube:
 		return c.a.youtube.PodcastEpisodes(ctx, show, more)
@@ -114,7 +145,17 @@ func (c *Catalog) SpotifyEpisodesPlay() bool {
 
 // Podcasts returns the podcasts the user follows in MixMusic, the last
 // followed first.
-func (c *Collection) Podcasts() []media.Podcast { return c.a.library.Podcasts() }
+func (c *Collection) Podcasts() []media.Podcast {
+	return slices.DeleteFunc(c.a.library.Podcasts(), func(p media.Podcast) bool { return !c.a.podcastOn(p.Source) })
+}
+
+func (a *App) podcastOn(src media.Source) bool {
+	if a.settings == nil {
+		return true
+	}
+	st := a.currentSettings()
+	return st.SourceOn(settings.SourcePodcasts) && st.MediaOn(src)
+}
 
 // Follows reports whether the user follows the podcast id in MixMusic.
 func (c *Collection) Follows(id string) bool { return c.a.library.Follows(id) }
@@ -124,6 +165,9 @@ func (c *Collection) Follows(id string) bool { return c.a.library.Follows(id) }
 // in there: that it can't is logged, as for likes, unless the user stops
 // following one they followed only there, which then fails.
 func (c *Collection) SetPodcastFollowed(ctx context.Context, p media.Podcast, on bool) error {
+	if !c.a.podcastOn(p.Source) {
+		return errSourceUnavailable
+	}
 	here := c.a.library.Follows(p.ID)
 	if err := c.a.library.SetFollowed(p, on); err != nil {
 		return err
@@ -147,11 +191,17 @@ func (c *Collection) SetPodcastFollowed(ctx context.Context, p media.Podcast, on
 
 // YouTubePodcasts returns the podcasts the user saved on YouTube Music.
 func (c *Collection) YouTubePodcasts(ctx context.Context) ([]media.Podcast, error) {
+	if !c.a.podcastOn(media.SourceYouTube) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.LibraryPodcasts(ctx)
 }
 
 // SpotifyPodcasts returns the shows the user saved on Spotify.
 func (c *Collection) SpotifyPodcasts(ctx context.Context) ([]media.Podcast, error) {
+	if !c.a.podcastOn(media.SourceSpotify) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.spotify.SavedShows(ctx)
 }
 

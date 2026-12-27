@@ -51,6 +51,7 @@ interface Natives {
   addTrackAction(id: string, label: string, run: (track: Track) => void): () => void;
   addWidget(id: string, title: string, render: Parameters<API["ui"]["addWidget"]>[0]["render"]): () => void;
   registerCommand(id: string, title: string, shortcut: string, run: () => void): () => void;
+  registerProvider: API["sources"]["registerProvider"];
   registerSource(id: string, name: string, hosts: string[], selectQuality: boolean, search: (query: string) => unknown, resolve: Parameters<API["sources"]["register"]>[0]["resolve"], lyrics: ((track: Track) => ReturnType<LyricsProvider["query"]>) | null, album: ((id: string) => unknown) | null, artist: ((id: string) => unknown) | null, playlist: ((id: string) => unknown) | null, radio: ((track: Track) => unknown) | null, suggestions: ((query: string) => unknown) | null,
     status: SourceAuth["status"] | null, signOut: SourceAuth["signOut"] | null,
     start: SourceQR["start"] | null, poll: SourceQR["poll"] | null,
@@ -129,6 +130,7 @@ interface Natives {
       analyser: () => native.analyser(),
     }),
     sources: Object.freeze({
+      registerProvider: (id: string, handle: Parameters<API["sources"]["registerProvider"]>[1]) => native.registerProvider(String(id), handle),
       nativeSlots: true as const,
       searchPlaylists: true as const,
       register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch, availabilityBatch }: Source) =>

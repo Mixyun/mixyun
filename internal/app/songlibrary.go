@@ -14,6 +14,9 @@ var errSongsOnYouTube = errors.New("only YouTube Music keeps songs in your libra
 // YouTubeSongs returns the songs the user saved to their library on
 // YouTube Music, apart from those they liked, the last saved first.
 func (c *Collection) YouTubeSongs(ctx context.Context) ([]media.Track, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.LibrarySongs(ctx)
 }
 
@@ -44,6 +47,9 @@ func (c *Collection) SetSongSaved(ctx context.Context, track media.Track, saved 
 // librarySong returns the video ID of a YouTube Music song, which the
 // user's library there may keep, while they're signed in.
 func (c *Collection) librarySong(track media.Track) (string, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return "", errSourceUnavailable
+	}
 	if track.Source != media.SourceYouTube || track.IsEpisode() {
 		return "", errSongsOnYouTube
 	}

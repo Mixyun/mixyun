@@ -121,6 +121,9 @@ func (a *App) phoneFolder() string {
 // settings' on a computer, and on a phone its own folder, once the user
 // lets MixMusic read it.
 func (a *App) musicFolders(s settings.Settings) []string {
+	if !s.SourceOn(settings.SourceFiles) {
+		return nil
+	}
 	if !a.readsPhone() {
 		return s.Clean().MusicFolders
 	}
@@ -151,6 +154,9 @@ func (l *LocalFiles) PhoneAllowed() bool {
 // system's prompt, and reads them once the user does. It reports whether
 // the user did.
 func (l *LocalFiles) AllowPhone(ctx context.Context) (bool, error) {
+	if !l.a.sourceOn(settings.SourceFiles) {
+		return false, errSourceUnavailable
+	}
 	acc := l.a.mediaAccess()
 	if !l.a.readsPhone() || acc == nil {
 		return true, nil
@@ -168,6 +174,9 @@ func (l *LocalFiles) AllowPhone(ctx context.Context) (bool, error) {
 // where one has theirs, and reads them. It returns how many it copied,
 // and the first error.
 func (l *LocalFiles) AddToPhone(paths []string) (int, error) {
+	if !l.a.sourceOn(settings.SourceFiles) {
+		return 0, errSourceUnavailable
+	}
 	dir := l.PhoneFolder()
 	if dir == "" {
 		return 0, errors.New("no folder of music on this phone")

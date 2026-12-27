@@ -99,7 +99,7 @@ func run(daemon bool) error {
 			}
 			return clients.Lookup(ctx, source, id)
 		}
-		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.terminalSearch, PluginSources: sb.PluginSources(), Lookup: lookup, Lyrics: lyricSource(sb), SyncPlugins: sb.syncPlugins,
+		stop, listenErr := control.Listen(dirs.Data, kind, control.Service{Player: sb.player, Settings: sb.Settings, Search: sb.SearchFuncs, PluginSources: sb.PluginSources(), Lookup: lookup, Lyrics: lyricSource(sb), SyncPlugins: sb.syncPlugins,
 			BuiltinAccounts: sb.builtinAccounts,
 			Local:           sb.library, UpdateAudio: sb.updateAudio, Devices: terminalDevices,
 			Playlists: func() []media.Playlist { return sb.library.Playlists() },

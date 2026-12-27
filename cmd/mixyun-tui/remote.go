@@ -213,8 +213,14 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 
 func (r *RemoteBackend) Settings() settings.Settings {
 	r.setMu.RLock()
-	defer r.setMu.RUnlock()
-	return r.set
+	set := r.set
+	r.setMu.RUnlock()
+	if r.session != nil {
+		if state, _, ok := r.session.State(); ok && state.SourcesOff != nil {
+			set.SourcesOff = slices.Clone(state.SourcesOff)
+		}
+	}
+	return set
 }
 
 func (r *RemoteBackend) Snapshot() tui.Snapshot {

@@ -687,7 +687,14 @@ func (svc Service) sourceDisabled(source media.Source) bool {
 	return false
 }
 
+func InstalledAccounts(st settings.Settings, accounts []Account) []Account {
+	return slices.DeleteFunc(accounts, func(a Account) bool { return !st.MediaOn(media.Source(a.ID)) })
+}
+
 func (svc Service) trackSourceDisabled(t media.Track) bool {
+	if svc.Settings != nil && !svc.Settings().TrackOn(t) {
+		return true
+	}
 	src := t.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(src); ok && svc.PluginSources != nil {
 		return !svc.PluginSources.Has(src)

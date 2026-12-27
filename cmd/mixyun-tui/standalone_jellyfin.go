@@ -26,7 +26,7 @@ type jellyfinCredential struct {
 }
 
 var (
-	errJellyfinOff            = errors.New("source disabled")
+	errJellyfinOff            = errPluginSourceOff
 	errJellyfinNoLibrary      = errors.New("choose a Jellyfin music library first")
 	errJellyfinLibraryChanged = errors.New("Jellyfin library changed; choose the library again")
 	errJellyfinServerChanged  = errors.New("Jellyfin server changed; reconnect to it")
@@ -201,21 +201,22 @@ func (b *StandaloneBackend) jellyfinSearch(ctx context.Context, query string) (m
 	if err := b.jellyfinVerifyServer(ctx, cred); err != nil {
 		return out, err
 	}
-	page, err := b.getJellyfin().SearchLibrary(ctx, cred.LibraryID, query, 50, 0)
-	if err != nil {
-		return out, err
-	}
-	if current := b.jellyfinCredentialState(); current != cred {
-		return out, errJellyfinServerChanged
-	}
-	out.Tracks = make([]media.Track, 0, len(page.Items))
-	for _, item := range page.Items {
-		if !jellyfin.ValidID(item.ID) {
-			continue
+	return (catalog.ProviderSearch{Registry: b.PluginSources()}).Jellyfin(ctx, query, func(term string, limit, offset int) (any, error) {
+		page, err := b.getJellyfin().SearchLibrary(ctx, cred.LibraryID, term, limit, offset)
+		if err != nil {
+			return nil, err
 		}
-		out.Tracks = append(out.Tracks, jellyfinTrack(cred, item))
-	}
-	return out, nil
+		if b.jellyfinCredentialState() != cred {
+			return nil, errJellyfinServerChanged
+		}
+		items := make([]jellyfin.Item, 0, len(page.Items))
+		for _, item := range page.Items {
+			if jellyfin.ValidID(item.ID) {
+				items = append(items, item)
+			}
+		}
+		return map[string]any{"items": items, "server": cred.ServerID, "library": cred.LibraryID}, nil
+	})
 }
 
 func (b *StandaloneBackend) jellyfinLookupNative(ctx context.Context, native string) (media.Track, error) {
@@ -326,7 +327,11 @@ func (b *StandaloneBackend) jellyfinPlaylists(ctx context.Context) ([]media.Play
 	}
 	out := []media.Playlist{}
 	for offset := 0; ; {
-		page, err := b.getJellyfin().UserPlaylists(ctx, cred.UserID, 100, offset)
+		limit, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).JellyfinLimit(ctx, "playlists", 100)
+		if err != nil {
+			return nil, err
+		}
+		page, err := b.getJellyfin().UserPlaylists(ctx, cred.UserID, limit, offset)
 		if err != nil {
 			return out, err
 		}
@@ -436,7 +441,11 @@ func (b *StandaloneBackend) jellyfinPlaylistTracks(ctx context.Context, native s
 	}
 	var out []media.Track
 	for offset := 0; ; {
-		page, err := b.getJellyfin().PlaylistItems(ctx, playlistID, cred.UserID, 100, offset)
+		limit, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).JellyfinLimit(ctx, "tracks", 100)
+		if err != nil {
+			return nil, err
+		}
+		page, err := b.getJellyfin().PlaylistItems(ctx, playlistID, cred.UserID, limit, offset)
 		if err != nil {
 			return nil, err
 		}

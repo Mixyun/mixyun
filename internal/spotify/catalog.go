@@ -58,6 +58,13 @@ func (c *Client) Me(ctx context.Context) (Profile, error) {
 	return Profile{ID: me.ID, Name: name, Image: images(me.Images)}, nil
 }
 
+// SearchPage sends only a read-only catalog request with the user's session.
+func (c *Client) SearchPage(ctx context.Context, query, kinds string, limit int) (any, error) {
+	var page map[string]any
+	err := c.get(ctx, "/search", url.Values{"q": {query}, "type": {kinds}, "limit": {strconv.Itoa(min(max(limit, 1), searchLimit))}}, &page)
+	return page, err
+}
+
 // Search returns the tracks, albums, artists and playlists Spotify finds for
 // query. Of its playlists, only those Playlist can open for userID, the
 // signed-in user: those they own or collaborate on, not the others, of
@@ -397,42 +404,54 @@ func (c *Client) TopTracks(ctx context.Context) ([]media.Track, error) {
 // whose requests fail are left out; once all of them failed, the error
 // tells why.
 func (c *Client) Home(ctx context.Context, userID string) ([]media.Shelf, error) {
-	var (
-		playlists   []media.Playlist
-		recent, top []media.Track
-		albums      []media.Album
-		errs        [4]error
-		wg          sync.WaitGroup
-	)
-	wg.Go(func() { playlists, errs[0] = c.homePlaylists(ctx, userID) })
-	wg.Go(func() { recent, errs[1] = c.RecentlyPlayed(ctx) })
-	wg.Go(func() { top, errs[2] = c.TopTracks(ctx) })
-	wg.Go(func() { albums, errs[3] = c.homeAlbums(ctx) })
-	wg.Wait()
-	if errs[0] != nil && errs[1] != nil && errs[2] != nil && errs[3] != nil {
-		return nil, errs[0]
-	}
+	return c.HomeShelves(ctx, userID, []HomeShelf{{"recent", "Recently played on Spotify"}, {"top", "Your top tracks"}, {"playlists", "Your Spotify playlists"}, {"albums", "Saved albums"}})
+}
 
-	shelves := []media.Shelf{}
-	// Each shelf's key names its kind, which Home keeps it by.
-	add := func(key, title string, items []media.Item) {
-		if len(items) > 0 {
-			shelves = append(shelves, media.Shelf{Title: title, Source: media.SourceSpotify, Items: items, Key: key})
-		}
+type HomeShelf struct{ Key, Title string }
+
+// HomeShelves reads only the requested collections and keeps their order.
+func (c *Client) HomeShelves(ctx context.Context, userID string, plan []HomeShelf) ([]media.Shelf, error) {
+	if len(plan) > 4 {
+		return nil, errors.New("invalid Spotify home shelves")
 	}
-	add("recent", "Recently played on Spotify", trackItems(recent))
-	add("top", "Your top tracks", trackItems(top))
-	var items []media.Item
-	for i := range playlists {
-		items = append(items, media.Item{Kind: media.ItemPlaylist, Playlist: &playlists[i]})
+	shelves := make([]media.Shelf, len(plan))
+	errs := make([]error, len(plan))
+	var wg sync.WaitGroup
+	for i, spec := range plan {
+		wg.Go(func() {
+			sh := media.Shelf{Key: spec.Key, Title: spec.Title, Source: media.SourceSpotify}
+			switch spec.Key {
+			case "playlists":
+				lists, err := c.homePlaylists(ctx, userID)
+				errs[i] = err
+				for j := range lists {
+					sh.Items = append(sh.Items, media.Item{Kind: media.ItemPlaylist, Playlist: &lists[j]})
+				}
+			case "albums":
+				albums, err := c.homeAlbums(ctx)
+				errs[i] = err
+				for j := range albums {
+					sh.Items = append(sh.Items, media.Item{Kind: media.ItemAlbum, Album: &albums[j]})
+				}
+			case "recent", "top":
+				fetch := c.RecentlyPlayed
+				if spec.Key == "top" {
+					fetch = c.TopTracks
+				}
+				tracks, err := fetch(ctx)
+				errs[i] = err
+				sh.Items = trackItems(tracks)
+			default:
+				errs[i] = errors.New("unknown Spotify shelf")
+			}
+			shelves[i] = sh
+		})
 	}
-	add("playlists", "Your Spotify playlists", items)
-	items = nil
-	for i := range albums {
-		items = append(items, media.Item{Kind: media.ItemAlbum, Album: &albums[i]})
+	wg.Wait()
+	if !slices.Contains(errs, nil) {
+		return nil, errors.Join(errs...)
 	}
-	add("albums", "Saved albums", items)
-	return shelves, nil
+	return slices.DeleteFunc(shelves, func(sh media.Shelf) bool { return len(sh.Items) == 0 }), nil
 }
 
 func trackItems(tracks []media.Track) []media.Item {

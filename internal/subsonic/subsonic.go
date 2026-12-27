@@ -288,6 +288,52 @@ func (c *Client) StreamURL(id string) (string, error) {
 	return c.endpoint("stream", url.Values{"id": {id}, "format": {"raw"}})
 }
 
+// LibraryPage accepts only read-only endpoints and returns catalog fields.
+func (c *Client) LibraryPage(ctx context.Context, method, id, order string, size int) (any, error) {
+	var page struct {
+		Album  *album  `json:"album,omitempty"`
+		Artist *artist `json:"artist,omitempty"`
+		Albums *struct {
+			Albums []album `json:"album"`
+		} `json:"albumList2,omitempty"`
+		Artists *struct {
+			Index []struct {
+				Artists []artist `json:"artist"`
+			} `json:"index"`
+		} `json:"artists,omitempty"`
+	}
+	params := url.Values{}
+	switch method {
+	case "getArtists":
+	case "getAlbumList2":
+		params.Set("type", order)
+		params.Set("size", strconv.Itoa(min(max(1, size), 500)))
+	case "getAlbum", "getArtist":
+		if id == "" {
+			return nil, media.ErrBadID
+		}
+		params.Set("id", id)
+	default:
+		return nil, errors.New("invalid library method")
+	}
+	err := c.get(ctx, method, params, &page)
+	return page, err
+}
+
+// SearchPage restricts a plugin query to the read-only search3 endpoint.
+func (c *Client) SearchPage(ctx context.Context, query string, songs, albums, artists int) (any, error) {
+	var page struct {
+		Results struct {
+			Songs   []Song   `json:"song"`
+			Albums  []album  `json:"album"`
+			Artists []artist `json:"artist"`
+		} `json:"searchResult3"`
+	}
+	count := func(n int) string { return strconv.Itoa(min(100, max(n, 0))) }
+	err := c.get(ctx, "search3", url.Values{"query": {query}, "songCount": {count(songs)}, "albumCount": {count(albums)}, "artistCount": {count(artists)}}, &page)
+	return page, err
+}
+
 // SearchTracks asks the server for tracks directly, including songs outside
 // the first page of the album library.
 func (c *Client) SearchTracks(ctx context.Context, query string) (media.SearchResults, error) {

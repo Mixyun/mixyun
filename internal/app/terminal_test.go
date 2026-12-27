@@ -12,6 +12,7 @@ func TestDesktopTerminalControl(t *testing.T) {
 	a := newQuietApp(t, func(o *Options) {
 		o.OutputDevices = func() ([]OutputDevice, error) { return []OutputDevice{{ID: "test", Name: "Speakers"}}, nil }
 	})
+	testProvider(t, a, "youtube-music", "yt")
 	stop, err := a.StartTerminalControl()
 	if err != nil {
 		t.Fatal(err)
