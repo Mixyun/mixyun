@@ -19,6 +19,7 @@ import (
 func (s *shell) view() {
 	c := ui.Current()
 	s.usePlayback(c)
+	s.followCoverScale()
 	// The artwork and controls rise into Now Playing from the player bar on
 	// one window-long animated value, so rebuilding the page does not
 	// restart it.
