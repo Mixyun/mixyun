@@ -672,13 +672,15 @@ func (s *shell) findBox(tab, q string, current bool, below float32) {
 			s.recording = ""
 			s.router.Replace(settingsPath(tab, v))
 		})
-		in.OnShortcut(0, ui.KeyEscape, func() {
-			if pg.query.Peek() != "" {
-				pg.query.Set("")
-				f.query, f.route, f.typedAt = "", "", c.Now()
-				s.recording = ""
-				s.router.Replace(settingsPath(tab, ""))
+		in.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEscape || pg.query.Peek() == "" {
+				return false
 			}
+			pg.query.Set("")
+			f.query, f.route, f.typedAt = "", "", c.Now()
+			s.recording = ""
+			s.router.Replace(settingsPath(tab, ""))
+			return true
 		})
 		if focus {
 			in.AutoFocus()

@@ -189,11 +189,13 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		lastPress = now
 	}
 	row.OnPointer(pressed)
-	row.OnShortcut(0, ui.KeyEscape, func() {
-		if len(s.picks.ids) > 0 {
-			s.clearPicks()
-		}
-	})
+	if !s.phone.on {
+		row.OnShortcut(0, ui.KeyEscape, func() {
+			if len(s.picks.ids) > 0 {
+				s.clearPicks()
+			}
+		})
+	}
 	s.pickRow(row, key, i, t, tracks, current)
 	if onPhone {
 		row.OnClick(func() {

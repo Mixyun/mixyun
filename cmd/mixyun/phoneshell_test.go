@@ -699,3 +699,79 @@ func TestPhoneTrackActionsBack(t *testing.T) {
 	tapOn(t, s, tt, locales.PanelAddToQueue())
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.Title == "Lantern 1" })
 }
+
+// Android first offers Escape to a layer or selection and sends Back only
+// when nothing took Escape. Register the lowest priority shortcut as a probe.
+func TestPhoneSystemBack(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	al := pullAlbum(s, 9).value
+	passed := false
+	tt := ui.NewTester(func() {
+		ui.Shortcut(0, ui.KeyEscape, func() { passed = true })
+		s.view()
+	}, 390, 844)
+	settle(tt)
+	back := func(want string, consumed bool) {
+		t.Helper()
+		passed = false
+		tt.Key(0, ui.KeyEscape)
+		if passed {
+			tt.Key(0, ui.KeyBack)
+		}
+		s.drain()
+		settle(tt)
+		if got := s.router.Location(); got != want || passed == consumed {
+			t.Fatalf("Back: route %q, Escape consumed %t; want %q, %t", got, !passed, want, consumed)
+		}
+	}
+	tapTab(s, tt, 390, 844, 0, 2)
+	s.navigate("/library/liked")
+	settle(tt)
+	path := albumPath(al.ID)
+	s.navigate(path)
+	settle(tt)
+	tapOn(t, s, tt, locales.TracksMoreFor(al.Tracks[1].Title))
+	settle(tt)
+	back(path, true)
+	if s.actionSheetSignal().Peek() != nil {
+		t.Fatal("track menu stayed open")
+	}
+	s.pickClick("album", 0, al.Tracks[0], al.Tracks, ui.Cmd)
+	settle(tt)
+	back(path, true)
+	if len(s.picks.ids) != 0 {
+		t.Fatal("selection stayed active")
+	}
+	s.p.PlayTracks(al.Tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	settle(tt)
+	tapOn(t, s, tt, locales.PlayerOpenNowPlaying())
+	settle(tt)
+	s.openPhoneQueue()
+	settle(tt)
+	back(path, true)
+	if s.queueOpenSignal().Peek() || !s.phone.sheet {
+		t.Fatal("Back should only close the queue")
+	}
+	back(path, true)
+	if s.phone.sheet {
+		t.Fatal("player stayed open")
+	}
+	back("/library/liked", false)
+	back("/library", false)
+	tapTab(s, tt, 390, 844, 0, 3)
+	s.navigate("/settings/playback")
+	settle(tt)
+	back("/settings", false)
+	tapOn(t, s, tt, locales.SettingsSearchLabel())
+	typeKeys(s, tt, "crossfade")
+	settle(tt)
+	back("/settings", true)
+	back("/settings", false)
+	tapTab(s, tt, 390, 844, 0, 0)
+	tapOn(t, s, tt, locales.TopbarSearch())
+	settle(tt)
+	back("/", false)
+	back("/", false)
+}
