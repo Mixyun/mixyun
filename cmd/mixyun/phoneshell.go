@@ -369,11 +369,6 @@ func (s *shell) phoneTabBar() {
 	safe := c.SafeArea()
 	bar := ui.Row().Key("phone-tabs").Style(mygostyle.Height(phoneTabH), mygostyle.Padding(4), mygostyle.Align(mygostyle.Center)).Role(ui.RoleTabList)
 	bar.Hidden(func() bool { return safe.Get().Bottom > 120 })
-	ui.Watch(func() bool { return safe.Get().Bottom > 120 }, func(hidden, _ bool) {
-		if hidden {
-			*d = phoneTabDrag{}
-		}
-	})
 	n := len(phoneTabs)
 	const pad = float32(4)
 	slot := func() float32 {
@@ -394,6 +389,14 @@ func (s *shell) phoneTabBar() {
 	}
 	pillPos := ui.NewAnimated(initialPos, settle)
 	s.phone.indicator = pillPos
+	ui.Watch(func() bool { return safe.Get().Bottom > 120 }, func(hidden, _ bool) {
+		if hidden {
+			*d = phoneTabDrag{}
+			draggingSig.Set(false)
+			hoverSig.Set(tabSig.Peek())
+			pillPos.Jump(float32(tabSig.Peek()))
+		}
+	})
 	ui.Watch(tabSig.Get, func(i, prev int) {
 		if i != prev && !d.dragging && !d.suppress {
 			pillPos.Set(float32(i))
@@ -410,6 +413,16 @@ func (s *shell) phoneTabBar() {
 		for i, t := range phoneTabs {
 			i, t := i, t
 			on := func() bool { return tabSig.Get() == i }
+			ink := func() mygostyle.Color {
+				active := tabSig.Get()
+				if draggingSig.Get() {
+					active = hoverSig.Get()
+				}
+				if active == i {
+					return k.accent
+				}
+				return k.muted
+			}
 			item := s.buttonBase().Key("phone-tab-"+t.icon).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Height(mygostyle.Fill), mygostyle.Direction(mygostyle.Vertical), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(2), mygostyle.MinWidth(0)).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
 			item.OnPointer(func(ev ui.PointerEvent) {
 				switch ev.Kind {
@@ -424,6 +437,7 @@ func (s *shell) phoneTabBar() {
 					d.dx, d.dy = 0, 0
 					d.pos = float32(tabSig.Peek())
 					d.hover = tabSig.Peek()
+					hoverSig.Set(d.hover)
 					if width := slot(); width > 0 {
 						d.startX = float32(i)*width + ev.X
 					}
@@ -478,6 +492,10 @@ func (s *shell) phoneTabBar() {
 					draggingSig.Set(false)
 					if wasDragging {
 						vx := d.vx
+						// A finger resting before release no longer has its last move's velocity.
+						if c.Now().Sub(d.lastT) > 80*time.Millisecond {
+							vx = 0
+						}
 						target := d.hover
 						if canceled {
 							vx = 0
@@ -517,22 +535,8 @@ func (s *shell) phoneTabBar() {
 				s.toTab(t.path)
 			})
 			item.Children(func() {
-				ui.Icon(icon(t.icon)).Style(mygostyle.FontSize(21), mygostyle.TextColor(func() mygostyle.Color {
-					active := tabSig.Get()
-					if draggingSig.Get() {
-						active = hoverSig.Get()
-					}
-					if active == i {
-						return k.accent
-					}
-					return k.muted
-				}))
-				ui.Text(k.words(t.label())).Style(mygostyle.FontSize(min(12, k.smallSize())), mygostyle.FontWeight(550), mygostyle.SingleLine(true), mygostyle.MinWidth(0), mygostyle.TextColor(func() mygostyle.Color {
-					if on() {
-						return k.accent
-					}
-					return k.muted
-				}))
+				ui.Icon(icon(t.icon)).Style(mygostyle.FontSize(21), mygostyle.TextColor(ink))
+				ui.Text(k.words(t.label())).Style(mygostyle.FontSize(min(12, k.smallSize())), mygostyle.FontWeight(550), mygostyle.SingleLine(true), mygostyle.MinWidth(0), mygostyle.TextColor(ink))
 			})
 		}
 	})
@@ -685,7 +689,7 @@ func (s *shell) phonePlayerBar() {
 				s.openNowSheet()
 			})
 			open.Children(func() {
-				s.cover("phone-cover", t.Artwork, phoneArt, false).Style(coverFlight(cur.UID, ui.Smooth))
+				s.cover("phone-cover", t.Artwork, phoneArt, false)
 				ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
 					ui.Text(t.Title).Style(mygostyle.FontSize(k.bodySize()), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 					line := func() string {

@@ -588,7 +588,10 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	)
 	frame.Children(func() {
 		ui.Dynamic(func() {
-			visible := frame.InView(ui.InViewOptions{}).Get()
+			// The expanding player initially clips its sleeve. Keep this one
+			// image mounted through the transition and the swipe back from lyrics.
+			phoneSleeve := k.phone && key == "sleeve"
+			visible := phoneSleeve || frame.InView(ui.InViewOptions{}).Get()
 			if !visible && frame.Size().Get().Width > 0 {
 				return
 			}
@@ -602,6 +605,9 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 			// Hold the bar thumbnail while the full-size sleeve loads.
 			if visible && b == nil && key == "sleeve" {
 				small := k.playerArtSize()
+				if phoneSleeve {
+					small = phoneArt
+				}
 				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
 				if cached := s.art.m[k]; cached != nil {
 					b = s.art.observe(k, cached, true)
