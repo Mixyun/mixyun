@@ -70,17 +70,18 @@ fail() {
 	failed=1
 }
 
-# session prints MixMusic's media session, as Android tells it.
+# session prints MixMusic's media session, as Android tells it. The
+# emulator can be busy enough during boot that dumpsys takes several seconds.
 session() {
 	local all code
-	all=$(timeout 10 adb shell dumpsys media_session) || {
+	all=$(timeout 25 adb shell dumpsys media_session) || {
 		code=$?
 		printf 'dumpsys media_session exited %s\n' "$code" >>"$diagnostics/media-session.log"
 		if [[ $code != 124 ]] || crashed >&2; then
 			return 1
 		fi
 		echo '::warning::Reading the Android media session timed out. Retrying once on the same emulator.' >&2
-		all=$(timeout 10 adb shell dumpsys media_session) || {
+		all=$(timeout 25 adb shell dumpsys media_session) || {
 			printf 'retry exited %s\n' "$?" >>"$diagnostics/media-session.log"
 			return 1
 		}
@@ -104,14 +105,22 @@ position() {
 	grep -Eo 'PlaybackState \{state=[^,]*, position=[0-9]+' <<<"$s" | grep -Eo '[0-9]+$' | sed -n 1p || true
 }
 
-# waitstate waits up to $2 seconds for the session's state $1.
+# waitstate waits up to $2 seconds for the session's state $1. A read
+# that times out while the emulator is busy is retried until the deadline,
+# unless the emulator has crashed.
 waitstate() {
-	for _ in $(seq "$2"); do
+	local rc deadline=$((SECONDS + $2))
+	while (( SECONDS < deadline )); do
 		if state "$1"; then
 			return 0
-		elif [[ $? == 2 ]]; then
-			fail 'Cannot read Android media session.'
-			exit 1
+		else
+			rc=$?
+		fi
+		if (( rc == 2 )); then
+			if [[ -e emulator-crashed ]]; then
+				fail 'Cannot read Android media session.'
+				exit 1
+			fi
 		fi
 		sleep 1
 	done
