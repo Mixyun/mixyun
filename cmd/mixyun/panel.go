@@ -456,7 +456,7 @@ func (v *lyricsScroll) scrollTo(i int, align mygostyle.Alignment) {
 
 func (v *lyricsScroll) scrollToAnim(i int, align mygostyle.Alignment, a ui.Animation) {
 	if v.list != nil {
-		v.autoFrames = 90
+		v.autoFrames = 12
 		v.list.ScrollTo(i, align, a)
 		v.pendingRepeat, v.pendingIndex, v.pendingAlign, v.pendingAnim = true, i, align, &a
 	}
@@ -704,7 +704,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		items[i] = i
 	}
 	rankAnim := lyricsSpring
-	if o.sheet {
+	if largePage {
+		rankAnim = lyricsGlide
+	} else if o.sheet {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
 	buildLine := func(i int, _ ui.ListRow) {
@@ -847,47 +849,64 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 			return mygostyle.Attr{}
 		}))
+		// Keep the colours on the row while its word-by-word painter comes
+		// and goes. A new line takes over the highlight as the old one dims.
+		lineWords, latinWords := x.words(i, line, text, roman)
+		ink := func() mygostyle.Color {
+			a := active.Get()
+			switch {
+			case !synced || i > a:
+				return k.text
+			case i < a:
+				return k.muted
+			case largePage && len(lineWords) == 0 && s.onBackdrop() && len(t.Artwork) > 0:
+				return mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
+			default:
+				return k.accent
+			}
+		}
+		var lineColor, translationColor *ui.AnimatedColor
+		if largePage && synced {
+			lineColor = ui.AnimateColorTo(ink, lyricsFade)
+			if meaning != "" {
+				translationColor = ui.AnimateColorTo(func() mygostyle.Color {
+					if i == active.Get() {
+						return k.text
+					}
+					return k.muted
+				}, lyricsFade)
+			}
+		}
 		p.Children(func() {
 			ui.Dynamic(func() {
 				s.watchLyricsTiming()
 				lineShift := s.svc.Catalog.LyricsOffset(t, ly)
-				a := active.Get()
-				isActive := synced && i == a
-				_ = reading.Get()
-				_ = s.lyricPick.picking(t.ID)
-				ink := k.text
-				switch {
-				case synced && i == a:
-					ink = k.accent
-				case synced && i < a:
-					ink = k.muted
-				}
 				// The line sung now lights word by word, when its words have times
 				// (lyricswords.go), and so does its romanization made on the
 				// computer (lyricsromanize.go).
 				var words, romanWords []lyrics.Word
-				if isActive {
-					words, romanWords = x.words(i, line, text, roman)
-					if largePage && len(words) == 0 && s.onBackdrop() && len(t.Artwork) > 0 {
-						ink = mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
-					}
+				if synced && i == active.Get() {
+					words, romanWords = lineWords, latinWords
 				}
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							s.lyricsText(text, size, weight, ink, words, lineShift, 24, 4)
+							s.lyricsText(text, size, weight, ink(), words, lineShift, 24, 4)
 							return
 						}
-						s.lyricsText(text, size, weight, ink, words, lineShift, 0, 0)
+						label := s.lyricsText(text, size, weight, ink(), words, lineShift, 0, 0)
+						if lineColor != nil && len(words) == 0 {
+							label.Style(mygostyle.TextColor(lineColor.Get))
+						}
 						if roman != "" {
 							s.lyricsRoman(roman, sub, romanWords, lineShift)
 						}
 						if meaning != "" {
-							translationInk := k.muted
-							if largePage && isActive {
-								translationInk = k.text
+							translationInk := mygostyle.TextColor(k.muted)
+							if translationColor != nil {
+								translationInk = mygostyle.TextColor(translationColor.Get)
 							}
-							ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(translationInk))
+							ui.Text(meaning).Style(mygostyle.FontSize(sub), translationInk)
 						}
 					})
 				}
@@ -957,7 +976,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		}
 	})
 	ui.AfterFrame(func() {
-		if view.autoFrames > 0 {
+		// The last offset can arrive as Scrolling turns false. Keep the
+		// landing covered even when the display draws hundreds of frames.
+		if view.scroll.Scrolling() {
+			view.autoFrames = 2
+		} else if view.autoFrames > 0 {
 			view.autoFrames--
 		}
 		if view.pendingRepeat {
@@ -1101,25 +1124,20 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if kf.active == view.scrolled {
 			return
 		}
+		// On the page and stage, Visible excludes the padding where the
+		// neighbouring lines are drawn. Follow nearby lines by index instead.
+		delta := kf.active - view.scrolled
+		glide := lyricsGlide
+		near := delta >= -4 && delta <= 4
 		if o.stage != nil {
-			if view.scrolled >= 0 {
-				d := kf.active - view.scrolled
-				if d < 0 {
-					d = -d
-				}
-				if d >= 1 && d <= 4 {
-					view.scrollToAnim(kf.active, mygostyle.Center, stageGlide)
-					view.scrolled = kf.active
-					return
-				}
-			}
-			view.scrollTo(kf.active, mygostyle.Center)
-			view.scrolled = kf.active
-			return
+			glide = stageGlide
+		} else if o.sheet {
+			first, last := view.visible()
+			near = kf.active >= first && kf.active < last
+			glide = lyricsSpring
 		}
-		first, last := view.visible()
-		if view.scrolled >= 0 && kf.active >= first && kf.active < last {
-			view.scrollToAnim(kf.active, mygostyle.Center, lyricsSpring)
+		if view.scrolled >= 0 && near {
+			view.scrollToAnim(kf.active, mygostyle.Center, glide)
 		} else {
 			view.scrollTo(kf.active, mygostyle.Center)
 		}
@@ -1135,11 +1153,12 @@ type lyricFollow struct {
 	picking bool
 }
 
-// How the lines of synced lyrics move: the list glides, and a line grows,
-// on a soft spring; colours and blur fade. Lines aside show at
+// The page glides and scales its lines together. The sheet scrolls on a
+// spring. Colours and blur fade. Lines aside show at
 // lyricsAside of their size, and blur by lyricsBlur DIPs a line away.
 var (
 	lyricEdges   = []ui.GradientStop{{Color: mygostyle.Transparent, At: 0}, {Color: mygostyle.RGB(0, 0, 0), At: 0.15}, {Color: mygostyle.RGB(0, 0, 0), At: 0.85}, {Color: mygostyle.Transparent, At: 1}}
+	lyricsGlide  = ui.Animation{Duration: 480 * time.Millisecond, Ease: ui.EaseInOut}
 	lyricsSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond}}
 	lyricsFade   = ui.Animation{Duration: 400 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true}
 )

@@ -233,6 +233,37 @@ func TestNowPlayingCentersSongEnds(t *testing.T) {
 	}
 }
 
+func TestNowPlayingGlidesBetweenLines(t *testing.T) {
+	var lines []lyrics.Line
+	for i := range 24 {
+		lines = append(lines, lyrics.Line{TimeMs: i * 3000, Text: "line " + count(i)})
+	}
+	s, tt := sungOn(t, "/now-playing", "en", lines, 30*time.Second)
+	tt.Advance(time.Second)
+	center := stageMid(t, tt, "line 10")
+	start := stageMid(t, tt, "line 11")
+	s.p.Time(33*time.Second, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 33*time.Second })
+	tt.Frame()
+	first := stageMid(t, tt, "line 11")
+	tt.Advance(180 * time.Millisecond)
+	mid := stageMid(t, tt, "line 11")
+	// A high-refresh display can exhaust the initial layout guard before
+	// the animation has landed. The next line must still follow the song.
+	s.lyricsView.page.autoFrames = 0
+	tt.Advance(time.Second)
+	end := stageMid(t, tt, "line 11")
+	if stageAbs(first-start) > 3 || mid >= first || mid <= center+3 || stageAbs(end-center) > 3 {
+		t.Fatalf("next line at %v → %v → %v → %v, want a glide to %v", start, first, mid, end, center)
+	}
+	s.p.Time(36*time.Second, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 36*time.Second })
+	tt.Advance(time.Second)
+	if y := stageMid(t, tt, "line 12"); stageAbs(y-center) > 3 {
+		t.Fatalf("after the glide, next line at %v, want %v", y, center)
+	}
+}
+
 func TestNowPlayingSeekResumesLyricsAfterScroll(t *testing.T) {
 	for _, mode := range []string{"standard", "reduced"} {
 		t.Run(mode, func(t *testing.T) {
