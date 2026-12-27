@@ -1,0 +1,17 @@
+{
+  "id": "youtube-music",
+  "name": "YouTube Music",
+  "version": "1.0.0",
+  "author": "Mixyun",
+  "description": "搜索音乐、专辑、艺人、视频和歌单，播放音乐并浏览推荐。",
+  "source": "youtube-music",
+  "main": "index.js",
+  "api": 2,
+  "permissions": [
+    "sources.provider"
+  ],
+  "files": [
+    "plugin.json",
+    "index.js"
+  ]
+}

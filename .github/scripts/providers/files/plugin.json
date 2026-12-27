@@ -1,0 +1,17 @@
+{
+  "id": "files",
+  "name": "本地音乐",
+  "version": "1.0.0",
+  "author": "Mixyun",
+  "description": "扫描选定的音乐目录，按歌曲、专辑和艺人搜索并播放本地文件。",
+  "source": "files",
+  "main": "index.js",
+  "api": 2,
+  "permissions": [
+    "sources.provider"
+  ],
+  "files": [
+    "plugin.json",
+    "index.js"
+  ]
+}
