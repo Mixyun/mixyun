@@ -29,6 +29,11 @@ multi-source candidate aggregation, and UI state:
   Recent recommendations and quick skips move back. Recording keys group
   feedback across uploads. The queue excludes earlier recordings before
   taking each batch of 20.
+  Personal Roam keeps discovery and familiar slots in their ranked positions.
+  For each kind of slot it compares the leading songs of up to 24 distinct
+  artist and source pairs. Within one point of the top score it prefers a
+  different primary artist from the previous song, including the queue tail
+  on refill. Recent and quick-skipped songs keep their fallback order.
 - **`cmd/mixyun/roam.go`** previews up to ten indexed picks without consuming
   recommendation history. The slider changes the next ranking. Start and
   restart explicitly replace the queue. During playback the page shows
