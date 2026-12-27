@@ -1028,6 +1028,16 @@ func (msgs Messages) AccountSettingsPluginQRLoading() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginQRLoading", nil)
 }
 
+// AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
+// in the language the app shows.
+func AccountSettingsPluginQRPhone() string { return In(i18n.Locale()).AccountSettingsPluginQRPhone() }
+
+// AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRPhone() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRPhone", nil)
+}
+
 // AccountSettingsPluginQRRetry says "Get a new QR code"
 // in the language the app shows.
 func AccountSettingsPluginQRRetry() string { return In(i18n.Locale()).AccountSettingsPluginQRRetry() }
@@ -1036,6 +1046,16 @@ func AccountSettingsPluginQRRetry() string { return In(i18n.Locale()).AccountSet
 // in the language of msgs.
 func (msgs Messages) AccountSettingsPluginQRRetry() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginQRRetry", nil)
+}
+
+// AccountSettingsPluginQRSave says "Save QR code"
+// in the language the app shows.
+func AccountSettingsPluginQRSave() string { return In(i18n.Locale()).AccountSettingsPluginQRSave() }
+
+// AccountSettingsPluginQRSave says "Save QR code"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRSave() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRSave", nil)
 }
 
 // AccountSettingsPluginQRSignIn says "Sign in with a QR code"

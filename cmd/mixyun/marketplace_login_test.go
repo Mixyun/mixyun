@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -140,4 +142,41 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	until(t, s, tt, "the second sign-in dialog", func() bool {
 		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRWaiting())
 	})
+
+	// The same challenge stays open when the phone's save picker is cancelled.
+	asDevice(t, "android", 320, 568)
+	tt.SetSize(320, 568)
+	tt.SetInsets(24, 0, 40, 0)
+	waitText(t, s, tt, locales.AccountSettingsPluginQRPhone())
+	tt.Advance(time.Second)
+	challenge := s.pluginQR
+	saved := make(chan int, 1)
+	original := saveFileCopy
+	t.Cleanup(func() { saveFileCopy = original })
+	saveFileCopy = func(path, name string) (string, error) {
+		f, err := os.Open(path)
+		if err != nil {
+			return "", err
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			return "", err
+		}
+		saved <- img.Bounds().Dx()
+		return "", nil
+	}
+	tapOn(t, s, tt, locales.AccountSettingsPluginQRSave())
+	select {
+	case size := <-saved:
+		if size != (len(challenge.matrix)+2*qrQuiet)*8 {
+			t.Errorf("saved QR width = %d", size)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the save picker did not receive a QR image")
+	}
+	tt.Frame()
+	if s.pluginQR != challenge || !tt.HasText(locales.AccountSettingsPluginQRSave()) {
+		t.Fatal("saving a QR code interrupted sign-in")
+	}
 }

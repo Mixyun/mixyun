@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"image"
+	"image/draw"
 	"strings"
 	"time"
 
@@ -197,6 +199,8 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 				message = locales.AccountSettingsPluginQRConfirm()
 			case len(q.matrix) == 0:
 				message = locales.AccountSettingsPluginQRLoading()
+			case onPhone:
+				message = locales.AccountSettingsPluginQRPhone()
 			}
 			if !ended && len(q.matrix) > 0 {
 				w, _ := c.Size()
@@ -211,6 +215,14 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 			ui.Text(c, message).FontSize(s.lk.bodySize()).TextAlign(ui.Center)
 		})
 	}, func() {
+		if onPhone && !ended && len(q.matrix) > 0 && q.result.Status != pluginsources.QRConfirm {
+			if s.dialogButton(c, "plugin-qr-save", locales.AccountSettingsPluginQRSave(), true).Clicked() {
+				matrix := q.matrix
+				go s.savePhoneImage("Mixyun-login.png", func(path string) (string, error) {
+					return writeImagePNG(path, pluginQRImage(matrix))
+				})
+			}
+		}
 		if ended && s.dialogButton(c, "plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).Clicked() {
 			s.startPluginQR(entry)
 		}
@@ -223,9 +235,27 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 	}
 }
 
+const qrQuiet = 4
+
+// Keep the same white border and whole modules in the photo picker and on screen.
+func pluginQRImage(matrix [][]bool) image.Image {
+	const scale = 8
+	side := (len(matrix) + 2*qrQuiet) * scale
+	img := image.NewGray(image.Rect(0, 0, side, side))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	for y, row := range matrix {
+		for x, dark := range row {
+			if dark {
+				left, top := (x+qrQuiet)*scale, (y+qrQuiet)*scale
+				draw.Draw(img, image.Rect(left, top, left+scale, top+scale), image.Black, image.Point{}, draw.Src)
+			}
+		}
+	}
+	return img
+}
+
 func drawPluginQR(p *ui.Painter, r ui.Rect, matrix [][]bool) {
-	const quiet = 4
-	n := len(matrix) + 2*quiet
+	n := len(matrix) + 2*qrQuiet
 	module := max(1, int(r.W)/n)
 	pad := (r.W - float32(module*n)) / 2
 	p.Fill(r, ui.RGBA(255, 255, 255, 1), 0)
@@ -233,7 +263,7 @@ func drawPluginQR(p *ui.Painter, r ui.Rect, matrix [][]bool) {
 	for y, row := range matrix {
 		for x, dark := range row {
 			if dark {
-				p.Fill(ui.Rect{X: r.X + pad + float32((x+quiet)*module), Y: r.Y + pad + float32((y+quiet)*module), W: float32(module), H: float32(module)}, ink, 0)
+				p.Fill(ui.Rect{X: r.X + pad + float32((x+qrQuiet)*module), Y: r.Y + pad + float32((y+qrQuiet)*module), W: float32(module), H: float32(module)}, ink, 0)
 			}
 		}
 	}

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"image"
 	"image/png"
 	"math"
 	"os"
@@ -40,7 +41,9 @@ func (s *shell) exportCover(t media.Track) {
 	fallback := artworkURL(t.Artwork, math.MaxInt32)
 	name := cardFileName(t.ArtistNames() + " - " + t.Title)
 	if onPhone {
-		go s.exportCoverPhone(name, u, fallback)
+		go s.savePhoneImage(name, func(path string) (string, error) {
+			return s.writeCover(path, u, fallback)
+		})
 		return
 	}
 	go func() {
@@ -62,19 +65,17 @@ func (s *shell) exportCover(t media.Track) {
 	}()
 }
 
-// exportCoverPhone writes the cover to a temporary PNG and hands it to the
-// phone's system save picker (Dialog.SaveCopy) so the user can choose where
-// to keep it: Dialog.Save on phones only returns a private temp path without
-// showing any picker.
-func (s *shell) exportCoverPhone(name, u, fallback string) {
-	dir, err := os.MkdirTemp("", "mixyun-cover-")
+// savePhoneImage keeps the temporary PNG private until the system picker
+// finishes copying it, including when the user cancels.
+func (s *shell) savePhoneImage(name string, write func(string) (string, error)) {
+	dir, err := os.MkdirTemp("", "mixyun-image-")
 	if err == nil {
 		defer os.RemoveAll(dir)
 	}
 	var saved string
 	if err == nil {
 		var tmp string
-		tmp, err = s.writeCover(filepath.Join(dir, name), u, fallback)
+		tmp, err = write(filepath.Join(dir, name))
 		if err == nil {
 			saved, err = saveFileCopy(tmp, name)
 		}
@@ -109,6 +110,10 @@ func (s *shell) writeCover(path, u, fallback string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return writeImagePNG(path, img)
+}
+
+func writeImagePNG(path string, img image.Image) (string, error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return "", err
