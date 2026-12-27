@@ -274,12 +274,6 @@ func (s *shell) pageHeader(c *ui.Context, title string, pivots []string, selecte
 // keeps the page heading, including its actions.
 var tabBarNames = func(s *shell, c *ui.Context) bool { return false }
 
-func (s *shell) phoneSettingsButton(c *ui.Context) {
-	if s.iconButton(c, "phone-settings", "settings", locales.RailSettings(), false, 22).Size(44, 44).Clicked() {
-		s.navigate("/settings")
-	}
-}
-
 func (s *shell) phoneHeading(c *ui.Context, title string, actions func()) {
 	k := &s.lk
 	s.headTitle = title
@@ -504,15 +498,6 @@ func (s *shell) sectionTitle(c *ui.Context, title string) { s.sectionHead(c, tit
 // without one, in the others.
 func (s *shell) sectionHead(c *ui.Context, title string, links func()) {
 	k := &s.lk
-	if k.phone {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Margin(0, 0, 10).Children(func() {
-			ui.Text(c, title).FontSize(k.size(1.125)).FontWeight(650).TextColor(k.text).Grow(1).MinWidth(0).SingleLine()
-			if links != nil {
-				links()
-			}
-		})
-		return
-	}
 	if k.headings != headingsLight {
 		size := 22 * k.scale
 		if k.headings == headingsBold {

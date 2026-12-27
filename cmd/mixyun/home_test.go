@@ -32,24 +32,28 @@ func TestPhoneHomeLayout(t *testing.T) {
 	}
 	source := find(locales.HomeFilterEverything())
 	edit := find(locales.HomeEditButton())
-	find(locales.RailSearch())
+	// The search box over Home stands for the tile to search.
+	find(locales.TopbarSearch())
 	if _, ok := tt.Find(locales.HomeSearchMusic()); ok {
 		t.Error("a tile to search under the search box")
 	}
 	first := find(locales.RailLikedSongs())
 	last := find(locales.RailYourMixes())
-	if source.Y < edit.Y+edit.H || source.H < 44 || edit.W < 44 {
-		t.Errorf("source strip must clear the heading: %v, %v", source, edit)
+	if source.Y != edit.Y || source.H < 44 || edit.W < 44 || source.X+source.W > edit.X {
+		t.Errorf("source and edit should share a toolbar with room to tap: %v, %v", source, edit)
 	}
-	if first.X+first.W > last.X || first.Y != last.Y || last.Y+last.H > height/2 {
+	if first.Y+first.H > last.Y || last.Y+last.H > height/2 {
 		t.Errorf("home shortcuts should fit in the upper half of the screen: %v, %v", first, last)
 	}
 	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-home-320")
 	}
-	tapOn(t, s, tt, locales.HomeFilterYours())
+	tapOn(t, s, tt, locales.HomeFilterEverything())
+	if err := tt.ChooseMenuItem("YouTube Music"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
-	if got := s.set.HomePivot; got != string(media.SourceLocal) {
+	if got := s.set.HomePivot; got != string(media.SourceYouTube) {
 		t.Errorf("selected source = %q, want %q", got, media.SourceYouTube)
 	}
 	find("YouTube Music")

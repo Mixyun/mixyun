@@ -25,10 +25,10 @@ const phoneWidth = 600
 const (
 	phoneGutter = 16
 	phoneBar    = 56
-	phoneTabH   = 64
+	phoneTabH   = 56
 	phoneFloat  = 8
 	phoneArt    = 40
-	phoneFoot   = phoneBar + phoneTabH + phoneFloat
+	phoneFoot   = phoneBar + phoneTabH + 2*phoneFloat
 )
 
 // phoneTabDrag tracks a horizontal drag across the phone's bottom tab bar,
@@ -63,7 +63,6 @@ type phoneState struct {
 	stacks        [len(phoneTabs)]*ui.Router
 	offsets       [len(phoneTabs)]float32
 	restoreScroll bool
-	keyboard      bool
 	// foot is how tall the bars at the foot were as laid out last: the
 	// player bar and the tabs, which what floats over the pages, as the
 	// bar of the tracks picked, keeps above.
@@ -97,7 +96,7 @@ var phoneTabs = [...]phoneTab{
 	{locales.RailHome, "home", "/"},
 	{locales.RoamTitle, "shuffle", "/roam"},
 	{locales.RailLibrary, "library", "/library"},
-	{locales.RailSearch, "search", "/search"},
+	{locales.RailSettings, "settings", "/settings"},
 }
 
 // usePhone lays the window out as a phone's while it is narrower than
@@ -166,8 +165,11 @@ func (s *shell) phoneLook(on bool) {
 // Keep the tab that opened a detail page selected, even across sections.
 func (s *shell) phoneShell(c *ui.Context) {
 	_, _, inset, _ := c.SafeArea()
-	s.phone.keyboard = inset > 120
-	search := s.router.Path() == "/search"
+	s.phone.foot = phoneFoot
+	if inset > 120 {
+		s.phone.foot = 0
+	}
+	search := s.router.Path() == "/" || s.router.Path() == "/search"
 	if s.router.CanGoBack() && !search {
 		s.phoneTopBar(c)
 	}
@@ -180,7 +182,7 @@ func (s *shell) phoneShell(c *ui.Context) {
 		pane.Clip()
 		if loc := s.router.Location(); loc != s.phone.search.location {
 			newSearch = true
-			if s.phone.search.location != "" || s.router.Query("q") != "" {
+			if s.router.Path() == "/search" {
 				s.query = s.router.Query("q")
 			}
 			if s.phone.search.location != "" {
@@ -198,16 +200,11 @@ func (s *shell) phoneShell(c *ui.Context) {
 			s.phoneSearchBar(c, newSearch)
 		}
 	})
-	s.phone.foot = s.phoneFootHeight()
-	if !s.phone.keyboard {
-		foot := ui.Column(c.Key("phone-foot")).Absolute().Left(0).Right(0).Bottom(0).Background(s.lk.bg)
-		if s.phoneGlassOverContent(c) {
-			foot.Material(s.phoneFrost())
-		}
+	if s.phone.foot > 0 {
+		foot := ui.Column(c.Key("phone-foot")).Absolute().Left(0).Right(0).Bottom(0).
+			Padding(0, 12, phoneFloat).Gap(phoneFloat).PassThrough()
 		foot.Children(func() {
-			if len(s.st.Queue) > 0 {
-				s.phonePlayerBar(c)
-			}
+			s.phonePlayerBar(c)
 			s.phoneTabBar(c)
 		})
 	} else {
@@ -215,16 +212,6 @@ func (s *shell) phoneShell(c *ui.Context) {
 	}
 	s.nowSheet(c)
 	s.phoneTrackSheet(c)
-}
-
-func (s *shell) phoneFootHeight() float32 {
-	if s.phone.keyboard {
-		return 0
-	}
-	if len(s.st.Queue) > 0 {
-		return phoneFoot
-	}
-	return phoneTabH
 }
 
 // phoneGlassOverContent lets the bottom bars sample the page under them.
@@ -248,11 +235,11 @@ func (s *shell) phoneTopBar(c *ui.Context) {
 	})
 }
 
-// Tap again to return to the tab root, or drag across the labels to switch.
+// Tap again to return to the tab root, or drag across the icons to switch.
 func (s *shell) phoneTabBar(c *ui.Context) {
 	k := &s.lk
 	d := &s.phone.tabDrag
-	bar := ui.Row(c.Key("phone-tabs")).Height(phoneTabH).Padding(4).Role(ui.RoleTabList)
+	bar := s.floatingPill(ui.Row(c.Key("phone-tabs")), phoneTabH).Padding(4).Role(ui.RoleTabList)
 	n := len(phoneTabs)
 	const pad = float32(4)
 	innerW := bar.Bounds().W - 2*pad
@@ -270,7 +257,7 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 				ink = k.accent
 			}
 			item := s.buttonBase(c.Key("tab-" + t.path)).Grow(1).Basis(0).FillHeight().
-				Column().Gap(2).Radius(k.round(phoneTabH - 8)).Role(ui.RoleTab).Label(k.words(t.label())).AccessSelected(on)
+				Radius(k.round(phoneTabH - 8)).Role(ui.RoleTab).Label(k.words(t.label())).AccessSelected(on)
 
 			dx, dy, held := item.Dragged()
 			lx, _, _ := item.PointerPosition()
@@ -347,8 +334,7 @@ func (s *shell) phoneTabBar(c *ui.Context) {
 				s.toTab(t.path)
 			}
 			item.Children(func() {
-				ui.Icon(c, icon(t.icon)).FontSize(22).TextColor(ink)
-				k.labelWeight(ui.Text(c, k.words(t.label())).FontSize(k.captionSize()).TextColor(ink).SingleLine().MinWidth(0))
+				ui.Icon(c, icon(t.icon)).FontSize(24).TextColor(ink)
 			})
 		}
 	})
@@ -426,6 +412,7 @@ func (s *shell) toTab(path string) {
 		if i == p.tab {
 			if path == "/" {
 				s.home.editing = false
+				s.query = ""
 			}
 			s.router.Go(-1 << 20)
 			if s.router.Location() != path {
@@ -433,9 +420,6 @@ func (s *shell) toTab(path string) {
 			}
 			s.here.scroll.Y = 0
 			p.offsets[i] = 0
-			if path == "/search" {
-				s.query = ""
-			}
 		} else {
 			p.offsets[p.tab] = s.pageY()
 			p.stacks[p.tab] = s.router
@@ -448,21 +432,14 @@ func (s *shell) toTab(path string) {
 			s.here.built = false
 			p.restoreScroll = true
 		}
-		if s.router.Location() == "/search" {
-			s.searchBox.Focus()
-		}
 		return
 	}
 }
 
-// focusSearch puts the keyboard's focus in the search box: on a phone,
-// whose box shows over the search's page alone, on that page.
+// Open search over the current tab so Back returns to the source page.
 func (s *shell) focusSearch() {
 	if s.phone.on && s.router.Path() != "/search" {
-		s.toTab("/search")
-		if s.router.Path() != "/search" {
-			s.router.Go(-1 << 20)
-		}
+		s.navigate("/search")
 	}
 	s.phone.search.reveal(s.pageY())
 	s.searchBox.Focus()
@@ -472,13 +449,17 @@ func (s *shell) focusSearch() {
 // button can't change tracks.
 func (s *shell) phonePlayerBar(c *ui.Context) {
 	k := &s.lk
-	bar := ui.Row(c.Key("phone-player")).Height(phoneBar).Margin(phoneFloat, 8, 0).PaddingX(8).Radius(14).
-		Background(k.surface2).AlignItems(ui.Center)
+	bar := s.floatingPill(ui.Row(c.Key("phone-player")), phoneBar).PaddingStart(8).PaddingEnd(4).AlignItems(ui.Center)
 	cur, playing := s.st.Current()
 	bar.Children(func() {
 		if !playing {
-			ui.Text(c, k.words(locales.PlayerPickSomething())).FontSize(k.smallSize()).TextColor(k.muted).
-				Grow(1).MinWidth(0).PaddingX(8).SingleLine()
+			pick := s.buttonBase(c.Key("phone-pick")).Grow(1).MinWidth(0).FillHeight().Justify(ui.Start).PaddingX(8).Label(locales.PlayerPickSomething())
+			if pick.Clicked() {
+				s.focusSearch()
+			}
+			pick.Children(func() {
+				ui.Text(c, k.words(locales.PlayerPickSomething())).FontSize(k.smallSize()).TextColor(k.muted).MinWidth(0).SingleLine()
+			})
 		} else {
 			t := cur.Track
 			open := s.buttonBase(c.Key("phone-now")).Grow(1).MinWidth(0).Gap(10).FillHeight().Clip().Justify(ui.Start).
@@ -502,13 +483,13 @@ func (s *shell) phonePlayerBar(c *ui.Context) {
 			}
 		}
 		name, label := toggleOf(s.st)
-		toggle := s.round(c, "toggle", name, label, true, s.st.Loading, 44, 22)
+		toggle := s.round(c, "toggle", name, label, true, s.st.Loading || len(s.st.Queue) == 0, 44, 22)
 		s.playToggle(c, toggle)
 		if s.iconButton(c, "next", "next", locales.PlayerNext(), false, 22).Size(44, 44).Disabled(!playing).Clicked() {
 			s.tick(feelLight)
 			s.nextTrack()
 		}
-		if s.iconButton(c, "phone-queue", "queue", locales.PlayerQueue(), false, 22).Size(44, 44).Clicked() {
+		if len(s.st.Queue) > 0 && s.iconButton(c, "phone-queue", "queue", locales.PlayerQueue(), false, 22).Size(44, 44).Clicked() {
 			s.tick(feelLight)
 			s.openNowSheet()
 			s.phone.pages.Page = sheetQueue

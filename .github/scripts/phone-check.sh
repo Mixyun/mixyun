@@ -47,11 +47,11 @@ if [ "$opened" = 0 ]; then
 	exit 1
 fi
 
-# A fresh install has an empty queue. Check each navigation destination
+# Check each navigation destination
 # by its stable key, independent of theme capitalization and locale.
 navigation() {
 	local path
-	for path in / /roam /library /search; do
+	for path in / /roam /library /settings; do
 		grep -Eq "\[tab\].* key=tab-$path( |$)" snapshot.txt || return 1
 	done
 }

@@ -184,7 +184,6 @@ func (s *shell) phoneLibraryIndex(c *ui.Context, ids, labels []string, firstPlug
 		if s.iconButton(c, "library-new", "plus", locales.RailNewMix(), false, 22).Size(44, 44).Clicked() {
 			s.newMix()
 		}
-		s.phoneSettingsButton(c)
 	})
 	for i, group := range phoneLibraryGroups {
 		var visible []int

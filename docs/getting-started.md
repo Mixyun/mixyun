@@ -54,9 +54,9 @@ In the Flatpak, start at login goes through your desktop, which may ask you firs
 
 ### On a phone
 
-Use the bottom tabs for **Home**, **Roam**, **Library** and **Search**. Each tab remembers the page you left. Tap the selected tab again to return to its start. Tap **Search** to type, then swipe the category row to see more result types. **Explore** is on the empty search page when YouTube Music is enabled.
+Use the floating tabs for **Home**, **Roam**, **Library** and **Settings**. Each tab remembers the page you left. Tap the selected tab again to return to its start.
 
-Open **Settings** with the gear on Home or Library. In Library, tap **+** to create a mix or scroll down to Stats, Marketplace and plugin pages. The player bar appears when you have a queue.
+Tap the search field on Home or the empty player bar to search. Swipe through result categories. **Explore** appears before you type when YouTube Music is enabled. In Library, tap **+** to create a mix or scroll down to Stats, Marketplace and plugin pages.
 
 ### The sidebar
 

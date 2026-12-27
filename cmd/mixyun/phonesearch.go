@@ -70,6 +70,18 @@ func (s *shell) phoneSearchBar(c *ui.Context, newSearch bool) {
 }
 
 func (s *shell) phoneSearchField(c *ui.Context) {
+	// Home opens the search page on tap. Only that page owns the input,
+	// so going back also dismisses the keyboard.
+	if s.router.Path() == "/" {
+		button := s.buttonBase(c.Key("home-search")).Grow(1).Justify(ui.Start).PaddingX(16).Label(locales.TopbarSearch())
+		s.floatingPill(button, phoneSearchFieldHeight).Children(func() {
+			ui.Icon(c, icon("search")).FontSize(18).TextColor(s.lk.muted)
+		})
+		if button.Clicked() {
+			s.focusSearch()
+		}
+		return
+	}
 	if s.router.CanGoBack() && s.iconButton(c, "search-back", "back", locales.TopbarBack(), false, 20).Size(44, 44).Shrink(0).Clicked() {
 		s.router.Back()
 	}

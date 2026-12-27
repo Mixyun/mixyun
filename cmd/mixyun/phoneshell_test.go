@@ -80,11 +80,15 @@ func TestPhoneGlassShowsContentUnderBars(t *testing.T) {
 	}
 }
 
-// TestPhonePlainBars keeps navigation readable above scrolling items.
-func TestPhonePlainBars(t *testing.T) {
+// TestPhonePlainBarsFloatOverThePage shows that with the frosted glass
+// off the bars float over the page as they do with it on: the page shows
+// in the room between them, rather than a strip of the window's ground
+// behind them, and the last item scrolls clear of them (#88).
+func TestPhonePlainBarsFloatOverThePage(t *testing.T) {
+	// Short enough for the library's rows to reach behind the bars.
 	const w, h = 360, 400
 	asDevice(t, "android", w, h)
-	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:2]})
+	s := newTestShell(t)
 	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.Layout = settings.LayoutBlend }); err != nil {
 		t.Fatal(err)
 	}
@@ -92,20 +96,24 @@ func TestPhonePlainBars(t *testing.T) {
 	s.set.FrostedGlass = false
 	tt := testerOf(t, s, w, h)
 	tapTab(s, tt, w, h, 0, 2)
+	// The room between the player bar and the tabs, over the page.
+	gapTop, gapBottom := float32(h)-phoneTabH-2*phoneFloat, float32(h)-phoneTabH-phoneFloat
 	before := tt.Image()
 	tt.Scroll(w/2, 200, 0, 120)
 	tt.Advance(time.Second)
-	if s.pageY() <= 0 {
-		t.Fatal("page did not scroll")
-	}
 	after := tt.Image()
-	for y := h - phoneTabH; y < h; y++ {
-		for x := 0; x < w; x++ {
+	changed := 0
+	for y := int(gapTop) + 1; y < int(gapBottom); y++ {
+		for x := 60; x < w-60; x++ {
 			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
-				t.Fatalf("scrolling changed opaque navigation at %d,%d", x, y)
+				changed++
 			}
 		}
 	}
+	if changed == 0 {
+		t.Error("the room between the player bar and the tabs shows the page, not a strip of the ground")
+	}
+	// The last item scrolls clear of the bars.
 	barTop := float32(h - phoneFoot)
 	tt.Scroll(w/2, 200, 0, 10_000)
 	tt.Advance(time.Second)
@@ -115,6 +123,60 @@ func TestPhonePlainBars(t *testing.T) {
 	}
 	if r.Y+r.H > barTop {
 		t.Errorf("Marketplace at %v did not scroll clear of the bars at %v", r, barTop)
+	}
+}
+
+// TestPhoneSearchFloatsOverThePage shows the search box over Home floating
+// over the page, rather than in a strip of its own: the page keeps the room
+// for it at its top, and scrolls under it, showing in the room below it
+// (#88).
+func TestPhoneSearchFloatsOverThePage(t *testing.T) {
+	const w, h = 360, 800
+	asDevice(t, "android", w, h)
+	s := newTestShell(t)
+	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.Layout = settings.LayoutBlend }); err != nil {
+		t.Fatal(err)
+	}
+	s.refresh()
+	s.set.FrostedGlass = true
+	tt := testerOf(t, s, w, h)
+	// The service's shelves, which testerOf leaves empty: some, long enough
+	// for the page to scroll.
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(3, 4)}
+	show(s, tt, "/")
+	find := func(label string) ui.Rect {
+		t.Helper()
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("no %q on Home: %q", label, tt.Texts())
+		}
+		return r
+	}
+	box := find(locales.TopbarSearch())
+	if box.Y < 0 || box.Y+box.H > phoneSearchHeight {
+		t.Errorf("the search box at %v does not float in the room over the page, %v", box, phoneSearchHeight)
+	}
+	if s.here.view < float32(h) {
+		t.Errorf("the page stops at %v, short of the window's %v", s.here.view, h)
+	}
+	// At the page's top, the first of it shows below the box.
+	if first := find(locales.HomeFilterEverything()); first.Y < box.Y+box.H {
+		t.Errorf("the page starts at %v, under the search box at %v", first, box)
+	}
+	// The page scrolls on under the box: the room below the box shows it.
+	before := tt.Image()
+	scrollBy(tt, 120)
+	after := tt.Image()
+	changed := 0
+	for y := int(box.Y+box.H) + 1; y < int(phoneSearchHeight); y++ {
+		for x := 40; x < w-40; x++ {
+			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+				changed++
+			}
+		}
+	}
+	if changed == 0 {
+		t.Error("the room below the search box does not show the page scrolling under it")
 	}
 }
 
@@ -148,7 +210,7 @@ func TestPhoneTabScroll(t *testing.T) {
 // an Android phone's 360 by 800.
 var testPhones = [][2]int{{390, 844}, {360, 800}}
 
-func tabBarHeight() float32 { return phoneTabH }
+func tabBarHeight() float32 { return phoneTabH + 2*phoneFloat }
 
 // tapTab taps tab i of the phone's bar with a finger, in a window w by h
 // whose foot an inset of bottom covers, as a phone's home bar does.
@@ -205,7 +267,7 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 		}
 		// Every tab has a visible label.
 		texts := slices.Compact(tt.Texts())
-		tabs := []string{"home", "roam", "library", "search"}
+		tabs := []string{"home", "roam", "library", "settings"}
 		if has := len(texts) >= len(tabs) && slices.Equal(texts[len(texts)-len(tabs):], tabs); has != c.phone {
 			t.Errorf("%dx%d: the tabs show %v, want %v: %q", c.w, c.h, has, c.phone, texts)
 		}
@@ -231,8 +293,8 @@ func TestPhoneTabs(t *testing.T) {
 		check("/roam", 1, false)
 		tapTab(s, tt, w, h, 0, 2)
 		check("/library", 2, false)
-		tapOn(t, s, tt, locales.RailSettings())
-		check("/settings", 2, true)
+		tapTab(s, tt, w, h, 0, 3)
+		check("/settings", 3, false)
 		for _, section := range shownSettingsTabs() {
 			label := s.lk.words(s.lk.sentence(settingsTabName(section)))
 			if _, ok := tt.Find(label); !ok {
@@ -240,22 +302,22 @@ func TestPhoneTabs(t *testing.T) {
 			}
 		}
 		tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
-		check("/settings/playback", 2, true)
-		tapTab(s, tt, w, h, 0, 3)
-		check("/search", 3, false)
-		if !tt.Focused(locales.TopbarSearch()) {
-			t.Error("search tab did not focus keyboard")
-		}
-		tapOn(t, s, tt, s.lk.words(locales.ExploreTitle()))
-		check("/explore", 3, true)
+		check("/settings/playback", 3, true)
 		tapTab(s, tt, w, h, 0, 0)
 		check("/library/liked", 0, true)
 		tapTab(s, tt, w, h, 0, 0)
 		check("/", 0, false)
-		tapTab(s, tt, w, h, 0, 2)
-		check("/settings/playback", 2, true)
+		tapOn(t, s, tt, locales.TopbarSearch())
+		check("/search", 0, true)
+		if !tt.Focused(locales.TopbarSearch()) {
+			t.Error("tapping search did not focus the keyboard")
+		}
+		tapOn(t, s, tt, s.lk.words(locales.ExploreTitle()))
+		check("/explore", 0, true)
+		tapTab(s, tt, w, h, 0, 3)
+		check("/settings/playback", 3, true)
 		tapOn(t, s, tt, locales.TopbarBack())
-		check("/settings", 2, true)
+		check("/settings", 3, false)
 		tapTab(s, tt, w, h, 0, 2)
 		check("/library", 2, false)
 	}
@@ -274,7 +336,7 @@ func TestPhoneLibraryDestinations(t *testing.T) {
 			tt.Advance(time.Second)
 			label := s.lk.words(dest.label)
 			r, ok := tt.Find(label)
-			if !ok || r.Y+r.H > float32(h-24-phoneTabH) {
+			if !ok || r.Y+r.H > float32(h-24-phoneFoot) {
 				t.Fatalf("%q doesn't clear navigation: %v", label, r)
 			}
 			tapOn(t, s, tt, label)
@@ -293,7 +355,8 @@ func TestPhoneLibraryDestinations(t *testing.T) {
 		if _, ok := tt.Find(s.lk.words(locales.LibraryPodcasts())); ok {
 			t.Error("disabled podcasts shown")
 		}
-		tapTab(s, tt, w, h, 24, 3)
+		tapTab(s, tt, w, h, 24, 0)
+		tapOn(t, s, tt, locales.TopbarSearch())
 		if _, ok := tt.Find(s.lk.words(locales.ExploreTitle())); ok {
 			t.Error("disabled explore shown")
 		}
@@ -365,8 +428,8 @@ func TestPhoneSafeArea(t *testing.T) {
 		if !ok || home.Y+home.H > float32(c.h)-c.bottom || home.Y < float32(c.h)-c.bottom-tabBarHeight() {
 			t.Errorf("%dx%d: Home's tab at %v, not in the bar above the home bar's %v", c.w, c.h, home, c.bottom)
 		}
-		if _, ok := tt.Find(locales.PlayerPlay()); ok || s.phone.foot != phoneTabH {
-			t.Errorf("idle bar takes space: %v", s.phone.foot)
+		if _, ok := tt.Find(locales.PlayerPlay()); !ok || s.phone.foot != phoneFoot {
+			t.Errorf("missing floating player, foot height: %v", s.phone.foot)
 		}
 		tt.SetInsets(c.top, 0, 280, 0)
 		tt.Frame()
@@ -382,9 +445,7 @@ func TestPhoneSafeArea(t *testing.T) {
 	}
 }
 
-// TestPhoneSearchKey has the search's key, Mod+F, put the focus in the
-// search box: on a phone, whose box shows on the search's page alone, it
-// goes there first.
+// TestPhoneSearchKey checks search from outside Home.
 func TestPhoneSearchKey(t *testing.T) {
 	for _, c := range []struct {
 		w, h int
@@ -429,11 +490,15 @@ func TestPhonePlayerBar(t *testing.T) {
 	s = newTestShell(t)
 	tt = testerOf(t, s, 390, 844)
 	show(s, tt, "/")
-	if tt.HasText(s.lk.words(locales.PlayerPickSomething())) {
-		t.Errorf("idle player placeholder visible: %q", tt.Texts())
+	if !tt.HasText(s.lk.words(locales.PlayerPickSomething())) {
+		t.Errorf("missing song picker: %q", tt.Texts())
 	}
 	if _, ok := tt.Find(locales.PlayerOpenNowPlaying()); ok {
 		t.Error("an empty player bar opens now playing")
+	}
+	tapOn(t, s, tt, locales.PlayerPickSomething())
+	if s.router.Path() != "/search" || !tt.Focused(locales.TopbarSearch()) {
+		t.Error("the empty player did not open search")
 	}
 }
 
@@ -477,11 +542,10 @@ func TestPhoneTabPageHasNoTopBar(t *testing.T) {
 	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-library")
 	}
-	tapOn(t, s, tt, locales.RailSettings())
-	if _, back := tt.Find(locales.TopbarBack()); !back || s.router.Path() != "/settings" {
-		t.Error("settings should have a way back to library")
+	tapOn(t, s, tt, s.lk.words(locales.LibraryHistory()))
+	if _, back := tt.Find(locales.TopbarBack()); !back || s.router.Path() != "/library/history" {
+		t.Error("history should have a way back to library")
 	}
-
 }
 
 // TestPhoneNote keeps of a description the value its first sentence states.
@@ -538,14 +602,14 @@ func TestPhoneTabBarDrag(t *testing.T) {
 		t.Fatalf("drag 0->2 landed on %q, tab %d, back %v", s.router.Path(), s.phone.tab, s.router.CanGoBack())
 	}
 
-	// Drag from Library (2) onto Search (3).
+	// Drag from Library (2) onto Settings (3).
 	dragTabs(2, 3)
-	if s.router.Path() != "/search" || s.phone.tab != 3 {
+	if s.router.Path() != "/settings" || s.phone.tab != 3 {
 		t.Fatalf("drag 2->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
 	// Returning the drag to its origin should keep the drill-down page.
-	tapOn(t, s, tt, s.lk.words(locales.ExploreTitle()))
+	tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
 	x3, y := tabCenter(3)
 	x1, _ := tabCenter(1)
 	tt.FingerDown(x3, y)
@@ -562,7 +626,7 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	s.drain()
 	tt.Frame()
 	tt.Frame()
-	if s.router.Path() != "/explore" || s.phone.tab != 3 {
+	if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
 		t.Fatalf("drag out and back changed page to %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
@@ -619,7 +683,7 @@ func TestPhoneTabBarDrag(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
-	if s.router.Path() != "/explore" || s.phone.tab != 3 {
+	if s.router.Path() != "/settings/playback" || s.phone.tab != 3 {
 		t.Fatalf("mouse drag 1->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 }
