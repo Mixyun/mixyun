@@ -409,19 +409,19 @@ func (s *shell) searchPage(q string) {
 			case "all":
 				if len(r.Artists) > 0 {
 					s.shelf("artists", locales.SearchArtists(), func() {
-						for i, a := range r.Artists {
-							s.artistTile("artist-"+count(i), a)
-						}
+						s.nearShelfTiles("artist", len(r.Artists), func(i int) {
+							s.artistTile("artist-"+count(i), r.Artists[i])
+						})
 					})
 				}
 				if len(r.Albums) > 0 {
-					s.shelf("albums", locales.SearchAlbums(), func() { s.albumTiles("album", r.Albums) })
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("album", r.Albums) })
 				}
 				if len(r.Playlists) > 0 {
 					s.shelf("playlists", locales.SearchPlaylists(), func() {
-						for i, p := range r.Playlists {
-							s.playlistTile("playlist-"+count(i), p)
-						}
+						s.nearShelfTiles("playlist", len(r.Playlists), func(i int) {
+							s.playlistTile("playlist-"+count(i), r.Playlists[i])
+						})
 					})
 				}
 			case "albums":

@@ -256,10 +256,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720))
 			keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88), style.MaxWidth(720)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
 				yc.pasted = pasted.Peek()
-			}).OnScroll(func(ev ui.ScrollEvent) bool {
-				s.pull.inside = true
-				return false
-			})
+			}).OnScroll(s.scrollsInside)
 			label := locales.AccountSettingsYouTubePasteButton()
 			if s.signingIn == "youtube-paste" {
 				label = locales.AccountSettingsYouTubeSigningIn()

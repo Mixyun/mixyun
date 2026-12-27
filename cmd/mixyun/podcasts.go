@@ -258,19 +258,11 @@ func (s *shell) episodeList(key string, episodes []media.Track, o episodeListOpt
 	}
 	row := s.episodeRowHeight()
 	cur, hasCur := s.st.Current()
-	list := ui.Column().Key(key)
-	from, to := s.nearRows(key, list, len(episodes), row)
 	now := time.Now()
-	list.Children(func() {
-		if from > 0 {
-			ui.Box().Style(style.Height(float32(from) * row))
-		}
-		for i := from; i < to; i++ {
+	ui.Column().Key(key).Children(func() {
+		pageRows(len(episodes), row, nil, func(i int) {
 			s.episodeRow(key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
-		}
-		if to < len(episodes) {
-			ui.Box().Style(style.Height(float32(len(episodes)-to) * row))
-		}
+		})
 	})
 }
 
