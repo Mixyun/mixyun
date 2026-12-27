@@ -210,12 +210,12 @@ func TestRefreshKeys(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyR)
 	s.settle(t, func(st player.State) bool { return st.Repeat == player.RepeatAll })
 
-	s.paletteOpen = true
+	s.setPaletteOpen(true)
 	tt.Frame()
 	if !tt.HasText("Refresh this page") || !tt.HasText(shortcutLabel(refreshKeys)) {
 		t.Errorf("the palette doesn't list Refresh this page with its key: %q", tt.Texts())
 	}
-	s.paletteOpen = false
+	s.setPaletteOpen(false)
 	show(s, tt, "/settings/shortcuts")
 	click(t, s, tt, "change the shortcut of Refresh this page")
 	tt.Key(ui.Cmd, ui.KeyR)
@@ -322,7 +322,7 @@ func TestPhonePagesRest(t *testing.T) {
 	for _, path := range []string{"/", "/more", "/settings", "/library", "/search"} {
 		show(s, tt, path)
 		tt.Advance(3 * time.Second)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Errorf("%s asks for frames once it settled", path)
 		}
 	}
@@ -443,6 +443,7 @@ func TestSpotifyLikedStartsAgain(t *testing.T) {
 	}
 	// The second page, as load more brings it.
 	s.tookSpotifyLiked(first, first.answers, app.TrackPage{Tracks: testTracks[2:4], Total: 4}, nil)
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText(testTracks[3].Title) || tt.HasText("load more") {
 		t.Fatalf("load more didn't add the second page: %q", tt.Texts())
@@ -450,11 +451,13 @@ func TestSpotifyLikedStartsAgain(t *testing.T) {
 
 	// A refresh's first page.
 	first.value, first.answers = app.TrackPage{Tracks: testTracks[4:5], Total: 4}, first.answers+1
+	s.refreshPageView()
 	tt.Frame()
 	if tt.HasText(testTracks[3].Title) || !tt.HasText(testTracks[4].Title) || !tt.HasText("load more · 1 of 4") {
 		t.Errorf("the refresh's first page didn't start the list again: %q", tt.Texts())
 	}
 	s.tookSpotifyLiked(first, first.answers-1, app.TrackPage{Tracks: testTracks[2:4], Total: 4}, nil)
+	s.refreshPageView()
 	tt.Frame()
 	if tt.HasText(testTracks[3].Title) {
 		t.Errorf("a page of load more of the first page before stayed: %q", tt.Texts())
@@ -462,6 +465,7 @@ func TestSpotifyLikedStartsAgain(t *testing.T) {
 
 	// Another account's, after signing in, as clear(s.loads) leaves it.
 	s.loads["spotify:liked"] = &loaded[app.TrackPage]{done: true, value: app.TrackPage{Tracks: testTracks[5:6], Total: 1}}
+	s.refreshPageView()
 	tt.Frame()
 	if tt.HasText(testTracks[4].Title) || !tt.HasText(testTracks[5].Title) {
 		t.Errorf("another first page didn't start the list again: %q", tt.Texts())

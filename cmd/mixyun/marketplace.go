@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -36,33 +37,39 @@ var marketSourceQRLogin = map[string]bool{
 }
 
 // marketplacePage shows the themes and plugins of the community registry.
-func (s *shell) marketplacePage(c *ui.Context, tab string) {
+func (s *shell) marketplacePage(tab string) {
 	k := &s.lk
 	selected := max(slices.Index(marketTabs, tab), 0)
 	// A refresh asks the registry itself, past the answer the app keeps
 	// for ten minutes.
-	fresh := s.refreshingKey("registry")
 	var reg *loaded[addons.Registry]
 	getRegistry := func() *loaded[addons.Registry] {
 		if reg == nil {
-			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) { return s.svc.Addons.Registry(ctx, fresh) })
+			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) {
+				return s.svc.Addons.Registry(ctx, s.refreshingKey("registry"))
+			})
 		}
 		return reg
 	}
-	s.pageScroll(c, func() {
-		before := selected
+	confirming := s.pluginConfirmingSignal()
+	pending := s.pluginPendingSignal()
+	pendingSource := s.pluginSourceSignal()
+	sel := ui.NewSignal(selected)
+	ui.Watch(sel.Get, func(v, prev int) {
+		if v != prev && v >= 0 && v < len(marketTabs) {
+			s.router.Replace("/marketplace/" + marketTabs[v])
+		}
+	})
+	s.pageScroll(func() {
 		counts := []int{-1, -1, len(settings.MusicSources)}
 		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
 			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
 		}
-		s.pageHeaderCounts(c, locales.MarketplaceTitle(), marketTabLabels(), counts, &selected)
-		if selected != before {
-			s.router.Replace("/marketplace/" + marketTabs[selected])
-		}
+		s.pageHeaderCounts(locales.MarketplaceTitle(), marketTabLabels(), counts, sel)
 		// Sources are built into Mixyun: they stay manageable offline and
 		// while the remote marketplace is off.
 		if selected == marketSourcesTab {
-			s.sourceSettings(c)
+			s.sourceSettings()
 			return
 		}
 		reg = getRegistry()
@@ -70,34 +77,38 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 		if selected == 1 {
 			kind = addons.KindPlugin
 		}
-		ui.Row(c).AlignItems(ui.Center).Margin(0, 0, 24).Gap(12).Children(func() {
-			ui.RichText(c).Grow(1).FontSize(k.smallSize()).TextColor(k.muted).Children(func() {
-				ui.Text(c, locales.MarketplaceCommunity())
+		ui.Row().Style(style.Align(style.Center), style.Margin(0, 0, 24, 0), style.Gap(12)).Children(func() {
+			ui.RichText(func() {
+				ui.Text(locales.MarketplaceCommunity())
 				if src := reg.value.SourceURL; src == "" || src == settings.DefaultRegistryURL || src == settings.LegacyRegistryURL {
-					s.linkOf(c, locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
+					s.linkOf(locales.MarketplaceShareYours(), settings.MarketplaceShareURL)
 				}
-				ui.Text(c, locales.MarketplaceShareEnd())
-			})
+				ui.Text(locales.MarketplaceShareEnd())
+			}).Style(style.Grow(1), style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			if kind == addons.KindPlugin {
-				if s.button(c, "marketplace-refresh", locales.MarketplaceRefresh(), false).Disabled(!reg.done || reg.refreshing).Clicked() {
-					reg.refresh()
-				}
+				refresh := s.button("marketplace-refresh", locales.MarketplaceRefresh(), false).Disabled(func() bool { return !reg.done || reg.refreshing })
+				refresh.OnClick(func() {
+					if reg.refresh() {
+						s.syncRefreshState()
+					}
+				})
 			}
 		})
 		switch {
 		case !reg.done:
-			s.loading(c)
+			s.loading()
 			return
 		case errors.Is(reg.err, app.ErrMarketplaceOff):
-			s.emptyLine(c, locales.MarketplaceOff())
-			ui.Row(c).Padding(12, 0).Children(func() {
-				if s.link(c, "marketplace-source", locales.MarketplaceManageSource()) {
+			s.emptyLine(locales.MarketplaceOff())
+			ui.Row().Style(style.Padding(12, 0)).Children(func() {
+				link := s.linkOf(k.sentence(locales.MarketplaceManageSource()), "").Style(style.FontSize(k.smallSize()))
+				link.OnClick(func() {
 					s.navigate("/settings/plugins")
-				}
+				})
 			})
 			return
 		case reg.err != nil:
-			s.problem(c, reg.err, func() { s.forget("registry") })
+			s.problem(reg.err, func() { s.forget("registry") })
 			return
 		}
 		entries := reg.value.Themes
@@ -105,20 +116,60 @@ func (s *shell) marketplacePage(c *ui.Context, tab string) {
 			entries = reg.value.Plugins
 		}
 		if len(entries) == 0 {
-			s.emptyLine(c, locales.MarketplaceNothingHere())
+			s.emptyLine(locales.MarketplaceNothingHere())
 			return
 		}
-		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Start).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Gap(10), style.Align(style.Start)).Children(func() {
 			for _, e := range entries {
-				s.marketCard(c, kind, e, reg.value.BaseURL, reg.value.SourceURL)
+				s.marketCard(kind, e, reg.value.BaseURL, reg.value.SourceURL, confirming, pending, pendingSource)
 			}
 		})
 	})
-	if s.confirm(c, "install-plugin", &s.confirmingPlugin, locales.MarketplaceInstallTitle(s.pluginToInstall.Name),
-		warningOf(s.pluginToInstall),
-		locales.MarketplaceInstall()) {
-		s.install(addons.KindPlugin, s.pluginToInstall, s.pluginSource)
+	ui.Show(confirming, func() {
+		s.dialog(confirming, dialogOptions{key: "install-plugin", title: locales.MarketplaceInstallTitle(pending.Peek().Name), width: 480, alert: true}, func() {
+			ui.Text(func() string { return locales.MarketplaceInstallTitle(pending.Get().Name) }).Style(style.FontWeight(style.Bold))
+			ui.Text(func() string { return warningOf(pending.Get()) }).Style(style.FontSize(s.lk.bodySize()))
+		}, func() {
+			s.dialogButton("install-plugin-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+				confirming.Set(false)
+			})
+			s.dialogButton("install-plugin-ok", locales.MarketplaceInstall(), true).AutoFocus().OnClick(func() {
+				confirming.Set(false)
+				e, src := pending.Peek(), pendingSource.Peek()
+				s.install(addons.KindPlugin, e, src)
+			})
+		})
+	})
+}
+
+func (s *shell) pluginConfirmingSignal() *ui.Signal[bool] {
+	if s.pluginConfirm == nil {
+		s.pluginConfirm = ui.NewSignal(false)
+		ui.Watch(s.pluginConfirm.Get, func(on, _ bool) { s.confirmingPlugin = on })
 	}
+	return s.pluginConfirm
+}
+
+func (s *shell) pluginPendingSignal() *ui.Signal[addons.Entry] {
+	if s.pluginPending == nil {
+		s.pluginPending = ui.NewSignalFunc(addons.Entry{}, nil)
+		ui.WatchFunc(s.pluginPending.Get, func(v, _ addons.Entry) { s.pluginToInstall = v }, nil)
+	}
+	return s.pluginPending
+}
+
+func (s *shell) pluginSourceSignal() *ui.Signal[string] {
+	if s.pluginSourceSig == nil {
+		s.pluginSourceSig = ui.NewSignal("")
+		ui.Watch(s.pluginSourceSig.Get, func(v, _ string) { s.pluginSource = v })
+	}
+	return s.pluginSourceSig
+}
+
+func (s *shell) promptPluginInstall(e addons.Entry, source string) {
+	s.pluginPendingSignal().Set(e)
+	s.pluginSourceSignal().Set(source)
+	s.pluginConfirmingSignal().Set(true)
 }
 
 // warningOf is what installing a plugin asks, with what it asks for.
@@ -149,77 +200,89 @@ func (s *shell) installed(kind addons.Kind, id string) (version string, builtin,
 }
 
 // marketCard shows an add-on of the registry, a theme in its own colours.
-func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, baseURL, sourceURL string) {
+func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL string, confirming *ui.Signal[bool], pending *ui.Signal[addons.Entry], pendingSource *ui.Signal[string]) {
 	k := &s.lk
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
 	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
-	ui.Column(c.Key(string(kind)+"-"+e.ID)).Width(300).Border(1, k.border).Radius(k.radius).Clip().Children(func() {
-		preview := ui.Box(c.Key("preview")).Height(120).FillWidth().Center()
-		shows := s.inView(c, preview)
+	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(300), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
+		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
 			if bg, ok := parseColor(e.Colors["bg"]); ok {
-				preview.Background(col(bg))
+				previewAttrs = append(previewAttrs, style.Background(col(bg)))
 			}
 		} else {
-			preview.Background(k.surface2)
+			previewAttrs = append(previewAttrs, style.Background(k.surface2))
 		}
+		preview := ui.Box().Key("preview").Style(previewAttrs...)
+		shows := preview.InView(ui.InViewOptions{})
 		preview.Children(func() {
 			switch {
 			case kind == addons.KindPlugin:
-				brand := marketSourceIcon(e.Source)
-				if shows && e.Icon != "" {
-					key := e.Checksums[e.Icon]
-					if key == "" {
-						key = e.Version
-					}
-					iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
-					if image := s.art.get(c, iconURL, s.artPixels(52)); image != nil {
-						brand = image
+				brandFallback := func() {
+					if src := marketSourceIcon(e.Source); src != nil {
+						ui.Image(func() ui.ImageSource { return src }).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
+					} else {
+						ui.Icon(icon("puzzle")).Style(style.FontSize(40), style.TextColor(k.muted))
 					}
 				}
-				if brand != nil {
-					ui.Image(c, brand).Size(52, 52).ClipInset(0, 0, 0, 0, 11)
+				if e.Icon != "" {
+					ui.Show(func() bool { return shows.Get() }, func() {
+						key := e.Checksums[e.Icon]
+						if key == "" {
+							key = e.Version
+						}
+						iconURL := baseURL + e.Path + "/" + e.Icon + "?v=" + key
+						ui.Dynamic(func() {
+							if image := s.art.watch(iconURL, s.artPixels(52)); image != nil {
+								ui.Image(image).Style(style.Width(52), style.Height(52), style.ClipInset(style.Inset{Radius: 11}))
+								return
+							}
+							brandFallback()
+						})
+					}, brandFallback)
 				} else {
-					ui.Icon(c, icon("puzzle")).FontSize(40).TextColor(k.muted)
+					brandFallback()
 				}
 			case e.Preview != "":
 				// Only a preview in view downloads, and tries again.
-				if shows {
-					if b := s.art.get(c, baseURL+e.Path+"/"+e.Preview, 600); b != nil {
-						ui.Image(c, b).Fill().Fit(ui.Cover)
-					}
-				}
+				ui.Show(func() bool { return shows.Get() }, func() {
+					ui.Dynamic(func() {
+						if b := s.art.watch(baseURL+e.Path+"/"+e.Preview, 600); b != nil {
+							ui.Image(b).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
+						}
+					})
+				})
 			default:
-				ui.Row(c).Gap(4).Children(func() {
+				ui.Row().Style(style.Gap(4)).Children(func() {
 					for i := 1; i <= 4; i++ {
 						if t, ok := parseColor(e.Colors["tile-"+count(i)]); ok {
-							ui.Box(c).Size(22, 22).Background(col(t))
+							ui.Box().Style(style.Width(22), style.Height(22), style.Background(col(t)))
 						}
 					}
 				})
 			}
 		})
-		ui.Column(c).Padding(16).Gap(6).Children(func() {
-			ui.Text(c, k.words(e.Name)).FontSize(k.size(1.5)).FontWeight(k.titleWeight()).Font(k.display).SingleLine()
-			ui.Text(c, locales.MarketplaceByAuthor(e.Version, e.Author)).FontSize(k.captionSize()).TextColor(k.muted)
+		ui.Column().Style(style.Padding(16), style.Gap(6)).Children(func() {
+			ui.Text(k.words(e.Name)).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
+			ui.Text(locales.MarketplaceByAuthor(e.Version, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			if e.Description != "" {
-				ui.Text(c, e.Description).FontSize(k.smallSize()).MaxLines(3)
+				ui.Text(e.Description).Style(style.FontSize(k.smallSize()), style.MaxLines(3))
 			}
 			if len(e.Permissions) > 0 {
-				ui.Text(c, k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).FontSize(k.captionSize()).TextColor(k.muted)
+				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
-			ui.Row(c).Gap(8).Margin(8, 0, 0).Children(func() {
-				busy := s.installingAddon == e.ID
+			busy := s.installingAddon == e.ID
+			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
 				switch {
 				case builtin:
-					ui.Text(c, k.sentence(locales.MarketplaceBuiltIn())).FontSize(k.smallSize()).TextColor(k.muted)
+					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				case has && !outdated:
-					if s.button(c, "remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(busy).Clicked() {
+					s.button("remove-"+e.ID, locales.MarketplaceRemove(), false).Disabled(func() bool { return busy }).OnClick(func() {
 						s.uninstall(kind, e)
-					}
+					})
 				case kind == addons.KindPlugin && !e.APICompatible(addons.PluginAPI):
-					ui.Text(c, k.sentence(locales.MarketplaceOlder())).FontSize(k.smallSize()).TextColor(k.muted)
+					ui.Text(k.sentence(locales.MarketplaceOlder())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				default:
 					label := locales.MarketplaceInstall()
 					if login && !has {
@@ -231,25 +294,29 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 					case outdated:
 						label = locales.MarketplaceUpdateTo(e.Version)
 					}
-					if s.button(c, "install-"+e.ID, label, true).Disabled(busy).Clicked() {
+					s.button("install-"+e.ID, label, true).Disabled(func() bool { return busy }).OnClick(func() {
 						if kind == addons.KindPlugin && !outdated {
-							s.pluginToInstall, s.pluginSource, s.confirmingPlugin = e, sourceURL, true
+							pending.Set(e)
+							pendingSource.Set(sourceURL)
+							confirming.Set(true)
 						} else {
 							s.install(kind, e, sourceURL)
 						}
-					}
+					})
 				}
 				if login && has && !builtin {
-					s.marketLoginButton(c, e)
+					s.marketLoginButton(e)
 				}
 				// The theme shown, which, while the themes follow the system,
 				// is the light or the dark one.
 				if has && kind == addons.KindTheme && s.set.ActiveTheme(s.lk.systemDark) != e.ID {
-					use := s.buttonBase(c.Key("use-" + e.ID)).Label(locales.MarketplaceUse(e.Name)).Cursor(ui.CursorPointer)
-					if use.Clicked() {
+					use := s.buttonBase().Label(locales.MarketplaceUse(e.Name)).Style(style.Cursor(style.CursorPointer))
+					use.OnClick(func() {
 						s.chooseTheme(e.ID)
-					}
-					use.Children(func() { ui.Text(c, k.sentence(locales.MarketplaceUseIt())).FontSize(k.smallSize()).TextColor(k.accent) })
+					})
+					use.Children(func() {
+						ui.Text(k.sentence(locales.MarketplaceUseIt())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent))
+					})
 				}
 			})
 		})
@@ -284,7 +351,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 		s.update(func() {
 			s.installingAddon = ""
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			message := locales.MarketplaceInstalled(e.Name)
@@ -294,7 +361,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 			if autoSignIn {
 				// The plugin is enabled and its sign-in dialog opens on its own.
 				s.refresh()
-				s.notes = append(s.notes, notice(message))
+				s.pushNote(notice(message))
 				return
 			}
 			// What was installed is one click away from use.
@@ -308,7 +375,7 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 					}
 				}
 			}
-			s.actionToasts = append(s.actionToasts, use)
+			s.pushActionToast(use)
 		})
 		if autoSignIn {
 			s.waitForPluginQR(e.ID, sourceID)
@@ -377,7 +444,7 @@ func (s *shell) installedPlugin(e addons.Entry) (addons.Plugin, bool) {
 
 // marketLoginButton shows the account state or sign-in button beside an
 // installed login plugin's card action.
-func (s *shell) marketLoginButton(c *ui.Context, e addons.Entry) {
+func (s *shell) marketLoginButton(e addons.Entry) {
 	k := &s.lk
 	if src, ok := s.pluginLoginSource(e); ok {
 		res := s.pluginAccountStatus(src.Source)
@@ -386,17 +453,19 @@ func (s *shell) marketLoginButton(c *ui.Context, e addons.Entry) {
 			if res.value.Name != "" {
 				who = locales.AccountSettingsSignedInAs(res.value.Name)
 			}
-			ui.Text(c, who).FontSize(k.captionSize()).TextColor(k.muted).SingleLine()
+			ui.Text(who).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
 			return
 		}
-		if s.button(c, "login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(!res.done || s.signingIn != "").Clicked() {
+		b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return !res.done || s.signingIn != "" })
+		b.OnClick(func() {
 			s.startPluginQR(src)
-		}
+		})
 		return
 	}
-	if s.button(c, "login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(s.signingIn != "").Clicked() {
+	b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return s.signingIn != "" })
+	b.OnClick(func() {
 		s.marketPluginSignIn(e)
-	}
+	})
 }
 
 // marketPluginSignIn enables an installed login plugin and opens its QR
@@ -471,8 +540,8 @@ func (s *shell) uninstall(kind addons.Kind, e addons.Entry) {
 		s.save()
 	}
 	if _, err := s.svc.Addons.Uninstall(kind, e.ID); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 		return
 	}
-	s.notes = append(s.notes, notice(locales.MarketplaceRemoved(e.Name)))
+	s.pushNote(notice(locales.MarketplaceRemoved(e.Name)))
 }

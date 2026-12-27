@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/core/catalog"
@@ -22,6 +23,13 @@ type interactiveSearch struct {
 	retrying        map[media.Source]bool
 	result          *loaded[app.SearchResponse]
 	activePlay      searchPlayTarget
+	// rev wakes the search page's retained results subtree as progressive
+	// updates arrive directly on the run.
+	rev ui.Signal[uint64]
+	// pressing counts pointers held on a result, whose rev changes wait
+	// until they lift, so a press stays on its button as results arrive.
+	pressing     int
+	pendingTouch bool
 }
 
 type searchPlayTarget struct {
@@ -88,7 +96,7 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 		s.stopSearch()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	run := &interactiveSearch{query: query, location: s.router.Location(), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
+	run := &interactiveSearch{query: query, location: ui.Untrack(s.router.Location), ctx: ctx, cancel: cancel, failed: map[media.Source]error{}, retrying: map[media.Source]bool{}}
 	accounts := s.accounts()
 	run.partial.SpotifySignedIn = accounts.Spotify.SignedIn
 	jellyfinReady := accounts.Jellyfin.SignedIn && accounts.Jellyfin.LibraryID != ""
@@ -131,7 +139,31 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 	return run.result, run
 }
 
+func (run *interactiveSearch) touch() {
+	if run.pressing > 0 {
+		run.pendingTouch = true
+		return
+	}
+	run.rev.Set(run.rev.Peek() + 1)
+}
+
+func (run *interactiveSearch) press(down bool) {
+	if down {
+		run.pressing++
+		return
+	}
+	if run.pressing > 0 {
+		run.pressing--
+	}
+	if run.pressing == 0 && run.pendingTouch {
+		run.pendingTouch = false
+		c := ui.Current()
+		c.Post(run.touch)
+	}
+}
+
 func (run *interactiveSearch) accept(update catalog.SearchUpdate) {
+	defer run.touch()
 	if !slices.Contains(run.sources, update.Source) {
 		run.sources = append(run.sources, update.Source)
 	}
@@ -182,7 +214,7 @@ func (run *interactiveSearch) ordered(response app.SearchResponse) media.SearchR
 	return merged
 }
 
-func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
+func (s *shell) searchStatus(run *interactiveSearch) {
 	k := &s.lk
 	tok := k.tokens()
 	for _, source := range run.sources {
@@ -194,33 +226,34 @@ func (s *shell) searchStatus(c *ui.Context, run *interactiveSearch) {
 		}
 		label := s.searchScopeSourceLabel(source)
 		if err := run.failed[source]; err != nil {
-			ui.Row(c).AlignItems(ui.Center).Gap(tok.Space3).Padding(tok.Space3).Margin(0, 0, tok.Space2).
-				Background(k.danger.Alpha(0.12).Over(k.bg)).Radius(tok.RadiusSm).Children(func() {
-				ui.Text(c, label+" · "+err.Error()).Grow(1).MinWidth(0).FontSize(tok.TypeBody).TextColor(k.text)
-				if s.button(c, "retry-search-"+string(source), locales.DownloadsRetry(), false).Shrink(0).Disabled(!run.result.done).Clicked() {
-					s.retrySearchSource(run, source)
-				}
-			})
+			ui.Row().Style(style.Align(style.Center), style.Gap(tok.Space3), style.Padding(tok.Space3), style.Background(k.danger.Alpha(0.12).Over(k.bg)), style.Radius(tok.RadiusSm), style.Margin(0, 0, tok.Space2)).
+				Children(func() {
+					ui.Text(label+" · "+err.Error()).Style(style.Grow(1), style.MinWidth(0), style.FontSize(tok.TypeBody), style.TextColor(k.text))
+					s.button("retry-search-"+string(source), locales.DownloadsRetry(), false).Style(style.NoShrink(true)).Disabled(!run.result.done).OnClick(func() {
+						s.retrySearchSource(run, source)
+					})
+				})
 			continue
 		}
 		if !slices.Contains(run.order, source) {
 			if !run.result.done || run.retrying[source] {
-				ui.Row(c).Gap(tok.Space2).PaddingY(tok.Space1).AlignItems(ui.Center).Children(func() {
-					ui.Spinner(c)
-					ui.Text(c, label+" · "+locales.WidgetsLoading()).FontSize(tok.TypeSmall).TextColor(k.muted)
+				ui.Row().Style(style.Gap(tok.Space2), style.Padding(tok.Space1, 0, tok.Space1, 0), style.Align(style.Center)).Children(func() {
+					ui.Spinner()
+					ui.Text(label+" · "+locales.WidgetsLoading()).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted))
 				})
 			}
 			continue
 		}
 		found := sourceResults(run.partial, source)
 		total := len(found.Tracks) + len(found.Videos) + len(found.Artists) + len(found.Albums) + len(found.Playlists)
-		ui.Text(c, label+" · "+count(total)).FontSize(tok.TypeSmall).TextColor(k.muted).PaddingY(tok.Space1)
+		ui.Text(label+" · "+count(total)).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.Padding(tok.Space1, 0, tok.Space1, 0))
 	}
 }
 
 func (s *shell) retrySearchSource(run *interactiveSearch, source media.Source) {
 	delete(run.failed, source)
 	run.retrying[source] = true
+	run.touch()
 	go func() {
 		ctx, cancel := context.WithTimeout(run.ctx, time.Minute)
 		defer cancel()

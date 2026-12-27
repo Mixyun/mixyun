@@ -19,6 +19,7 @@ var liveRadio = media.Track{ID: "yt:liveRadio01", Source: media.SourceYouTube, T
 func TestLiveInThePlayerBar(t *testing.T) {
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	s.p.PlayTracks([]media.Track{liveRadio}, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Live })
 	s.p.Time(90*time.Second, 0)
@@ -29,8 +30,8 @@ func TestLiveInThePlayerBar(t *testing.T) {
 	}
 	// The bar doesn't seek, nor do the arrow keys.
 	if r, ok := tt.Find("Live: no seeking"); ok {
-		tt.Press(r.X+r.W/4, r.Y+r.H/2)
-		tt.Release(r.X+r.W/4, r.Y+r.H/2)
+		tt.Press(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2}, 0)
+		tt.Release(ui.Point{X: r.X + r.W/4, Y: r.Y + r.H/2})
 	}
 	tt.Key(0, ui.KeyLeft)
 	s.drain()

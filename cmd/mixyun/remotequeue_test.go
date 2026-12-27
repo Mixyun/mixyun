@@ -90,12 +90,12 @@ func TestRemoteQueueRows(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("the rows: %q", lt.Texts())
 	}
-	lt.Press(from.X+from.W/2, from.Y+from.H/2)
+	lt.Press(ui.Point{X: from.X + from.W/2, Y: from.Y + from.H/2}, 0)
 	for i := 1; i <= 8; i++ {
-		lt.Move(from.X+from.W/2, from.Y+from.H/2+(to.Y-from.Y)*float32(i)/8)
+		lt.MoveTo(ui.Point{X: from.X + from.W/2, Y: from.Y + from.H/2 + (to.Y-from.Y)*float32(i)/8})
 		lt.Frame()
 	}
-	lt.Release(to.X+to.W/2, to.Y+to.H/2)
+	lt.Release(ui.Point{X: to.X + to.W/2, Y: to.Y + to.H/2})
 	lap.drain()
 	lt.Frame()
 	desk.settle(t, order("Midnight City", "Teardrop", "Strobe", "Glósóli", "Archangel"))

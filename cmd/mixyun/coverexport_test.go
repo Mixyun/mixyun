@@ -87,7 +87,8 @@ func TestPhoneExportCoverUsesSaveCopy(t *testing.T) {
 	if err := tt.RightClick(tr.Title); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.PanelExportCover()); err != nil {
+	// A phone draws its menus in the window, not in the system's.
+	if err := tt.Click(locales.PanelExportCover()); err != nil {
 		t.Fatalf("%v: menu holds %q", err, tt.Menu())
 	}
 	var got call

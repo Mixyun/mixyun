@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -58,7 +59,12 @@ func TestCopySong(t *testing.T) {
 	// The queue's menu has the same.
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
+	tt.Frame()
+	tt.Frame()
 	s.panel = "queue"
-	tt = tester(t, s)
+	s.refreshChrome()
+	s.refreshChrome()
+	tt.Frame()
+	tt.Advance(time.Second)
 	copyOf(testTracks[3], `Copy "Artist - Title"`, "Aphex Twin - Windowlicker", "Copied the artist and title")
 }

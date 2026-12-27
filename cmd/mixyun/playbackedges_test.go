@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -15,7 +17,7 @@ func TestPlaybackEdges(t *testing.T) {
 	// the page, then remain visible while the pointer is inside the window.
 	check := func(x, y float32, rail, search bool) {
 		t.Helper()
-		tt.Move(x, y)
+		tt.MoveTo(ui.Point{X: x, Y: y})
 		tt.Advance(time.Second)
 		r, ok := tt.Find(s.lk.words(locales.RailHome()))
 		if (ok && r.X >= 0 && r.W > 0) != rail || topBarHas(tt, locales.TopbarSearch()) != search {

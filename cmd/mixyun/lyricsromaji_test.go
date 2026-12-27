@@ -29,6 +29,7 @@ import (
 func TestLyricsRomaji(t *testing.T) {
 	s, texts := lyricsIn(t, "ja", &loaded[translated]{done: true, value: kiteTranslation})
 	s.set.LyricsRomanize = map[string]string{"ja": settings.RomanizeUnder}
+	s.refreshPageView()
 	got := texts()
 	if i := slices.Index(got, "紙の凧"); i < 0 || i+1 >= len(got) || got[i+1] != "kami no tako" || slices.Contains(got, "Paper kite") {
 		t.Errorf("romaji under: %q", got)
@@ -37,11 +38,13 @@ func TestLyricsRomaji(t *testing.T) {
 		t.Error("romaji asked for a translation")
 	}
 	s.set.LyricsRomanize = map[string]string{"ja": settings.RomanizeOnly}
+	s.refreshPageView()
 	if got := texts(); !slices.Contains(got, "kami no tako") || !slices.Contains(got, "sora e") || slices.Contains(got, "紙の凧") {
 		t.Errorf("romaji only: %q", got)
 	}
 	s.set.LyricsRomanize = map[string]string{"ja": settings.RomanizeUnder}
 	s.set.LyricsTranslate = []string{"ja"}
+	s.refreshPageView()
 	got = texts()
 	if i := slices.Index(got, "空へ"); i < 0 || i+2 >= len(got) || got[i+1] != "sora e" || got[i+2] != "To the sky" {
 		t.Errorf("romaji with translation: %q", got)
@@ -107,7 +110,7 @@ func (g *gate) let() { g.opened.Do(func() { close(g.open) }) }
 
 // romajiFrom shows the made-up Japanese lyrics in romaji under them, the
 // dictionary of the readings of kanji downloading from g.
-func romajiFrom(t *testing.T, g *gate) (*shell, *ui.Tester) {
+func romajiFrom(t *testing.T, g *gate, beforeOpen ...func(*shell)) (*shell, *ui.Tester) {
 	t.Helper()
 	srv := httptest.NewServer(g)
 	t.Cleanup(srv.Close)
@@ -124,6 +127,9 @@ func romajiFrom(t *testing.T, g *gate) (*shell, *ui.Tester) {
 	s.p.PlayTracks(testTracks, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	tt := testerOf(t, s, 1280, 900)
+	for _, fn := range beforeOpen {
+		fn(s)
+	}
 	s.open("/lyrics")
 	return s, tt
 }
@@ -204,8 +210,9 @@ func TestLyricsRomajiOnceReady(t *testing.T) {
 	data := moduleDictionary(t)
 	g := &gate{open: make(chan struct{}), answer: func(w http.ResponseWriter, r *http.Request) { w.Write(data) }}
 	g.let()
-	s, tt := romajiFrom(t, g)
-	s.loads[romajiKey(testTracks[0])] = &loaded[romaji.Lines]{done: true, value: romaji.Lines{Romaji: []string{"紙 no 凧", "空 he"}, Readings: romaji.Unavailable}}
+	s, tt := romajiFrom(t, g, func(s *shell) {
+		s.loads[romajiKey(testTracks[0])] = &loaded[romaji.Lines]{done: true, value: romaji.Lines{Romaji: []string{"紙 no 凧", "空 he"}, Readings: romaji.Unavailable}}
+	})
 	s.drain()
 	tt.Frame()
 	if !tt.HasText("The readings of kanji couldn't be downloaded: kanji show as they are.") {

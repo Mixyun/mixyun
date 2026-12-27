@@ -229,11 +229,12 @@ func videoShell(t *testing.T, track media.Track) (*shell, *ui.Tester, *fakePage,
 	}
 	s.refresh()
 	s.panel = ""
+	s.refreshChrome()
 	page := newFakePage()
 	s.video.view = (*mygo.WebView)(nil)
 	s.video.families = []string{"vp9", "avc1"}
 	s.video.link = newVideoLink(page.call, func() time.Duration { return 0 }, func(st videoStatus) {
-		s.update(func() { s.videoTold(st) })
+		s.updateNoPage(func() { s.videoTold(st) })
 	})
 	t.Cleanup(s.video.link.close)
 	src := &app.VideoSource{Src: "stream://localhost/video/x?itag=243", MimeType: `video/webm; codecs="vp9"`, Width: 640, Height: 360, Init: 220}
@@ -298,10 +299,10 @@ func TestNowPlayingVideo(t *testing.T) {
 	}
 	waitScript(t, s, page, "playing: true, active: true")
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	if v := tt.WebViewAt(x, y); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: x, Y: y}); v != nil {
 		t.Error("the page takes the pointer")
 	}
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if !slices.Contains(tt.Menu(), "Add to queue") {
 		t.Errorf("right-clicking the picture opens %q", tt.Menu())
 	}
@@ -542,7 +543,7 @@ func TestPhoneSheetVideo(t *testing.T) {
 	onPhone = true
 	track := musicVideo()
 	s, tt, page, src := videoShell(t, track)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	show(s, tt, "/")
 	click(t, s, tt, "Open now playing")
 	if !s.phone.sheet {
@@ -561,11 +562,13 @@ func TestPhoneSheetVideo(t *testing.T) {
 	}
 	waitScript(t, s, page, "playing: true, active: true")
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	if v := tt.WebViewAt(x, y); v != nil {
+	if v := tt.WebViewAt(ui.Point{X: x, Y: y}); v != nil {
 		t.Error("the page takes the finger")
 	}
-	tt.RightClickAt(x, y)
-	if !slices.Contains(tt.Menu(), "Add to queue") {
+	tt.RightClickAt(ui.Point{X: x, Y: y})
+	// A phone's window draws its menus in the window, so the items show
+	// as text there; a system menu lists them in Menu.
+	if !slices.Contains(tt.Menu(), "Add to queue") && !tt.HasText("Add to queue") {
 		t.Errorf("the picture's menu holds %q", tt.Menu())
 	}
 	tt.CloseMenu()

@@ -339,7 +339,12 @@ func TestLyricsChoicePickConfirmRejectAndReset(t *testing.T) {
 	assertPlaybackUnchanged(t, s, snap)
 
 	// 3b. Switch translation source via the UI selector.
-	click(t, s, tt, locales.LyricsChoiceTranslationAuto())
+	// Select in one interaction, before draining unrelated background updates.
+	label := locales.LyricsChoiceTranslationAuto()
+	reveal(tt, label)
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
 	click(t, s, tt, "Unison")
 	if pref := s.svc.Catalog.LyricsPreference(testTracks[0]); pref.TranslationSource != app.TranslationUnison {
 		t.Fatalf("persisted translationSource = %q, want %q", pref.TranslationSource, app.TranslationUnison)
@@ -412,7 +417,7 @@ func TestLyricsChoicePersistsAcrossRestarts(t *testing.T) {
 		t.Fatalf("restored pref = %+v", pref)
 	}
 	click(t, s2, tt2, locales.LyricsChoiceOpen())
-	until(t, s2, tt2, "dialog restored", func() bool { return tt2.HasText("Delta") })
+	until(t, s2, tt2, "restored candidates", func() bool { return tt2.HasText("Delta") && tt2.HasText("Beta") })
 	if !tt2.HasText(locales.LyricsChoiceChosen()) || !tt2.HasText(locales.LyricsChoiceConfirmed()) {
 		t.Errorf("restored badges missing: %q", tt2.Texts())
 	}
@@ -475,6 +480,7 @@ func TestLyricsChoicePseudoLocale(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	tt := testerOf(t, s, 1280, 960)
 	s.panel = ""
+	s.refreshChrome()
 	tt.SetLocale("en-XA")
 	xa := locales.In("en-XA")
 

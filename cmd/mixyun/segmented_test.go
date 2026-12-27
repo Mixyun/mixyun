@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -54,11 +55,12 @@ func TestSegmentLabelsWhole(t *testing.T) {
 		t.Fatalf("no segment best: %q", tt.Texts())
 	}
 	inSegment := ink(tt.Image(), r)
-	whole := ui.NewTester(func(c *ui.Context) {
+	whole := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(&k.theme)
-		ui.Row(c).Padding(20).Children(func() {
-			ui.Box(c).Background(k.accent).PaddingX(40).Height(34).Center().Label("best").Children(func() {
-				ui.Text(c, "best").FontSize(k.smallSize()).TextColor(k.accentText)
+		ui.Row().Style(style.Padding(20)).Children(func() {
+			ui.Box().Style(style.Background(k.accent), style.Padding(0, 40, 0, 40), style.Height(34), style.Align(style.Center), style.Justify(style.Center)).Label("best").Children(func() {
+				ui.Text("best").Style(style.FontSize(k.smallSize()), style.TextColor(k.accentText))
 			})
 		})
 	}, 400, 120)

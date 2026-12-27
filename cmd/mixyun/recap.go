@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/library"
@@ -41,68 +42,103 @@ func (s *shell) recapYears() []int {
 }
 
 // recapView is the recap of the year the user chose among years.
-func (s *shell) recapView(c *ui.Context, years []int) {
+func (s *shell) recapView(years []int) {
 	k := &s.lk
-	if s.recapPick >= len(years) {
-		s.recapPick = 0
+	if len(years) == 0 {
+		return
 	}
+	pick := s.recapPick
+	if pick >= len(years) || pick < 0 {
+		pick = 0
+	}
+	yearSig := ui.NewSignal(pick)
+	ui.Watch(yearSig.Get, func(v, _ int) { s.recapPick = v })
 	if len(years) > 1 {
-		labels := make([]string, len(years))
-		for i, y := range years {
-			labels[i] = strconv.Itoa(y)
-		}
-		ui.Box(c).Margin(0, 0, 24).Children(func() { s.chips(c, labels, nil, &s.recapPick) })
-	}
-	r := s.svc.Collection.Recap(years[s.recapPick])
-	size := k.subtitleSize()
-	ui.RichText(c,
-		ui.Span{Text: locales.RecapYouPlayed(r.Year), Size: size, Weight: 300},
-		ui.Span{Text: locales.RecapTracksPlayed(r.Plays), Size: size, Weight: 400},
-		ui.Span{Text: locales.RecapFor(), Size: size, Weight: 300},
-		ui.Span{Text: locales.RecapMinutes(r.Minutes), Size: size, Weight: 400},
-		ui.Span{Text: locales.RecapPeriod(), Size: size, Weight: 300},
-	).MaxWidth(760).Margin(0, 0, 32)
-
-	ui.Row(c).Gap(24).Wrap().AlignItems(ui.Start).Margin(0, 0, 40).Children(func() {
-		songs := make([]recapRow, len(r.TopTracks))
-		for i, t := range r.TopTracks {
-			songs[i] = recapRow{t.Track.Title, names(t.Track.Artists), t.Plays}
-		}
-		artists := make([]recapRow, len(r.TopArtists))
-		for i, a := range r.TopArtists {
-			artists[i] = recapRow{a.Artist.Name, "", a.Plays}
-		}
-		albums := make([]recapRow, len(r.TopAlbums))
-		for i, a := range r.TopAlbums {
-			albums[i] = recapRow{a.Album.Name, a.Artist, a.Plays}
-		}
-		s.recapList(c, locales.RecapTopSongs(), songs)
-		s.recapList(c, locales.RecapTopArtists(), artists)
-		s.recapList(c, locales.RecapTopAlbums(), albums)
-	})
-
-	if facts := recapFacts(r); len(facts) > 0 {
-		s.sectionTitle(c, locales.RecapMoments())
-		ui.Column(c).Gap(8).Margin(0, 0, 40).Children(func() {
-			for _, f := range facts {
-				ui.Text(c, f).FontSize(k.bodySize()).MaxWidth(760)
-			}
+		ui.Box().Style(style.Margin(0, 0, 24)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+				for i, y := range years {
+					i, y := i, y
+					label := strconv.Itoa(y)
+					attrs := []style.Attr{
+						style.Height(32), style.Padding(0, 16, 0, 16), style.Radius(k.round(32)),
+						style.Cursor(style.CursorPointer),
+						style.Hover(style.Background(k.surface2.Mix(k.text, 0.08))),
+						style.Pressed(style.Background(k.surface3)),
+					}
+					b := s.buttonBase().Key("recap-year-" + label).Style(attrs...).Label(label)
+					b.Style(style.Dynamic(func() style.Attr {
+						if yearSig.Get() == i {
+							return style.Background(k.selected)
+						}
+						return style.Background(k.surface2)
+					}))
+					b.OnClick(func() { yearSig.Set(i) })
+					b.Children(func() {
+						t := ui.Text(label).Style(style.FontSize(k.smallSize()), style.SingleLine(true))
+						k.labelWeight(t)
+						t.Style(style.Dynamic(func() style.Attr {
+							if yearSig.Get() == i {
+								return style.TextColor(k.selectedText)
+							}
+							return style.TextColor(k.text)
+						}))
+					})
+				}
+			})
 		})
 	}
-
-	s.sectionTitle(c, locales.RecapShare())
-	ui.Row(c).Gap(8).Wrap().Margin(0, 0, 24).Children(func() {
-		// A phone shares the recap's image through the system's sheet (#911).
-		save, story := locales.RecapSaveImage(), locales.RecapSaveStory()
-		if onPhone {
-			save, story = locales.LyricsShareSend(), locales.LyricsShareSendStory()
+	ui.DynamicOn(yearSig.Get, func(index int) {
+		if index < 0 || index >= len(years) {
+			return
 		}
-		if s.button(c, "recap-save", save, true).Clicked() {
-			s.keepCard(recapFileName(r, sharecard.Square), nil, sharecard.Square, s.recapCard(r))
+		r := s.svc.Collection.Recap(years[index])
+		size := k.subtitleSize()
+		ui.RichText(func() {
+			ui.Text(locales.RecapYouPlayed(r.Year)).Style(style.FontSize(size), style.FontWeight(300))
+			ui.Text(locales.RecapTracksPlayed(r.Plays)).Style(style.FontSize(size), style.FontWeight(400))
+			ui.Text(locales.RecapFor()).Style(style.FontSize(size), style.FontWeight(300))
+			ui.Text(locales.RecapMinutes(r.Minutes)).Style(style.FontSize(size), style.FontWeight(400))
+			ui.Text(locales.RecapPeriod()).Style(style.FontSize(size), style.FontWeight(300))
+		}).Style(style.MaxWidth(760), style.Margin(0, 0, 32))
+		ui.Row().Style(style.Gap(24), style.Wrap(true), style.Align(style.Start), style.Margin(0, 0, 40)).Children(func() {
+			songs := make([]recapRow, len(r.TopTracks))
+			for i, t := range r.TopTracks {
+				songs[i] = recapRow{t.Track.Title, names(t.Track.Artists), t.Plays}
+			}
+			artists := make([]recapRow, len(r.TopArtists))
+			for i, a := range r.TopArtists {
+				artists[i] = recapRow{a.Artist.Name, "", a.Plays}
+			}
+			albums := make([]recapRow, len(r.TopAlbums))
+			for i, a := range r.TopAlbums {
+				albums[i] = recapRow{a.Album.Name, a.Artist, a.Plays}
+			}
+			s.recapList(locales.RecapTopSongs(), songs)
+			s.recapList(locales.RecapTopArtists(), artists)
+			s.recapList(locales.RecapTopAlbums(), albums)
+		})
+		if facts := recapFacts(r); len(facts) > 0 {
+			s.sectionTitle(locales.RecapMoments())
+			ui.Column().Style(style.Gap(8), style.Margin(0, 0, 40)).Children(func() {
+				for _, f := range facts {
+					ui.Text(f).Style(style.FontSize(k.bodySize()), style.MaxWidth(760))
+				}
+			})
 		}
-		if s.button(c, "recap-save-story", story, false).Clicked() {
-			s.keepCard(recapFileName(r, sharecard.Story), nil, sharecard.Story, s.recapCard(r))
-		}
+		s.sectionTitle(locales.RecapShare())
+		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 24)).Children(func() {
+			// A phone shares the recap's image through the system's sheet (#911).
+			save, story := locales.RecapSaveImage(), locales.RecapSaveStory()
+			if onPhone {
+				save, story = locales.LyricsShareSend(), locales.LyricsShareSendStory()
+			}
+			s.button("recap-save", save, true).OnClick(func() {
+				s.keepCard(recapFileName(r, sharecard.Square), nil, sharecard.Square, s.recapCard(r))
+			})
+			s.button("recap-save-story", story, false).OnClick(func() {
+				s.keepCard(recapFileName(r, sharecard.Story), nil, sharecard.Story, s.recapCard(r))
+			})
+		})
 	})
 }
 
@@ -114,24 +150,25 @@ type recapRow struct {
 }
 
 // recapList shows a ranking, the first row first.
-func (s *shell) recapList(c *ui.Context, title string, rows []recapRow) {
+func (s *shell) recapList(title string, rows []recapRow) {
 	k := &s.lk
-	ui.Column(c).Grow(1).Basis(240).MinWidth(0).Gap(10).Children(func() {
-		s.sectionTitle(c, title)
+	ui.Column().Style(style.Grow(1), style.Basis(240), style.MinWidth(0), style.Gap(10)).Children(func() {
+		s.sectionTitle(title)
 		if len(rows) == 0 {
-			ui.Text(c, locales.RecapNothingToRank()).FontSize(k.smallSize()).TextColor(k.muted)
+			ui.Text(locales.RecapNothingToRank()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			return
 		}
 		for i, row := range rows {
-			ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
-				ui.Text(c, strconv.Itoa(i+1)).FontSize(k.bodySize()).TextColor(k.muted).FontFeatures("tnum").Width(20)
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					ui.Text(c, row.name).FontSize(k.bodySize()).SingleLine()
+			i, row := i, row
+			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
+				ui.Text(strconv.Itoa(i+1)).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(20))
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					ui.Text(row.name).Style(style.FontSize(k.bodySize()), style.SingleLine(true))
 					detail := locales.RecapPlays(row.plays)
 					if row.detail != "" {
 						detail = locales.RecapDetail(row.detail, row.plays)
 					}
-					ui.Text(c, detail).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+					ui.Text(detail).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 				})
 			})
 		}

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -62,12 +64,12 @@ func TestQueueDragTicks(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("the queue doesn't list the tracks: %q", tt.Texts())
 	}
-	tt.Press(from.X+4, from.Y+4)
+	tt.Press(ui.Point{X: from.X + 4, Y: from.Y + 4}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(from.X+4, from.Y+4+(to.Y-from.Y)*step/8)
+		tt.MoveTo(ui.Point{X: from.X + 4, Y: from.Y + 4 + (to.Y-from.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(to.X+4, to.Y+4)
+	tt.Release(ui.Point{X: to.X + 4, Y: to.Y + 4})
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return st.Queue[1].Track.ID == testTracks[4].ID })
 	if !slices.Equal(*played, []string{feelSelection}) {

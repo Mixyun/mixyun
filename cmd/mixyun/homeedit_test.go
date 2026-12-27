@@ -143,6 +143,7 @@ func keysOf(layout []settings.HomeShelf) []string {
 func arrangeHome(s *shell, layout ...settings.HomeShelf) {
 	s.set.HomeShelves = layout
 	s.save()
+	s.refreshPageView()
 }
 
 // TestHomeKeepsItsArrangement shows Home's shelves where the user put
@@ -171,6 +172,7 @@ func TestHomeKeepsItsArrangement(t *testing.T) {
 	next[0].Title = "New today"
 	next[2].Title = "Écouter à nouveau"
 	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: next}
+	s.refreshPageView()
 	tt.Frame()
 	if got, want := homeShelfOrder(tt, "New today", "Shelf 0", "Écouter à nouveau", "Shelf 2"), []string{"Shelf 2", "Écouter à nouveau", "New today"}; !slices.Equal(got, want) {
 		t.Errorf("the next day, Home shows %q, want %q", got, want)
@@ -224,12 +226,12 @@ func dragHomeRow(t *testing.T, s *shell, tt *ui.Tester, from, onto string) {
 		t.Fatalf("the edit doesn't list %q and %q: %q", from, onto, tt.Texts())
 	}
 	x := a.X + gripDragWidth/2
-	tt.Press(x, a.Y+a.H/2)
+	tt.Press(ui.Point{X: x, Y: a.Y + a.H/2}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(x, a.Y+a.H/2+(b.Y-a.Y)*step/8)
+		tt.MoveTo(ui.Point{X: x, Y: a.Y + a.H/2 + (b.Y-a.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(x, b.Y+b.H/2)
+	tt.Release(ui.Point{X: x, Y: b.Y + b.H/2})
 	s.drain()
 	tt.Frame()
 }
@@ -271,12 +273,12 @@ func TestEditHomeDragOnlyFromGrip(t *testing.T) {
 		t.Fatalf("the edit doesn't list shelves: %q", tt.Texts())
 	}
 	x := a.X + a.W/2
-	tt.Press(x, a.Y+a.H/2)
+	tt.Press(ui.Point{X: x, Y: a.Y + a.H/2}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(x, a.Y+a.H/2+(b.Y-a.Y)*step/8)
+		tt.MoveTo(ui.Point{X: x, Y: a.Y + a.H/2 + (b.Y-a.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(x, b.Y+b.H/2)
+	tt.Release(ui.Point{X: x, Y: b.Y + b.H/2})
 	s.drain()
 	tt.Frame()
 	if got := homeRowOrder(tt, titles...); !slices.Equal(got, titles) {
@@ -293,7 +295,7 @@ func TestEditHomeKeys(t *testing.T) {
 	openHomeEdit(t, s, tt, titles...)
 	row := "Shelf 0, YouTube Music"
 	click(t, s, tt, row)
-	if info, _ := tt.Access(row); !info.Focused {
+	if info, _ := tt.AccessNamed(row); !info.Focused {
 		t.Fatal("a click doesn't give the row the focus")
 	}
 	press := func(key ui.Key) {
@@ -307,7 +309,7 @@ func TestEditHomeKeys(t *testing.T) {
 	if got, want := homeRowOrder(tt, titles...), []string{"Shelf 1", "Shelf 2", "Shelf 0"}; !slices.Equal(got, want) {
 		t.Errorf("after Alt+Down twice, the edit lists %q, want %q", got, want)
 	}
-	if info, _ := tt.Access(row); !info.Focused {
+	if info, _ := tt.AccessNamed(row); !info.Focused {
 		t.Error("the focus didn't follow the shelf down")
 	}
 	press(ui.KeyUp)

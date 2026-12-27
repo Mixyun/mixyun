@@ -1,0 +1,11 @@
+--- a/internal/gpu/vulkan/dmabuf.go
++++ b/internal/gpu/vulkan/dmabuf.go
+@@ -626 +626 @@
+-	if made || prepared.done {
++	if (made && !prepared.busy) || prepared.done {
+@@ -642 +642,4 @@
+-				d.keep()
++				// Keep the CPU renderer responsive until the first general
++				// pipeline is ready. Normal rendering handles any failure.
++				_, _ = d.generalPipe(formatB8G8R8A8Unorm, blendOver)
++				d.keep()

@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -20,7 +18,7 @@ func audioAsAccountDescription() string { return locales.AudioAsAccountDesc() }
 // user's account, in Settings › Playback › Sound, beside Quality. Phones
 // have no such row: asking as the account takes yt-dlp, which they don't
 // run (#887).
-func (s *shell) audioAsAccountRow(c *ui.Context) {
+func (s *shell) audioAsAccountRow() {
 	if onPhone {
 		return
 	}
@@ -28,9 +26,7 @@ func (s *shell) audioAsAccountRow(c *ui.Context) {
 	if !s.accounts().YouTube.SignedIn {
 		description = locales.AudioAsAccountSignIn()
 	}
-	s.row(c, audioAsAccountTitle(), description, func() {
-		if s.switchOf(c.Key("audio-as-account"), &s.set.AudioAsAccount).Label(audioAsAccountTitle()).Changed() {
-			s.save()
-		}
+	s.row(audioAsAccountTitle(), description, func() {
+		s.settingsSwitch(&s.set.AudioAsAccount, audioAsAccountTitle(), s.save)
 	}, "premium", "bitrate", "signed in", "youtube music")
 }

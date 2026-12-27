@@ -482,29 +482,29 @@ export default function activate(api) {
       ] };
     },
   });
-  api.ui.toast("ready");
+  api.ui.toast("provider ready");
 }`})
 	h.install("display", manifest("display", "network"), map[string]string{"index.js": `
 export default function activate(api) {
   const song = { id: "yt:abcdefghijk", source: "youtube", title: "Song",
     artists: [{ name: "Artist" }], durationMs: 200400, artwork: [] };
+  let reads = 0;
   api.commands.register({ id: "read", title: "Read", run: async () => {
     const l = await api.catalog.lyrics(song);
     api.ui.toast(l && l.source === "LRCLIB" && l.lines[0].text === "From provider"
-      ? "display got it" : "display missed");
+      ? "display got it " + (++reads) : "display missed");
   } });
   api.ui.toast("ready");
 }`})
 	h.enable("lrclib", "display")
 	h.wait("both plugins", func() bool {
-		return h.ui.said("ready") && len(h.Commands()) == 1
+		return h.ui.said("provider ready") && len(h.Commands()) == 1
 	})
 	read := h.Commands()[0]
 	read.Run()
-	h.wait("the display plugin's read", func() bool { return h.ui.said("display got it") })
+	h.wait("the display plugin's read", func() bool { return h.ui.said("display got it 1") })
 	read.Run()
-	h.wait("the second read", func() bool { return h.ui.said("display got it") })
-	time.Sleep(50 * time.Millisecond)
+	h.wait("the second read", func() bool { return h.ui.said("display got it 2") })
 	h.ui.mu.Lock()
 	provided := 0
 	for _, msg := range h.ui.toasts {

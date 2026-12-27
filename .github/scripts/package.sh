@@ -6,8 +6,8 @@
 #   .github/scripts/package.sh <version> [out]
 #
 # The RPM installs the files the .deb installs. The AppImage holds the app
-# alone and runs on the system's GTK 3 and WebKitGTK 4.1, as the other
-# Linux downloads do.
+# alone and runs on the system's GTK 4.14+ and WebKitGTK 6.0, as the
+# other Linux downloads do.
 set -euo pipefail
 shopt -s nullglob
 
@@ -88,8 +88,8 @@ for dir in "${linux[@]}"; do
 		echo "description: Spotify and YouTube Music in one customizable player"
 		echo "homepage: https://github.com/fzn0x/mixmusic"
 		echo "license: MIT"
-		echo "depends: [gtk3, webkit2gtk4.1, '(pulseaudio-libs or alsa-lib)']"
-		echo "recommends: [libayatana-appindicator-gtk3, libsecret]"
+		echo "depends: ['gtk4 >= 4.14', 'webkitgtk6.0', '(pulseaudio-libs or alsa-lib)']"
+		echo "recommends: [libsecret]"
 		echo "rpm: {compression: xz}"
 		echo "contents:"
 		echo "  - dst: /opt/mixmusic"

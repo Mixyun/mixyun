@@ -35,9 +35,9 @@ func longPlaylist(s *shell, id, title string, n int) media.Playlist {
 // scrollBy scrolls the page under the pointer by dy, and lets the window
 // settle: the pointer is left of the side panel, at any size.
 func scrollBy(tt *ui.Tester, dy float32) {
-	tt.Wheel(300, 400, 0, dy)
+	tt.Wheel(ui.Point{X: 300, Y: 400}, 0, dy, false, 0)
 	tt.Advance(16 * time.Millisecond)
-	tt.Advance(time.Second)
+	tt.Advance(2 * time.Second)
 }
 
 // topBarHas reports whether label shows in the top bar, 48 high: not
@@ -93,7 +93,7 @@ func TestBarHeadFades(t *testing.T) {
 		tt.SetPreferences(ui.Preferences{ReduceMotion: reduce})
 		show(s, tt, playlistPath(p.ID))
 		// The page jumps past its head, as a press of End does.
-		s.here.scroll.Y = 1500
+		s.here.scroll.ScrollTo(0, 1500)
 		tt.Frame()
 		tt.Advance(40 * time.Millisecond)
 		r, ok := tt.Find("Play " + p.Title)
@@ -163,8 +163,8 @@ func TestPinnedSearch(t *testing.T) {
 		if !ok || found.Y < pinned.Y+pinned.H || found.Y > pinned.Y+pinned.H+120 {
 			t.Errorf("%s: the first track found is at %v (%v), the search at %v", layout, found, ok, pinned)
 		}
-		if pin := s.here.pins["playlist:"+p.ID+"-tools"]; pin == nil || math.Abs(float64(s.here.scroll.Y-pin.at())) > 0.5 {
-			t.Errorf("%s: searching, the page is at %v, pinned at %+v", layout, s.here.scroll.Y, pin)
+		if pin := s.here.pins["playlist:"+p.ID+"-tools"]; pin == nil || math.Abs(float64(s.here.scroll.Y()-pin.at())) > 0.5 {
+			t.Errorf("%s: searching, the page is at %v, pinned at %+v", layout, s.here.scroll.Y(), pin)
 		}
 		tt.Key(0, ui.KeyEscape)
 		s.drain()
@@ -246,6 +246,7 @@ func TestBarHeadOfPages(t *testing.T) {
 			return ok && st.Playing && cur.Track.ID == c.first
 		})
 	}
+	tt.Frame()
 	settled(t, tt)
 }
 
@@ -274,7 +275,7 @@ func TestBarHeadOtherPage(t *testing.T) {
 	tt := tester(t, s)
 	show(s, tt, playlistPath(a.ID))
 	scrollBy(tt, 1500)
-	at := s.here.scroll.Y
+	at := s.here.scroll.Y()
 	if !topBarHas(tt, "Play "+a.Title) {
 		t.Fatalf("scrolled, the top bar shows %q", tt.Texts())
 	}
@@ -286,14 +287,14 @@ func TestBarHeadOtherPage(t *testing.T) {
 		}
 	}
 	tt.Advance(time.Second)
-	if _, ok := tt.Find("Play " + b.Title); ok || s.here.scroll.Y != 0 {
-		t.Errorf("the next page starts at %v, its head in the top bar: %v", s.here.scroll.Y, ok)
+	if _, ok := tt.Find("Play " + b.Title); ok || s.here.scroll.Y() != 0 {
+		t.Errorf("the next page starts at %v, its head in the top bar: %v", s.here.scroll.Y(), ok)
 	}
 	s.router.Back()
 	tt.Frame()
 	tt.Advance(time.Second)
-	if s.here.scroll.Y != at || !topBarHas(tt, "Play "+a.Title) {
-		t.Errorf("back, the page is at %v, not %v, and the top bar shows %q", s.here.scroll.Y, at, tt.Texts())
+	if s.here.scroll.Y() != at || !topBarHas(tt, "Play "+a.Title) {
+		t.Errorf("back, the page is at %v, not %v, and the top bar shows %q", s.here.scroll.Y(), at, tt.Texts())
 	}
 	settled(t, tt)
 }
@@ -321,7 +322,7 @@ func TestRenderBarHead(t *testing.T) {
 			renderTo(t, s, tt, dir, name+"-playlist-top")
 			scrollBy(tt, 1500)
 			renderTo(t, s, tt, dir, name+"-playlist-scrolled")
-			tt.SetSize(800, 600)
+			tt.Resize(800, 600)
 			tt.Frame()
 			tt.Advance(time.Second)
 			renderTo(t, s, tt, dir, name+"-playlist-narrow")

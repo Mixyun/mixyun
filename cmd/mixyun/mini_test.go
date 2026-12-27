@@ -54,6 +54,7 @@ func TestMini(t *testing.T) {
 func TestOpen(t *testing.T) {
 	s := newTestShell(t)
 	s.panel = ""
+	s.refreshChrome()
 	s.open("/lyrics")
 	if s.panel != "" || s.router.Path() != "/now-playing" {
 		t.Errorf("lyrics link shows %q with panel %q", s.router.Path(), s.panel)

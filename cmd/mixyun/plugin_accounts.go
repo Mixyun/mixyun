@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -15,10 +16,10 @@ import (
 
 const pluginAccountLoad = "plugin-account:"
 
-func (s *shell) syncPluginSourceLoads() {
+func (s *shell) syncPluginSourceLoads() bool {
 	revision := s.a.PluginSources().Revision()
 	if s.pluginSourceRevision == revision {
-		return
+		return false
 	}
 	s.pluginSourceRevision = revision
 	for key := range s.loads {
@@ -26,6 +27,7 @@ func (s *shell) syncPluginSourceLoads() {
 			delete(s.loads, key)
 		}
 	}
+	return true
 }
 
 func (s *shell) pluginAccountStatus(source media.Source) *loaded[pluginsources.AccountStatus] {
@@ -36,25 +38,25 @@ func (s *shell) pluginAccountStatus(source media.Source) *loaded[pluginsources.A
 	})
 }
 
-func (s *shell) pluginAccounts(c *ui.Context) {
+func (s *shell) pluginAccounts() {
 	for _, source := range s.a.PluginSources().List() {
 		if source.Auth && s.sourceOn(source.Source) {
-			s.pluginAccount(c, source)
+			s.pluginAccount(source)
 		}
 	}
 }
 
-func (s *shell) pluginAccount(c *ui.Context, entry pluginsources.Entry) {
+func (s *shell) pluginAccount(entry pluginsources.Entry) {
 	key := "source-account-" + string(entry.Source)
-	s.group(c, entry.Name, func() {
+	s.group(entry.Name, func() {
 		res := s.pluginAccountStatus(entry.Source)
 		if !res.done {
-			s.found(c, entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading(c) })
+			s.found(entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading() })
 			return
 		}
 		if res.err != nil {
-			s.found(c, entry.Name, res.err.Error(), func() {
-				s.problem(c.Key(key+"-problem"), res.err, func() { s.forget(pluginAccountLoad + string(entry.Source)) })
+			s.found(entry.Name, res.err.Error(), func() {
+				s.problem(res.err, func() { s.forget(pluginAccountLoad + string(entry.Source)) })
 			})
 		}
 		st := res.value
@@ -63,36 +65,38 @@ func (s *shell) pluginAccount(c *ui.Context, entry pluginsources.Entry) {
 			if st.Name != "" {
 				who = locales.AccountSettingsSignedInAs(st.Name)
 			}
-			s.found(c, who, st.Benefit+" "+locales.AccountSettingsSignOut(), func() {
-				s.settingRow(c, func(text ui.Element) {
+			s.found(who, st.Benefit+" "+locales.AccountSettingsSignOut(), func() {
+				s.settingRow(func(text ui.Element) {
 					text.Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
+						ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
 							if st.Avatar != "" {
-								s.cover(c, key+"-avatar", []media.Image{{URL: st.Avatar}}, 40, true).Shrink(0)
+								s.cover(key+"-avatar", []media.Image{{URL: st.Avatar}}, 40, true).Style(style.NoShrink(true))
 							}
-							ui.Column(c).MinWidth(0).Gap(4).Children(func() {
-								ui.Text(c, who).FontSize(s.lk.bodySize())
+							ui.Column().Style(style.MinWidth(0), style.Gap(4)).Children(func() {
+								ui.Text(who).Style(style.FontSize(s.lk.bodySize()))
 								if st.Benefit != "" {
-									ui.Text(c, st.Benefit).FontSize(s.lk.smallSize()).TextColor(s.lk.muted)
+									ui.Text(st.Benefit).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
 								}
 							})
 						})
 					})
 				}, func() {
-					if s.button(c, key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").Clicked() {
+					s.button(key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").OnClick(func() {
 						s.ask(entry.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsSignOut(), func() {
 							s.account(key, "", func(ctx context.Context) error {
 								return s.a.PluginSources().SignOut(ctx, entry.Source)
 							})
 						})
-					}
+					})
 				})
 			})
 			return
 		}
-		s.row(c, locales.AccountSettingsPluginSignedOut(), "", func() {
-			if entry.QR && s.button(c, key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").Clicked() {
-				s.startPluginQR(entry)
+		s.row(locales.AccountSettingsPluginSignedOut(), "", func() {
+			if entry.QR {
+				s.button(key+"-qr", locales.AccountSettingsPluginQRSignIn(), true).Disabled(s.signingIn != "").OnClick(func() {
+					s.startPluginQR(entry)
+				})
 			}
 		}, locales.AccountSettingsPluginQRSignIn())
 	})
@@ -104,6 +108,10 @@ type pluginQRDialog struct {
 	matrix [][]bool
 	result pluginsources.QRResult
 	err    error
+	// Signals mirror the dialog's data for its retained content.
+	matrixSig *ui.Signal[[][]bool]
+	resultSig *ui.Signal[pluginsources.QRResult]
+	errSig    *ui.Signal[error]
 }
 
 func (s *shell) cancelPluginQR() {
@@ -116,7 +124,13 @@ func (s *shell) cancelPluginQR() {
 func (s *shell) startPluginQR(entry pluginsources.Entry) {
 	s.cancelPluginQR()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	q := &pluginQRDialog{entry: entry, cancel: cancel}
+	var noErr error
+	q := &pluginQRDialog{
+		entry: entry, cancel: cancel,
+		matrixSig: ui.NewSignalFunc[[][]bool](nil, nil),
+		resultSig: ui.NewSignal(pluginsources.QRResult{}),
+		errSig:    ui.NewSignalFunc(noErr, nil),
+	}
 	s.pluginQR = q
 	go func() {
 		defer cancel()
@@ -131,6 +145,7 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 				s.update(func() {
 					if s.pluginQR == q {
 						q.matrix = matrix
+						q.matrixSig.Set(matrix)
 					}
 				})
 			}
@@ -152,6 +167,7 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 			s.update(func() {
 				if s.pluginQR == q {
 					q.result = update
+					q.resultSig.Set(update)
 				}
 			})
 			ticker.Reset(2 * time.Second)
@@ -163,17 +179,22 @@ func (s *shell) startPluginQR(entry pluginsources.Entry) {
 			}
 			if result.Status == pluginsources.QRSignedIn && err == nil {
 				s.cancelPluginQR()
+				s.forget(pluginAccountLoad + string(entry.Source))
+				s.refreshPageView()
 				return
 			}
 			q.err, q.result = err, result
 			if timedOut {
 				q.err, q.result = nil, pluginsources.QRResult{Status: pluginsources.QRExpired}
 			}
+			q.errSig.Set(q.err)
+			q.resultSig.Set(q.result)
 		})
 	}()
 }
 
-func (s *shell) pluginSignInDialog(c *ui.Context) {
+func (s *shell) pluginSignInDialog() {
+	c := ui.Current()
 	q := s.pluginQR
 	if q == nil {
 		return
@@ -183,42 +204,62 @@ func (s *shell) pluginSignInDialog(c *ui.Context) {
 		s.cancelPluginQR()
 		return
 	}
-	open := true
-	ended := q.err != nil || q.result.Status == pluginsources.QRExpired
-	s.dialog(c, &open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
-		ui.Column(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			message := locales.AccountSettingsPluginQRWaiting()
-			switch {
-			case q.err != nil:
-				message = q.err.Error()
-			case q.result.Status == pluginsources.QRExpired:
-				message = locales.AccountSettingsPluginQRExpired()
-			case q.result.Status == pluginsources.QRConfirm:
-				message = locales.AccountSettingsPluginQRConfirm()
-			case len(q.matrix) == 0:
-				message = locales.AccountSettingsPluginQRLoading()
-			}
-			if !ended && len(q.matrix) > 0 {
-				w, _ := c.Size()
-				side := min(max(w-120, 140), 242)
-				ui.Box(c.Key("plugin-qr-matrix")).Size(side, side).Draw(func(p *ui.Painter, r ui.Rect) {
-					drawPluginQR(p, r, q.matrix)
-				})
-			}
-			if q.result.Message != "" && q.err == nil {
-				message = q.result.Message
-			}
-			ui.Text(c, message).FontSize(s.lk.bodySize()).TextAlign(ui.Center)
-		})
-	}, func() {
-		if ended && s.dialogButton(c, "plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).Clicked() {
-			s.startPluginQR(entry)
-		}
-		if s.dialogButton(c, "plugin-qr-cancel", locales.ShortcutsCancel(), false).Clicked() {
-			open = false
+	if q.matrixSig == nil {
+		q.matrixSig = ui.NewSignalFunc(q.matrix, nil)
+		q.resultSig = ui.NewSignal(q.result)
+		q.errSig = ui.NewSignalFunc(q.err, nil)
+	}
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on, _ bool) {
+		if !on {
+			s.cancelPluginQR()
 		}
 	})
-	if !open {
+	ended := ui.NewMemo(func() bool {
+		return q.errSig.Get() != nil || q.resultSig.Get().Status == pluginsources.QRExpired
+	})
+	size := c.Size()
+	side := ui.NewMemo(func() float32 {
+		w := size.Get().Width
+		return min(max(w-120, 140), 242)
+	})
+	s.dialog(open, dialogOptions{key: "plugin-qr", title: q.entry.Name + " · " + locales.AccountSettingsPluginQRSignIn(), width: 360}, func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {
+			message := func() string {
+				err := q.errSig.Get()
+				res := q.resultSig.Get()
+				switch {
+				case err != nil:
+					return err.Error()
+				case res.Status == pluginsources.QRExpired:
+					return locales.AccountSettingsPluginQRExpired()
+				case res.Status == pluginsources.QRConfirm:
+					return locales.AccountSettingsPluginQRConfirm()
+				case len(q.matrixSig.Get()) == 0:
+					return locales.AccountSettingsPluginQRLoading()
+				case res.Message != "":
+					return res.Message
+				}
+				return locales.AccountSettingsPluginQRWaiting()
+			}
+			ui.Show(func() bool { return !ended.Get() && len(q.matrixSig.Get()) > 0 }, func() {
+				ui.Box().Key("plugin-qr-matrix").Style(style.Width(side), style.Height(side)).Draw(func(p *ui.Painter, r ui.Rect) {
+					drawPluginQR(p, r, q.matrixSig.Peek())
+				})
+			})
+			ui.Text(message).Style(style.FontSize(s.lk.bodySize()), style.TextAlign(style.Center))
+		})
+	}, func() {
+		ui.Show(ended, func() {
+			s.dialogButton("plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).OnClick(func() {
+				s.startPluginQR(entry)
+			})
+		})
+		s.dialogButton("plugin-qr-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+			open.Set(false)
+		})
+	})
+	if !open.Peek() {
 		s.cancelPluginQR()
 	}
 }
@@ -228,8 +269,8 @@ func drawPluginQR(p *ui.Painter, r ui.Rect, matrix [][]bool) {
 	n := len(matrix) + 2*quiet
 	module := max(1, int(r.W)/n)
 	pad := (r.W - float32(module*n)) / 2
-	p.Fill(r, ui.RGBA(255, 255, 255, 1), 0)
-	ink := ui.RGBA(0, 0, 0, 1)
+	p.Fill(r, style.RGBA(255, 255, 255, 1), 0)
+	ink := style.RGBA(0, 0, 0, 1)
 	for y, row := range matrix {
 		for x, dark := range row {
 			if dark {

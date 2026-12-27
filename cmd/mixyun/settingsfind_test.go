@@ -32,7 +32,7 @@ func typeKeys(s *shell, tt *ui.Tester, text string) {
 // boxFocused tells whether the box that searches the settings has the
 // keyboard focus, rather than the page around it.
 func boxFocused(tt *ui.Tester) bool {
-	box, found := tt.Access(locales.SettingsSearchLabel())
+	box, found := tt.AccessNamed(locales.SettingsSearchLabel())
 	return found && box.Focused
 }
 

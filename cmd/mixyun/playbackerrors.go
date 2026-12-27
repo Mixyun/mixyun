@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -19,8 +20,15 @@ import (
 // failureView is the dialog of a failure's details: whether it shows, and
 // the failure's ID, as the player keeps it.
 type failureView struct {
-	open bool
+	open *ui.Signal[bool]
 	id   int
+}
+
+func (v *failureView) openSignal() *ui.Signal[bool] {
+	if v.open == nil {
+		v.open = ui.NewSignal(false)
+	}
+	return v.open
 }
 
 // failureToastTime is how long the toast of a failure shows, for its
@@ -29,32 +37,38 @@ const failureToastTime = 8 * time.Second
 
 // failureToast tells of a track that couldn't play, as the player's
 // notice n does, with Details, which Tab reaches.
-func (s *shell) failureToast(c *ui.Context, n player.Notice) {
+func (s *shell) failureToast(n player.Notice) {
+	c := ui.Current()
 	id := n.Failure
 	c.AddToast(ui.Toast{ID: n.Message, Title: n.Message, Type: "error", Timeout: failureToastTime,
 		Action: "details", OnAction: func() { s.showFailure(id) }})
 }
 
 // showFailure shows the details of the failure id.
-func (s *shell) showFailure(id int) { s.failure = failureView{open: true, id: id} }
+func (s *shell) showFailure(id int) {
+	s.failure.id = id
+	s.failure.openSignal().Set(true)
+	s.refreshDialogs()
+}
 
 // failureDialog shows the details of the failure the window shows, over
 // it, with Copy, which has the focus as it opens.
-func (s *shell) failureDialog(c *ui.Context) {
-	if !s.failure.open {
+func (s *shell) failureDialog() {
+	open := s.failure.openSignal()
+	if !open.Peek() {
 		return
 	}
 	f, ok := s.p.FailureOf(s.failure.id)
 	if !ok {
-		s.failure.open = false
+		ui.AfterFrame(func() { open.Set(false) })
 		return
 	}
-	s.dialog(c, &s.failure.open, dialogOptions{key: "failure", title: locales.FailureTitle(), width: 560}, func() {
-		s.failureDetails(c, f).AutoFocus()
+	s.dialog(open, dialogOptions{key: "failure", title: locales.FailureTitle(), width: 560}, func() {
+		s.failureDetails(f).AutoFocus()
 	}, func() {
-		if s.dialogButton(c, "failure-close", locales.FailureClose(), false).Clicked() {
-			s.failure.open = false
-		}
+		s.dialogButton("failure-close", locales.FailureClose(), false).OnClick(func() {
+			open.Set(false)
+		})
 	})
 }
 
@@ -63,34 +77,35 @@ func (s *shell) failureDialog(c *ui.Context) {
 // and why each try failed, and Copy, which puts them on the clipboard as
 // text for an issue, and which it returns. It shows them wherever it's
 // built, as in the dialog of the toast's Details.
-func (s *shell) failureDetails(c *ui.Context, f player.Failure) ui.Element {
+func (s *shell) failureDetails(f player.Failure) ui.Element {
+	c := ui.Current()
 	k := &s.lk
 	pr := s.privacy()
 	var copied ui.Element
-	ui.Column(c.Key("failure-view-" + strconv.Itoa(f.ID))).Gap(16).MaxWidth(720).Children(func() {
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Text(c, pr.clean(failureTrack(f.Track))).FontSize(k.bodySize()).FontWeight(k.leadWeight()).Selectable()
-			ui.Text(c, locales.FailureFromWhen(sentenceStart(failureFrom(f.Track, pr)), failureWhen(f.At, c.Now()))).
-				FontSize(k.smallSize()).TextColor(k.muted).Selectable()
+	ui.Column().Key("failure-view-"+strconv.Itoa(f.ID)).Style(style.Gap(16), style.MaxWidth(720)).Children(func() {
+		ui.Column().Style(style.Gap(4)).Children(func() {
+			ui.Text(pr.clean(failureTrack(f.Track))).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
+			ui.Text(locales.FailureFromWhen(sentenceStart(failureFrom(f.Track, pr)), failureWhen(f.At, c.Now()))).
+				Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 			if r := f.Recording; r.ID != "" {
-				ui.Text(c, locales.FailurePlayedAs(pr.clean(failureTrack(r)), failureFrom(r, pr))).
-					FontSize(k.smallSize()).TextColor(k.muted).Selectable()
+				ui.Text(locales.FailurePlayedAs(pr.clean(failureTrack(r)), failureFrom(r, pr))).
+					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
 			}
 		})
-		ui.Column(c).Gap(6).Children(func() {
-			ui.Text(c, locales.FailureTried()).FontSize(k.smallSize()).FontWeight(k.leadWeight())
+		ui.Column().Style(style.Gap(6)).Children(func() {
+			ui.Text(locales.FailureTried()).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())))
 			for i, st := range f.Steps {
-				ui.Text(c, locales.FailureStepNumbered(i+1, failureStep(st, pr))).FontSize(k.smallSize()).Selectable()
+				ui.Text(locales.FailureStepNumbered(i+1, failureStep(st, pr))).Style(style.FontSize(k.smallSize())).Selectable()
 			}
 			if f.Stopped {
-				ui.Text(c, locales.FailureStopped()).FontSize(k.smallSize()).TextColor(k.muted)
+				ui.Text(locales.FailureStopped()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			}
 		})
-		copied = s.button(c, "failure-copy-"+strconv.Itoa(f.ID), locales.OverlayCopy(), false).Label(locales.FailureCopyLabel())
-		if copied.Clicked() {
+		copied = s.button("failure-copy-"+strconv.Itoa(f.ID), locales.OverlayCopy(), false).Label(locales.FailureCopyLabel())
+		copied.OnClick(func() {
 			copyText(failureReport(f, s.svc.System.Info(), pr))
-			s.notes = append(s.notes, notice(locales.FailureCopied()))
-		}
+			s.pushNote(notice(locales.FailureCopied()))
+		})
 	})
 	return copied
 }
@@ -107,11 +122,12 @@ func init() { addSettings("about", 25, (*shell).playbackErrorSettings) }
 // playbackErrorSettings list the tracks that couldn't play since MixMusic
 // started, the latest first, each with its details: Settings › About ›
 // Recent playback errors.
-func (s *shell) playbackErrorSettings(c *ui.Context) {
+func (s *shell) playbackErrorSettings() {
+	c := ui.Current()
 	failures := s.p.Failures()
-	s.group(c, locales.PlaybackErrorsGroup(), func() {
+	s.group(locales.PlaybackErrorsGroup(), func() {
 		if len(failures) == 0 {
-			s.hint(c, locales.PlaybackErrorsNone())
+			s.hint(locales.PlaybackErrorsNone())
 			return
 		}
 		pr := s.privacy()
@@ -121,10 +137,10 @@ func (s *shell) playbackErrorSettings(c *ui.Context) {
 			if n := len(f.Steps); n > 0 {
 				line += " · " + pr.clean(f.Steps[n-1].Why)
 			}
-			s.row(c, title, line, func() {
-				if s.button(c, "failure-details-"+strconv.Itoa(f.ID), locales.PlaybackErrorsDetails(), false).Label(locales.PlaybackErrorsDetailsOf(title)).Clicked() {
+			s.row(title, line, func() {
+				s.button("failure-details-"+strconv.Itoa(f.ID), locales.PlaybackErrorsDetails(), false).Label(locales.PlaybackErrorsDetailsOf(title)).OnClick(func() {
 					s.showFailure(f.ID)
-				}
+				})
 			}, "playback errors failed couldn't play details copy report")
 		}
 	})

@@ -42,7 +42,7 @@ func TestProgressiveSearchMostPlayedInteraction(t *testing.T) {
 				if input == "keyboard" {
 					tabTo(t, window, label, first.Title)
 				} else {
-					window.Press(centerX, centerY)
+					window.Press(ui.Point{X: centerX, Y: centerY}, 0)
 				}
 				publish(late)
 				run.result.value, run.result.done = run.partial, true
@@ -57,7 +57,7 @@ func TestProgressiveSearchMostPlayedInteraction(t *testing.T) {
 					}
 					window.Key(0, ui.KeyEnter)
 				} else {
-					window.Release(centerX, centerY)
+					window.Release(ui.Point{X: centerX, Y: centerY})
 				}
 				window.Frame()
 				shell.settle(t, func(state player.State) bool {

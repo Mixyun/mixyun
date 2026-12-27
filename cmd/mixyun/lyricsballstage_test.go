@@ -133,6 +133,7 @@ func TestStageBoomerangLeavesTheLyrics(t *testing.T) {
 	s, tt := stageOn(t, ballSong, 4000*time.Millisecond, false)
 	s.set.LyricsBallMotion = settings.LyricBallBoomerang
 	s.drain()
+	s.refreshChrome()
 	m := ballMotionOf(settings.LyricBallBoomerang)
 	rig := &s.stage.ball
 	ballAt(t, s, tt, 8000*time.Millisecond-m.takes/2)
@@ -218,6 +219,7 @@ func TestLyricBallMotionSettings(t *testing.T) {
 		t.Fatalf("Settings doesn't offer the motion between lines: %q", tt.Texts())
 	}
 	s.set.LyricsBallMotion = settings.LyricBallBoomerang
+	s.refreshPageView()
 	s.drain()
 	tt.Frame()
 	if !tt.HasText(ballMotionOf(settings.LyricBallBoomerang).about()) {
@@ -233,6 +235,7 @@ func TestLyricBallMotionSettings(t *testing.T) {
 	}
 	// With the ball off there is no motion to choose.
 	s.set.LyricsBall = false
+	s.refreshPageView()
 	s.drain()
 	tt.Frame()
 	if tt.HasText("Ball between lines") {

@@ -202,6 +202,7 @@ func TestLongPlaylistPlayWaitsThroughRefresh(t *testing.T) {
 	head := s.loads["playlist:"+longPlaylistID].(*loaded[media.Playlist])
 	head.value.Tracks, head.value.More = testTracks, ""
 	head.answers++
+	s.refreshPageView()
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(testTracks) && st.Index == 0 && st.Playing })
 }
@@ -283,6 +284,7 @@ func TestLongQueueBuildsNearRows(t *testing.T) {
 	s.p.PlayTracks(tracks, 0)
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == len(tracks) && st.Playing })
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := tester(t, s)
 	tt.Frame()
 	if !tt.HasText("Song 1") || tt.HasText("Song 2999") {
@@ -293,7 +295,7 @@ func TestLongQueueBuildsNearRows(t *testing.T) {
 	}
 	// Scrolled to its end, it shows the last.
 	r, _ := tt.Find("Song 1")
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 1e6)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 1e6)
 	tt.Frame()
 	if !tt.HasText("Song 2999") || tt.HasText("Song 1") {
 		t.Errorf("scrolled to its end, the queue shows the last entry %v, the first %v", tt.HasText("Song 2999"), tt.HasText("Song 1"))

@@ -25,8 +25,10 @@ var saveFileCopy = func(path, name string) (string, error) { return mygo.Dialog.
 
 // exportCoverItem is Export cover… in the menu of a track with a cover.
 func (s *shell) exportCoverItem(m *ui.Menu, t media.Track) {
-	if coverURL(t) != "" && m.Item(locales.PanelExportCover()).Chosen() {
-		s.exportCover(t)
+	if coverURL(t) != "" {
+		m.Item(locales.PanelExportCover()).OnClick(func() {
+			s.exportCover(t)
+		})
 	}
 }
 
@@ -54,10 +56,10 @@ func (s *shell) exportCover(t media.Track) {
 		}
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.ShareSaved(filepath.Base(path))))
+			s.pushNote(notice(locales.ShareSaved(filepath.Base(path))))
 		})
 	}()
 }
@@ -84,10 +86,10 @@ func (s *shell) exportCoverPhone(name, u, fallback string) {
 	}
 	s.update(func() {
 		if err != nil {
-			s.notes = append(s.notes, noticeOf(err))
+			s.pushNote(noticeOf(err))
 			return
 		}
-		s.notes = append(s.notes, notice(locales.ShareSaved(name)))
+		s.pushNote(notice(locales.ShareSaved(name)))
 	})
 }
 

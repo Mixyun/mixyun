@@ -171,6 +171,7 @@ func TestLocalFollowSignedIn(t *testing.T) {
 	if err := s.svc.Collection.SetArtistFollowed(testArtist, true); err != nil {
 		t.Fatal(err)
 	}
+	s.refreshPageView()
 	tt.Frame()
 	if !headSays(tt, "following") {
 		t.Fatalf("the page shows %q", tt.Texts())
@@ -186,6 +187,7 @@ func TestLocalFollowSignedIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.loads["artist:"+testArtist.ID].(*loaded[media.Artist]).value.Following = true
+	s.refreshPageView()
 	tt.Frame()
 	click(t, s, tt, "following")
 	eventually(t, s, "the unfollow on YouTube Music", func() bool { return len(f.made()) == 1 })
@@ -203,6 +205,8 @@ func TestFollowArtistFromTile(t *testing.T) {
 		Artists: []media.Artist{{ID: testArtist.ID, Source: media.SourceYouTube, Name: testArtist.Name}}}}}
 	show(s, tt, searchPath("harbour"))
 	for _, want := range []struct{ item, other string }{{"Follow", "Unfollow"}, {"Unfollow", "Follow"}} {
+		// Background loads of the page arriving remake it on the next frame.
+		tt.Frame()
 		if err := tt.RightClick(testArtist.Name); err != nil {
 			t.Fatal(err)
 		}
@@ -250,6 +254,7 @@ func TestNewReleasesShelf(t *testing.T) {
 		t.Errorf("the year Pier at Night came out: %q", tt.Texts())
 	}
 	s.set.HomePivot = string(media.SourceYouTube)
+	s.refreshPageView()
 	tt.Frame()
 	if tt.HasText("Low Tide") || !tt.HasText("Pier at Night") {
 		t.Errorf("Home › YouTube Music shows %q", tt.Texts())

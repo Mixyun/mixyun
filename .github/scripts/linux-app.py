@@ -71,6 +71,53 @@ MENU = "com.canonical.dbusmenu"
 # The tray menu's items, as MixMusic makes them (internal/app/desktop.go).
 TRAY_ITEMS = ["Play / Pause", "Next", "Previous", "Show Mixyun", "Mini player"]
 
+
+def png_rgba(data):
+    """The width, height and RGBA rows of an 8-bit, non-interlaced RGBA
+    PNG, as brand/tray.png is."""
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+    pos, idat, width, height = 8, bytearray(), 0, 0
+    while pos < len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            assert (depth, color, interlace) == (8, 6, 0), "not an 8-bit RGBA PNG"
+        elif kind == b"IDAT":
+            idat.extend(body)
+        elif kind == b"IEND":
+            break
+    raw = zlib.decompress(bytes(idat))
+    stride = width * 4
+    rows, prev, at = [], bytearray(stride), 0
+
+    def paeth(a, b, c):
+        p = a + b - c
+        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+        return a if pa <= pb and pa <= pc else b if pb <= pc else c
+
+    for _ in range(height):
+        filt = raw[at]
+        at += 1
+        row = bytearray(raw[at:at + stride])
+        at += stride
+        for i in range(stride):
+            a = row[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            if filt == 1:
+                row[i] = (row[i] + a) & 255
+            elif filt == 2:
+                row[i] = (row[i] + b) & 255
+            elif filt == 3:
+                row[i] = (row[i] + (a + b) // 2) & 255
+            elif filt == 4:
+                row[i] = (row[i] + paeth(a, b, c)) & 255
+        rows.append(bytes(row))
+        prev = row
+    return width, height, b"".join(rows)
+
 WATCHER_XML = """<node>
   <interface name="org.kde.StatusNotifierWatcher">
     <method name="RegisterStatusNotifierItem"><arg name="service" type="s" direction="in"/></method>
@@ -421,7 +468,7 @@ def windows(pid):
 
 def libraries(pid):
     """The files of the libraries pid mapped, by the names of the files,
-    such as libgtk-3.so.0.2409.32."""
+    such as libgtk-4.so.1.1400.2."""
     libs = {}
     with open(f"/proc/{pid}/maps") as f:
         for line in f:
@@ -551,7 +598,7 @@ class Session:
         store's for the Nix build."""
         libs = libraries(self.app.pid)
         save_json(self.out, "libraries.json", libs)
-        gtk = next((p for n, p in libs.items() if n.startswith("libgtk-3.so")), "")
+        gtk = next((p for n, p in libs.items() if n.startswith("libgtk-4.so")), "")
         loader = next((p for n, p in libs.items() if n.startswith("ld-linux")), "")
         self.c.add(f"GTK and the loader are the {'Nix store' if self.nix else 'system'}'s",
                    gtk and loader and gtk.startswith("/nix/store/") == self.nix
@@ -573,14 +620,26 @@ class Session:
             return
         props = get_all(item["bus"], item["path"], ITEM)
         save_json(self.out, "tray-item.json", props)
-        # MyGo 0.8 names the icon by its file's absolute path, which KDE
-        # takes as it is, rather than by a name in IconThemePath.
-        name = props.get("IconName", "")
-        icon = name if os.path.isabs(name) else os.path.join(props.get("IconThemePath", ""), name + ".png")
+        # MyGo 1.0 gives the icon as IconPixmap: ARGB32 in network byte order,
+        # one image for the icon at each size beside its own. The tray icon
+        # is not a template, so its 32×32 image is brand/tray.png's RGBA
+        # pixels, not tinted white.
         with open(os.path.join(os.path.dirname(__file__), "..", "..", "brand", "tray.png"), "rb") as f:
-            same = os.path.isfile(icon) and open(icon, "rb").read() == f.read()
+            want_w, want_h, want_rgba = png_rgba(f.read())
+        same = False
+        icon = "no IconPixmap"
+        for size in props.get("IconPixmap") or []:
+            w, h, pixels = size[0], size[1], bytes(size[2])
+            if (w, h) == (want_w, want_h):
+                icon = f"IconPixmap {w}x{h}"
+                argb = bytearray(len(want_rgba))
+                for i in range(0, len(want_rgba), 4):
+                    r, g, b, a = want_rgba[i:i + 4]
+                    argb[i:i + 4] = bytes((a, r, g, b))
+                same = pixels == bytes(argb)
+                break
         self.c.add("The tray item is active, with MixMusic's icon", props.get("Status") == "Active" and same,
-                   f"Status {props.get('Status')}, icon {icon}"
+                   f"Status {props.get('Status')}, {icon}"
                    + (" = brand/tray.png" if same else " differs or is missing"))
         layout = call(item["bus"], props["Menu"], MENU, "GetLayout", GLib.Variant("(iias)", (0, -1, [])))[1]
         save_json(self.out, "tray-menu.json", layout)

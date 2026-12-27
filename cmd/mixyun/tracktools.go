@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/text/unicode/norm"
 
@@ -32,6 +33,8 @@ type trackTool struct {
 	// viewPlays is the version of the library whose plays a view sorted
 	// by plays counted, 0 for the other sorts.
 	viewPlays uint64
+	// shownQuery and shownSort are what the pinned tools showed last.
+	shownQuery, shownSort string
 }
 
 // viewOf returns the view of tracks the user's sort and search make, made
@@ -63,7 +66,7 @@ type trackView struct {
 // (pinRow). There, what the user searches or sorts shows from the list's
 // start, under them, and the page keeps the room for them to stay there,
 // however few tracks match.
-func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track) trackView {
+func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	k := &s.lk
 	tool := s.tools[key]
 	if tool == nil {
@@ -74,34 +77,40 @@ func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track
 		return viewTracks(tracks, "order", "", nil)
 	}
 	view := tool.viewOf(tracks, s.svc.Collection)
-	row, pin := s.pinRow(c, key+"-tools")
+	row, pin := s.pinRow(key + "-tools")
 	query, sort := tool.query, tool.sort
-	if !s.phone.on && s.catalogWidth(c) < 352+k.size(7) {
-		row.Wrap()
+	rowStyle := []style.Attr{style.Gap(k.tokens().Space3)}
+	if !s.phone.on && s.catalogWidth() < 352+k.size(7) {
+		rowStyle = append(rowStyle, style.Wrap(true))
 	}
-	row.Gap(k.tokens().Space3).Children(func() {
-		s.filterBox(c, key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
+	row.Style(rowStyle...).Children(func() {
+		s.filterBox(key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
-		if s.selectOf(c.Key(key+"-sort"), &chosen, labels).Width(180).Label(locales.TrackToolsSortBy()).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
+		sortSel := ui.NewSignal(chosen)
+		s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+			if i := slices.Index(labels, sortSel.Peek()); i >= 0 && trackSorts[i] != tool.sort {
 				tool.sort = trackSorts[i]
+				s.refreshPageView()
 			}
-		}
+		})
 		if strings.TrimSpace(tool.query) != "" {
-			ui.Text(c, locales.TrackToolsShown(len(view.tracks), len(tracks))).FontSize(k.smallSize()).TextColor(k.muted).
-				FontFeatures("tnum")
+			ui.Text(locales.TrackToolsShown(len(view.tracks), len(tracks))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		}
 	})
+	changed := tool.query != tool.shownQuery || tool.sort != tool.shownSort
 	if pin != nil && pin.pinned {
-		if tool.query != query || tool.sort != sort {
+		if changed {
 			// The page builds again from there (pageScroll).
-			s.pageScrolled().Y = pin.at()
+			s.pageScrolled().ScrollTo(0, pin.at())
 		}
 		if strings.TrimSpace(tool.query) != "" {
 			s.here.room = max(s.here.room, pin.at()+s.here.view)
 		}
 	}
+	tool.shownQuery, tool.shownSort = tool.query, tool.sort
+	_ = query
+	_ = sort
 	return view
 }
 
@@ -110,32 +119,44 @@ func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track
 // own key: the user's text is query, which Escape clears with clear, and
 // goes on once it's clear. focus gives the box the keyboard focus. It
 // returns the box's input.
-func (s *shell) filterBox(c *ui.Context, key, placeholder, label string, query *string, focus bool, clear func()) ui.Element {
+func (s *shell) filterBox(key, placeholder, label string, query *string, focus bool, clear func()) ui.Element {
 	k := &s.lk
-	box := ui.Row(c).Height(36).Width(320).Shrink(1).MinWidth(160).Gap(8).PaddingX(12).Radius(k.round(36)).Cursor(ui.CursorText)
+	boxStyle := []style.Attr{
+		style.Height(36), style.Width(320), style.Shrink(1), style.MinWidth(160), style.Gap(8),
+		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText),
+	}
+	if k.tonal {
+		boxStyle = append(boxStyle, style.Background(k.surface2))
+	} else {
+		boxStyle = append(boxStyle, style.BorderWidth(2), style.BorderColor(k.outline))
+	}
+	boxStyle = append(boxStyle, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent)))
+	box := ui.Row().Style(boxStyle...)
+	q := ui.NewSignal(*query)
 	var in ui.Element
 	box.Children(func() {
-		ui.Icon(c, icon("search")).FontSize(16).TextColor(k.muted)
-		in = keyboard(ui.TextInputBase(c.Key(key), query), fieldFind).Placeholder(k.sentence(placeholder)).Grow(1).MinWidth(0).
-			Label(label).FontSize(k.bodySize())
-		if *query != "" {
-			in.OnShortcut(0, ui.KeyEscape, clear)
-		}
+		ui.Icon(icon("search")).Style(style.FontSize(16), style.TextColor(k.muted))
+		in = keyboard(ui.TextInputBase(q), fieldFind).Key(key).Placeholder(k.sentence(placeholder)).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(label)
+		in.OnChange(func() {
+			if v := q.Peek(); v != *query {
+				*query = v
+				s.refreshPageView()
+			}
+		})
+		in.OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 || k.Key != ui.KeyEscape || q.Peek() == "" {
+				return false
+			}
+			q.Set("")
+			*query = ""
+			clear()
+			s.refreshPageView()
+			return true
+		})
 		if focus {
-			in.Focus()
+			in.AutoFocus()
 		}
 	})
-	switch {
-	case in.Focused():
-		box.Border(2, k.accent)
-	case k.tonal:
-		box.Background(k.surface2)
-	default:
-		box.Border(2, k.outline)
-	}
-	if in.Focused() && k.tonal {
-		box.Background(k.surface2)
-	}
 	return in
 }
 

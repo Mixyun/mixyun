@@ -13,8 +13,8 @@
 # the network.
 id: io.github.fzn0x.mixmusic
 runtime: org.gnome.Platform
-# GNOME 51 has GTK 3, libsecret, the PulseAudio client library and
-# WebKitGTK 4.1, which the YouTube Music sign-in shows. GNOME runtimes get
+# GNOME 51 has GTK 4.14+, libsecret, the PulseAudio client library and
+# WebKitGTK 6.0, which the YouTube Music sign-in shows. GNOME runtimes get
 # about a year of support: move this version, the gnome-<version> image of
 # ci.yml and release.yml, and the branch of the Node.js extension (the
 # freedesktop SDK the GNOME SDK is built on) together.
@@ -61,10 +61,6 @@ finish-args:
   - --filesystem=~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser:ro
   - --filesystem=~/.var/app/app.zen_browser.zen/.zen:ro
 modules:
-  # The tray icon's library, of Flathub's shared modules, a git submodule
-  # at the commit they are taken from.
-  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
-
   # Node.js, which yt-dlp solves YouTube's challenges with, as the sandbox
   # sees no runtime of the system's. It runs on the runtime's OpenSSL,
   # zlib and ICU.

@@ -108,6 +108,7 @@ func TestRemoteInDevicesMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	pc := found(t, lap, "Desktop")
+	lap.drain()
 	tt.Frame()
 	click(t, lap, tt, "Cast to a device")
 	want := []string{"This computer", "-", "Desktop · Mixyun"}

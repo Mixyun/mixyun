@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -11,10 +9,10 @@ import (
 // network drive, and why: what changes in it shows after a rescan, or once
 // MixMusic starts again. The others are watched, and show what changes in
 // them within a few seconds.
-func (s *shell) unwatchedFolders(c *ui.Context) {
+func (s *shell) unwatchedFolders() {
 	for _, folder := range s.set.MusicFolders {
 		if why := s.svc.LocalFiles.Unwatched(folder); why != "" {
-			s.hint(c, unwatchedLine(folder, why))
+			s.hint(unwatchedLine(folder, why))
 		}
 	}
 }

@@ -8,14 +8,17 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/artwork"
@@ -107,10 +110,12 @@ func titleBarStyle(goos string) mygo.TitleBarStyle {
 // shell is the main window: its state, which belongs to the main thread
 // but where its methods say otherwise.
 type shell struct {
-	a   *app.App
-	svc app.Services
-	p   *player.Player
-	win *mygo.Window
+	a          *app.App
+	svc        app.Services
+	p          *player.Player
+	win        *mygo.Window
+	playback   *playbackui.Model // this window's playback signals, made in its view
+	stateBound bool
 
 	router *ui.Router
 	// phone is the phone's layout, while the window is narrow (#889).
@@ -133,12 +138,23 @@ type shell struct {
 	// Player dwell time and last desktop heap reclamation.
 	playerSince, lastRelease time.Time
 	playerTrimmed            bool
+	playerCancel             func()
 	// lyricsProviders is the provider revision the lyrics loads in loads
 	// were fetched with; a change drops them so each window asks again.
-	lyricsProviders uint64
-	notes           []player.Notice
-	actionToasts    []actionToast
-	stop            []func()
+	lyricsProviders   uint64
+	notes             []player.Notice
+	actionToasts      []actionToast
+	notesRev          *ui.Signal[uint64]
+	actionsRev        *ui.Signal[uint64]
+	pageRevs          map[string]*ui.Signal[uint64]
+	pageRefreshQueued bool
+	dialogsRev        *ui.Signal[uint64]
+	chromeRev         *ui.Signal[uint64]
+	pageHeadRev       *ui.Signal[uint64]
+	groundRoots       []ui.Element
+	post              func(func())
+	toastPosted       bool
+	stop              []func()
 	// clearingCovers is set while the covers kept on disk are removed.
 	clearingCovers bool
 	// peqProblem is why the last headphone profile didn't import, "" when
@@ -195,6 +211,13 @@ type shell struct {
 	// Now Playing opens the queue independently over its lyrics.
 	nowQueue    bool
 	nowControls playbackEdges
+	// lyricsTimingRev changes when a track's lyrics timing or Settings'
+	// timing of every song changes, so lyrics views follow it.
+	lyricsTimingRev *ui.Signal[uint64]
+	// outputDevicesRev changes when the output devices load answers.
+	outputDevicesRev *ui.Signal[uint64]
+	// darkCancel cancels the scheduled dark mode check.
+	darkCancel func()
 	// move is how the page coming in moves (motion.go).
 	move pageMove
 	// mini is what the mini player keeps from frame to frame: its panel,
@@ -214,13 +237,12 @@ type shell struct {
 	// showSuggestions, set by capture mode, opens the box's suggestions
 	// once it has the focus, or, set false, closes them.
 	showSuggestions *bool
-	searchBox       ui.Handle
-	queueList       ui.ListState
+	searchBox       ui.Element
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool
-	seekTo  float64
-	seekPin ui.Point
+	seekTo  *ui.Signal[float64]
+	seekPin *ui.Signal[ui.Point]
 	volume  float64
 	// fl is the floating window's lock, in its shell.
 	fl floatLock
@@ -292,7 +314,7 @@ type shell struct {
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay   dayTip
 	statsTable bool
-	statsRows  ui.ListState
+	statsRows  *ui.Set[int]
 	// recapPick is the year of the recap on the stats, by its place in
 	// the years it lists, the latest first.
 	recapPick int
@@ -321,11 +343,23 @@ type shell struct {
 	// dimmed, or a spinner; refreshTip its tooltip, of the keys
 	// refreshTipOf.
 	shown, showing           map[string]bool
+	used                     map[string]bool
 	collecting               bool
+	collectGen, shownGen     uint64
+	inWindowBuild            bool
 	refreshAt                string
 	refreshTold              bool
 	refreshOff, refreshBusy  bool
 	refreshTip, refreshTipOf string
+	refreshRev               *ui.Signal[uint64]
+	outputSlot               outputSlot
+	volumeRest               *ui.Signal[float32]
+	pageScrolls              map[string]*ui.ScrollState
+	pluginsRev               *ui.Signal[uint64]
+	scrollRev                *ui.Signal[uint64]
+	panelOpenSig             *ui.Signal[bool]
+	searchFocused            *ui.Signal[bool]
+	suggestRev               *ui.Signal[uint64]
 	// freshTimer wakes the window when what keepFresh keeps is due again.
 	freshTimer *time.Timer
 	// pull is a pull of the page shown down past its top, which refreshes
@@ -433,7 +467,7 @@ type shell struct {
 	mountedViews, seenViews map[*plugins.View]bool
 	pluginInputs            map[string]*string
 	canvasSizes             map[*plugins.Canvas][2]float32
-	cssColors               map[string]ui.Color
+	cssColors               map[string]style.Color
 	svgs                    map[string]*ui.SVG
 	// licenseOpen is the license shown, and licensesShown whether a phone,
 	// which folds their list into a row, shows it.
@@ -486,6 +520,9 @@ type shell struct {
 	pluginToInstall  addons.Entry
 	pluginSource     string
 	confirmingPlugin bool
+	pluginConfirm    *ui.Signal[bool]
+	pluginPending    *ui.Signal[addons.Entry]
+	pluginSourceSig  *ui.Signal[string]
 	registryBusy     bool
 	// The downloads: what the pages miss of their collections, the
 	// collection the downloads page shows, the tracks it lists, and the
@@ -514,20 +551,48 @@ type shell struct {
 	fileNotice *app.FileNotice
 }
 
+func (s *shell) bumpLyricsTiming() {
+	if s.lyricsTimingRev != nil {
+		s.lyricsTimingRev.Set(s.lyricsTimingRev.Peek() + 1)
+	}
+}
+
+func (s *shell) lyricsProviderChanged() {
+	if s.post != nil {
+		s.post(s.refreshPageNow)
+		return
+	}
+	s.refreshPageNow()
+}
+
+func (s *shell) watchLyricsTiming() {
+	if s.lyricsTimingRev != nil {
+		s.lyricsTimingRev.Get()
+	}
+}
+
 func newShell(a *app.App, p *player.Player) *shell {
-	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{},
-		wells: map[string]*colorWell{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
+	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)), pageRevs: map[string]*ui.Signal[uint64]{}, dialogsRev: ui.NewSignal(uint64(0)), chromeRev: ui.NewSignal(uint64(0)), pageHeadRev: ui.NewSignal(uint64(0)), refreshRev: ui.NewSignal(uint64(0)), scrollRev: ui.NewSignal(uint64(0)), pluginsRev: ui.NewSignal(uint64(0)), searchFocused: ui.NewSignal(false), suggestRev: ui.NewSignal(uint64(0)),
+		wells: map[string]*colorWell{}, pageScrolls: map[string]*ui.ScrollState{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
-		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]ui.Color{}, svgs: map[string]*ui.SVG{},
-		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, missingMemos: map[string]missingMemo{}}
+		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
+		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, used: map[string]bool{}, missingMemos: map[string]missingMemo{}}
+	s.lyricsTimingRev = ui.NewSignal(uint64(0))
+	s.move.moveRev = ui.NewSignal(0)
+	s.fl.lockedSig = ui.NewSignal(s.set.FloatLocked)
+	s.fl.hoverSig = ui.NewSignal(s.fl.hover)
+	s.fl.overSig = ui.NewSignal(s.fl.overButton)
+	s.nowControls.vis = ui.NewSignal(false)
+	s.outputDevicesRev = ui.NewSignal(uint64(0))
+	s.stop = append(s.stop, a.OnLyricsOffset(s.bumpLyricsTiming), a.OnLyricsProvider(s.lyricsProviderChanged))
 	// Pages fade, whichever they are: how deep a page is, the app says
 	// (pageEntry), not the shape of its path.
-	s.router.Transition = ui.TransitionFade
-	s.queueList.Selected = new(int)
-	*s.queueList.Selected = -1
+	s.router.Transition = ui.PageFade
 	// The covers the downloads keep show without the network, as those of
 	// the music on this computer do.
-	s.art = newArtworks(s.update, keptArt{s.localArt, s.svc.System.Artwork()})
+	s.art = newArtworks(s.postUI, keptArt{s.localArt, s.svc.System.Artwork()})
+	s.stop = append(s.stop, s.followCast(), s.followRemote())
+	s.syncRemoteCode()
 	s.kept = s.svc.Downloads.Snapshot()
 	s.refresh()
 	if a.RoamLearning() {
@@ -556,9 +621,8 @@ func shownPanel(panel string) string {
 // MixMusic quits, as Windows ending the session doesn't close it.
 func (s *shell) start() {
 	s.follow(
-		s.p.Notices(func(n player.Notice) { s.update(func() { s.notes = append(s.notes, n) }) }),
+		s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }),
 		s.a.OnNavigate(func(target string) { s.update(func() { s.open(target) }) }),
-		s.followCast(),
 		s.followRemote(),
 		s.followOutput(),
 		s.a.OnGlobalShortcut(s.globalPress),
@@ -579,7 +643,6 @@ func (s *shell) start() {
 // appearance change, until it closes, and runs stop then too.
 func (s *shell) follow(stop ...func()) {
 	s.stop = append(s.stop,
-		s.p.Subscribe(func(player.Event) { s.win.Invalidate() }),
 		s.a.Watch(func() { s.update(s.refresh) }),
 		s.followLyricsTiming(),
 		s.svc.Downloads.Watch(func() { s.win.Invalidate() }),
@@ -589,7 +652,18 @@ func (s *shell) follow(stop ...func()) {
 	)
 	s.stop = append(s.stop, stop...)
 	s.win.OnClosed(func() {
+		if s.moving.sweep != nil {
+			s.moving.sweep.Stop()
+		}
+		s.moving.closed = true
 		s.cancelPluginQR()
+		s.closePlayback()
+		if s.move.leaveCancel != nil {
+			s.move.leaveCancel()
+		}
+		if s.playerCancel != nil {
+			s.playerCancel()
+		}
 		for _, fn := range s.stop {
 			fn()
 		}
@@ -599,15 +673,46 @@ func (s *shell) follow(stop ...func()) {
 // update runs fn on the main thread, then redraws. Until the shell has its
 // window, which its first frame comes before, fn waits for it; without
 // one, as in tests, for drain.
-func (s *shell) update(fn func()) {
+func (s *shell) update(fn func()) { s.updateWith(fn, func() bool { return true }) }
+
+// updateNoPage is update for a change no page shows, which doesn't remake
+// the page shown.
+func (s *shell) updateNoPage(fn func()) { s.updateWith(fn, func() bool { return false }) }
+
+// updateLoad is update for a fetch's answer, which remakes the page only
+// when the page shows what it fetched.
+func (s *shell) updateLoad(fn func(), key string) {
+	s.updateWith(fn, func() bool {
+		return strings.HasPrefix(key, "clip:") || s.used[key] || s.shown[key] || s.showing[key]
+	})
+}
+
+func (s *shell) updateWith(fn func(), page func() bool) {
+	wrapped := func() {
+		fn()
+		if page() {
+			s.refreshPageView()
+		}
+		s.refreshDialogs()
+		s.syncRefreshState()
+		if s.suggestRev != nil {
+			s.suggestRev.Set(s.suggestRev.Peek() + 1)
+		}
+	}
+	s.postUI(wrapped)
+}
+
+// postUI dispatches changes with their own reactive dependencies without
+// invalidating the whole page, dialogs and suggestions.
+func (s *shell) postUI(wrapped func()) {
 	s.pendingMu.Lock()
 	win := s.win
 	if win == nil {
-		s.pending = append(s.pending, fn)
+		s.pending = append(s.pending, wrapped)
 	}
 	s.pendingMu.Unlock()
 	if win != nil {
-		win.Update(fn)
+		win.Update(wrapped)
 	}
 }
 
@@ -718,6 +823,8 @@ func (s *shell) restyleAt(now time.Time) {
 	if onPhone {
 		setBarStyle(barStyleOf(s.lk.dark))
 	}
+	s.refreshChrome()
+	s.repaintGrounds()
 }
 
 // artColorRetry is how long the accent waits to ask for the colour of
@@ -793,7 +900,7 @@ func paletteKey(url string, dark bool) string {
 // the accent, a theme's ground, or the now playing page's backdrop.
 func (s *shell) wantsArtworkPalette() bool {
 	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
-		(s.set.CoverBackdrop && s.router.Path() == "/now-playing")
+		(s.set.CoverBackdrop && ui.Untrack(s.router.Path) == "/now-playing")
 }
 
 // question is what a dialog asks before an action: run does it, and
@@ -806,26 +913,31 @@ type question struct {
 // ask has a dialog ask the user before run does what it says.
 func (s *shell) ask(title, message, ok string, run func()) {
 	s.asking = &question{title: title, message: message, ok: ok, run: run}
+	s.refreshDialogs()
 }
 
 // questionDialog shows the question asked, if any.
-func (s *shell) questionDialog(c *ui.Context) {
+func (s *shell) questionDialog() {
 	q := s.asking
 	if q == nil {
 		return
 	}
-	open := true
-	if s.confirm(c, "question", &open, q.title, q.message, q.ok) {
-		s.asking = nil
-		q.run()
-		return
-	}
-	if !open {
+	open := ui.NewSignal(true)
+	s.confirm("question", open, q.title, q.message, q.ok, func() {
+		if s.asking == q {
+			s.asking = nil
+			q.run()
+		}
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if on || !prev || s.asking != q {
+			return
+		}
 		s.asking = nil
 		if q.cancel != nil {
 			q.cancel()
 		}
-	}
+	})
 }
 
 // namePrompt asks for a name, as a new mix's: what the dialog says, the
@@ -839,31 +951,48 @@ type namePrompt struct {
 // once the user confirms it.
 func (s *shell) promptName(title, label, value, confirm string, done func(name string)) {
 	s.naming = &namePrompt{title: title, label: label, value: value, confirm: confirm, done: done}
+	s.refreshDialogs()
 }
 
 // promptDialog shows the name asked for, if any.
-func (s *shell) promptDialog(c *ui.Context) {
+func (s *shell) promptDialog() {
 	p := s.naming
 	if p == nil {
 		return
 	}
-	open := true
-	var in ui.Element
-	s.dialog(c, &open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
-		in = keyboard(ui.TextInput(c.Key("prompt"), &p.value), fieldName).AutoFocus().Label(p.label).Width(360)
-	}, func() {
-		name := strings.TrimSpace(p.value)
-		if s.dialogButton(c, "prompt-cancel", locales.ShortcutsCancel(), false).Clicked() {
-			s.naming = nil
+	open := ui.NewSignal(true)
+	value := ui.NewSignal(p.value)
+	submit := func() {
+		name := strings.TrimSpace(value.Peek())
+		if name == "" {
+			return
 		}
-		if (s.dialogButton(c, "prompt-ok", p.confirm, true).Disabled(name == "").Clicked() || in.Submitted()) && name != "" {
+		s.naming = nil
+		p.value = name
+		p.done(name)
+	}
+	s.dialog(open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
+		input := ui.TextInput(value)
+		input.OnSubmit(submit)
+		keyboard(input, fieldName).Key("prompt").AutoFocus().Label(p.label).Style(style.Width(360))
+	}, func() {
+		s.dialogButton("prompt-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+			open.Set(false)
 			s.naming = nil
-			p.done(name)
+		})
+		ok := s.dialogButton("prompt-ok", p.confirm, true).Disabled(func() bool {
+			return strings.TrimSpace(value.Get()) == ""
+		})
+		ok.OnClick(func() {
+			open.Set(false)
+			submit()
+		})
+	})
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && s.naming == p {
+			s.naming = nil
 		}
 	})
-	if !open {
-		s.naming = nil
-	}
 }
 
 // offerCrashReport asks, when MixMusic crashed the time before, to report
@@ -886,6 +1015,7 @@ func (s *shell) offerCrashReport() {
 		},
 		cancel: s.svc.System.DismissCrash,
 	}
+	s.refreshDialogs()
 }
 
 // isDark reports whether the computer is in dark mode. It asks MyGo's main
@@ -917,18 +1047,19 @@ func (s *shell) open(target string) {
 		return
 	}
 	if u, err := url.Parse(target); err == nil && u.Path == "/search" {
-		s.query = u.Query().Get("q")
+		s.setSearchQuery(u.Query().Get("q"))
 	}
 	s.navigate(target)
 }
 
 // loaded is what a page shows that comes from the network.
 type loaded[T any] struct {
-	used    uint64
-	pending bool
-	value   T
-	err     error
-	done    bool
+	readySig *ui.Signal[int]
+	used     uint64
+	pending  bool
+	value    T
+	err      error
+	done     bool
 	// again has fetch ask once more; asks counts the times it asked, and
 	// answers the answers it took.
 	again   bool
@@ -941,6 +1072,16 @@ type loaded[T any] struct {
 	// answer, and askedAt when it last asked, by the wall's clock.
 	quiet       bool
 	at, askedAt time.Time
+	start       func()
+}
+
+// ready lets a retained child started after page collection follow its own load.
+func (l *loaded[T]) ready() bool {
+	if l.readySig == nil {
+		l.readySig = ui.NewSignal(l.answers)
+	}
+	l.readySig.Get()
+	return l.done
 }
 
 // fetch returns what get gives for key, which it asks for once, beside the
@@ -965,8 +1106,11 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 	}
 	// What the page shown fetches, a refresh asks again for. The accounts
 	// follow the app's changes (refresh): no page refreshes them.
-	if s.collecting && key != "accounts" && key != "nas-index" && key != "nas-account" {
-		s.showing[key] = true
+	if s.collecting {
+		s.used[key] = true
+		if key != "accounts" && key != "nas-index" && key != "nas-account" {
+			s.showing[key] = true
+		}
 	}
 	l, ok := s.loads[key].(*loaded[T])
 	if !ok {
@@ -975,48 +1119,88 @@ func fetch[T any](s *shell, key string, get func(ctx context.Context) (T, error)
 	}
 	s.loadClock++
 	l.used = s.loadClock
+	l.start = func() {
+		l.asks++
+		l.askedAt = time.Now().Round(0)
+		ask, refreshing, quiet := l.asks, l.refreshing, l.quiet
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			v, err := get(ctx)
+			changed := true
+			done := func(fn func()) {
+				s.updateWith(fn, func() bool {
+					// A refreshed answer that same as the last tells no page to remake.
+					if !changed {
+						return false
+					}
+					return strings.HasPrefix(key, "clip:") || s.used[key] || s.shown[key] || s.showing[key]
+				})
+			}
+			if key == outputDevicesKey {
+				done = s.updateNoPage
+			}
+			done(func() {
+				// Ignore answers superseded by another ask or an invalidation.
+				if l.asks != ask || s.loads[key] != l {
+					return
+				}
+				l.pending = false
+				if prefix, limit := queryBudget(key); limit > 0 {
+					defer s.pruneQueries(prefix, limit)
+				}
+				l.refreshing, l.quiet = false, false
+				if (refreshing || quiet) && err != nil && l.done && l.err == nil {
+					// Unless the page forgot it meanwhile, as after signing in.
+					if cur, _ := s.loads[key].(*loaded[T]); cur == l && refreshing {
+						s.refreshFailed(err)
+					}
+					return
+				}
+				if trackID, isLyrics := strings.CutPrefix(key, "lyrics:"); isLyrics && l.done && err == nil {
+					s.updateTrackLyricsExtras(trackID, l.value, v)
+				}
+				if l.done && err == nil && l.err == nil && reflect.DeepEqual(l.value, v) {
+					changed = false
+				}
+				l.value, l.err, l.done = v, err, true
+				l.at = time.Now().Round(0)
+				l.answers++
+				if key == "accounts" && changed && s.lyricsView.frameSeeded {
+					s.keepMenuLists()
+				}
+				if l.readySig != nil {
+					l.readySig.Set(l.answers)
+				}
+				if key == outputDevicesKey {
+					if s.outputDevicesRev != nil {
+						s.outputDevicesRev.Set(s.outputDevicesRev.Peek() + 1)
+					}
+					// Only the settings pages that show the output device's row need
+					// remaking: a fetch finishing elsewhere must not close a popup.
+					if s.pagePath == "/settings" || s.pagePath == "/settings/audio" {
+						s.refreshPageView()
+					}
+				}
+			})
+		}()
+	}
 	if ok && !l.again {
 		return l
 	}
 	l.pending = true
 	l.again = false
-	l.asks++
-	l.askedAt = time.Now().Round(0)
-	ask, refreshing, quiet := l.asks, l.refreshing, l.quiet
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		v, err := get(ctx)
-		s.update(func() {
-			// Ignore answers superseded by another ask or an invalidation.
-			if l.asks != ask || s.loads[key] != l {
-				return
-			}
-			l.pending = false
-			if prefix, limit := queryBudget(key); limit > 0 {
-				defer s.pruneQueries(prefix, limit)
-			}
-			l.refreshing, l.quiet = false, false
-			if (refreshing || quiet) && err != nil && l.done && l.err == nil {
-				// Unless the page forgot it meanwhile, as after signing in.
-				if cur, _ := s.loads[key].(*loaded[T]); cur == l && refreshing {
-					s.refreshFailed(err)
-				}
-				return
-			}
-			if trackID, isLyrics := strings.CutPrefix(key, "lyrics:"); isLyrics && l.done && err == nil {
-				s.updateTrackLyricsExtras(trackID, l.value, v)
-			}
-			l.value, l.err, l.done = v, err, true
-			l.at = time.Now().Round(0)
-			l.answers++
-		})
-	}()
+	l.start()
 	return l
 }
 
 // forget drops what fetch got for key, so that the page asks again.
-func (s *shell) forget(key string) { delete(s.loads, key) }
+func (s *shell) forget(key string) {
+	delete(s.loads, key)
+	if s.shown[key] || s.showing[key] || strings.HasPrefix(key, "clip:") {
+		s.refreshPageView()
+	}
+}
 
 // refetch has fetch ask again for key, while the page goes on showing what
 // it got: forgotten, it would show nothing, or what a zero value means,
@@ -1025,8 +1209,12 @@ func (s *shell) refetch(key string) {
 	if l, ok := s.loads[key].(interface{ askAgain() }); ok {
 		l.askAgain()
 	}
+	if key == outputDevicesKey {
+		s.outputDevices()
+	}
+	s.refreshPageView()
 }
 
 func (l *loaded[T]) askAgain() { l.again = true }
 
-func hexColor(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
+func hexColor(c style.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

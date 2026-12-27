@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/player"
 )
 
@@ -26,20 +28,20 @@ func TestVolumeWheel(t *testing.T) {
 	if !ok {
 		t.Fatalf("no volume slider in the player bar: %q", tt.Texts())
 	}
-	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Wheel(x, y, 0, -100)
+	p := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	tt.Wheel(p, 0, -100, false, 0)
 	s.settle(t, volumeNear(0.55))
-	tt.Wheel(x, y, 0, 100)
-	tt.Wheel(x, y, 0, 100)
+	tt.Wheel(p, 0, 100, false, 0)
+	tt.Wheel(p, 0, 100, false, 0)
 	s.settle(t, volumeNear(0.45))
-	tt.Scroll(x, y, 0, volumeScroll*0.6)
-	tt.Scroll(x, y, 0, volumeScroll*0.6)
+	tt.Scroll(p, 0, volumeScroll*0.6)
+	tt.Scroll(p, 0, volumeScroll*0.6)
 	s.settle(t, volumeNear(0.4))
 
 	s.p.ToggleMute()
 	s.settle(t, func(st player.State) bool { return st.Muted })
 	tt.Frame()
-	tt.Wheel(x, y, 0, 100)
-	tt.Wheel(x, y, 0, -100)
+	tt.Wheel(p, 0, 100, false, 0)
+	tt.Wheel(p, 0, -100, false, 0)
 	s.settle(t, volumeNear(0.45))
 }

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // TestPodcastSpeedSettings sets the speed of podcasts in its row under the
 // songs', apart from theirs, and puts back their own with normal.
@@ -22,7 +26,7 @@ func TestPodcastSpeedSettings(t *testing.T) {
 	if !tt.HasText("Tracks and episodes Spotify plays, in Mixyun or on Spotify Connect, keep their own speed.") {
 		t.Errorf("the settings don't tell that Spotify's episodes keep their speed: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W-1, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W - 1, Y: r.Y + r.H/2})
 	s.drain()
 	tt.Frame()
 	if got := s.svc.Preferences.Get(); got.PodcastSpeed != 3 || got.SongSpeed != 1 {

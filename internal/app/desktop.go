@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/url"
+	"os"
 	"regexp"
 	"runtime"
 	"strings"
@@ -52,7 +53,7 @@ func (a *App) Start() {
 			l.close()
 		}
 	})
-	if registersScheme(runtime.GOOS, mygo.App.IsPackaged()) {
+	if registersScheme(runtime.GOOS, mygo.App.IsPackaged()) && os.Getenv("MIXMUSIC_PREVIEW") == "" {
 		if err := mygo.App.RegisterURLScheme(URLScheme); err != nil {
 			log.Printf("mixmusic: registering %s links: %v", URLScheme, err)
 		}
@@ -356,6 +357,10 @@ func registersScheme(goos string, packaged bool) bool {
 // unregisters them. Phones have no global shortcuts: the lock screen and
 // headphones control the player there.
 func (a *App) applyMediaKeys(on bool) {
+	// A preview build never takes the installed app's media keys.
+	if os.Getenv("MIXMUSIC_PREVIEW") != "" {
+		on = false
+	}
 	// macOS delivers media keys through Now Playing. Registering them as
 	// global keyboard shortcuts fails for each key on every launch.
 	if onPhone || runtime.GOOS == "darwin" {

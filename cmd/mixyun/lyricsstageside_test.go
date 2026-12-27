@@ -35,6 +35,7 @@ func stageQueueWith(t *testing.T, src artSource) (*shell, *ui.Tester) {
 	// Without the queue's panel, only the stage has buttons that play a
 	// track by its title.
 	s.panel = ""
+	s.refreshChrome()
 	s.p.PlayTracks(tracks, 1)
 	s.settle(t, func(st player.State) bool {
 		cur, ok := st.Current()
@@ -76,7 +77,7 @@ func TestStageQueueCovers(t *testing.T) {
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Index == 4 })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("a cover closed the stage")
 	}
 }
@@ -139,21 +140,32 @@ func TestStageControls(t *testing.T) {
 		s.drain()
 		tt.Frame()
 	}
+	// Playback changes arrive through posted UI work; wait until the
+	// rebuilt stage has laid its controls out.
+	waitStage := func() {
+		t.Helper()
+		until(t, s, tt, "the stage controls", func() bool {
+			r, ok := tt.Find("Player controls")
+			return ok && r.W > 0
+		})
+	}
 	press("Next track")
 	s.settle(t, func(st player.State) bool { return st.Index == 2 })
+	waitStage()
 	press("Previous track")
 	s.settle(t, func(st player.State) bool { return st.Index == 1 })
+	waitStage()
 
 	// The button between them plays and pauses. The window behind the stage
 	// has one labeled the same, so it is clicked where it lies: the middle of
 	// the column of the three.
 	prev, _ := tt.Find("Previous track")
 	was := s.p.State().Playing
-	tt.ClickAt(prev.X+prev.W/2, prev.Y+prev.H+14+26)
+	tt.ClickAt(ui.Point{X: prev.X + prev.W/2, Y: prev.Y + prev.H + 14 + 26})
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Playing != was })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Error("a button closed the stage")
 	}
 }

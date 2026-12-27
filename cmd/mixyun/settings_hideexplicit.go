@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -13,10 +11,12 @@ func hideExplicitDescription() string { return locales.ExplicitHideDesc() }
 
 // hideExplicitRow hides explicit content, in Settings › Content ›
 // Explicit content (explicit.go).
-func (s *shell) hideExplicitRow(c *ui.Context) {
-	s.row(c, locales.ExplicitHideTitle(), hideExplicitDescription(), func() {
-		if s.switchOf(c.Key("hide-explicit"), &s.set.HideExplicit).Label(locales.ExplicitHideTitle()).Changed() {
+func (s *shell) hideExplicitRow() {
+	s.row(locales.ExplicitHideTitle(), hideExplicitDescription(), func() {
+		s.settingsSwitch(&s.set.HideExplicit, locales.ExplicitHideTitle(), func() {
 			s.save()
-		}
+			// Prefer clean versions follows this setting too.
+			s.refreshPageView()
+		})
 	}, "parental", "children", "kids", "family", "clean", "mature", "advisory")
 }

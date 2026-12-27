@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -26,7 +28,7 @@ func BenchmarkNASScroll10000(bench *testing.B) {
 		bench.Fatal("missing first row")
 	}
 	for range 40 {
-		window.Wheel(640, 400, 0, 400)
+		window.Wheel(ui.Point{X: 640, Y: 400}, 0, 400, false, 0)
 		window.Advance(16 * time.Millisecond)
 	}
 	window.Advance(time.Second)
@@ -56,7 +58,7 @@ func BenchmarkNASScroll10000(bench *testing.B) {
 			distance = -distance
 		}
 		started := time.Now()
-		window.Wheel(640, 400, 0, distance)
+		window.Wheel(ui.Point{X: 640, Y: 400}, 0, distance, false, 0)
 		window.Advance(16 * time.Millisecond)
 		times[frame] = time.Since(started)
 		if frame == 59 {
@@ -135,6 +137,7 @@ func TestNASSettings(t *testing.T) {
 		for i := range nasPageSize + 1 {
 			s.nas.entries = append(s.nas.entries, app.NASEntry{Name: "曲目" + count(i) + ".flac"})
 		}
+		s.refreshPageView()
 		w.Frame()
 		click(t, s, w, locales.AccountSettingsNasNext())
 		if !w.HasText("曲目20.flac") || w.HasText("曲目0.flac") {

@@ -54,6 +54,7 @@ func TestYouTubeLibraryInPart(t *testing.T) {
 
 	s.loads["youtube:playlists"] = &loaded[[]media.Playlist]{done: true, value: []media.Playlist{lateNight}}
 	songs.err = firstOf(1)
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Showing the first 1 songs") || !tt.HasText(testTracks[2].Title) || tt.HasText("Showing the first 1 playlists") {
 		t.Fatalf("the songs show %q", tt.Texts())
@@ -65,6 +66,7 @@ func TestYouTubeLibraryInPart(t *testing.T) {
 
 	s.loads[youtubeSongsKey] = &loaded[[]media.Track]{done: true, value: []media.Track{testTracks[2]},
 		err: &media.ShortList{Got: 24013, Cut: true, Err: errors.New("youtube music: Mixyun reads no more pages of a list")}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("Showing the first 24,013 songs, as far as Mixyun reads a list") || tt.HasText("try again") {
 		t.Errorf("a list cut shows %q", tt.Texts())

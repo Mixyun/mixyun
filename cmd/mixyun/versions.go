@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -77,9 +78,9 @@ func (s *shell) albumGroups(key string, albums []media.Album) [][]media.Album {
 
 // albumTiles are the tiles of a list of albums, keyed key and their
 // place: one for each album, which shows the version it opens on.
-func (s *shell) albumTiles(c *ui.Context, key string, albums []media.Album) {
+func (s *shell) albumTiles(key string, albums []media.Album) {
 	for i, g := range s.albumGroups(key, albums) {
-		s.albumTile(c, key+"-"+count(i), s.preferredVersion(g))
+		s.albumTile(key+"-"+count(i), s.preferredVersion(g))
 	}
 }
 
@@ -171,7 +172,7 @@ func (s *shell) loadedVersions(versions []media.Album, load bool) ([]media.Album
 // versionSwitch switches the page of the album id between its versions:
 // shown is the one it shows. Versions whose list didn't tell which is
 // explicit show it once their pages came.
-func (s *shell) versionSwitch(c *ui.Context, id, shown string) {
+func (s *shell) versionSwitch(id, shown string) {
 	g := s.versions.of[id]
 	if len(g) < 2 {
 		return
@@ -188,13 +189,17 @@ func (s *shell) versionSwitch(c *ui.Context, id, shown string) {
 	}
 	at := slices.IndexFunc(g, func(a media.Album) bool { return a.ID == shown })
 	labels := media.VersionLabels(versions)
-	ui.Row(c).Margin(0, 0, 24).Children(func() {
-		if s.segmented(c, "versions", locales.VersionsSwitch(), &at, labels...) && at >= 0 {
-			if s.versions.shown == nil {
-				s.versions.shown = map[string]string{}
+	atSig := ui.NewSignal(at)
+	ui.Row().Style(style.Margin(0, 0, 24)).Children(func() {
+		s.segmented("versions", locales.VersionsSwitch(), atSig, func(v int) {
+			if v >= 0 {
+				if s.versions.shown == nil {
+					s.versions.shown = map[string]string{}
+				}
+				s.versions.shown[id] = g[v].ID
+				s.refreshPageView()
 			}
-			s.versions.shown[id] = g[at].ID
-		}
+		}, labels...)
 	})
 }
 

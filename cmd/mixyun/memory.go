@@ -41,11 +41,10 @@ func (s *shell) freeMemory() {
 	s.moving.trim()
 }
 
-// trim lets go of the GIFs the last frame didn't build, but those that
-// decode.
+// trim keeps visible GIFs and pending decodes.
 func (m *movingCovers) trim() {
 	for url, g := range m.m {
-		if !g.loading && g.built.Before(m.frameAt) {
+		if g.refs == 0 && !g.loading {
 			delete(m.m, url)
 		}
 	}
@@ -129,8 +128,12 @@ func (s *shell) playbackMemory(c *ui.Context) {
 	if runtime.GOOS != "linux" || !s.main {
 		return
 	}
-	if s.router.Path() != "/now-playing" {
+	if ui.Untrack(s.router.Path) != "/now-playing" {
 		s.playerSince = time.Time{}
+		if s.playerCancel != nil {
+			s.playerCancel()
+			s.playerCancel = nil
+		}
 		return
 	}
 	now := c.Now()
@@ -142,8 +145,18 @@ func (s *shell) playbackMemory(c *ui.Context) {
 		return
 	}
 	if left := playerGrace - now.Sub(s.playerSince); left > 0 {
-		c.After(left)
+		if s.playerCancel != nil {
+			s.playerCancel()
+		}
+		s.playerCancel = c.After(left, func() {
+			s.playerCancel = nil
+			s.playbackMemory(c)
+		})
 		return
+	}
+	if s.playerCancel != nil {
+		s.playerCancel()
+		s.playerCancel = nil
 	}
 	s.playerTrimmed = true
 	s.freeMemory()

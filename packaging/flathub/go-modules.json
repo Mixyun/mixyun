@@ -3,7 +3,21 @@
         "type": "inline",
         "dest": "vendor",
         "dest-filename": "modules.txt",
-        "contents": "# github.com/ProtonMail/go-crypto v1.4.1\n## explicit; go 1.23.0\n# github.com/cloudflare/circl v1.6.2\n## explicit; go 1.22.0\n# github.com/dlclark/regexp2/v2 v2.9.1\n## explicit; go 1.25\ngithub.com/dlclark/regexp2/v2\ngithub.com/dlclark/regexp2/v2/helpers\ngithub.com/dlclark/regexp2/v2/syntax\n# github.com/ebitengine/purego v0.11.1\n## explicit; go 1.25.0\ngithub.com/ebitengine/purego\ngithub.com/ebitengine/purego/internal/cgo\ngithub.com/ebitengine/purego/internal/fakecgo\ngithub.com/ebitengine/purego/internal/strings\ngithub.com/ebitengine/purego/objc\n# github.com/egoist/mygo v0.11.1\n## explicit; go 1.27.3\ngithub.com/egoist/mygo\ngithub.com/egoist/mygo/ffi\ngithub.com/egoist/mygo/i18n\ngithub.com/egoist/mygo/internal/accelerator\ngithub.com/egoist/mygo/internal/bridge\ngithub.com/egoist/mygo/internal/contentrules\ngithub.com/egoist/mygo/internal/darwin\ngithub.com/egoist/mygo/internal/download\ngithub.com/egoist/mygo/internal/gamut\ngithub.com/egoist/mygo/internal/gpu\ngithub.com/egoist/mygo/internal/gpu/d3d11\ngithub.com/egoist/mygo/internal/gpu/d3d11/device\ngithub.com/egoist/mygo/internal/gpu/gl\ngithub.com/egoist/mygo/internal/gpu/metal\ngithub.com/egoist/mygo/internal/i18nlink\ngithub.com/egoist/mygo/internal/imagesrc\ngithub.com/egoist/mygo/internal/inotify\ngithub.com/egoist/mygo/internal/keepstate\ngithub.com/egoist/mygo/internal/kqueue\ngithub.com/egoist/mygo/internal/l10n\ngithub.com/egoist/mygo/internal/linux\ngithub.com/egoist/mygo/internal/media\ngithub.com/egoist/mygo/internal/menuicon\ngithub.com/egoist/mygo/internal/mobile\ngithub.com/egoist/mygo/internal/mobile/wire\ngithub.com/egoist/mygo/internal/nativehost\ngithub.com/egoist/mygo/internal/nativelib\ngithub.com/egoist/mygo/internal/pacing\ngithub.com/egoist/mygo/internal/platform\ngithub.com/egoist/mygo/internal/raster\ngithub.com/egoist/mygo/internal/rope\ngithub.com/egoist/mygo/internal/scene\ngithub.com/egoist/mygo/internal/schemehost\ngithub.com/egoist/mygo/internal/schemestream\ngithub.com/egoist/mygo/internal/shader\ngithub.com/egoist/mygo/internal/shaderir\ngithub.com/egoist/mygo/internal/shaderir/glsl\ngithub.com/egoist/mygo/internal/shaderir/hlsl\ngithub.com/egoist/mygo/internal/shaderir/interp\ngithub.com/egoist/mygo/internal/shaderir/msl\ngithub.com/egoist/mygo/internal/surface\ngithub.com/egoist/mygo/internal/svg\ngithub.com/egoist/mygo/internal/text\ngithub.com/egoist/mygo/internal/texture\ngithub.com/egoist/mygo/internal/tsgen\ngithub.com/egoist/mygo/internal/unsupported\ngithub.com/egoist/mygo/internal/update\ngithub.com/egoist/mygo/internal/vec\ngithub.com/egoist/mygo/internal/viewhost\ngithub.com/egoist/mygo/internal/watchdriver\ngithub.com/egoist/mygo/internal/web\ngithub.com/egoist/mygo/internal/webview2\ngithub.com/egoist/mygo/internal/windows\ngithub.com/egoist/mygo/locales/zh-Hans\ngithub.com/egoist/mygo/native\ngithub.com/egoist/mygo/netproxy\ngithub.com/egoist/mygo/plugins/automation\ngithub.com/egoist/mygo/plugins/glass\ngithub.com/egoist/mygo/transfer\ngithub.com/egoist/mygo/ui\ngithub.com/egoist/mygo/ui/shader\n# github.com/go-sourcemap/sourcemap v2.1.4+incompatible\n## explicit\ngithub.com/go-sourcemap/sourcemap\ngithub.com/go-sourcemap/sourcemap/internal/base64vlq\n# github.com/go-text/typesetting v0.3.5\n## explicit; go 1.19\ngithub.com/go-text/typesetting/bidi\ngithub.com/go-text/typesetting/internal/unicodedata\ngithub.com/go-text/typesetting/language\ngithub.com/go-text/typesetting/segmenter\n# github.com/google/pprof v0.0.0-20230207041349-798e818bf904\n## explicit; go 1.19\ngithub.com/google/pprof/profile\n# github.com/grafana/sobek v0.0.0-20261020081906-048a54a9653b\n## explicit; go 1.26.0\ngithub.com/grafana/sobek\ngithub.com/grafana/sobek/ast\ngithub.com/grafana/sobek/file\ngithub.com/grafana/sobek/ftoa\ngithub.com/grafana/sobek/ftoa/internal/fast\ngithub.com/grafana/sobek/parser\ngithub.com/grafana/sobek/token\ngithub.com/grafana/sobek/unistring\n# github.com/hajimehoshi/go-mp3 v0.3.4\n## explicit; go 1.14\ngithub.com/hajimehoshi/go-mp3\ngithub.com/hajimehoshi/go-mp3/internal/bits\ngithub.com/hajimehoshi/go-mp3/internal/consts\ngithub.com/hajimehoshi/go-mp3/internal/frame\ngithub.com/hajimehoshi/go-mp3/internal/frameheader\ngithub.com/hajimehoshi/go-mp3/internal/huffman\ngithub.com/hajimehoshi/go-mp3/internal/imdct\ngithub.com/hajimehoshi/go-mp3/internal/maindata\ngithub.com/hajimehoshi/go-mp3/internal/sideinfo\n# github.com/ikawaha/kagome-dict v1.1.7\n## explicit; go 1.24.0\ngithub.com/ikawaha/kagome-dict/dict\ngithub.com/ikawaha/kagome-dict/dict/trie\n# github.com/ikawaha/kagome/v2 v2.11.0\n## explicit; go 1.24.0\ngithub.com/ikawaha/kagome/v2/tokenizer\ngithub.com/ikawaha/kagome/v2/tokenizer/lattice\ngithub.com/ikawaha/kagome/v2/tokenizer/lattice/mem\n# github.com/jfreymuth/vorbis v1.0.2\n## explicit; go 1.15\ngithub.com/jfreymuth/vorbis\n# github.com/klauspost/compress v1.18.6\n## explicit; go 1.24\n# github.com/ulikunitz/xz v0.5.15\n## explicit; go 1.12\n# go.digitalxero.dev/rpm v0.3.4\n## explicit; go 1.26.1\n# golang.org/x/crypto v0.57.0\n## explicit; go 1.26.0\n# golang.org/x/image v0.46.0\n## explicit; go 1.26.0\ngolang.org/x/image/bmp\ngolang.org/x/image/draw\ngolang.org/x/image/font\ngolang.org/x/image/font/opentype\ngolang.org/x/image/font/sfnt\ngolang.org/x/image/internal/safemath\ngolang.org/x/image/math/f64\ngolang.org/x/image/math/fixed\ngolang.org/x/image/riff\ngolang.org/x/image/vector\ngolang.org/x/image/vp8\ngolang.org/x/image/vp8l\ngolang.org/x/image/webp\n# golang.org/x/net v0.59.0\n## explicit; go 1.26.0\ngolang.org/x/net/html\ngolang.org/x/net/html/atom\ngolang.org/x/net/publicsuffix\n# golang.org/x/sys v0.48.0\n## explicit; go 1.26.0\ngolang.org/x/sys/cpu\n# golang.org/x/text v0.43.0\n## explicit; go 1.26.0\ngolang.org/x/text/cases\ngolang.org/x/text/collate\ngolang.org/x/text/encoding\ngolang.org/x/text/encoding/charmap\ngolang.org/x/text/encoding/internal\ngolang.org/x/text/encoding/internal/identifier\ngolang.org/x/text/internal\ngolang.org/x/text/internal/colltab\ngolang.org/x/text/internal/language\ngolang.org/x/text/internal/language/compact\ngolang.org/x/text/internal/tag\ngolang.org/x/text/language\ngolang.org/x/text/transform\ngolang.org/x/text/unicode/bidi\ngolang.org/x/text/unicode/norm\ngolang.org/x/text/unicode/rangetable\ngolang.org/x/text/width\n"
+        "contents": "# github.com/ProtonMail/go-crypto v1.4.1\n## explicit; go 1.23.0\n# github.com/clipperhouse/uax29/v2 v2.2.0\n## explicit; go 1.18\ngithub.com/clipperhouse/uax29/v2/graphemes\ngithub.com/clipperhouse/uax29/v2/internal/iterators\n# github.com/cloudflare/circl v1.6.2\n## explicit; go 1.22.0\ngithub.com/cloudflare/circl/internal/conv\ngithub.com/cloudflare/circl/internal/sha3\ngithub.com/cloudflare/circl/sign\ngithub.com/cloudflare/circl/sign/slhdsa\ngithub.com/cloudflare/circl/simd/keccakf1600\ngithub.com/cloudflare/circl/xof\ngithub.com/cloudflare/circl/xof/k12\n# github.com/dlclark/regexp2/v2 v2.9.1\n## explicit; go 1.25\ngithub.com/dlclark/regexp2/v2\ngithub.com/dlclark/regexp2/v2/helpers\ngithub.com/dlclark/regexp2/v2/syntax\n# github.com/ebitengine/purego v0.11.1\n## explicit; go 1.25.0\ngithub.com/ebitengine/purego\ngithub.com/ebitengine/purego/internal/cgo\ngithub.com/ebitengine/purego/internal/fakecgo\ngithub.com/ebitengine/purego/internal/strings\ngithub.com/ebitengine/purego/objc\n# github.com/egoist/mygo v1.0.0-beta.16\n## explicit; go 1.27.3\ngithub.com/egoist/mygo\ngithub.com/egoist/mygo/ffi\ngithub.com/egoist/mygo/i18n\ngithub.com/egoist/mygo/internal/accelerator\ngithub.com/egoist/mygo/internal/appbackend\ngithub.com/egoist/mygo/internal/automationdiscovery\ngithub.com/egoist/mygo/internal/bridge\ngithub.com/egoist/mygo/internal/civil\ngithub.com/egoist/mygo/internal/contentrules\ngithub.com/egoist/mygo/internal/darwin\ngithub.com/egoist/mygo/internal/download\ngithub.com/egoist/mygo/internal/gamut\ngithub.com/egoist/mygo/internal/gpu\ngithub.com/egoist/mygo/internal/gpu/d3d11\ngithub.com/egoist/mygo/internal/gpu/d3d11/device\ngithub.com/egoist/mygo/internal/gpu/gl\ngithub.com/egoist/mygo/internal/gpu/metal\ngithub.com/egoist/mygo/internal/gpu/vulkan\ngithub.com/egoist/mygo/internal/gridlayout\ngithub.com/egoist/mygo/internal/i18nlink\ngithub.com/egoist/mygo/internal/imagesrc\ngithub.com/egoist/mygo/internal/inotify\ngithub.com/egoist/mygo/internal/jsexpr\ngithub.com/egoist/mygo/internal/keepstate\ngithub.com/egoist/mygo/internal/kqueue\ngithub.com/egoist/mygo/internal/l10n\ngithub.com/egoist/mygo/internal/linux\ngithub.com/egoist/mygo/internal/menuicon\ngithub.com/egoist/mygo/internal/mobile\ngithub.com/egoist/mygo/internal/mobile/share\ngithub.com/egoist/mygo/internal/mobile/wire\ngithub.com/egoist/mygo/internal/nativehost\ngithub.com/egoist/mygo/internal/nativelib\ngithub.com/egoist/mygo/internal/pacing\ngithub.com/egoist/mygo/internal/platform\ngithub.com/egoist/mygo/internal/publicsuffix\ngithub.com/egoist/mygo/internal/raster\ngithub.com/egoist/mygo/internal/reactive\ngithub.com/egoist/mygo/internal/rope\ngithub.com/egoist/mygo/internal/scene\ngithub.com/egoist/mygo/internal/schemehost\ngithub.com/egoist/mygo/internal/schemeserve\ngithub.com/egoist/mygo/internal/schemestream\ngithub.com/egoist/mygo/internal/sessionproxy\ngithub.com/egoist/mygo/internal/shader\ngithub.com/egoist/mygo/internal/shaderir\ngithub.com/egoist/mygo/internal/shaderir/glsl\ngithub.com/egoist/mygo/internal/shaderir/hlsl\ngithub.com/egoist/mygo/internal/shaderir/interp\ngithub.com/egoist/mygo/internal/shaderir/msl\ngithub.com/egoist/mygo/internal/shaderir/spirv\ngithub.com/egoist/mygo/internal/styleattr\ngithub.com/egoist/mygo/internal/surface\ngithub.com/egoist/mygo/internal/svg\ngithub.com/egoist/mygo/internal/text\ngithub.com/egoist/mygo/internal/texture\ngithub.com/egoist/mygo/internal/tsgen\ngithub.com/egoist/mygo/internal/uihook\ngithub.com/egoist/mygo/internal/unsupported\ngithub.com/egoist/mygo/internal/update\ngithub.com/egoist/mygo/internal/update/pq\ngithub.com/egoist/mygo/internal/update/version\ngithub.com/egoist/mygo/internal/updatehttp\ngithub.com/egoist/mygo/internal/vec\ngithub.com/egoist/mygo/internal/videobridge\ngithub.com/egoist/mygo/internal/viewhost\ngithub.com/egoist/mygo/internal/watchdriver\ngithub.com/egoist/mygo/internal/web\ngithub.com/egoist/mygo/internal/webview2\ngithub.com/egoist/mygo/internal/widecolor\ngithub.com/egoist/mygo/internal/windows\ngithub.com/egoist/mygo/locales/zh-Hans\ngithub.com/egoist/mygo/native\ngithub.com/egoist/mygo/netproxy\ngithub.com/egoist/mygo/plugins/automation\ngithub.com/egoist/mygo/plugins/glass\ngithub.com/egoist/mygo/protocol\ngithub.com/egoist/mygo/style\ngithub.com/egoist/mygo/transfer\ngithub.com/egoist/mygo/ui\ngithub.com/egoist/mygo/ui/mobile\ngithub.com/egoist/mygo/ui/shader\n# github.com/gdamore/encoding v1.0.1\n## explicit; go 1.9\ngithub.com/gdamore/encoding\n# github.com/gdamore/tcell/v2 v2.13.10\n## explicit; go 1.24.0\ngithub.com/gdamore/tcell/v2\ngithub.com/gdamore/tcell/v2/terminfo\ngithub.com/gdamore/tcell/v2/terminfo/a/aixterm\ngithub.com/gdamore/tcell/v2/terminfo/a/alacritty\ngithub.com/gdamore/tcell/v2/terminfo/a/ansi\ngithub.com/gdamore/tcell/v2/terminfo/base\ngithub.com/gdamore/tcell/v2/terminfo/c/cygwin\ngithub.com/gdamore/tcell/v2/terminfo/d/dtterm\ngithub.com/gdamore/tcell/v2/terminfo/dynamic\ngithub.com/gdamore/tcell/v2/terminfo/e/emacs\ngithub.com/gdamore/tcell/v2/terminfo/extended\ngithub.com/gdamore/tcell/v2/terminfo/f/foot\ngithub.com/gdamore/tcell/v2/terminfo/g/gnome\ngithub.com/gdamore/tcell/v2/terminfo/k/konsole\ngithub.com/gdamore/tcell/v2/terminfo/k/kterm\ngithub.com/gdamore/tcell/v2/terminfo/l/linux\ngithub.com/gdamore/tcell/v2/terminfo/p/pcansi\ngithub.com/gdamore/tcell/v2/terminfo/r/rxvt\ngithub.com/gdamore/tcell/v2/terminfo/s/screen\ngithub.com/gdamore/tcell/v2/terminfo/s/simpleterm\ngithub.com/gdamore/tcell/v2/terminfo/s/sun\ngithub.com/gdamore/tcell/v2/terminfo/t/tmux\ngithub.com/gdamore/tcell/v2/terminfo/v/vt100\ngithub.com/gdamore/tcell/v2/terminfo/v/vt102\ngithub.com/gdamore/tcell/v2/terminfo/v/vt220\ngithub.com/gdamore/tcell/v2/terminfo/v/vt320\ngithub.com/gdamore/tcell/v2/terminfo/v/vt400\ngithub.com/gdamore/tcell/v2/terminfo/v/vt420\ngithub.com/gdamore/tcell/v2/terminfo/x/xfce\ngithub.com/gdamore/tcell/v2/terminfo/x/xterm\ngithub.com/gdamore/tcell/v2/terminfo/x/xterm_ghostty\ngithub.com/gdamore/tcell/v2/terminfo/x/xterm_kitty\n# github.com/go-sourcemap/sourcemap v2.1.4+incompatible\n## explicit\ngithub.com/go-sourcemap/sourcemap\ngithub.com/go-sourcemap/sourcemap/internal/base64vlq\n# github.com/go-text/typesetting v0.3.5\n## explicit; go 1.19\ngithub.com/go-text/typesetting/bidi\ngithub.com/go-text/typesetting/internal/unicodedata\ngithub.com/go-text/typesetting/language\ngithub.com/go-text/typesetting/segmenter\n# github.com/godbus/dbus/v5 v5.2.4\n## explicit; go 1.20\ngithub.com/godbus/dbus/v5\ngithub.com/godbus/dbus/v5/introspect\ngithub.com/godbus/dbus/v5/prop\n# github.com/google/pprof v0.0.0-20230207041349-798e818bf904\n## explicit; go 1.19\ngithub.com/google/pprof/profile\n# github.com/grafana/sobek v0.0.0-20261020081906-048a54a9653b\n## explicit; go 1.26.0\ngithub.com/grafana/sobek\ngithub.com/grafana/sobek/ast\ngithub.com/grafana/sobek/file\ngithub.com/grafana/sobek/ftoa\ngithub.com/grafana/sobek/ftoa/internal/fast\ngithub.com/grafana/sobek/parser\ngithub.com/grafana/sobek/token\ngithub.com/grafana/sobek/unistring\n# github.com/hajimehoshi/go-mp3 v0.3.4\n## explicit; go 1.14\ngithub.com/hajimehoshi/go-mp3\ngithub.com/hajimehoshi/go-mp3/internal/bits\ngithub.com/hajimehoshi/go-mp3/internal/consts\ngithub.com/hajimehoshi/go-mp3/internal/frame\ngithub.com/hajimehoshi/go-mp3/internal/frameheader\ngithub.com/hajimehoshi/go-mp3/internal/huffman\ngithub.com/hajimehoshi/go-mp3/internal/imdct\ngithub.com/hajimehoshi/go-mp3/internal/maindata\ngithub.com/hajimehoshi/go-mp3/internal/sideinfo\n# github.com/ikawaha/kagome-dict v1.1.7\n## explicit; go 1.24.0\ngithub.com/ikawaha/kagome-dict/dict\ngithub.com/ikawaha/kagome-dict/dict/trie\n# github.com/ikawaha/kagome/v2 v2.11.0\n## explicit; go 1.24.0\ngithub.com/ikawaha/kagome/v2/tokenizer\ngithub.com/ikawaha/kagome/v2/tokenizer/lattice\ngithub.com/ikawaha/kagome/v2/tokenizer/lattice/mem\n# github.com/jfreymuth/vorbis v1.0.2\n## explicit; go 1.15\ngithub.com/jfreymuth/vorbis\n# github.com/klauspost/compress v1.18.6\n## explicit; go 1.24\n# github.com/lucasb-eyer/go-colorful v1.3.0\n## explicit; go 1.12\ngithub.com/lucasb-eyer/go-colorful\n# github.com/mattn/go-runewidth v0.0.32\n## explicit; go 1.23\ngithub.com/mattn/go-runewidth\n# github.com/rivo/uniseg v0.4.7\n## explicit; go 1.18\ngithub.com/rivo/uniseg\n# github.com/ulikunitz/xz v0.5.15\n## explicit; go 1.12\n# go.digitalxero.dev/rpm v0.3.4\n## explicit; go 1.26.1\n# golang.org/x/crypto v0.57.0\n## explicit; go 1.26.0\ngolang.org/x/crypto/blake2b\ngolang.org/x/crypto/blake2s\ngolang.org/x/crypto/cryptobyte\ngolang.org/x/crypto/cryptobyte/asn1\ngolang.org/x/crypto/sha3\n# golang.org/x/image v0.46.0\n## explicit; go 1.26.0\ngolang.org/x/image/draw\ngolang.org/x/image/font\ngolang.org/x/image/font/opentype\ngolang.org/x/image/font/sfnt\ngolang.org/x/image/math/f64\ngolang.org/x/image/math/fixed\ngolang.org/x/image/riff\ngolang.org/x/image/vector\ngolang.org/x/image/vp8\ngolang.org/x/image/vp8l\ngolang.org/x/image/webp\n# golang.org/x/net v0.59.0\n## explicit; go 1.26.0\ngolang.org/x/net/html\ngolang.org/x/net/html/atom\n# golang.org/x/sys v0.50.0\n## explicit; go 1.26.0\ngolang.org/x/sys/cpu\ngolang.org/x/sys/plan9\ngolang.org/x/sys/unix\ngolang.org/x/sys/windows\n# golang.org/x/term v0.46.0\n## explicit; go 1.26.0\ngolang.org/x/term\n# golang.org/x/text v0.43.0\n## explicit; go 1.26.0\ngolang.org/x/text/cases\ngolang.org/x/text/collate\ngolang.org/x/text/encoding\ngolang.org/x/text/encoding/charmap\ngolang.org/x/text/encoding/internal\ngolang.org/x/text/encoding/internal/identifier\ngolang.org/x/text/encoding/simplifiedchinese\ngolang.org/x/text/internal\ngolang.org/x/text/internal/colltab\ngolang.org/x/text/internal/language\ngolang.org/x/text/internal/language/compact\ngolang.org/x/text/internal/tag\ngolang.org/x/text/language\ngolang.org/x/text/transform\ngolang.org/x/text/unicode/bidi\ngolang.org/x/text/unicode/norm\ngolang.org/x/text/unicode/rangetable\ngolang.org/x/text/width\n"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/clipperhouse/uax29/v2/@v/v2.2.0.zip",
+        "sha256": "0b26d739ddde86a3bd2c0cc4ce8ca711696a523499a9b26732fb25fc8b9531ab",
+        "strip-components": 4,
+        "dest": "vendor/github.com/clipperhouse/uax29/v2"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/cloudflare/circl/@v/v1.6.2.zip",
+        "sha256": "07400ed2808f2324faf1aeca9b5f5539de884d6820ad36453bcefbd96bfd7fc4",
+        "strip-components": 3,
+        "dest": "vendor/github.com/cloudflare/circl"
     },
     {
         "type": "archive",
@@ -21,10 +35,24 @@
     },
     {
         "type": "archive",
-        "url": "https://proxy.golang.org/github.com/egoist/mygo/@v/v0.11.1.zip",
-        "sha256": "4c65a63d8632c1ee75fdc608cbf8932aa7f1da35fd56769b289f0b0772320e0a",
+        "url": "https://proxy.golang.org/github.com/egoist/mygo/@v/v1.0.0-beta.16.zip",
+        "sha256": "5db3b9cf4968672366bd41c58dc9552f2f39bacfb96592d12c3af7fb47113acc",
         "strip-components": 3,
         "dest": "vendor/github.com/egoist/mygo"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/gdamore/encoding/@v/v1.0.1.zip",
+        "sha256": "e584303c743306ae55be21a5703900d0628aa2ef840ce49d5f0bbf7c51379e33",
+        "strip-components": 3,
+        "dest": "vendor/github.com/gdamore/encoding"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/gdamore/tcell/v2/@v/v2.13.10.zip",
+        "sha256": "7664c451b58bb5fe7469e3dbda3711ac1d24206c13fff62f045e9e62ed1f2217",
+        "strip-components": 4,
+        "dest": "vendor/github.com/gdamore/tcell/v2"
     },
     {
         "type": "archive",
@@ -39,6 +67,13 @@
         "sha256": "da9b93d086cf2bdf9073117c06673604bbf5eea62ca60d38db7fdbb335fdb4ba",
         "strip-components": 3,
         "dest": "vendor/github.com/go-text/typesetting"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/godbus/dbus/v5/@v/v5.2.4.zip",
+        "sha256": "2a3a2996c274cbb735aa7f634dbcc0b292c0dff154447896d3a95955d078fb83",
+        "strip-components": 4,
+        "dest": "vendor/github.com/godbus/dbus/v5"
     },
     {
         "type": "archive",
@@ -84,6 +119,34 @@
     },
     {
         "type": "archive",
+        "url": "https://proxy.golang.org/github.com/lucasb-eyer/go-colorful/@v/v1.3.0.zip",
+        "sha256": "9c7c8ac20d1b2ffe1b43956e6be94c979d9d42f2ecc182d1bbb2c91f11647c15",
+        "strip-components": 3,
+        "dest": "vendor/github.com/lucasb-eyer/go-colorful"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/mattn/go-runewidth/@v/v0.0.32.zip",
+        "sha256": "dde22668f0100747246d69a3c04acb5023de2c3e05defd720d8a1154ff8b667c",
+        "strip-components": 3,
+        "dest": "vendor/github.com/mattn/go-runewidth"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/github.com/rivo/uniseg/@v/v0.4.7.zip",
+        "sha256": "b995e4aa0cc1e5779cc61138ac925cb8c1e963e40c80e4b93ee8553812ebb792",
+        "strip-components": 3,
+        "dest": "vendor/github.com/rivo/uniseg"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/golang.org/x/crypto/@v/v0.57.0.zip",
+        "sha256": "856c916b92f1fc5b53983c04f6249f632f56c47ebc003bbcdfc503500dfb58b8",
+        "strip-components": 3,
+        "dest": "vendor/golang.org/x/crypto"
+    },
+    {
+        "type": "archive",
         "url": "https://proxy.golang.org/golang.org/x/image/@v/v0.46.0.zip",
         "sha256": "10459a17c3533cc9ca4d1ac7a86674bf0c0514b7bac721531b3c1178cfcda82e",
         "strip-components": 3,
@@ -98,10 +161,17 @@
     },
     {
         "type": "archive",
-        "url": "https://proxy.golang.org/golang.org/x/sys/@v/v0.48.0.zip",
-        "sha256": "3a47e06431ba1e24d5b2aca3a7ce31fd13faff34df3e5d8e63f105ff9d0c1786",
+        "url": "https://proxy.golang.org/golang.org/x/sys/@v/v0.50.0.zip",
+        "sha256": "b115e8a144a7c9d1df3ffb8af20b283e162844b5b624a97ee342955cca69b9e6",
         "strip-components": 3,
         "dest": "vendor/golang.org/x/sys"
+    },
+    {
+        "type": "archive",
+        "url": "https://proxy.golang.org/golang.org/x/term/@v/v0.46.0.zip",
+        "sha256": "9147fdd982f1aed1392183d5b48055f4f74c85d496604766c7f0b1d3bbd61c7c",
+        "strip-components": 3,
+        "dest": "vendor/golang.org/x/term"
     },
     {
         "type": "archive",

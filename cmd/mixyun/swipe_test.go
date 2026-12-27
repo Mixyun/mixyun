@@ -59,6 +59,9 @@ func TestPhoneTrackSwipes(t *testing.T) {
 	if !s.a.IsLiked(tr.ID) {
 		t.Fatal("Like didn't like the track")
 	}
+	// Wait for the window to take in the library change, which remakes the
+	// row and its actions.
+	until(t, s, tt, "the row liked", func() bool { return tt.HasText(locales.PlayerUnlike()) })
 	settle(tt)
 	fingerSwipe(tt, 60, y, 300, y)
 	if _, ok := tt.Find(locales.SwipeUnlike()); !ok {
@@ -82,7 +85,7 @@ func TestComputerRowsDontSwipe(t *testing.T) {
 	}
 	row, _ := tt.Find(tr.Title)
 	fingerSwipe(tt, row.X+row.W-20, row.Y+row.H/2, row.X+20, row.Y+row.H/2)
-	if r, _ := tt.Find(tr.Title); r.X != row.X || tt.HasText(locales.SwipeUnlike()) {
-		t.Errorf("a computer's row swipes: from %v to %v", row.X, r.X)
+	if r, ok := tt.Find(tr.Title); !ok || r.X != row.X || tt.HasText(locales.SwipeUnlike()) {
+		t.Errorf("a computer's row swipes: from %v to %v (found %v, phone.on %v, onPhone %v)", row.X, r.X, ok, s.phone.on, onPhone)
 	}
 }

@@ -37,9 +37,12 @@ func muteOf(st player.State) (name, label string) {
 // muted player muted. With Ctrl or Super held, the wheel does what it does
 // elsewhere.
 func (s *shell) wheelVolume(e ui.Element) ui.Element {
-	rest := ui.Local(e, "wheel", func() float32 { return 0 })
-	return e.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind != ui.InputScroll || ev.DY == 0 || ev.Mods&(ui.Ctrl|ui.Super) != 0 {
+	if s.volumeRest == nil {
+		s.volumeRest = ui.NewSignal(float32(0))
+	}
+	rest := s.volumeRest
+	return e.OnScroll(func(ev ui.ScrollEvent) bool {
+		if ev.DY == 0 || ev.Mods&(ui.Ctrl|ui.Super) != 0 {
 			return false
 		}
 		if ev.Momentum {
@@ -48,15 +51,19 @@ func (s *shell) wheelVolume(e ui.Element) ui.Element {
 		steps := 1
 		switch {
 		case ev.Precise:
-			*rest += ev.DY
-			steps = int(*rest / volumeScroll)
-			*rest -= float32(steps) * volumeScroll
+			v := rest.Peek() + ev.DY
+			steps = int(v / volumeScroll)
+			rest.Set(v - float32(steps)*volumeScroll)
 		case ev.DY < 0:
 			steps = -1
 		}
 		// Down the page is down the volume.
 		by := -float64(steps) * volumeStep
-		if by == 0 || by < 0 && s.p.State().Muted {
+		muted := s.st.Muted
+		if s.playback != nil {
+			muted = s.playback.Volume.Peek().Muted
+		}
+		if by == 0 || by < 0 && muted {
 			return true
 		}
 		s.p.ChangeVolume(by)

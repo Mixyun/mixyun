@@ -6,6 +6,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -57,10 +58,11 @@ func sourceAccount(key string) bool {
 // sourceSettings turn the music sources on and off, in the marketplace's
 // Sources section and in Settings › Plugins. The built-in sources are not
 // removable, and the last one on can't go.
-func (s *shell) sourceSettings(c *ui.Context) {
+func (s *shell) sourceSettings() {
 	k := &s.lk
-	s.group(c, locales.SourcesGroup(), func() {
-		s.hint(c, locales.SourcesAbout())
+	changed := ui.NewSignal(0)
+	s.group(locales.SourcesGroup(), func() {
+		s.hint(locales.SourcesAbout())
 		for _, key := range settings.MusicSources {
 			on := s.set.SourceOn(key)
 			last := on && s.set.SourcesOffCount() == len(settings.MusicSources)-1
@@ -71,14 +73,20 @@ func (s *shell) sourceSettings(c *ui.Context) {
 				about = locales.SourcesMatchNote()
 			}
 			name := sourceLabel(key)
-			s.row(c, name, about, func() {
+			s.row(name, about, func() {
 				if !s.welcome.open && sourceAccount(key) {
-					if s.link(c, "source-account-"+key, locales.SettingsTabAccounts()) {
+					s.link("source-account-"+key, locales.SettingsTabAccounts()).OnClick(func() {
 						s.navigate("/settings/accounts")
-					}
+					})
 				}
-				ui.Text(c, k.sentence(locales.MarketplaceBuiltIn())).FontSize(k.smallSize()).TextColor(k.muted)
-				if s.switchOf(c.Key("source-"+key), &on).Label(name).Disabled(last).Changed() {
+				ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+				onSig := ui.NewSignal(on)
+				_ = last
+				s.switchOf(onSig).Key("source-switch-" + key).Label(name).Disabled(func() bool {
+					changed.Get()
+					return s.set.SourceOn(key) && s.set.SourcesOffCount() == len(settings.MusicSources)-1
+				}).OnChange(func() {
+					on := onSig.Peek()
 					off := slices.DeleteFunc(slices.Clone(s.set.SourcesOff), func(k string) bool { return k == key })
 					if !on {
 						off = append(off, key)
@@ -88,11 +96,12 @@ func (s *shell) sourceSettings(c *ui.Context) {
 						s.stopNASRequests()
 					}
 					s.save()
-				}
+					changed.Set(changed.Peek() + 1)
+				})
 			}, "source", "service", "built in", "built-in", "accounts")
 		}
 		// shortcut: the sources keep a fixed order, in All and for the matcher; a drag order once users ask which comes first.
-		s.resetRow(c, "sources-reset", locales.SourcesResetAbout(), s.sourcesChanged(), func() {
+		s.resetRow("sources-reset", locales.SourcesResetAbout(), s.sourcesChanged(), func() {
 			s.set.SourcesOff = []string{}
 		})
 	})
@@ -123,41 +132,43 @@ func (s *shell) railPages() []navItem {
 
 // sidebarSettings show and hide the sidebar's pages that may go, in
 // Settings › Appearance.
-func (s *shell) sidebarSettings(c *ui.Context) {
+func (s *shell) sidebarSettings() {
 	if onPhone { // which has no sidebar: its tabs are fixed
 		return
 	}
-	s.group(c, locales.SidebarGroup(), func() {
-		s.hint(c, locales.SidebarAbout())
+	s.group(locales.SidebarGroup(), func() {
+		s.hint(locales.SidebarAbout())
 		for _, n := range nav {
 			if !slices.Contains(settings.SidebarPages, n.id) {
 				continue
 			}
 			shown := !slices.Contains(s.set.SidebarHidden, n.id)
 			name := n.label()
-			s.row(c, name, "", func() {
-				if s.switchOf(c.Key("sidebar-"+n.id), &shown).Label(name).Changed() {
+			s.row(name, "", func() {
+				shownSig := ui.NewSignal(shown)
+				s.switchOf(shownSig).Key("sidebar-" + n.id).Label(name).OnChange(func() {
+					shown := shownSig.Peek()
 					hidden := slices.DeleteFunc(slices.Clone(s.set.SidebarHidden), func(id string) bool { return id == n.id })
 					if !shown {
 						hidden = append(hidden, n.id)
 					}
 					s.set.SidebarHidden = hidden
 					s.save()
-				}
+				})
 			}, "sidebar", "rail", "page")
 		}
 		// shortcut: the pages show and hide but keep their order; a drag order with upstream's fzn0x/mixmusic#588.
-		s.resetRow(c, "sidebar-reset", locales.SidebarResetAbout(), len(s.set.SidebarHidden) > 0, func() { s.set.SidebarHidden = []string{} })
+		s.resetRow("sidebar-reset", locales.SidebarResetAbout(), len(s.set.SidebarHidden) > 0, func() { s.set.SidebarHidden = []string{} })
 	})
 }
 
 // resetRow puts a part of the settings back as a new install has it, by
 // reset, once changed tells it isn't.
-func (s *shell) resetRow(c *ui.Context, key, about string, changed bool, reset func()) {
-	s.row(c, locales.CustomizeReset(), about, func() {
-		if s.button(c, key, locales.CustomizeResetButton(), false).Disabled(!changed).Clicked() {
+func (s *shell) resetRow(key, about string, changed bool, reset func()) {
+	s.row(locales.CustomizeReset(), about, func() {
+		s.button(key, locales.CustomizeResetButton(), false).Disabled(!changed).OnClick(func() {
 			reset()
 			s.save()
-		}
+		})
 	}, "default")
 }

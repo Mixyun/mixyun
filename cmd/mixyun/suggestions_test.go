@@ -35,7 +35,7 @@ func TestSuggestedItems(t *testing.T) {
 	tt := tester(t, s)
 	open := func() []string {
 		t.Helper()
-		s.query = ""
+		s.setSearchQuery("")
 		tt.Frame()
 		if err := tt.Click("Search"); err != nil {
 			t.Fatal(err)

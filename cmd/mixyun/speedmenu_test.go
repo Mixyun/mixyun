@@ -117,7 +117,7 @@ func TestSpeedMenuSlider(t *testing.T) {
 		x        float32
 		from, to float64
 	}{{r.X + r.W - 1, 3, 3}, {r.X + 1, 0.5, 0.5}, {r.X + 0.4*r.W, 1.4, 1.6}} {
-		tt.ClickAt(c.x, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: c.x, Y: r.Y + r.H/2})
 		s.drain()
 		tt.Frame()
 		got = s.svc.Preferences.Get().SongSpeed
@@ -141,9 +141,9 @@ func TestSpeedMenuSlider(t *testing.T) {
 		t.Fatalf("the button isn't %q: %q", label, tt.Texts())
 	}
 	tips := func() int {
-		tt.Move(0, 0)
+		tt.MoveTo(ui.Point{X: 0, Y: 0})
 		tt.Frame()
-		tt.Move(b.X+b.W/2, b.Y+b.H/2)
+		tt.MoveTo(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 		tt.Advance(time.Second)
 		tt.Frame()
 		return textCount(tt, label)
@@ -238,17 +238,17 @@ func TestSpeedButtonOnSpotify(t *testing.T) {
 	if !ok {
 		t.Fatalf("the speed button isn't dimmed: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	s.drain()
 	tt.Frame()
 	if showsExactly(tt, "speed of songs") || showsExactly(tt, "0.75×") {
 		t.Errorf("the dimmed button opened its menu: %q", tt.Texts())
 	}
 	// The click hid the tip until the pointer leaves: it comes back.
-	tt.Move(0, 0)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Frame()
 	before := textCount(tt, label)
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if got := textCount(tt, label); got != before+1 {

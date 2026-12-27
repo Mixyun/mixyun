@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -27,43 +28,70 @@ type dialogOptions struct {
 // title and its actions were, as a frame before laid them out; and shown,
 // whether the frame showed the dialog.
 type dialogScroll struct {
-	state       ui.ScrollState
-	title, foot float32
+	state       *ui.ScrollState
+	title, foot *ui.Signal[float32]
 	shown       bool
 }
 
-// dialogFrame shows a dialog's panel over the dimmed window while *open is
+// dialogFrame shows a dialog's panel over the dimmed window while open is
 // true, fn building what it holds. The panel is never wider or taller than
 // the window less dialogMargin at each edge, and cuts what it holds there.
-// Escape closes it, setting *open to false, and so does a click outside
+// Escape closes it, setting open to false, and so does a click outside
 // it, but for an alert's.
-func (s *shell) dialogFrame(c *ui.Context, open *bool, o dialogOptions, fn func(panel ui.Element)) {
+func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(panel ui.Element)) {
+	c := ui.Current()
 	k := &s.lk
-	w, h := c.Size()
-	ui.DialogBase(c, open, func(back, panel ui.Element) {
-		back.Background(ui.RGBA(0, 0, 0, 0.4))
-		if o.alert && back.Clicked() {
-			// DialogBase closed it for the click outside, which an alert
-			// doesn't heed.
-			*open = true
-		}
+	size := c.Size()
+	shown := open
+	if o.alert {
+		// DialogBase closes on Escape or a press outside; an alert ignores
+		// the press outside, so a close that did not come from Escape is
+		// refused by setting the layer back while the app's open stays true.
+		shown = ui.NewSignal(open.Peek())
+		ui.Watch(open.Get, func(on, _ bool) {
+			if shown.Peek() != on {
+				shown.Set(on)
+			}
+		})
+		ui.Watch(shown.Get, func(on, _ bool) {
+			if !on && open.Peek() {
+				shown.Set(true)
+			}
+		})
+	}
+	ui.DialogBase(shown, func(back, panel ui.Element) {
+		back.Style(style.Background(style.RGBA(0, 0, 0, 0.4)))
 		if o.width > 0 {
-			panel.Width(o.width)
+			panel.Style(style.Width(o.width))
 		}
 		radius := float32(10)
 		if k.tonal {
 			radius = k.radius
 		}
-		s.frosted(panel).MaxWidth(max(w-2*dialogMargin, 0)).MaxHeight(max(h-2*dialogMargin, 0)).Radius(radius).
-			Border(1, k.border).Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3)).Clip().Label(o.title)
+		s.frosted(panel).Style(
+			style.MaxWidth(func() float32 { return max(size.Get().Width-2*dialogMargin, 0) }),
+			style.MaxHeight(func() float32 { return max(size.Get().Height-2*dialogMargin, 0) }),
+			style.Radius(radius),
+			style.BorderWidth(1),
+			style.BorderColor(k.border),
+			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 30, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
+			style.Overflow(style.Clip),
+		).Label(o.title)
 		if o.alert {
 			panel.Role(ui.RoleAlertDialog).Description(o.message)
+			panel.OnKey(func(ev ui.KeyEvent) bool {
+				if ev.Key == ui.KeyEscape && ev.Mods == 0 {
+					open.Set(false)
+					return true
+				}
+				return false
+			})
 		}
 		fn(panel)
 	})
 }
 
-// dialog shows a dialog over the window while *open is true: its title at
+// dialog shows a dialog over the window while open is true: its title at
 // the top, its actions, if any, at its foot, and its body between them.
 // In a window too short for all of it, the actions stay in view and the
 // body scrolls, under the title, which stays in view too unless it would
@@ -73,109 +101,125 @@ func (s *shell) dialogFrame(c *ui.Context, open *bool, o dialogOptions, fn func(
 // the focus with Tab, for the arrows, Page Up, Page Down, Home and End to
 // scroll it. What should have the focus as the dialog opens asks for it,
 // with AutoFocus: else the body could take it.
-func (s *shell) dialog(c *ui.Context, open *bool, o dialogOptions, body, actions func()) {
-	if !*open {
-		return
-	}
+func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions func()) {
+	c := ui.Current()
 	k := &s.lk
-	ds := s.dialogScrolls[o.key]
-	if ds == nil {
-		// The body's height shows once the frame is laid out: the next
-		// one tells whether it scrolls.
-		ds = &dialogScroll{}
+	size := c.Size()
+	s.dialogFrame(open, o, func(panel ui.Element) {
+		ds := &dialogScroll{
+			state: ui.NewScrollState(),
+			title: ui.NewSignal(float32(0)),
+			foot:  ui.NewSignal(float32(0)),
+			shown: true,
+		}
 		s.dialogScrolls[o.key] = ds
-		c.Invalidate()
-	}
-	ds.shown = true
-	sc := &ds.state
-	over := sc.MaxY > 0.5
-	_, h := c.Size()
-	// The head is the title and 48 DIPs around it.
-	pinned := ds.title+48+ds.foot <= max(h-2*dialogMargin, 0)*2/3
-	// A hairline keeps its width, and shows only while the body hides
-	// some of itself on its side: the body's height stays as it scrolls.
-	hairline := func(shows bool) ui.Color {
-		if shows {
-			return k.border
+		ui.OnCleanup(func() {
+			if s.dialogScrolls[o.key] == ds {
+				delete(s.dialogScrolls, o.key)
+			}
+		})
+		sc := ds.state
+		over := ui.NewMemo(func() bool { return sc.MaxY() > 0.5 })
+		pinned := ui.NewMemo(func() bool {
+			h := max(size.Get().Height-2*dialogMargin, 0)
+			return ds.title.Get()+48+ds.foot.Get() <= h*2/3
+		})
+		measure := func(e ui.Element, at *ui.Signal[float32]) {
+			ui.Watch(func() float32 { return e.Size().Get().Height }, func(v, _ float32) {
+				if v > 0 && v != at.Get() {
+					at.Set(v)
+				}
+			})
 		}
-		return ui.Color{}
-	}
-	// measure keeps how tall e showed in the frame before, if it did, in
-	// *at, and asks for another frame when that changed where the title
-	// goes.
-	measure := func(e ui.Element, at *float32) {
-		if v := e.Bounds().H; v > 0 && v != *at {
-			*at = v
-			c.Invalidate()
+		// The title is as tall in the head as in the body, which are as wide.
+		title := func() {
+			size := k.titleSize()
+			if k.headings != headingsLight {
+				// Material's headline small: a dialog's title.
+				size = k.size(1.5)
+			}
+			var el ui.Element
+			el = ui.Text(k.sentence(o.title)).Key(o.key+"-title").Style(
+				style.FontSize(size),
+				style.FontWeight(style.Weight(k.titleWeight())),
+				style.Font(k.display),
+			)
+			measure(el, ds.title)
 		}
-	}
-	// The title is as tall in the head as in the body, which are as wide.
-	title := func() {
-		size := k.titleSize()
-		if k.headings != headingsLight {
-			// Material's headline small: a dialog's title.
-			size = k.size(1.5)
-		}
-		measure(ui.Text(c.Key(o.key+"-title"), k.sentence(o.title)).FontSize(size).FontWeight(k.titleWeight()).Font(k.display), &ds.title)
-	}
-	s.dialogFrame(c, open, o, func(panel ui.Element) {
-		top := float32(32)
-		if pinned {
-			ui.Column(c).Shrink(0).Padding(32, 32, 15).BorderWidth(0, 0, 1, 0).BorderColor(hairline(over && sc.Y > 0.5)).Children(title)
-			top = 0
-		}
+		ui.Show(pinned, func() {
+			ui.Column().Style(
+				style.NoShrink(true),
+				style.BorderWidth(0, 0, 1, 0),
+				style.BorderColor(style.Transparent),
+				style.When(func() bool { return over.Get() && sc.Y() > 0.5 }, style.BorderColor(k.border)),
+				style.Padding(32, 32, 15),
+			).Children(title)
+		})
 		// The body keeps room for the focus ring, drawn outside it, which
 		// the panel would cut.
-		b := ui.Scroll(c.Key(o.key + "-body")).MarginX(4).TrackScroll(sc)
-		if over {
-			b.Focusable().Label(locales.DialogMoreOf(o.title))
-		}
 		bottom := float32(32)
 		if actions != nil {
 			bottom = 0
 		}
-		b.Children(func() {
-			ui.Column(c).Padding(top, 28, bottom).Gap(16).Children(func() {
-				if !pinned {
-					title()
-				}
-				body()
+		ui.DynamicOn(over.Get, func(scrolls bool) {
+			b := ui.ScrollView().Key(o.key + "-body").Style(style.Margin(0, 4, 0, 4)).TrackScroll(sc)
+			if scrolls {
+				b.Focusable().Label(locales.DialogMoreOf(o.title))
+			}
+			b.Children(func() {
+				ui.Column().Style(
+					style.Gap(16),
+					style.Dynamic(func() style.Attr {
+						if pinned.Get() {
+							return style.Padding(0, 28, bottom)
+						}
+						return style.Padding(32, 28, bottom)
+					}),
+				).Children(func() {
+					ui.Show(func() bool { return !pinned.Get() }, title)
+					body()
+				})
 			})
 		})
-		if actions == nil {
-			if ds.foot != 0 {
-				ds.foot = 0
-				c.Invalidate()
-			}
-			return
+		if actions != nil {
+			var footEl ui.Element
+			footEl = ui.Row().Key(o.key+"-foot").Style(
+				style.NoShrink(true), style.Gap(8), style.Justify(style.End), style.Wrap(true),
+				style.BorderWidth(1, 0, 0, 0),
+				style.BorderColor(style.Transparent),
+				style.When(func() bool { return over.Get() && sc.Y() < sc.MaxY()-0.5 }, style.BorderColor(k.border)),
+				style.Padding(15, 32, 32),
+			).Children(actions)
+			measure(footEl, ds.foot)
 		}
-		foot := ui.Row(c.Key(o.key+"-foot")).Shrink(0).Padding(15, 32, 32).Gap(8).Justify(ui.End).Wrap().
-			BorderWidth(1, 0, 0, 0).BorderColor(hairline(over && sc.Y < sc.MaxY-0.5)).Children(actions)
-		measure(foot, &ds.foot)
 	})
 }
 
-// confirm asks before an action while *open is true, in a dialog that is
+// confirm asks before an action while open is true, in a dialog that is
 // an alert: title, message, cancel, and ok, which has the focus as the
-// dialog opens, for Enter to press it. It reports whether the user chose
-// ok, in the frame they did. Choosing either, or Escape, closes the
-// dialog, setting *open to false; a click outside it does nothing.
-func (s *shell) confirm(c *ui.Context, key string, open *bool, title, message, ok string) (chosen bool) {
-	s.dialog(c, open, dialogOptions{key: key, title: title, width: 480, alert: true, message: message}, func() {
-		ui.Text(c, message).FontSize(s.lk.bodySize())
+// dialog opens, for Enter to press it. Choosing ok runs onOK; choosing
+// cancel or Escape closes the dialog, setting open to false; a click
+// outside it does nothing.
+func (s *shell) confirm(key string, open *ui.Signal[bool], title, message, ok string, onOK func()) {
+	s.dialog(open, dialogOptions{key: key, title: title, width: 480, alert: true, message: message}, func() {
+		ui.Text(message).Style(style.FontSize(s.lk.bodySize()))
 	}, func() {
-		if s.dialogButton(c, key+"-cancel", locales.ShortcutsCancel(), false).Clicked() {
-			*open = false
-		}
-		if s.dialogButton(c, key+"-ok", ok, true).AutoFocus().Clicked() {
-			*open, chosen = false, true
-		}
+		s.dialogButton(key+"-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
+			open.Set(false)
+		})
+		s.dialogButton(key+"-ok", ok, true).AutoFocus().OnClick(func() {
+			open.Set(false)
+			if onOK != nil {
+				onOK()
+			}
+		})
 	})
-	return chosen
 }
 
-// sweepDialogs forgets where the bodies of the dialogs the frame didn't
-// show were scrolled: a dialog opens again at the top of its body.
+// sweepDialogs forgets where the bodies of dialogs that are no longer shown
+// were scrolled: a dialog opens again at the top of its body. Dialogs
+// remove their own entry when their layer unmounts; this keeps the old
+// call site harmless.
 func (s *shell) sweepDialogs() {
 	for key, ds := range s.dialogScrolls {
 		if !ds.shown {

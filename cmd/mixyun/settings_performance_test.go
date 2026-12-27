@@ -30,7 +30,7 @@ func TestPerformanceSettingsAndCopy(t *testing.T) {
 	for _, item := range tt.AccessAll() {
 		if item.Role == ui.RoleSwitch && item.Name == locales.PerformanceRecord() {
 			r := item.Bounds
-			tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			break
 		}
 	}

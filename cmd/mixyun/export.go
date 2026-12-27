@@ -39,8 +39,10 @@ type exportMemo struct {
 // exportItem is Export… in the menu of a track downloaded or on this
 // computer.
 func (s *shell) exportItem(m *ui.Menu, t media.Track) {
-	if s.svc.Downloads.Exportable(t) && m.Item(locales.ExportMenu()).Chosen() {
-		s.exportTracks([]media.Track{t})
+	if s.svc.Downloads.Exportable(t) {
+		m.Item(locales.ExportMenu()).OnClick(func() {
+			s.exportTracks([]media.Track{t})
+		})
 	}
 }
 
@@ -48,7 +50,7 @@ func init() { addPickAction(40, (*shell).exportPicked) }
 
 // exportPicked is the bar's Export, while some of the tracks selected are
 // downloaded or on this computer.
-func (s *shell) exportPicked(c *ui.Context, tracks []media.Track) {
+func (s *shell) exportPicked(tracks []media.Track) {
 	e := &s.exports
 	if kept, local := s.kept.Version(), s.svc.LocalFiles.Version(); !e.known || e.seq != s.picks.seq || e.kept != kept || e.local != local {
 		e.any = false
@@ -60,8 +62,10 @@ func (s *shell) exportPicked(c *ui.Context, tracks []media.Track) {
 		}
 		e.seq, e.kept, e.local, e.known = s.picks.seq, kept, local, true
 	}
-	if e.any && s.button(c, "picks-export", locales.ExportButton(), false).Label(locales.ExportSelected()).Clicked() {
-		s.exportTracks(tracks)
+	if e.any {
+		s.button("picks-export", locales.ExportButton(), false).Label(locales.ExportSelected()).OnClick(func() {
+			s.exportTracks(tracks)
+		})
 	}
 }
 
@@ -75,7 +79,7 @@ func (s *shell) exportTracks(tracks []media.Track) {
 		}
 	}
 	if len(out) == 0 {
-		s.notes = append(s.notes, notice(locales.ExportOnlyDownloaded()))
+		s.pushNote(notice(locales.ExportOnlyDownloaded()))
 		return
 	}
 	go func() {
@@ -83,7 +87,7 @@ func (s *shell) exportTracks(tracks []media.Track) {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case dir != "":
 				s.exportTo(out, dir)
 			}
@@ -103,7 +107,7 @@ func exportNoun(tracks []media.Track) string {
 // exportTo writes copies of tracks to dir, beside the main thread, and
 // tells how it went.
 func (s *shell) exportTo(tracks []media.Track, dir string) {
-	s.notes = append(s.notes, notice(locales.ExportingTo(exportNoun(tracks), dir)))
+	s.pushNote(notice(locales.ExportingTo(exportNoun(tracks), dir)))
 	go func() {
 		res := s.svc.Downloads.Export(context.Background(), tracks, dir, app.ExportOptions{
 			Album: func(ctx context.Context, id string) (media.Album, error) { return exportAlbum(s, ctx, id) },
@@ -121,14 +125,14 @@ func (s *shell) exported(tracks []media.Track, dir string, res app.ExportResult)
 		if len(res.Failed) > 0 {
 			msg = locales.ExportedPartial(len(res.Files), len(tracks), dir)
 		}
-		s.actionToasts = append(s.actionToasts, actionToast{msg, locales.ExportShow(), func() { showInFolder(first) }})
+		s.pushActionToast(actionToast{msg, locales.ExportShow(), func() { showInFolder(first) }})
 	}
 	switch n := len(res.Failed); {
 	case n == 1:
 		f := res.Failed[0]
-		s.notes = append(s.notes, player.Notice{Message: locales.ExportFailed(f.Track.Title, f.Err.Error()), Error: true})
+		s.pushNote(player.Notice{Message: locales.ExportFailed(f.Track.Title, f.Err.Error()), Error: true})
 	case n > 1:
 		f := res.Failed[0]
-		s.notes = append(s.notes, player.Notice{Message: locales.ExportFailedSeveral(n, f.Track.Title, f.Err.Error()), Error: true})
+		s.pushNote(player.Notice{Message: locales.ExportFailedSeveral(n, f.Track.Title, f.Err.Error()), Error: true})
 	}
 }

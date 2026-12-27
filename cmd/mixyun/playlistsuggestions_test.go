@@ -183,16 +183,22 @@ func TestPlaylistSuggestions(t *testing.T) {
 		t.Error("the song is not on its way")
 	}
 	head := s.loads[key].(*loaded[media.Playlist])
+	orig := head.value
+	before := head.asks
 	f.let(t)
 	waitFor(t, s, func() bool { return !sg.adding["yt:s2"] })
 	if got := f.adds(); len(got) != 1 || got[0] != ownPlaylistID+" yt:s2" {
 		t.Errorf("added %q", got)
 	}
-	if !head.again {
+	until(t, s, tt, "the playlist read again", func() bool { return head.answers >= 1 })
+	if head.asks <= before && !head.again {
 		t.Error("the playlist isn't read again")
 	}
 	// The test answers that, as YouTube Music would.
-	head.again = false
+	orig.Tracks = append(slices.Clone(orig.Tracks), suggestedTrack("s2", "Paper Kites"))
+	orig.TrackCount = 3
+	head.value, head.err, head.done, head.again = orig, nil, true, false
+	s.refreshPageView()
 	tt.Frame()
 	if _, ok := tt.Find("Add Paper Kites to Road trip"); ok || len(sg.tracks) != 4 {
 		t.Errorf("a song added is still suggested: %d suggestions", len(sg.tracks))
@@ -216,11 +222,18 @@ func TestPlaylistSuggestions(t *testing.T) {
 	}
 
 	// The last one added, the next come.
+	answers := head.answers
 	for i, title := range []string{"Northbound", "Glass Rain"} {
+		track := suggestedTrack("s"+count(6+i), title)
 		click(t, s, tt, "Add "+title+" to Road trip")
 		f.let(t)
-		waitFor(t, s, func() bool { return len(f.adds()) == 2+i && !sg.adding[suggestedTrack("s"+count(6+i), title).ID] })
-		head.again = false
+		waitFor(t, s, func() bool { return len(f.adds()) == 2+i && !sg.adding[track.ID] })
+		answers++
+		until(t, s, tt, "the playlist read again", func() bool { return head.answers >= answers })
+		orig.Tracks = append(slices.Clone(orig.Tracks), track)
+		orig.TrackCount = len(orig.Tracks)
+		head.value, head.err, head.done, head.again = orig, nil, true, false
+		s.refreshPageView()
 		tt.Frame()
 	}
 	if !sg.asking {
@@ -270,6 +283,7 @@ func TestPlaylistSuggestionsFail(t *testing.T) {
 
 	// The first failing says so.
 	s.forget("playlist:" + ownPlaylistID + " suggestions")
+	s.refreshPageView()
 	tt.Frame()
 	sg = suggestionsShown(s)
 	f.answer(t, s, tt, func() bool { return sg.done })

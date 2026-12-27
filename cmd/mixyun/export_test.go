@@ -91,7 +91,10 @@ func TestExportFromMenu(t *testing.T) {
 func TestExportFromBar(t *testing.T) {
 	s, tt, dir, _ := exportShell(t)
 	for _, tr := range exportTracks {
-		if err := tt.ClickWith(ui.Cmd, tr.Title); err != nil {
+		tt.HoldModifiers(ui.Cmd)
+		err := tt.Click(tr.Title)
+		tt.HoldModifiers(0)
+		if err != nil {
 			t.Fatal(err)
 		}
 		s.drain()

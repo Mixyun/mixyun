@@ -30,6 +30,7 @@ func (s *shell) syncDownload(d *downloadHead) {
 	if !s.set.DownloadAdded || len(d.tracks) == 0 {
 		return
 	}
+	s.watchDownloads()
 	v, held := s.kept.Collection(d.c.ID)
 	if !held {
 		return
@@ -58,11 +59,12 @@ func (s *shell) syncDownload(d *downloadHead) {
 		return
 	}
 	if size, big := s.downloadSize(added); big {
-		s.notes = append(s.notes, notice(locales.DownloadSyncWaiting(len(added), shownTitle(d.c.ID, d.c.Title), byteSize(size))))
+		s.pushNote(notice(locales.DownloadSyncWaiting(len(added), shownTitle(d.c.ID, d.c.Title), byteSize(size))))
 		return
 	}
 	if n := s.svc.Downloads.SyncCollection(d.c, tracks); n > 0 {
-		s.notes = append(s.notes, notice(locales.DownloadSyncStarted(n, shownTitle(d.c.ID, d.c.Title))))
+		s.syncKept()
+		s.pushNote(notice(locales.DownloadSyncStarted(n, shownTitle(d.c.ID, d.c.Title))))
 	}
 }
 
@@ -70,11 +72,13 @@ func init() { addSettings(downloadRows, 10, (*shell).downloadAddedRow) }
 
 // downloadAddedRow chooses whether the tracks added to the collections
 // downloaded download on their own, in Settings › Playback › Downloads.
-func (s *shell) downloadAddedRow(c *ui.Context) {
-	s.row(c, locales.DownloadAddedRowTitle(), downloadAddedAbout(), func() {
-		if s.switchOf(c.Key("download-added"), &s.set.DownloadAdded).Label(locales.DownloadAddedRowTitle()).Changed() {
+func (s *shell) downloadAddedRow() {
+	s.row(locales.DownloadAddedRowTitle(), downloadAddedAbout(), func() {
+		sig := ui.NewSignal(s.set.DownloadAdded)
+		s.switchOf(sig).Key("download-added").Label(locales.DownloadAddedRowTitle()).OnChange(func() {
+			s.set.DownloadAdded = sig.Peek()
 			s.save()
-		}
+		})
 	}, "sync", "new", "automatically")
 }
 

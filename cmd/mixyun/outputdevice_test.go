@@ -113,7 +113,7 @@ func TestOutputButtonBesideSpotifyConnect(t *testing.T) {
 			t.Errorf("%q is at %v, out of a window %d wide", label, r, narrow)
 		}
 	}
-	tt.SetSize(1600, 900)
+	tt.Resize(1600, 900)
 	settleOutput(t, s, tt)
 	devices, _ := tt.Find("Spotify Connect devices")
 	output, ok := tt.Find("Output device: System default")
@@ -242,7 +242,7 @@ func TestOutputButtonHidden(t *testing.T) {
 		}
 	}
 	// Widened, the window has room for it.
-	tt.SetSize(1400, 820)
+	tt.Resize(1400, 820)
 	settleOutput(t, two, tt)
 	if _, ok := tt.Find("Output device: System default"); !ok {
 		t.Errorf("no device button at 1400: %q", tt.Texts())
@@ -264,20 +264,20 @@ func TestOutputButtonNarrowed(t *testing.T) {
 	settleOutput(t, s, tt)
 	// Linux has no status lyrics button, so it can fit more controls.
 	const narrow = 940
-	tt.SetSize(narrow, 820)
+	tt.Resize(narrow, 820)
 	outputFrames(s, tt)
 	mu.Lock()
 	devices = append(devices, app.OutputDevice{ID: "hp", Name: "Headphones"})
 	mu.Unlock()
 	s.refetch(outputDevicesKey)
-	tt.SetSize(1400, 820)
+	tt.Resize(1400, 820)
 	tt.Frame()
-	tt.SetSize(narrow, 820)
+	tt.Resize(narrow, 820)
 	settleOutput(t, s, tt)
 	if _, ok := tt.Find("Output device: System default"); ok {
 		t.Error("a device button where the player bar has no room for it")
 	}
-	tt.SetSize(1400, 820)
+	tt.Resize(1400, 820)
 	outputFrames(s, tt)
 	if _, ok := tt.Find("Output device: System default"); !ok {
 		t.Errorf("no device button in a window wide again: %q", tt.Texts())
@@ -305,7 +305,7 @@ func TestOutputButtonKeepsTheVolume(t *testing.T) {
 		t.Fatalf("no volume slider: %q", tt.Texts())
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Scroll(x, y, 0, volumeScroll*0.6)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, volumeScroll*0.6)
 	mu.Lock()
 	devices = append(devices, app.OutputDevice{ID: "hp", Name: "Headphones"})
 	mu.Unlock()
@@ -317,7 +317,7 @@ func TestOutputButtonKeepsTheVolume(t *testing.T) {
 	if r2, _ := tt.Find("Volume"); r2 != r {
 		t.Errorf("the volume moved from %v to %v as the device button came", r, r2)
 	}
-	tt.Scroll(x, y, 0, volumeScroll*0.6)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, volumeScroll*0.6)
 	s.settle(t, volumeNear(0.45))
 }
 

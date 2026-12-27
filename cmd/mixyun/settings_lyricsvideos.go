@@ -6,20 +6,18 @@ package main
 // lyricsvideo.go), and show in place as they're timed.
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/fzn0x/mixmusic/locales"
 )
 
 func init() { addSettings(lyricsRows, 25, (*shell).timeVideosRow) }
 
 // timeVideosRow switches the timing of music videos' lyrics to them.
-func (s *shell) timeVideosRow(c *ui.Context) {
-	s.row(c, locales.LyricsTimeVideosTitle(), locales.LyricsTimeVideosDescription(), func() {
-		if s.switchOf(c.Key("lyrics-time-videos"), &s.set.LyricsTimeVideos).Label(locales.LyricsTimeVideosTitle()).Changed() {
+func (s *shell) timeVideosRow() {
+	s.row(locales.LyricsTimeVideosTitle(), locales.LyricsTimeVideosDescription(), func() {
+		s.settingsSwitch(&s.set.LyricsTimeVideos, locales.LyricsTimeVideosTitle(), func() {
 			s.save()
 			s.lyricsAgain()
-		}
+		})
 	}, "music video", "sync", "offset", "intro")
 }
 

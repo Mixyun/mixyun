@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -16,33 +17,33 @@ import (
 // on: it pairs with it, by the code it shows, then shows what plays there,
 // with play, pause, next, previous, seeking, the volume and the tracks
 // after it.
-func (s *shell) remotePage(c *ui.Context, id string) {
+func (s *shell) remotePage(id string) {
 	k := &s.lk
 	rc := s.a.Remote()
 	v := rc.View(id)
 	name := v.Computer.Name
-	s.pageScroll(c, func() {
-		s.pageHeader(c, name, nil, nil)
-		ui.Column(c).MaxWidth(720).Gap(16).Children(func() {
+	s.pageScroll(func() {
+		s.pageHeader(name, nil, nil)
+		ui.Column().Style(style.MaxWidth(720), style.Gap(16)).Children(func() {
 			say := func(text string) {
-				ui.Text(c, text).FontSize(k.bodySize()).MaxWidth(640)
+				ui.Text(text).Style(style.FontSize(k.bodySize()), style.MaxWidth(640))
 			}
 			if v.Problem != "" {
-				ui.Text(c, v.Problem).FontSize(k.bodySize()).TextColor(k.danger).MaxWidth(640)
+				ui.Text(v.Problem).Style(style.FontSize(k.bodySize()), style.TextColor(k.danger), style.MaxWidth(640))
 			}
 			switch v.Step {
 			case app.RemoteAway:
 				say(locales.RemotePageAway(name))
 			case app.RemoteUnpaired:
 				say(locales.RemotePageAskPair(name))
-				if s.button(c, "remote-pair", locales.RemotePagePair(), true).Clicked() {
+				s.button("remote-pair", locales.RemotePagePair(), true).OnClick(func() {
 					rc.Pair(id)
-				}
+				})
 			case app.RemotePairing:
 				say(locales.RemotePageAsking(name))
-				s.remoteCancel(c, id)
+				s.remoteCancel(id)
 			case app.RemoteCodeAsked:
-				s.remoteCodeEntry(c, id, name)
+				s.remoteCodeEntry(id, name)
 			case app.RemoteChecking:
 				say(locales.RemotePageChecking(name))
 			case app.RemoteConnecting:
@@ -52,38 +53,48 @@ func (s *shell) remotePage(c *ui.Context, id string) {
 					say(locales.RemotePageConnecting(name))
 					return
 				}
-				s.remotePlayer(c, id, v)
+				s.remotePlayer(id, v)
 			}
 		})
 	})
 }
 
 // remoteCancel is the button that ends a pairing under way.
-func (s *shell) remoteCancel(c *ui.Context, id string) {
-	if s.button(c, "remote-cancel", locales.ShortcutsCancel(), false).Clicked() {
+func (s *shell) remoteCancel(id string) {
+	s.button("remote-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 		s.a.Remote().CancelPairing(id)
 		s.remote.code = ""
-	}
+		if s.remote.codeSig != nil {
+			s.remote.codeSig.Set("")
+		}
+	})
 }
 
 // remoteCodeEntry asks for the code the computer named name shows.
-func (s *shell) remoteCodeEntry(c *ui.Context, id, name string) {
+func (s *shell) remoteCodeEntry(id, name string) {
 	k := &s.lk
-	ui.Text(c, locales.RemotePageTypeCode(name)).FontSize(k.bodySize())
+	ui.Text(locales.RemotePageTypeCode(name)).Style(style.FontSize(k.bodySize()))
 	v := &s.remote
-	var pair bool
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		in := keyboard(ui.TextInput(c.Key("remote-code"), &v.code), fieldDigits).Width(160).Label(locales.RemotePageCode()).Placeholder("000 000").AutoFocus()
-		pair = in.Submitted()
-		_, ok := remote.CodeValue(v.code)
-		if s.button(c, "remote-code-pair", locales.RemotePagePair(), true).Disabled(!ok).Clicked() {
-			pair = true
+	if v.codeSig == nil {
+		v.codeSig = ui.NewSignal(v.code)
+	}
+	code := v.codeSig
+	submit := func() {
+		value := code.Peek()
+		if _, ok := remote.CodeValue(value); !ok {
+			return
 		}
-		s.remoteCancel(c, id)
-		if pair && ok {
-			s.a.Remote().EnterCode(id, v.code)
-			v.code = ""
-		}
+		s.a.Remote().EnterCode(id, value)
+		v.code = ""
+		code.Set("")
+	}
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		keyboard(ui.TextInput(code), fieldDigits).OnSubmit(submit).Key("remote-code").Style(style.Width(160)).Label(locales.RemotePageCode()).Placeholder("000 000").AutoFocus()
+		s.button("remote-code-pair", locales.RemotePagePair(), true).Disabled(func() bool {
+			_, ok := remote.CodeValue(code.Get())
+			return !ok
+		}).OnClick(submit)
+		s.remoteCancel(id)
 	})
 }
 
@@ -92,51 +103,51 @@ func (s *shell) remoteCodeEntry(c *ui.Context, id, name string) {
 // is, which moves on as it plays, the transport, the volume, what plays
 // here, to move there (remotehandover.go), and the tracks after it
 // (remotequeue.go).
-func (s *shell) remotePlayer(c *ui.Context, id string, v app.RemoteView) {
+func (s *shell) remotePlayer(id string, v app.RemoteView) {
 	k := &s.lk
 	st := v.State
 	if st.Track == nil {
-		ui.Text(c, locales.RemotePageNothing(v.Computer.Name)).FontSize(k.bodySize())
+		ui.Text(locales.RemotePageNothing(v.Computer.Name)).Style(style.FontSize(k.bodySize()))
 	} else {
 		t := *st.Track
-		ui.Row(c).Gap(20).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(20), style.Align(style.Center)).Children(func() {
 			var art []media.Image
 			if t.Artwork != "" {
 				art = []media.Image{{URL: t.Artwork}}
 			}
-			s.cover(c, "remote-cover", art, 120, false)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
+			s.cover("remote-cover", art, 120, false)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+				ui.Text(t.Title).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 				line := strings.Join(t.Artists, ", ")
 				if t.Album != "" {
 					line += " · " + t.Album
 				}
-				ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted)
+				ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			})
 		})
 	}
-	s.remoteProgress(c, id, v)
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+	s.remoteProgress(id, v)
+	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		has := st.Track != nil
-		if s.roundButton(c, "remote-previous", "previous", locales.PlayerPrevious(), false, !has).Clicked() {
+		s.roundButton("remote-previous", "previous", locales.PlayerPrevious(), false, !has).OnClick(func() {
 			s.remoteDo(id, remote.Command{Op: remote.OpPrevious})
-		}
+		})
 		name, label, op := "play", locales.PlayerPlay(), remote.OpPlay
 		if st.Playing {
 			name, label, op = "pause", locales.PlayerPause(), remote.OpPause
 		}
-		if s.roundButton(c, "remote-toggle", name, label, true, !has || st.Loading).Clicked() {
+		s.roundButton("remote-toggle", name, label, true, !has || st.Loading).OnClick(func() {
 			s.remoteDo(id, remote.Command{Op: op})
-		}
-		if s.roundButton(c, "remote-next", "next", locales.PlayerNext(), false, !has).Clicked() {
+		})
+		s.roundButton("remote-next", "next", locales.PlayerNext(), false, !has).OnClick(func() {
 			s.remoteDo(id, remote.Command{Op: remote.OpNext})
-		}
-		ui.Box(c).Width(24)
-		s.remoteVolume(c, id, st)
+		})
+		ui.Box().Style(style.Width(24))
+		s.remoteVolume(id, st)
 	})
-	s.remoteHandOver(c, id, v)
-	s.remoteQueue(c, id, v)
-	s.remoteOlder(c, v)
+	s.remoteHandOver(id, v)
+	s.remoteQueue(id, v)
+	s.remoteOlder(v)
 }
 
 // remoteHold is how long the page shows a seek or a volume the user set,
@@ -158,59 +169,142 @@ func remotePosition(st remote.State, at, now time.Time) time.Duration {
 
 // remoteProgress shows where the track that plays there is, and seeks once
 // the user lets go; it moves on each second while the track plays.
-func (s *shell) remoteProgress(c *ui.Context, id string, v app.RemoteView) {
+func (s *shell) remoteProgress(id string, v app.RemoteView) {
+	c := ui.Current()
 	k := &s.lk
 	st := v.State
 	r := &s.remote
 	now := c.Now()
 	dur := time.Duration(st.DurationMs) * time.Millisecond
+	initial := r.seekTo
 	// A seek shows where it went until the state of it comes.
 	if !r.seeking && now.Sub(r.seekAt) > remoteHold {
-		r.seekTo = remotePosition(st, v.At, now).Seconds()
+		initial = remotePosition(st, v.At, now).Seconds()
 	}
-	if st.Playing && !r.seeking {
-		// The next whole second of the track.
-		c.After(time.Second - time.Duration(r.seekTo*float64(time.Second))%time.Second)
+	if initial < 0 {
+		initial = 0
 	}
-	ui.Row(c).Gap(8).FillWidth().MaxWidth(640).Children(func() {
-		ui.Text(c, clock(time.Duration(r.seekTo*float64(time.Second)))).FontSize(k.captionSize()).TextColor(k.muted).
-			FontFeatures("tnum").Width(44).TextAlign(ui.End)
+	r.seekTo = initial
+	seekSig := ui.NewSignal(initial)
+	r.seekSig = seekSig
+	seeking := ui.NewSignal(r.seeking)
+	var cancel func()
+	var schedule func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	schedule = func() {
+		if cancel != nil {
+			cancel()
+			cancel = nil
+		}
+		if !st.Playing || r.seeking {
+			return
+		}
+		delay := time.Second - time.Duration(seekSig.Peek()*float64(time.Second))%time.Second
+		cancel = c.After(delay, func() {
+			cancel = nil
+			if r.seeking {
+				return
+			}
+			at := c.Now()
+			if at.Sub(r.seekAt) > remoteHold {
+				pos := remotePosition(st, v.At, at).Seconds()
+				r.seekTo = pos
+				seekSig.Set(pos)
+			}
+			schedule()
+		})
+	}
+	schedule()
+	send := func() {
+		if st.Track == nil || st.Live || dur <= 0 {
+			return
+		}
+		pos := seekSig.Peek()
+		r.seekTo = pos
+		r.seekAt = c.Now()
+		s.remoteDo(id, remote.Command{Op: remote.OpSeek, PositionMs: int64(pos * 1000)})
+	}
+	ui.Row().Style(style.Gap(8), style.Width(style.Fill), style.MaxWidth(640)).Children(func() {
+		ui.Text(func() string {
+			return clock(time.Duration(seekSig.Get() * float64(time.Second)))
+		}).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(44), style.TextAlign(style.End))
 		label := locales.PlayerSeek()
 		if st.Live {
 			label = locales.PlayerNoSeeking()
 		}
-		seek := ui.Slider(c.Key("remote-seek"), &r.seekTo, 0, max(dur.Seconds(), 1)).Grow(1).MinWidth(0).KeepFocus().
-			Label(label).Disabled(st.Track == nil || st.Live || dur <= 0)
-		_, _, held := seek.Dragged()
-		if st.Track != nil && !held && (r.seeking || seek.Changed()) {
-			s.remoteDo(id, remote.Command{Op: remote.OpSeek, PositionMs: int64(r.seekTo * 1000)})
-			r.seekAt = now
-		}
-		r.seeking = held
-		ui.Text(c, clockLength(dur)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum").Width(44)
+		ui.Slider(seekSig, 0, max(dur.Seconds(), 1)).Key("remote-seek").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
+			Label(label).Disabled(st.Track == nil || st.Live || dur <= 0).
+			OnChange(func() {
+				r.seekTo = seekSig.Peek()
+				if !seeking.Peek() {
+					send()
+				}
+			}).
+			OnPress(func(down bool) {
+				r.seeking = down
+				seeking.Set(down)
+				if down {
+					if cancel != nil {
+						cancel()
+						cancel = nil
+					}
+					return
+				}
+				send()
+				schedule()
+			})
+		ui.Text(clockLength(dur)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(44))
 	})
 }
 
 // remoteVolume shows the volume there, and sets it.
-func (s *shell) remoteVolume(c *ui.Context, id string, st remote.State) {
+func (s *shell) remoteVolume(id string, st remote.State) {
+	c := ui.Current()
 	r := &s.remote
-	ui.Row(c).Gap(4).Width(180).AlignItems(ui.Center).Children(func() {
+	initial := r.volume
+	// The volume the user sets shows until the state of it comes.
+	if now := c.Now(); now.Sub(r.volumeAt) > remoteHold {
+		initial = st.Volume
+		if st.Muted {
+			initial = 0
+		}
+	}
+	r.volume = initial
+	volumeSig := ui.NewSignal(initial)
+	r.volumeSig = volumeSig
+	var cancelHold func()
+	ui.OnCleanup(func() {
+		if cancelHold != nil {
+			cancelHold()
+		}
+	})
+	ui.Row().Style(style.Gap(4), style.Width(180), style.Align(style.Center)).Children(func() {
 		name := "volume"
 		if st.Muted || st.Volume == 0 {
 			name = "volumeMute"
 		}
-		ui.Icon(c, icon(name)).FontSize(18).TextColor(s.lk.muted)
-		// The volume the user sets shows until the state of it comes.
-		if now := c.Now(); now.Sub(r.volumeAt) > remoteHold {
-			r.volume = st.Volume
-			if st.Muted {
-				r.volume = 0
-			}
-		}
-		if ui.Slider(c.Key("remote-volume"), &r.volume, 0, 1).Grow(1).MinWidth(0).KeepFocus().Label(locales.PlayerVolume()).Changed() {
-			s.remoteDo(id, remote.Command{Op: remote.OpVolume, Volume: r.volume})
+		ui.Icon(icon(name)).Style(style.FontSize(18), style.TextColor(s.lk.muted))
+		ui.Slider(volumeSig, 0, 1).Key("remote-volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
+			value := volumeSig.Peek()
+			r.volume = value
+			s.remoteDo(id, remote.Command{Op: remote.OpVolume, Volume: value})
 			r.volumeAt = c.Now()
-			c.After(remoteHold)
-		}
+			if cancelHold != nil {
+				cancelHold()
+			}
+			cancelHold = c.After(remoteHold, func() {
+				cancelHold = nil
+				next := st.Volume
+				if st.Muted {
+					next = 0
+				}
+				r.volume = next
+				volumeSig.Set(next)
+			})
+		})
 	})
 }

@@ -26,7 +26,7 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	}
 	s.loads["search:kites"], s.loads["search:clouds"] = results, results
 	s.searchPivot = 1 // Songs
-	s.query = "kites"
+	s.setSearchQuery("kites")
 	tt := testerOf(t, s, w, h)
 	show(s, tt, searchPath(s.query))
 	label := locales.TopbarSearch()
@@ -38,9 +38,9 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	}
 	bar(true)
 	const x = w / 2
-	tt.FingerDown(x, 380)
+	tt.FingerDown(ui.Point{X: x, Y: 380})
 	for i := range 10 {
-		tt.FingerMove(x, 380-float32(i+1)*16)
+		tt.FingerMove(ui.Point{X: x, Y: 380 - float32(i+1)*16})
 		tt.Advance(16 * time.Millisecond)
 	}
 	tt.Advance(time.Second)
@@ -48,10 +48,10 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	if s.pageY() < phoneSearchHeight {
 		t.Fatalf("the swipe didn't scroll through results: %v", s.pageY())
 	}
-	tt.FingerMove(x, 225)
+	tt.FingerMove(ui.Point{X: x, Y: 225})
 	tt.Advance(time.Second)
 	bar(false)
-	tt.FingerMove(x, 255)
+	tt.FingerMove(ui.Point{X: x, Y: 255})
 	tt.Advance(10 * time.Millisecond)
 	y := s.pageY()
 	row, _ := tt.Find("Track 4")
@@ -60,14 +60,14 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	if after, ok := tt.Find("Track 4"); !ok || row != after || s.pageY() != y || y <= phoneSearchHeight {
 		t.Fatalf("reopening moved the results: row %v to %v, scroll %v to %v", row, after, y, s.pageY())
 	}
-	tt.FingerUp(x, 255)
+	tt.FingerUp(ui.Point{X: x, Y: 255})
 	tt.Advance(time.Second)
 	tap(s, tt, x, 48+phoneSearchHeight/2)
 	if !tt.Focused(label) {
 		t.Fatal("tap didn't focus the search field")
 	}
 	y = s.pageY()
-	tt.Scroll(x, 380, 0, 200)
+	tt.Scroll(ui.Point{X: x, Y: 380}, 0, 200)
 	tt.Advance(time.Second)
 	if s.pageY() <= y {
 		t.Fatalf("scroll didn't move the results while editing: %v to %v", y, s.pageY())
@@ -76,7 +76,7 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	if s.query != "kites" {
 		t.Fatalf("scroll changed the query to %q", s.query)
 	}
-	s.searchBox.SelectAll()
+	tt.Command("selectAll")
 	tt.Frame()
 	tt.Type("clouds")
 	tt.Key(0, ui.KeyEnter)
@@ -86,10 +86,10 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	if s.router.Location() != searchPath("clouds") || s.pageY() != 0 || editing {
 		t.Fatalf("submitting opened %q at scroll %v with text input active = %v", s.router.Location(), s.pageY(), editing)
 	}
-	tt.Scroll(x, 380, 0, 200)
+	tt.Scroll(ui.Point{X: x, Y: 380}, 0, 200)
 	tt.Advance(time.Second)
 	bar(false)
-	tt.Scroll(x, 380, 0, -1_000)
+	tt.Scroll(ui.Point{X: x, Y: 380}, 0, -1_000)
 	tt.Advance(time.Second)
 	bar(true)
 	if s.pageY() != 0 {
@@ -104,7 +104,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refresh()
-	s.query = "kites"
+	s.setSearchQuery("kites")
 	tt := testerOf(t, s, 320, 640)
 	show(s, tt, searchPath("kites"))
 	find := func(label string) ui.Rect {
@@ -133,7 +133,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 	choose := func(button, option string) {
 		t.Helper()
 		tapOn(t, s, tt, button)
-		if err := tt.ChooseMenuItem(option); err != nil {
+		if err := chooseMenu(tt, option); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -236,17 +236,17 @@ func TestPhoneRowsDontHover(t *testing.T) {
 				t.Fatalf("phone %v: no row: %q", phone, tt.Texts())
 			}
 			if phone {
-				tt.FingerDown(row.X, row.Y+row.H/2)
+				tt.FingerDown(ui.Point{X: row.X, Y: row.Y + row.H/2})
 				tt.Advance(300 * time.Millisecond)
-				tt.FingerMove(row.X, row.Y+row.H/2-30)
+				tt.FingerMove(ui.Point{X: row.X, Y: row.Y + row.H/2 - 30})
 				tt.Advance(16 * time.Millisecond)
 				if likes(tt, row) {
 					t.Error("a finger on a phone's row shows its like button")
 				}
-				tt.FingerUp(row.X, row.Y+row.H/2-30)
+				tt.FingerUp(ui.Point{X: row.X, Y: row.Y + row.H/2 - 30})
 				return
 			}
-			tt.Move(row.X, row.Y+row.H/2)
+			tt.MoveTo(ui.Point{X: row.X, Y: row.Y + row.H/2})
 			if !likes(tt, row) {
 				t.Error("the pointer over a computer's row shows no like button")
 			}

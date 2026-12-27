@@ -49,7 +49,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 		renderTo(t, s, tt, dir, "phone-home-320")
 	}
 	tapOn(t, s, tt, locales.HomeFilterEverything())
-	if err := tt.ChooseMenuItem("YouTube Music"); err != nil {
+	if err := chooseMenu(tt, "YouTube Music"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -58,7 +58,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 	}
 	find("YouTube Music")
 	tapOn(t, s, tt, locales.HomeEditButton())
-	if !s.home.editing {
+	if !s.home.editing.Get() {
 		t.Fatal("the edit button did not open the Home editor")
 	}
 }
@@ -89,6 +89,7 @@ func TestHomeFollowsPlays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.refreshPageView()
 	tt.Frame()
 	if _, ok := tt.Find("Play " + testTracks[2].Title + " again"); !ok {
 		t.Errorf("jump back in doesn't offer what played last: %q", tt.Texts())
@@ -100,6 +101,7 @@ func TestHomeFollowsPlays(t *testing.T) {
 	if err := col.DeletePlaylist(mix.ID); err != nil {
 		t.Fatal(err)
 	}
+	s.refreshPageView()
 	tt.Frame()
 	if shelfShows(tt, "Your mixes") {
 		t.Errorf("the mix deleted stays on Home: %q", tt.Texts())

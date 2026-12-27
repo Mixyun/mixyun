@@ -4,32 +4,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/colorfile"
 )
 
-// TestArtworkTrim lets go, as the system runs short of memory (#907), of
-// the images the last frame didn't show, and keeps those it did, and
-// those that load.
+// TestArtworkTrim keeps mounted pixels and pending loads.
 func TestArtworkTrim(t *testing.T) {
 	const shown, before, loading = "https://i.ytimg.com/vi/a/hq.jpg", "https://i.ytimg.com/vi/b/hq.jpg", "https://i.ytimg.com/vi/c/hq.jpg"
 	a := newTestArt(&scriptedArt{})
 	for _, u := range []string{before, shown} {
-		a.get(nil, u, 64)
+		a.get(u, 64)
 		a.settle(t)
 	}
-	// The last frame shows one image, and asks for another, which loads.
-	a.startFrame()
-	if a.get(nil, shown, 64) == nil {
+	tt := ui.NewTester(func() { ui.Dynamic(func() { a.watch(shown, 64) }) }, 80, 80)
+	defer tt.Close()
+	tt.Frame()
+	if a.entry(shown).refs != 1 {
 		t.Fatal("the image shown isn't there")
 	}
-	a.get(nil, loading, 64)
+	a.get(loading, 64)
 	want := a.bytes - a.entry(before).size
 	a.trim()
 	if a.entry(before) != nil {
-		t.Error("an image the last frame didn't show stays")
+		t.Error("an image no view shows stays")
 	}
 	if a.entry(shown) == nil || a.entry(shown).bmp == nil {
-		t.Error("the image the last frame showed went")
+		t.Error("the image a view shows went")
 	}
 	if e := a.entry(loading); e == nil || !e.loading {
 		t.Error("the image that loads went")
@@ -40,19 +41,18 @@ func TestArtworkTrim(t *testing.T) {
 	a.settle(t)
 }
 
-// TestMovingCoversTrim lets go of the GIFs the last frame didn't build, as
+// TestMovingCoversTrim lets go of the GIFs no view uses, as
 // the system runs short of memory, but those that decode.
 func TestMovingCoversTrim(t *testing.T) {
 	at := time.Unix(1_800_000_000, 0)
 	m := &movingCovers{now: func() time.Time { return at }, m: map[string]*gifCover{
 		"before":   {built: at.Add(-time.Second)},
-		"shown":    {built: at.Add(time.Millisecond)},
+		"shown":    {refs: 1, built: at.Add(time.Millisecond)},
 		"decoding": {loading: true, built: at.Add(-time.Second)},
 	}}
-	m.frameAt = at
 	m.trim()
 	if _, ok := m.m["before"]; ok {
-		t.Error("a GIF the last frame didn't build stays")
+		t.Error("a GIF no view uses stays")
 	}
 	for _, kept := range []string{"shown", "decoding"} {
 		if _, ok := m.m[kept]; !ok {
@@ -75,7 +75,6 @@ func TestMemoryWarning(t *testing.T) {
 	}
 	at := time.Now()
 	s.moving.m = map[string]*gifCover{"before": {built: at.Add(-time.Minute)}}
-	s.moving.frameAt = at
 	warn()
 	s.drain()
 	if len(s.moving.m) != 0 {

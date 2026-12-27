@@ -47,6 +47,7 @@ func lyricsIn(t *testing.T, lang string, tr *loaded[translated]) (*shell, func()
 	return s, func() []string {
 		s.drain()
 		tt.Frame()
+		tt.Frame()
 		return tt.Texts()
 	}
 }
@@ -119,17 +120,20 @@ func TestLyricsTranslated(t *testing.T) {
 	}
 
 	s.set.LyricsTranslate = []string{"ja"}
+	s.refreshPageView()
 	got := texts()
 	if i := slices.Index(got, "紙の凧"); i < 0 || i+1 >= len(got) || got[i+1] != "Paper kite" || slices.Contains(got, "kami no tako") {
 		t.Errorf("translated: %q", got)
 	}
 
 	s.set.LyricsRomanize = map[string]string{"ja": settings.RomanizeUnder}
+	s.refreshPageView()
 	got = texts()
 	if i := slices.Index(got, "紙の凧"); i < 0 || i+2 >= len(got) || got[i+1] != "kami no tako" || got[i+2] != "Paper kite" {
 		t.Errorf("romaji under: %q", got)
 	}
 	s.set.LyricsRomanize = map[string]string{"ja": settings.RomanizeOnly}
+	s.refreshPageView()
 	got = texts()
 	if i := slices.Index(got, "kami no tako"); i < 0 || slices.Contains(got, "紙の凧") || got[i+1] != "Paper kite" {
 		t.Errorf("romaji only: %q", got)
@@ -138,6 +142,7 @@ func TestLyricsTranslated(t *testing.T) {
 	// Translations of other lyrics of the track don't show on these.
 	s.set.LyricsRomanize = nil
 	s.loads["lyrics-translation:"+testTracks[0].ID+":en"] = &loaded[translated]{done: true, value: translated{lyrics.Translation{Lines: kiteTranslation.Lines[:1]}, true}}
+	s.refreshPageView()
 	if got := texts(); !slices.Contains(got, "紙の凧") || slices.Contains(got, "Paper kite") {
 		t.Errorf("a translation of other lyrics: %q", got)
 	}

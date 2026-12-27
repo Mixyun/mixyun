@@ -9,6 +9,7 @@ package main
 // in settings.json (homelayout.go).
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -21,7 +22,7 @@ import (
 // whether Reset asks, and the items of the shelves made of the library
 // and the downloads (homeshelves.go).
 type homeArrange struct {
-	editing, resetting bool
+	editing, resetting ui.Signal[bool]
 	focus              string
 	memos              map[string]*homeMemo
 }
@@ -36,6 +37,7 @@ func (s *shell) setHomeShelves(layout []settings.HomeShelf) {
 	}
 	s.set.HomeShelves = layout
 	s.save()
+	s.refreshPageView()
 }
 
 // homeArrangement returns the arrangement an edit of Home starts from,
@@ -97,7 +99,7 @@ func homeSourceLabel(source media.Source) string {
 
 // homeEditor is Home as the user edits it, as the package's comment
 // tells.
-func (s *shell) homeEditor(c *ui.Context) {
+func (s *shell) homeEditor() {
 	k := &s.lk
 	// The menu of Add a shelf lists what was fetched as it opened.
 	s.fetchShelfChoices()
@@ -114,110 +116,129 @@ func (s *shell) homeEditor(c *ui.Context) {
 			shown = append(shown, e)
 		}
 	}
-	ui.Row(c).Gap(8).Wrap().Margin(0, 0, 16).Children(func() {
-		if s.button(c, "home-done", locales.HomeEditDone(), true).Clicked() {
-			s.home.editing = false
-		}
-		s.button(c, "home-add", locales.HomeEditAddShelf(), false).Menu(func(m *ui.Menu) { s.addShelfMenu(m, full) })
-		if s.button(c, "home-reset", locales.HomeEditReset(), false).Disabled(len(layout) == 0).Clicked() {
-			s.home.resetting = true
-		}
+	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16)).Children(func() {
+		s.button("home-done", locales.HomeEditDone(), true).OnClick(func() {
+			s.home.editing.Set(false)
+		})
+		s.button("home-add", locales.HomeEditAddShelf(), false).Menu(func(m *ui.Menu) { s.addShelfMenu(m, full) })
+		s.button("home-reset", locales.HomeEditReset(), false).Disabled(len(layout) == 0).OnClick(func() {
+			s.home.resetting.Set(true)
+		})
 	})
-	ui.Text(c, locales.HomeEditHint()).
-		FontSize(k.bodySize()).TextColor(k.muted).MaxWidth(640).Margin(0, 0, 24)
-	ui.Column(c.Key("home-shelves")).Gap(4).Margin(0, 0, k.sections()).Children(func() {
+	ui.Text(locales.HomeEditHint()).
+		Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MaxWidth(640), style.Margin(0, 0, 24))
+	ui.Column().Key("home-shelves").Style(style.Gap(4), style.Margin(0, 0, k.sections())).Children(func() {
 		for i, e := range shown {
-			s.homeEditRow(c, i, e, shown, full)
+			s.homeEditRow(i, e, shown, full)
 		}
 	})
 	for _, g := range groups {
 		if !g.done && !g.added {
-			s.loading(c)
+			s.loading()
 			break
 		}
 	}
 	if len(hidden) > 0 {
-		s.sectionTitle(c, locales.HomeEditHidden())
-		ui.Column(c.Key("home-hidden")).Gap(4).Children(func() {
+		s.sectionTitle(locales.HomeEditHidden())
+		ui.Column().Key("home-hidden").Style(style.Gap(4)).Children(func() {
 			for _, e := range hidden {
-				s.homeHiddenRow(c, e, full)
+				s.homeHiddenRow(e, full)
 			}
 		})
 	}
-	if s.confirm(c, "home-reset", &s.home.resetting, locales.HomeEditReset(),
-		locales.HomeEditResetBody(), locales.HomeEditResetButton()) {
-		s.setHomeShelves(nil)
-	}
+	s.confirm("home-reset", &s.home.resetting, locales.HomeEditReset(),
+		locales.HomeEditResetBody(), locales.HomeEditResetButton(), func() {
+			s.setHomeShelves(nil)
+		})
 }
 
 // homeEditRow is the row of the shelf e, at i of the shelves shown, which
 // drags onto another and moves with Alt+Up and Alt+Down while it has the
 // focus; full is the arrangement the edit changes.
-func (s *shell) homeEditRow(c *ui.Context, i int, e settings.HomeShelf, shown, full []settings.HomeShelf) {
+func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.HomeShelf) {
 	k := &s.lk
 	from := homeSourceLabel(keySource(e.Key))
-	row := ui.Row(c.Key("home-row-"+e.Key)).Height(56).Padding(0, 8, 0, 0).Gap(0).Radius(k.radiusSm).
-		Background(k.surface2).Label(locales.HomeEditRowLabel(e.Title, from)).Focusable()
-	if row.Hovered() {
-		row.Background(k.surface2.Mix(k.text, 0.06))
-	}
-	if d, over := ui.DragOver[homeShelfDrag](row); over && d.key != e.Key {
-		// The accent's line shows where it goes: below, from above, and
-		// above, from below.
-		if shelfAt(shown, d.key) < i {
-			row.InsetShadow(0, -2, 0, 0, k.accent)
-		} else {
-			row.InsetShadow(0, 2, 0, 0, k.accent)
+	dragging := ui.NewSignal(false)
+	over := ui.NewSignal(homeShelfDrag{})
+	row := ui.Row().Key("home-row-"+e.Key).Style(
+		style.Height(56), style.Padding(0, 8, 0, 0), style.Gap(0), style.Radius(k.radiusSm), style.Background(k.surface2),
+		style.Hover(style.Background(k.surface2.Mix(k.text, 0.06))),
+		style.Dynamic(func() style.Attr {
+			if dragging.Get() {
+				return style.Opacity(0.4)
+			}
+			if d := over.Get(); d.key != "" && d.key != e.Key {
+				// The accent's line shows where it goes: below, from above,
+				// and above, from below.
+				if shelfAt(shown, d.key) < i {
+					return style.Shadow(style.BoxShadow{Y: -2, Color: k.accent, Inset: true})
+				}
+				return style.Shadow(style.BoxShadow{Y: 2, Color: k.accent, Inset: true})
+			}
+			return style.Attr{}
+		}),
+	).Label(locales.HomeEditRowLabel(e.Title, from)).Focusable()
+	row.OnDragOver(func(d homeShelfDrag, in bool) {
+		if in && d.key != e.Key {
+			over.Set(d)
+			return
 		}
-	}
-	if d, ok := ui.Drop[homeShelfDrag](row); ok && d.key != e.Key {
-		s.tick(feelSelection)
-		s.setHomeShelves(movedOnto(full, d.key, e.Key))
-	}
+		if !in && over.Peek().key == d.key {
+			over.Set(homeShelfDrag{})
+		}
+	})
+	row.OnDrop(func(d homeShelfDrag, _ ui.Point) {
+		if d.key != e.Key {
+			s.tick(feelSelection)
+			s.setHomeShelves(movedOnto(full, d.key, e.Key))
+		}
+	})
 	step := func(to int) {
 		if to >= 0 && to < len(shown) {
-			s.setHomeShelves(movedOnto(full, e.Key, shown[to].Key))
 			s.home.focus = e.Key
+			s.setHomeShelves(movedOnto(full, e.Key, shown[to].Key))
 		}
 	}
 	row.OnShortcut(ui.Alt, ui.KeyUp, func() { step(i - 1) })
 	row.OnShortcut(ui.Alt, ui.KeyDown, func() { step(i + 1) })
 	if s.home.focus == e.Key {
 		s.home.focus = ""
-		row.Focus().ScrollIntoView()
+		row.Focus()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
 	var grip ui.Element
 	row.Children(func() {
-		grip = s.gripDrag(c, "home-grip-"+e.Key, homeShelfDrag{e.Key})
-		ui.Column(c).Grow(1).MinWidth(0).Padding(0, 12, 0, 2).Gap(2).IgnoreInput(true).Children(func() {
-			ui.Text(c, e.Title).FontSize(k.bodySize()).SingleLine().MinWidth(0)
-			ui.Text(c, from).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+		grip = s.gripDrag("home-grip-"+e.Key, homeShelfDrag{e.Key})
+		grip.OnDragging(dragging.Set)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 12, 0, 2), style.Gap(2)).IgnoreInput(true).Children(func() {
+			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(from).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 		if addedKind(e.Key) {
-			if s.iconButton(c, "home-remove-"+e.Key, "trash", locales.HomeEditRemove(e.Title), false, 16).Clicked() {
+			s.iconButton("home-remove-"+e.Key, "trash", locales.HomeEditRemove(e.Title), false, 16).OnClick(func() {
 				s.setHomeShelves(withoutShelf(full, e.Key))
-			}
-		} else if s.iconButton(c, "home-hide-"+e.Key, "close", locales.HomeEditHide(e.Title), false, 16).Clicked() {
-			s.setHomeShelves(withHidden(full, e.Key, true))
+			})
+		} else {
+			s.iconButton("home-hide-"+e.Key, "close", locales.HomeEditHide(e.Title), false, 16).OnClick(func() {
+				s.setHomeShelves(withHidden(full, e.Key, true))
+			})
 		}
 	})
-	if grip.Dragging() {
-		row.Opacity(0.4)
-	}
+	_ = grip
 }
 
 // homeHiddenRow is the row of the shelf e the user hid, which Show brings
 // back where it was.
-func (s *shell) homeHiddenRow(c *ui.Context, e settings.HomeShelf, full []settings.HomeShelf) {
+func (s *shell) homeHiddenRow(e settings.HomeShelf, full []settings.HomeShelf) {
 	k := &s.lk
-	ui.Row(c.Key("home-hidden-"+e.Key)).Height(56).Padding(0, 8, 0, 16).Gap(12).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, e.Title).FontSize(k.bodySize()).TextColor(k.muted).SingleLine().MinWidth(0)
-			ui.Text(c, homeSourceLabel(keySource(e.Key))).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+	ui.Row().Key("home-hidden-"+e.Key).Style(style.Height(56), style.Padding(0, 8, 0, 16), style.Gap(12)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(homeSourceLabel(keySource(e.Key))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
-		if s.button(c, "home-show-"+e.Key, locales.HomeEditShow(), false).Label(locales.HomeEditShowTitle(e.Title)).Clicked() {
+		s.button("home-show-"+e.Key, locales.HomeEditShow(), false).Label(locales.HomeEditShowTitle(e.Title)).OnClick(func() {
 			s.setHomeShelves(withHidden(full, e.Key, false))
-		}
+		})
 	})
 }
 
@@ -226,9 +247,9 @@ const gripDragWidth = 36
 
 // gripDrag is the dots handle that starts dragging a reorderable row: only
 // pressing the handle drags, so swiping over the row's text scrolls the page.
-func (s *shell) gripDrag(c *ui.Context, key string, value any) ui.Element {
+func (s *shell) gripDrag(key string, value any) ui.Element {
 	ink := s.lk.muted
-	handle := ui.Box(c.Key(key)).Width(gripDragWidth).AlignSelf(ui.Stretch).Shrink(0).Cursor(ui.CursorGrab)
+	handle := ui.Box().Key(key).Style(style.Width(gripDragWidth), style.AlignSelf(style.Stretch), style.NoShrink(true), style.Cursor(style.CursorGrab))
 	handle.Drag(value)
 	handle.Draw(func(p *ui.Painter, r ui.Rect) {
 		x0 := r.X + 16
@@ -266,17 +287,16 @@ func (s *shell) addShelfMenu(m *ui.Menu, full []settings.HomeShelf) {
 	item := func(m *ui.Menu, key, title string) {
 		i := shelfAt(full, key)
 		on := i >= 0 && !full[i].Hidden
-		if !m.Item(title).Checked(on).Chosen() {
-			return
-		}
-		switch {
-		case !on:
-			s.setHomeShelves(withAdded(full, key, title))
-		case addedKind(key):
-			s.setHomeShelves(withoutShelf(full, key))
-		default:
-			s.setHomeShelves(withHidden(full, key, true))
-		}
+		m.Item(title).Checked(on).OnClick(func() {
+			switch {
+			case !on:
+				s.setHomeShelves(withAdded(full, key, title))
+			case addedKind(key):
+				s.setHomeShelves(withoutShelf(full, key))
+			default:
+				s.setHomeShelves(withHidden(full, key, true))
+			}
+		})
 	}
 	m.Submenu(locales.HomeEditOneMix(), func(m *ui.Menu) {
 		mixes := s.svc.Collection.Playlists()

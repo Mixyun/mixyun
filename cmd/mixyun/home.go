@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -51,198 +52,208 @@ var networkOnline = func(s *shell) bool { return s.svc.Downloads.Online() }
 
 // discoveryHeader keeps actions next to the title when there's room. Source
 // filters and mode controls get the full width below it.
-func (s *shell) discoveryHeader(c *ui.Context, title string, actions func()) {
+func (s *shell) discoveryHeader(title string, actions func()) {
 	k := &s.lk
 	tok := k.tokens()
 	s.headTitle = title
-	ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Gap(tok.Space3).Padding(tok.Space4, 0).Children(func() {
-		if !tabBarNames(s, c) {
-			ui.Text(c, k.words(title)).Font(k.display).FontWeight(k.displayWeight()).FontSize(tok.TypeTitle).TextColor(k.text)
+	ui.Row().Style(style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.Gap(tok.Space3), style.Padding(tok.Space4, 0)).Children(func() {
+		if !tabBarNames(s) {
+			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(style.Weight(k.displayWeight())), style.FontSize(tok.TypeTitle), style.TextColor(k.text))
 		}
-		ui.Row(c).Gap(tok.Space2).Wrap().Children(actions)
+		ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(actions)
 	})
 }
 
-func (s *shell) discoveryWidth(c *ui.Context) float32 {
-	return max(0, s.paneWidth(c)-2*s.lk.gutter)
+func (s *shell) discoveryWidth() float32 {
+	return max(0, s.paneWidth()-2*s.lk.gutter)
 }
 
 // homePage shows the user's own tiles, then the shelves of every service,
 // in the order the user arranged them (homelayout.go), or, while they
 // edit it, the list they arrange them in (homeedit.go).
-func (s *shell) homePage(c *ui.Context) {
+func (s *shell) homePage() {
 	k := &s.lk
-	s.pageScroll(c, func() {
-		if s.home.editing {
-			s.pageHeader(c, locales.HomeTitle(), nil, nil)
-			s.homeEditor(c)
-			return
-		}
-		// The pivot chosen last stays chosen, across launches too: one of a
-		// source turned off since shows Everything, until it's on again.
-		pivots := s.homePivots()
-		pick := max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.set.HomePivot }), 0)
-		before := pick
-		if s.phone.on {
-			s.phoneHomeHeader(c, pivots, &pick)
-		} else {
-			s.discoveryHeader(c, locales.HomeTitle(), func() {
-				if s.button(c, "home-edit", locales.HomeEditButton(), false).Clicked() {
-					s.home.editing = true
-				}
-			})
-			if len(pivots) > 1 {
-				labels := make([]string, len(pivots))
-				for i, f := range pivots {
-					labels[i] = k.words(f.label())
-				}
-				ui.Column(c).Margin(0, 0, k.tokens().Space5).Children(func() { s.chips(c, labels, nil, &pick) })
-			}
-		}
-		if pick != before {
-			s.set.HomePivot = string(pivots[pick].source)
-			s.save()
-		}
-		s.toolProblems(c)
-		accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
-
-		// The track played last, as the library has it now.
-		var last *media.Track
-		if recent := s.svc.Collection.History(1); len(recent) > 0 {
-			last = &recent[0].Track
-		} else if cur, ok := s.st.Current(); ok {
-			last = &cur.Track
-		}
-		if last != nil && s.hides(*last) {
-			last = nil // the settings hide it (explicit.go)
-		}
-		// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
-		likedSources, playlistSources := s.pluginLibrarySources()
-		likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
-		if len(likedSources) > 0 {
-			likedCaption = ""
-		}
-		mixesCaption := locales.HomeMixCount(len(s.svc.Collection.Playlists()))
-		if len(playlistSources) > 0 {
-			mixesCaption = ""
-		}
-		s.tileGrid(c, func(columns int) {
-			title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
-			glyph := icon("search")
-			var art []media.Image
-			if last != nil {
-				title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
-				art = last.Artwork
-				glyph = icon("play")
-			}
-			// A phone's Home has the search box over it: no tile to search.
-			if (last != nil || !s.phone.on) && s.flatTile(c, "tile-last", 0, tileLarge, columns, title, caption, label, glyph, art) {
-				if last != nil {
-					s.playTracks([]media.Track{*last}, 0)
-				} else {
-					s.navigate("/search")
-				}
-			}
-			offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
-			span := tileWide
-			if columns == 2 {
-				span = tileSmall
-			}
-			if offer {
-				account := tileTall
-				span = tileSmall
-				if columns == 2 {
-					account = tileWide
-				}
-				if s.flatTile(c, "tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil) {
-					s.navigate("/settings/accounts")
-				}
-			}
-			if s.flatTile(c, "tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil) {
-				s.navigate("/library/liked")
-			}
-			if s.flatTile(c, "tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil) {
-				s.navigate("/library/mixes")
-			}
-		})
-		// The user's own shelves show at once, then those of each service
-		// once they came: one that still loads holds back those after it,
-		// which would move once it came (homePlaces).
-		source := pivots[pick].source
-		layout := s.set.HomeShelves
-		shown, pending, failed := 0, false, false
-		for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
-			g := p.group
-			switch {
-			case p.shelf != nil:
-				shown += s.showHomeShelf(c, p.shelf, source)
-			case !g.done:
-				if !pending {
-					s.loading(c)
-					pending = true
-				}
-			case g.added:
-				// A shelf the user added that couldn't come says why where
-				// it shows.
-				key := g.key
-				ui.Column(c.Key("home-added-"+key)).Margin(0, 0, k.sections()).Children(func() {
-					s.sectionTitle(c, g.title)
-					s.problem(c, g.err, func() { s.forget(key) })
-				})
-			default:
-				key := g.key
-				s.problem(c, g.err, func() { s.forget(key) })
-				// Offline, the downloads still play: they're offered once,
-				// under the first service that failed.
-				if !failed && !networkOnline(s) && s.kept.Status().Tracks > 0 {
-					ui.Row(c).Margin(16, 0, 0).Children(func() {
-						if s.button(c, "home-downloads", locales.HomeOpenDownloads(), true).Clicked() {
-							s.navigate("/library/downloads")
-						}
-					})
-				}
-				failed = true
-			}
-		}
-		if shown == 0 && !pending && !failed {
-			switch source {
-			case media.SourceSpotify:
-				s.emptyLine(c, locales.HomeSpotifyEmpty())
-			case media.SourceLocal:
-				s.emptyLine(c, locales.HomeLocalEmpty())
-			default:
-				s.emptyLine(c, locales.HomeNothingYet())
+	pivots := s.homePivots()
+	pick := ui.NewSignal(max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.set.HomePivot }), 0))
+	ui.Watch(pick.Get, func(v, _ int) {
+		if v >= 0 && v < len(pivots) {
+			if src := string(pivots[v].source); s.set.HomePivot != src {
+				s.set.HomePivot = src
+				s.save()
 			}
 		}
 	})
+	s.pageScroll(func() {
+		ui.Dynamic(func() {
+			if s.home.editing.Get() {
+				s.pageHeader(locales.HomeTitle(), nil, nil)
+				s.homeEditor()
+				return
+			}
+			pickIdx := pick.Get()
+			if pickIdx < 0 || pickIdx >= len(pivots) {
+				pickIdx = 0
+			}
+			if s.phone.on {
+				s.phoneHomeHeader(pivots, pickIdx, pick)
+			} else {
+				s.discoveryHeader(locales.HomeTitle(), func() {
+					s.button("home-edit", locales.HomeEditButton(), false).OnClick(func() {
+						s.home.editing.Set(true)
+					})
+				})
+				if len(pivots) > 1 {
+					labels := make([]string, len(pivots))
+					for i, f := range pivots {
+						labels[i] = k.words(f.label())
+					}
+					ui.Column().Style(style.Margin(0, 0, k.tokens().Space5)).Children(func() { s.chips(labels, nil, pick) })
+				}
+			}
+			s.toolProblems()
+			accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
+
+			// The track played last, as the library has it now.
+			var last *media.Track
+			if recent := s.svc.Collection.History(1); len(recent) > 0 {
+				last = &recent[0].Track
+			} else if cur, ok := s.st.Current(); ok {
+				last = &cur.Track
+			}
+			if last != nil && s.hides(*last) {
+				last = nil // the settings hide it (explicit.go)
+			}
+			// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
+			likedSources, playlistSources := s.pluginLibrarySources()
+			likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
+			if len(likedSources) > 0 {
+				likedCaption = ""
+			}
+			mixesCaption := locales.HomeMixCount(len(s.svc.Collection.Playlists()))
+			if len(playlistSources) > 0 {
+				mixesCaption = ""
+			}
+			s.tileGrid(func(columns int) {
+				title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
+				glyph := icon("search")
+				var art []media.Image
+				if last != nil {
+					title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
+					art = last.Artwork
+					glyph = icon("play")
+				}
+				// A phone's Home has the search box over it: no tile to search.
+				if last != nil || !s.phone.on {
+					s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
+						if last != nil {
+							s.playTracks([]media.Track{*last}, 0)
+						} else {
+							s.navigate("/search")
+						}
+					})
+				}
+				offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
+				span := tileWide
+				if columns == 2 {
+					span = tileSmall
+				}
+				if offer {
+					account := tileTall
+					span = tileSmall
+					if columns == 2 {
+						account = tileWide
+					}
+					s.flatTile("tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() {
+						s.navigate("/settings/accounts")
+					})
+				}
+				s.flatTile("tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil, func() {
+					s.navigate("/library/liked")
+				})
+				s.flatTile("tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil, func() {
+					s.navigate("/library/mixes")
+				})
+			})
+			// The user's own shelves show at once, then those of each service
+			// once they came: one that still loads holds back those after it,
+			// which would move once it came (homePlaces).
+			source := pivots[pickIdx].source
+			layout := s.set.HomeShelves
+			shown, pending, failed := 0, false, false
+			for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
+				g := p.group
+				switch {
+				case p.shelf != nil:
+					shown += s.showHomeShelf(p.shelf, source)
+				case !g.done:
+					if !pending {
+						s.loading()
+						pending = true
+					}
+				case g.added:
+					// A shelf the user added that couldn't come says why where
+					// it shows.
+					key := g.key
+					ui.Column().Key("home-added-" + key).Style(style.Margin(0, 0, k.sections())).Children(func() {
+						s.sectionTitle(g.title)
+						s.problem(g.err, func() { s.forget(key) })
+					})
+				default:
+					key := g.key
+					s.problem(g.err, func() { s.forget(key) })
+					// Offline, the downloads still play: they're offered once,
+					// under the first service that failed.
+					if !failed && !networkOnline(s) && s.kept.Status().Tracks > 0 {
+						ui.Row().Style(style.Margin(16, 0, 0, 0)).Children(func() {
+							s.button("home-downloads", locales.HomeOpenDownloads(), true).OnClick(func() {
+								s.navigate("/library/downloads")
+							})
+						})
+					}
+					failed = true
+				}
+			}
+			if shown == 0 && !pending && !failed {
+				switch source {
+				case media.SourceSpotify:
+					s.emptyLine(locales.HomeSpotifyEmpty())
+				case media.SourceLocal:
+					s.emptyLine(locales.HomeLocalEmpty())
+				default:
+					s.emptyLine(locales.HomeNothingYet())
+				}
+			}
+		})
+	})
 }
 
-func (s *shell) phoneHomeHeader(c *ui.Context, pivots []homeFilter, pick *int) {
-	ui.Row(c.Key("home-toolbar")).Padding(8, 0, 12).Gap(8).AlignItems(ui.Center).Children(func() {
+func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int]) {
+	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 0, 12, 0)).Children(func() {
 		if len(pivots) > 1 {
-			label := pivots[*pick].label()
-			s.phoneMenuButton(c, "home-source", label, label, func(m *ui.Menu) {
+			label := pivots[selected].label()
+			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {
 				for i, f := range pivots {
-					if m.Item(f.label()).Checked(i == *pick).Chosen() {
-						*pick = i
-					}
+					i := i
+					m.Item(f.label()).Checked(i == pick.Peek()).OnClick(func() {
+						pick.Set(i)
+					})
 				}
 			})
 		}
-		ui.Box(c).Grow(1)
-		if s.iconButton(c, "home-edit", "edit", locales.HomeEditButton(), false, 20).Size(44, 44).Shrink(0).Clicked() {
-			s.home.editing = true
-		}
+		ui.Box().Style(style.Grow(1))
+		s.iconButton("home-edit", "edit", locales.HomeEditButton(), false, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(func() {
+			s.home.editing.Set(true)
+		})
 	})
 }
 
 // showHomeShelf shows the shelf sh of Home, of the pivot of source, and
 // returns how many items it shows.
-func (s *shell) showHomeShelf(c *ui.Context, sh *homeShelf, source media.Source) int {
+func (s *shell) showHomeShelf(sh *homeShelf, source media.Source) int {
 	if sh.build != nil {
-		return sh.build(c, sh.ui, source)
+		return sh.build(sh.ui, source)
 	}
-	s.itemShelf(c, sh.ui, sh.shelf)
+	s.itemShelf(sh.ui, sh.shelf)
 	return len(sh.shelf.Items)
 }
 
@@ -262,16 +273,17 @@ func (s *shell) localShelves() []media.Shelf {
 // slides in. The page shown may be pulled down past its top to refresh it,
 // which opens a strip above its content (pullStrip): the content is keyed,
 // so that what it holds keeps its state as the strip comes and goes.
-func (s *shell) pageScroll(c *ui.Context, content func()) {
-	page := ui.Scroll(c).Grow(1).MinWidth(0).MinHeight(0)
+func (s *shell) pageScroll(content func()) {
+	page := ui.ScrollView().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
 	var track *ui.ScrollState
-	if s.pagePath == s.router.Path() && !s.here.built {
+	if s.pagePath == ui.Untrack(s.router.Path) && !s.here.built {
 		track = s.showPage(page)
-		s.scrollBack(c, track)
+		s.scrollBack(track)
 	}
+	s.trackPageScroll()
 	page.Children(func() {
 		if track != nil && !onPhone {
-			s.pullStrip(c)
+			s.pullStrip()
 		}
 		bottom := float32(64)
 		top := float32(0)
@@ -281,13 +293,15 @@ func (s *shell) pageScroll(c *ui.Context, content func()) {
 			bottom = phoneFoot + phoneFloat
 			top = s.phonePageTop()
 		}
-		col := ui.Column(c.Key("page-content")).Padding(top, s.lk.gutter, bottom)
+		colAttrs := []style.Attr{style.Padding(top, s.lk.gutter, bottom, s.lk.gutter)}
+		col := ui.Column().Key("page-content")
 		if track != nil {
 			s.takeContent(page, col)
 		}
+		col.Style(colAttrs...)
 		col.Children(content)
 		if track != nil && s.here.room > 0 {
-			col.MinHeight(s.here.room)
+			col.Style(style.MinHeight(s.here.room))
 		}
 	})
 	// Once the content took where the page is: it may have moved it.
@@ -296,6 +310,6 @@ func (s *shell) pageScroll(c *ui.Context, content func()) {
 		page.TrackScroll(track)
 		s.touchPull(page)
 	case track != nil:
-		page.TrackScroll(track).HandleInput(s.pullInput)
+		page.TrackScroll(track).OnScroll(s.pullInput)
 	}
 }

@@ -24,6 +24,14 @@ type SecretKeeper interface {
 	Delete(key string) error
 }
 
+// mygoKeeper adapts mygo.Secrets, whose Set takes optional secret options
+// since 1.0, to SecretKeeper without changing the test doubles.
+type mygoKeeper struct{}
+
+func (mygoKeeper) Get(key string) ([]byte, error)     { return mygo.Secrets.Get(key) }
+func (mygoKeeper) Set(key string, value []byte) error { return mygo.Secrets.Set(key, value) }
+func (mygoKeeper) Delete(key string) error            { return mygo.Secrets.Delete(key) }
+
 // sealer encrypts a secret for the user, for a file to keep it where the
 // credential store isn't available: DPAPI on Windows. purpose ties what it
 // seals to one secret; it is no secret itself.
@@ -55,7 +63,7 @@ type secretStore struct {
 // the plain file, "" for none, and sealed, the file sealed for the user
 // where the system has a sealer.
 func newSecretStore(dir, key, plain, sealed string) *secretStore {
-	s := &secretStore{key: key, keep: mygo.Secrets, seal: userSealer}
+	s := &secretStore{key: key, keep: mygoKeeper{}, seal: userSealer}
 	if plain != "" {
 		s.plain = filepath.Join(dir, plain)
 	}

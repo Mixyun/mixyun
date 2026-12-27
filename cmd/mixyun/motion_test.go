@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -14,18 +15,18 @@ func TestPageEntry(t *testing.T) {
 	for _, c := range []struct {
 		from, to  string
 		back, rtl bool
-		want      ui.Pose
+		want      style.Transform
 		moves     bool
 	}{
-		{"/", "/search", false, false, ui.Pose{Y: 10}, true},
-		{"/search", "/settings", false, false, ui.Pose{Y: 10}, true},
-		{"/album/1", "/library", false, false, ui.Pose{Y: 10}, true},
-		{"/search", "/album/1", false, false, ui.Pose{X: 24}, true},
-		{"/album/1", "/artist/2", false, false, ui.Pose{X: 24}, true},
-		{"/search", "/album/1", false, true, ui.Pose{X: -24}, true},
-		{"/album/1", "/search", true, false, ui.Pose{X: -24}, true},
-		{"/library/liked", "/library/downloads", false, false, ui.Pose{}, false},
-		{"/settings", "/settings/accounts", false, false, ui.Pose{}, false},
+		{"/", "/search", false, false, style.Transform{Y: 10}, true},
+		{"/search", "/settings", false, false, style.Transform{Y: 10}, true},
+		{"/album/1", "/library", false, false, style.Transform{Y: 10}, true},
+		{"/search", "/album/1", false, false, style.Transform{X: 24}, true},
+		{"/album/1", "/artist/2", false, false, style.Transform{X: 24}, true},
+		{"/search", "/album/1", false, true, style.Transform{X: -24}, true},
+		{"/album/1", "/search", true, false, style.Transform{X: -24}, true},
+		{"/library/liked", "/library/downloads", false, false, style.Transform{}, false},
+		{"/settings", "/settings/accounts", false, false, style.Transform{}, false},
 	} {
 		got, moves := pageEntry(c.from, c.to, c.back, c.rtl)
 		if got != c.want || moves != c.moves {
@@ -76,9 +77,10 @@ func TestPanelOpenAtLaunch(t *testing.T) {
 	}
 	s.refresh()
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := tester(t, s)
-	if r, ok := tt.Find(s.lk.words(locales.PanelUpNext())); !ok || r.W == 0 || tt.FramePending() {
-		t.Errorf("the panel there at launch shows at %v, %v, asking for frames %v", r, ok, tt.FramePending())
+	if r, ok := tt.Find(s.lk.words(locales.PanelUpNext())); !ok || r.W == 0 || tt.FrameRequested() {
+		t.Errorf("the panel there at launch shows at %v, %v, asking for frames %v", r, ok, tt.FrameRequested())
 	}
 }
 
@@ -106,7 +108,7 @@ func TestStageOpensAndCloses(t *testing.T) {
 	if !tt.HasText(empty) {
 		t.Fatal("the page beneath the stage did not open")
 	}
-	s.stage.open = true
+	s.stageOpenSignal().Set(true)
 	tt.Frame()
 	tt.Advance(16 * time.Millisecond)
 	mid, _ := tt.AccessByRole(ui.RoleDialog, locales.LyricsFullScreen())
@@ -118,7 +120,7 @@ func TestStageOpensAndCloses(t *testing.T) {
 	if tt.HasText(empty) {
 		t.Error("the page is still visible beneath the open stage")
 	}
-	s.stage.open = false
+	s.stageOpenSignal().Set(false)
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText(empty) {
@@ -145,7 +147,7 @@ func TestStageTransitionClosesSmoothlyAndInterrupts(t *testing.T) {
 			}
 
 			// Open: starts below its resting place while revealing the page underneath.
-			s.stage.open = true
+			s.stageOpenSignal().Set(true)
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
 			mid, ok := tt.AccessByRole(ui.RoleDialog, locales.LyricsFullScreen())
@@ -167,10 +169,10 @@ func TestStageTransitionClosesSmoothlyAndInterrupts(t *testing.T) {
 
 			// Close: stays mounted while animating out, immediately revealing the
 			// page underneath and dropping dialog role/modality.
-			s.stage.open = false
+			s.stageOpenSignal().Set(false)
 			tt.Frame()
 			tt.Advance(50 * time.Millisecond)
-			if !s.stage.shown {
+			if !tt.Animating() {
 				t.Error("stage unmounted immediately instead of animating out")
 			}
 			if !tt.HasText(emptyText) {
@@ -181,11 +183,12 @@ func TestStageTransitionClosesSmoothlyAndInterrupts(t *testing.T) {
 			}
 
 			// Re-open mid-close: smoothly reverses back to open and settles.
-			s.stage.open = true
+			s.stageOpenSignal().Set(true)
 			tt.Frame()
 			tt.Advance(time.Second)
-			if !s.stage.open || !s.stage.shown {
-				t.Fatalf("re-opened mid-close: open=%v shown=%v", s.stage.open, s.stage.shown)
+			_, shown := tt.AccessByRole(ui.RoleDialog, locales.LyricsFullScreen())
+			if !s.stageOpenSignal().Peek() || !shown {
+				t.Fatalf("re-opened mid-close: open=%v shown=%v", s.stageOpenSignal().Peek(), shown)
 			}
 			if tt.HasText(emptyText) {
 				t.Error("the page remained visible after re-opening mid-close")
@@ -193,10 +196,10 @@ func TestStageTransitionClosesSmoothlyAndInterrupts(t *testing.T) {
 			settled(t, tt)
 
 			// Close completely and verify unmount + zero pending frames.
-			s.stage.open = false
+			s.stageOpenSignal().Set(false)
 			tt.Frame()
 			tt.Advance(time.Second)
-			if s.stage.shown {
+			if _, sh := tt.AccessByRole(ui.RoleDialog, locales.LyricsFullScreen()); sh {
 				t.Error("stage stayed shown after close animation finished")
 			}
 			if !tt.HasText(emptyText) {

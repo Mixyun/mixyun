@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -18,8 +19,8 @@ import (
 func TestVisualizerOfSilence(t *testing.T) {
 	s := newTestShell(t)
 	s.st.Playing = true
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(240, 240).Background(ui.RGB(0, 0, 0)).Children(func() { s.visualizer(c, 80) })
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(240), style.Height(240), style.Background(style.RGB(0, 0, 0))).Children(func() { s.visualizer(80) })
 	}, 240, 240)
 	tt.Frame()
 	img := tt.Image()
@@ -41,12 +42,13 @@ func TestNowPlayingFillsTheWindow(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	s.navigate("/now-playing")
 	s.panel = ""
+	s.refreshChrome()
 	tt := ui.NewTester(s.view, 1280, 820)
 	for range 4 {
 		tt.Frame()
 	}
 	short := s.lyricsView.room
-	tt.SetSize(1280, 1220)
+	tt.Resize(1280, 1220)
 	for range 4 {
 		tt.Frame()
 	}
@@ -62,6 +64,7 @@ func TestNowPlayingShortWindow(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	s.navigate("/now-playing")
 	s.panel = ""
+	s.refreshChrome()
 	tt := ui.NewTester(s.view, 1280, 480)
 	for range 4 {
 		tt.Frame()
@@ -86,20 +89,20 @@ func TestNowPlayingPointerControls(t *testing.T) {
 			}
 		}
 	}
-	tt.Move(900, 410)
+	tt.MoveTo(ui.Point{X: 900, Y: 410})
 	check(true)
 	tt.Advance(2 * time.Second)
-	tt.Move(900, 420)
+	tt.MoveTo(ui.Point{X: 900, Y: 420})
 	tt.Frame()
 	tt.Advance(time.Second)
 	check(true)
 	tt.Advance(2 * time.Second)
 	check(false)
-	tt.Move(640, 410)
+	tt.MoveTo(ui.Point{X: 640, Y: 410})
 	check(true)
-	tt.Move(-10, -10)
+	tt.MoveTo(ui.Point{X: -10, Y: -10})
 	check(false)
-	tt.Move(640, 410)
+	tt.MoveTo(ui.Point{X: 640, Y: 410})
 	check(true)
 	if seek, ok := tt.Find(locales.PlayerSeek()); !ok || seek.X < s.railWidth() {
 		t.Fatalf("navigation covers playback: %v", seek)
@@ -119,7 +122,7 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 		t.Fatalf("next %v, second %v", next, second)
 	}
 	before, _ := tt.Find(testTracks[1].Title)
-	tt.Move(next.X+10, next.Y+10)
+	tt.MoveTo(ui.Point{X: next.X + 10, Y: next.Y + 10})
 	tt.Frame()
 	if after, ok := tt.Find(testTracks[1].Title); !ok || before != after {
 		t.Fatalf("hover moved the track title from %v to %v", before, after)
@@ -135,12 +138,13 @@ func TestNowPlayingQueueLayout(t *testing.T) {
 func TestNowPlayingDeck(t *testing.T) {
 	s := markedShell(t)
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := testerOf(t, s, 1100, 800)
 	show(s, tt, "/now-playing")
 	for _, size := range [][2]int{{1100, 800}, {600, 480}, {1280, 480}} {
 		w, h := size[0], size[1]
-		tt.SetSize(w, h)
-		tt.Move(float32(w)/2, float32(h)/2)
+		tt.Resize(float32(w), float32(h))
+		tt.MoveTo(ui.Point{X: float32(w) / 2, Y: float32(h) / 2})
 		for range 4 {
 			tt.Frame()
 		}
@@ -206,7 +210,7 @@ func checkSeekAfterScroll(t *testing.T, mode string) {
 	if !ok {
 		t.Fatal("missing lyric row")
 	}
-	tt.Scroll(row.X+row.W/2, row.Y+row.H/2, 0, 300)
+	tt.Scroll(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, 0, 300)
 	tt.Frame()
 	view := &s.lyricsView.page
 	if !readingLyrics(view) {
@@ -218,16 +222,16 @@ func checkSeekAfterScroll(t *testing.T, mode string) {
 		t.Fatal("missing progress slider")
 	}
 	y := bar.Y + bar.H/2
-	tt.Press(bar.X+bar.W/4, y)
+	tt.Press(ui.Point{X: bar.X + bar.W/4, Y: y}, 0)
 	tt.Frame()
 	capture("03-press")
-	tt.Move(bar.X+bar.W/2, y)
+	tt.MoveTo(ui.Point{X: bar.X + bar.W/2, Y: y})
 	tt.Frame()
 	if !readingLyrics(view) {
 		t.Fatal("drag interrupted reading before release")
 	}
 	capture("04-drag")
-	tt.Release(bar.X+bar.W/2, y)
+	tt.Release(ui.Point{X: bar.X + bar.W/2, Y: y})
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return (st.Position - 100*time.Second).Abs() < 2*time.Second })
 	tt.Frame()
@@ -241,4 +245,47 @@ func checkSeekAfterScroll(t *testing.T, mode string) {
 		t.Fatalf("after seek, line 20 at %v, want center near 450", r)
 	}
 	capture("05-follow")
+}
+
+// Centering the first and last lines leaves large scroll padding. In the
+// middle of a song the list must also paint the lines inside that padding.
+func TestLyricsFillTallWindow(t *testing.T) {
+	lines := make([]lyrics.Line, 80)
+	for i := range lines {
+		lines[i] = lyrics.Line{TimeMs: i * 2000, Text: "Line " + count(i)}
+	}
+	for _, stage := range []bool{false, true} {
+		var tt *ui.Tester
+		if stage {
+			_, tt = stageOn(t, lines, 81*time.Second, false)
+		} else {
+			_, tt = sungOn(t, "/now-playing", "en", lines, 81*time.Second)
+		}
+		defer tt.Close()
+		tt.Resize(1101, 1196)
+		for range 5 {
+			tt.Frame()
+		}
+		tt.Advance(time.Second)
+		top, bottom := float32(1196), float32(0)
+		for _, line := range lines {
+			if r, ok := tt.Find(line.Text); ok && r.Y >= 0 && r.Y+r.H <= 1196 {
+				top = min(top, r.Y)
+				bottom = max(bottom, r.Y+r.H)
+			}
+		}
+		if r, ok := tt.Find(lines[40].Text); !ok || stageAbs(r.Y+r.H/2-598) > 45 {
+			t.Errorf("stage=%v: current line off center: %v", stage, r)
+		}
+		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+			name := "tall-page"
+			if stage {
+				name = "tall-stage"
+			}
+			saveRenderFrame(t, tt, dir, name)
+		}
+		if top > 200 || bottom < 996 {
+			t.Errorf("stage=%v: lyrics only span y=%.0f..%.0f in a 1196 DIP window", stage, top, bottom)
+		}
+	}
 }

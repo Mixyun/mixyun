@@ -13,7 +13,7 @@ import (
 )
 
 func TestPlayerCoverEntry(t *testing.T) {
-	for _, mode := range []string{"open", "reduce", "back", "button"} {
+	for _, mode := range []string{"open", "reduce", "back", "button", "tall"} {
 		t.Run(mode, func(t *testing.T) {
 			s := newTestShell(t)
 			track := testTracks[0]
@@ -24,6 +24,12 @@ func TestPlayerCoverEntry(t *testing.T) {
 			s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
 			s.panel = ""
 			tt := tester(t, s)
+			defer tt.Close()
+			if mode == "tall" {
+				tt.Resize(1600, 1265)
+				s.p.Pause()
+				s.settle(t, func(st player.State) bool { return !st.Playing })
+			}
 			tt.SetPreferences(ui.Preferences{ReduceMotion: mode == "reduce"})
 			show(s, tt, "/stats")
 			coversLoad(t, s, tt)
@@ -32,13 +38,19 @@ func TestPlayerCoverEntry(t *testing.T) {
 			if err := tt.Click(locales.PlayerOpenNowPlaying()); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
-			tt.Frame()
-			tt.Frame()
+			var lowest float32
+			for range 8 {
+				tt.Frame()
+				if mode == "tall" {
+					if r, ok := tt.Find(locales.PlayerPlay()); ok {
+						lowest = max(lowest, r.Y+r.H)
+					}
+				}
+			}
 			if !s.desktopPlaying() {
 				t.Fatal("cover did not open Now Playing")
 			}
-			tt.Advance(128 * time.Millisecond)
+			tt.Advance(48 * time.Millisecond)
 			mid, _ := tt.Find("Seek")
 			if s.move.fromBar != (mode != "reduce") {
 				t.Fatalf("unexpected origin %v", s.move.fromBar)
@@ -49,6 +61,12 @@ func TestPlayerCoverEntry(t *testing.T) {
 			}
 			tt.Advance(time.Second)
 			tt.Frame()
+			if mode == "tall" {
+				end, ok := tt.Find(locales.PlayerPlay())
+				if !ok || lowest == 0 || lowest > end.Y+end.H+80.5 {
+					t.Fatalf("play button bottom reached %v, settled at %v", lowest, end.Y+end.H)
+				}
+			}
 			if mode == "open" {
 				end, ok := tt.Find("Seek")
 				if !ok || mid.Y <= end.Y {
@@ -57,7 +75,7 @@ func TestPlayerCoverEntry(t *testing.T) {
 			}
 			if mode != "back" {
 				if mode == "button" {
-					tt.Move(350, 20)
+					tt.MoveTo(ui.Point{X: 350, Y: 20})
 					tt.Advance(time.Second)
 					if err := tt.Click(locales.TopbarBack()); err != nil {
 						t.Fatal(err)

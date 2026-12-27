@@ -6,120 +6,170 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
 // view builds the main window: the rail, the top bar over the main pane
 // and the side panel, and the player bar beneath them; or, in a
 // window as narrow as a phone's, the phone's layout (phoneShell).
-func (s *shell) view(c *ui.Context) {
-	if s.searchRun != nil && s.router.Location() != s.searchRun.location {
+func (s *shell) view() {
+	c := ui.Current()
+	s.usePlayback(c)
+	// The artwork and controls rise into Now Playing from the player bar on
+	// one window-long animated value, so rebuilding the page does not
+	// restart it.
+	anim := ui.NewAnimated(0, stageEnterAnim)
+	s.move.coverAnim = anim
+	s.move.coverRise = nil
+	s.move.coverArmed = false
+	ui.Watch(anim.Settled, func(settled, _ bool) {
+		if settled && s.move.coverArmed && s.move.fromBar {
+			s.setFromBar(false)
+			s.move.coverRise = nil
+			s.move.coverArmed = false
+		}
+	})
+	s.post = c.Post
+	if s.searchRun != nil && ui.Untrack(s.router.Location) != s.searchRun.location {
 		s.stopSearch()
 	}
 	// One registry snapshot per frame: the search's scope indices, their
 	// labels and the results read by an index must agree throughout it.
 	s.captureSearchSources()
 	s.syncPluginSourceLoads()
-	s.art.startFrame()
-	s.followDarkModeSchedule(c)
-	s.moving.frameAt = s.moving.clock()
-	s.st = s.p.State()
+	s.followDarkModeSchedule()
 	s.startPage()
 	s.kept = s.svc.Downloads.Snapshot()
-	s.applyZoom(c)
-	s.usePhone(c)
+	s.applyZoom()
+	s.usePhone()
 	if s.phone.on {
 		s.nowControls = playbackEdges{}
 	}
 	if s.svc.System.RecordingPerformance() {
-		w, h := c.Size()
-		s.svc.System.PerformanceFrame(performancePage(s.router.Path(), s.phone.sheet), s.phoneGlassOverContent(c), w, h, s.pixelsOf())
-	}
-	// A window that turns narrow or wide drops the fold the user gave
-	// its rail.
-	if w, _ := c.Size(); (w <= narrowWidth) != s.narrow {
-		s.narrow, s.narrowFold = w <= narrowWidth, nil
-	}
-	if s.narrow && !s.canExpandRail(c) {
-		s.narrowFold = nil
+		sz := c.Size().Peek()
+		s.svc.System.PerformanceFrame(performancePage(ui.Untrack(s.router.Path), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
 	}
 	s.followArtwork()
-	s.keepYouTubePlaylists()
-	s.keepSpotifyPlaylists()
-	s.keepYouTubeSongs()
+	s.keepMenuLists()
 	c.SetTheme(&s.lk.theme)
 	if onPhone {
 		c.SetMenuPresentation(ui.PopoverMenus)
 	} else {
 		c.SetMenuPresentation(ui.SystemMenus)
 	}
-	s.toasts(c)
-	s.fileToast(c)
-	s.runShortcuts(c)
+	s.toasts()
+	s.fileToast()
+	s.runShortcuts()
 	s.zoomInKey()
 	s.followOnTop()
-	k := &s.lk
-	root := ui.Column(c).Fill().Background(k.bg).TextColor(k.text).Font(k.body).DrawOver(s.notePixels)
-	s.ground(c, root)
-	root.Children(func() {
-		if s.phone.on {
-			s.phoneShell(c)
-			s.picksBar(c)
-			s.overlay(c)
-			return
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Dynamic(func() style.Attr {
+		if s.chromeRev != nil {
+			s.chromeRev.Get()
 		}
-		// Absolute elements paint above their siblings: the window's
-		// content is one too, keyed, placed after the backdrop to paint
-		// above it.
-		s.coverBackdrop(c)
-		ui.Column(c.Key("window")).Absolute().Top(0).Right(0).Bottom(0).Left(0).Children(func() { s.windowContent(c) })
+		k := &s.lk
+		return style.Of(style.Background(k.bg), style.TextColor(k.text), style.Font(k.body))
+	})).DrawOver(s.notePixels)
+	s.ground(root)
+	root.Children(func() {
+		ui.DynamicOn(func() windowKey { return s.windowKey() }, func(_ windowKey) {
+			if s.phone.on {
+				s.inWindowBuild = true
+				s.phoneShell()
+				s.picksBar()
+				s.overlay()
+				s.keepShown()
+				s.inWindowBuild = false
+				return
+			}
+			// Absolute elements paint above their siblings: the window's
+			// content is one too, keyed, placed after the backdrop to paint
+			// above it.
+			s.coverBackdrop()
+			ui.Column().Key("window").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).Children(func() { s.windowContent() })
+		})
 	})
-	s.lyricStage(c, root)
-	s.dialogs(c)
+	s.lyricStage(root)
+	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })
 }
 
 func (s *shell) desktopPlaying() bool {
-	_, ok := s.st.Current()
+	ok := false
+	if s.playback != nil {
+		ok = s.playback.Current.Peek().Present
+	} else {
+		_, ok = s.st.Current()
+	}
 	return ok && !s.phone.on && s.router.Path() == "/now-playing"
 }
 
 // windowContent is the window's rail, top bar, page, panel and player bar.
-func (s *shell) windowContent(c *ui.Context) {
-	body := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+func (s *shell) windowContent() {
+	s.inWindowBuild = true
+	defer func() { s.inWindowBuild = false }()
+	c := ui.Current()
+	k := &s.lk
+	s.followPage()
+	body := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
 	playing := s.desktopPlaying()
 	if !playing {
 		s.nowQueue = false
 	}
 	edges := &s.nowControls
-	if playing && c.Preferences().Hover() && !s.stage.open {
-		edges.track(c, body)
+	if playing && ui.Untrack(func() bool { return c.Preferences().Hover() }) && !s.stageOpenSignal().Peek() {
+		edges.track(body)
 	} else {
-		*edges = playbackEdges{active: playing && c.Preferences().Hover()}
+		vis := edges.vis
+		*edges = playbackEdges{active: playing && ui.Untrack(func() bool { return c.Preferences().Hover() }), vis: vis}
 	}
 	body.Children(func() {
-		s.rail(c, *edges)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			s.topBar(c, *edges)
-			row := ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
-			open := float32(0)
-			if !playing {
-				open = s.panelOpen(row)
+		s.rail(*edges)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			s.topBar(*edges)
+			row := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
+			panelTarget := s.panelOpenSignal()
+			initial := float32(0)
+			if !playing && panelTarget.Peek() {
+				initial = 1
 			}
+			open := ui.NewAnimated(initial, k.spring(true))
+			firstPanel := true
+			ui.Watch(panelTarget.Get, func(on, _ bool) {
+				if firstPanel {
+					firstPanel = false
+					return
+				}
+				val := float32(0)
+				if on && !s.desktopPlaying() {
+					val = 1
+				}
+				if !k.moves() {
+					open.Jump(val)
+					return
+				}
+				a := k.spring(true)
+				if val == 0 {
+					a = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
+				}
+				open.Animate(val, a)
+			})
 			row.Children(func() {
-				s.mainPane(c)
-				if open > 0 {
-					s.sidePanel(c, open)
+				s.mainPane()
+				if !playing {
+					ui.Show(func() bool { return open.Get() > 0 }, func() { s.sidePanel(open) })
 				}
 			})
 			if !playing {
-				s.playerBar(c)
+				s.playerBar()
 			}
 		})
 	})
-	s.picksBar(c)
-	s.overlay(c)
+	s.picksBar()
+	s.overlay()
+	s.keepShown()
 }
 
 const playbackIdle = 3 * time.Second
@@ -131,105 +181,114 @@ type playbackEdges struct {
 	expanded              bool
 	x, y                  float32
 	until                 time.Time
+	// vis follows visible reactively, so hiding the controls needs no
+	// remake of the window, and they leave the accessibility tree.
+	vis *ui.Signal[bool]
 }
 
-func (p *playbackEdges) track(c *ui.Context, body ui.Element) {
-	x, y, over := body.PointerPosition()
-	now := c.Now()
-	if over && (!p.over || x != p.x || y != p.y) {
-		p.until = now.Add(playbackIdle)
+func (p *playbackEdges) track(body ui.Element) {
+	c := ui.Current()
+	setVisible := func(v bool) {
+		if p.visible == v {
+			return
+		}
+		p.visible = v
+		if p.vis != nil {
+			p.vis.Set(v)
+		}
 	}
-	p.active, p.over, p.x, p.y = true, over, x, y
-	p.visible = over && now.Before(p.until)
-	if p.visible {
-		c.After(p.until.Sub(now))
+	showUntil := func(now time.Time, d time.Duration) {
+		if d <= 0 {
+			return
+		}
+		c.After(d, func() {
+			if !c.Now().Before(p.until) {
+				setVisible(false)
+			}
+		})
 	}
+	body.OnPointerMove(func(x, y float32) {
+		now := c.Now()
+		if !p.over || x != p.x || y != p.y {
+			p.until = now.Add(playbackIdle)
+		}
+		p.active, p.over, p.x, p.y = true, true, x, y
+		setVisible(true)
+		showUntil(now, p.until.Sub(now))
+	})
+	body.OnHover(func(over bool) {
+		p.active, p.over = true, over
+		if !over {
+			setVisible(false)
+		}
+	})
 }
 
-func (p playbackEdges) slide(c *ui.Context, bar ui.Element, dx, dy float32) {
+func (p playbackEdges) slide(bar ui.Element, dx, dy float32) {
 	if !p.active {
 		return
 	}
-	shown := b2f(p.visible || bar.FocusWithin())
-	if !c.Preferences().ReduceMotion {
-		shown = bar.Animate("edge", shown, 180*time.Millisecond)
+	visible := func() bool {
+		if p.vis != nil {
+			return p.vis.Get()
+		}
+		return p.visible
 	}
-	bar.Translate(dx*(shown-1), dy*(shown-1)).Opacity(shown)
+	bar.Style(style.Dynamic(func() style.Attr {
+		shown := b2f(visible())
+		return style.Of(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
+	}))
+	bar.Hidden(func() bool { return !visible() })
 }
 
 // dialogs are the window's palette and dialogs, and what follows the
 // frame.
-func (s *shell) dialogs(c *ui.Context) {
-	s.welcomeDialog(c)
-	s.palette(c)
-	s.coverDialog(c)
-	s.updateOffer(c)
-	s.audioAsAccountOffer(c)
-	s.questionDialog(c)
-	s.trackInfoDialog(c)
-	s.lyricsChoiceDialog(c)
-	s.tagDialog(c)
-	s.moveDialog(c)
-	s.copiesDialog(c)
-	s.promptDialog(c)
-	s.failureDialog(c)
-	s.remoteCodeDialog(c)
-	s.roamPrefsDialog(c)
-	s.pluginSignInDialog(c)
+func (s *shell) dialogs() {
+	s.welcomeDialog()
+	s.palette()
+	s.coverDialog()
+	s.updateOffer()
+	s.audioAsAccountOffer()
+	s.questionDialog()
+	s.trackInfoDialog()
+	s.lyricsChoiceDialog()
+	s.tagDialog()
+	s.moveDialog()
+	s.copiesDialog()
+	s.promptDialog()
+	s.failureDialog()
+	s.remoteCodeDialog()
+	s.roamPrefsDialog()
+	s.pluginSignInDialog()
 	s.sweepDialogs()
 	s.sweepViews()
 	s.followVideo()
-	s.sweepMovingCovers()
-	s.keepShown(c)
 }
 
 // mainPane shows the page of the router's path. Pages scroll themselves,
 // as pageScroll does, or as lists, which build only the rows in view.
-func (s *shell) mainPane(c *ui.Context) {
-	// The router may handle Back inside View. Keep the outgoing page mounted
-	// until the last frame of the crossfade, including keyboard navigation.
-	wasPlaying := s.move.path == "/now-playing"
-	s.followPage(c)
-	if !s.phone.on && !c.Preferences().ReduceMotion && (wasPlaying || s.move.leaving) {
-		previous, anim := s.router.Transition, s.router.Animation
-		// View handles keyboard Back before it builds the routes. Give that
-		// exit its timing now, but only switch to a matched crossfade once
-		// the destination changes. Otherwise a normal fade into the player
-		// would remount the previous page on the next build.
-		s.router.Animation = &stageExitAnim
-		if s.router.Path() != "/now-playing" {
-			s.router.Transition = ui.TransitionMatch
-		}
-		defer func() { s.router.Transition, s.router.Animation = previous, anim }()
+func (s *shell) mainPane() {
+	s.followPage()
+	if s.move.fromBar && s.move.coverRise == nil && s.move.coverAnim != nil {
+		s.move.coverRise = s.move.coverAnim
 	}
-	s.move.leaving = false
-	if s.move.fromBar && !wasPlaying {
-		// Keep the artwork visible from the first frame instead of fading it in.
-		previous := s.router.Transition
-		s.router.Transition = ui.TransitionNone
-		defer func() { s.router.Transition = previous }()
-	}
-	s.router.View(c, func(r *ui.Route) {
+	s.router.View(func(r *ui.Route) {
 		// The page's own column, which its move poses.
-		page := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0)
-		leaving := false
-		if r.Path() == "/now-playing" && !s.phone.on {
-			leaving = r.Path() != s.router.Path()
-			s.move.leaving = leaving
-			if dy := page.AnimateTo("exit", b2f(leaving), stageExitAnim); leaving {
-				w, h := c.Size()
-				// Keep lyrics at their full width as the rail and title bar return.
-				page.Absolute().Size(w, h).Translate(0, 80*dy)
-				if !s.nowControls.active && c.Preferences().Hover() {
-					page.Left(-s.railWidth()).Top(-max(48, c.TitleBar().Height))
+		page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
+		s.movePage(page)
+		page.Children(func() {
+			path := r.Path()
+			rev := s.pageRevFor(path)
+			ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
+				s.startPage()
+				s.page(r)
+				s.here.was = true
+				if !s.inWindowBuild {
+					s.keepShown()
 				}
-			}
-		}
-		if !leaving {
-			s.movePage(c, page)
-		}
-		page.Children(func() { s.page(c, r) })
-	}).Grow(1).MinWidth(0)
+			})
+		})
+	}).Style(style.Grow(1), style.MinWidth(0))
 }
 
 // titleByHead names the page of r, which is named by what it shows, as an
@@ -238,119 +297,173 @@ func (s *shell) mainPane(c *ui.Context) {
 func (s *shell) titleByHead(r *ui.Route) { r.Title(s.headTitle) }
 
 // page builds the page of a route.
-func (s *shell) page(c *ui.Context, r *ui.Route) {
+func (s *shell) page(r *ui.Route) {
+	s.keepMenuLists()
+	s.syncPluginSourceLoads()
 	s.pagePath = r.Path()
 	s.headTitle = ""
 	// The page shown, not one that slides away, is what a refresh asks
 	// again for.
-	s.collecting = r.Path() == s.router.Path()
+	s.collecting = r.Path() == ui.Untrack(s.router.Path)
+	if s.collecting {
+		clear(s.showing)
+		clear(s.used)
+		s.collectGen++
+	}
 	switch {
 	case r.Match("/"):
 		r.Title(locales.ShellTitleHome())
-		s.homePage(c)
+		s.homePage()
 	case r.Match("/search"):
 		r.Title(locales.ShellTitleSearch())
 		if s.collecting && s.phone.searchSubmitted {
 			s.phone.searchSubmitted = false
 			r.Page().Focus(ui.FocusOptions{PreventScroll: true})
 		}
-		s.searchPage(c, r.Query("q"))
+		s.searchPage(r.Query("q"))
 	case r.Match("/album/{id}"):
-		s.albumPage(c, r.Param("id"))
+		s.albumPage(r.Param("id"))
 		s.titleByHead(r)
 	case r.Match("/artist/{id}"):
-		s.artistPage(c, r.Param("id"))
+		s.artistPage(r.Param("id"))
 		s.titleByHead(r)
 	case r.Match("/playlist/{id}"):
-		s.playlistPage(c, r.Param("id"))
+		s.playlistPage(r.Param("id"))
 		s.titleByHead(r)
 	case r.Match("/podcast/{id}"):
-		s.podcastPage(c, r.Param("id"))
+		s.podcastPage(r.Param("id"))
 		s.titleByHead(r)
 	case r.Match("/library"):
 		r.Title(locales.RailLibrary())
-		s.libraryPage(c, "")
+		s.libraryPage("")
 	case r.Match("/library/{tab}"):
-		s.libraryPage(c, r.Param("tab"))
+		s.libraryPage(r.Param("tab"))
 		s.titleByHead(r)
 	case r.Match("/now-playing"):
 		r.Title(locales.NowPlayingTitle())
-		s.nowPlayingPage(c)
+		s.nowPlayingPage()
 	case r.Match("/remote/{id}"):
-		s.remotePage(c, r.Param("id"))
+		s.remotePage(r.Param("id"))
 		s.titleByHead(r)
 		s.titleByHead(r)
 	case r.Match("/settings"):
 		r.Title(locales.SettingsTitle())
-		s.settingsPage(c, "", r.Query("q"))
+		s.settingsPage("", r.Query("q"))
 	case r.Match(phoneThemesPath):
 		r.Title(locales.AppearanceThemes())
-		s.themesPage(c)
+		s.themesPage()
 	case r.Match("/settings/{tab}"):
 		if r.Param("tab") == "sources" {
 			// The old standalone Music sources page now lives in the
 			// marketplace's Sources tab.
 			s.router.Replace("/marketplace/sources")
 			r.Title(locales.MarketplaceTitle())
-			s.marketplacePage(c, "sources")
+			s.marketplacePage("sources")
 			s.titleByHead(r)
 			return
 		}
 		// Named by its header: on a phone, the section's.
-		s.settingsPage(c, r.Param("tab"), r.Query("q"))
+		s.settingsPage(r.Param("tab"), r.Query("q"))
 		s.titleByHead(r)
 	case r.Match("/explore"):
 		r.Title(locales.ExploreTitle())
-		s.explorePage(c, "")
+		s.explorePage("")
 	case r.Match("/explore/{tab}"):
 		r.Title(locales.ExploreTitle())
-		s.explorePage(c, r.Param("tab"))
+		s.explorePage(r.Param("tab"))
 	case r.Match("/mood/{params}"):
-		s.moodPage(c, r.Param("params"))
+		s.moodPage(r.Param("params"))
 		s.titleByHead(r)
 	case r.Match("/roam"), r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
 		r.Title(locales.RoamTitle())
-		s.roamPage(c)
+		s.roamPage()
 	case r.Match("/stats"):
 		r.Title(locales.StatsTitle())
-		s.statsPage(c)
+		s.statsPage()
 	case r.Match(morePath):
-		if s.router.Path() == morePath {
+		if ui.Untrack(s.router.Path) == morePath {
 			s.router.Replace("/settings")
 		}
 		r.Title(locales.SettingsTitle())
-		s.settingsPage(c, "", r.Query("q"))
+		s.settingsPage("", r.Query("q"))
 	case r.Match("/plugin/{plugin}/{page}"):
-		s.pluginPage(c, "/plugin/"+r.Param("plugin")+"/"+r.Param("page"))
+		s.pluginPage("/plugin/" + r.Param("plugin") + "/" + r.Param("page"))
 		s.titleByHead(r)
 	case r.Match("/marketplace"):
 		r.Title(locales.MarketplaceTitle())
-		s.marketplacePage(c, "")
+		s.marketplacePage("")
 	case r.Match("/marketplace/{tab}"):
 		r.Title(locales.MarketplaceTitle())
-		s.marketplacePage(c, r.Param("tab"))
+		s.marketplacePage(r.Param("tab"))
 	default:
-		s.lost(c, locales.ShellLostWhy())
+		s.lost(locales.ShellLostWhy())
 		s.titleByHead(r)
 	}
 	s.collecting = false
 }
 
 // lost stands for a page there is none of, saying why.
-func (s *shell) lost(c *ui.Context, why string) {
+func (s *shell) lost(why string) {
 	k := &s.lk
-	s.pageScroll(c, func() {
-		s.pageHeader(c, locales.ShellLost(), nil, nil)
-		ui.Text(c, k.words(locales.ShellNothingHere())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-		ui.Text(c, why).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).Margin(0, 0, 24)
-		if s.button(c, "go-home", locales.ShellGoHome(), true).Clicked() {
+	s.pageScroll(func() {
+		s.pageHeader(locales.ShellLost(), nil, nil)
+		ui.Text(k.words(locales.ShellNothingHere())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+		ui.Text(why).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(0, 0, 24))
+		s.button("go-home", locales.ShellGoHome(), true).OnClick(func() {
 			s.navigate("/")
-		}
+		})
 	})
 }
 
+func (s *shell) pushNote(n player.Notice) {
+	s.notes = append(s.notes, n)
+	if s.notesRev != nil {
+		s.notesRev.Set(s.notesRev.Peek() + 1)
+	}
+}
+
+func (s *shell) pushActionToast(a actionToast) {
+	s.actionToasts = append(s.actionToasts, a)
+	if s.actionsRev != nil {
+		s.actionsRev.Set(s.actionsRev.Peek() + 1)
+	}
+}
+
 // toasts shows what the player told, as toasts above the player bar.
-func (s *shell) toasts(c *ui.Context) {
+func (s *shell) toasts() {
+	ui.Watch(func() uint64 {
+		n := uint64(0)
+		if s.notesRev != nil {
+			n = s.notesRev.Get()
+		}
+		if s.actionsRev != nil {
+			n += s.actionsRev.Get()
+		}
+		return n
+	}, func(_, _ uint64) { s.postToastFlush() })
+}
+
+// postToastFlush shows the notes and action toasts in the next frame, as the
+// old per-frame view did, so notes pushed off the frame keep for it.
+func (s *shell) postToastFlush() {
+	if s.toastPosted {
+		return
+	}
+	s.toastPosted = true
+	post := s.post
+	if post == nil {
+		s.toastPosted = false
+		s.flushToasts()
+		return
+	}
+	post(func() {
+		s.toastPosted = false
+		s.flushToasts()
+	})
+}
+
+func (s *shell) flushToasts() {
+	c := ui.Current()
 	for _, n := range s.notes {
 		switch {
 		case n.FallbackSource != "":
@@ -360,7 +473,7 @@ func (s *shell) toasts(c *ui.Context) {
 		case n.Undo != nil:
 			c.ToastAction(n.Message, locales.PlayerUndo(), n.Undo)
 		case n.Failure != 0:
-			s.failureToast(c, n)
+			s.failureToast(n)
 		case n.Error:
 			c.AddToast(ui.Toast{Title: n.Message, Type: "error"})
 		default:
@@ -411,3 +524,90 @@ func count(n int) string { return strconv.Itoa(n) }
 
 // lower is s in lower case, as the interface's own words are.
 func lower(s string) string { return strings.ToLower(s) }
+
+// pageRevFor is the revision signal of a page's content: changing it remakes
+// that page's retained subtree when data or shell state it reads has changed.
+func (s *shell) pageRevFor(path string) *ui.Signal[uint64] {
+	if s.pageRevs == nil {
+		s.pageRevs = map[string]*ui.Signal[uint64]{}
+	}
+	rev := s.pageRevs[path]
+	if rev == nil {
+		rev = ui.NewSignal(uint64(0))
+		s.pageRevs[path] = rev
+	}
+	return rev
+}
+
+func (s *shell) refreshPageView() {
+	if s.pagePath == "" || s.pageRevs == nil {
+		return
+	}
+	if s.post != nil {
+		if s.pageRefreshQueued {
+			return
+		}
+		s.pageRefreshQueued = true
+		s.post(func() {
+			s.pageRefreshQueued = false
+			s.refreshPageNow()
+		})
+		return
+	}
+	s.refreshPageNow()
+}
+
+func (s *shell) refreshPageNow() {
+	if s.pagePath == "" || s.pageRevs == nil {
+		return
+	}
+	s.syncPluginSourceLoads()
+	if rev := s.pageRevs[s.pagePath]; rev != nil {
+		rev.Set(rev.Peek() + 1)
+	}
+}
+
+func (s *shell) refreshDialogs() {
+	if s.dialogsRev != nil {
+		s.dialogsRev.Set(s.dialogsRev.Peek() + 1)
+	}
+}
+
+type windowKey struct {
+	route, current                                           string
+	present, playing, loading, buffering, waiting, stageOpen bool
+	queueLen, queueIndex                                     int
+	queueHead                                                *player.Item
+	shuffle                                                  bool
+	repeat                                                   player.Repeat
+	chrome                                                   uint64
+}
+
+func (s *shell) refreshChrome() {
+	if s.chromeRev != nil {
+		s.chromeRev.Set(s.chromeRev.Peek() + 1)
+	}
+}
+
+func (s *shell) windowKey() windowKey {
+	k := windowKey{
+		route:     s.router.Location(),
+		stageOpen: s.stageOpenSignal().Get(),
+		chrome:    s.chromeRev.Get(),
+	}
+	if m := s.playback; m != nil {
+		k.current = m.Current.Get().UID
+		k.present = m.Current.Peek().Present
+		k.playing = m.Playing.Get()
+		k.loading = m.Loading.Get()
+		k.buffering = m.Buffering.Get()
+		k.waiting = m.Waiting.Get()
+		k.present = m.Track.Get().Present
+		q := m.Queue.Get()
+		k.queueLen, k.queueIndex, k.shuffle, k.repeat = len(q.Items), q.Index, q.Shuffle, q.Repeat
+		if len(q.Items) > 0 {
+			k.queueHead = &q.Items[0]
+		}
+	}
+	return k
+}

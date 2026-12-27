@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -55,7 +56,7 @@ func searchSortOptions(pivot string, scope int) []string {
 // new search, and the shared one where only Spotify is chosen, which has
 // no counts; the pivots with no order (artists, podcasts) show no select
 // and keep them.
-func (s *shell) sortSelect(c *ui.Context, q, pivot string, scope int) string {
+func (s *shell) sortSelect(q, pivot string, scope int) string {
 	st := &s.searchSort
 	if st.query != q {
 		*st = searchSorting{query: q}
@@ -75,16 +76,19 @@ func (s *shell) sortSelect(c *ui.Context, q, pivot string, scope int) string {
 		*chosen = sortBestMatch
 	}
 	if s.phone.on {
-		ui.Box(c).Grow(1)
+		ui.Box().Style(style.Grow(1))
 		label := locales.TrackToolsSortBy() + " · " + sortLabel(*chosen)
-		b := s.iconButton(c, "sort", "sort", label, *chosen != sortBestMatch, 20).Size(44, 44).Shrink(0)
+		b := s.iconButton("sort", "sort", label, *chosen != sortBestMatch, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
 		opts := s.phoneMenuOptions(b)
-		opts.At, opts.Self = ui.AnchorBottomEnd, ui.AnchorTopEnd
+		opts.Placement.Side, opts.Placement.Align = ui.SideBottom, style.End
 		b.PopoverMenuButton(func(m *ui.Menu) {
 			for _, option := range options {
-				if m.Item(sortLabel(option)).Checked(option == *chosen).Chosen() {
-					*chosen = option
-				}
+				m.Item(sortLabel(option)).Checked(option == *chosen).OnClick(func() {
+					if *chosen != option {
+						*chosen = option
+						s.refreshPageView()
+					}
+				})
 			}
 		}, opts)
 		return *chosen
@@ -94,11 +98,13 @@ func (s *shell) sortSelect(c *ui.Context, q, pivot string, scope int) string {
 		labels[i] = sortLabel(o)
 	}
 	shown := sortLabel(*chosen)
-	if s.selectOf(c.Key("sort"), &shown, labels).Width(170).Label(locales.TrackToolsSortBy()).Changed() {
-		if i := slices.Index(labels, shown); i >= 0 {
+	sig := ui.NewSignal(shown)
+	s.pointerKeys(ui.Select(sig, labels)).Style(style.Width(170)).Label(locales.TrackToolsSortBy()).OnChange(func() {
+		if i := slices.Index(labels, sig.Peek()); i >= 0 && *chosen != options[i] {
 			*chosen = options[i]
+			s.refreshPageView()
 		}
-	}
+	})
 	return *chosen
 }
 
@@ -181,7 +187,7 @@ func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResul
 // newestAlbumTiles are the tiles of albums with the newest first: an
 // album of several versions is one tile, placed by the year of the
 // version it shows.
-func (s *shell) newestAlbumTiles(c *ui.Context, key string, albums []media.Album) {
+func (s *shell) newestAlbumTiles(key string, albums []media.Album) {
 	groups := s.albumGroups(key, albums)
 	shown := make([]media.Album, len(groups))
 	for i, g := range groups {
@@ -193,13 +199,13 @@ func (s *shell) newestAlbumTiles(c *ui.Context, key string, albums []media.Album
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(albumYear(shown[b]), albumYear(shown[a])) })
 	for n, i := range order {
-		s.albumTile(c, key+"-"+count(n), shown[i])
+		s.albumTile(key+"-"+count(n), shown[i])
 	}
 }
 
 // sortNote tells, while Most played orders the results of all services,
 // where those with no counts go.
-func (s *shell) sortNote(c *ui.Context) {
-	ui.Text(c, locales.SearchSortSpotifyNote()).
-		FontSize(s.lk.smallSize()).TextColor(s.lk.muted).Margin(0, 0, 16)
+func (s *shell) sortNote() {
+	ui.Text(locales.SearchSortSpotifyNote()).
+		Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Margin(0, 0, 16))
 }

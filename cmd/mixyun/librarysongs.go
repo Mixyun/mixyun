@@ -24,16 +24,6 @@ func (s *shell) youtubeSongs() *loaded[[]media.Track] {
 	return wholeList(s, youtubeSongsKey, s.svc.Collection.YouTubeSongs)
 }
 
-// keepYouTubeSongs fetches the songs of the user's library on YouTube
-// Music once they're signed in, before any track menu opens, which tells
-// from them whether a song is there: the system's menus show what they
-// held as they opened, as keepYouTubePlaylists says.
-func (s *shell) keepYouTubeSongs() {
-	if s.accounts().YouTube.SignedIn {
-		s.youtubeSongs()
-	}
-}
-
 // songInLibrary reports whether a song is in the user's library on
 // YouTube Music, as far as the songs fetched say.
 func (s *shell) songInLibrary(id string) bool {
@@ -75,9 +65,9 @@ func (s *shell) librarySongItem(m *ui.Menu, t media.Track) {
 	if saved {
 		label = locales.LibraryRemoveFromLibrary()
 	}
-	if m.Item(label).Disabled(s.keeping["song:"+t.ID]).Chosen() {
+	m.Item(label).Disabled(s.keeping["song:"+t.ID]).OnClick(func() {
 		s.saveSong(t, !saved)
-	}
+	})
 }
 
 // saveSong saves a song to the user's library on YouTube Music, or takes
@@ -88,6 +78,7 @@ func (s *shell) saveSong(t media.Track, on bool) {
 	key := "song:" + t.ID
 	s.keeping[key] = true
 	s.listSong(t, on)
+	s.refreshPageView()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -97,11 +88,11 @@ func (s *shell) saveSong(t media.Track, on bool) {
 			switch {
 			case err != nil:
 				s.listSong(t, !on)
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case on:
-				s.notes = append(s.notes, notice(locales.LibrarySongAdded(t.Title)))
+				s.pushNote(notice(locales.LibrarySongAdded(t.Title)))
 			default:
-				s.notes = append(s.notes, notice(locales.LibrarySongRemoved(t.Title)))
+				s.pushNote(notice(locales.LibrarySongRemoved(t.Title)))
 			}
 		})
 	}()
@@ -130,21 +121,21 @@ func (s *shell) listSong(t media.Track, on bool) {
 
 // youtubeSongsList lists the songs of the user's library on YouTube
 // Music, in Library › YouTube Music.
-func (s *shell) youtubeSongsList(c *ui.Context) {
-	s.sectionTitle(c, locales.LibrarySongsTitle())
+func (s *shell) youtubeSongsList() {
+	s.sectionTitle(locales.LibrarySongsTitle())
 	songs := s.youtubeSongs()
 	switch {
 	case !songs.done:
-		s.loading(c)
+		s.loading()
 		return
 	case songs.err != nil:
 		// A list that came in part shows what came, and says how much,
 		// with Try again.
-		if !s.shortListLine(c, "youtube-songs", "songs", media.SourceYouTube, songs.err, func() { s.refetch(youtubeSongsKey) }) {
-			s.problem(c, songs.err, func() { s.forget(youtubeSongsKey) })
+		if !s.shortListLine("youtube-songs", "songs", media.SourceYouTube, songs.err, func() { s.refetch(youtubeSongsKey) }) {
+			s.problem(songs.err, func() { s.forget(youtubeSongsKey) })
 			return
 		}
 	}
-	s.trackList(c, "youtube-songs", songs.value, trackListOptions{art: true, album: true,
+	s.trackList("youtube-songs", songs.value, trackListOptions{art: true, album: true,
 		empty: locales.LibrarySongsEmpty()})
 }

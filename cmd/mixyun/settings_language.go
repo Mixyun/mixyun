@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
@@ -16,9 +17,10 @@ func init() { addSettings("general", 10, (*shell).languageSettings) }
 // languageSettings choose the language MixMusic shows: System, which
 // follows the computer's languages, or one of its catalogs' (locales/),
 // each named in itself. MyGo keeps the choice.
-func (s *shell) languageSettings(c *ui.Context) {
-	s.group(c, locales.LanguageTitle(), func() {
-		s.row(c, locales.LanguageTitle(), locales.LanguageDescription(), func() {
+func (s *shell) languageSettings() {
+	c := ui.Current()
+	s.group(locales.LanguageTitle(), func() {
+		s.row(locales.LanguageTitle(), locales.LanguageDescription(), func() {
 			tags := append([]string{""}, mygo.App.Languages()...)
 			names := []string{locales.LanguageSystem()}
 			for _, t := range tags[1:] {
@@ -32,11 +34,11 @@ func (s *shell) languageSettings(c *ui.Context) {
 			if i := slices.Index(tags, c.Locale()); i > 0 && tags[i] != system {
 				chosen = names[i]
 			}
-			if s.selectOf(c.Key("language"), &chosen, names).Width(220).Label(locales.LanguageTitle()).Changed() {
-				if i := slices.Index(names, chosen); i >= 0 {
+			s.settingsSelect(chosen, names, locales.LanguageTitle(), func(v string) {
+				if i := slices.Index(names, v); i >= 0 && i < len(tags) {
 					mygo.App.SetLocale(tags[i])
 				}
-			}
+			}).Style(style.Width(220))
 		}, "language", "english", "chinese", "语言", "中文", "简体中文")
 	})
 }

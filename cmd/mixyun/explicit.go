@@ -12,6 +12,7 @@ package main
 // (internal/player/explicit.go). Radios leave them out in the app.
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -106,9 +107,8 @@ func (s *shell) shownGroup(g []media.Album) []media.Album {
 }
 
 // explicitBadge is the "e" of an explicit track, in ink.
-func (s *shell) explicitBadge(c *ui.Context, ink ui.Color) {
-	ui.Text(c, "e").FontSize(s.lk.captionSize()).TextColor(ink).Padding(0, 4).Border(1, ink).
-		Radius(2).Label(locales.ExplicitTagLabel()).Shrink(0)
+func (s *shell) explicitBadge(ink style.Color) {
+	ui.Text("e").Style(style.FontSize(s.lk.captionSize()), style.TextColor(ink), style.Padding(0, 4), style.BorderWidth(1), style.BorderColor(ink), style.Radius(2), style.NoShrink(true)).Label(locales.ExplicitTagLabel())
 }
 
 // hiddenNote is the note of a row of a track the settings hide.
@@ -116,37 +116,37 @@ func hiddenNote() string { return locales.ExplicitTagHidden() }
 
 // explicitMark marks the row of an explicit track, after its title: its
 // "e".
-func (s *shell) explicitMark(c *ui.Context, t media.Track, ink ui.Color) {
+func (s *shell) explicitMark(t media.Track, ink style.Color) {
 	if t.Explicit {
-		s.explicitBadge(c, ink)
+		s.explicitBadge(ink)
 	}
 }
 
 // artistLine is the line under the title of a track's row, of key: its
 // artists, and while the settings hide it, a note that they do.
-func (s *shell) artistLine(c *ui.Context, key string, t media.Track, ink ui.Color) {
+func (s *shell) artistLine(key string, t media.Track, ink style.Color) {
 	if !s.hides(t) {
-		s.artistLinks(c, key, t.Artists, ink)
+		s.artistLinks(key, t.Artists, ink)
 		return
 	}
 	k := &s.lk
-	ui.Row(c).MinWidth(0).Gap(k.smallSize() / 4).Children(func() {
-		s.artistLinks(c, key, t.Artists, ink)
-		ui.Text(c, "·").FontSize(k.smallSize()).TextColor(ink).Shrink(0)
-		ui.Text(c, hiddenNote()).FontSize(k.smallSize()).TextColor(ink).SingleLine().Shrink(0)
+	ui.Row().Style(style.MinWidth(0), style.Gap(k.smallSize()/4)).Children(func() {
+		s.artistLinks(key, t.Artists, ink)
+		ui.Text("·").Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.NoShrink(true))
+		ui.Text(hiddenNote()).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true))
 	})
 }
 
 // queueTitle is the title of an entry of the queue, with its "e" while the
 // settings hide it.
-func (s *shell) queueTitle(c *ui.Context, t media.Track, hidden bool, ink, sub ui.Color) {
+func (s *shell) queueTitle(t media.Track, hidden bool, ink, sub style.Color) {
 	k := &s.lk
 	if !hidden {
-		ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine()
+		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true))
 		return
 	}
-	ui.Row(c).Gap(6).MinWidth(0).Children(func() {
-		ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(ink).SingleLine().MinWidth(0)
-		s.explicitBadge(c, sub)
+	ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
+		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
+		s.explicitBadge(sub)
 	})
 }

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -40,12 +41,12 @@ func transcriptRows(tr lyrics.Lyrics) int {
 // transcriptRow builds row i of the transcript tr: its title, then its
 // lines, the one said now lit; those within limit play the episode from
 // their time.
-func (s *shell) transcriptRow(c *ui.Context, i int, tr lyrics.Lyrics, limit time.Duration) {
+func (s *shell) transcriptRow(i int, tr lyrics.Lyrics, limit time.Duration) {
 	k := &s.lk
 	if i == 0 {
-		ui.Column(c).Padding(16, 24, 4).Children(func() {
-			ui.Text(c, locales.EpisodeTranscriptTitle()).FontSize(k.bodySize()).FontWeight(600)
-			ui.Text(c, locales.EpisodeTranscriptSource()).FontSize(k.smallSize()).TextColor(k.muted)
+		ui.Column().Style(style.Padding(16, 24, 4)).Children(func() {
+			ui.Text(locales.EpisodeTranscriptTitle()).Style(style.FontSize(k.bodySize()), style.FontWeight(600))
+			ui.Text(locales.EpisodeTranscriptSource()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 		})
 		return
 	}
@@ -66,18 +67,20 @@ func (s *shell) transcriptRow(c *ui.Context, i int, tr lyrics.Lyrics, limit time
 		ink = k.accent
 	}
 	when := clock(ms(line.TimeMs))
-	row := ui.Row(c.Key("transcript-"+strconv.Itoa(at))).Gap(12).Padding(2, 24)
+	row := ui.Row().Key("transcript-"+strconv.Itoa(at)).Style(style.Gap(12), style.Padding(2, 24))
 	seeks := tr.Synced && ms(line.TimeMs) < limit
 	if seeks {
-		row.Label(locales.EpisodePlayFrom(when + ", " + line.Text)).Cursor(ui.CursorPointer).Focusable()
-		if row.Clicked() && !s.st.Loading {
-			s.p.Seek(ms(line.TimeMs))
-		}
+		row.Style(style.Cursor(style.CursorPointer)).Label(locales.EpisodePlayFrom(when + ", " + line.Text)).Focusable()
+		row.OnClick(func() {
+			if !s.st.Loading {
+				s.p.Seek(ms(line.TimeMs))
+			}
+		})
 	}
 	row.Children(func() {
 		if tr.Synced {
-			ui.Text(c, when).FontSize(k.smallSize()).TextColor(k.muted).Width(48).Shrink(0)
+			ui.Text(when).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Width(48), style.NoShrink(true))
 		}
-		ui.Text(c, line.Text).FontSize(k.bodySize()).TextColor(ink).Grow(1).MinWidth(0)
+		ui.Text(line.Text).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.Grow(1), style.MinWidth(0))
 	})
 }

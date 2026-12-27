@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
@@ -26,16 +27,19 @@ func (s *shell) registryDraft() *draft {
 // marketplaceSourceSettings lets the user view the registry source, verify
 // and switch to an HTTPS registry, and turn the remote marketplace off
 // without touching installed add-ons or their data.
-func (s *shell) marketplaceSourceSettings(c *ui.Context) {
+func (s *shell) marketplaceSourceSettings() {
 	st := s.svc.Addons.Marketplace()
-	s.group(c, locales.MarketplaceSourceGroup(), func() {
-		s.row(c, locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
-			on := !s.set.RegistryOff
-			if s.switchOf(c.Key("marketplace-on"), &on).Label(locales.MarketplaceRemote()).Disabled(s.registryBusy).Changed() {
-				s.set.RegistryOff = !on
+	busy := ui.NewSignal(s.registryBusy)
+	d := s.registryDraft()
+	text := ui.NewSignal(d.text)
+	s.group(locales.MarketplaceSourceGroup(), func() {
+		s.row(locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
+			on := ui.NewSignal(!s.set.RegistryOff)
+			s.pointerKeys(ui.Switch(on, locales.MarketplaceRemote())).Disabled(busy).OnChange(func() {
+				s.set.RegistryOff = !on.Peek()
 				s.save()
 				s.forget("registry")
-			}
+			})
 		}, "remote marketplace registry off disable")
 		current := st.URL
 		if st.Off {
@@ -43,30 +47,39 @@ func (s *shell) marketplaceSourceSettings(c *ui.Context) {
 		} else {
 			current = locales.MarketplaceRegistryCurrent(st.URL)
 		}
-		s.row(c, locales.MarketplaceRegistryURL(), current, func() {
-			d := s.registryDraft()
-			keyboard(ui.TextInput(c.Key(registryURLKey), &d.text), fieldURL).Placeholder("https://example.com/registry.json").Width(320).Label(locales.MarketplaceRegistryURL())
+		s.row(locales.MarketplaceRegistryURL(), current, func() {
+			keyboard(ui.TextInput(text), fieldURL).Key(registryURLKey).Placeholder("https://example.com/registry.json").Style(style.Width(320)).Label(locales.MarketplaceRegistryURL()).OnChange(func() {
+				d.text = text.Peek()
+			})
 		}, "registry url directory https source")
 		if !st.Off && st.URL == settings.LegacyRegistryURL {
-			s.hint(c, locales.MarketplaceLegacyRegistry())
+			s.hint(locales.MarketplaceLegacyRegistry())
 		}
-		s.found(c, "", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
-			ui.Row(c).Padding(12, 0).Gap(8).Children(func() {
-				addr := strings.TrimSpace(s.registryDraft().text)
-				busy := s.registryBusy
-				if s.button(c, "registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(busy || addr == "").Clicked() {
-					s.checkRegistry(addr, false)
-				}
-				if s.button(c, "registry-use", locales.MarketplaceRegistryUse(), true).Disabled(busy || addr == "").Clicked() {
-					s.checkRegistry(addr, true)
-				}
-			})
+		s.found("", locales.MarketplaceRegistryVerify()+" "+locales.MarketplaceRegistryUse()+" verify use registry switch", func() {
+			s.marketplaceRegistryButtons(text, busy, d)
 		})
 	})
 }
 
-func (s *shell) checkRegistry(addr string, use bool) {
+func (s *shell) marketplaceRegistryButtons(text *ui.Signal[string], busy *ui.Signal[bool], d *draft) {
+	ui.Row().Style(style.Padding(12, 0), style.Gap(8)).Children(func() {
+		disabled := func() bool {
+			return busy.Get() || strings.TrimSpace(text.Get()) == ""
+		}
+		s.button("registry-verify", locales.MarketplaceRegistryVerify(), false).Disabled(disabled).OnClick(func() {
+			d.text = strings.TrimSpace(text.Peek())
+			s.checkRegistry(d.text, false, busy, text)
+		})
+		s.button("registry-use", locales.MarketplaceRegistryUse(), true).Disabled(disabled).OnClick(func() {
+			d.text = strings.TrimSpace(text.Peek())
+			s.checkRegistry(d.text, true, busy, text)
+		})
+	})
+}
+
+func (s *shell) checkRegistry(addr string, use bool, busy *ui.Signal[bool], text *ui.Signal[string]) {
 	s.registryBusy = true
+	busy.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -79,17 +92,19 @@ func (s *shell) checkRegistry(addr string, use bool) {
 		}
 		s.update(func() {
 			s.registryBusy = false
+			busy.Set(false)
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
 			if use {
 				s.registryDraft().text = addr
+				text.Set(addr)
 				s.forget("registry")
 				s.refresh()
-				s.notes = append(s.notes, notice(locales.MarketplaceRegistrySwitched()))
+				s.pushNote(notice(locales.MarketplaceRegistrySwitched()))
 			} else {
-				s.notes = append(s.notes, notice(locales.MarketplaceRegistryVerified(count(len(r.Themes)), count(len(r.Plugins)))))
+				s.pushNote(notice(locales.MarketplaceRegistryVerified(count(len(r.Themes)), count(len(r.Plugins)))))
 			}
 		})
 	}()

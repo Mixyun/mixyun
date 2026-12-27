@@ -174,12 +174,14 @@ func TestEpisodeDetailsLoading(t *testing.T) {
 		t.Errorf("while the details load, the panel shows %q", tt.Texts())
 	}
 	s.loads[key] = &loaded[media.EpisodeDetails]{done: true, err: fmt.Errorf("No details found for this episode.: %w", app.ErrNoEpisodeDetails)}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("No details found for this episode.") || tt.HasText("try again") {
 		t.Errorf("an episode without details shows %q", tt.Texts())
 	}
 	failed := &loaded[media.EpisodeDetails]{done: true, err: fmt.Errorf("The episode's details can't be loaded right now.")}
 	s.loads[key] = failed
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("can't be loaded right now") {
 		t.Fatalf("the failure shows %q", tt.Texts())

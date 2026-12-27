@@ -30,13 +30,36 @@ type remoteView struct {
 	seekAt, volumeAt time.Time
 	// codeOpen is whether the dialog of the code this computer shows is
 	// open, for the code codeOf: closing it refuses the pairing.
-	codeOpen bool
+	codeOpen *ui.Signal[bool]
 	codeOf   string
 	// turning is the switch of Settings › Remote control while it turns
 	// remote control on or off.
 	turning *bool
 	// handing is set while what plays here moves to another computer.
 	handing bool
+	// castShown is whether the cast button showed, for remote changes
+	// that show or hide it.
+	castShown bool
+	// Signals mirror the fields for the retained page's bindings.
+	codeSig    *ui.Signal[string]
+	seekSig    *ui.Signal[float64]
+	volumeSig  *ui.Signal[float64]
+	handingSig *ui.Signal[bool]
+}
+
+func (r *remoteView) ensureSignals() {
+	if r.codeSig == nil {
+		r.codeSig = ui.NewSignal(r.code)
+	}
+	if r.seekSig == nil {
+		r.seekSig = ui.NewSignal(r.seekTo)
+	}
+	if r.volumeSig == nil {
+		r.volumeSig = ui.NewSignal(r.volume)
+	}
+	if r.handingSig == nil {
+		r.handingSig = ui.NewSignal(r.handing)
+	}
 }
 
 // remotePath is the page of the computer id.
@@ -52,9 +75,9 @@ func (s *shell) remoteItems(m *ui.Menu) {
 	}
 	m.Separator()
 	for _, rc := range computers {
-		if m.Item(locales.RemoteComputerItem(rc.Name)).Chosen() {
+		m.Item(locales.RemoteComputerItem(rc.Name)).OnClick(func() {
 			s.navigate(remotePath(rc.ID))
-		}
+		})
 	}
 }
 
@@ -63,7 +86,7 @@ func (s *shell) remoteItems(m *ui.Menu) {
 func (s *shell) remoteDo(id string, cmd remote.Command) {
 	go func() {
 		if err := s.a.Remote().Do(id, cmd); err != nil {
-			s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+			s.update(func() { s.pushNote(noticeOf(err)) })
 		}
 	}()
 }
@@ -73,8 +96,13 @@ func (s *shell) remoteDo(id string, cmd remote.Command) {
 func (s *shell) followRemote() func() {
 	return s.a.OnRemote(func(note string) {
 		s.update(func() {
+			s.syncRemoteCode()
 			if note != "" {
-				s.notes = append(s.notes, notice(note))
+				s.pushNote(notice(note))
+			}
+			if shown := s.castShown(); shown != s.remote.castShown {
+				s.remote.castShown = shown
+				s.refreshChrome()
 			}
 		})
 	})

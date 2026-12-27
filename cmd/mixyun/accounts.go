@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -20,85 +21,86 @@ func init() { addSettings("accounts", 10, (*shell).accountSettings) }
 
 // accountSettings sign in and out of Spotify, YouTube Music and Last.fm:
 // in Settings › Accounts, and in the guide of the first launch.
-func (s *shell) accountSettings(c *ui.Context) {
+func (s *shell) accountSettings() {
 	st := s.accounts()
 	if s.sourceOn(media.SourceSpotify) {
-		s.spotifyAccount(c, st.Spotify)
+		s.spotifyAccount(st.Spotify)
 	}
 	if s.sourceOn(media.SourceYouTube) {
-		s.youtubeAccount(c, st.YouTube)
+		s.youtubeAccount(st.YouTube)
 	}
 	// shortcut: Navidrome has no switch in the music sources; add one if asked.
-	s.navidromeAccount(c, st.Navidrome)
+	s.navidromeAccount(st.Navidrome)
 	if s.sourceOn(media.SourceJellyfin) {
-		s.jellyfinAccount(c, st.Jellyfin)
+		s.jellyfinAccount(st.Jellyfin)
 	}
 	if s.sourceOn(media.SourceNAS) {
-		s.nasSettings(c)
+		s.nasSettings()
 	}
-	s.pluginAccounts(c)
-	s.lastfmAccount(c, st.Lastfm)
+	s.pluginAccounts()
+	s.lastfmAccount(st.Lastfm)
 }
 
-func (s *shell) spotifyAccount(c *ui.Context, sp app.SpotifyAccount) {
-	s.group(c, "Spotify", func() {
+func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
+	c := ui.Current()
+	s.group("Spotify", func() {
 		if sp.SignedIn && sp.Error == "" {
 			who := locales.AccountSettingsSignedIn()
 			if sp.Profile != nil {
 				who = locales.AccountSettingsSignedInAs(sp.Profile.Name)
 			}
-			s.row(c, who, locales.AccountSettingsSpotifyDesc(), func() {
-				if s.button(c, "spotify-out", locales.AccountSettingsSignOut(), false).Clicked() {
+			s.row(who, locales.AccountSettingsSpotifyDesc(), func() {
+				s.button("spotify-out", locales.AccountSettingsSignOut(), false).OnClick(func() {
 					s.signOutOfSpotify()
-				}
+				})
 			}, "sign out, log out")
 			return
 		}
 		if sp.Error != "" {
-			s.found(c, locales.AccountSettingsSpotifyRefused(), sp.Error, func() {
-				s.alert(c, locales.AccountSettingsSpotifyRefused(), sp.Error, nil).Margin(12, 0)
+			s.found(locales.AccountSettingsSpotifyRefused(), sp.Error, func() {
+				s.alert(locales.AccountSettingsSpotifyRefused(), sp.Error, nil).Style(style.Margin(12, 0))
 			})
 		}
 		// The form shows whole, as its button needs its field.
-		s.found(c, locales.AccountSettingsSpotifySignIn(), locales.AccountSettingsSpotifyForm(), func() {
+		s.found(locales.AccountSettingsSpotifySignIn(), locales.AccountSettingsSpotifyForm(), func() {
 			if sp.RedirectURI == "" {
 				sp.RedirectURI = s.svc.System.Info().RedirectURI
 			}
-			s.steps(c,
+			s.steps(
 				func() {
-					ui.Text(c, locales.AccountSettingsSpotifyStep1())
-					s.linkOf(c, locales.AccountSettingsSpotifyDashboard(), "https://developer.spotify.com/dashboard")
-					ui.Text(c, locales.AccountSettingsSpotifyStep1Tail())
+					ui.Text(locales.AccountSettingsSpotifyStep1())
+					s.linkOf(locales.AccountSettingsSpotifyDashboard(), "https://developer.spotify.com/dashboard")
+					ui.Text(locales.AccountSettingsSpotifyStep1Tail())
 				},
 				func() {
-					ui.Text(c, locales.AccountSettingsSpotifyRedirect())
-					ui.Text(c, sp.RedirectURI).Font(monospace())
-					ui.Text(c, " ")
-					if s.linkOf(c, locales.AccountSettingsCopy(), "").Clicked() {
+					ui.Text(locales.AccountSettingsSpotifyRedirect())
+					ui.Text(sp.RedirectURI).Style(style.Font(monospace()))
+					ui.Text(" ")
+					s.linkOf(locales.AccountSettingsCopy(), "").OnClick(func() {
 						c.WriteClipboard(sp.RedirectURI)
-						s.notes = append(s.notes, notice(locales.AccountSettingsCopiedRedirect()))
-					}
+						s.pushNote(notice(locales.AccountSettingsCopiedRedirect()))
+					})
 				},
 				func() {
-					ui.Text(c, locales.AccountSettingsSpotifyUsers())
+					ui.Text(locales.AccountSettingsSpotifyUsers())
 				},
-				func() { ui.Text(c, locales.AccountSettingsSpotifyPaste()) },
+				func() { ui.Text(locales.AccountSettingsSpotifyPaste()) },
 			)
 			var clientID *draft
-			s.row(c, locales.AccountsClientID(), "", func() {
-				var in ui.Element
-				in, clientID = s.settingInput(c, "client-id", s.set.SpotifyClientID, func(id string) {
+			s.row(locales.AccountsClientID(), "", func() {
+				var in *ui.TextInputElement
+				in, clientID = s.settingInput("client-id", s.set.SpotifyClientID, func(id string) {
 					s.set.SpotifyClientID = id
 					s.save()
 				})
-				in.Placeholder(locales.AccountSettingsCharsPlaceholder()).Width(260).Label(locales.AccountsClientID())
+				in.Placeholder(locales.AccountSettingsCharsPlaceholder()).Style(style.Width(260)).Label(locales.AccountsClientID())
 			})
 			busy := s.signingIn == "spotify"
 			label := locales.AccountSettingsSignInSpotify()
 			if busy {
 				label = locales.AccountSettingsWaitingBrowser()
 			}
-			ui.Row(c).Gap(8).Padding(12, 0).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 				// The Client ID's draft, which its row's control made, unless
 				// the search of the settings left the row out.
 				id := s.set.SpotifyClientID
@@ -108,24 +110,26 @@ func (s *shell) spotifyAccount(c *ui.Context, sp app.SpotifyAccount) {
 				if clientID != nil {
 					id = strings.TrimSpace(clientID.text)
 				}
-				if s.button(c, "spotify-in", label, true).Disabled(busy || id == "").Clicked() {
+				s.button("spotify-in", label, true).Disabled(busy || id == "").OnClick(func() {
 					if id != s.set.SpotifyClientID {
 						s.set.SpotifyClientID = id
 						s.save()
 					}
-					s.notes = append(s.notes, notice(locales.AccountSettingsFinishSpotify()))
+					s.pushNote(notice(locales.AccountSettingsFinishSpotify()))
 					s.account("spotify", locales.AccountSettingsSignedInSpotify(), func(ctx context.Context) error {
 						_, err := s.svc.Accounts.SpotifyLogin(ctx)
 						return err
 					})
-				}
+				})
 				// A sign-in Spotify refused stays until the user drops it: every
 				// request of Spotify fails meanwhile.
-				if sp.SignedIn && s.button(c, "spotify-out", locales.AccountSettingsSignOut(), false).Disabled(busy).Clicked() {
-					s.signOutOfSpotify()
+				if sp.SignedIn {
+					s.button("spotify-out", locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(func() {
+						s.signOutOfSpotify()
+					})
 				}
 			})
-			s.hint(c, locales.AccountSettingsSpotifyHint())
+			s.hint(locales.AccountSettingsSpotifyHint())
 		})
 	})
 }
@@ -137,57 +141,59 @@ func (s *shell) signOutOfSpotify() {
 	})
 }
 
-func (s *shell) youtubeAccount(c *ui.Context, yt app.YouTubeAccount) {
-	s.group(c, "YouTube Music", func() {
+func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
+	s.group("YouTube Music", func() {
 		if !yt.SignedIn {
 			// One sign-in at a time, of the three ways.
 			busy := strings.HasPrefix(s.signingIn, "youtube")
-			s.found(c, locales.AccountSettingsYouTubeSignInTitle(), locales.AccountSettingsYouTubeForm(), func() {
-				s.hint(c, locales.AccountSettingsYouTubeHint())
+			s.found(locales.AccountSettingsYouTubeSignInTitle(), locales.AccountSettingsYouTubeForm(), func() {
+				s.hint(locales.AccountSettingsYouTubeHint())
 				label := locales.AccountSettingsYouTubeSignInButton()
 				if s.signingIn == "youtube" {
 					label = locales.AccountSettingsWaitingWindow()
 				}
-				if s.button(c, "youtube-in", label, true).Disabled(busy).Clicked() {
+				s.button("youtube-in", label, true).Disabled(busy).OnClick(func() {
 					s.youtubeCookies.problem, s.youtubePick = "", false
 					s.account("youtube", locales.AccountSettingsYouTubeSignedIn(), func(ctx context.Context) error {
 						_, err := s.svc.Accounts.YouTubeLogin(ctx)
 						return err
 					})
-				}
-				s.hint(c, locales.AccountSettingsYouTubeSession())
+				})
+				s.hint(locales.AccountSettingsYouTubeSession())
 			})
 			// A phone has no browser profiles to read, nor developer
 			// tools to copy a cookie header from.
 			if !onPhone {
-				s.youtubeBrowserSignIn(c, busy)
-				s.youtubeCookieSignIn(c, busy)
+				s.youtubeBrowserSignIn(busy)
+				s.youtubeCookieSignIn(busy)
 			}
 			return
 		}
 		if yt.Error != "" {
 			again := locales.AccountSettingsYouTubeAgain(yt.Error)
-			s.found(c, locales.AccountSettingsYouTubeRefused(), again, func() {
-				s.alert(c, locales.AccountSettingsYouTubeRefused(), again, nil).Margin(12, 0)
+			s.found(locales.AccountSettingsYouTubeRefused(), again, func() {
+				s.alert(locales.AccountSettingsYouTubeRefused(), again, nil).Style(style.Margin(12, 0))
 			})
 		}
 		who := locales.AccountSettingsSignedIn()
 		if yt.Account != nil {
 			who = locales.AccountSettingsSignedInAs(yt.Account.Name)
 		}
-		s.row(c, who, locales.AccountSettingsYouTubeSignedInDesc(), func() {
-			if s.button(c, "youtube-out", locales.AccountSettingsSignOut(), false).Clicked() {
+		s.row(who, locales.AccountSettingsYouTubeSignedInDesc(), func() {
+			s.button("youtube-out", locales.AccountSettingsSignOut(), false).OnClick(func() {
 				s.ask(locales.AccountSettingsYouTubeSignOutTitle(), locales.AccountSettingsYouTubeSignOutBody(), locales.AccountSettingsSignOut(), func() {
 					s.youtubePick = false
 					s.account("", "", func(ctx context.Context) error { return s.svc.Accounts.YouTubeLogout(ctx) })
 				})
-			}
+			})
 		}, "sign out, log out")
-		s.youtubeChannels(c)
-		s.row(c, locales.AccountSettingsYouTubeHistoryTitle(), locales.AccountSettingsYouTubeHistoryDesc(), func() {
-			if s.switchOf(c.Key("youtube-history"), &s.set.YouTubeHistory).Label(locales.AccountSettingsYouTubeHistoryLabel()).Changed() {
+		s.youtubeChannels()
+		s.row(locales.AccountSettingsYouTubeHistoryTitle(), locales.AccountSettingsYouTubeHistoryDesc(), func() {
+			on := ui.NewSignal(s.set.YouTubeHistory)
+			s.pointerKeys(ui.Switch(on, locales.AccountSettingsYouTubeHistoryLabel())).OnChange(func() {
+				s.set.YouTubeHistory = on.Peek()
 				s.save()
-			}
+			})
 		})
 	})
 }
@@ -197,7 +203,7 @@ func (s *shell) youtubeAccount(c *ui.Context, yt app.YouTubeAccount) {
 // where the sign-in window can't open, or Google refuses it. busy is set
 // while a sign-in waits. The search of the settings shows the two ways
 // whole, with why the last try failed: the buttons need the fields.
-func (s *shell) youtubeCookieSignIn(c *ui.Context, busy bool) {
+func (s *shell) youtubeCookieSignIn(busy bool) {
 	k, yc := &s.lk, &s.youtubeCookies
 	if yc.browsers == nil {
 		yc.browsers = s.svc.Accounts.YouTubeBrowsers()
@@ -210,53 +216,67 @@ func (s *shell) youtubeCookieSignIn(c *ui.Context, busy bool) {
 	if !s.findable(locales.AccountSettingsYouTubeCookieTitle(), locales.AccountSettingsYouTubeCookieForm(), yc.words, yc.problem) {
 		return
 	}
-	s.show(c, func() {
+	browser := ui.NewSignal(yc.browser)
+	profile := ui.NewSignal(yc.profile)
+	pasted := ui.NewSignal(yc.pasted)
+	s.show(func() {
 		if yc.problem != "" {
-			s.alert(c, locales.AccountSettingsYouTubeDidntSignIn(), yc.problem, nil).Margin(12, 0)
+			s.alert(locales.AccountSettingsYouTubeDidntSignIn(), yc.problem, nil).Style(style.Margin(12, 0))
 		}
-		s.row(c, locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeImportDesc(), func() {
+		s.row(locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeImportDesc(), func() {
 			// Wide enough for "Chromium (Flatpak)".
-			s.selectOf(c.Key("youtube-browser"), &yc.browser, yc.names).Width(200).Label(locales.AccountSettingsYouTubeBrowser())
+			s.pointerKeys(ui.Select(browser, yc.names)).Style(style.Width(200)).Label(locales.AccountSettingsYouTubeBrowser()).OnChange(func() {
+				yc.browser = browser.Peek()
+			})
 		})
-		s.row(c, locales.AccountSettingsYouTubeProfileTitle(), locales.AccountSettingsYouTubeProfileDesc(), func() {
-			keyboard(ui.TextInput(c.Key("youtube-profile"), &yc.profile), fieldCode).Placeholder(k.sentence(locales.AccountSettingsYouTubeProfilePlaceholder())).Width(260).Label(locales.AccountSettingsYouTubeProfileTitle())
+		s.row(locales.AccountSettingsYouTubeProfileTitle(), locales.AccountSettingsYouTubeProfileDesc(), func() {
+			keyboard(ui.TextInput(profile), fieldCode).Key("youtube-profile").Placeholder(k.sentence(locales.AccountSettingsYouTubeProfilePlaceholder())).Style(style.Width(260)).Label(locales.AccountSettingsYouTubeProfileTitle()).OnChange(func() {
+				yc.profile = profile.Peek()
+			})
 		})
-		ui.Row(c).Padding(12, 0).Children(func() {
+		ui.Row().Style(style.Padding(12, 0)).Children(func() {
 			label := locales.AccountSettingsYouTubeImportButton()
 			if s.signingIn == "youtube-import" {
 				label = locales.AccountSettingsYouTubeImporting()
 			}
-			if s.button(c, "youtube-import", label, false).Disabled(busy).Clicked() {
-				browser, profile := "", yc.profile
-				if i := slices.Index(yc.names, yc.browser); i >= 0 {
-					browser = yc.browsers[i].ID
+			s.button("youtube-import", label, false).Disabled(busy).OnClick(func() {
+				browserID, profileName := "", profile.Peek()
+				if i := slices.Index(yc.names, browser.Peek()); i >= 0 {
+					browserID = yc.browsers[i].ID
 				}
 				s.youtubeSignIn("youtube-import", func(ctx context.Context) error {
-					_, err := s.svc.Accounts.YouTubeImportCookies(ctx, browser, profile)
+					_, err := s.svc.Accounts.YouTubeImportCookies(ctx, browserID, profileName)
 					return err
 				})
-			}
+			})
 		})
-		s.hint(c, locales.AccountSettingsYouTubeImportHint())
-		ui.Column(c).Gap(8).Padding(14, 0).Children(func() {
-			ui.Text(c, locales.AccountSettingsYouTubePasteTitle()).FontSize(k.bodySize())
-			ui.Text(c, locales.AccountSettingsYouTubePasteDesc()).FontSize(k.smallSize()).TextColor(k.muted).MaxWidth(720)
-			keyboard(ui.TextArea(c.Key("youtube-cookies"), &yc.pasted), fieldCode).Placeholder("SAPISID=…; SID=…").Height(88).MaxWidth(720).Label(locales.AccountSettingsYouTubeCookieLabel()).
-				HandleInput(s.scrollsInside)
+		s.hint(locales.AccountSettingsYouTubeImportHint())
+		ui.Column().Style(style.Gap(8), style.Padding(14, 0)).Children(func() {
+			ui.Text(locales.AccountSettingsYouTubePasteTitle()).Style(style.FontSize(k.bodySize()))
+			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720))
+			keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88), style.MaxWidth(720)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
+				yc.pasted = pasted.Peek()
+			}).OnScroll(func(ev ui.ScrollEvent) bool {
+				s.pull.inside = true
+				return false
+			})
 			label := locales.AccountSettingsYouTubePasteButton()
 			if s.signingIn == "youtube-paste" {
 				label = locales.AccountSettingsYouTubeSigningIn()
 			}
-			if s.button(c, "youtube-paste", label, false).Disabled(busy || strings.TrimSpace(yc.pasted) == "").Clicked() {
-				pasted := yc.pasted
-				yc.pasted = "" // it holds the session: it stays no longer than this try
+			s.button("youtube-paste", label, false).Disabled(func() bool {
+				return busy || strings.TrimSpace(pasted.Get()) == ""
+			}).OnClick(func() {
+				session := pasted.Peek()
+				yc.pasted = ""
+				pasted.Set("") // it holds the session: it stays no longer than this try
 				s.youtubeSignIn("youtube-paste", func(ctx context.Context) error {
-					_, err := s.svc.Accounts.YouTubePasteCookies(ctx, pasted)
+					_, err := s.svc.Accounts.YouTubePasteCookies(ctx, session)
 					return err
 				})
-			}
+			})
 		})
-		s.hint(c, locales.AccountSettingsYouTubePasteHint())
+		s.hint(locales.AccountSettingsYouTubePasteHint())
 	})
 }
 
@@ -285,7 +305,7 @@ func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
 				return
 			}
 			s.youtubePick = true
-			s.notes = append(s.notes, notice(locales.AccountSettingsYouTubeSignedIn()))
+			s.pushNote(notice(locales.AccountSettingsYouTubeSignedIn()))
 			clear(s.loads)
 		})
 	}()
@@ -294,7 +314,7 @@ func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
 // youtubeChannels chooses the account and channel YouTube Music is used
 // as, when the session has more than one, or when the one used is no
 // longer of it.
-func (s *shell) youtubeChannels(c *ui.Context) {
+func (s *shell) youtubeChannels() {
 	// The search of the settings finds the row by what it says, whichever
 	// it says, without asking YouTube for the session's channels.
 	words := locales.AccountSettingsYouTubeChannelTitle() + " " + locales.AccountSettingsYouTubeChannelAbout() + " " + locales.AccountSettingsYouTubeAccountTitle() + " " + locales.AccountSettingsYouTubeAccountAbout()
@@ -334,13 +354,15 @@ func (s *shell) youtubeChannels(c *ui.Context) {
 	case s.youtubePick:
 		about = locales.AccountSettingsYouTubeMultiple()
 	}
-	s.row(c, title, about, func() {
-		if s.selectOf(c.Key("channel"), &chosen, labels).Width(260).Label(title).Changed() {
-			switch i := slices.Index(labels, chosen); {
+	choice := ui.NewSignal(chosen)
+	s.row(title, about, func() {
+		s.pointerKeys(ui.Select(choice, labels)).Style(style.Width(260)).Label(title).OnChange(func() {
+			picked := choice.Peek()
+			switch i := slices.Index(labels, picked); {
 			case i < 0:
 			case list[i].Unswitchable:
 				// It stays listed, and the one used stays chosen.
-				s.notes = append(s.notes, noticeOf(errors.New(locales.AccountSettingsYouTubeSwitchNamed(list[i].Name))))
+				s.pushNote(noticeOf(errors.New(locales.AccountSettingsYouTubeSwitchNamed(list[i].Name))))
 			default:
 				ch := list[i]
 				s.youtubePick = false
@@ -351,7 +373,7 @@ func (s *shell) youtubeChannels(c *ui.Context) {
 					return err
 				})
 			}
-		}
+		})
 	}, words)
 }
 
@@ -388,108 +410,120 @@ func lastfmDisconnectText(lf app.LastfmAccount) string {
 	return text
 }
 
-func (s *shell) lastfmAccount(c *ui.Context, lf app.LastfmAccount) {
-	s.group(c, "Last.fm", func() {
+func (s *shell) lastfmAccount(lf app.LastfmAccount) {
+	s.group("Last.fm", func() {
 		if lf.Connected {
 			if lf.Other != "" {
 				title, text := locales.AccountSettingsLastfmSendTitle(lf.Other), lastfmOtherText(lf)
-				s.found(c, title, text, func() {
-					s.alert(c, title, text, func() {
-						if s.button(c, "lastfm-send", locales.AccountSettingsLastfmSend(), true).Clicked() {
+				s.found(title, text, func() {
+					s.alert(title, text, func() {
+						s.button("lastfm-send", locales.AccountSettingsLastfmSend(), true).OnClick(func() {
 							s.account("", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error { return s.svc.Accounts.LastfmResolve(ctx, true) })
-						}
-						if s.button(c, "lastfm-drop", locales.AccountSettingsLastfmDrop(), false).Clicked() {
+						})
+						s.button("lastfm-drop", locales.AccountSettingsLastfmDrop(), false).OnClick(func() {
 							s.account("", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error { return s.svc.Accounts.LastfmResolve(ctx, false) })
-						}
-					}).Margin(12, 0)
+						})
+					}).Style(style.Margin(12, 0))
 				})
 			} else if lf.Expired {
 				title := locales.AccountSettingsLastfmGone()
 				text := lastfmExpiredText(lf)
-				s.found(c, title, text, func() {
-					s.alert(c, title, text, func() {
+				s.found(title, text, func() {
+					s.alert(title, text, func() {
 						busy := s.signingIn == "lastfm"
 						label := locales.AccountSettingsLastfmConnectAgain()
 						if busy {
 							label = locales.AccountSettingsWaitingLastfm()
 						}
-						if s.button(c, "lastfm-again", label, true).Disabled(busy).Clicked() {
-							s.notes = append(s.notes, notice(locales.AccountSettingsApproveLastfm()))
+						s.button("lastfm-again", label, true).Disabled(busy).OnClick(func() {
+							s.pushNote(notice(locales.AccountSettingsApproveLastfm()))
 							s.account("lastfm", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error { return s.svc.Accounts.LastfmReconnect(ctx) })
-						}
-					}).Margin(12, 0)
+						})
+					}).Style(style.Margin(12, 0))
 				})
 			}
-			s.row(c, locales.AccountSettingsScrobblingAs(lf.Name), locales.AccountSettingsScrobbleDesc(), func() {
-				if s.switchOf(c.Key("scrobbling"), &s.set.Scrobbling).Label(locales.AccountSettingsScrobbleSwitch()).Changed() {
+			s.row(locales.AccountSettingsScrobblingAs(lf.Name), locales.AccountSettingsScrobbleDesc(), func() {
+				on := ui.NewSignal(s.set.Scrobbling)
+				s.pointerKeys(ui.Switch(on, locales.AccountSettingsScrobbleSwitch())).OnChange(func() {
+					s.set.Scrobbling = on.Peek()
 					s.save()
-				}
+				})
 			})
 			if lf.Waiting > 0 && !lf.Expired && lf.Other == "" {
-				s.hint(c, waitingText(lf.Waiting, "scrobble", "Last.fm"))
+				s.hint(waitingText(lf.Waiting, "scrobble", "Last.fm"))
 			}
-			s.row(c, locales.AccountSettingsLastfmLoves(), locales.AccountSettingsLastfmLovesDesc(), func() {
-				if s.switchOf(c.Key("lastfm-loves"), &s.set.LastfmLoves).Label(locales.AccountSettingsLastfmLovesLabel()).Changed() {
+			s.row(locales.AccountSettingsLastfmLoves(), locales.AccountSettingsLastfmLovesDesc(), func() {
+				on := ui.NewSignal(s.set.LastfmLoves)
+				s.pointerKeys(ui.Switch(on, locales.AccountSettingsLastfmLovesLabel())).OnChange(func() {
+					s.set.LastfmLoves = on.Peek()
 					s.save()
-				}
+				})
 			})
-			s.found(c, locales.AccountSettingsDisconnect(), "sign out log out of Last.fm", func() {
-				ui.Row(c).Padding(12, 0).Children(func() {
-					if s.button(c, "lastfm-out", locales.AccountSettingsDisconnect(), false).Clicked() {
+			s.found(locales.AccountSettingsDisconnect(), "sign out log out of Last.fm", func() {
+				ui.Row().Style(style.Padding(12, 0)).Children(func() {
+					s.button("lastfm-out", locales.AccountSettingsDisconnect(), false).OnClick(func() {
 						s.ask(locales.AccountSettingsDisconnectAskTitle(), lastfmDisconnectText(lf), locales.AccountSettingsDisconnect(), func() {
 							s.account("", "", func(ctx context.Context) error { return s.svc.Accounts.LastfmLogout(ctx) })
 						})
-					}
+					})
 				})
 			})
 			return
 		}
 		// The form shows whole, as its button needs its fields.
-		s.found(c, locales.AccountSettingsConnectLastfm(), locales.AccountSettingsLastfmForm(), func() {
-			s.steps(c,
+		s.found(locales.AccountSettingsConnectLastfm(), locales.AccountSettingsLastfmForm(), func() {
+			key := ui.NewSignal(s.lastfmKey)
+			secret := ui.NewSignal(s.lastfmSecret)
+			s.steps(
 				func() {
-					ui.Text(c, locales.AccountSettingsLastfmStep1A())
-					s.linkOf(c, "Last.fm", "https://www.last.fm/api/account/create")
-					ui.Text(c, locales.AccountSettingsLastfmStep1B())
+					ui.Text(locales.AccountSettingsLastfmStep1A())
+					s.linkOf("Last.fm", "https://www.last.fm/api/account/create")
+					ui.Text(locales.AccountSettingsLastfmStep1B())
 				},
-				func() { ui.Text(c, locales.AccountSettingsLastfmStep2()) },
-				func() { ui.Text(c, locales.AccountSettingsLastfmStep3()) },
+				func() { ui.Text(locales.AccountSettingsLastfmStep2()) },
+				func() { ui.Text(locales.AccountSettingsLastfmStep3()) },
 			)
-			s.row(c, locales.AccountSettingsAPIKey(), "", func() {
-				keyboard(ui.TextInput(c.Key("lastfm-key"), &s.lastfmKey), fieldCode).Placeholder(locales.AccountSettingsCharsPlaceholder()).Width(260).Label(locales.AccountSettingsAPIKey())
+			s.row(locales.AccountSettingsAPIKey(), "", func() {
+				keyboard(ui.TextInput(key), fieldCode).Key("lastfm-key").Placeholder(locales.AccountSettingsCharsPlaceholder()).Style(style.Width(260)).Label(locales.AccountSettingsAPIKey()).OnChange(func() {
+					s.lastfmKey = key.Peek()
+				})
 			})
-			s.row(c, locales.AccountSettingsSharedSecret(), "", func() {
-				keyboard(ui.TextInput(c.Key("lastfm-secret"), &s.lastfmSecret), fieldCode).Password().Placeholder(locales.AccountSettingsCharsPlaceholder()).Width(260).Label(locales.AccountSettingsSharedSecret())
+			s.row(locales.AccountSettingsSharedSecret(), "", func() {
+				keyboard(ui.TextInput(secret), fieldCode).Password(true).Key("lastfm-secret").Placeholder(locales.AccountSettingsCharsPlaceholder()).Style(style.Width(260)).Label(locales.AccountSettingsSharedSecret()).OnChange(func() {
+					s.lastfmSecret = secret.Peek()
+				})
 			})
 			busy := s.signingIn == "lastfm"
 			label := locales.AccountSettingsConnectButton()
 			if busy {
 				label = locales.AccountSettingsWaitingLastfm()
 			}
-			ui.Row(c).Padding(12, 0).Children(func() {
-				key, secret := strings.TrimSpace(s.lastfmKey), strings.TrimSpace(s.lastfmSecret)
-				if s.button(c, "lastfm-in", label, true).Disabled(busy || key == "" || secret == "").Clicked() {
-					s.notes = append(s.notes, notice(locales.AccountSettingsApproveLastfm()))
+			ui.Row().Style(style.Padding(12, 0)).Children(func() {
+				s.button("lastfm-in", label, true).Disabled(func() bool {
+					return busy || strings.TrimSpace(key.Get()) == "" || strings.TrimSpace(secret.Get()) == ""
+				}).OnClick(func() {
+					apiKey, sharedSecret := strings.TrimSpace(key.Peek()), strings.TrimSpace(secret.Peek())
+					s.pushNote(notice(locales.AccountSettingsApproveLastfm()))
 					s.account("lastfm", locales.AccountSettingsConnectedLastfm(), func(ctx context.Context) error {
-						_, err := s.svc.Accounts.LastfmLogin(ctx, key, secret)
+						_, err := s.svc.Accounts.LastfmLogin(ctx, apiKey, sharedSecret)
 						return err
 					})
-				}
+				})
 			})
-			s.hint(c, locales.AccountSettingsLastfmHint())
+			s.hint(locales.AccountSettingsLastfmHint())
 		})
 	})
 }
 
 // steps lists what the user does, in order: paragraphs, which may hold
 // links.
-func (s *shell) steps(c *ui.Context, steps ...func()) {
+func (s *shell) steps(steps ...func()) {
 	k := &s.lk
-	ui.Column(c).Gap(8).Padding(12, 0).Children(func() {
+	ui.Column().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 		for i, step := range steps {
-			ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d.", i+1)).FontSize(k.bodySize()).TextColor(k.muted).Width(20).Shrink(0)
-				ui.RichText(c).FontSize(k.bodySize()).Grow(1).MinWidth(0).Children(step)
+			ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+				ui.Textf("%d.", i+1).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.Width(20), style.NoShrink(true))
+				ui.RichText(func() { step() }).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})
@@ -509,12 +543,12 @@ func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 				s.signingIn = ""
 			}
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				s.forget("accounts")
 				return
 			}
 			if done != "" {
-				s.notes = append(s.notes, notice(done))
+				s.pushNote(notice(done))
 			}
 			if kind == "lastfm" {
 				s.lastfmSecret = ""

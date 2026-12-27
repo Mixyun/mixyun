@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -144,7 +145,7 @@ func TestLyricStylesTable(t *testing.T) {
 // clicked.
 func TestStageShowsTheLyrics(t *testing.T) {
 	s, tt := stageOn(t, stageSong, 15200*time.Millisecond, false)
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("the stage didn't open")
 	}
 	for _, want := range []string{"Midnight City", "Stones remember every tide", "Slow wind over the pier"} {
@@ -181,7 +182,7 @@ func TestStageKeys(t *testing.T) {
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Position < forward })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("an arrow closed the stage")
 	}
 	// The keys that used to change the style and the size do nothing now.
@@ -205,14 +206,14 @@ func TestStageKeys(t *testing.T) {
 	s.drain()
 	s.settle(t, func(st player.State) bool { return st.Playing != was })
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("Space closed the stage")
 	}
 
 	tt.Key(0, ui.KeyEscape)
 	s.drain()
 	tt.Frame()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Error("Escape didn't close the stage")
 	}
 }
@@ -230,13 +231,13 @@ func TestStagePaletteOverStage(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	s.drain()
 	tt.Frame()
-	if s.paletteOpen || !s.stage.open {
-		t.Fatalf("Escape leaves the palette %v and the stage %v: the palette goes first", s.paletteOpen, s.stage.open)
+	if s.paletteOpen || !s.stageOpenSignal().Peek() {
+		t.Fatalf("Escape leaves the palette %v and the stage %v: the palette goes first", s.paletteOpen, s.stageOpenSignal().Peek())
 	}
 	tt.Key(0, ui.KeyEscape)
 	s.drain()
 	tt.Frame()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Error("a second Escape didn't close the stage")
 	}
 }
@@ -249,19 +250,19 @@ func TestStageOpensFromTheLyrics(t *testing.T) {
 	}
 	s.drain()
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("the button didn't open the stage")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
 	tt.Frame()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Fatal("the shortcut didn't close the stage")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("the shortcut didn't open the stage")
 	}
 }
@@ -275,7 +276,7 @@ func TestStageInkReadsOnAnyCover(t *testing.T) {
 		ground := over(color.NRGBA{A: uint8(255 * st.scrim)}, white)
 		for _, ink := range []struct {
 			name string
-			c    ui.Color
+			c    mygostyle.Color
 		}{{"ink", stageInk}, {"quieter ink", stageDim}} {
 			if got := contrast(over(nrgba(ink.c), ground), ground); got < 4.5 {
 				t.Errorf("%s: the stage's %s reads at %.2f:1 on a white cover under a scrim of %v, 4.5:1 at least is needed", st.id, ink.name, got, st.scrim)
@@ -292,7 +293,7 @@ func TestStageKeyboardOpen(t *testing.T) {
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
 	tt.Frame()
-	if !s.stage.open {
+	if !s.stageOpenSignal().Peek() {
 		t.Fatal("the shortcut didn't open the stage")
 	}
 	for _, key := range []struct {
@@ -303,7 +304,7 @@ func TestStageKeyboardOpen(t *testing.T) {
 		tt.Key(0, key.key)
 		s.drain()
 		tt.Frame()
-		if !s.stage.open {
+		if !s.stageOpenSignal().Peek() {
 			t.Fatalf("%s closed the stage", key.name)
 		}
 		if key.key == ui.KeySpace {
@@ -480,6 +481,7 @@ func TestStageBall(t *testing.T) {
 	// The ball of a line that no longer gives it goes with it: the line's plan
 	// isn't given again.
 	s.set.LyricsBall = false
+	s.refreshChrome()
 	s.drain()
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
@@ -502,6 +504,7 @@ func TestStageBallRoomOnlyWithWordTimes(t *testing.T) {
 		t.Helper()
 		s, tt := stageOn(t, lines, 15200*time.Millisecond, false)
 		s.set.LyricsBall = ball
+		s.refreshChrome()
 		s.drain()
 		tt.Frame()
 		tt.Advance(time.Second)
@@ -636,7 +639,7 @@ func TestStageUpright(t *testing.T) {
 		t.Fatalf("closing: %v", err)
 	}
 	tt.Frame()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Error("closed, the stage still shows")
 	}
 }
@@ -645,7 +648,7 @@ func TestStageUpright(t *testing.T) {
 func TestStageWithoutATrack(t *testing.T) {
 	s := newTestShell(t)
 	s.toggleStage()
-	if s.stage.open {
+	if s.stageOpenSignal().Peek() {
 		t.Error("the stage opened with nothing playing")
 	}
 	if len(s.notes) == 0 {
@@ -678,7 +681,7 @@ func TestStageRender(t *testing.T) {
 	coversLoad(t, qs, qtt)
 	renderTo(t, qs, qtt, dir, "stage-queue")
 	// The preview in Settings.
-	s.stage.open = false
+	s.stageOpenSignal().Set(false)
 	for _, id := range []settings.LyricStyle{settings.LyricStyleSpotlight, settings.LyricStyleGlow, settings.LyricStyleCalm} {
 		s.set.LyricsStyle = id
 		show(s, tt, "/settings/lyrics")
@@ -719,6 +722,7 @@ func coversLoad(t testing.TB, s *shell, tt *ui.Tester) {
 func TestStageGroundUnderTheLyrics(t *testing.T) {
 	s, tt := stageOn(t, stageSong, 15200*time.Millisecond, true)
 	coversLoad(t, s, tt)
+	tt.Advance(time.Second)
 	r, ok := tt.Find("Slow wind over the pier")
 	if !ok {
 		t.Fatalf("the stage doesn't show the line sung: %q", tt.Texts())

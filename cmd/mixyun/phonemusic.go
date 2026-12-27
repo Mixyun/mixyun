@@ -11,6 +11,7 @@ import (
 	"context"
 	"runtime"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/localfiles"
@@ -44,15 +45,17 @@ var phoneFilesApp = false
 
 // phoneMusicButtons are the ways the phone's songs come: Allow, while
 // Android hasn't let Mixyun read them, and on iPhone and iPad Add songs.
-func (s *shell) phoneMusicButtons(c *ui.Context, primary bool) {
+func (s *shell) phoneMusicButtons(primary bool) {
 	if !s.svc.LocalFiles.PhoneAllowed() {
-		if s.button(c, "phone-music-allow", locales.PhoneMusicAllow(), primary).Clicked() {
+		s.button("phone-music-allow", locales.PhoneMusicAllow(), primary).OnClick(func() {
 			s.allowPhoneMusic()
-		}
+		})
 		return
 	}
-	if (runtime.GOOS == "ios" || phoneFilesApp) && s.button(c, "phone-music-add", locales.PhoneMusicAddSongs(), primary).Clicked() {
-		s.addPhoneSongs()
+	if runtime.GOOS == "ios" || phoneFilesApp {
+		s.button("phone-music-add", locales.PhoneMusicAddSongs(), primary).OnClick(func() {
+			s.addPhoneSongs()
+		})
 	}
 }
 
@@ -64,9 +67,9 @@ func (s *shell) allowPhoneMusic() {
 		s.update(func() {
 			switch {
 			case err != nil:
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			case !ok:
-				s.notes = append(s.notes, notice(locales.PhoneMusicDenied()))
+				s.pushNote(notice(locales.PhoneMusicDenied()))
 			}
 		})
 	}()
@@ -79,17 +82,17 @@ func (s *shell) addPhoneSongs() {
 		paths, err := s.svc.LocalFiles.ChooseFiles(s.win)
 		if err != nil || len(paths) == 0 {
 			if err != nil {
-				s.update(func() { s.notes = append(s.notes, noticeOf(err)) })
+				s.update(func() { s.pushNote(noticeOf(err)) })
 			}
 			return
 		}
 		n, err := s.svc.LocalFiles.AddToPhone(paths)
 		s.update(func() {
 			if n > 0 {
-				s.notes = append(s.notes, notice(locales.PhoneMusicAdded(n)))
+				s.pushNote(notice(locales.PhoneMusicAdded(n)))
 			}
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		})
 	}()
@@ -97,48 +100,50 @@ func (s *shell) addPhoneSongs() {
 
 // phoneMusicEmpty is Library › On this device while it holds no song: how
 // they come there, or the scan under way.
-func (s *shell) phoneMusicEmpty(c *ui.Context, st localfiles.Status) {
+func (s *shell) phoneMusicEmpty(st localfiles.Status) {
 	k := &s.lk
 	title, text := locales.PhoneMusicEmptyTitle(), s.phoneMusicText()
 	if st.Scanning {
 		title, text = locales.ComputerScanningTitle(), scanLine(st)
 	}
-	ui.Text(c, k.words(title)).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
-	ui.Text(c, text).FontSize(k.subtitleSize()).FontWeight(k.leadWeight()).MaxWidth(640).Margin(0, 0, 24)
-	ui.Row(c).Gap(8).Wrap().Children(func() {
-		s.phoneMusicButtons(c, true)
-		if s.button(c, "computer-open", locales.ComputerOpenFiles(), false).Clicked() {
+	ui.Text(k.words(title)).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
+	ui.Text(text).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640), style.Margin(0, 0, 24))
+	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+		s.phoneMusicButtons(true)
+		s.button("computer-open", locales.ComputerOpenFiles(), false).OnClick(func() {
 			s.openMusicFiles()
-		}
+		})
 	})
 }
 
 // phoneMusicSettings is Settings › Storage › Music on this device: the
 // phone's folder, with how many tracks it holds, and its ways.
-func (s *shell) phoneMusicSettings(c *ui.Context) {
+func (s *shell) phoneMusicSettings() {
 	k := &s.lk
 	lf := s.svc.LocalFiles
 	st := lf.Status()
-	s.group(c, locales.PhoneMusicSettingsGroup(), func() {
+	s.group(locales.PhoneMusicSettingsGroup(), func() {
 		about := s.phoneMusicText()
 		if st.Scanning {
 			about = scanLine(st)
 		}
-		s.row(c, locales.ComputerSettingsFolders(), about, func() {
-			s.phoneMusicButtons(c, false)
-			if lf.PhoneAllowed() && s.button(c, "computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(st.Scanning).
-				Label(locales.ComputerSettingsRescanLabel()).Clicked() {
-				lf.Rescan()
+		s.row(locales.ComputerSettingsFolders(), about, func() {
+			s.phoneMusicButtons(false)
+			if lf.PhoneAllowed() {
+				s.button("computer-rescan", locales.ComputerSettingsRescan(), false).Disabled(st.Scanning).
+					Label(locales.ComputerSettingsRescanLabel()).OnClick(func() {
+					lf.Rescan()
+				})
 			}
 		}, "local", "files", "library", "music", "mp3", "flac", "phone")
 		if folder := lf.PhoneFolder(); folder != "" && lf.PhoneAllowed() {
 			f := folderStatus(st, folder)
-			s.rowWith(c, folder, func() {
+			s.rowWith(folder, func() {
 				switch {
 				case f.Problem != "":
-					ui.Text(c, locales.ComputerSettingsProblem(f.Problem)).TextColor(k.danger)
+					ui.Text(locales.ComputerSettingsProblem(f.Problem)).Style(style.TextColor(k.danger))
 				default:
-					ui.Text(c, locales.ComputerSettingsTracks(f.Tracks))
+					ui.Text(locales.ComputerSettingsTracks(f.Tracks))
 				}
 			}, func() {}, folder)
 		}

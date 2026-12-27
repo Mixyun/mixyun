@@ -20,7 +20,7 @@ func TestMiniShuffleRepeat(t *testing.T) {
 	click(t, s, tt, "Shuffle")
 	s.settle(t, func(st player.State) bool { return st.Shuffle })
 	tt.Frame()
-	if a, _ := tt.Access("Shuffle"); !a.Checked {
+	if a, _ := tt.AccessNamed("Shuffle"); !a.Checked {
 		t.Error("shuffle's button doesn't tell the queue is shuffled")
 	}
 	for _, c := range []struct {

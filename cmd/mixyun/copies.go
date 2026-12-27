@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -29,14 +30,14 @@ import (
 // of the index's version; and while a link or an unlink is under way, and
 // why the last failed.
 type copiesView struct {
-	open    bool
+	open    ui.Signal[bool]
 	track   media.Track
-	query   string
+	query   ui.Signal[string]
 	shownQ  string
 	version uint64
 	found   []media.Track
-	busy    bool
-	problem string
+	busy    ui.Signal[bool]
+	problem ui.Signal[string]
 }
 
 // copyChoices is how many songs the dialog offers to link at once.
@@ -56,21 +57,25 @@ func (s *shell) copyItems(m *ui.Menu, t media.Track) {
 		labels := copyLabels(song.Copies)
 		m.Submenu(locales.CopiesPlayThis(), func(m *ui.Menu) {
 			for i, cp := range song.Copies {
-				if m.Item(labels[i]).Chosen() {
+				m.Item(labels[i]).OnClick(func() {
 					s.playTracks([]media.Track{cp.Track}, 0)
-				}
+				})
 			}
 		})
-		if s.mini.win == nil && m.Item(copiesLabel(len(song.Copies))).Chosen() {
-			s.openCopies(t)
+		if s.mini.win == nil {
+			m.Item(copiesLabel(len(song.Copies))).OnClick(func() {
+				s.openCopies(t)
+			})
 		}
 		return
 	}
 	if s.mini.win != nil || s.missingFile(t) {
 		return
 	}
-	if _, file := localfiles.PathOf(t.ID); (file || ok) && m.Item(locales.CopiesLink()).Chosen() {
-		s.openCopies(t)
+	if _, file := localfiles.PathOf(t.ID); file || ok {
+		m.Item(locales.CopiesLink()).OnClick(func() {
+			s.openCopies(t)
+		})
 	}
 }
 
@@ -80,7 +85,13 @@ func copiesLabel(n int) string { return locales.CopiesCount(n) }
 
 // openCopies opens the dialog of the copies of t.
 func (s *shell) openCopies(t media.Track) {
-	s.copies = copiesView{open: true, track: t}
+	v := &s.copies
+	v.track = t
+	v.query.Set("")
+	v.shownQ, v.version, v.found = "", 0, nil
+	v.busy.Set(false)
+	v.problem.Set("")
+	v.open.Set(true)
 }
 
 // copyFormat tells what a copy's audio is: its kind, and of a lossless
@@ -144,7 +155,7 @@ func copyLabels(copies []localfiles.Copy) []string {
 // or the library changed, not in each frame.
 func (s *shell) copiesFound(v *copiesView, own []string) []media.Track {
 	ver := s.svc.LocalFiles.Version()
-	q := strings.TrimSpace(v.query)
+	q := strings.TrimSpace(v.query.Get())
 	if v.found != nil && v.shownQ == q && v.version == ver {
 		return v.found
 	}
@@ -167,108 +178,112 @@ func (s *shell) copiesFound(v *copiesView, own []string) []media.Track {
 // copiesDialog shows the copies of a song side by side, best first, the
 // one that plays marked, each with Play and Unlink, and a search of the
 // songs of this computer to link another.
-func (s *shell) copiesDialog(c *ui.Context) {
+func (s *shell) copiesDialog() {
 	v := &s.copies
-	if !v.open {
-		return
-	}
 	k := &s.lk
-	song, isSong := s.svc.LocalFiles.Song(v.track.ID)
-	copies := song.Copies
-	title, own := v.track.Title, []string{v.track.ID}
-	if isSong {
-		title = song.Track.Title
-		own = append(own, song.Track.ID)
-		for _, cp := range copies {
-			own = append(own, cp.Track.ID)
-		}
-	} else if p, ok := localfiles.PathOf(v.track.ID); ok {
-		copies = []localfiles.Copy{{Track: v.track, Path: p, Best: true}}
-	}
-	s.dialog(c, &v.open, dialogOptions{key: "copies", title: locales.CopiesTitle(title), width: 600}, func() {
-		about := locales.CopiesAbout()
-		ui.Text(c, about).FontSize(k.smallSize()).TextColor(k.muted)
-		ui.Column(c).Gap(8).Children(func() {
-			for i, cp := range copies {
-				s.copyRow(c, i, cp, len(copies) > 1)
+	ui.Show(&v.open, func() {
+		song, isSong := s.svc.LocalFiles.Song(v.track.ID)
+		copies := song.Copies
+		title, own := v.track.Title, []string{v.track.ID}
+		if isSong {
+			title = song.Track.Title
+			own = append(own, song.Track.ID)
+			for _, cp := range copies {
+				own = append(own, cp.Track.ID)
 			}
+		} else if p, ok := localfiles.PathOf(v.track.ID); ok {
+			copies = []localfiles.Copy{{Track: v.track, Path: p, Best: true}}
+		}
+		s.dialog(&v.open, dialogOptions{key: "copies", title: locales.CopiesTitle(title), width: 600}, func() {
+			about := locales.CopiesAbout()
+			ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			ui.Column().Style(style.Gap(8)).Children(func() {
+				for i, cp := range copies {
+					s.copyRow(i, cp, len(copies) > 1)
+				}
+			})
+			ui.Text(k.sentence(locales.CopiesLinkAnother())).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
+			q := &v.query
+			keyboard(ui.TextInputBase(&v.query), fieldFind).Key("copies-find").Label(locales.CopiesFindLabel()).
+				Placeholder(k.sentence(locales.CopiesFindPlaceholder())).Style(style.Width(400))
+			found := ui.NewMemoFunc(func() []media.Track { return s.copiesFound(v, own) }, nil)
+			ui.Column().Style(style.Gap(4)).Children(func() {
+				ui.For(found, func(t media.Track) string { return t.ID }, func(t media.Track) {
+					s.copyChoice(t)
+				})
+			})
+			ui.Show(func() bool { return len(found.Get()) == 0 && strings.TrimSpace(q.Get()) != "" }, func() {
+				ui.Text(locales.CopiesNoMatch()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			})
+			ui.Show(func() bool { return v.problem.Get() != "" }, func() {
+				ui.Text(func() string { return v.problem.Get() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+			})
+		}, func() {
+			s.dialogButton("copies-close", locales.CopiesClose(), true).AutoFocus().OnClick(func() {
+				v.open.Set(false)
+			})
 		})
-		ui.Text(c, k.sentence(locales.CopiesLinkAnother())).FontSize(k.bodySize()).FontWeight(k.leadWeight()).Margin(8, 0, 0)
-		keyboard(ui.TextInput(c.Key("copies-find"), &v.query), fieldFind).Label(locales.CopiesFindLabel()).
-			Placeholder(k.sentence(locales.CopiesFindPlaceholder())).Width(400)
-		found := s.copiesFound(v, own)
-		ui.Column(c).Gap(4).Children(func() {
-			for i, t := range found {
-				s.copyChoice(c, i, t)
-			}
-		})
-		if len(found) == 0 && strings.TrimSpace(v.query) != "" {
-			ui.Text(c, locales.CopiesNoMatch()).FontSize(k.smallSize()).TextColor(k.muted)
-		}
-		if v.problem != "" {
-			ui.Text(c, v.problem).FontSize(k.smallSize()).TextColor(k.danger)
-		}
-	}, func() {
-		if s.dialogButton(c, "copies-close", locales.CopiesClose(), true).AutoFocus().Clicked() {
-			v.open = false
-		}
 	})
 }
 
 // copyRow is a copy of the dialog: what its audio is and where it is,
 // marked when it's the one that plays, with Play, and Unlink while its
 // song has others.
-func (s *shell) copyRow(c *ui.Context, i int, cp localfiles.Copy, unlink bool) {
+func (s *shell) copyRow(i int, cp localfiles.Copy, unlink bool) {
 	k := &s.lk
 	v := &s.copies
-	ui.Row(c.Key("copy-"+count(i))).Gap(12).Padding(8, 12).Radius(k.radiusSm).Background(k.surface2).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, copyFormat(cp)).FontSize(k.bodySize()).SingleLine().MinWidth(0)
+	ui.Row().Key("copy-"+count(i)).Style(style.Gap(12), style.Padding(8, 12), style.Radius(k.radiusSm), style.Background(k.surface2), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(copyFormat(cp)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
 				if cp.Best && unlink {
-					ui.Text(c, locales.CopiesPlays()).FontSize(k.captionSize()).TextColor(k.accent).Padding(0, 6).
-						Border(1, k.accent).Radius(k.radiusSm).Shrink(0)
+					ui.Text(locales.CopiesPlays()).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.Padding(0, 6), style.BorderWidth(1), style.BorderColor(k.accent), style.Radius(k.radiusSm), style.NoShrink(true))
 				}
 				if cp.Linked {
-					ui.Text(c, locales.CopiesLinkedByHand()).FontSize(k.captionSize()).TextColor(k.muted).Shrink(0)
+					ui.Text(locales.CopiesLinkedByHand()).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.NoShrink(true))
 				}
 			})
-			ui.Text(c, copyPlace(cp)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
-			ui.Text(c, cp.Path).FontSize(k.captionSize()).TextColor(k.muted).Selectable()
+			ui.Text(copyPlace(cp)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+			ui.Text(cp.Path).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted)).Selectable()
 		})
-		if s.button(c, "copy-play-"+count(i), locales.CopiesPlayButton(), false).Label(locales.CopiesPlayThis()).Clicked() {
+		s.button("copy-play-"+count(i), locales.CopiesPlayButton(), false).Label(locales.CopiesPlayThis()).OnClick(func() {
 			s.playTracks([]media.Track{cp.Track}, 0)
-		}
-		if unlink && s.button(c, "copy-unlink-"+count(i), locales.CopiesUnlinkButton(), false).Disabled(v.busy).
-			Label(locales.CopiesUnlinkThis()).Clicked() && !v.busy {
-			s.copyChange(func() error { return s.svc.LocalFiles.Unlink(cp.Track.ID) }, locales.CopiesUnlinked(copyPlace(cp)))
+		})
+		if unlink {
+			s.button("copy-unlink-"+count(i), locales.CopiesUnlinkButton(), false).Disabled(func() bool { return v.busy.Get() }).
+				Label(locales.CopiesUnlinkThis()).OnClick(func() {
+				if !v.busy.Peek() {
+					s.copyChange(func() error { return s.svc.LocalFiles.Unlink(cp.Track.ID) }, locales.CopiesUnlinked(copyPlace(cp)))
+				}
+			})
 		}
 	})
 }
 
 // copyChoice is a song the search found to link as a copy.
-func (s *shell) copyChoice(c *ui.Context, i int, t media.Track) {
+func (s *shell) copyChoice(t media.Track) {
 	k := &s.lk
 	v := &s.copies
-	b := s.buttonBase(c.Key("copy-link-"+count(i))).Radius(k.radiusSm).Padding(8, 12).Justify(ui.Start).
-		Cursor(ui.CursorPointer).Label(locales.CopiesLinkLabel(t.Title, names(t.Artists))).Disabled(v.busy)
-	if b.Hovered() {
-		b.Background(k.surface2)
-	}
-	if b.Clicked() && !v.busy {
-		from := v.track.ID
-		s.copyChange(func() error { return s.svc.LocalFiles.Link([]string{from, t.ID}) }, locales.CopiesLinked(t.Title))
-	}
+	b := s.buttonBase().Style(
+		style.Radius(k.radiusSm), style.Padding(8, 12), style.Justify(style.Start), style.Cursor(style.CursorPointer),
+		style.Hover(style.Background(k.surface2)),
+	).Label(locales.CopiesLinkLabel(t.Title, names(t.Artists))).Disabled(func() bool { return v.busy.Get() })
+	b.OnClick(func() {
+		if !v.busy.Peek() {
+			from := v.track.ID
+			s.copyChange(func() error { return s.svc.LocalFiles.Link([]string{from, t.ID}) }, locales.CopiesLinked(t.Title))
+		}
+	})
 	b.Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			s.cover(c, "copy-link-art-"+count(i), t.Artwork, 40, false)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, t.Title).FontSize(k.bodySize()).MaxLines(1)
+		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+			s.cover("copy-link-art-"+t.ID, t.Artwork, 40, false)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.MaxLines(1))
 				line := names(t.Artists)
 				if t.Album != nil && t.Album.Name != "" {
 					line += " · " + t.Album.Name
 				}
-				ui.Text(c, line).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(1)
+				ui.Text(line).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(1))
 			})
 		})
 	})
@@ -279,25 +294,27 @@ func (s *shell) copyChoice(c *ui.Context, i int, t media.Track) {
 // the dialog why it failed.
 func (s *shell) copyChange(change func() error, done string) {
 	v := &s.copies
-	v.busy, v.problem = true, ""
+	v.busy.Set(true)
+	v.problem.Set("")
 	go func() {
 		err := change()
 		s.update(func() {
 			v := &s.copies
-			v.busy = false
+			v.busy.Set(false)
 			if err != nil {
-				v.problem = sentenceOf(err.Error())
+				v.problem.Set(sentenceOf(err.Error()))
 				return
 			}
-			v.query, v.found = "", nil
-			s.notes = append(s.notes, notice(done))
+			v.query.Set("")
+			v.found = nil
+			s.pushNote(notice(done))
 		})
 	}()
 }
 
 // trackCopies shows, in Track info, the copies of a song on this computer
 // side by side, the one that plays marked.
-func (s *shell) trackCopies(c *ui.Context, t media.Track, _ app.TrackInfo) {
+func (s *shell) trackCopies(t media.Track, _ app.TrackInfo) {
 	if t.Source != media.SourceFile {
 		return
 	}
@@ -306,7 +323,7 @@ func (s *shell) trackCopies(c *ui.Context, t media.Track, _ app.TrackInfo) {
 		return
 	}
 	k := &s.lk
-	ui.Text(c, k.sentence(locales.CopiesInfoTitle())).FontSize(k.smallSize()).FontWeight(k.leadWeight()).Margin(8, 0, 0)
+	ui.Text(k.sentence(locales.CopiesInfoTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0, 0))
 	rows := make([]infoRow, len(song.Copies))
 	for i, cp := range song.Copies {
 		label := locales.CopiesCopyLabel()
@@ -315,5 +332,5 @@ func (s *shell) trackCopies(c *ui.Context, t media.Track, _ app.TrackInfo) {
 		}
 		rows[i] = infoRow{label, copyFormat(cp) + " · " + copyPlace(cp) + "\n" + cp.Path, false}
 	}
-	s.infoRows(c, rows)
+	s.infoRows(rows)
 }

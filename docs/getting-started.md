@@ -29,13 +29,13 @@ The installers, the portable zip and the Linux archive update themselves: Mixyun
   ```
 
 - **Windows.** The installer isn't signed yet, so SmartScreen may warn about it: choose More info, then Run anyway. Signing in to YouTube Music and playing Spotify in Mixyun itself need the WebView2 Runtime, which Windows 11 includes. On Windows 10, install it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **Linux.** Mixyun needs GTK 3, and PulseAudio (which PipeWire serves too) or ALSA. Signing in to YouTube Music needs WebKitGTK 4.1, the tray icon needs `libayatana-appindicator3`, and keeping your sign-ins in the system's keyring needs `libsecret`. The `.deb` and the `.rpm` install them and the Flatpak brings them; for the AppImage and the archive:
+- **Linux.** Mixyun needs GTK 4.14 or later, and PulseAudio (which PipeWire serves too) or ALSA. Signing in to YouTube Music needs WebKitGTK 6.0, and keeping your sign-ins in the system's keyring needs `libsecret`. The tray icon needs no library: it speaks StatusNotifierItem over D-Bus. The `.deb` and the `.rpm` install these and the Flatpak brings them; for the AppImage and the archive:
 
   ```sh
   # Debian and Ubuntu
-  sudo apt install libgtk-3-0 libpulse0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libsecret-1-0
+  sudo apt install libgtk-4-1 libpulse0 libwebkitgtk-6.0-4 libsecret-1-0
   # Fedora
-  sudo dnf install gtk3 pulseaudio-libs webkit2gtk4.1 libayatana-appindicator-gtk3 libsecret
+  sudo dnf install gtk4 pulseaudio-libs webkitgtk6.0 libsecret
   ```
 
 - **yt-dlp, on every system.** Mixyun finds the audio of most YouTube Music tracks itself. For the rest, such as tracks made for children, it runs [yt-dlp](https://github.com/yt-dlp/yt-dlp). You can install it from Settings › Storage › Tools. Mixyun keeps that copy up to date. yt-dlp needs a JavaScript runtime: [Deno](https://deno.com), Node.js, Bun or QuickJS, which Mixyun finds once you install one. The Flatpak has Node.js. [Where the audio streams come from](streams.md#when-yt-dlp-is-needed) tells which tracks need it.

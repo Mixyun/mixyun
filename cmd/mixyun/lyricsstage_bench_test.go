@@ -16,7 +16,7 @@ func BenchmarkLyricsStage(b *testing.B) {
 			b.Run(fmt.Sprintf("%d/reduce=%t", width, reduce), func(b *testing.B) {
 				s, tt := stageOnWith(b, stageSong, 15200*time.Millisecond, stageCover{})
 				tt.SetPreferences(ui.Preferences{ReduceMotion: reduce})
-				tt.SetSize(width, width*9/16)
+				tt.Resize(float32(width), float32(width*9/16))
 				coversLoad(b, s, tt)
 				// Settle the resize, then hold the test clock fixed so both
 				// modes draw the same word throughout the benchmark.

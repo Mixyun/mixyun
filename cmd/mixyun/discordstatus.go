@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -28,31 +29,36 @@ const (
 )
 
 // discordStatusRows choose what the Discord status shows, while it shows.
-func (s *shell) discordStatusRows(c *ui.Context) {
-	if !s.set.DiscordPresence {
-		return
-	}
-	shown := s.discordLook()
-	s.found(c, locales.DiscordPreview(), discordPreviewWords, func() { s.discordPreview(c, shown) })
-	s.discordLineRow(c, discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine)
-	s.discordLineRow(c, discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine)
-	toggle := func(key, title, label, description string, v *bool) {
-		s.row(c, title, description, func() {
-			if s.switchOf(c.Key(key), v).Label(label).Changed() {
+func (s *shell) discordStatusRows() {
+	presence := s.settingsFlag("discord-presence", s.set.DiscordPresence)
+	ui.Show(presence, func() {
+		s.discordStatusRowsBody()
+	})
+}
+
+func (s *shell) discordStatusRowsBody() {
+	live := ui.NewSignal(s.discordLook())
+	s.found(locales.DiscordPreview(), discordPreviewWords, func() {
+		ui.Dynamic(func() { s.discordPreview(live.Get()) })
+	})
+	s.discordLineRow(live, discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine, func(d settings.Desktop) string { return d.DiscordFirstLine }, func(d *settings.Desktop, v string) { d.DiscordFirstLine = v })
+	s.discordLineRow(live, discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine, func(d settings.Desktop) string { return d.DiscordSecondLine }, func(d *settings.Desktop, v string) { d.DiscordSecondLine = v })
+	toggle := func(key, title, label, description string, v *bool, set func(*settings.Desktop, bool)) {
+		s.row(title, description, func() {
+			on := ui.NewSignal(*v)
+			s.pointerKeys(ui.Switch(on, label)).OnChange(func() {
+				value := on.Peek()
+				*v = value
+				setDiscordDesktop(live, func(d *settings.Desktop) { set(d, value) })
 				s.save()
-			}
+			})
 		}, "discord status rich presence")
 	}
-	toggle("discord-cover", locales.DiscordCover(), locales.DiscordCoverLabel(), locales.DiscordCoverDescription(), &s.set.DiscordCover)
-	toggle("discord-badge", locales.DiscordServiceBadge(), locales.DiscordServiceBadgeLabel(), locales.DiscordServiceBadgeDescription(), &s.set.DiscordServiceBadge)
-	toggle("discord-time", locales.DiscordTimeLeft(), locales.DiscordTimeLeftLabel(), locales.DiscordTimeLeftDescription(), &s.set.DiscordTimeLeft)
-	toggle("discord-listen", locales.DiscordListenButton(), locales.DiscordListenButtonLabel(), locales.DiscordListenButtonDescription(), &s.set.DiscordListenButton)
-	toggle("discord-paused", locales.DiscordKeepWhilePaused(), locales.DiscordKeepWhilePausedLabel(), locales.DiscordKeepWhilePausedDescription(), &s.set.DiscordKeepWhilePaused)
-	// The preview came before the lines: what was typed since shows in
-	// the next frame.
-	if typed := s.discordLook(); typed.DiscordFirstLine != shown.DiscordFirstLine || typed.DiscordSecondLine != shown.DiscordSecondLine {
-		c.Invalidate()
-	}
+	toggle("discord-cover", locales.DiscordCover(), locales.DiscordCoverLabel(), locales.DiscordCoverDescription(), &s.set.DiscordCover, func(d *settings.Desktop, v bool) { d.DiscordCover = v })
+	toggle("discord-badge", locales.DiscordServiceBadge(), locales.DiscordServiceBadgeLabel(), locales.DiscordServiceBadgeDescription(), &s.set.DiscordServiceBadge, func(d *settings.Desktop, v bool) { d.DiscordServiceBadge = v })
+	toggle("discord-time", locales.DiscordTimeLeft(), locales.DiscordTimeLeftLabel(), locales.DiscordTimeLeftDescription(), &s.set.DiscordTimeLeft, func(d *settings.Desktop, v bool) { d.DiscordTimeLeft = v })
+	toggle("discord-listen", locales.DiscordListenButton(), locales.DiscordListenButtonLabel(), locales.DiscordListenButtonDescription(), &s.set.DiscordListenButton, func(d *settings.Desktop, v bool) { d.DiscordListenButton = v })
+	toggle("discord-paused", locales.DiscordKeepWhilePaused(), locales.DiscordKeepWhilePausedLabel(), locales.DiscordKeepWhilePausedDescription(), &s.set.DiscordKeepWhilePaused, func(d *settings.Desktop, v bool) { d.DiscordKeepWhilePaused = v })
 }
 
 // discordPreviewWords find the preview in the search of the settings.
@@ -73,37 +79,74 @@ func (s *shell) discordLook() settings.Desktop {
 
 // discordLineRow is the row of a line of the status: a template, which
 // tells the placeholders, and those typed that aren't any.
-func (s *shell) discordLineRow(c *ui.Context, key, title string, line *string, def string) {
+func (s *shell) discordLineRow(live *ui.Signal[settings.Desktop], key, title string, line *string, def string, get func(settings.Desktop) string, set func(*settings.Desktop, string)) {
 	k := &s.lk
 	text := *line
 	if dr := s.drafts[key]; dr != nil && dr.focused {
 		text = dr.text
 	}
 	describe := func() {
-		ui.Text(c, locales.DiscordPlaceholdersLabel())
+		ui.Text(locales.DiscordPlaceholdersLabel())
 		for i, name := range app.DiscordPlaceholders {
 			if i > 0 {
-				ui.Text(c, ", ")
+				ui.Text(", ")
 			}
-			ui.Text(c, "{"+name+"}").TextColor(k.text)
+			ui.Text("{" + name + "}").Style(style.TextColor(k.text))
 		}
-		ui.Text(c, locales.DiscordPlaceholdersEmpty())
-		if unknown := app.UnknownDiscordPlaceholders(text); len(unknown) > 0 {
-			ui.Text(c, " "+discordUnknownNote(unknown)).TextColor(k.danger)
-		}
-	}
-	s.rowWith(c, title, describe, func() {
-		if *line != def && s.link(c, key+"-reset", locales.DiscordLineReset()) {
-			*line = def
-			delete(s.drafts, key)
-			s.save()
-		}
-		in, _ := s.settingInput(c, key, *line, func(v string) {
-			*line = v
-			s.save()
+		ui.Text(locales.DiscordPlaceholdersEmpty())
+		ui.Show(func() bool { return len(app.UnknownDiscordPlaceholders(get(live.Get()))) > 0 }, func() {
+			ui.Text(func() string {
+				unknown := app.UnknownDiscordPlaceholders(get(live.Get()))
+				if len(unknown) == 0 {
+					return ""
+				}
+				return " " + discordUnknownNote(unknown)
+			}).Style(style.TextColor(k.danger))
 		})
-		in.Placeholder(locales.DiscordLinePlaceholder()).Width(260).MaxLength(settings.DiscordLineMax).Label(locales.DiscordLineLabel(title))
+	}
+	lineSig := ui.NewSignal(text)
+	saved := *line
+	commit := func() {
+		v := strings.TrimSpace(lineSig.Peek())
+		lineSig.Set(v)
+		if v == saved {
+			return
+		}
+		saved = v
+		*line = v
+		setDiscordDesktop(live, func(d *settings.Desktop) { set(d, v) })
+		s.save()
+	}
+	reset := func() {
+		*line = def
+		saved = def
+		lineSig.Set(def)
+		delete(s.drafts, key)
+		setDiscordDesktop(live, func(d *settings.Desktop) { set(d, def) })
+		s.save()
+	}
+	s.rowWith(title, describe, func() {
+		ui.Show(func() bool { return get(live.Get()) != def }, func() {
+			s.linkOf(k.sentence(locales.DiscordLineReset()), "").Key(key + "-reset").Style(style.FontSize(k.smallSize())).OnClick(reset)
+		})
+		ui.TextInput(lineSig).MaxLength(settings.DiscordLineMax).Placeholder(locales.DiscordLinePlaceholder()).OnChange(func() {
+			v := lineSig.Peek()
+			setDiscordDesktop(live, func(d *settings.Desktop) { set(d, v) })
+		}).OnSubmit(commit).OnFocus(func(in bool) {
+			if !in {
+				commit()
+			}
+		}).Key(key).Style(style.Width(260)).Label(locales.DiscordLineLabel(title))
 	}, "discord status rich presence template placeholders title artist album service")
+}
+
+// setDiscordDesktop edits the preview's settings copy without rebuilding
+// the whole signal value in each handler.
+func setDiscordDesktop(live *ui.Signal[settings.Desktop], fn func(*settings.Desktop)) {
+	live.Update(func(d settings.Desktop) settings.Desktop {
+		fn(&d)
+		return d
+	})
 }
 
 // discordUnknownNote tells that names in braces are no placeholders.
@@ -126,7 +169,7 @@ func discordSample() media.Track {
 // the two lines, the time, and the button. While nothing plays, it shows
 // a song of the sample's; while a track is paused that the status doesn't
 // keep, it shows it as it will once it plays again.
-func (s *shell) discordPreview(c *ui.Context, d settings.Desktop) {
+func (s *shell) discordPreview(d settings.Desktop) {
 	k := &s.lk
 	np, note := s.discordNowPlaying()
 	now := time.Now()
@@ -143,35 +186,33 @@ func (s *shell) discordPreview(c *ui.Context, d settings.Desktop) {
 	if d.DiscordAppID != "" {
 		name = locales.DiscordYourApplication()
 	}
-	ui.Column(c).Gap(10).Padding(16, 0).Children(func() {
-		ui.Text(c, locales.DiscordPreview()).FontSize(k.bodySize())
-		card := ui.Column(c.Key("discord-preview")).Gap(12).Padding(16).Width(360).MaxWidth(360).Shrink(1).
-			Background(k.surface2).Radius(k.radius).Label(locales.DiscordPreviewCardLabel())
+	ui.Column().Style(style.Gap(10), style.Padding(16, 0)).Children(func() {
+		ui.Text(locales.DiscordPreview()).Style(style.FontSize(k.bodySize()))
+		card := ui.Column().Key("discord-preview").Style(style.Gap(12), style.Padding(16), style.Width(360), style.MaxWidth(360), style.Shrink(1), style.Background(k.surface2), style.Radius(k.radius)).Label(locales.DiscordPreviewCardLabel())
 		card.Children(func() {
-			ui.Text(c, locales.DiscordListeningTo(name)).FontSize(k.captionSize()).FontWeight(600).TextColor(k.muted)
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Text(locales.DiscordListeningTo(name)).Style(style.FontSize(k.captionSize()), style.FontWeight(600), style.TextColor(k.muted))
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 				if a.LargeImage != "" {
-					s.discordPicture(c, a)
+					s.discordPicture(a)
 				}
-				ui.Column(c).Gap(3).Grow(1).MinWidth(0).Children(func() {
+				ui.Column().Style(style.Gap(3), style.Grow(1), style.MinWidth(0)).Children(func() {
 					if a.Details != "" {
-						ui.Text(c, a.Details).FontSize(k.bodySize()).FontWeight(600).SingleLine()
+						ui.Text(a.Details).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
 					}
 					if a.State != "" {
-						ui.Text(c, a.State).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+						ui.Text(a.State).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 					}
-					s.discordTimes(c, a, now)
+					s.discordTimes(a, now)
 				})
 			})
 			for i, b := range a.Buttons {
-				ui.Box(c.Key("discord-button-"+count(i))).FillWidth().Padding(8, 12).Radius(k.radiusSm).
-					Background(k.surface3).Tooltip(b.URL).Children(func() {
-					ui.Text(c, b.Label).FontSize(k.smallSize()).TextAlign(ui.Center).FillWidth()
+				ui.Box().Key("discord-button-"+count(i)).Style(style.Width(style.Fill), style.Padding(8, 12), style.Radius(k.radiusSm), style.Background(k.surface3)).Tooltip(b.URL).Children(func() {
+					ui.Text(b.Label).Style(style.FontSize(k.smallSize()), style.TextAlign(style.Center), style.Width(style.Fill))
 				})
 			}
 		})
 		if note != "" {
-			ui.Text(c, note).FontSize(k.smallSize()).TextColor(k.muted).MaxWidth(520)
+			ui.Text(note).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(520))
 		}
 	})
 }
@@ -194,53 +235,54 @@ func (s *shell) discordNowPlaying() (app.NowPlaying, string) {
 // discordPicture is the activity's picture, the cover or a badge, with
 // the badge at its corner; each tells its text as it is hovered, as on
 // Discord.
-func (s *shell) discordPicture(c *ui.Context, a *discord.Activity) {
+func (s *shell) discordPicture(a *discord.Activity) {
 	k := &s.lk
 	const size, small = 72, 26
-	frame := ui.Box(c.Key("discord-picture")).Size(size+6, size+6).Shrink(0)
+	frame := ui.Box().Key("discord-picture").Style(style.Width(size+6), style.Height(size+6), style.NoShrink(true))
 	frame.Children(func() {
-		pic := ui.Box(c.Key("discord-cover")).Size(size, size).Radius(k.radiusSm).Clip().Background(k.surface3)
+		pic := ui.Box().Key("discord-cover").Style(style.Width(size), style.Height(size), style.Radius(k.radiusSm), style.Overflow(style.Clip), style.Background(k.surface3))
 		if a.LargeText != "" {
 			pic.Tooltip(a.LargeText)
 		}
 		pic.Children(func() {
 			if badge := app.DiscordBadge(a.LargeImage); badge != "" {
-				discordBadgeBox(c, "discord-large-badge", badge, a.LargeText, size, false)
+				discordBadgeBox("discord-large-badge", badge, a.LargeText, size, false)
 				return
 			}
-			if b := s.art.get(c, a.LargeImage, s.artPixels(size)); b != nil {
-				ui.Image(c, b).Size(size, size).Fit(ui.Cover)
-			}
+			ui.Dynamic(func() {
+				if b := s.art.watch(a.LargeImage, s.artPixels(size)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size))
+				}
+			})
 		})
 		if badge := app.DiscordBadge(a.SmallImage); badge != "" {
 			// A ring of the card's colour parts the badge from the cover.
-			ring := ui.Box(c.Key("discord-small")).Absolute().Right(0).Bottom(0).Size(small+4, small+4).
-				Radius((small + 4) / 2).Background(k.surface2).Padding(2)
+			ring := ui.Box().Key("discord-small").Style(style.Position(style.Absolute), style.Right(0), style.Bottom(0), style.Width(small+4), style.Height(small+4), style.Radius((small+4)/2), style.Background(k.surface2), style.Padding(2))
 			if a.SmallText != "" {
 				ring.Tooltip(a.SmallText)
 			}
-			ring.Children(func() { discordBadgeBox(c, "discord-small-badge", badge, a.SmallText, small, true) })
+			ring.Children(func() { discordBadgeBox("discord-small-badge", badge, a.SmallText, small, true) })
 		}
 	})
 }
 
 // The colours of the badges, as tools/discordbadges draws them.
 var (
-	discordBadgeGround = ui.RGB(0x30, 0x30, 0x30)
-	discordBadgeInks   = map[string]ui.Color{
-		app.BadgeSpotify: ui.RGB(0x1e, 0xd7, 0x60), app.BadgeYouTube: ui.RGB(0xff, 0x40, 0x40),
-		app.BadgeComputer: ui.RGB(0xff, 0xff, 0xff), app.BadgePaused: ui.RGB(0xff, 0xff, 0xff),
+	discordBadgeGround = style.RGB(0x30, 0x30, 0x30)
+	discordBadgeInks   = map[string]style.Color{
+		app.BadgeSpotify: style.RGB(0x1e, 0xd7, 0x60), app.BadgeYouTube: style.RGB(0xff, 0x40, 0x40),
+		app.BadgeComputer: style.RGB(0xff, 0xff, 0xff), app.BadgePaused: style.RGB(0xff, 0xff, 0xff),
 	}
 )
 
 // discordBadgeBox draws the badge name at size, round as Discord shows a
 // small image, labelled with its text.
-func discordBadgeBox(c *ui.Context, key, name, label string, size float32, round bool) {
+func discordBadgeBox(key, name, label string, size float32, round bool) {
 	radius := float32(0)
 	if round {
 		radius = size / 2
 	}
-	ui.Box(c.Key(key)).Size(size, size).Label(label).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key(key).Style(style.Width(size), style.Height(size)).Label(label).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, discordBadgeGround, radius)
 		ink := discordBadgeInks[name]
 		at := func(x0, y0, x1, y1 float32) ui.Rect {
@@ -266,14 +308,14 @@ func discordBadgeBox(c *ui.Context, key, name, label string, size float32, round
 // discordTimes is the time of the activity at now, as Discord shows it:
 // the time played, a bar and the length, or how long it played, of a
 // track of no end; nothing without a start.
-func (s *shell) discordTimes(c *ui.Context, a *discord.Activity, now time.Time) {
+func (s *shell) discordTimes(a *discord.Activity, now time.Time) {
 	k := &s.lk
 	if a.Start.IsZero() {
 		return
 	}
 	played := now.Sub(a.Start)
 	if a.End.IsZero() {
-		ui.Text(c, locales.DiscordElapsed(clock(played))).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
+		ui.Text(locales.DiscordElapsed(clock(played))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 		return
 	}
 	length := a.End.Sub(a.Start)
@@ -281,12 +323,12 @@ func (s *shell) discordTimes(c *ui.Context, a *discord.Activity, now time.Time) 
 	if length > 0 {
 		f = float32(max(0, min(1, played.Seconds()/length.Seconds())))
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(4, 0, 0).Children(func() {
-		ui.Text(c, clock(played)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
-		ui.Box(c).Grow(1).Height(4).Label(locales.DiscordTimeBarLabel()).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(4, 0, 0)).Children(func() {
+		ui.Text(clock(played)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
+		ui.Box().Style(style.Grow(1), style.Height(4)).Label(locales.DiscordTimeBarLabel()).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, k.border, r.H/2)
 			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * f, H: r.H}, k.text, r.H/2)
 		})
-		ui.Text(c, clockLength(length)).FontSize(k.captionSize()).TextColor(k.muted).FontFeatures("tnum")
+		ui.Text(clockLength(length)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -19,9 +20,16 @@ import (
 // and timing dialog: whether it is open, the track it opened for, and any
 // matched recordings rejected during this session.
 type lyricsChoiceView struct {
-	open     bool
+	open     *ui.Signal[bool]
 	track    media.Track
 	rejected map[string]map[string]bool
+}
+
+func (v *lyricsChoiceView) openSignal() *ui.Signal[bool] {
+	if v.open == nil {
+		v.open = ui.NewSignal(false)
+	}
+	return v.open
 }
 
 func lyricsCandidatesKey(t media.Track) string { return "lyrics-candidates:" + t.ID }
@@ -29,24 +37,24 @@ func lyricsCandidatesKey(t media.Track) string { return "lyrics-candidates:" + t
 // openLyricsChoice opens the lyrics source & timing dialog for t.
 func (s *shell) openLyricsChoice(t media.Track) {
 	if t.IsEpisode() {
-		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
+		s.pushNote(notice(locales.LyricsStagePodcast()))
 		return
 	}
-	s.lyricsChoice.open = true
+	s.lyricsChoice.openSignal().Set(true)
 	s.lyricsChoice.track = t
 }
 
 // openCurrentLyricsChoice opens the lyrics choice dialog for the track
 // currently playing, or notifies the user why there are none.
 func (s *shell) openCurrentLyricsChoice() {
-	cur, ok := s.st.Current()
+	cur, ok := s.currentTrack()
 	switch {
 	case !ok:
-		s.notes = append(s.notes, notice(locales.CmdPlayFirst()))
-	case cur.Track.IsEpisode():
-		s.notes = append(s.notes, notice(locales.LyricsStagePodcast()))
+		s.pushNote(notice(locales.CmdPlayFirst()))
+	case cur.IsEpisode():
+		s.pushNote(notice(locales.LyricsStagePodcast()))
 	default:
-		s.openLyricsChoice(cur.Track)
+		s.openLyricsChoice(cur)
 	}
 }
 
@@ -64,23 +72,29 @@ func (s *shell) hasLyricsChoice(t media.Track) bool {
 
 // lyricsChoiceButton draws the icon button that opens the lyrics choice
 // dialog for t.
-func (s *shell) lyricsChoiceButton(c *ui.Context, t media.Track, where string, size float32) {
+func (s *shell) lyricsChoiceButton(t media.Track, where string, size float32) {
 	if t.IsEpisode() {
 		return
 	}
-	if s.iconButton(c, "lyrics-choice-"+where, "disc", locales.LyricsChoiceOpen(), s.hasLyricsChoice(t), size).Clicked() {
+	s.iconButton("lyrics-choice-"+where, "disc", locales.LyricsChoiceOpen(), s.hasLyricsChoice(t), size).OnClick(func() {
 		s.openLyricsChoice(t)
-	}
+	})
 }
 
 // lyricsChoiceDialog shows the ranked lyrics candidates for v.track, allows
 // picking a source, confirming or rejecting a matched recording, adjusting
 // timing offset, picking a translation source, and resetting to default.
-func (s *shell) lyricsChoiceDialog(c *ui.Context) {
+func (s *shell) lyricsChoiceDialog() {
 	v := &s.lyricsChoice
-	if !v.open {
-		return
-	}
+	s.dialog(v.openSignal(), dialogOptions{key: "lyrics-choice", title: locales.LyricsChoiceTitle(), width: 640}, func() {
+		s.lyricsChoiceBody()
+	}, func() {
+		s.lyricsChoiceActions()
+	})
+}
+
+func (s *shell) lyricsChoiceBody() {
+	v := &s.lyricsChoice
 	t := v.track
 	k := &s.lk
 	candsKey := lyricsCandidatesKey(t)
@@ -96,61 +110,72 @@ func (s *shell) lyricsChoiceDialog(c *ui.Context) {
 		ly := lyLoad.value
 		activeLY = &ly
 	}
-	activeOffset := s.trackOffset(t, activeLY)
-	hasRejected := len(v.rejected[t.ID]) > 0
-	canReset := !pref.Empty() || activeOffset != 0 || hasRejected
+	ui.Column().Style(style.Gap(4)).Children(func() {
+		ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight()))).Selectable()
+		if by := trackByline(t); by != "" {
+			ui.Text(by).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Selectable()
+		}
+		ui.Text(locales.LyricsChoiceAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(4, 0, 0))
+		ui.Text(s.activeLyricsSummary(pref, activeLY)).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent), style.Margin(4, 0, 0))
+	})
 
-	s.dialog(c, &v.open, dialogOptions{key: "lyrics-choice", title: locales.LyricsChoiceTitle(), width: 640}, func() {
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Text(c, t.Title).FontSize(k.bodySize()).FontWeight(k.leadWeight()).Selectable()
-			if by := trackByline(t); by != "" {
-				ui.Text(c, by).FontSize(k.smallSize()).TextColor(k.muted).Selectable()
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceCandidates())
+	switch {
+	case !candsLoad.done:
+		ui.Text(locales.LyricsChoiceLoading()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	case candsLoad.err != nil:
+		ui.Text(candsLoad.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
+	case len(candsLoad.value) == 0:
+		ui.Text(locales.LyricsChoiceEmpty()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	default:
+		ui.Column().Style(style.Gap(8)).Children(func() {
+			for i, cand := range candsLoad.value {
+				s.lyricsCandidateRow(t, i, cand, candsLoad.value, pref, activeLY)
 			}
-			ui.Text(c, locales.LyricsChoiceAbout()).FontSize(k.smallSize()).TextColor(k.muted).Margin(4, 0, 0)
-			ui.Text(c, s.activeLyricsSummary(pref, activeLY)).FontSize(k.smallSize()).TextColor(k.accent).Margin(4, 0, 0)
 		})
+	}
 
-		s.lyricsChoiceSectionLabel(c, locales.LyricsChoiceCandidates())
-		switch {
-		case !candsLoad.done:
-			ui.Text(c, locales.LyricsChoiceLoading()).FontSize(k.smallSize()).TextColor(k.muted)
-		case candsLoad.err != nil:
-			ui.Text(c, candsLoad.err.Error()).FontSize(k.smallSize()).TextColor(k.danger)
-		case len(candsLoad.value) == 0:
-			ui.Text(c, locales.LyricsChoiceEmpty()).FontSize(k.smallSize()).TextColor(k.muted)
-		default:
-			ui.Column(c).Gap(8).Children(func() {
-				for i, cand := range candsLoad.value {
-					s.lyricsCandidateRow(c, t, i, cand, candsLoad.value, pref, activeLY)
-				}
-			})
-		}
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceTiming())
+	if activeLY != nil && activeLY.Synced {
+		s.songTimingOf(t, *activeLY, "dialog")
+	} else {
+		ui.Text(locales.LyricsChoiceTimingUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	}
 
-		s.lyricsChoiceSectionLabel(c, locales.LyricsChoiceTiming())
-		if activeLY != nil && activeLY.Synced {
-			s.songTimingOf(c, t, *activeLY, "dialog")
-		} else {
-			ui.Text(c, locales.LyricsChoiceTimingUnavailable()).FontSize(k.smallSize()).TextColor(k.muted)
-		}
+	s.lyricsChoiceSectionLabel(locales.LyricsChoiceTranslation())
+	s.lyricsTranslationSelect(t, pref)
+}
 
-		s.lyricsChoiceSectionLabel(c, locales.LyricsChoiceTranslation())
-		s.lyricsTranslationSelect(c, t, pref)
-	}, func() {
-		if s.dialogButton(c, "lyrics-choice-reset", locales.LyricsChoiceReset(), false).Disabled(!canReset).Clicked() && canReset {
+func (s *shell) lyricsChoiceActions() {
+	v := &s.lyricsChoice
+	t := v.track
+	lyLoad := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) {
+		return s.svc.Catalog.Lyrics(ctx, t)
+	})
+	var activeLY *lyrics.Lyrics
+	if lyLoad.done && lyLoad.err == nil {
+		ly := lyLoad.value
+		activeLY = &ly
+	}
+	pref := s.svc.Catalog.LyricsPreference(t)
+	canReset := !pref.Empty() || s.trackOffset(t, activeLY) != 0 || len(v.rejected[t.ID]) > 0
+	reset := s.dialogButton("lyrics-choice-reset", locales.LyricsChoiceReset(), false).Disabled(!canReset)
+	reset.OnClick(func() {
+		if canReset {
 			s.resetLyricsChoice(t, activeLY)
 		}
-		if s.dialogButton(c, "lyrics-choice-refresh", locales.LyricsChoiceRefresh(), false).Clicked() {
-			s.forget(candsKey)
-		}
-		if s.dialogButton(c, "lyrics-choice-close", locales.LyricsChoiceClose(), true).AutoFocus().Clicked() {
-			v.open = false
-		}
+	})
+	s.dialogButton("lyrics-choice-refresh", locales.LyricsChoiceRefresh(), false).OnClick(func() {
+		s.forget(lyricsCandidatesKey(t))
+	})
+	s.dialogButton("lyrics-choice-close", locales.LyricsChoiceClose(), true).AutoFocus().OnClick(func() {
+		v.openSignal().Set(false)
 	})
 }
 
-func (s *shell) lyricsChoiceSectionLabel(c *ui.Context, text string) {
+func (s *shell) lyricsChoiceSectionLabel(text string) {
 	k := &s.lk
-	ui.Text(c, k.sentence(text)).FontSize(k.smallSize()).FontWeight(k.leadWeight()).Margin(6, 0, 0)
+	ui.Text(k.sentence(text)).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(6, 0, 0))
 }
 
 func (s *shell) activeLyricsSummary(pref app.LyricsPreference, activeLY *lyrics.Lyrics) string {
@@ -173,106 +198,112 @@ func (s *shell) trackOffset(t media.Track, activeLY *lyrics.Lyrics) int64 {
 	return int64(s.svc.Catalog.LyricsOffset(t, *activeLY))
 }
 
-func (s *shell) lyricsCandidateRow(c *ui.Context, t media.Track, idx int, cand lyricssources.Candidate, cands []lyricssources.Candidate, pref app.LyricsPreference, activeLY *lyrics.Lyrics) {
+func (s *shell) lyricsCandidateRow(t media.Track, idx int, cand lyricssources.Candidate, cands []lyricssources.Candidate, pref app.LyricsPreference, activeLY *lyrics.Lyrics) {
 	k := &s.lk
 	picked := candMatchesPref(cand, pref)
 	active := picked || (pref.SourceKey == "" && pref.SourceName == "" && activeLY != nil && candMatchesActiveLyrics(cand, *activeLY))
 	confirmed := candIsConfirmed(cand, pref)
 	rejected := s.isLyricsRejected(t.ID, cand)
 
-	row := ui.Row(c.Key("lyrics-cand-"+count(idx))).Gap(12).Padding(10, 12).Radius(k.radiusSm).
-		Background(k.surface2).AlignItems(ui.Center)
+	row := ui.Row().Key("lyrics-cand-"+count(idx)).Style(style.Gap(12), style.Padding(10, 12), style.Radius(k.radiusSm), style.Background(k.surface2), style.Align(style.Center))
 	if active {
-		row.Border(1.5, k.accent)
+		row.Style(style.BorderWidth(1.5), style.BorderColor(k.accent))
 	} else {
-		row.Border(1, k.border)
+		row.Style(style.BorderWidth(1), style.BorderColor(k.border))
 	}
 	row.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, candDisplaySource(cand)).FontSize(k.bodySize()).FontWeight(k.leadWeight()).SingleLine()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
+				ui.Text(candDisplaySource(cand)).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight())), style.SingleLine(true))
 				if picked {
-					s.lyricsChoicePill(c, locales.LyricsChoiceChosen(), true)
+					s.lyricsChoicePill(locales.LyricsChoiceChosen(), true)
 				} else if active {
-					s.lyricsChoicePill(c, locales.LyricsChoiceActive(), true)
+					s.lyricsChoicePill(locales.LyricsChoiceActive(), true)
 				}
 				if confirmed {
-					s.lyricsChoicePill(c, locales.LyricsChoiceConfirmed(), true)
+					s.lyricsChoicePill(locales.LyricsChoiceConfirmed(), true)
 				}
 				if rejected {
-					s.lyricsChoicePill(c, locales.LyricsChoiceRejected(), false)
+					s.lyricsChoicePill(locales.LyricsChoiceRejected(), false)
 				}
 			})
 
-			ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				s.lyricsChoiceMetaText(c, timelineLabel(cand.Timeline))
+			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
+				s.lyricsChoiceMetaText(timelineLabel(cand.Timeline))
 				if cand.Language != "" {
-					s.lyricsChoiceMetaText(c, languageName(cand.Language))
+					s.lyricsChoiceMetaText(languageName(cand.Language))
 				}
 				if cand.Lines > 0 {
-					s.lyricsChoiceMetaText(c, locales.LyricsChoiceLines(cand.Lines))
+					s.lyricsChoiceMetaText(locales.LyricsChoiceLines(cand.Lines))
 				}
 				if cand.HasTranslation {
-					s.lyricsChoiceMetaText(c, locales.LyricsChoiceHasTranslation())
+					s.lyricsChoiceMetaText(locales.LyricsChoiceHasTranslation())
 				}
 				if cand.HasRomanization {
-					s.lyricsChoiceMetaText(c, locales.LyricsChoiceHasRomanization())
+					s.lyricsChoiceMetaText(locales.LyricsChoiceHasRomanization())
 				}
 			})
 
-			ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, matchConfidenceText(cand)).FontSize(k.captionSize()).TextColor(matchVerdictColor(k, cand.Match))
+			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
+				ui.Text(matchConfidenceText(cand)).Style(style.FontSize(k.captionSize()), style.TextColor(matchVerdictColor(k, cand.Match)))
 				if cand.Version != "" {
-					s.lyricsChoiceMetaText(c, locales.LyricsChoiceVersion(versionLabel(cand.Version)))
+					s.lyricsChoiceMetaText(locales.LyricsChoiceVersion(versionLabel(cand.Version)))
 				}
 			})
 
 			if info := matchedRecordingInfo(cand); info != "" {
-				ui.Text(c, info).FontSize(k.captionSize()).TextColor(k.muted).Selectable()
+				ui.Text(info).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted)).Selectable()
 			}
 		})
 
-		ui.Row(c).Gap(6).Shrink(0).Wrap().AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(6), style.NoShrink(true), style.Wrap(true), style.Align(style.Center)).Children(func() {
 			useLabel := locales.LyricsChoiceUse()
 			if picked {
 				useLabel = locales.LyricsChoiceUsing()
 			}
-			if s.button(c, "lyrics-cand-use-"+count(idx), useLabel, false).
+			use := s.button("lyrics-cand-use-"+count(idx), useLabel, false).
 				Label(locales.LyricsChoiceUseLabel(candDisplaySource(cand))).
-				Disabled(picked).Clicked() && !picked {
-				s.pickLyricsCandidate(t, cand)
-			}
-			if candHasMatchInfo(cand) {
-				if !confirmed && s.button(c, "lyrics-cand-confirm-"+count(idx), locales.LyricsChoiceConfirm(), false).
-					Label(locales.LyricsChoiceConfirmLabel(candDisplaySource(cand))).Clicked() {
-					s.confirmLyricsCandidate(t, cand)
+				Disabled(picked)
+			use.OnClick(func() {
+				if !picked {
+					s.pickLyricsCandidate(t, cand)
 				}
-				if !rejected && s.button(c, "lyrics-cand-reject-"+count(idx), locales.LyricsChoiceReject(), false).
-					Label(locales.LyricsChoiceRejectLabel(candDisplaySource(cand))).Clicked() {
-					s.rejectLyricsCandidate(t, cand, cands, activeLY)
+			})
+			if candHasMatchInfo(cand) {
+				if !confirmed {
+					confirm := s.button("lyrics-cand-confirm-"+count(idx), locales.LyricsChoiceConfirm(), false).
+						Label(locales.LyricsChoiceConfirmLabel(candDisplaySource(cand)))
+					confirm.OnClick(func() {
+						s.confirmLyricsCandidate(t, cand)
+					})
+				}
+				if !rejected {
+					reject := s.button("lyrics-cand-reject-"+count(idx), locales.LyricsChoiceReject(), false).
+						Label(locales.LyricsChoiceRejectLabel(candDisplaySource(cand)))
+					reject.OnClick(func() {
+						s.rejectLyricsCandidate(t, cand, cands, activeLY)
+					})
 				}
 			}
 		})
 	})
 }
 
-func (s *shell) lyricsChoicePill(c *ui.Context, text string, accent bool) {
+func (s *shell) lyricsChoicePill(text string, accent bool) {
 	k := &s.lk
 	ink, border := k.muted, k.border
 	if accent {
 		ink, border = k.accent, k.accent
 	}
-	ui.Text(c, k.sentence(text)).FontSize(k.captionSize()).TextColor(ink).Padding(1, 6).
-		Border(1, border).Radius(k.radiusSm).Shrink(0)
+	ui.Text(k.sentence(text)).Style(style.FontSize(k.captionSize()), style.TextColor(ink), style.Padding(1, 6), style.BorderWidth(1), style.BorderColor(border), style.Radius(k.radiusSm), style.NoShrink(true))
 }
 
-func (s *shell) lyricsChoiceMetaText(c *ui.Context, text string) {
+func (s *shell) lyricsChoiceMetaText(text string) {
 	k := &s.lk
-	ui.Text(c, text).FontSize(k.captionSize()).TextColor(k.muted).Padding(1, 5).
-		Background(k.surface3).Radius(k.radiusSm).Shrink(0)
+	ui.Text(text).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.Padding(1, 5), style.Background(k.surface3), style.Radius(k.radiusSm), style.NoShrink(true))
 }
 
-func (s *shell) lyricsTranslationSelect(c *ui.Context, t media.Track, pref app.LyricsPreference) {
+func (s *shell) lyricsTranslationSelect(t media.Track, pref app.LyricsPreference) {
 	type trOpt struct {
 		code  string
 		label string
@@ -294,11 +325,12 @@ func (s *shell) lyricsTranslationSelect(c *ui.Context, t media.Track, pref app.L
 			chosen = o.label
 		}
 	}
-	if s.selectOf(c.Key("lyrics-choice-translation"), &chosen, labels).Width(220).Label(locales.LyricsChoiceTranslation()).Changed() {
-		if idx := slices.Index(labels, chosen); idx >= 0 {
+	chosenSig := ui.NewSignal(chosen)
+	s.pointerKeys(ui.Select(chosenSig, labels)).Style(style.Width(220)).Label(locales.LyricsChoiceTranslation()).OnChange(func() {
+		if idx := slices.Index(labels, chosenSig.Peek()); idx >= 0 {
 			s.setLyricsTranslationSource(t, opts[idx].code)
 		}
-	}
+	})
 }
 
 func candDisplaySource(c lyricssources.Candidate) string {
@@ -412,7 +444,7 @@ func matchConfidenceText(c lyricssources.Candidate) string {
 	}
 }
 
-func matchVerdictColor(k *look, v lyricssources.MatchVerdict) ui.Color {
+func matchVerdictColor(k *look, v lyricssources.MatchVerdict) style.Color {
 	switch v {
 	case lyricssources.VerdictSame:
 		return k.text
@@ -463,7 +495,7 @@ func (s *shell) setLyricsRejected(trackID string, c lyricssources.Candidate, rej
 
 func (s *shell) saveLyricsPreference(t media.Track, pref app.LyricsPreference) {
 	if err := s.svc.Catalog.SetLyricsPreference(t, pref); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 }
 
@@ -473,7 +505,7 @@ func (s *shell) invalidateTrackLyrics(t media.Track) {
 	s.lyricsView.page.scrolled = -1
 	s.lyricsView.stage.scrolled = -1
 	if s.lyricPick.picking(t.ID) {
-		s.lyricPick = lyricsPick{}
+		s.lyricPick.reset()
 	}
 }
 
@@ -581,7 +613,7 @@ func (s *shell) rejectLyricsCandidate(t media.Track, cand lyricssources.Candidat
 		pref.RecordingID = ""
 		if pref.Empty() {
 			if err := s.svc.Catalog.ClearLyricsPreference(t); err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
 		} else {
 			s.saveLyricsPreference(t, pref)
@@ -603,7 +635,7 @@ func (s *shell) resetLyricsChoice(t media.Track, activeLY *lyrics.Lyrics) {
 		s.svc.Catalog.SetLyricsOffset(t, *activeLY, 0)
 	}
 	if err := s.svc.Catalog.ClearLyricsPreference(t); err != nil {
-		s.notes = append(s.notes, noticeOf(err))
+		s.pushNote(noticeOf(err))
 	}
 	s.invalidateTrackLyrics(t)
 }

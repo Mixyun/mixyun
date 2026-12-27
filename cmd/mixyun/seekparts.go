@@ -10,6 +10,7 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -17,12 +18,23 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
+// playbackMarks returns the parts and highlight of the track that plays.
+func (s *shell) playbackMarks() ([]player.Part, time.Duration) {
+	if st := s.p.State(); len(st.Parts) > 0 || st.Highlight > 0 || s.playback != nil {
+		return st.Parts, st.Highlight
+	}
+	return s.st.Parts, s.st.Highlight
+}
+
 // hasMarks reports whether the seek bars mark anything of the track that
 // plays.
-func (s *shell) hasMarks() bool { return len(s.st.Parts) > 0 || s.st.Highlight > 0 }
+func (s *shell) hasMarks() bool {
+	parts, highlight := s.playbackMarks()
+	return len(parts) > 0 || highlight > 0
+}
 
 // partColor is the colour of the theme a part of kind is marked in.
-func (k *look) partColor(kind sponsorblock.Kind) ui.Color {
+func (k *look) partColor(kind sponsorblock.Kind) style.Color {
 	switch kind {
 	case sponsorblock.Sponsor:
 		return k.success
@@ -47,6 +59,7 @@ func (s *shell) paintMarks(p *ui.Painter, line ui.Rect, dur time.Duration, rtl b
 		return
 	}
 	k := &s.lk
+	parts, highlight := s.playbackMarks()
 	at := func(t time.Duration) float32 {
 		f := float32(min(max(float64(t)/float64(dur), 0), 1))
 		if rtl {
@@ -54,7 +67,7 @@ func (s *shell) paintMarks(p *ui.Painter, line ui.Rect, dur time.Duration, rtl b
 		}
 		return line.X + line.W*f
 	}
-	for _, part := range s.st.Parts {
+	for _, part := range parts {
 		x0, x1 := at(part.From), at(part.To)
 		if x1 < x0 {
 			x0, x1 = x1, x0
@@ -62,7 +75,7 @@ func (s *shell) paintMarks(p *ui.Painter, line ui.Rect, dur time.Duration, rtl b
 		w := max(x1-x0, 2)
 		p.Fill(ui.Rect{X: x0, Y: line.Y, W: w, H: line.H}, k.partColor(part.Kind).Alpha(0.9), min(line.H/2, w/2))
 	}
-	if h := s.st.Highlight; h > 0 && h < dur {
+	if h := highlight; h > 0 && h < dur {
 		d := line.H + 3
 		p.Fill(ui.Rect{X: at(h) - d/2, Y: line.Y + line.H/2 - d/2, W: d, H: d}, k.danger, d/2)
 	}
@@ -75,11 +88,12 @@ func (s *shell) markAt(f float64, dur time.Duration, near float64) (string, bool
 	if dur <= 0 {
 		return "", false
 	}
+	parts, highlight := s.playbackMarks()
 	t := time.Duration(f * float64(dur))
-	if h := s.st.Highlight; h > 0 && (t-h).Abs() <= time.Duration(near*float64(dur)) {
+	if h := highlight; h > 0 && (t-h).Abs() <= time.Duration(near*float64(dur)) {
 		return locales.SeekHighlightTip(partKindName(sponsorblock.Highlight), clock(h)), true
 	}
-	for _, part := range s.st.Parts {
+	for _, part := range parts {
 		if t >= part.From && t < part.To {
 			return partTip(part), true
 		}
@@ -92,23 +106,39 @@ func partTip(part player.Part) string {
 	return locales.SeekPartTip(partKindName(part.Kind), clock(part.From), clock(part.To))
 }
 
+// seekTipPos is where the pointer is over a seek bar, in its box.
+type seekTipPos struct {
+	x    float32
+	over bool
+}
+
 // markTip has a seek bar tell, under the pointer, what is marked there:
 // pad is how far within its box its time starts and ends, which runs right
 // to left when rtl.
 func (s *shell) markTip(bar ui.Element, dur time.Duration, pad float32, rtl bool) {
-	if !s.hasMarks() {
-		return
-	}
-	x, _, over := bar.PointerPosition()
-	w := bar.Bounds().W - 2*pad
-	if !over || w <= 0 {
-		return
-	}
-	f := float64(min(max((x-pad)/w, 0), 1))
-	if rtl {
-		f = 1 - f
-	}
-	if tip, ok := s.markAt(f, dur, float64(6/w)); ok {
-		bar.Tooltip(tip)
-	}
+	pos := ui.NewSignal(seekTipPos{})
+	size := bar.Size()
+	bar.OnHover(func(in bool) {
+		if !in {
+			pos.Set(seekTipPos{})
+		}
+	})
+	bar.OnPointerMove(func(x, _ float32) {
+		pos.Set(seekTipPos{x: x, over: true})
+	})
+	bar.Tooltip(func() string {
+		at := pos.Get()
+		w := size.Get().Width - 2*pad
+		if !at.over || w <= 0 {
+			return ""
+		}
+		f := float64(min(max((at.x-pad)/w, 0), 1))
+		if rtl {
+			f = 1 - f
+		}
+		if tip, ok := s.markAt(f, dur, float64(6/w)); ok {
+			return tip
+		}
+		return ""
+	})
 }

@@ -60,7 +60,8 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 	tt := tester(t, s)
 	show(s, tt, "/marketplace/plugins")
 	until(t, s, tt, "the login button", func() bool {
-		return tt.HasText(locales.AccountSettingsPluginQRSignIn()) && tt.HasText(locales.MarketplaceRemove())
+		login, ok := tt.AccessNamed(locales.AccountSettingsPluginQRSignIn())
+		return ok && !login.Disabled && tt.HasText(locales.MarketplaceRemove())
 	})
 	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
 	waitText(t, s, tt, locales.AccountSettingsPluginQRWaiting())

@@ -26,6 +26,7 @@ func TestTrackLengthAgrees(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Duration == stream })
 
 	s.panel = "queue"
+	s.refreshChrome()
 	tt := tester(t, s)
 	texts := tt.Texts()
 	if n := countText(texts, "3:34"); n < 2 || slices.Contains(texts, "3:33") {

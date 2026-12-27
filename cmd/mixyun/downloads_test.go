@@ -189,6 +189,7 @@ func TestCollectionDownloadButton(t *testing.T) {
 	}
 	// It grew since.
 	s.loads["album:al-mezz"].(*loaded[media.Album]).value.Tracks = append(slices.Clone(keptTracks), testTracks[0])
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("download 1 more") {
 		t.Errorf("an album that grew shows %q", tt.Texts())
@@ -429,7 +430,6 @@ func TestHomeOfflineDownloads(t *testing.T) {
 	for _, key := range []string{"home:spotify", "home:youtube"} {
 		s.loads[key] = &loaded[[]media.Shelf]{done: true, err: errors.New("no network")}
 	}
-	// A button reads as two texts, its label and its own.
 	offers := func() int {
 		n := 0
 		for _, x := range tt.Texts() {
@@ -437,7 +437,7 @@ func TestHomeOfflineDownloads(t *testing.T) {
 				n++
 			}
 		}
-		return n / 2
+		return n
 	}
 	show(s, tt, "/")
 	if n := offers(); n != 1 {

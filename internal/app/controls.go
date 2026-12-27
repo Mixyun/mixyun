@@ -6,6 +6,7 @@ package app
 import (
 	"errors"
 	"log"
+	"os"
 	"sync"
 	"time"
 
@@ -62,6 +63,11 @@ func (a *App) reportControls(np NowPlaying) {
 // nothing when the engine has none. It reaches for the controls the first
 // time it has one.
 func (a *App) showControls() {
+	// A preview build keeps off the installed app's MPRIS name and media
+	// controls.
+	if os.Getenv("MIXMUSIC_PREVIEW") != "" {
+		return
+	}
 	c := &a.controls
 	c.mu.Lock()
 	defer c.mu.Unlock()

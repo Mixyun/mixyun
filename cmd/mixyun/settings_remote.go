@@ -13,39 +13,78 @@ import (
 
 func init() { addSettings("desktop", 15, (*shell).remoteSettings) }
 
+// remoteRevision wakes the remote control group as its state changes.
+func (s *shell) remoteRevision() *ui.Signal[int] {
+	f := &s.find
+	if f.remoteRev == nil {
+		f.remoteRev = ui.NewSignal(0)
+	}
+	return f.remoteRev
+}
+
+func (s *shell) remoteChanged() {
+	if rev := s.find.remoteRev; rev != nil {
+		rev.Set(rev.Peek() + 1)
+	}
+}
+
 // remoteSettings turn remote control on and off, and list the computers
 // paired, with Remove.
-func (s *shell) remoteSettings(c *ui.Context) {
+func (s *shell) remoteSettings() {
 	rc := s.a.Remote()
-	s.group(c, locales.RemoteTitle(), func() {
-		on := rc.On()
-		if s.remote.turning != nil {
-			on = *s.remote.turning
-		}
-		s.row(c, locales.RemoteSwitch(), locales.RemoteAbout(rc.Name()), func() {
-			sw := s.switchOf(c.Key("remote-control"), &on).Label(locales.RemoteSwitch()).Disabled(s.remote.turning != nil)
-			if sw.Changed() {
-				s.setRemote(on)
+	rev := s.remoteRevision()
+	stop := s.a.OnRemote(func(string) {
+		s.update(func() { rev.Set(rev.Peek() + 1) })
+	})
+	ui.OnCleanup(stop)
+	fw := s.a.Firewall()
+	if fw != nil {
+		s.firewall.kick = func() { s.readFirewall(fw) }
+		fwrev := s.firewall.revision()
+		ui.Watch(fwrev.Get, func(v, prev int) {
+			if v == prev {
+				return
 			}
-		}, "remote control another computer laptop desktop network pair")
-		if fw := s.a.Firewall(); on && fw != nil {
-			s.readFirewall(fw)
-			if s.firewallKeepsOut() {
-				s.hint(c, locales.RemoteFirewallHint())
+			rev.Set(rev.Peek() + 1)
+		})
+	}
+	s.group(locales.RemoteTitle(), func() {
+		ui.DynamicOn(rev.Get, func(_ int) {
+			on := rc.On()
+			turning := s.remote.turning != nil
+			if s.remote.turning != nil {
+				on = *s.remote.turning
 			}
-		}
-		paired := rc.Paired()
-		if len(paired) == 0 {
-			s.hint(c, locales.RemoteNoPaired())
-			return
-		}
-		for _, p := range paired {
-			s.row(c, p.Name, pairedAbout(p), func() {
-				if s.button(c, "remote-remove-"+p.ID, locales.RemoteRemove(), false).Label(locales.RemoteRemoveLabel(p.Name)).Clicked() {
-					s.forgetPaired(p)
+			s.row(locales.RemoteSwitch(), locales.RemoteAbout(rc.Name()), func() {
+				sig := ui.NewSignal(on)
+				sw := s.pointerKeys(ui.Switch(sig, "").Label(locales.RemoteSwitch()))
+				if turning {
+					sw.Disabled(true)
 				}
-			}, "paired computer remove forget")
-		}
+				sw.OnChange(func() {
+					s.setRemote(sig.Peek())
+				})
+			}, "remote control another computer laptop desktop network pair")
+			if fw != nil && on {
+				s.readFirewall(fw)
+				if s.firewallKeepsOut() {
+					s.hint(locales.RemoteFirewallHint())
+				}
+			}
+			paired := rc.Paired()
+			if len(paired) == 0 {
+				s.hint(locales.RemoteNoPaired())
+				return
+			}
+			for _, p := range paired {
+				p := p
+				s.row(p.Name, pairedAbout(p), func() {
+					s.button("remote-remove-"+p.ID, locales.RemoteRemove(), false).Label(locales.RemoteRemoveLabel(p.Name)).OnClick(func() {
+						s.forgetPaired(p)
+					})
+				}, "paired computer remove forget")
+			}
+		})
 	})
 }
 
@@ -71,6 +110,7 @@ func pairedAbout(p app.PairedComputer) string {
 // may be made, and the system asked to keep it, the first time.
 func (s *shell) setRemote(on bool) {
 	s.remote.turning = &on
+	s.remoteChanged()
 	go func() {
 		err := s.a.Remote().SetOn(on)
 		s.update(func() {
@@ -79,8 +119,9 @@ func (s *shell) setRemote(on bool) {
 			// Windows Firewall's question: it's read again.
 			s.firewall.reread()
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 			}
+			s.remoteChanged()
 		})
 	}()
 }
@@ -92,10 +133,11 @@ func (s *shell) forgetPaired(p app.PairedComputer) {
 		err := s.a.Remote().Forget(p.ID)
 		s.update(func() {
 			if err != nil {
-				s.notes = append(s.notes, noticeOf(err))
+				s.pushNote(noticeOf(err))
 				return
 			}
-			s.notes = append(s.notes, notice(locales.RemoteRemoved(p.Name)))
+			s.pushNote(notice(locales.RemoteRemoved(p.Name)))
+			s.remoteChanged()
 		})
 	}()
 }

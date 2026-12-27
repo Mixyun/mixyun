@@ -67,6 +67,7 @@ func TestLyricsRomanized(t *testing.T) {
 		t.Fatalf("off: %q", got)
 	}
 	s.set.LyricsRomanize = map[string]string{"ko": settings.RomanizeUnder}
+	s.refreshPageView()
 	got := texts()
 	for i, line := range seoulLines {
 		if at := slices.Index(got, line.Text); at < 0 || at+1 >= len(got) || got[at+1] != seoulRoman[i] {
@@ -74,6 +75,7 @@ func TestLyricsRomanized(t *testing.T) {
 		}
 	}
 	s.set.LyricsRomanize = map[string]string{"ko": settings.RomanizeOnly}
+	s.refreshPageView()
 	if got := texts(); !slices.Contains(got, seoulRoman[1]) || slices.Contains(got, seoulLines[1].Text) {
 		t.Errorf("only: %q", got)
 	}
@@ -161,10 +163,12 @@ func TestLyricsRomanizedArabic(t *testing.T) {
 		t.Errorf("before Unison's: %q", got)
 	}
 	waiting.done, waiting.value = true, translated{lyrics.Translation{Lines: []lyrics.TranslatedLine{{Text: "My darling", Romanized: "habibi"}}}, true}
+	s.refreshPageView()
 	if got := texts(); !slices.Contains(got, "habibi") || slices.Contains(got, "hbibi") || slices.Contains(got, "My darling") {
 		t.Errorf("with Unison's: %q", got)
 	}
 	waiting.err, waiting.value = lyrics.ErrRateLimited, translated{}
+	s.refreshPageView()
 	if got := texts(); !slices.Contains(got, "hbibi") || slices.Contains(got, "Romanization isn't available right now.") {
 		t.Errorf("Unison failed: %q", got)
 	}
@@ -268,6 +272,7 @@ func TestNotchRomanized(t *testing.T) {
 		t.Errorf("only: %q", x.tt.Texts())
 	}
 	s.set.LyricsRomanize = map[string]string{"ko": settings.RomanizeUnder}
+	s.refreshChrome()
 	x.frame()
 	if !x.tt.HasText(seoulRoman[0]) || !x.tt.HasText(seoulLines[0].Text) {
 		t.Errorf("under: %q", x.tt.Texts())

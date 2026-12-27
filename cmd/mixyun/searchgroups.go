@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
@@ -459,6 +460,7 @@ func (s *shell) toggleSearchGroup(g searchSongGroup) {
 		for _, p := range g.platforms {
 			delete(st.expanded, trackIdentityKey(p.Source, p.Track))
 		}
+		s.refreshPageView()
 		return
 	}
 	if st.expanded == nil {
@@ -468,6 +470,7 @@ func (s *shell) toggleSearchGroup(g searchSongGroup) {
 	for _, p := range g.platforms {
 		st.expanded[trackIdentityKey(p.Source, p.Track)] = true
 	}
+	s.refreshPageView()
 }
 
 func (s *shell) pickSearchTrack(g searchSongGroup, chosen media.Track) {
@@ -485,6 +488,7 @@ func (s *shell) pickSearchTrack(g searchSongGroup, chosen media.Track) {
 		st.picked[k] = id
 		st.primary[k] = id
 	}
+	s.refreshPageView()
 }
 
 func (s *shell) activeGroupTrack(g searchSongGroup, order string) media.Track {
@@ -651,22 +655,21 @@ func (s *shell) trackQualityIndicator(t media.Track) (text string, problem bool)
 	return "", false
 }
 
-func (s *shell) searchBadge(c *ui.Context, text string, ink, border, bg ui.Color) {
-	ui.Text(c, text).FontSize(s.lk.captionSize()).TextColor(ink).Padding(1, 5).
-		Background(bg).Border(1, border).Radius(s.lk.radiusSm).SingleLine().Shrink(0)
+func (s *shell) searchBadge(text string, ink, border, bg style.Color) {
+	ui.Text(text).Style(style.FontSize(s.lk.captionSize()), style.TextColor(ink), style.Padding(1, 5), style.Background(bg), style.BorderWidth(1), style.BorderColor(border), style.Radius(s.lk.radiusSm), style.SingleLine(true), style.NoShrink(true))
 }
 
-func (s *shell) searchGroupList(c *ui.Context, key string, groups []searchSongGroup, tracks []media.Track, order string, o trackListOptions) {
+func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []media.Track, order string, o trackListOptions) {
 	if len(groups) == 0 {
 		empty := o.empty
 		if empty == "" {
 			empty = locales.TracksEmpty()
 		}
-		s.emptyLine(c, empty)
+		s.emptyLine(empty)
 		return
 	}
 	cur, hasCur := s.st.Current()
-	list := ui.Column(c.Key(key))
+	list := ui.Column().Key(key)
 	s.pickList(list, key, tracks)
 
 	variantH := s.searchVariantHeight()
@@ -679,11 +682,11 @@ func (s *shell) searchGroupList(c *ui.Context, key string, groups []searchSongGr
 		}
 		heights[i] = h
 	}
-	from, to, before, after := s.nearVariableRows(c, key, list, heights)
+	from, to, before, after := s.nearVariableRows(key, list, heights)
 
 	list.Children(func() {
 		if before > 0 {
-			ui.Box(c).Height(before)
+			ui.Box().Style(style.Height(before))
 		}
 		for i := from; i < to; i++ {
 			g := groups[i]
@@ -692,61 +695,62 @@ func (s *shell) searchGroupList(c *ui.Context, key string, groups []searchSongGr
 			rowOpts := o
 			rowOpts.rowKey = func(int, media.Track) string { return uiKey }
 			if len(g.platforms) == 1 {
-				ui.Column(c.Key(key + "-wrap-" + uiKey)).Children(func() {
-					s.trackRow(c, key, i, active, tracks, hasCur && cur.Track.ID == active.ID, rowOpts)
+				ui.Column().Key(key + "-wrap-" + uiKey).Children(func() {
+					s.trackRow(key, i, active, tracks, hasCur && cur.Track.ID == active.ID, rowOpts)
 				})
 				continue
 			}
 
 			expanded := s.isSearchGroupExpanded(g)
 			current := hasCur && (cur.Track.ID == active.ID || g.containsTrackID(cur.Track.ID))
-			rowOpts.titleBadge = func(c *ui.Context, _ int, t media.Track, ink, sub ui.Color) {
-				if s.phone.on || s.catalogWidth(c) < s.lk.size(43) {
+			rowOpts.titleBadge = func(_ int, t media.Track, ink, sub style.Color) {
+				if s.phone.on || s.catalogWidth() < s.lk.size(43) {
 					return
 				}
 				if ver := searchGroupVersionText(t); ver != "" {
-					s.searchBadge(c, ver, sub, s.lk.border, ui.Color{})
+					s.searchBadge(ver, sub, s.lk.border, style.Color{})
 				}
 				if t.Video {
 					label := locales.SearchGroupVideo()
 					if t.VideoType == media.VideoOfficial {
 						label = locales.SearchGroupOfficialVideo()
 					}
-					s.searchBadge(c, label, sub, s.lk.border, ui.Color{})
+					s.searchBadge(label, sub, s.lk.border, style.Color{})
 				}
 				if qText, isProb := s.trackQualityIndicator(t); qText != "" {
 					qInk := sub
 					if isProb {
 						qInk = s.lk.danger
 					}
-					s.searchBadge(c, qText, qInk, qInk.Alpha(0.45), ui.Color{})
+					s.searchBadge(qText, qInk, qInk.Alpha(0.45), style.Color{})
 				}
 			}
-			rowOpts.sourceSlot = func(c *ui.Context, idx int, t media.Track, rowCurrent bool) {
-				s.groupSourcesButton(c, key, idx, uiKey, g, t, expanded, rowCurrent, o.activePlay)
+			rowOpts.sourceSlot = func(idx int, t media.Track, rowCurrent bool) {
+				s.groupSourcesButton(key, idx, uiKey, g, t, expanded, rowCurrent, o.activePlay)
 			}
 
-			ui.Column(c.Key(key + "-wrap-" + uiKey)).Children(func() {
-				s.trackRow(c, key, i, active, tracks, current, rowOpts)
+			ui.Column().Key(key + "-wrap-" + uiKey).Children(func() {
+				s.trackRow(key, i, active, tracks, current, rowOpts)
 				if expanded {
-					s.searchGroupVariants(c, key, i, uiKey, g, active, tracks, o)
+					s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
 				}
 			})
 		}
 		if after > 0 {
-			ui.Box(c).Height(after)
+			ui.Box().Style(style.Height(after))
 		}
 	})
 }
 
-func (s *shell) nearVariableRows(c *ui.Context, key string, e ui.Element, heights []float32) (from, to int, before, after float32) {
+func (s *shell) nearVariableRows(key string, e ui.Element, heights []float32) (from, to int, before, after float32) {
+	c := ui.Current()
 	var total float32
 	for _, h := range heights {
 		total += h
 	}
-	_, winH := c.Size()
+	winH := c.Size().Peek().Height
 	previous, known := s.listTops[key]
-	top := s.followMoves(c, key, e)
+	top := s.followMoves(key, e)
 	margin := winH
 	if known && total > winH && e.Bounds().H > 0 {
 		travel := float32(math.Abs(float64(top - previous)))
@@ -777,7 +781,7 @@ func (s *shell) nearVariableRows(c *ui.Context, key string, e ui.Element, height
 	return from, to, before, after
 }
 
-func (s *shell) groupSourcesButton(c *ui.Context, key string, i int, uiKey string, g searchSongGroup, active media.Track, expanded, current bool, activePlay *searchPlayTarget) {
+func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSongGroup, active media.Track, expanded, current bool, activePlay *searchPlayTarget) {
 	k := &s.lk
 	unique := uniqueGroupSources(g.platforms)
 	label := locales.SearchGroupSources(len(unique))
@@ -785,51 +789,68 @@ func (s *shell) groupSourcesButton(c *ui.Context, key string, i int, uiKey strin
 		label = locales.VersionsCount(len(g.platforms))
 	}
 	height := max(float32(26), k.captionSize()+12)
-	btn := s.buttonBase(c.Key(key+"-expand-"+uiKey)).
-		Height(height).Padding(0, 8).Gap(5).Radius(k.round(height)).Tooltip(label).
-		Label(label).Expanded(expanded).Cursor(ui.CursorPointer).Shrink(0)
+	btnAttrs := []style.Attr{
+		style.Height(height), style.Padding(0, 8), style.Gap(5), style.Radius(k.round(height)),
+		style.Cursor(style.CursorPointer), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(k.border),
+		style.Background(k.surface2), style.Hover(style.Background(k.hover), style.BorderColor(k.outline), style.TextColor(k.text)),
+	}
 	ink := k.muted
 	switch {
 	case current && k.tonal:
 		ink = k.selectedText
-		btn.Background(k.selectedSub.Alpha(0.18)).Border(1, k.selectedSub.Alpha(0.4))
+		btnAttrs = append(btnAttrs, style.Background(k.selectedSub.Alpha(0.18)), style.BorderColor(k.selectedSub.Alpha(0.4)))
 	case current:
 		ink = k.accentText
-		btn.Background(k.accentText.Alpha(0.16)).Border(1, k.accentText.Alpha(0.35))
+		btnAttrs = append(btnAttrs, style.Background(k.accentText.Alpha(0.16)), style.BorderColor(k.accentText.Alpha(0.35)))
 	case expanded:
 		ink = k.accent
-		btn.Background(k.accent.Alpha(0.14)).Border(1, k.accent.Alpha(0.45))
-	case btn.Hovered():
-		ink = k.text
-		btn.Background(k.hover).Border(1, k.outline)
-	default:
-		btn.Background(k.surface2).Border(1, k.border)
+		btnAttrs = append(btnAttrs, style.Background(k.accent.Alpha(0.14)), style.BorderColor(k.accent.Alpha(0.45)))
 	}
-	if activePlay != nil && (btn.Pressed() || btn.FocusVisible()) {
-		*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+	btnAttrs = append(btnAttrs, style.TextColor(ink))
+	btn := s.buttonBase().Style(btnAttrs...).Label(label).Expanded(expanded)
+	if !s.phone.on {
+		btn.Tooltip(label)
 	}
-	if btn.Clicked() {
+	if activePlay != nil {
+		mark := func() {
+			*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		}
+		btn.OnFocus(func(focused bool) {
+			if focused {
+				mark()
+			}
+		})
+		btn.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress {
+				mark()
+			}
+		})
+	}
+	btn.OnClick(func() {
+		if activePlay != nil {
+			*activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+		}
 		s.toggleSearchGroup(g)
-	}
+	})
 	btn.Children(func() {
 		text := label
-		if !s.phone.on && s.catalogWidth(c) < k.size(43) {
-			s.sourceMark(c, active.Source, current)
+		if !s.phone.on && s.catalogWidth() < k.size(43) {
+			s.sourceMark(active.Source, current)
 			text = count(len(g.platforms))
 		} else {
 			for _, src := range unique[:min(len(unique), 4)] {
-				s.sourceMark(c, src, current)
+				s.sourceMark(src, current)
 			}
 			if s.phone.on {
 				text = count(len(g.platforms))
 			}
 		}
-		ui.Text(c, text).FontSize(k.captionSize()).TextColor(ink).SingleLine().Shrink(0)
+		ui.Text(text).Style(style.FontSize(k.captionSize()), style.SingleLine(true), style.NoShrink(true))
 		chevron := "chevronRight"
 		if expanded {
 			chevron = "chevronDown"
 		}
-		ui.Icon(c, icon(chevron)).FontSize(13).TextColor(ink).Shrink(0)
+		ui.Icon(icon(chevron)).Style(style.FontSize(13), style.NoShrink(true))
 	})
 }
 
@@ -851,11 +872,11 @@ func (s *shell) searchVariantHeight() float32 {
 	return max(52, 20+2.5*s.lk.smallSize())
 }
 
-func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey string, g searchSongGroup, active media.Track, tracks []media.Track, o trackListOptions) {
+func (s *shell) searchGroupVariants(key string, i int, uiKey string, g searchSongGroup, active media.Track, tracks []media.Track, o trackListOptions) {
 	k := &s.lk
 	cur, hasCur := s.st.Current()
 	leftPad := float32(48)
-	compact := !s.phone.on && s.catalogWidth(c) < k.size(43)
+	compact := !s.phone.on && s.catalogWidth() < k.size(43)
 	if compact {
 		leftPad = 0
 	} else if s.phone.on {
@@ -863,9 +884,8 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 	}
 	showOriginalTag := g.hasVariantTag()
 	currentGroup := hasCur && g.containsTrackID(cur.Track.ID)
-	ui.Column(c.Key(key+"-drawer-"+uiKey)).
-		Margin(2, 8, 8, leftPad).Padding(6, 6).Gap(4).
-		Background(k.surface).Border(1, k.border).Radius(k.radiusSm).
+	ui.Column().Key(key+"-drawer-"+uiKey).
+		Style(style.Margin(2, 8, 8, leftPad), style.Padding(6, 6), style.Gap(4), style.Background(k.surface), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radiusSm)).
 		Children(func() {
 			for vi, p := range g.platforms {
 				t := p.Track
@@ -877,17 +897,20 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 				if s.a.IsDisliked(t.ID) || s.missingFile(t) || s.hides(t) {
 					ink = k.muted
 				}
-				row := ui.Row(c.Key(key+"-variant-"+variantKey)).Padding(2, 4).Gap(6).Radius(k.radiusSm).AlignItems(ui.Center)
+				rowAttrs := []style.Attr{style.Padding(2, 4), style.Gap(6), style.Radius(k.radiusSm), style.Align(style.Center)}
 				if !s.phone.on {
-					row.Height(s.searchVariantHeight())
+					rowAttrs = append(rowAttrs, style.Height(s.searchVariantHeight()))
 				}
 				switch {
 				case isPlaying:
-					row.Background(k.selected)
+					rowAttrs = append(rowAttrs, style.Background(k.selected))
 					ink, sub = k.selectedText, k.selectedSub
 				case isSelected:
-					row.Background(k.accent.Alpha(0.12))
+					rowAttrs = append(rowAttrs, style.Background(k.accent.Alpha(0.12)))
 				}
+				row := ui.Row().Key(key + "-variant-" + variantKey).Style(rowAttrs...)
+				hovered := ui.NewSignal(false)
+				row.OnHover(hovered.Set)
 				menu := func(m *ui.Menu) {
 					s.recordingMenu(m, g, t)
 					s.trackMenu(m, t)
@@ -896,19 +919,28 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					}
 				}
 				row.ContextMenu(menu)
-				hovered := hovers(c, row)
 				row.Children(func() {
-					pickBtn := s.buttonBase(c.Key(key+"-variant-pick-"+variantKey)).
-						Grow(1).MinWidth(0).Padding(6, 8).Gap(10).Radius(k.radiusSm).
-						Justify(ui.Start).AlignItems(ui.Center).
-						Label(locales.SearchGroupPickLabel(srcLabel, t.Title)).Cursor(ui.CursorPointer)
-					if !isPlaying && pickBtn.Hovered() {
-						pickBtn.Background(k.hover)
+					pickBtn := s.buttonBase().
+						Style(style.Grow(1), style.MinWidth(0), style.Padding(6, 8), style.Gap(10), style.Radius(k.radiusSm), style.Justify(style.Start), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(k.hover))).Label(locales.SearchGroupPickLabel(srcLabel, t.Title))
+					if o.activePlay != nil {
+						mark := func() {
+							*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+						}
+						pickBtn.OnFocus(func(focused bool) {
+							if focused {
+								mark()
+							}
+						})
+						pickBtn.OnPointer(func(ev ui.PointerEvent) {
+							if ev.Kind == ui.PointerPress {
+								mark()
+							}
+						})
 					}
-					if o.activePlay != nil && (pickBtn.Pressed() || pickBtn.FocusVisible()) {
-						*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
-					}
-					if pickBtn.Clicked() {
+					pickBtn.OnClick(func() {
+						if o.activePlay != nil {
+							*o.activePlay = searchPlayTarget{trackID: active.ID, index: i, pivot: searchPivots[s.searchPivot]}
+						}
 						s.pickSearchTrack(g, t)
 						if isPlaying {
 							s.p.Toggle()
@@ -917,36 +949,36 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							playList[i] = t
 							s.playTracks(playList, i)
 						}
-					}
+					})
 					pickBtn.Children(func() {
-						s.sourceMark(c, p.Source, isPlaying)
+						s.sourceMark(p.Source, isPlaying)
 						if !compact {
-							ui.Text(c, srcLabel).FontSize(k.smallSize()).FontWeight(k.leadWeight()).TextColor(ink).SingleLine().MaxWidth(k.size(10)).Tooltip(srcLabel).Shrink(0)
+							ui.Text(srcLabel).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.TextColor(ink), style.SingleLine(true), style.MaxWidth(k.size(10)), style.NoShrink(true)).Tooltip(srcLabel)
 						}
-						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-							ui.Row(c).Gap(6).MinWidth(0).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, t.Title).FontSize(k.smallSize()).TextColor(ink).SingleLine().MinWidth(0).Tooltip(t.Title)
-								s.explicitMark(c, t, sub)
+						ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+							ui.Row().Style(style.Gap(6), style.MinWidth(0), style.Align(style.Center)).Children(func() {
+								ui.Text(t.Title).Style(style.FontSize(k.smallSize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(t.Title)
+								s.explicitMark(t, sub)
 								if ver := searchGroupVersionText(t); ver != "" {
-									s.searchBadge(c, ver, sub, k.border, ui.Color{})
+									s.searchBadge(ver, sub, k.border, style.Color{})
 								} else if showOriginalTag && !t.Video {
-									s.searchBadge(c, locales.SearchGroupVersion(string(match.VersionOriginal)), sub, k.border, ui.Color{})
+									s.searchBadge(locales.SearchGroupVersion(string(match.VersionOriginal)), sub, k.border, style.Color{})
 								}
 								if t.Video {
 									vLabel := locales.SearchGroupVideo()
 									if t.VideoType == media.VideoOfficial {
 										vLabel = locales.SearchGroupOfficialVideo()
 									}
-									s.searchBadge(c, vLabel, sub, k.border, ui.Color{})
+									s.searchBadge(vLabel, sub, k.border, style.Color{})
 								}
 								if s.a.RecordingChoice(t.ID).Preferred {
-									s.searchBadge(c, locales.SearchGroupPreferred(), sub, k.border, ui.Color{})
+									s.searchBadge(locales.SearchGroupPreferred(), sub, k.border, style.Color{})
 								} else if isSelected {
 									selInk, selBorder := k.accent, k.accent.Alpha(0.5)
 									if isPlaying && !k.tonal {
 										selInk, selBorder = k.accentText, k.accentText.Alpha(0.6)
 									}
-									s.searchBadge(c, locales.SearchGroupSelected(), selInk, selBorder, ui.Color{})
+									s.searchBadge(locales.SearchGroupSelected(), selInk, selBorder, style.Color{})
 								}
 							})
 							var meta []string
@@ -955,7 +987,7 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 							}
 							qText, isProb := s.trackQualityIndicator(t)
 							if isPlaying && s.st.Source != nil {
-								if line := s.currentQuality(c, t); line != "" {
+								if line := s.currentQuality(t); line != "" {
 									qText, isProb = line, false
 								}
 							}
@@ -972,36 +1004,43 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 								meta = append(meta, plays)
 							}
 							if len(meta) > 0 || isProb {
-								ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+								ui.Row().Style(style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
 									if len(meta) > 0 {
 										line := strings.Join(meta, " · ")
-										ui.Text(c, line).FontSize(k.captionSize()).TextColor(sub).SingleLine().MinWidth(0).Tooltip(line)
+										ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(sub), style.SingleLine(true), style.MinWidth(0)).Tooltip(line)
 									}
 									if isProb {
-										ui.Text(c, qText).FontSize(k.captionSize()).TextColor(k.danger).SingleLine().Shrink(0)
+										ui.Text(qText).Style(style.FontSize(k.captionSize()), style.TextColor(k.danger), style.SingleLine(true), style.NoShrink(true))
 									}
 								})
 							}
 						})
 						if t.DurationMs > 0 {
-							ui.Text(c, clockLength(ms(t.DurationMs))).FontSize(k.captionSize()).TextColor(sub).FontFeatures("tnum").Shrink(0)
+							ui.Text(clockLength(ms(t.DurationMs))).Style(style.FontSize(k.captionSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.NoShrink(true))
 						}
 					})
 					if currentGroup && s.st.CanSwitchSource(t) && !s.missingFile(t) && !s.hides(t) {
-						if s.button(c, key+"-variant-switch-"+variantKey, locales.SearchGroupSwitch(), false).Height(30).PaddingX(10).Clicked() {
+						s.button(key+"-variant-switch-"+variantKey, locales.SearchGroupSwitch(), false).Style(style.Height(30), style.Padding(0, 10, 0, 10)).OnClick(func() {
 							s.p.SwitchSource(cur.UID, cur.Track.ID, t, locales.SearchGroupSwitchFailed())
-						}
+						})
 					}
-					s.downloadMark(c, key+"-variant-dl-"+variantKey, t, isPlaying)
-					switch {
-					case s.a.IsDisliked(t.ID):
-						s.dislikeButton(c, key+"-variant-dislike-"+variantKey, t, 14)
-					case hovered || s.a.IsLiked(t.ID):
-						s.likeButton(c, key+"-variant-like-"+variantKey, t, 14)
+					s.downloadMark(key+"-variant-dl-"+variantKey, t, isPlaying)
+					liked := s.a.IsLiked(t.ID)
+					if s.a.IsDisliked(t.ID) {
+						s.dislikeButton(key+"-variant-dislike-"+variantKey, t, 14)
+					} else {
+						ui.Show(func() bool { return hovered.Get() || liked }, func() {
+							s.likeButton(key+"-variant-like-"+variantKey, t, 14)
+						})
 					}
-					more := s.iconButton(c, key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
-					if !hovered && !more.FocusVisible() && !onPhone {
-						more.Opacity(0)
+					more := s.iconButton(key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
+					if !onPhone {
+						more.Style(style.Opacity(func() float32 {
+							if hovered.Get() {
+								return 1
+							}
+							return 0
+						}), style.FocusVisible(style.Opacity(1)))
 					}
 				})
 			}

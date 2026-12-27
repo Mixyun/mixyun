@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -21,58 +22,65 @@ const overlayWords = "overlay obs stream streaming streamer browser source now p
 
 // overlayRows turn the server of overlays on and off, and, while it's on,
 // choose its port and show the addresses to copy.
-func (s *shell) overlayRows(c *ui.Context) {
-	s.row(c, locales.OverlayTitle(), locales.OverlayAbout(), func() {
-		if s.switchOf(c.Key("overlay-server"), &s.set.OverlayServer).Label(locales.OverlayLabel()).Changed() {
-			s.save()
-		}
-	}, overlayWords)
-	if !s.set.OverlayServer {
-		return
-	}
-	k := &s.lk
-	s.rowWith(c, locales.OverlayPortTitle(), func() {
-		ui.Text(c, locales.OverlayPortDescription())
-	}, func() {
-		if s.set.OverlayPort != settings.DefaultOverlayPort && s.link(c, "overlay-port-reset", locales.OverlayPortReset()) {
-			s.set.OverlayPort = settings.DefaultOverlayPort
-			delete(s.drafts, "overlay-port")
-			s.save()
-		}
-		in, _ := s.settingInput(c, "overlay-port", strconv.Itoa(s.set.OverlayPort), func(v string) {
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 1024 || n > 65535 {
-				s.notes = append(s.notes, noticeOf(errors.New(locales.OverlayPortRange())))
-				delete(s.drafts, "overlay-port")
-				return
-			}
-			s.set.OverlayPort = n
+func (s *shell) overlayRows() {
+	on := ui.NewSignal(s.set.OverlayServer)
+	s.row(locales.OverlayTitle(), locales.OverlayAbout(), func() {
+		el := s.pointerKeys(ui.Switch(on, "").Label(locales.OverlayLabel()))
+		el.OnChange(func() {
+			s.set.OverlayServer = on.Peek()
 			s.save()
 		})
-		in.Width(90).MaxLength(5).Label(locales.OverlayPortTitle())
 	}, overlayWords)
-	st := s.svc.System.OverlayStatus()
-	if st.Err != "" {
-		s.rowWith(c, locales.OverlayAddressTitle(), func() {
-			ui.Text(c, locales.OverlayAddressProblem(st.Err)).TextColor(k.danger)
-		}, func() {}, overlayWords)
-		return
-	}
-	if !st.On {
-		return
-	}
-	base := "http://" + st.Addr
-	for _, a := range []struct{ key, title, path, what string }{
-		{"overlay-page", locales.OverlayBrowserSourceTitle(), "/overlay", locales.OverlayBrowserSourceNote()},
-		{"overlay-data", locales.OverlayDataTitle(), "/now-playing", locales.OverlayDataNote()},
-	} {
-		s.rowWith(c, a.title, func() {
-			ui.Text(c, base+a.path).TextColor(k.text)
-			ui.Text(c, a.what)
+	ui.Show(on, func() {
+		k := &s.lk
+		s.rowWith(locales.OverlayPortTitle(), func() {
+			ui.Text(locales.OverlayPortDescription())
 		}, func() {
-			if s.button(c, a.key, locales.OverlayCopy(), false).Clicked() {
-				copyText(base + a.path)
+			if s.set.OverlayPort != settings.DefaultOverlayPort {
+				s.settingsLink("overlay-port-reset", locales.OverlayPortReset(), func() {
+					s.set.OverlayPort = settings.DefaultOverlayPort
+					delete(s.drafts, "overlay-port")
+					s.save()
+				})
 			}
+			in, _ := s.settingInput("overlay-port", strconv.Itoa(s.set.OverlayPort), func(v string) {
+				n, err := strconv.Atoi(v)
+				if err != nil || n < 1024 || n > 65535 {
+					s.pushNote(noticeOf(errors.New(locales.OverlayPortRange())))
+					delete(s.drafts, "overlay-port")
+					return
+				}
+				s.set.OverlayPort = n
+				s.save()
+			})
+			in.MaxLength(5)
+			in.Element = in.Element.Key("overlay-port")
+			in.Element.Style(style.Width(90)).Label(locales.OverlayPortTitle())
 		}, overlayWords)
-	}
+		st := s.svc.System.OverlayStatus()
+		if st.Err != "" {
+			s.rowWith(locales.OverlayAddressTitle(), func() {
+				ui.Text(locales.OverlayAddressProblem(st.Err)).Style(style.TextColor(k.danger))
+			}, func() {}, overlayWords)
+			return
+		}
+		if !st.On {
+			return
+		}
+		base := "http://" + st.Addr
+		for _, a := range []struct{ key, title, path, what string }{
+			{"overlay-page", locales.OverlayBrowserSourceTitle(), "/overlay", locales.OverlayBrowserSourceNote()},
+			{"overlay-data", locales.OverlayDataTitle(), "/now-playing", locales.OverlayDataNote()},
+		} {
+			a := a
+			s.rowWith(a.title, func() {
+				ui.Text(base + a.path).Style(style.TextColor(k.text))
+				ui.Text(a.what)
+			}, func() {
+				s.button(a.key, locales.OverlayCopy(), false).OnClick(func() {
+					copyText(base + a.path)
+				})
+			}, overlayWords)
+		}
+	})
 }

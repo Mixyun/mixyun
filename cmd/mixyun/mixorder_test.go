@@ -67,12 +67,12 @@ func dragTrack(t *testing.T, s *shell, tt *ui.Tester, from, onto string) {
 	if !ok || !ok2 {
 		t.Fatalf("the list doesn't show %q and %q: %q", from, onto, tt.Texts())
 	}
-	tt.Press(a.X+4, a.Y+4)
+	tt.Press(ui.Point{X: a.X + 4, Y: a.Y + 4}, 0)
 	for step := float32(1); step <= 8; step++ {
-		tt.Move(a.X+4, a.Y+4+(b.Y-a.Y)*step/8)
+		tt.MoveTo(ui.Point{X: a.X + 4, Y: a.Y + 4 + (b.Y-a.Y)*step/8})
 		tt.Frame()
 	}
-	tt.Release(b.X+4, b.Y+4)
+	tt.Release(ui.Point{X: b.X + 4, Y: b.Y + 4})
 	s.drain()
 	tt.Frame()
 }
@@ -112,7 +112,7 @@ func TestMoveInMixWithKeys(t *testing.T) {
 	if got, want := mixOrder(t, s, id), []int{1, 2, 0, 3}; !slices.Equal(got, want) {
 		t.Errorf("after Alt+Down twice, the mix holds %v, want %v", got, want)
 	}
-	if info, _ := tt.Access(lead); !info.Focused {
+	if info, _ := tt.AccessNamed(lead); !info.Focused {
 		t.Errorf("the focus didn't follow the track down")
 	}
 	tt.Key(ui.Alt, ui.KeyUp)
@@ -154,7 +154,7 @@ func TestSortedMixStays(t *testing.T) {
 func focusOn(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	for range 150 {
-		if info, _ := tt.Access(label); info.Focused {
+		if info, _ := tt.AccessNamed(label); info.Focused {
 			return
 		}
 		tt.Key(0, ui.KeyTab)
