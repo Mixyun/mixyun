@@ -1727,7 +1727,7 @@ func TestSearchAgainOnPhones(t *testing.T) {
 	}
 	tt := testerOf(t, s, 360, 800)
 	show(s, tt, searchPath("boards of canada"))
-	s.searchBox.Focus()
+	s.focusSearch()
 	tt.Frame()
 	s.setSearchQuery("")
 	tt.Frame()
