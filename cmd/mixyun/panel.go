@@ -149,26 +149,26 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	if upcomingOnly {
 		scrollAttrs = append(scrollAttrs, mygostyle.Padding(0, 0, 16, 0))
 	}
-	scrollState := ui.NewScrollState()
-	scroll := ui.ScrollView().Style(scrollAttrs...).TrackScroll(scrollState)
-	seen := false
-	ui.Watch(func() float32 { return scrollState.Y() }, func(y, _ float32) {
-		if !seen {
-			seen = true
-			return
+	// The queue can contain the same track more than once. Its UID follows
+	// the entry as the playing position and upcoming order change.
+	const empty = -1
+	items := make([]int, 0, upcoming+2)
+	if _, ok := s.st.Current(); ok && !upcomingOnly {
+		items = append(items, at)
+	}
+	for i := at + 1; i < len(q); i++ {
+		items = append(items, i)
+	}
+	if upcoming == 0 {
+		items = append(items, empty)
+	}
+	ui.List(items, func(i int) string {
+		if i == empty {
+			return ""
 		}
-		if s.scrollRev == nil {
-			return
-		}
-		c := ui.Current()
-		c.Post(func() { s.scrollRev.Set(s.scrollRev.Peek() + 1) })
-	})
-	scroll.Children(func() {
-		if cur, ok := s.st.Current(); ok && !upcomingOnly {
-			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
-			s.queueRow(at, cur, true)
-		}
-		if upcoming == 0 {
+		return q[i].UID
+	}, func(i int, _ ui.ListRow) {
+		if i == empty {
 			text := locales.PanelQueueEmpty()
 			if at < 0 {
 				text = locales.PanelQueueStart()
@@ -176,36 +176,17 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 			ui.Text(text).Style(mygostyle.FontSize(k.bodySize()), mygostyle.TextColor(k.muted), mygostyle.Padding(16, 8))
 			return
 		}
-		if upcomingOnly {
-			at++
-			s.queueRow(at, q[at], false)
-			upcoming--
+		if i == at {
+			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
+		}
+		if i == at+1 && !upcomingOnly {
+			ui.Box().Style(mygostyle.Height(12))
+		}
+		s.queueRow(i, q[i], i == at)
+		if i == at+1 && upcomingOnly {
 			ui.Box().Style(mygostyle.Height(1), mygostyle.Background(withAlpha(k.text, 0.19)), mygostyle.Margin(4, 8, 8, 8))
 		}
-		listAttrs := []mygostyle.Attr{}
-		if !upcomingOnly {
-			listAttrs = append(listAttrs, mygostyle.Margin(12, 0, 0, 0))
-		}
-		list := ui.Column().Key("queue-upcoming").Style(listAttrs...)
-		list.Children(func() {
-			type rowRange struct{ from, to int }
-			ui.DynamicOn(func() rowRange {
-				_ = s.pageViewKey()
-				from, to := s.nearRows("queue-upcoming", list, upcoming, queueRowHeight)
-				return rowRange{from, to}
-			}, func(rg rowRange) {
-				if rg.from > 0 {
-					ui.Box().Style(mygostyle.Height(float32(rg.from) * queueRowHeight))
-				}
-				for i := at + 1 + rg.from; i < at+1+rg.to; i++ {
-					s.queueRow(i, q[i], false)
-				}
-				if rg.to < upcoming {
-					ui.Box().Style(mygostyle.Height(float32(upcoming-rg.to) * queueRowHeight))
-				}
-			})
-		})
-	})
+	}).EstimatedRowHeight(queueRowHeight).Style(scrollAttrs...)
 }
 
 // queueRowHeight is the height of an entry of the queue.
@@ -726,9 +707,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if o.sheet {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
-	list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-		if where == "page" {
-		}
+	buildLine := func(i int, _ ui.ListRow) {
 		if i == len(ly.Lines) {
 			if o.stage != nil {
 				s.stageCredit(ly)
@@ -940,6 +919,26 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				s.seekLine(line, s.lyricsShift(t, ly))
 			}
 		})
+	}
+	// Observe reading gestures on the parent. OnScroll on a List would
+	// replace MyGo's wheel and touchpad handling.
+	var list *ui.ListElement[int, int]
+	ui.Column().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnScroll(func(ev ui.ScrollEvent) bool {
+		if !o.sheet || ev.DY != 0 {
+			// Changing reading mode can remove the hit lyric before MyGo
+			// dispatches the same event to its list.
+			c.Post(func() {
+				if list.Valid() {
+					markRead()
+				}
+			})
+		}
+		if largePage {
+			return s.scrollsInside(ev)
+		}
+		return false
+	}).Children(func() {
+		list = ui.List(items, func(i int) int { return i }, buildLine)
 	})
 	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
 	view.list = list
@@ -1054,21 +1053,6 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 		})
 	}
-	// Lyrics the user scrolls, to read back say, stop following the song
-	// for a while, and never pull the page they're on.
-	list.OnScroll(func(ev ui.ScrollEvent) bool {
-		if !o.sheet || ev.DY != 0 {
-			markRead()
-		}
-		// OnScroll replaces the virtual list's wheel handler. Move its
-		// tracked viewport as well as suspending automatic following.
-		if largePage && ev.DY != 0 {
-			sc := view.scroll
-			sc.ScrollTo(0, min(max(sc.Y()+ev.DY, 0), sc.MaxY()))
-			return true
-		}
-		return s.scrollsInside(ev)
-	})
 	if !o.sheet {
 		list.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerMove {

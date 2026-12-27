@@ -18,7 +18,6 @@ func TestScrollKeepsOverlappingTrackRows(t *testing.T) {
 	sc := ui.NewScrollState()
 	s.here.scroll = sc
 	tt := ui.NewTester(func() {
-		s.trackPageScroll()
 		ui.ScrollView().TrackScroll(sc).Children(func() {
 			s.trackList("overlap", tracks, trackListOptions{sourceSlot: func(i int, _ media.Track, _ bool) {
 				mounts[i]++

@@ -42,20 +42,17 @@ func (s *shell) topBar(edges playbackEdges) {
 			s.refreshButton()
 		})
 		type barKey struct {
-			rev, scroll uint64
-			path        string
+			rev  uint64
+			path string
 		}
 		fade := s.barHeadFade(k.spring(false))
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch)).Children(func() {
 			ui.DynamicOn(func() barKey {
-				var rev, scroll uint64
+				var rev uint64
 				if s.pageHeadRev != nil {
 					rev = s.pageHeadRev.Get()
 				}
-				if s.scrollRev != nil {
-					scroll = s.scrollRev.Get()
-				}
-				return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
+				return barKey{rev: rev, path: s.router.Path()}
 			}, func(_ barKey) { s.topBarHead(fade) })
 		})
 		if s.desktopPlaying() {

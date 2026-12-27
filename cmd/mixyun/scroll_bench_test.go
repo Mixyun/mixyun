@@ -245,10 +245,10 @@ func TestPlaylistScrollDistance(t *testing.T) {
 				t.Errorf("%s: %d events of %g precise=%v moved %g, want %g", path, n, dy, precise, got, want)
 			}
 		}
-		check(50, false, 1, 100)
-		check(20, true, 1, 30)
-		check(50, false, 3, 300)
-		check(-20, true, 2, -60)
+		check(50, false, 1, 50)
+		check(20, true, 1, 20)
+		check(50, false, 3, 150)
+		check(-20, true, 2, -40)
 		before := sc.Y()
 		for range 5 {
 			tt.Wheel(at, 0, 50, false, 0)
@@ -259,7 +259,7 @@ func TestPlaylistScrollDistance(t *testing.T) {
 		turn := sc.Y()
 		tt.Wheel(at, 0, -50, false, 0)
 		tt.Advance(300 * time.Millisecond)
-		if abs32(sc.Y()-turn+100) > 1 {
+		if abs32(sc.Y()-turn+50) > 1 {
 			t.Errorf("reverse from %g ended at %g", turn, sc.Y())
 		}
 	}

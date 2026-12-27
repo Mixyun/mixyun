@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -139,15 +140,19 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	src := &scriptedArt{}
 	s.art.src = src
 	mounts, releases := 0, 0
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
-		s.shelf("albums", "Albums", func() {
-			s.nearShelfTiles("albums", 40, func(i int) {
-				if i == 1 {
-					mounts++
-					ui.OnCleanup(func() { releases++ })
-				}
-				s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+		ui.ScrollView().TrackScroll(page).Children(func() {
+			s.shelf("albums", "Albums", func() {
+				s.nearShelfTiles("albums", 40, func(i int) {
+					if i == 1 {
+						mounts++
+						ui.OnCleanup(func() { releases++ })
+					}
+					s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+				})
 			})
+			ui.Box().Style(style.Height(1200))
 		})
 	}, 1280, 820)
 	defer tt.Close()
@@ -163,11 +168,11 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 		tt.Frame()
 	}
 	before := mounts
-	for range 4 {
-		s.scrollRev.Set(s.scrollRev.Peek() + 1)
+	for i := range 4 {
+		page.ScrollTo(0, float32(i+1)*10)
 		tt.Frame()
 	}
-	if mounts != before {
+	if page.Y() != 40 || mounts != before {
 		t.Errorf("vertical scrolling remounted a visible tile %d times", mounts-before)
 	}
 	st := s.shelfScroll["/ albums"]

@@ -280,7 +280,6 @@ func (s *shell) pageScroll(content func()) {
 		track = s.showPage(page)
 		s.scrollBack(track)
 	}
-	s.trackPageScroll()
 	page.Children(func() {
 		if track != nil && !onPhone {
 			s.pullStrip()

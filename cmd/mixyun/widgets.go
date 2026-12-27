@@ -1,8 +1,6 @@
 package main
 
 import (
-	"math"
-
 	"strings"
 	"unicode/utf8"
 
@@ -552,6 +550,9 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 		style.NoShrink(true), style.Overflow(style.Clip),
 		style.Background(k.surface3),
 	)
+	if len(images) == 0 && key != "sleeve" {
+		return frame
+	}
 	frame.Children(func() {
 		ui.Dynamic(func() {
 			visible := frame.InView(ui.InViewOptions{}).Get()
@@ -584,90 +585,28 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	return frame
 }
 
-// pageViewKey is what the virtualized rows and shelves follow: where the
-// page scrolled and the window's size, so that rows near the view rebuild
-// as it moves.
-type pageViewKey struct {
-	rev, w, h uint64
-}
-
-func (s *shell) pageViewKey() pageViewKey {
-	c := ui.Current()
-	sz := c.Size().Get()
-	var rev uint64
-	if s.scrollRev != nil {
-		rev = s.scrollRev.Get()
-	}
-	return pageViewKey{rev, uint64(sz.Width), uint64(sz.Height)}
-}
-
-// trackPageScroll wakes the virtualized rows and shelves in the next
-// frame after the page scrolls, before it lays them out.
-func (s *shell) trackPageScroll() {
-	c := ui.Current()
-	sc := s.pageScrolled()
-	type pos struct{ x, y float32 }
-	first := true
-	ui.Watch(func() pos { return pos{sc.X(), sc.Y()} }, func(v, prev pos) {
-		if first {
-			first = false
-			return
+// pageRows lets the surrounding page own scrolling. MyGo mounts just
+// the rows near its viewport. Split embedded lists below MyGo's limit
+// of 4096 rows per layout, including on jumps to the end of a long page.
+func pageRows(n int, height float32, expanded []bool, row func(int)) {
+	const batch = 1024
+	for start := 0; start < n; start += batch {
+		items := make([]int, min(n-start, batch))
+		for i := range items {
+			items[i] = start + i
 		}
-		if s.scrollRev == nil {
-			return
-		}
-		c.Post(func() {
-			s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
+			row(i)
 		})
-	})
-}
-
-func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
-	c := ui.Current()
-	h := c.Size().Peek().Height
-	previous, known := s.listTops[key]
-	top := s.followMoves(key, e)
-	margin := h
-	if known && float32(n)*row > h && e.Bounds().H > 0 {
-		travel := float32(math.Abs(float64(top - previous)))
-		margin = min(h, max(3*row, 2*travel))
+		if expanded == nil {
+			list.RowHeight(height)
+		} else {
+			list.EstimatedRowHeight(height)
+		}
+		// Measure expanded rows separately so their extra height never
+		// contributes to MyGo's estimate for unmounted songs.
+		list.MadeWhileShown(func(i int) bool { return expanded == nil || !expanded[i] })
 	}
-	from = min(max(int((-margin-top)/row), 0), n)
-	to = min(max(int(math.Ceil(float64((h+margin-top)/row))), from), n)
-	return from, to
-}
-
-// farFromView reports whether e, keyed key, lay more than a window's
-// height from the window in the frame before, and its height then: a
-// shelf far from the view keeps its room, and builds nothing. It is told
-// from where e was, as followMoves says.
-func (s *shell) farFromView(key string, e ui.Element) (height float32, far bool) {
-	c := ui.Current()
-	h := c.Size().Peek().Height
-	s.followMoves(key, e)
-	b := e.Bounds()
-	if b == (ui.Rect{}) {
-		return 0, false
-	}
-	return e.LayoutBounds().H, b.Y+b.H < -h || b.Y > 2*h
-}
-
-// followMoves returns the top of e, keyed key, in the frame before. What
-// is near the view is told from there: when e moved since the frame
-// before, as when its page scrolls, followMoves asks for another frame,
-// for what a jump, as to the page's end, brought into view.
-func (s *shell) followMoves(key string, e ui.Element) float32 {
-	top := e.Bounds().Y
-	s.moved(key, top)
-	return top
-}
-
-// moved keeps where what is keyed key is, at, and asks for another frame
-// when it moved since the frame before.
-func (s *shell) moved(key string, at float32) {
-	c := ui.Current()
-	_ = c
-	s.listTops[key] = at
 }
 
 // artPixels is how many pixels artwork of size DIPs takes, at the scale of
