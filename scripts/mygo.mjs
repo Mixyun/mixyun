@@ -10,36 +10,53 @@ import { join } from "node:path";
 const moduleName = "github.com/egoist/mygo";
 
 function superellipse(dir) {
-  function replace(file, from, to, count = 1) {
-    const path = join(dir, "internal", file);
-    const src = readFileSync(path, "utf8");
-    if (src.split(from).length !== count + 1) {
-      throw new Error("Review MyGo's Android corner geometry in " + file);
-    }
+  const read = file => readFileSync(join(dir, file), "utf8");
+  function update(file, edit) {
+    const path = join(dir, file);
+    const result = edit(read(file));
     chmodSync(path, 0o644);
-    writeFileSync(path, src.replaceAll(from, to));
+    writeFileSync(path, result);
+  }
+  function section(src, start, end) {
+    const first = src.indexOf(start);
+    const last = src.indexOf(end, first + start.length);
+    if (first < 0 || last < 0) throw new Error("Review MyGo shader section " + start);
+    return src.slice(first, last);
+  }
+  function replace(src, from, to, count = 1) {
+    if (src.split(from).length !== count + 1) throw new Error("Review MyGo corner code at " + from);
+    return src.replaceAll(from, to);
   }
 
-  // x^4 + y^4 = r^4. The distance field uses the fourth root of the
-  // sum, and the scanline inset and blurred shadow solve for x at y.
-  // A fourth-power curve hugs the corner more closely. Extend its reach
-  // before fitting adjacent radii, keeping the theme's visual rounding.
-  replace("scene/scene.go", "return cornersGeneral(r, radii, continuous)",
-    "for i := range radii { radii[i] *= 1.6 }\n\treturn cornersGeneral(r, radii, continuous)");
-  replace("gpu/gl/shader.glsl", "return length(max(a, vec2(0.0)))",
-    "vec2 squared = max(a, vec2(0.0));\n\tsquared *= squared;\n\treturn sqrt(sqrt(dot(squared, squared)))");
-  replace("gpu/gl/shader.glsl", "sqrt(max(0.0, corner * corner - delta * delta))",
-    "sqrt(sqrt(max(0.0, corner*corner*corner*corner - delta*delta*delta*delta)))");
-  replace("scene/effect.go", "math.Sqrt(float64(mx*mx+my*my))",
-    "math.Sqrt(math.Sqrt(float64(mx*mx*mx*mx+my*my*my*my)))");
-  replace("raster/raster.go", "math.Sqrt(float64(ax*ax+ay*ay))",
-    "math.Sqrt(math.Sqrt(float64(ax*ax*ax*ax+ay*ay*ay*ay)))");
-  replace("raster/raster.go", "math.Sqrt(float64(rad*rad-dy*dy))",
-    "math.Sqrt(math.Sqrt(float64(max(0, rad*rad*rad*rad-dy*dy*dy*dy))))");
-  for (const [file, count] of [["raster/raster.go", 2], ["raster/transform.go", 1]]) {
-    replace(file, "math.Sqrt(float64(max(0, corner*corner-delta*delta)))",
-      "math.Sqrt(math.Sqrt(float64(max(0, corner*corner*corner*corner-delta*delta*delta*delta))))", count);
+  // Enable MyGo's built-in continuous geometry throughout this private build.
+  update("ui/paint.go", src => replace(replace(src, '\t"runtime"\n', ''),
+    'const continuousCorners = runtime.GOOS == "darwin"', 'const continuousCorners = true'));
+  const gl = "internal/gpu/gl/";
+  update(gl + "gl.go", src => replace(src, "s = b.Build(s, r.imageTexture)",
+    "b.SplitCorners()\n\ts = b.Build(s, r.imageTexture)"));
+
+  // The Vulkan backend already implements the rasterizer's curves in GLSL.
+  // GLES shares one program for both radius signs, so enable the Vulkan
+  // specialization and keep its per-instance test for negative radii.
+  const vk = read("internal/gpu/vulkan/shader.glsl");
+  const geometry = section(vk, "// Continuous corners are", "// Frame is where");
+  const shadows = section(vk, "// The blurred rounded box", "// toLinear and toSRGB");
+  function shadowRadii(src) {
+    for (const r of ["vInner", "vRadii"]) {
+      src = replace(src, "float corner = max(max(" + r + ".x, " + r + ".y), max(" + r + ".z, " + r + ".w));",
+        "vec4 corner = " + r + ";");
+    }
+    return src;
   }
+  update(gl + "shader.glsl", src => {
+    src = replace(src, section(src, "// rectCoverage returns", "vec4 premul"),
+      "const bool kContinuous = true;\n" + geometry);
+    src = replace(src, section(src, "// The blurred rounded box", "\n#endif"), shadows);
+    src = replace(src, "float d = sdRoundRect(", "float d = localValue(", 2);
+    src = replace(src, "n += sdRoundRect(", "n += localValue(", 2);
+    return shadowRadii(src);
+  });
+  update(gl + "classes.glsl", src => shadowRadii(replace(src, "sdRoundRect(", "localValue(", 2)));
 }
 
 function androidWorkspace(root) {

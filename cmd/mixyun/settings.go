@@ -533,7 +533,7 @@ func (s *shell) groupWith(title string, links, rows func()) {
 			}
 			group := ui.Column().Dividers(style.Rule{Width: 1, Color: k.border})
 			if k.phone {
-				group.Style(style.Background(k.surface), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Padding(0, 16))
+				group.Style(style.Background(k.surface), style.Radius(phoneCardRadius), style.Padding(5, 18))
 			} else if k.cards {
 				group.Style(style.Background(k.surface), style.Radius(k.radiusSm+k.cardPad()), style.Padding(4, 2*k.cardPad()))
 			}
@@ -595,7 +595,7 @@ func (s *shell) groupWith(title string, links, rows func()) {
 		})
 		bodyGroup = ui.Column().Dividers(style.Rule{Width: 1, Color: k.border})
 		if k.phone {
-			bodyGroup.Style(style.Background(k.surface), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Padding(0, 16))
+			bodyGroup.Style(style.Background(k.surface), style.Radius(phoneCardRadius), style.Padding(5, 18))
 		} else if k.cards {
 			bodyGroup.Style(style.Background(k.surface), style.Radius(k.radiusSm+k.cardPad()), style.Padding(4, 2*k.cardPad()))
 		}

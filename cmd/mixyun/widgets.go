@@ -99,7 +99,7 @@ func (s *shell) round(key, name, label string, main, disabled bool, size, glyph 
 		)
 	}
 	r := size / 2
-	if k.motion == motionExpressive && main && name == "pause" {
+	if !k.phone && k.motion == motionExpressive && main && name == "pause" {
 		r = 0.3 * size
 	}
 	if !k.fx.litomore {
@@ -578,6 +578,8 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	r := k.radiusSm
 	if round {
 		r = size / 2
+	} else if k.phone && key == "sleeve" {
+		r = phoneCardRadius
 	}
 	frame := ui.Box().Key(key).Style(
 		style.Width(size), style.Height(size), style.Radius(r),

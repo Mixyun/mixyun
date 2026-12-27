@@ -105,7 +105,12 @@ func (s *shell) nowSheet() {
 	})
 	mobile.Sheet(queue, mobile.SheetOptions{Detents: []float32{0.5}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
 		k := &s.lk
-		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-28), style.Overflow(style.Clip), style.Radius(28), style.Background(k.raised), style.Dynamic(func() style.Attr { in := safe.Get(); return style.Padding(0, in.Right, in.Bottom+28, in.Left) }))
+		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-phoneCardRadius),
+			style.Overflow(style.Clip), style.Radius(phoneCardRadius), style.Background(k.raised),
+			style.Dynamic(func() style.Attr {
+				in := safe.Get()
+				return style.Padding(0, in.Right, in.Bottom+phoneCardRadius, in.Left)
+			}))
 		if s.set.FrostedGlass && !ui.Untrack(func() bool { return c.Preferences().ReduceTransparency }) {
 			panel.Material(s.phoneFrost())
 		}
@@ -204,7 +209,7 @@ func (s *shell) nowSheetContent() {
 		s.lk = playerLook
 		defer func() { s.lk = prev }()
 		if i == sheetLyrics {
-			s.lk.text = white.Alpha(0.61)
+			s.lk.text, s.lk.muted = white.Alpha(0.62), white.Alpha(0.48)
 			s.sheetLyricsPage()
 			return
 		}
@@ -216,9 +221,9 @@ func (s *shell) nowSheetContent() {
 				if side <= 0 || s.sheetSleeve(t, side) {
 					return
 				}
-				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), style.Radius(22), style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
+				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), style.Radius(phoneCardRadius), style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
 				art.OnClick(func() { pg.pageSignal().Set(sheetLyrics) })
-				art.Children(func() { s.cover("sleeve", t.Artwork, side, false).Style(style.Radius(22)) })
+				art.Children(func() { s.cover("sleeve", t.Artwork, side, false) })
 			})
 		})
 	}).Style(style.Grow(1), style.MinHeight(0))

@@ -22,8 +22,9 @@ paragraphs below about iOS say what Mixyun does there.
   the debug key, as `build/android/mixmusic-<version>.apk`. Android knows
   the app as `app.mixyun` (`android.identifier`).
   Android builds use `scripts/mygo.mjs` to give MyGo's OpenGL renderer,
-  software renderer and hit tests the same fourth-power superellipse
-  corners. The build uses a temporary Go workspace and a private copy of
+  software renderer and hit tests MyGo's continuous corners. OpenGL ES
+  shares the curves, antialiasing and shadows from MyGo's Vulkan shader.
+  The build uses a temporary Go workspace and a private copy of
   the pinned MyGo module. Review the geometry changes on MyGo upgrades.
 - **iPhone and iPad**: a Mac with Xcode. `bun run build -- -platform
   ios/simulator` builds the app for the simulator, which

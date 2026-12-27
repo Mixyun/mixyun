@@ -28,6 +28,11 @@ const phoneWidth = 600
 // window's foot, the room around them, and the side of the artwork in the
 // player bar.
 const (
+	// Outer cards, nested surfaces and their controls.
+	phoneCardRadius  = 34
+	phoneBlockRadius = 22
+	phoneItemRadius  = 16
+
 	phoneGutter = 16
 	phoneBar    = 56
 	phoneTabH   = 56
@@ -512,14 +517,14 @@ func (s *shell) phoneTabBar() {
 // it's on.
 func (s *shell) floatingPill(e ui.Element, h float32) ui.Element {
 	k := &s.lk
-	shade := 0.16
+	shade := 0.12
 	if k.dark {
-		shade = 0.4
+		shade = 0.28
 	}
 	e.Style(
 		mygostyle.Height(h), mygostyle.NoShrink(true), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(k.round(h)),
 		mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
-		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, float32(shade))}),
+		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 4, Blur: 16, Spread: -5, Color: mygostyle.RGBA(0, 0, 0, float32(shade))}),
 	)
 	if s.set.FrostedGlass {
 		e.Material(s.phoneFrost())
@@ -742,17 +747,15 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 	if k.dark {
 		shade = 0.4
 	}
-	panelRadius := k.radiusSm + max(8, 0.75*k.gap)
-	itemRadius := max(k.radiusSm, panelRadius-6)
 	return ui.PopoverMenuButtonOptions{
 		Panel: mygostyle.Of(
 			mygostyle.MinWidth(max(anchor.Size().Peek().Width, 180)),
-			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(panelRadius),
+			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(phoneBlockRadius),
 			mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
 			mygostyle.BorderWidth(1), mygostyle.BorderColor(k.border),
 			mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, shade)}),
 		),
-		Item: mygostyle.Of(mygostyle.MinHeight(44), mygostyle.Padding(10, 14), mygostyle.Radius(itemRadius)),
+		Item: mygostyle.Of(mygostyle.MinHeight(44), mygostyle.Padding(10, 14), mygostyle.Radius(phoneItemRadius)),
 	}
 }
 
@@ -760,15 +763,15 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 // between each, as the settings' groups.
 func (s *shell) listGroup(rows func()) {
 	k := &s.lk
-	ui.Column().Style(mygostyle.Background(k.surface), mygostyle.Radius(k.radiusSm+max(8, 0.75*k.gap)), mygostyle.Overflow(mygostyle.Clip), mygostyle.Margin(0, 0, 2*k.gap)).
-		Dividers(mygostyle.Rule{Width: 1, Color: k.border}).Children(rows)
+	ui.Column().Style(mygostyle.Background(k.surface), mygostyle.Radius(phoneCardRadius), mygostyle.Padding(0, 12), mygostyle.Overflow(mygostyle.Clip), mygostyle.Margin(0, 0, 2*k.gap)).
+		Dividers(mygostyle.Rule{Width: 1, Color: k.border.Alpha(0.55)}).Children(rows)
 }
 
 // listRow is a row of a phone's list, which opens the page at path: its
 // icon, bare as the rail's, its label, and a chevron.
 func (s *shell) listRow(key, label string, svg *ui.SVG, path string) {
 	k := &s.lk
-	row := s.buttonBase().Style(mygostyle.Height(max(k.row, 52)), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(14), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label))
+	row := s.buttonBase().Style(mygostyle.Height(max(k.row, 52)), mygostyle.Padding(0, 8), mygostyle.Gap(14), mygostyle.Radius(phoneItemRadius), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label))
 	row.OnClick(func() {
 		s.navigate(path)
 	})

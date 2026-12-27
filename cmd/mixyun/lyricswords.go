@@ -32,8 +32,7 @@ import (
 // lyricsText is the text of a line of lyrics, at size and weight in ink,
 // with padX and padY around it. The words given, those of the line sung
 // now, light up as they are sung, with the per-track offset shift.
-func (s *shell) lyricsText(text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
-	k := &s.lk
+func (s *shell) lyricsText(k *look, text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
 	e := ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
 	if len(words) == 0 {
 		return e

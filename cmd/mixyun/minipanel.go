@@ -752,7 +752,7 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 				if cur >= 0 && cur < len(lines) && text == lines[cur].Text {
 					words = lines[cur].Words
 				}
-				s.lyricsText(text, k.size(1.25), k.leadWeight(), k.accent, words, shift, 0, 0).Style(style.MinWidth(0))
+				s.lyricsText(k, text, k.size(1.25), k.leadWeight(), k.accent, words, shift, 0, 0).Style(style.MinWidth(0))
 				if under := notchUnder(latin, how, cur); under != "" {
 					ui.Text(under).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MinWidth(0))
 				}

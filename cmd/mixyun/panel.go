@@ -259,7 +259,7 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	row.OnHover(hovered.Set)
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
 	if s.phone.on {
-		row.Style(mygostyle.Gap(6), mygostyle.Padding(0, 4), mygostyle.Align(mygostyle.Center))
+		row.Style(mygostyle.Gap(8), mygostyle.Radius(phoneBlockRadius), mygostyle.Align(mygostyle.Center))
 		if !current {
 			row.OnClick(func() { s.p.PlayEntry(it.UID) })
 		}
@@ -592,6 +592,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		view, where = &ls.stage, "stage"
 	case o.sheet:
 		view, where = &ls.sheet, "sheet"
+		// The sheet restores s.lk after mounting. Retained lines still need
+		// the sheet palette when playback or scrolling updates the lyrics.
+		sheetLook := *k
+		k = &sheetLook
 	}
 	cur, ok := s.currentTrack()
 	if !ok {
@@ -922,12 +926,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							s.lyricsText(text, size, weight, ink, words, lineShift, 24, 4)
+							s.lyricsText(k, text, size, weight, ink, words, lineShift, 24, 4)
 							return
 						}
-						s.lyricsText(text, size, weight, ink, words, lineShift, 0, 0)
+						s.lyricsText(k, text, size, weight, ink, words, lineShift, 0, 0)
 						if roman != "" {
-							s.lyricsRoman(roman, sub, romanWords, lineShift)
+							s.lyricsRoman(k, roman, sub, romanWords, lineShift)
 						}
 						if meaning != "" {
 							translationInk := k.muted
