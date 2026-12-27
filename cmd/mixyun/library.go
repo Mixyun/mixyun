@@ -339,6 +339,10 @@ func (s *shell) mixTiles(entries []pluginsources.Entry) {
 			lists = append(lists, l.value)
 		}
 	}
+	if s.phone.on {
+		s.phoneMixList(lists)
+		return
+	}
 	s.tileWrap(func() {
 		s.newMixTile()
 		for _, list := range lists {

@@ -467,11 +467,15 @@ func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.M
 		parts = append(parts, locales.TilesTracks(p.TrackCount))
 	}
 	hidden := tracksHidden(p)
-	s.artTile(key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, false, !hidden, func(m *ui.Menu) {
+	s.artTile(key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, false, !hidden, s.playlistMenu(p, more), func() { s.navigate(playlistPath(p.ID)) }, func() { s.playPlaylist(p.ID) })
+}
+
+func (s *shell) playlistMenu(p media.Playlist, more func(*ui.Menu, media.Playlist)) func(*ui.Menu) {
+	return func(m *ui.Menu) {
 		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.navigate(playlistPath(p.ID))
 		})
-		if !hidden {
+		if !tracksHidden(p) {
 			m.Item(locales.PlayerPlay()).OnClick(func() {
 				s.playPlaylist(p.ID)
 			})
@@ -485,7 +489,7 @@ func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.M
 		if more != nil {
 			more(m, p)
 		}
-	}, func() { s.navigate(playlistPath(p.ID)) }, func() { s.playPlaylist(p.ID) })
+	}
 }
 
 func (s *shell) artistTile(key string, a media.Artist) {

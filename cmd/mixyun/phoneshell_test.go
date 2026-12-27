@@ -775,3 +775,34 @@ func TestPhoneSystemBack(t *testing.T) {
 	back("/", false)
 	back("/", false)
 }
+
+func TestPhoneMixFirstScreen(t *testing.T) {
+	asDevice(t, "android", 320, 568)
+	s := newTestShell(t)
+	tracks := pullAlbum(s, 9).value.Tracks
+	p, err := s.svc.Collection.CreatePlaylist("A very long playlist title for the drive by the ocean", "", tracks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.p.PlayTracks(tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 320, 568)
+	tt.SetInsets(32, 0, 24, 0)
+	show(s, tt, "/library/mixes")
+	settle(tt)
+	open := sheetControl(t, tt, p.Title)
+	play := sheetControl(t, tt, locales.TilesPlay(p.Title))
+	if open.X+open.W > play.X || play.X+play.W > 320 || play.W < 44 {
+		t.Fatalf("open %v overlaps play %v", open, play)
+	}
+	tapOn(t, s, tt, p.Title)
+	until(t, s, tt, "playlist", func() bool { return tt.HasText(tracks[1].Title) })
+	settle(tt)
+	dock := sheetControl(t, tt, locales.PlayerOpenNowPlaying())
+	for _, label := range []string{locales.LibraryPlay(), locales.TrackToolsSearchLabel(locales.CollectionKindMix()), tracks[1].Title} {
+		r, ok := tt.Find(label)
+		if !ok || r.Y+r.H > dock.Y || r.X < 0 || r.X+r.W > 320 {
+			t.Fatalf("%q at %v, dock %v", label, r, dock)
+		}
+	}
+}

@@ -136,49 +136,54 @@ func (s *shell) collectionHead(h headProps) {
 				}
 				ui.Text(d).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxLines(3), style.MaxWidth(640))
 			}
-			ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(func() {
-				if h.play != nil {
-					label := h.playLabel
-					if label == "" {
-						label = locales.LibraryPlay()
-					}
-					play := s.button("head-play", label, true).OnClick(h.play)
-					if s.phone.on {
-						play.Style(style.Grow(1), style.MinWidth(100), style.Height(48))
-					}
-				}
-				if h.shuffle != nil {
-					if s.phone.on {
-						s.round("head-shuffle", "shuffle", locales.LibraryShuffle(), false, false, 48, 22).OnClick(h.shuffle)
-					} else {
-						s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(h.shuffle)
-					}
-				}
-				if h.keep != nil {
-					label := h.keepLabel
-					if *h.keep {
-						label = h.keptLabel
-					}
-					s.button("head-keep", label, *h.keep).Disabled(h.keeping).OnClick(func() {
-						h.onKeep(!*h.keep)
-					})
-				}
-				if h.action != nil {
-					s.button("head-action", h.actionLabel, false).OnClick(func() {
-						h.action()
-					})
-				}
-				if h.download != nil && s.anyDownloadable(h.download.tracks) {
-					s.downloadButton(h.download)
-				}
-				if h.menu != nil {
-					more := s.roundButton("head-more", "more", locales.CollectionMore(), false, false).Menu(h.menu)
-					if s.phone.on {
-						more.Style(style.Width(46), style.Height(46))
-					}
-				}
-			})
+			s.collectionActions(h)
 		})
+	})
+}
+
+func (s *shell) collectionActions(h headProps) {
+	tok := s.lk.tokens()
+	ui.Row().Style(style.Gap(tok.Space2), style.Wrap(true)).Children(func() {
+		if h.play != nil {
+			label := h.playLabel
+			if label == "" {
+				label = locales.LibraryPlay()
+			}
+			play := s.button("head-play", label, true).OnClick(h.play)
+			if s.phone.on {
+				play.Style(style.Grow(1), style.MinWidth(100), style.Height(48))
+			}
+		}
+		if h.shuffle != nil {
+			if s.phone.on {
+				s.round("head-shuffle", "shuffle", locales.LibraryShuffle(), false, false, 48, 22).OnClick(h.shuffle)
+			} else {
+				s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(h.shuffle)
+			}
+		}
+		if h.keep != nil {
+			label := h.keepLabel
+			if *h.keep {
+				label = h.keptLabel
+			}
+			s.button("head-keep", label, *h.keep).Disabled(h.keeping).OnClick(func() {
+				h.onKeep(!*h.keep)
+			})
+		}
+		if h.action != nil {
+			s.button("head-action", h.actionLabel, false).OnClick(func() {
+				h.action()
+			})
+		}
+		if h.download != nil && s.anyDownloadable(h.download.tracks) {
+			s.downloadButton(h.download)
+		}
+		if h.menu != nil {
+			more := s.roundButton("head-more", "more", locales.CollectionMore(), false, false).Menu(h.menu)
+			if s.phone.on {
+				more.Style(style.Width(46), style.Height(46))
+			}
+		}
 	})
 }
 
@@ -352,7 +357,9 @@ func (s *shell) playlistPage(id string) {
 	}
 	local := p.Source == media.SourceLocal
 	s.pageScroll(func() {
-		s.pageHeader(p.Title, nil, nil)
+		if !s.phone.on {
+			s.pageHeader(p.Title, nil, nil)
+		}
 		owner := p.Owner
 		if local {
 			owner = locales.CollectionYourMix()
@@ -409,7 +416,25 @@ func (s *shell) playlistPage(id string) {
 				})
 			}
 		}
-		s.collectionHead(h)
+		if s.phone.on {
+			by := owner
+			if !local {
+				by = sourceName(p.Source)
+				if owner != "" {
+					by += " · " + owner
+				}
+			}
+			if shared := collaborativeFact(p); shared != "" {
+				by += " · " + shared
+			}
+			info := locales.LibraryTrackCount(n)
+			if !r.reading && r.err == nil && len(tracks) > 0 {
+				info += " · " + longDuration(r.length)
+			}
+			s.phonePlaylistHead(h, by, info)
+		} else {
+			s.collectionHead(h)
+		}
 		noun := locales.CollectionKindPlaylist()
 		if local {
 			noun = locales.CollectionKindMix()
