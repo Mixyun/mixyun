@@ -54,7 +54,7 @@ func (s *shell) statsPage(c *ui.Context) {
 		st := s.svc.Collection.Stats(statsRanges[s.statsRange].days)
 		if st.Plays == 0 {
 			if s.phone.on {
-				s.sectionTitle(c, locales.StatsNothingCounted())
+				s.sectionTitle(c, k.words(locales.StatsNothingCounted()))
 				s.emptyLine(c, locales.StatsCountRule())
 				return
 			}

@@ -125,9 +125,13 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 		asDevice(t, "android", 390, 844)
 		tt := testerOf(t, s, 390, 844)
 		show(s, tt, "/library")
-		tapOn(t, s, tt, s.lk.words("Audio Test"))
+		label := s.lk.words("Audio Test")
+		if !reveal(tt, label) {
+			t.Fatal("the plugin source is unreachable below the playlist shelf")
+		}
+		tapOn(t, s, tt, label)
 		if got := s.router.Location(); got != sourcePath {
-			t.Fatalf("source tile opened %q, want %q", got, sourcePath)
+			t.Fatalf("source row opened %q, want %q", got, sourcePath)
 		}
 		waitText(t, s, tt, locales.AccountSettingsPluginSignedOut())
 	})
