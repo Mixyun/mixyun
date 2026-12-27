@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -202,8 +203,12 @@ func (s *shell) installed(kind addons.Kind, id string) (version string, builtin,
 // marketCard shows an add-on of the registry, a theme in its own colours.
 func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL string, confirming *ui.Signal[bool], pending *ui.Signal[addons.Entry], pendingSource *ui.Signal[string]) {
 	k := &s.lk
-	version, builtin, has := s.installed(kind, e.ID)
-	outdated := has && !builtin && version != e.Version
+	installedVersion, builtin, has := s.installed(kind, e.ID)
+	outdated := has && !builtin && mygo.CompareUpdateVersions(e.Version, installedVersion) > 0
+	versionLabel := e.Version
+	if has {
+		versionLabel = locales.MarketplaceInstalled(installedVersion)
+	}
 	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
 	width := float32(300)
 	if s.phone.on {
@@ -272,7 +277,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 		})
 		ui.Column().Style(style.Padding(16), style.Gap(6)).Children(func() {
 			ui.Text(k.words(e.Name)).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
-			ui.Text(locales.MarketplaceByAuthor(e.Version, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
+			ui.Text(locales.MarketplaceByAuthor(versionLabel, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			if e.Description != "" {
 				ui.Text(e.Description).Style(style.FontSize(k.smallSize()), style.MaxLines(3))
 			}
@@ -280,7 +285,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
-			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0), style.Wrap(s.phone.on)).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
 				switch {
 				case builtin:
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
@@ -365,13 +370,15 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 				s.pushNote(noticeOf(err))
 				return
 			}
+			// Rebuild the card from the installed manifests even if the
+			// window hasn't received the add-on change notification yet.
+			s.refresh()
 			message := locales.MarketplaceInstalled(e.Name)
 			if had {
 				message = locales.MarketplaceUpdated(e.Name)
 			}
 			if autoSignIn {
 				// The plugin is enabled and its sign-in dialog opens on its own.
-				s.refresh()
 				s.pushNote(notice(message))
 				return
 			}

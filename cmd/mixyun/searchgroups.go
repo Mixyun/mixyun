@@ -672,23 +672,15 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 	list := ui.Column().Key(key)
 	s.pickList(list, key, tracks)
 
-	variantH := s.searchVariantHeight()
-	heights := make([]float32, len(groups))
-	for i, g := range groups {
-		h := s.lk.row
-		if len(g.platforms) > 1 && s.isSearchGroupExpanded(g) {
-			n := float32(len(g.platforms))
-			h += 22 + n*variantH + max(n-1, 0)*4
-		}
-		heights[i] = h
-	}
-	from, to, before, after := s.nearVariableRows(key, list, heights)
-
 	list.Children(func() {
-		if before > 0 {
-			ui.Box().Style(style.Height(before))
+		var expandedRows []bool
+		if len(s.searchGroups.expanded) > 0 {
+			expandedRows = make([]bool, len(groups))
+			for i, g := range groups {
+				expandedRows[i] = len(g.platforms) > 1 && s.isSearchGroupExpanded(g)
+			}
 		}
-		for i := from; i < to; i++ {
+		pageRows(len(groups), s.lk.row, expandedRows, func(i int) {
 			g := groups[i]
 			active := tracks[i]
 			uiKey := s.stableGroupKey(g, active)
@@ -698,10 +690,10 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 				ui.Column().Key(key + "-wrap-" + uiKey).Children(func() {
 					s.trackRow(key, i, active, tracks, hasCur && cur.Track.ID == active.ID, rowOpts)
 				})
-				continue
+				return
 			}
 
-			expanded := s.isSearchGroupExpanded(g)
+			expanded := expandedRows != nil && expandedRows[i]
 			current := hasCur && (cur.Track.ID == active.ID || g.containsTrackID(cur.Track.ID))
 			rowOpts.titleBadge = func(_ int, t media.Track, ink, sub style.Color) {
 				if s.phone.on || s.catalogWidth() < s.lk.size(43) {
@@ -735,50 +727,8 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 					s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
 				}
 			})
-		}
-		if after > 0 {
-			ui.Box().Style(style.Height(after))
-		}
+		})
 	})
-}
-
-func (s *shell) nearVariableRows(key string, e ui.Element, heights []float32) (from, to int, before, after float32) {
-	c := ui.Current()
-	var total float32
-	for _, h := range heights {
-		total += h
-	}
-	winH := c.Size().Peek().Height
-	previous, known := s.listTops[key]
-	top := s.followMoves(key, e)
-	margin := winH
-	if known && total > winH && e.Bounds().H > 0 {
-		travel := float32(math.Abs(float64(top - previous)))
-		margin = min(winH, max(3*s.lk.row, 2*travel))
-	}
-	yMin, yMax := -margin-top, winH+margin-top
-	var y float32
-	for i, h := range heights {
-		if y+h > yMin {
-			from = i
-			before = y
-			break
-		}
-		y += h
-		if i == len(heights)-1 {
-			return len(heights), len(heights), total, 0
-		}
-	}
-	to = from
-	for i := from; i < len(heights); i++ {
-		if y >= yMax {
-			break
-		}
-		y += heights[i]
-		to = i + 1
-	}
-	after = max(total-y, 0)
-	return from, to, before, after
 }
 
 func (s *shell) groupSourcesButton(key string, i int, uiKey string, g searchSongGroup, active media.Track, expanded, current bool, activePlay *searchPlayTarget) {
@@ -864,7 +814,7 @@ func searchVariantKey(index int, source media.Source, t media.Track) string {
 	return "v" + count(index)
 }
 
-// Keep the virtual list's scroll offsets in sync with the two lines of metadata.
+// Leave room for two lines of metadata.
 func (s *shell) searchVariantHeight() float32 {
 	if s.phone.on {
 		return 54

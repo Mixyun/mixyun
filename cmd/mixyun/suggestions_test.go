@@ -98,8 +98,12 @@ func TestSuggestedItemsFit(t *testing.T) {
 		Searches: []string{"daft 1", "daft 2", "daft 3", "daft 4", "daft 5", "daft 6", "daft 7"}, Items: items,
 	}}
 	tt := testerOf(t, s, 920, 480)
+	home, _ := tt.Find(s.lk.words("Home"))
 	if err := tt.Click("Search"); err != nil {
 		t.Fatal(err)
+	}
+	if openHome, _ := tt.Find(s.lk.words("Home")); openHome != home {
+		t.Errorf("opening search moved Home from %v to %v", home, openHome)
 	}
 	tt.Type("daft")
 	tt.Advance(time.Second)

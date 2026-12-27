@@ -187,17 +187,17 @@ func (s *shell) computerResults(q, pivot string) {
 	case "albums":
 		if len(found.Albums) > 0 {
 			s.shelf("computer-albums", onThisDevice(), func() {
-				for i, a := range found.Albums {
-					s.albumTile("computer-album-"+count(i), a)
-				}
+				s.nearShelfTiles("computer-album", len(found.Albums), func(i int) {
+					s.albumTile("computer-album-"+count(i), found.Albums[i])
+				})
 			})
 		}
 	case "artists":
 		if len(found.Artists) > 0 {
 			s.shelf("computer-artists", onThisDevice(), func() {
-				for i, a := range found.Artists {
-					s.artistTile("computer-artist-"+count(i), a)
-				}
+				s.nearShelfTiles("computer-artist", len(found.Artists), func(i int) {
+					s.artistTile("computer-artist-"+count(i), found.Artists[i])
+				})
 			})
 		}
 	}

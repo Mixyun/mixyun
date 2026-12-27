@@ -113,10 +113,10 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	if pin != nil && pin.pinned {
 		if changed {
 			// The page builds again from there (pageScroll).
-			s.pageScrolled().ScrollTo(0, pin.at())
+			s.pageScrolled().ScrollTo(0, pin.top)
 		}
 		if strings.TrimSpace(tool.query) != "" {
-			s.here.room = max(s.here.room, pin.at()+s.here.view)
+			s.here.room = max(s.here.room, pin.top+s.here.view)
 		}
 	}
 	tool.shownQuery, tool.shownSort = tool.query, tool.sort

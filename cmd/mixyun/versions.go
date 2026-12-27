@@ -76,6 +76,13 @@ func (s *shell) albumGroups(key string, albums []media.Album) [][]media.Album {
 	return groups
 }
 
+func (s *shell) albumShelfTiles(key string, albums []media.Album) {
+	groups := s.albumGroups(key, albums)
+	s.nearShelfTiles(key, len(groups), func(i int) {
+		s.albumTile(key+"-"+count(i), s.preferredVersion(groups[i]))
+	})
+}
+
 // albumTiles are the tiles of a list of albums, keyed key and their
 // place: one for each album, which shows the version it opens on.
 func (s *shell) albumTiles(key string, albums []media.Album) {
