@@ -278,7 +278,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
-			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
 				switch {
 				case builtin:
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
