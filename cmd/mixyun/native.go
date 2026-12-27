@@ -234,10 +234,9 @@ type shell struct {
 	cancelRoam        context.CancelFunc
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
-	// showSuggestions, set by capture mode, opens the box's suggestions
-	// once it has the focus, or, set false, closes them.
+	// The folded search button and capture mode can request suggestions
+	// before the field is mounted.
 	showSuggestions *bool
-	searchBox       ui.Element
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool

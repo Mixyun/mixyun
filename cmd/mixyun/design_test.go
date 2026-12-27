@@ -296,10 +296,7 @@ func TestRailLayout(t *testing.T) {
 				}
 			}
 			tt := testerOf(t, s, 1536, 910)
-			natural := float32(42)
-			if s.lk.tonal {
-				natural = s.lk.tonalEntry()
-			}
+			natural := s.lk.entryHeight()
 			for _, folded := range []bool{false, true} {
 				st := s.svc.Preferences.Get()
 				st.SidebarCollapsed = folded
@@ -330,7 +327,15 @@ func TestRailLayout(t *testing.T) {
 						if d := entry.Y + entry.H/2 - (top + s.lk.player/2); d < -1 || d > 1 {
 							t.Errorf("%s: settings off center by %v", what, d)
 						}
-						if mixes, ok := tt.Find(s.lk.words("Your mixes")); !folded && (!ok || mixes.H == 0 || mixes.Y+mixes.H > top) {
+						if folded {
+							mixes, found := tt.Find("Your mixes")
+							if !found || mixes.Y+mixes.H > top || mixes.W != home.W || search.W != home.W || mixes.X != home.X || search.X != home.X {
+								t.Errorf("%s: misaligned rail buttons: search %v, home %v, mixes %v", what, search, home, mixes)
+							}
+							if h == 910 && (search.H != home.H || mixes.H != home.H || home.Y-search.Y-search.H != navGap) {
+								t.Errorf("%s: uneven rail buttons: search %v, home %v, mixes %v", what, search, home, mixes)
+							}
+						} else if mixes, ok := tt.Find(s.lk.words("Your mixes")); !ok || mixes.H == 0 || mixes.Y+mixes.H > top {
 							t.Errorf("%s: the mixes at %+v run into the entries, to %+v", what, mixes, entry)
 						}
 					}
