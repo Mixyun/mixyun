@@ -315,6 +315,10 @@ export interface SourceAvailability {
 
 export interface SourceAccount {
   signedIn: boolean;
+  /** Stable, opaque account ID scoped to this source. Never a credential or
+   * display name. Omit if unavailable. Use 1–256 ASCII letters, digits or
+   * . _ ~ - starting with a letter or digit. Preserve leading zeros. */
+  id?: string;
   name?: string;
   avatar?: string;
   benefit?: string;
