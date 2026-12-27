@@ -82,7 +82,7 @@ func (c *Catalog) RoamPreview(ctx context.Context) ([]recommend.Choice, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.a.rankRoam(ctx, RoamPersonal, c.filterRoam(tracks, nil), nil, 10, false)
+	return c.a.rankRoam(ctx, RoamPersonal, c.filterRoam(tracks, nil), nil, nil, 10, false)
 }
 
 func (c *Catalog) indexedRoamSources() []roamCandidateFetcher {
@@ -239,7 +239,7 @@ func (c *Catalog) roamChoices(ctx context.Context, tag string, queued []media.Tr
 	if err != nil {
 		return nil, err
 	}
-	return c.a.rankRoam(ctx, tag, c.filterRoam(tracks, queued), likes, limit, true)
+	return c.a.rankRoam(ctx, tag, c.filterRoam(tracks, queued), likes, queued, limit, true)
 }
 
 func (c *Catalog) filterRoam(tracks, queued []media.Track) []media.Track {

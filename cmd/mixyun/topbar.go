@@ -27,7 +27,8 @@ func (s *shell) topBar(edges playbackEdges) {
 		rowAttrs = append(rowAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16), style.ZIndex(1))
 	}
 	row := ui.Row().Style(rowAttrs...)
-	edges.slide(row, 0, height, nil)
+	speedOpen := ui.NewSignal(false)
+	edges.slide(row, 0, height, speedOpen)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
@@ -42,24 +43,21 @@ func (s *shell) topBar(edges playbackEdges) {
 			s.refreshButton()
 		})
 		type barKey struct {
-			rev, scroll uint64
-			path        string
+			rev  uint64
+			path string
 		}
 		fade := s.barHeadFade(k.spring(false))
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch)).Children(func() {
 			ui.DynamicOn(func() barKey {
-				var rev, scroll uint64
+				var rev uint64
 				if s.pageHeadRev != nil {
 					rev = s.pageHeadRev.Get()
 				}
-				if s.scrollRev != nil {
-					scroll = s.scrollRev.Get()
-				}
-				return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
+				return barKey{rev: rev, path: s.router.Path()}
 			}, func(_ barKey) { s.topBarHead(fade) })
 		})
 		if s.desktopPlaying() {
-			s.playbackExtras()
+			s.playbackExtras(speedOpen)
 		}
 		palette := s.buttonBase().Style(
 			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),
@@ -97,8 +95,8 @@ func (s *shell) setSearchQuery(q string) {
 	s.searchQuerySignal().Set(q)
 }
 
-// searchField sits above the rail's pages. In a folded rail the same
-// input shows just its magnifier until focused, then opens over the page.
+// searchField sits above the rail's pages. In a folded rail it replaces
+// the search button and extends over the page while focused.
 // A phone's is a pill over the page, frosted as the bars at the foot are.
 // It suggests searches below it: what was typed, which Enter searches, then
 // YouTube Music's suggestions for it, or the recent searches while it is
@@ -122,7 +120,7 @@ func (s *shell) searchField() {
 		box.Style(style.Height(railSearchHeight), style.NoShrink(true), style.Radius(k.radiusSm),
 			style.Background(k.surface2), style.BorderWidth(1), style.BorderColor(k.border))
 		if folded {
-			box.Style(style.FocusWithin(style.Width(k.rail-2*railPadding), style.Background(k.raised)))
+			box.Style(style.Width(k.rail-2*railPadding), style.Background(k.raised))
 		}
 	}
 	query := s.searchQuerySignal()
@@ -171,18 +169,15 @@ func (s *shell) searchField() {
 		}).OnSubmit(func() {
 			search(query.Peek())
 		})
-		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(locales.TopbarSearch()).Key("search")
+		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()), style.PaddingLeft(inputLeft), style.PaddingRight(12)).Label(locales.TopbarSearch()).Key("search")
 		if folded {
-			input.Style(style.Opacity(0), style.Focused(style.PaddingLeft(inputLeft), style.PaddingRight(12), style.Opacity(1)))
 			input.OnShortcut(0, ui.KeyEscape, c.Blur)
-		} else {
-			input.Style(style.PaddingLeft(inputLeft), style.PaddingRight(12))
 		}
 		if !phone {
 			input.Style(style.AlignSelf(style.Stretch))
 			input = input.Placeholder(k.words(locales.RailSearch()))
 		}
-		s.searchBox = input.FocusBind(s.searchFocused, true)
+		input.FocusBind(s.searchFocused, true)
 		cb.Popup(func(panel ui.Element) {
 			panel.Style(
 				style.MarginLeft(func() float32 { return box.Bounds().X - input.Bounds().X }),

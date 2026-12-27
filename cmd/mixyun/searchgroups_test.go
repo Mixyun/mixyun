@@ -853,3 +853,34 @@ func TestRecordingChoiceAcrossSearchAndRestart(t *testing.T) {
 		}
 	})
 }
+
+func TestExpandedSearchScroll(t *testing.T) {
+	s := newTestShell(t)
+	tracks := longPlaylist(s, "yt:PLsearch", "Search", 300).Tracks
+	groups := make([]searchSongGroup, len(tracks))
+	for i, tr := range tracks {
+		groups[i] = searchSongGroup{key: tr.ID, rep: tr, platforms: []match.PlatformTrack{{Source: tr.Source, Track: tr}}}
+	}
+	other := tracks[0]
+	other.Source, other.ID = media.SourceJellyfin, "jf:other"
+	groups[0].platforms = append(groups[0].platforms, match.PlatformTrack{Source: other.Source, Track: other})
+	s.searchGroups.expanded = map[string]bool{groups[0].key: true}
+	sc := ui.NewScrollState()
+	tt := ui.NewTester(func() {
+		ui.ScrollView().TrackScroll(sc).Children(func() {
+			s.searchGroupList("songs", groups, tracks, "", trackListOptions{})
+		})
+	}, 1280, 820)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if !tt.HasText(locales.SearchGroupPickLabel("Jellyfin", other.Title)) {
+		t.Fatal("the first result did not expand")
+	}
+	end := sc.MaxY()
+	sc.ScrollTo(0, end)
+	tt.Advance(time.Second)
+	last, ok := tt.Find(tracks[len(tracks)-1].Title)
+	if !ok || last.Y < 820-s.lk.row || last.Y >= 820 || abs32(sc.MaxY()-end) > 1 {
+		t.Fatalf("last song at %v, page end changed from %g to %g", last, end, sc.MaxY())
+	}
+}

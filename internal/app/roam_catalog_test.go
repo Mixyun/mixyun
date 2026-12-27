@@ -347,6 +347,25 @@ func TestRoamChoicesCacheStrictLimitAndFIFO(t *testing.T) {
 	}
 }
 
+func TestRoamPersonalSpacesAcrossQueueBoundary(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	songs := roamLibrary(3, 2)
+	if _, err := a.library.LikeAll(songs); err != nil {
+		t.Fatal(err)
+	}
+	catalog := &Catalog{a: a}
+	// The user may edit the queue after ranking. Its tail is another
+	// upload of song 3 by the first candidate's artist.
+	tail := songs[2]
+	tail.ID = "yt:tail"
+	tail.Source = media.SourceYouTube
+	tail.Artists = []media.Ref{{ID: "yt:artist", Name: "ARTIST 0"}}
+	got, err := catalog.RoamBatch(t.Context(), RoamPersonal, []media.Track{tail})
+	if err != nil || !slices.Equal(roamTrackIDs(got), []string{songs[1].ID, songs[0].ID}) {
+		t.Fatalf("queue refill: %v, %v", roamTrackIDs(got), err)
+	}
+}
+
 func TestRoamBatchDrainsPoolAndHonorsAutoplay(t *testing.T) {
 	a := openTestRoamApp(t, t.TempDir())
 	a.youtube = nil

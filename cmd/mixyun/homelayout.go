@@ -101,13 +101,7 @@ func movedOnto[E arrangeable](layout []E, key, onto string) []E {
 	if from < 0 || to < 0 || from == to {
 		return layout
 	}
-	e := layout[from]
-	out := slices.Delete(slices.Clone(layout), from, from+1)
-	at := shelfAt(out, onto)
-	if from < to {
-		at++
-	}
-	return slices.Insert(out, at, e)
+	return movedTo(layout, from, to)
 }
 
 // withHidden returns layout with the shelf of key hidden, or shown again

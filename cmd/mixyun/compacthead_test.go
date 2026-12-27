@@ -143,11 +143,14 @@ func TestPinnedSearch(t *testing.T) {
 			t.Errorf("%s: pinned, the search lost the focus", layout)
 		}
 		scrollBy(tt, 600)
-		if r, _ := tt.Find(label); r.Y != pinned.Y {
+		if r, _ := tt.Find(label); abs32(r.Y-pinned.Y) > 0.01 {
 			t.Errorf("%s: scrolled further, the search moved from %v to %v", layout, pinned, r)
 		}
 		if _, ok := tt.Find("Midnight City 0"); ok {
 			t.Errorf("%s: the list's start shows, scrolled far", layout)
+		}
+		if err := tt.Click(label); err != nil {
+			t.Errorf("%s: clicking the pinned search: %v", layout, err)
 		}
 		tt.Type("teardrop 7")
 		s.drain()
@@ -156,21 +159,21 @@ func TestPinnedSearch(t *testing.T) {
 		if !tt.Focused(label) {
 			t.Errorf("%s: typing, the search lost the focus", layout)
 		}
-		if r, _ := tt.Find(label); r.Y != pinned.Y {
+		if r, _ := tt.Find(label); abs32(r.Y-pinned.Y) > 0.01 {
 			t.Errorf("%s: typing, the search moved from %v to %v", layout, pinned, r)
 		}
 		found, ok := tt.Find("Teardrop 7")
 		if !ok || found.Y < pinned.Y+pinned.H || found.Y > pinned.Y+pinned.H+120 {
 			t.Errorf("%s: the first track found is at %v (%v), the search at %v", layout, found, ok, pinned)
 		}
-		if pin := s.here.pins["playlist:"+p.ID+"-tools"]; pin == nil || math.Abs(float64(s.here.scroll.Y()-pin.at())) > 0.5 {
+		if pin := s.here.pins["playlist:"+p.ID+"-tools"]; pin == nil || math.Abs(float64(s.here.scroll.Y()-pin.top)) > 0.5 {
 			t.Errorf("%s: searching, the page is at %v, pinned at %+v", layout, s.here.scroll.Y(), pin)
 		}
 		tt.Key(0, ui.KeyEscape)
 		s.drain()
 		tt.Frame()
 		tt.Advance(time.Second)
-		if r, _ := tt.Find(label); r.Y != pinned.Y || !tt.HasText("Midnight City 0") {
+		if r, _ := tt.Find(label); abs32(r.Y-pinned.Y) > 0.01 || !tt.HasText("Midnight City 0") {
 			t.Errorf("%s: cleared, the search is at %v, and the list shows %q", layout, r, tt.Texts())
 		}
 		scrollBy(tt, -3000)
@@ -247,6 +250,8 @@ func TestBarHeadOfPages(t *testing.T) {
 			return ok && st.Playing && cur.Track.ID == c.first
 		})
 	}
+	// Restore the viewport, then let the embedded list place its rows.
+	tt.Frame()
 	tt.Frame()
 	settled(t, tt)
 }
@@ -328,5 +333,42 @@ func TestRenderBarHead(t *testing.T) {
 			tt.Advance(time.Second)
 			renderTo(t, s, tt, dir, name+"-playlist-narrow")
 		}
+	}
+}
+
+func TestDeepPlaylistScroll(t *testing.T) {
+	s := newTestShell(t)
+	p := longPlaylist(s, "yt:PLdeep", "Deep playlist", 5000)
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, playlistPath(p.ID))
+	sc := s.pageScrolled()
+	sc.ScrollTo(0, 1024*s.lk.row)
+	tt.Advance(time.Second)
+	before, first := tt.Find(p.Tracks[1023].Title)
+	after, second := tt.Find(p.Tracks[1024].Title)
+	if !first || !second || abs32(after.Y-before.Y-s.lk.row) > 0.01 {
+		t.Fatalf("tracks across lists at %v and %v", before, after)
+	}
+	sc.ScrollTo(0, math.MaxFloat32)
+	tt.Frame()
+	tt.Frame()
+	for _, width := range []float32{1280, 940, 1101} {
+		tt.Resize(width, 820)
+		tt.Advance(time.Second)
+		r, ok := tt.Find(p.Tracks[len(p.Tracks)-1].Title)
+		if !ok || r.Y < 100 || r.Y > 820 {
+			t.Errorf("width %g: last track at %v, offset %v of %v", width, r, sc.Y(), sc.MaxY())
+		}
+		if err := tt.Click("Search this playlist"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tt.Type("teardrop 7")
+	s.drain()
+	tt.Frame()
+	tt.Advance(time.Second)
+	if r, ok := tt.Find("Teardrop 7"); !ok || r.Y < 96 || r.Y > 230 {
+		t.Fatalf("filtered track at %v", r)
 	}
 }

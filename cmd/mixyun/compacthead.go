@@ -214,9 +214,6 @@ func (s *shell) barHeadFade(anim ui.Animation) *ui.Animated {
 		if s.pageHeadRev != nil {
 			s.pageHeadRev.Get()
 		}
-		if s.scrollRev != nil {
-			s.scrollRev.Get()
-		}
 		if _, away := s.shownHead(); away {
 			return 1
 		}
@@ -226,15 +223,15 @@ func (s *shell) barHeadFade(anim ui.Animation) *ui.Animated {
 
 func (s *shell) topBarHead(fade *ui.Animated) {
 	k := &s.lk
-	h, _ := s.shownHead()
-	if h == nil {
-		// Another page's head never fades out over this one.
-		return
-	}
 	ui.Show(func() bool {
 		v := fade.Get()
 		return fade.Target() > 0 || v > 0
 	}, func() {
+		h, _ := s.shownHead()
+		if h == nil {
+			// Another page's head never fades out over this one.
+			return
+		}
 		row := ui.Row().Key("bar-head").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(4), style.Padding(0, 4, 0, 4), style.Align(style.Center), style.Overflow(style.Clip))
 		row.Style(ui.LiveOpacity(fade))
 		download := h.download != nil && s.anyDownloadable(h.download.tracks)
@@ -283,11 +280,11 @@ func (s *shell) topBarHead(fade *ui.Animated) {
 }
 
 // pin is where a row that pins under the top bar sits down its page, as
-// laid out last: its top and its height, and whether it was pinned.
+// laid out last, and whether it was pinned.
 type pin struct {
-	top, h float32
-	pinned bool
-	rev    *ui.Signal[uint64]
+	top      float32
+	measured bool
+	pinned   bool
 }
 
 // pinPad is the room above and below a row pinned under the top bar.
@@ -310,51 +307,17 @@ func (s *shell) pinRow(key string) (ui.Element, *pin) {
 		p = &pin{}
 		sp.pins[key] = p
 	}
-	if p.rev == nil {
-		p.rev = ui.NewSignal(uint64(0))
-	}
-	picker := func() bool {
-		y := s.pageY()
-		return p.h > 0 && y >= p.at()-0.5
-	}
-	p.pinned = picker()
-	room := ui.Box().Key(key + "-room")
-	room.Style(style.NoShrink(true), style.Dynamic(func() style.Attr {
-		if p.rev.Get(); picker() {
-			return style.Of(style.Height(p.h), style.Margin(0, 0, 16))
-		}
-		return style.Of(style.Height(0))
-	}))
-	row := ui.Row().Key(key)
-	row.Style(style.Dynamic(func() style.Attr {
-		if p.rev.Get(); picker() {
-			return style.Of(style.Position(style.Absolute), style.Top(s.pageY()), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
-		}
-		return style.Of(style.Margin(0, 0, 16))
-	}))
+	p.pinned = p.measured && ui.Untrack(s.pageY) >= p.top-0.5
+	marker := ui.Box().Style(style.Height(0))
+	row := ui.Row().Key(key).Style(style.Position(style.Sticky), style.Top(0), style.ZIndex(1), style.Padding(pinPad, 0), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
 	s.groundOn(row)
 	ui.AfterFrame(func() {
-		if s.pagePath != sp.path || sp.pins[key] != p {
+		if sp.pins[key] != p {
 			return
 		}
-		switch {
-		case picker():
-			if top, _, ok := s.downPage(room); ok {
-				p.top = top
-			}
-		default:
-			if top, bottom, ok := s.downPage(row); ok && bottom-top > 0 {
-				if top != p.top || bottom-top != p.h {
-					p.top, p.h = top, bottom-top
-					p.rev.Set(p.rev.Peek() + 1)
-				}
-			}
+		if top, _, ok := s.downPage(marker); ok {
+			p.top, p.measured = max(top, 0), true
 		}
-		p.pinned = picker()
 	})
 	return row, p
 }
-
-// at is how far the page scrolls for p's row to pin under the top bar,
-// where it shows as in its place.
-func (p *pin) at() float32 { return max(p.top-pinPad, 0) }

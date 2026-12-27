@@ -398,19 +398,19 @@ func (s *shell) searchPage(q string) {
 			case "all":
 				if len(r.Artists) > 0 {
 					s.shelf("artists", locales.SearchArtists(), func() {
-						for i, a := range r.Artists {
-							s.artistTile("artist-"+count(i), a)
-						}
+						s.nearShelfTiles("artist", len(r.Artists), func(i int) {
+							s.artistTile("artist-"+count(i), r.Artists[i])
+						})
 					})
 				}
 				if len(r.Albums) > 0 {
-					s.shelf("albums", locales.SearchAlbums(), func() { s.albumTiles("album", r.Albums) })
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("album", r.Albums) })
 				}
 				if len(r.Playlists) > 0 {
 					s.shelf("playlists", locales.SearchPlaylists(), func() {
-						for i, p := range r.Playlists {
-							s.playlistTile("playlist-"+count(i), p)
-						}
+						s.nearShelfTiles("playlist", len(r.Playlists), func(i int) {
+							s.playlistTile("playlist-"+count(i), r.Playlists[i])
+						})
 					})
 				}
 			case "albums":
@@ -580,9 +580,7 @@ func (s *shell) recentSearches() {
 		ui.Column().Style(style.Gap(16), style.Margin(0, 0, 48)).Children(func() {
 			ui.Text(k.words(locales.SearchFindAnything())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 			ui.Text(locales.SearchIntro()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640))
-			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(func() {
-				s.searchBox.Focus()
-			})
+			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(s.focusSearch)
 		})
 	} else if len(searches) == 0 {
 		s.emptyLine(locales.SearchIntro())

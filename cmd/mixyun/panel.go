@@ -149,26 +149,26 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	if upcomingOnly {
 		scrollAttrs = append(scrollAttrs, mygostyle.Padding(0, 0, 16, 0))
 	}
-	scrollState := ui.NewScrollState()
-	scroll := ui.ScrollView().Style(scrollAttrs...).TrackScroll(scrollState)
-	seen := false
-	ui.Watch(func() float32 { return scrollState.Y() }, func(y, _ float32) {
-		if !seen {
-			seen = true
-			return
+	// The queue can contain the same track more than once. Its UID follows
+	// the entry as the playing position and upcoming order change.
+	const empty = -1
+	items := make([]int, 0, upcoming+2)
+	if _, ok := s.st.Current(); ok && !upcomingOnly {
+		items = append(items, at)
+	}
+	for i := at + 1; i < len(q); i++ {
+		items = append(items, i)
+	}
+	if upcoming == 0 {
+		items = append(items, empty)
+	}
+	ui.List(items, func(i int) string {
+		if i == empty {
+			return ""
 		}
-		if s.scrollRev == nil {
-			return
-		}
-		c := ui.Current()
-		c.Post(func() { s.scrollRev.Set(s.scrollRev.Peek() + 1) })
-	})
-	scroll.Children(func() {
-		if cur, ok := s.st.Current(); ok && !upcomingOnly {
-			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
-			s.queueRow(at, cur, true)
-		}
-		if upcoming == 0 {
+		return q[i].UID
+	}, func(i int, _ ui.ListRow) {
+		if i == empty {
 			text := locales.PanelQueueEmpty()
 			if at < 0 {
 				text = locales.PanelQueueStart()
@@ -176,36 +176,17 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 			ui.Text(text).Style(mygostyle.FontSize(k.bodySize()), mygostyle.TextColor(k.muted), mygostyle.Padding(16, 8))
 			return
 		}
-		if upcomingOnly {
-			at++
-			s.queueRow(at, q[at], false)
-			upcoming--
+		if i == at {
+			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
+		}
+		if i == at+1 && !upcomingOnly {
+			ui.Box().Style(mygostyle.Height(12))
+		}
+		s.queueRow(i, q[i], i == at)
+		if i == at+1 && upcomingOnly {
 			ui.Box().Style(mygostyle.Height(1), mygostyle.Background(withAlpha(k.text, 0.19)), mygostyle.Margin(4, 8, 8, 8))
 		}
-		listAttrs := []mygostyle.Attr{}
-		if !upcomingOnly {
-			listAttrs = append(listAttrs, mygostyle.Margin(12, 0, 0, 0))
-		}
-		list := ui.Column().Key("queue-upcoming").Style(listAttrs...)
-		list.Children(func() {
-			type rowRange struct{ from, to int }
-			ui.DynamicOn(func() rowRange {
-				_ = s.pageViewKey()
-				from, to := s.nearRows("queue-upcoming", list, upcoming, queueRowHeight)
-				return rowRange{from, to}
-			}, func(rg rowRange) {
-				if rg.from > 0 {
-					ui.Box().Style(mygostyle.Height(float32(rg.from) * queueRowHeight))
-				}
-				for i := at + 1 + rg.from; i < at+1+rg.to; i++ {
-					s.queueRow(i, q[i], false)
-				}
-				if rg.to < upcoming {
-					ui.Box().Style(mygostyle.Height(float32(upcoming-rg.to) * queueRowHeight))
-				}
-			})
-		})
-	})
+	}).EstimatedRowHeight(queueRowHeight).Style(scrollAttrs...)
 }
 
 // queueRowHeight is the height of an entry of the queue.
@@ -475,7 +456,7 @@ func (v *lyricsScroll) scrollTo(i int, align mygostyle.Alignment) {
 
 func (v *lyricsScroll) scrollToAnim(i int, align mygostyle.Alignment, a ui.Animation) {
 	if v.list != nil {
-		v.autoFrames = 90
+		v.autoFrames = 12
 		v.list.ScrollTo(i, align, a)
 		v.pendingRepeat, v.pendingIndex, v.pendingAlign, v.pendingAnim = true, i, align, &a
 	}
@@ -723,12 +704,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		items[i] = i
 	}
 	rankAnim := lyricsSpring
-	if o.sheet {
+	if largePage {
+		rankAnim = lyricsGlide
+	} else if o.sheet {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
-	list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-		if where == "page" {
-		}
+	buildLine := func(i int, _ ui.ListRow) {
 		if i == len(ly.Lines) {
 			if o.stage != nil {
 				s.stageCredit(ly)
@@ -868,47 +849,64 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 			return mygostyle.Attr{}
 		}))
+		// Keep the colours on the row while its word-by-word painter comes
+		// and goes. A new line takes over the highlight as the old one dims.
+		lineWords, latinWords := x.words(i, line, text, roman)
+		ink := func() mygostyle.Color {
+			a := active.Get()
+			switch {
+			case !synced || i > a:
+				return k.text
+			case i < a:
+				return k.muted
+			case largePage && len(lineWords) == 0 && s.onBackdrop() && len(t.Artwork) > 0:
+				return mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
+			default:
+				return k.accent
+			}
+		}
+		var lineColor, translationColor *ui.AnimatedColor
+		if largePage && synced {
+			lineColor = ui.AnimateColorTo(ink, lyricsFade)
+			if meaning != "" {
+				translationColor = ui.AnimateColorTo(func() mygostyle.Color {
+					if i == active.Get() {
+						return k.text
+					}
+					return k.muted
+				}, lyricsFade)
+			}
+		}
 		p.Children(func() {
 			ui.Dynamic(func() {
 				s.watchLyricsTiming()
 				lineShift := s.svc.Catalog.LyricsOffset(t, ly)
-				a := active.Get()
-				isActive := synced && i == a
-				_ = reading.Get()
-				_ = s.lyricPick.picking(t.ID)
-				ink := k.text
-				switch {
-				case synced && i == a:
-					ink = k.accent
-				case synced && i < a:
-					ink = k.muted
-				}
 				// The line sung now lights word by word, when its words have times
 				// (lyricswords.go), and so does its romanization made on the
 				// computer (lyricsromanize.go).
 				var words, romanWords []lyrics.Word
-				if isActive {
-					words, romanWords = x.words(i, line, text, roman)
-					if largePage && len(words) == 0 && s.onBackdrop() && len(t.Artwork) > 0 {
-						ink = mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
-					}
+				if synced && i == active.Get() {
+					words, romanWords = lineWords, latinWords
 				}
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							s.lyricsText(text, size, weight, ink, words, lineShift, 24, 4)
+							s.lyricsText(text, size, weight, ink(), words, lineShift, 24, 4)
 							return
 						}
-						s.lyricsText(text, size, weight, ink, words, lineShift, 0, 0)
+						label := s.lyricsText(text, size, weight, ink(), words, lineShift, 0, 0)
+						if lineColor != nil && len(words) == 0 {
+							label.Style(mygostyle.TextColor(lineColor.Get))
+						}
 						if roman != "" {
 							s.lyricsRoman(roman, sub, romanWords, lineShift)
 						}
 						if meaning != "" {
-							translationInk := k.muted
-							if largePage && isActive {
-								translationInk = k.text
+							translationInk := mygostyle.TextColor(k.muted)
+							if translationColor != nil {
+								translationInk = mygostyle.TextColor(translationColor.Get)
 							}
-							ui.Text(meaning).Style(mygostyle.FontSize(sub), mygostyle.TextColor(translationInk))
+							ui.Text(meaning).Style(mygostyle.FontSize(sub), translationInk)
 						}
 					})
 				}
@@ -940,6 +938,26 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				s.seekLine(line, s.lyricsShift(t, ly))
 			}
 		})
+	}
+	// Observe reading gestures on the parent. OnScroll on a List would
+	// replace MyGo's wheel and touchpad handling.
+	var list *ui.ListElement[int, int]
+	ui.Column().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnScroll(func(ev ui.ScrollEvent) bool {
+		if !o.sheet || ev.DY != 0 {
+			// Changing reading mode can remove the hit lyric before MyGo
+			// dispatches the same event to its list.
+			c.Post(func() {
+				if list.Valid() {
+					markRead()
+				}
+			})
+		}
+		if largePage {
+			return s.scrollsInside(ev)
+		}
+		return false
+	}).Children(func() {
+		list = ui.List(items, func(i int) int { return i }, buildLine)
 	})
 	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
 	view.list = list
@@ -958,7 +976,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		}
 	})
 	ui.AfterFrame(func() {
-		if view.autoFrames > 0 {
+		// The last offset can arrive as Scrolling turns false. Keep the
+		// landing covered even when the display draws hundreds of frames.
+		if view.scroll.Scrolling() {
+			view.autoFrames = 2
+		} else if view.autoFrames > 0 {
 			view.autoFrames--
 		}
 		if view.pendingRepeat {
@@ -1054,21 +1076,6 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 		})
 	}
-	// Lyrics the user scrolls, to read back say, stop following the song
-	// for a while, and never pull the page they're on.
-	list.OnScroll(func(ev ui.ScrollEvent) bool {
-		if !o.sheet || ev.DY != 0 {
-			markRead()
-		}
-		// OnScroll replaces the virtual list's wheel handler. Move its
-		// tracked viewport as well as suspending automatic following.
-		if largePage && ev.DY != 0 {
-			sc := view.scroll
-			sc.ScrollTo(0, min(max(sc.Y()+ev.DY, 0), sc.MaxY()))
-			return true
-		}
-		return s.scrollsInside(ev)
-	})
 	if !o.sheet {
 		list.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerMove {
@@ -1117,25 +1124,20 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if kf.active == view.scrolled {
 			return
 		}
+		// On the page and stage, Visible excludes the padding where the
+		// neighbouring lines are drawn. Follow nearby lines by index instead.
+		delta := kf.active - view.scrolled
+		glide := lyricsGlide
+		near := delta >= -4 && delta <= 4
 		if o.stage != nil {
-			if view.scrolled >= 0 {
-				d := kf.active - view.scrolled
-				if d < 0 {
-					d = -d
-				}
-				if d >= 1 && d <= 4 {
-					view.scrollToAnim(kf.active, mygostyle.Center, stageGlide)
-					view.scrolled = kf.active
-					return
-				}
-			}
-			view.scrollTo(kf.active, mygostyle.Center)
-			view.scrolled = kf.active
-			return
+			glide = stageGlide
+		} else if o.sheet {
+			first, last := view.visible()
+			near = kf.active >= first && kf.active < last
+			glide = lyricsSpring
 		}
-		first, last := view.visible()
-		if view.scrolled >= 0 && kf.active >= first && kf.active < last {
-			view.scrollToAnim(kf.active, mygostyle.Center, lyricsSpring)
+		if view.scrolled >= 0 && near {
+			view.scrollToAnim(kf.active, mygostyle.Center, glide)
 		} else {
 			view.scrollTo(kf.active, mygostyle.Center)
 		}
@@ -1151,11 +1153,12 @@ type lyricFollow struct {
 	picking bool
 }
 
-// How the lines of synced lyrics move: the list glides, and a line grows,
-// on a soft spring; colours and blur fade. Lines aside show at
+// The page glides and scales its lines together. The sheet scrolls on a
+// spring. Colours and blur fade. Lines aside show at
 // lyricsAside of their size, and blur by lyricsBlur DIPs a line away.
 var (
 	lyricEdges   = []ui.GradientStop{{Color: mygostyle.Transparent, At: 0}, {Color: mygostyle.RGB(0, 0, 0), At: 0.15}, {Color: mygostyle.RGB(0, 0, 0), At: 0.85}, {Color: mygostyle.Transparent, At: 1}}
+	lyricsGlide  = ui.Animation{Duration: 480 * time.Millisecond, Ease: ui.EaseInOut}
 	lyricsSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond}}
 	lyricsFade   = ui.Animation{Duration: 400 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true}
 )
