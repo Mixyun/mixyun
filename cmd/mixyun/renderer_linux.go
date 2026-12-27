@@ -8,15 +8,13 @@ import (
 	"strings"
 )
 
-// On NVIDIA-only Wayland desktops, importing DMA-BUF textures can leave
-// a blank window or stale lyric rectangles after a workspace switch. Let
-// MyGo keep Vulkan and have GTK composite complete frames from memory.
+// Redraw the whole window to guard against stale lyrics after a workspace
+// switch. Leave renderer and DMA-BUF selection to MyGo so GTK can composite
+// GPU frames without reading them back into system memory.
 func init() {
-	if !needsMemoryTextures(os.LookupEnv, "/sys/class/drm") {
+	if !needsFullRedraw(os.LookupEnv, "/sys/class/drm") {
 		return
 	}
-	os.Setenv("GSK_RENDERER", "cairo")
-	os.Setenv("GDK_DISABLE", "dmabuf")
 	debug := os.Getenv("GSK_DEBUG")
 	if debug != "" {
 		debug += ":"
@@ -24,7 +22,7 @@ func init() {
 	os.Setenv("GSK_DEBUG", debug+"full-redraw")
 }
 
-func needsMemoryTextures(lookup func(string) (string, bool), drm string) bool {
+func needsFullRedraw(lookup func(string) (string, bool), drm string) bool {
 	if display, _ := lookup("WAYLAND_DISPLAY"); display == "" {
 		return false
 	}

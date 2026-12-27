@@ -8,13 +8,13 @@ import (
 	"testing"
 )
 
-func TestWaylandMemoryTextures(t *testing.T) {
+func TestWaylandFullRedraw(t *testing.T) {
 	drm := t.TempDir()
 	env := map[string]string{"WAYLAND_DISPLAY": "wayland-1"}
 	lookup := func(k string) (string, bool) { v, ok := env[k]; return v, ok }
 	check := func(want bool) {
 		t.Helper()
-		if got := needsMemoryTextures(lookup, drm); got != want {
+		if got := needsFullRedraw(lookup, drm); got != want {
 			t.Fatalf("%v: got %t, want %t", env, got, want)
 		}
 	}
