@@ -412,6 +412,7 @@ type shell struct {
 	nasResults                    nasSearchResults
 	libraryLikes                  libraryLikes
 	pluginSourceRevision          uint64
+	pluginLikeBusy                bool
 	pluginQR                      *pluginQRDialog
 	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
