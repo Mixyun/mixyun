@@ -531,9 +531,8 @@ func (s *shell) sourceMark(source media.Source, on bool) {
 }
 
 // cover is artwork at size, or a raised grey frame until it comes; round
-// for artists. Only what shows in the window loads, as the web
-// interface's lazy images do: a frame new to the window asks for one more
-// frame, which tells whether it shows.
+// for artists. A remounted cover can paint cached pixels before layout;
+// only visible covers may start a load or keep a bitmap pinned.
 func (s *shell) cover(key string, images []media.Image, size float32, round bool) ui.Element {
 	k := &s.lk
 	r := k.radiusSm
@@ -547,12 +546,19 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	)
 	frame.Children(func() {
 		ui.Dynamic(func() {
-			if !frame.InView(ui.InViewOptions{}).Get() {
+			visible := frame.InView(ui.InViewOptions{}).Get()
+			if !visible && frame.Size().Get().Width > 0 {
 				return
 			}
-			b := s.art.watch(s.artAt(images, size), s.artPixels(size))
+			url, px := s.artAt(images, size), s.artPixels(size)
+			var b *ui.Bitmap
+			if visible {
+				b = s.art.watch(url, px)
+			} else {
+				b = s.art.cached(url, px)
+			}
 			// Hold the bar thumbnail while the full-size sleeve loads.
-			if b == nil && key == "sleeve" {
+			if visible && b == nil && key == "sleeve" {
 				small := k.playerArtSize()
 				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
 				if cached := s.art.m[k]; cached != nil {

@@ -1,0 +1,1 @@
+- Keep cached playlist covers visible while switching tracks.
