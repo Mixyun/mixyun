@@ -352,6 +352,52 @@ func TestSungLight(t *testing.T) {
 	}
 }
 
+func TestSongClockSpeedChanges(t *testing.T) {
+	now := time.Now()
+	var line sungLine
+	st := player.State{Playing: true, Position: ms(2700), Speed: 1}
+	line.follow(st, now)
+	st.Speed = 2
+	fast := line.follow(st, now.Add(ms(200)))
+	if got := fast.at(now.Add(ms(200))); got != ms(2900) {
+		t.Errorf("at speed change: %v, want 2.9s", got)
+	}
+	st.Speed = 0.5
+	slow := line.follow(st, now.Add(ms(240)))
+	if got := slow.at(now.Add(ms(280))); got != ms(3000) {
+		t.Errorf("after slowing: %v, want 3s", got)
+	}
+	st.Speed = 1
+	frozen := line.follow(st, now.Add(2*time.Second))
+	if got := frozen.at(now.Add(3 * time.Second)); got != ms(3610) || frozen.advancing(now.Add(2*time.Second)) {
+		t.Errorf("stalled: %v, want frozen at 3.61s", got)
+	}
+	st.Position = ms(1100)
+	if got := line.follow(st, now.Add(3*time.Second)).at(now.Add(3 * time.Second)); got != st.Position {
+		t.Errorf("seek: %v, want %v", got, st.Position)
+	}
+}
+
+func TestSungWordsSpeedChange(t *testing.T) {
+	s, tt := sungIn(t, "en", lanterns, ms(2700))
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	tt.Advance(ms(200))
+	st := s.svc.Preferences.Get()
+	st.SongSpeed = 2
+	s.p.SettingsChanged(st)
+	s.settle(t, func(state player.State) bool { return state.Speed == 2 })
+	tt.Frame()
+	home := wordsAt(t, s, tt, "Lanterns drifting home", "Lanterns", "drifting", "home")[2]
+	if lit(t, s, tt.Image(), home, "home") {
+		t.Error("next word lit early on speed change")
+	}
+	tt.Advance(ms(60))
+	if !lit(t, s, tt.Image(), home, "home") {
+		t.Error("next word did not light at the new speed")
+	}
+}
+
 // TestSongClock moves the song's time on from what the player told, at
 // its speed, while it plays, for a while at most.
 func TestSongClock(t *testing.T) {

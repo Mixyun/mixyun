@@ -123,6 +123,8 @@ type songClock struct {
 	seen   time.Time
 	speed  float64
 	moving bool
+	// Elapsed wall and song time at the last speed change since seen.
+	elapsed, played time.Duration
 }
 
 // glide is how far past the time the player last told the song's time
@@ -134,14 +136,25 @@ const glide = 1500 * time.Millisecond
 // it, and returns the song's clock.
 func (l *sungLine) follow(st player.State, now time.Time) songClock {
 	moving := st.Playing && !st.Buffering && !st.Loading && !st.Waiting
-	if c := &l.clock; c.seen.IsZero() || st.Position != c.pos || moving != c.moving {
-		c.pos, c.seen, c.moving = st.Position, now, moving
+	speed := st.Speed
+	if speed <= 0 {
+		speed = 1
 	}
-	l.clock.speed = st.Speed
-	if l.clock.speed <= 0 {
-		l.clock.speed = 1
+	c := &l.clock
+	if c.seen.IsZero() || st.Position != c.pos || moving != c.moving {
+		*c = songClock{pos: st.Position, seen: now, moving: moving, speed: speed}
+	} else if speed != c.speed {
+		// Finish the previous interval at its own rate. Only a fresh progress
+		// report can extend the glide window.
+		c.played = c.at(now) - c.pos
+		c.elapsed = c.sinceReport(now)
+		c.speed = speed
 	}
-	return l.clock
+	return *c
+}
+
+func (c songClock) sinceReport(now time.Time) time.Duration {
+	return min(max(now.Sub(c.seen), 0), glide)
 }
 
 // at returns the song's time at now.
@@ -149,8 +162,8 @@ func (c songClock) at(now time.Time) time.Duration {
 	if !c.moving {
 		return c.pos
 	}
-	d := min(max(now.Sub(c.seen), 0), glide)
-	return c.pos + time.Duration(float64(d)*c.speed)
+	d := max(c.sinceReport(now)-c.elapsed, 0)
+	return c.pos + c.played + time.Duration(float64(d)*c.speed)
 }
 
 // Once at stops advancing, only a new player report can change the drawing.
