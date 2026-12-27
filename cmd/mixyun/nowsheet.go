@@ -1,12 +1,7 @@
 package main
 
-// The phone's now playing sheet (#890): the player bar of the phone's
-// layout opens it, full height, over the page. Its three pages, which a
-// finger swipes between or its tabs choose, hold the cover and the
-// controls, the lyrics, and the queue. A swipe down, a tap above it and
-// back close it.
-
 import (
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -28,12 +23,8 @@ type sheetPagerState struct {
 const (
 	sheetPlaying = iota
 	sheetLyrics
-	sheetQueue
 	sheetPages
 )
-
-// sheetGap is the room the sheet leaves above it, under the status bar.
-const sheetGap = 8
 
 // openNowSheet opens the now playing sheet over the page shown, at its
 // first page.
@@ -43,82 +34,163 @@ func (s *shell) openNowSheet() {
 	s.phone.pages.Page = sheetPlaying
 }
 
-// nowSheet is the now playing sheet, while it's open: as tall as the
-// window under its status bar. A link in it to another page, as an
-// album's, closes it as that page shows.
+// Only the artwork and lyrics move horizontally. The track and transport
+// stay in the same place while paging, seeking or reading lyrics.
 func (s *shell) nowSheet(c *ui.Context) {
-	if s.phone.sheet && s.router.Location() != s.phone.sheetAt {
+	loc := s.router.Location()
+	if s.phone.sheetAt != loc {
 		s.phone.sheet = false
 	}
-	_, h := c.Size()
-	if h <= 0 {
-		return
+	if s.phone.queueAt != loc {
+		s.phone.queue = false
 	}
-	top, _, _, _ := c.SafeArea()
-	tall := max((h-top-sheetGap)/h, 0.5)
-	bg := s.lk.bg
-	mobile.Sheet(c, &s.phone.sheet, mobile.SheetOptions{Detents: []float32{tall}, Background: &bg, Label: locales.NowPlayingTitle()}, func() {
-		s.nowSheetContent(c)
+	top, right, bottom, left := c.SafeArea()
+	clear := ui.Transparent
+	mobile.Sheet(c, &s.phone.sheet, mobile.SheetOptions{Detents: []float32{1}, NoGrabber: true, Background: &clear, Label: locales.NowPlayingTitle()}, func() {
+		s.sheetBackground(c)
+		ui.Column(c).Absolute().Left(0).Top(0).Right(0).Bottom(bottom).Padding(top, right, 0, left).Children(func() { s.nowSheetContent(c) })
+	})
+	mobile.Sheet(c, &s.phone.queue, mobile.SheetOptions{NoGrabber: true, Background: &clear, Label: locales.PlayerQueue()}, func() {
+		k := &s.lk
+		panel := ui.Column(c).Absolute().Left(0).Top(0).Right(0).Bottom(-28).
+			Padding(0, right, bottom+28, left).Clip().Radius(28).Background(k.raised)
+		if s.set.FrostedGlass && !c.Preferences().ReduceTransparency {
+			panel.Material(s.phoneFrost())
+		}
+		panel.Children(func() {
+			ui.Box(c).Size(36, 5).Radius(2.5).Background(k.muted.Alpha(0.45)).AlignSelf(ui.Center).Margin(10, 0, 6).Shrink(0)
+			ui.Row(c).Shrink(0).AlignItems(ui.Center).Padding(0, 20, 8).Gap(8).Children(func() {
+				k.labelWeight(ui.Text(c, locales.PlayerQueue()).TextColor(k.text).FontSize(k.subtitleSize()).MinWidth(0).SingleLine())
+				if n := s.upcoming(); n > 0 {
+					ui.Text(c, locales.LibraryTrackCount(n)).FontSize(k.smallSize()).TextColor(k.muted).MinWidth(0).SingleLine()
+					ui.Spacer(c)
+					s.clearQueueButton(c)
+				}
+			})
+			s.queueEntries(c)
+		})
 	})
 }
 
-// nowSheetContent is what the sheet holds: a way to close it and the tabs
-// of its pages, over the pages.
-func (s *shell) nowSheetContent(c *ui.Context) {
-	pg := &s.phone.pages
-	k := &s.lk
-	titles := []string{locales.NowPlayingTitle(), s.lyricsTitle(), locales.PanelUpNext()}
-	ui.Row(c).Shrink(0).Gap(4).Padding(0, 12, 8).AlignItems(ui.Center).Children(func() {
-		closeBtn := s.iconButton(c, "sheet-close", "chevronDown", locales.PanelClose(locales.NowPlayingTitle()), false, 20).Size(44, 44).Shrink(0)
-		if s.set.FrostedGlass {
-			closeBtn.Radius(k.round(44)).Material(s.phoneFrost())
+func (s *shell) openPhoneQueue() {
+	s.tick(feelLight)
+	s.phone.queue, s.phone.queueAt = true, s.router.Location()
+}
+
+// The opaque ground runs behind both system bars. Drift the cover's colours
+// with playback, fading each in place as the artwork worker changes tracks.
+func (s *shell) sheetBackground(c *ui.Context) {
+	w, h := c.Size()
+	base := ui.RGB(23, 22, 31)
+	colors := [4]ui.Color{s.lk.accent, s.lk.surface3, s.lk.accent, s.lk.surface2}
+	if s.artPaletteOK {
+		for i, shade := range s.artPalette.Regions {
+			colors[i] = col(toned(nrgba(colRGBA(shade)), 0.36, 0.66, 0.52))
 		}
-		if closeBtn.Clicked() {
-			s.phone.sheet = false
-		}
-		ui.Row(c).Grow(1).MinWidth(0).Role(ui.RoleTabList).Radius(k.round(44)).Background(k.surface2).Padding(3).Children(func() {
-			for i, title := range titles {
-				label := k.words(title)
-				selected := i == pg.Page
-				tab := s.buttonBase(c.Key(i)).Grow(1).MinWidth(0).Height(38).PaddingX(3).
-					Radius(k.round(38)).Role(ui.RoleTab).Label(label).Checked(selected)
-				ink := k.muted
-				if selected {
-					ink = k.selectedText
-					tab.Background(k.selected)
-				}
-				if tab.Clicked() && !selected {
-					pg.Page = i
-					s.tick(feelSelection)
-				}
-				tab.Children(func() {
-					k.labelWeight(ui.Text(c, k.sentence(label)).FontSize(k.smallSize()).TextColor(ink).MinWidth(0).SingleLine())
-				})
+		colors[0] = colors[0].Mix(colRGBA(s.artPalette.Accent), 0.64)
+		colors[3] = colors[3].Mix(base, 0.44)
+	}
+	phase := float64(0)
+	move := !c.Preferences().ReduceMotion
+	if move {
+		phase = s.st.Position.Seconds() * math.Pi / 18
+	}
+	bg := ui.Box(c.Key("sheet-ground")).Absolute().Left(0).Top(0).Right(0).Bottom(0).PassThrough().Background(base)
+	bg.Children(func() {
+		for i, color := range colors {
+			glow := ui.Box(c.Key(i)).Absolute().Left(0).Top(0).Right(0).Bottom(0).PassThrough()
+			if move {
+				color = glow.AnimateColor("shade", color, ui.Animation{Duration: 900 * time.Millisecond, Ease: ui.EaseInOut})
 			}
-		})
-	})
-	s.sheetPager(c, pg, sheetPages, func(i int, height float32) {
-		switch i {
-		case sheetPlaying:
-			s.sheetPlayingPage(c, height)
-		case sheetLyrics:
-			s.sheetLyricsPage(c)
-		case sheetQueue:
-			ui.Column(c).Fill().Children(func() {
-				if count := s.upcoming(); count > 0 {
-					ui.Row(c).Shrink(0).AlignItems(ui.Center).PaddingX(20).Children(func() {
-						ui.Text(c, locales.LibraryTrackCount(count)).FontSize(k.smallSize()).TextColor(k.muted).MinWidth(0).SingleLine()
-						ui.Spacer(c)
-						s.clearQueueButton(c)
-					})
-				}
-				s.queueEntries(c)
+			x := 0.19 + 0.62*float32(i%2) + 0.24*float32(math.Sin(phase+float64(i)*2))
+			y := 0.16 + 0.59*float32(i/2) + 0.19*float32(math.Cos(phase+float64(i)))
+			glow.RadialGradient(ui.RadialGradient{
+				Center: ui.Point{X: x, Y: y}, Radius: max(w, h*0.68),
+				Stops: []ui.GradientStop{{Color: color}, {Color: color.Alpha(0), At: 1}},
 			})
 		}
-	}).Grow(1).MinHeight(0)
-	if _, ok := s.st.Current(); ok && pg.Page != sheetPlaying {
-		ui.Row(c.Key("sheet-controls")).Shrink(0).Justify(ui.Center).Padding(8, 16).Children(func() { s.transport(c) })
+		shade := ui.RGB(9, 8, 16)
+		veil := ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).PassThrough()
+		a := float32(0.29)
+		if s.phone.pages.Page == sheetLyrics {
+			a = 0.58
+		}
+		if move {
+			a = veil.AnimateTo("veil", a, lyricsFade)
+		}
+		veil.Gradient(shade.Alpha(a), shade.Alpha(0.65), 180)
+	})
+}
+
+// Scope the contrasting inks to the player, so menus and the queue keep
+// the user's theme. The lyrics page uses a dimmer ink for unsung words.
+func (s *shell) nowSheetContent(c *ui.Context) {
+	k := &s.lk
+	saved := *k
+	defer func() { *k = saved }()
+	white := ui.RGB(255, 255, 255)
+	k.text, k.muted, k.accent = white, white.Alpha(0.76), white
+	k.hover, k.press = white.Alpha(0.12), white.Alpha(0.2)
+	k.bg, k.accentText, k.surface3 = ui.RGB(31, 29, 38), ui.RGB(31, 29, 38), white.Alpha(0.16)
+	pg := &s.phone.pages
+	w, h := c.Size()
+	top, right, bottom, left := c.SafeArea()
+	space := min(max((h-top-bottom-480)/17, 5), 22)
+	inset := min(28, max(16, (w-left-right-264)/4))
+	cur, ok := s.st.Current()
+	if !ok {
+		ui.Column(c).Fill().Center().Gap(8).Children(func() {
+			ui.Text(c, k.words(locales.NowPlayingNothing())).FontSize(k.bigSize()).TextColor(k.text)
+			ui.Text(c, locales.NowPlayingEmpty()).FontSize(k.bodySize()).TextColor(k.muted)
+		})
+		return
 	}
+	t := cur.Track
+	s.sheetPager(c, pg, sheetPages, func(i int, height float32) {
+		if i == sheetLyrics {
+			k.text = white.Alpha(0.61)
+			s.sheetLyricsPage(c)
+			k.text = white
+			return
+		}
+		size := min(w-left-right-2*inset, height-2*max(space, 12))
+		ui.Box(c).Fill().Center().Children(func() {
+			if size <= 0 || s.sheetSleeve(c, t, size) {
+				return
+			}
+			art := s.buttonBase(c.Key("show-lyrics")).Size(size, size).Radius(22).Shadow(0, 12, 26, -6, ui.RGBA(0, 0, 0, 0.32)).Label(s.lyricsTitle())
+			if art.Clicked() {
+				pg.Page = sheetLyrics
+			}
+			art.Children(func() { s.cover(c, "sleeve", t.Artwork, size, false).Radius(22) })
+		})
+	}).Grow(1).MinHeight(0)
+	ui.Row(c).Shrink(0).Height(12).Gap(7).Center().Children(func() {
+		for i := range sheetPages {
+			ink := white.Alpha(0.34)
+			if i == pg.Page {
+				ink = white
+			}
+			ui.Box(c).Size(6, 6).Draw(func(p *ui.Painter, r ui.Rect) {
+				var dot ui.Path
+				p.FillPath(dot.Circle(r.X+3, r.Y+3, 3), ink)
+			})
+		}
+	})
+	ui.Column(c.Key("sheet-controls")).Shrink(0).Gap(space).Padding(space*1.5, inset, space*2.4).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Clip().Gap(3).Children(func() {
+				k.labelWeight(ui.Text(c, t.Title).FontSize(k.size(1.4)).Font(k.display).TextColor(k.text).MaxLines(2))
+				s.artistLinks(c, "sheet-artists", t.Artists, k.muted)
+			})
+			s.likeButton(c, "sheet-like", t, 20)
+			s.dislikeButton(c, "sheet-dislike", t, 20)
+			more := s.iconButton(c, "sheet-more", "more", locales.TracksMoreFor(t.Title), false, 22).Size(44, 44).Shrink(0)
+			s.trackActionsButton(more, t, cur.UID, nil)
+		})
+		ui.Column(c).FillWidth().Children(func() { s.progressRow(c, true) })
+		s.transport(c)
+	})
 }
 
 // sheetPager slides between the now playing sheet's pages without reading
@@ -183,79 +255,23 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 	return box
 }
 
-// sheetPlayingPage is the sheet's first page: the cover, the title and the
-// artists of what plays, where it is in the track, and its controls, or
-// that nothing plays. On a screen taller than they need, the title, the
-// seek bar and the buttons go to the foot, and the cover to the middle of
-// the room over them, as the player apps of phones lay them out, rather
-// than leave the foot empty (#1036); on a shorter one, the page scrolls.
-func (s *shell) sheetPlayingPage(c *ui.Context, height float32) {
-	k := &s.lk
-	cur, ok := s.st.Current()
-	// A scroll view extends underneath Android's navigation bar. Its pager
-	// cell measures only the usable area above that inset.
-	page := ui.Scroll(c).Fill()
-	page.Children(func() {
-		col := ui.Column(c).Padding(0, 24, 12).Gap(12).AlignItems(ui.Center).MinHeight(height)
-		col.Children(func() {
-			if !ok {
-				ui.Text(c, k.words(locales.NowPlayingNothing())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).
-					TextColor(k.accent).TextAlign(ui.Center)
-				ui.Text(c, locales.NowPlayingEmpty()).FontSize(k.bodySize()).TextColor(k.muted).TextAlign(ui.Center)
-				return
-			}
-			t := cur.Track
-			// Give the controls their measured height before sizing the cover.
-			// The scroll view takes over when even a small cover won't fit.
-			room := ui.Box(c.Key("sheet-room")).Grow(1).Basis(0).MinHeight(120).FillWidth().Center()
-			bounds := room.LayoutBounds()
-			size := min(bounds.W, bounds.H)
-			room.Children(func() {
-				if size <= 0 {
-					c.Invalidate()
-					return
-				}
-				if !s.sheetSleeve(c, t, size) {
-					art := s.buttonBase(c.Key("show-lyrics")).Size(size, size).Label(s.lyricsTitle())
-					if art.Clicked() {
-						s.phone.pages.Page = sheetLyrics
-					}
-					art.Children(func() { s.cover(c, "sheet-cover", t.Artwork, size, false) })
-				}
-			})
-			ui.Column(c).FillWidth().Gap(4).Children(func() {
-				title := ui.Text(c, t.Title).FontSize(k.subtitleSize()).Font(k.display).MaxLines(2)
-				k.labelWeight(title)
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					s.sourceMark(c, t.Source, false)
-					s.artistLinks(c, "sheet-artists", t.Artists, k.muted)
-				})
-			})
-			ui.Column(c).FillWidth().Gap(2).Children(func() { s.progressRow(c, true) })
-			s.transport(c)
-			actions := ui.Row(c).Gap(12).AlignItems(ui.Center)
-			if s.set.FrostedGlass {
-				actions.Padding(4, 10).Radius(24).Material(s.phoneFrost())
-			}
-			actions.Children(func() {
-				s.likeButton(c, "sheet-like", t, 20)
-				s.dislikeButton(c, "sheet-dislike", t, 20)
-				// An episode has details, not lyrics: nothing to show full screen.
-				if s.phone.pages.Page == sheetPlaying && !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Size(44, 44).Clicked() {
-					s.toggleStage()
-				}
-				more := s.iconButton(c, "sheet-more", "more", locales.TracksMoreFor(t.Title), false, 20).Size(44, 44)
-				s.trackActionsButton(more, t, cur.UID, nil)
-			})
-		})
-	})
-}
-
 func (s *shell) sheetTransportButton(c *ui.Context, key, name, label string, main, disabled bool) ui.Element {
+	size, glyph := float32(48), float32(28)
 	if main {
-		return s.round(c, key, name, label, true, disabled, 60, 28)
+		size, glyph = 64, 40
 	}
-	return s.round(c, key, name, label, false, disabled, 46, 22)
+	button := s.buttonBase(c.Key(key)).Label(label).Size(size, size).Radius(size / 2).Disabled(disabled)
+	if disabled {
+		button.Opacity(0.45)
+	} else if button.Pressed() {
+		button.Background(s.lk.press)
+	}
+	s.pressMotion(button, 0.88)
+	if name == "pause" {
+		name = "sheetPause"
+	}
+	button.Children(func() { ui.Icon(c, solidIcons[name]).FontSize(glyph).TextColor(s.lk.text) })
+	return button
 }
 
 // sheetSleeve shows, size wide, the picture of the music video that plays,
@@ -268,12 +284,6 @@ func (s *shell) sheetSleeve(c *ui.Context, t media.Track, size float32) bool {
 		return true
 	}
 	return s.clipSleeve(c, t, size)
-}
-
-func (s *shell) sheetStageButton(c *ui.Context) {
-	if s.iconButton(c, "sheet-lyrics-stage", "expand", locales.LyricsFullScreen(), false, 18).Size(44, 44).Clicked() {
-		s.toggleStage()
-	}
 }
 
 func (s *shell) sheetLyricsPage(c *ui.Context) {

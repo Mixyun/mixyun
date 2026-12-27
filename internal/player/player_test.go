@@ -1132,6 +1132,24 @@ func sameSet(a, b []string) bool {
 	return slices.Equal(a, b)
 }
 
+func TestCyclePlayMode(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b", "c"), 1)
+	h.wait("b playing", playing("b"))
+	for _, want := range []struct {
+		shuffle bool
+		repeat  Repeat
+	}{{true, RepeatOff}, {false, RepeatAll}, {false, RepeatOne}, {false, RepeatOff}} {
+		h.p.CyclePlayMode()
+		h.on(func(p *Player) {
+			cur, _ := p.s.Current()
+			if p.s.Shuffle != want.shuffle || p.s.Repeat != want.repeat || cur.Track.ID != "yt:b" {
+				t.Errorf("want %+v on b, got shuffle %v repeat %v on %s", want, p.s.Shuffle, p.s.Repeat, cur.Track.ID)
+			}
+		})
+	}
+}
+
 func TestShuffle(t *testing.T) {
 	h := newHarness(t, Saved{})
 	ids := []string{"a", "b", "c", "d", "e", "f", "g", "h"}

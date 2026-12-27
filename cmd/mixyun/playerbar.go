@@ -336,13 +336,26 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 		if deck {
 			s.miniVolume(c)
 		}
-		shuffle := s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18)
-		if s.phone.on {
-			shuffle.Size(44, 44)
-		}
-		if shuffle.Clicked() {
-			s.tick(feelSelection)
-			s.p.ToggleShuffle()
+		if s.phone.on && !deck {
+			mode, label := repeatOf(s.st.Repeat)
+			if s.st.Shuffle {
+				mode, label = "shuffle", locales.PlayerShuffle()
+			} else if s.st.Repeat == player.RepeatOff {
+				mode = "inOrder"
+			}
+			if s.iconButton(c, "play-mode", mode, label, false, 22).Size(44, 44).Clicked() {
+				s.tick(feelSelection)
+				s.p.CyclePlayMode()
+			}
+		} else {
+			shuffle := s.iconButton(c, "shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18)
+			if s.phone.on {
+				shuffle.Size(44, 44)
+			}
+			if shuffle.Clicked() {
+				s.tick(feelSelection)
+				s.p.ToggleShuffle()
+			}
 		}
 		if button(c, "previous", "previous", locales.PlayerPrevious(), false, false).Clicked() {
 			s.tick(feelLight)
@@ -355,13 +368,13 @@ func (s *shell) transportRow(c *ui.Context, deck bool) {
 			s.tick(feelLight)
 			s.nextTrack()
 		}
-		rep, label := "repeat", locales.PlayerRepeatOff()
-		switch s.st.Repeat {
-		case player.RepeatAll:
-			label = locales.PlayerRepeatAll()
-		case player.RepeatOne:
-			rep, label = "repeatOne", locales.PlayerRepeatOne()
+		if s.phone.on && !deck {
+			if s.iconButton(c, "sheet-queue", "queue", locales.PlayerQueue(), false, 22).Size(44, 44).Clicked() {
+				s.openPhoneQueue()
+			}
+			return
 		}
+		rep, label := repeatOf(s.st.Repeat)
 		repeat := s.iconButton(c, "repeat", rep, label, s.st.Repeat != player.RepeatOff, 18)
 		if s.phone.on {
 			repeat.Size(44, 44)
@@ -442,6 +455,9 @@ func (s *shell) progressRow(c *ui.Context, deck bool) {
 	length := clockLength(dur)
 	if deck {
 		seek := s.seekSlider(c, &s.seekTo, max(dur.Seconds(), 1), true).FillWidth().KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
+		if s.phone.on {
+			seek.Height(36)
+		}
 		s.seekRelease(seek, ok)
 		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 			for _, stamp := range []string{elapsed, length} {

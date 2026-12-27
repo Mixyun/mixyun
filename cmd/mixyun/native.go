@@ -716,7 +716,7 @@ func (s *shell) restyleAt(now time.Time) {
 	// status bar draws its icons to read on the theme's ground.
 	s.phoneLook(s.phone.on)
 	if onPhone {
-		setBarStyle(barStyleOf(s.lk.dark))
+		setBarStyle(barStyleOf(s.lk.dark || s.phone.sheet))
 	}
 }
 
@@ -792,7 +792,7 @@ func paletteKey(url string, dark bool) string {
 // wantsArtworkPalette reports whether the cover's palette is used now: by
 // the accent, a theme's ground, or the now playing page's backdrop.
 func (s *shell) wantsArtworkPalette() bool {
-	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
+	return s.phone.sheet || s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
 		(s.set.CoverBackdrop && s.router.Path() == "/now-playing")
 }
 

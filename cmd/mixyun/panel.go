@@ -399,7 +399,8 @@ type lyricsState struct {
 	// the page only compares it, to redraw once a resize settles.
 	room float32
 	// The current line can rewrap without the song advancing.
-	pageLayout lyricPageLayout
+	pageLayout  lyricPageLayout
+	sheetLayout lyricPageLayout
 }
 
 type lyricPageLayout struct {
@@ -416,6 +417,14 @@ type lyricsScroll struct {
 	scrolled     int
 	userAt       time.Time
 	seekRevision uint64
+}
+
+// Recenter when padding or wrapping changes, leaving line changes to the glide.
+func (view *lyricsScroll) centerOnResize(last *lyricPageLayout, layout lyricPageLayout) {
+	if last.index == layout.index && *last != layout {
+		view.list.ScrollTo(layout.index, ui.Center)
+	}
+	*last = layout
 }
 
 // lyricsNow is the clock of the user's scrolling of lyrics; tests set the
@@ -576,6 +585,12 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		size = min(max(k.size(1.25), measure/16), k.size(2.6))
 		gap = 0.16 * size
 		sub = max(k.bodySize(), size*0.5)
+		weight = lyricsPageWeight
+	} else if o.sheet {
+		w, _ := c.Size()
+		size = min(max(k.size(1.4), (w-2*padX)/13), k.size(2))
+		gap = size * 0.2
+		sub = max(k.bodySize(), size*0.6)
 		weight = lyricsPageWeight
 	} else if o.large {
 		size = min(max(k.size(2), s.paneWidth(c)/40), k.size(3))
@@ -768,6 +783,20 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 			}
 		}
 	}).Grow(1).MinHeight(0)
+	if o.sheet {
+		list.Scrollbars(false)
+		if synced && !s.lyricPick.picking(t.ID) {
+			bounds := list.LayoutBounds()
+			list.Padding(max(0, bounds.H/2-size), 0)
+			if following {
+				text, roman, meaning := x.line(active, ly.Lines[active].Text)
+				view.centerOnResize(&ls.sheetLayout, lyricPageLayout{active, bounds.W, bounds.H, size, text, roman, meaning})
+			}
+			if following && s.phone.pages.Page == sheetLyrics {
+				list.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: lyricEdges})
+			}
+		}
+	}
 	if o.stage != nil {
 		// Room above the first line and below the last, so that the line sung
 		// can sit in the middle of the window even at the song's ends.
@@ -790,13 +819,7 @@ func (s *shell) lyricsWith(c *ui.Context, o lyricsOptions) {
 		if following {
 			bounds := list.LayoutBounds()
 			text, roman, meaning := x.line(active, ly.Lines[active].Text)
-			layout := lyricPageLayout{active, bounds.W, bounds.H, size, text, roman, meaning}
-			// Recenter the same line on resize or when extra lines arrive.
-			// A new line already has its own scroll animation above.
-			if ls.pageLayout.index == active && ls.pageLayout != layout {
-				view.list.ScrollTo(active, ui.Center)
-			}
-			ls.pageLayout = layout
+			view.centerOnResize(&ls.pageLayout, lyricPageLayout{active, bounds.W, bounds.H, size, text, roman, meaning})
 		}
 	}
 	// Lyrics the user scrolls, to read back say, stop following the song
@@ -830,7 +853,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 1.0
+	sheetLyricsBlur = 0.45
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

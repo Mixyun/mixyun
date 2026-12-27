@@ -70,12 +70,14 @@ func TestPhoneControlsHaveNames(t *testing.T) {
 	}
 	s, tt := sheetShell(t)
 	unnamed(t, "the now playing sheet", tt)
-	for _, page := range []int{sheetLyrics, sheetQueue} {
-		s.phone.pages.Page = page
-		tt.Frame()
-		settle(tt)
-		unnamed(t, fmt.Sprintf("the sheet's page %d", page), tt)
-	}
+	s.phone.pages.Page = sheetLyrics
+	tt.Frame()
+	settle(tt)
+	unnamed(t, "sheet lyrics", tt)
+	s.openPhoneQueue()
+	tt.Frame()
+	settle(tt)
+	unnamed(t, "phone queue", tt)
 }
 
 // TestPageNamedByWhatItShows names an album's page, which the router

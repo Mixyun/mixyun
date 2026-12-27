@@ -72,6 +72,9 @@ type phoneState struct {
 	actions         phoneTrackActions
 	sheet           bool
 	sheetAt         string
+	queue           bool
+	queueAt         string
+	sheetBars       bool
 	timingTrack     string
 	pages           sheetPagerState
 	search          phoneSearchScroll
@@ -147,9 +150,14 @@ func (s *shell) usePhone(c *ui.Context) {
 	} else {
 		// A window that widens shows the computer's now playing.
 		s.phone.sheet = false
+		s.phone.queue = false
 		if s.phone.actions.location != "" {
 			s.phone.actions = phoneTrackActions{}
 		}
+	}
+	if onPhone && s.phone.sheetBars != s.phone.sheet {
+		s.phone.sheetBars = s.phone.sheet
+		setBarStyle(barStyleOf(s.lk.dark || s.phone.sheet))
 	}
 	s.turnScreen(w, h)
 }
@@ -490,9 +498,7 @@ func (s *shell) phonePlayerBar(c *ui.Context) {
 			s.nextTrack()
 		}
 		if len(s.st.Queue) > 0 && s.iconButton(c, "phone-queue", "queue", locales.PlayerQueue(), false, 22).Size(44, 44).Clicked() {
-			s.tick(feelLight)
-			s.openNowSheet()
-			s.phone.pages.Page = sheetQueue
+			s.openPhoneQueue()
 		}
 	})
 }

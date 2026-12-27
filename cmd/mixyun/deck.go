@@ -63,7 +63,8 @@ func (s *shell) deckSeek(c *ui.Context, at *float64, most float64) ui.Element {
 			line.X = x
 		}
 		p.Fill(line, withAlpha(ink, 0.88), 1.5)
-		p.Fill(ui.Rect{X: x - knob/2, Y: mid - knob/2, W: knob, H: knob}, ink, knob/2)
+		var thumb ui.Path
+		p.FillPath(thumb.Circle(x, mid, knob/2), ink)
 	})
 	return sl
 }
