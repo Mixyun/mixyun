@@ -190,6 +190,7 @@ func cookieApp(t *testing.T, answer http.HandlerFunc) (*App, *atomic.Int32) {
 	}))
 	t.Cleanup(srv.Close)
 	a := fileApp(t, "")
+	testProvider(t, a, "youtube-music", "yt")
 	a.youtube.BaseURL = srv.URL
 	a.youtubeStore = testYouTube(t, newKeeper(), nil)
 	a.tools = tools.New(t.TempDir())

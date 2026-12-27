@@ -31,7 +31,7 @@ func (s *shell) nasMatches(query string) []media.Track {
 		return nil
 	}
 	if s.nasResults.index != index || s.nasResults.query != query {
-		s.nasResults = nasSearchResults{index: index, query: query, tracks: index.Search(query)}
+		s.nasResults = nasSearchResults{index: index, query: query, tracks: s.svc.Accounts.SearchNAS(index, query)}
 	}
 	return s.shownResults(media.SearchResults{Tracks: s.nasResults.tracks}).Tracks
 }

@@ -259,7 +259,7 @@ func TestTerminalJellyfinPlaylistsAndUserIsolation(t *testing.T) {
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
 	defer b.Flush()
-	onlyJellyfinSource(t, b, true)
+	remove := installTestJellyfin(t, b)
 	// Old credential without a user identity resolves /Users/Me and persists.
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
@@ -310,7 +310,7 @@ func TestTerminalJellyfinPlaylistsAndUserIsolation(t *testing.T) {
 	}
 
 	// Source off refuses playlists and omits the Jellyfin group.
-	onlyJellyfinSource(t, b, false)
+	remove()
 	if _, err := b.PlaylistTracks(t.Context(), evening.ID); !errors.Is(err, errJellyfinOff) {
 		t.Fatalf("playlist with source off = %v", err)
 	}
@@ -320,7 +320,7 @@ func TestTerminalJellyfinPlaylistsAndUserIsolation(t *testing.T) {
 			t.Fatalf("Jellyfin group with source off: %+v", g)
 		}
 	}
-	onlyJellyfinSource(t, b, true)
+	installTestJellyfin(t, b)
 
 	// Another server and user reject old IDs.
 	if err := b.jellyfinStore.Save(jellyfinCredential{
@@ -351,7 +351,7 @@ func TestTerminalJellyfinAPIKeyKeepsSearchPlaybackAndNeedsUserToken(t *testing.T
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
 	defer b.Flush()
-	onlyJellyfinSource(t, b, true)
+	installTestJellyfin(t, b)
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "api-key", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
 	})
@@ -399,7 +399,7 @@ func TestTerminalJellyfinLargePlaylistBatchesLookups(t *testing.T) {
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
 	defer b.Flush()
-	onlyJellyfinSource(t, b, true)
+	installTestJellyfin(t, b)
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
 	})

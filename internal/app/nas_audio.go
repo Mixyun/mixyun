@@ -36,6 +36,9 @@ type nasFileRequest struct {
 }
 
 func (application *App) nasFile(id string) (*nasFileRequest, string, error) {
+	if !application.mediaOn(media.SourceNAS) {
+		return nil, "", errSourceUnavailable
+	}
 	login, err := application.nasStore.Load()
 	if err != nil {
 		return nil, "", ErrNASAccess

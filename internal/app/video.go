@@ -54,6 +54,9 @@ var errNotMusicVideo = errors.New("only music videos show their picture")
 // of families, the codecs the page plays in the order it prefers them,
 // that YouTube serves it in. With data saver, the stream is the smallest.
 func (p *Player) Video(ctx context.Context, t media.Track, w, h int, families []string) (VideoSource, error) {
+	if p.a.settings != nil && !p.a.currentSettings().TrackOn(t) {
+		return VideoSource{}, errSourceUnavailable
+	}
 	source, videoID, err := media.ParseID(t.ID)
 	switch {
 	case err != nil:

@@ -45,10 +45,14 @@ func (s *shell) pluginSettings() {
 				desc = locales.PluginSettingsFailed(desc, f)
 			}
 			s.row(p.Name+" "+p.Version, desc, func() {
-				on := ui.NewSignal(slices.Contains(s.set.EnabledPlugins, p.ID))
-				s.pointerKeys(ui.Switch(on, locales.PluginSettingsEnable(p.Name))).OnChange(func() {
-					s.enablePlugin(p, on.Peek())
-				})
+				enabled := slices.Contains(s.set.EnabledPlugins, p.ID)
+				if p.Source == "" {
+					on := ui.NewSignal(enabled)
+					s.pointerKeys(ui.Switch(on, locales.PluginSettingsEnable(p.Name))).OnChange(func() { s.enablePlugin(p, on.Peek()) })
+				} else if !enabled {
+					// Manually copied scripts still need the user's trust before first run.
+					link("trust-"+p.ID, locales.PluginSettingsEnableButton(), func() { s.enablePlugin(p, true) })
+				}
 				if !p.Builtin {
 					s.iconButton("remove-plugin-"+p.ID, "trash", locales.PluginSettingsRemoveLabel(p.Name), false, 16).OnClick(func() {
 						s.ask(locales.PluginSettingsRemoveTitle(p.Name), locales.PluginSettingsRemoveBody(), locales.PluginSettingsRemove(), func() {
@@ -60,7 +64,7 @@ func (s *shell) pluginSettings() {
 		})
 		s.problems(addons.KindPlugin)
 	})
-	s.sourceSettings()
+
 	s.marketplaceSourceSettings()
 }
 

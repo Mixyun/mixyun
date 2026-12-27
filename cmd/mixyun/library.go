@@ -238,6 +238,8 @@ func (s *shell) librarySectionOn(sec string) bool {
 		return s.sourceOn(media.SourceSpotify)
 	case "youtube":
 		return s.sourceOn(media.SourceYouTube)
+	case "navidrome":
+		return s.sourceOn(media.SourceNavidrome)
 	case "computer":
 		return s.sourceOn(media.SourceFile)
 	case "nas":

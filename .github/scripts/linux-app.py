@@ -416,10 +416,17 @@ def fetch(url):
 
 def make_profile(root, tone, cover_url):
     """A profile whose queue holds the track, downloaded, paused at its
-    start, as MixMusic left it."""
+    start, as MixMusic left it. The fixture provider plugins stand in for
+    the installed marketplace sources: files for local music, and YouTube
+    Music for the downloaded recording."""
     data, downloads = os.path.join(root, "data"), os.path.join(root, "downloads")
     os.makedirs(data)
     os.makedirs(os.path.join(downloads, "audio"))
+    providers = os.path.join(os.path.dirname(os.path.abspath(__file__)), "providers")
+    addons = os.path.join(data, "addons", "plugins")
+    os.makedirs(addons)
+    for id in ("files", "youtube-music"):
+        shutil.copytree(os.path.join(providers, id), os.path.join(addons, id))
     audio = os.path.join(downloads, "audio", VIDEO + ".webm")
     shutil.copy(tone, audio)
     track = {"id": "yt:" + VIDEO, "source": "youtube", "title": TITLE, "artists": [{"name": ARTIST}],
@@ -436,7 +443,7 @@ def make_profile(root, tone, cover_url):
     with open(os.path.join(data, "queue.json"), "w") as f:
         json.dump({"tracks": [track], "index": 0, "position": 0, "shuffle": False, "repeat": "off"}, f, indent=2)
     with open(os.path.join(data, "settings.json"), "w") as f:
-        json.dump({}, f)
+        json.dump({"enabledPlugins": ["files", "youtube-music"]}, f)
     return os.path.join(data, "settings.json")
 
 

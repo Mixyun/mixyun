@@ -9,6 +9,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -89,6 +90,9 @@ func (s *shell) homePage() {
 				s.pageHeader(locales.HomeTitle(), nil, nil)
 				s.homeEditor()
 				return
+			}
+			if !slices.ContainsFunc(settings.MusicSources, s.set.SourceOn) && len(s.a.PluginSources().List()) == 0 {
+				s.button("home-plugins", locales.PluginSettingsGetPlugins(), true).OnClick(func() { s.navigate("/marketplace/plugins") })
 			}
 			pickIdx := pick.Get()
 			if pickIdx < 0 || pickIdx >= len(pivots) {

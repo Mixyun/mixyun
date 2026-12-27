@@ -523,6 +523,13 @@ func New(opts Options) (*App, error) {
 	a.colors = newMemo[string](500)
 	a.palettes = newMemo[artwork.Palette](500)
 	a.addons = addons.NewManager(filepath.Join(opts.DataDir, "addons"), opts.Builtin)
+	a.PluginSources().StartProviders(func() {
+		a.followLocalFiles(a.currentSettings())
+		if a.downloads != nil {
+			a.downloads.SourcesChanged()
+		}
+		notify()
+	})
 	if opts.AddonsHTTP != nil {
 		a.addons.HTTP = opts.AddonsHTTP
 	}
@@ -545,7 +552,7 @@ func (a *App) apply(s settings.Settings) {
 	a.cache.SetLimit(int64(s.CacheSizeMB) << 20)
 	a.clips.SetLimit(clipLimit(s.MovingCoversMB))
 	a.downloads.SetMetered(a.metered.Load(), s.DownloadOnMetered)
-	a.followLocalFiles(s)
+	a.followLocalFiles(a.PluginSources().WithProviders(s))
 	if a.auth.ClientID() != s.SpotifyClientID {
 		a.auth.SetClientID(s.SpotifyClientID)
 	}

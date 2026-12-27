@@ -183,6 +183,7 @@ func newTestShellWith(t testing.TB, set func(o *app.Options), svc func(a *app.Ap
 	t.Cleanup(p.Close)
 	registerFonts()
 	s := newShell(a, p)
+	setRenderProviders(t, s, settings.Customize{})
 	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true}
 	s.loads["tools"] = &loaded[tools.Status]{done: true}
 	for _, tr := range testTracks {

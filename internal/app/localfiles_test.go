@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -16,6 +17,29 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
+
+func testFileProvider(t *testing.T, a *App) func() {
+	t.Helper()
+	return testProvider(t, a, "files", "file")
+}
+
+func testProvider(t *testing.T, a *App, key, route string) func() {
+	t.Helper()
+	remove, err := a.PluginSources().RegisterProvider(key, func(_ context.Context, method string, input any) (json.RawMessage, error) {
+		if plan, ok := input.(map[string]any); method == "search" && ok {
+			plan["kinds"] = []string{"tracks", "albums", "artists"}
+			return json.Marshal(plan)
+		}
+		if method == "browse" {
+			return json.Marshal(map[string]any{"views": []string{"songs", "albums", "artists"}})
+		}
+		return json.Marshal(route)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return remove
+}
 
 // localApp is an app in a folder of its own, with a folder of music,
 // whose index the test scans: its two tracks are FLAC of the flac
@@ -41,6 +65,7 @@ func localApp(t *testing.T) (*App, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
+	testFileProvider(t, a)
 	st := a.settings.Get()
 	st.LocalFiles = settings.LocalFiles{MusicFolders: []string{music}}
 	if err := a.settings.Set(st); err != nil {

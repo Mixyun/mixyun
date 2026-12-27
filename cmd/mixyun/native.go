@@ -744,6 +744,9 @@ func (s *shell) refresh() {
 	// read have.
 	old, first := s.set, s.base.Theme == ""
 	s.set = s.svc.Preferences.Get()
+	s.inv = s.svc.Addons.List()
+	s.syncPlugins()
+	s.set = s.a.PluginSources().WithProviders(s.set)
 	// A copy of its own, as the controls change s.set's maps and slices.
 	s.base = s.set.Clean()
 	s.colorFile = s.svc.Preferences.ColorFile()
@@ -759,7 +762,6 @@ func (s *shell) refresh() {
 		n := s.file.Notice
 		s.fileNotice = &n
 	}
-	s.inv = s.svc.Addons.List()
 	// A command to choose each theme, which the frames list.
 	s.themeCommands = s.themeCommands[:0]
 	for _, t := range s.inv.Themes {
@@ -771,7 +773,6 @@ func (s *shell) refresh() {
 		s.offer = s.svc.System.UpdateOffer()
 	}
 	s.restyle()
-	s.syncPlugins()
 }
 
 // restyle makes the look again, of the settings, the colour file, the

@@ -269,7 +269,8 @@ func TestRoamRemoteErrorsNotSwallowedWhenLocalEmpty(t *testing.T) {
 }
 
 func TestRoamLocalCandidatesRespectSourceToggles(t *testing.T) {
-	a := openTestRoamApp(t, t.TempDir())
+	a := localRoamHost(t, t.TempDir())
+	remove := testFileProvider(t, a)
 	localTrack := media.Track{
 		ID: "file:local-1", Source: media.SourceFile, Title: "Local Song",
 		Artists: []media.Ref{{Name: "Local"}}, Genre: "pop", DurationMs: 200000,
@@ -294,12 +295,7 @@ func TestRoamLocalCandidatesRespectSourceToggles(t *testing.T) {
 		t.Fatalf("RoamLiked = %+v, want only %s", liked, localTrack.ID)
 	}
 
-	// Turning off Local Files excludes local file tracks from roam.
-	s := a.settings.Get()
-	s.Customize.SourcesOff = []string{settings.SourceFiles}
-	if _, err := a.Services().Preferences.Set(s); err != nil {
-		t.Fatal(err)
-	}
+	remove()
 	liked, err = (&Catalog{a: a}).RoamChoices(t.Context(), RoamLiked)
 	if err != nil {
 		t.Fatal(err)

@@ -56,6 +56,21 @@ adb logcat -v threadtime -s mygo Go AndroidRuntime ActivityManager libc DEBUG Su
 logger=$!
 
 adb install -r "$apk"
+# Music sources come from marketplace plugins: install the fixture
+# providers so a fresh install can read the phone's music offline.
+adb shell mkdir -p /data/local/tmp/mixmusic-providers/files /data/local/tmp/mixmusic-providers/youtube-music
+for id in files youtube-music; do
+	adb push ".github/scripts/providers/$id/plugin.json" "/data/local/tmp/mixmusic-providers/$id/plugin.json" >/dev/null
+	adb push ".github/scripts/providers/$id/index.js" "/data/local/tmp/mixmusic-providers/$id/index.js" >/dev/null
+	adb shell "run-as $pkg mkdir -p files/Mixyun/addons/plugins/$id"
+	adb shell "run-as $pkg cp /data/local/tmp/mixmusic-providers/$id/plugin.json /data/local/tmp/mixmusic-providers/$id/index.js files/Mixyun/addons/plugins/$id/"
+done
+providers=$(mktemp)
+printf '{"enabledPlugins":["files","youtube-music"]}\n' >"$providers"
+adb push "$providers" /data/local/tmp/mixmusic-providers/settings.json >/dev/null
+rm -f "$providers"
+adb shell "run-as $pkg mkdir -p files/Mixyun"
+adb shell "run-as $pkg cp /data/local/tmp/mixmusic-providers/settings.json files/Mixyun/settings.json"
 # A socket of the abstract namespace, which adb forwards to: the app's
 # files are out of adb's reach.
 adb shell am start -W -n "$pkg/dev.mygo.MyGoActivity" --es mygo.env MYGO_AUTOMATION=@mixmusic

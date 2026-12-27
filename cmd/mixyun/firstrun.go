@@ -27,7 +27,11 @@ var welcomeSteps = []func(*shell){
 		s.welcomeOption("sync", locales.SettingsTabSync(), &s.welcome.syncOpen, s.welcomeSync)
 	},
 	func(s *shell) {
-		s.sourceSettings()
+		s.button("welcome-plugins", locales.PluginSettingsGetPlugins(), true).OnClick(func() {
+			open, _ := s.welcomeSignals()
+			open.Set(false)
+			s.navigate("/marketplace/plugins")
+		})
 		s.welcomeOption("accounts", locales.SettingsTabAccounts(), &s.welcome.accountsOpen, s.accountSettings)
 	},
 	func(s *shell) {

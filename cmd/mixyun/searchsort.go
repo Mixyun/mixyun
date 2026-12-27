@@ -44,7 +44,7 @@ func searchSortOptions(pivot string, scope int) []string {
 			return []string{sortBestMatch, sortMostPlayed}
 		}
 	case "all", "songs", "videos":
-		if scope != spotifyScope && scope != jellyfinScope {
+		if scope != spotifyScope && scope != jellyfinScope && scope != navidromeScope {
 			return []string{sortBestMatch, sortMostPlayed}
 		}
 	}
@@ -164,7 +164,7 @@ func playedResults(r app.SearchResponse, scope int, shown func(media.SearchResul
 	out := mergeResults(r, scope, pluginSources...)
 	if scope == allScope {
 		tracks := [][]media.Track{r.YouTube.Tracks, r.Spotify.Tracks,
-			r.Additional[media.SourceJellyfin].Tracks}
+			r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceNavidrome].Tracks}
 		videos := [][]media.Track{r.YouTube.Videos, r.Spotify.Videos}
 		playlists := [][]media.Playlist{r.YouTube.Playlists, r.Spotify.Playlists}
 		for _, source := range pluginSources {

@@ -168,6 +168,7 @@ func (h remoteHost) State() remote.State {
 	}
 	if h.a != nil && h.a.settings != nil {
 		out.SettingsVersion = h.a.settings.Version()
+		out.SourcesOff = h.a.currentSettings().SourcesOff
 	}
 	return out
 }

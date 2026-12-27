@@ -25,6 +25,8 @@ import (
 // shelfTimeout bounds how long the home page waits for each service.
 const shelfTimeout = 15 * time.Second
 
+var errSourceUnavailable = errors.New("source disabled")
+
 // Catalog searches and browses every service.
 type Catalog struct{ a *App }
 
@@ -80,14 +82,17 @@ func (c *Catalog) SearchBuiltin(ctx context.Context, query string) (SearchRespon
 // builtinSearchFuncs is the services Mixyun provides itself, without the
 // plugin sources that searchFuncs adds.
 func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
-	fn := catalog.SearchFuncs{Settings: c.a.settings.Get(), SpotifySignedIn: c.a.spotify.SignedIn()}
-	if c.a.jellyfinSearchReady() {
+	st := c.a.currentSettings()
+	fn := catalog.SearchFuncs{Settings: st, SpotifySignedIn: st.MediaOn(media.SourceSpotify) && c.a.spotify.SignedIn()}
+	providers := catalog.ProviderSearch{Registry: c.a.PluginSources()}
+	if fn.Settings.MediaOn(media.SourceNavidrome) && c.a.navidromeAccount().SignedIn {
+		fn.Register(media.SourceNavidrome, providers.Navidrome(c.a.navidrome))
+	}
+	if fn.Settings.MediaOn(media.SourceJellyfin) && c.a.jellyfinSearchReady() {
 		fn.Register(media.SourceJellyfin, c.a.jellyfinSearch)
 	}
-	fn.Register(media.SourceYouTube, c.a.youtube.SearchAll)
-	fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
-		return c.a.spotify.Search(ctx, q, c.a.spotifyUserID(ctx))
-	})
+	fn.Register(media.SourceYouTube, providers.Music(c.a.youtube))
+	fn.Register(media.SourceSpotify, providers.Spotify(c.a.spotify, c.a.spotifyUserID))
 	return fn
 }
 
@@ -127,6 +132,12 @@ func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 	for source, results := range coreRes.Additional {
 		bySource[source] = results
 	}
+	if nd := coreRes.Navidrome; len(nd.Tracks) > 0 || len(nd.Albums) > 0 || len(nd.Artists) > 0 {
+		if coreRes.Additional == nil {
+			coreRes.Additional = make(map[media.Source]media.SearchResults)
+		}
+		coreRes.Additional[media.SourceNavidrome] = coreRes.Navidrome
+	}
 	return SearchResponse{
 		Additional:      coreRes.Additional,
 		YouTube:         coreRes.YouTube,
@@ -143,10 +154,10 @@ func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {
 // youtube.com never holds up a search of the music catalog.
 func (c *Catalog) SearchYouTube(ctx context.Context, query string) (media.SearchResults, error) {
 	query = strings.TrimSpace(query)
-	if query == "" {
+	if query == "" || !c.sourceOn(settings.SourceYouTube) {
 		return emptyResults(), nil
 	}
-	return c.a.youtube.SearchWeb(ctx, query)
+	return (catalog.ProviderSearch{Registry: c.a.PluginSources()}).Videos(ctx, c.a.youtube, query)
 }
 
 // Suggestions returns what to suggest for what the user typed: the
@@ -157,7 +168,7 @@ func (c *Catalog) Suggestions(ctx context.Context, input string) (media.Suggesti
 	if strings.TrimSpace(input) == "" {
 		return media.Suggestions{Searches: c.a.library.Searches()}, nil
 	}
-	config := c.a.settings.Get()
+	config := c.a.currentSettings()
 	var sources []suggestFunc
 	if media.SourceYouTube.Info().Suggestions && config.MediaOn(media.SourceYouTube) {
 		sources = append(sources, c.a.youtube.Suggestions)
@@ -225,7 +236,7 @@ func mergeSuggestions(lists ...media.Suggestions) media.Suggestions {
 // page shows the user's own first, from LocalShelves, then these, then
 // YouTube Music's.
 func (c *Catalog) SpotifyHome(ctx context.Context) ([]media.Shelf, error) {
-	if !c.a.spotify.SignedIn() {
+	if !c.sourceOn(settings.SourceSpotify) || !c.a.spotify.SignedIn() {
 		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, shelfTimeout)
@@ -234,15 +245,26 @@ func (c *Catalog) SpotifyHome(ctx context.Context) ([]media.Shelf, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.a.spotify.Home(ctx, me.ID)
+	var plan []spotify.HomeShelf
+	if err := c.a.PluginSources().CallProvider(ctx, settings.SourceSpotify, "home", nil, &plan); err != nil {
+		return nil, err
+	}
+	return c.a.spotify.HomeShelves(ctx, me.ID, plan)
 }
 
 // YouTubeHome returns YouTube Music's shelves of the home page: the
 // user's own there once they signed in.
 func (c *Catalog) YouTubeHome(ctx context.Context) ([]media.Shelf, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
+	}
 	ctx, cancel := context.WithTimeout(ctx, shelfTimeout)
 	defer cancel()
-	return c.a.youtube.Home(ctx)
+	var plan struct{ Pages int }
+	if err := c.a.PluginSources().CallProvider(ctx, settings.SourceYouTubeMusic, "home", nil, &plan); err != nil {
+		return nil, err
+	}
+	return c.a.youtube.HomePages(ctx, plan.Pages)
 }
 
 // LocalShelves returns the shelves of what the user played and made, as
@@ -273,6 +295,9 @@ func (c *Catalog) Album(ctx context.Context, id string) (media.Album, error) {
 	if err != nil {
 		return media.Album{}, err
 	}
+	if !c.a.mediaOn(source) {
+		return media.Album{}, errSourceUnavailable
+	}
 	if _, _, ok := media.ParsePluginSource(source); ok {
 		return c.a.PluginSources().Album(ctx, source, native)
 	}
@@ -280,7 +305,7 @@ func (c *Catalog) Album(ctx context.Context, id string) (media.Album, error) {
 	case media.SourceYouTube:
 		return c.a.youtube.Album(ctx, native)
 	case media.SourceNavidrome:
-		return c.a.navidrome.Album(ctx, native)
+		return (catalog.ProviderSearch{Registry: c.a.PluginSources()}).NavidromeAlbum(ctx, c.a.navidrome, native)
 	case media.SourceSpotify:
 		a, err := c.a.spotify.Album(ctx, native)
 		if err == nil {
@@ -302,6 +327,9 @@ func (c *Catalog) Artist(ctx context.Context, id string) (media.Artist, error) {
 	if err != nil {
 		return media.Artist{}, err
 	}
+	if !c.a.mediaOn(source) {
+		return media.Artist{}, errSourceUnavailable
+	}
 	if _, _, ok := media.ParsePluginSource(source); ok {
 		return c.a.PluginSources().Artist(ctx, source, native)
 	}
@@ -309,7 +337,7 @@ func (c *Catalog) Artist(ctx context.Context, id string) (media.Artist, error) {
 	case media.SourceYouTube:
 		return c.a.youtube.Artist(ctx, native)
 	case media.SourceNavidrome:
-		return c.a.navidrome.Artist(ctx, native)
+		return (catalog.ProviderSearch{Registry: c.a.PluginSources()}).NavidromeArtist(ctx, c.a.navidrome, native)
 	case media.SourceSpotify:
 		a, err := c.a.spotify.Artist(ctx, native)
 		if err == nil {
@@ -338,6 +366,9 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 	source, native, err := media.ParseID(id)
 	if err != nil {
 		return media.Playlist{}, err
+	}
+	if !a.mediaOn(source) {
+		return media.Playlist{}, errSourceUnavailable
 	}
 	if !source.Info().Playlists {
 		return media.Playlist{}, fmt.Errorf("no playlist %s", id)
@@ -399,10 +430,10 @@ func (c *Catalog) Radio(ctx context.Context, track media.Track) ([]media.Track, 
 	tracks, err := c.radioOf(ctx, track)
 	// While the settings hide explicit content, the radio leaves out its
 	// explicit songs and videos (#427).
-	if err == nil && c.a.settings.Get().HideExplicit {
+	if err == nil && c.a.currentSettings().HideExplicit {
 		tracks = media.WithoutExplicit(tracks)
 	}
-	if err != nil || !c.a.settings.Get().SkipDisliked {
+	if err != nil || !c.a.currentSettings().SkipDisliked {
 		return tracks, err
 	}
 	return withoutDisliked(tracks, c.a.library.Disliked()), nil
@@ -433,10 +464,16 @@ func withoutDisliked(tracks, disliked []media.Track) []media.Track {
 // radioOf returns YouTube Music's radio of track, or of its recording
 // there.
 func (c *Catalog) radioOf(ctx context.Context, track media.Track) ([]media.Track, error) {
+	if c.a.settings != nil && !c.a.currentSettings().TrackOn(pluginRecording(track)) {
+		return nil, errSourceUnavailable
+	}
 	if src, _, err := media.ParseID(track.ID); err == nil && src.Info().Radio {
 		if _, _, ok := media.ParsePluginSource(src); ok {
 			return c.radio(ctx, track, []string{track.ID})
 		}
+	}
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
 	}
 	seed, err := c.a.matcher.Match(ctx, track)
 	if err != nil {
@@ -597,7 +634,7 @@ func (c *Catalog) videoLength(ctx context.Context, video media.Track) time.Durat
 // onlineLyrics returns the lyrics of a track from the sources of lyrics
 // that are on, in the user's order (askLyrics), as Lyrics asks them.
 func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.Lyrics, error) {
-	s := c.a.settings.Get()
+	s := c.a.currentSettings()
 	set := s.Lyrics
 	// A nested lookup that left providers out must neither read nor write
 	// the ordinary memo: its answer, or one cached before the exclusion,
@@ -738,6 +775,9 @@ func (c *Catalog) youtubeLyrics(ctx context.Context, track media.Track) (lyrics.
 // youtubeRecording returns the recording of a track on YouTube: the track
 // itself, or the one matched to it there.
 func (c *Catalog) youtubeRecording(ctx context.Context, track media.Track) (media.Track, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return media.Track{}, errSourceUnavailable
+	}
 	switch track.RecordingSource() {
 	case media.SourceYouTube:
 		track.Source = media.SourceYouTube
@@ -753,16 +793,25 @@ func (c *Catalog) youtubeRecording(ctx context.Context, track media.Track) (medi
 // Explore returns YouTube Music's new albums and singles, trending songs
 // and new music videos.
 func (c *Catalog) Explore(ctx context.Context) ([]media.Shelf, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.Explore(ctx)
 }
 
 // Charts returns YouTube Music's charts: top songs, videos and artists.
 func (c *Catalog) Charts(ctx context.Context) ([]media.Shelf, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.Charts(ctx)
 }
 
 // Moods returns the moods and the genres to browse YouTube Music by.
 func (c *Catalog) Moods(ctx context.Context) ([]youtube.MoodGroup, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.Moods(ctx)
 }
 
@@ -774,6 +823,9 @@ type MoodPage struct {
 
 // Mood returns the page of a mood or a genre, by the params of Moods.
 func (c *Catalog) Mood(ctx context.Context, params string) (MoodPage, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return MoodPage{}, errSourceUnavailable
+	}
 	title, shelves, err := c.a.youtube.Mood(ctx, params)
 	return MoodPage{Title: title, Shelves: shelves}, err
 }
@@ -782,6 +834,9 @@ func (c *Catalog) Mood(ctx context.Context, params string) (MoodPage, error) {
 // other performances and similar artists. A Spotify track shows what
 // relates to its recording on YouTube Music.
 func (c *Catalog) Related(ctx context.Context, track media.Track) ([]media.Shelf, error) {
+	if !c.sourceOn(settings.SourceYouTubeMusic) {
+		return nil, errSourceUnavailable
+	}
 	seed, err := c.a.matcher.Match(ctx, track)
 	if err != nil {
 		return nil, err
@@ -801,8 +856,7 @@ func (c *Catalog) Related(ctx context.Context, track media.Track) ([]media.Shelf
 	return shelves, nil
 }
 
-// sourceOn reports whether the user left a source on, as the settings say: a
-// catalog built without settings, as tests build them, has every source on.
+// sourceOn checks the current plugin inventory.
 func (c *Catalog) sourceOn(key string) bool {
-	return c.a.settings == nil || c.a.settings.Get().SourceOn(key)
+	return c.a.sourceOn(key)
 }

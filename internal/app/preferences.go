@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -11,7 +13,11 @@ import (
 type Preferences struct{ a *App }
 
 // Get returns the settings.
-func (p *Preferences) Get() settings.Settings { return p.a.settings.Get().Clean() }
+func (p *Preferences) Get() settings.Settings { return p.a.currentSettings().Clean() }
+
+func (a *App) currentSettings() settings.Settings {
+	return a.PluginSources().WithProviders(a.settings.Get())
+}
 
 // Set replaces the settings, puts their values in range, and tells every
 // window. It returns the settings as kept.
@@ -26,9 +32,11 @@ func (p *Preferences) Set(s settings.Settings) (settings.Settings, error) {
 // kept.
 func (p *Preferences) Update(fn func(s *settings.Settings)) (settings.Settings, error) {
 	a := p.a
-	prev := a.settings.Get().Clean()
+	prev := p.Get()
 	if err := a.settings.Update(func(cur *settings.Settings) error {
+		legacy := cur.SourcesOff
 		fn(cur)
+		cur.SourcesOff = legacy
 		*cur = cur.Clean()
 		return nil
 	}); err != nil {
@@ -41,7 +49,7 @@ func (p *Preferences) Update(fn func(s *settings.Settings)) (settings.Settings, 
 	} else {
 		a.settingsRead()
 	}
-	s := a.settings.Get().Clean()
+	s := p.Get()
 	if prev.RegistryURL != s.RegistryURL || prev.RegistryOff != s.RegistryOff {
 		clearRegistryCache()
 	}
@@ -80,6 +88,13 @@ func (p *Preferences) Reset() (settings.Settings, error) {
 	d.YouTubeChannel = cur.YouTubeChannel
 	d.YTDLPPath, d.JSRuntime = cur.YTDLPPath, cur.JSRuntime
 	d.DownloadsFolder = cur.DownloadsFolder
+	if a.addons != nil {
+		for _, plugin := range a.addons.List().Plugins {
+			if plugin.Source != "" && slices.Contains(cur.EnabledPlugins, plugin.ID) {
+				d.EnabledPlugins = append(d.EnabledPlugins, plugin.ID)
+			}
+		}
+	}
 	d = d.Clean()
 	if err := a.settings.Replace(d); err != nil {
 		return prev, err
@@ -87,7 +102,7 @@ func (p *Preferences) Reset() (settings.Settings, error) {
 	a.settingsRead()
 	a.settingsChanged(prev, d, false)
 	a.rewatch()
-	return d, nil
+	return p.Get(), nil
 }
 
 // FirstRun reports whether there was no settings.json as MixMusic started:

@@ -36,7 +36,7 @@ func TestComputerUnreadFolder(t *testing.T) {
 			t.Errorf("no %q in Settings: %q", want, tt.Texts())
 		}
 	}
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	if !tt.HasText("Paper Kites") || !tt.HasText("String Theory") {
 		t.Errorf("the tracks of the folder that can't be read: %q", tt.Texts())
 	}

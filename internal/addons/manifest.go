@@ -177,7 +177,7 @@ var (
 )
 
 // permissions are the permissions plugins may declare.
-var permissions = []string{"network", "notifications", "storage", "playback", "library.likes.write"}
+var permissions = []string{"network", "notifications", "storage", "playback", "library.likes.write", "sources.provider"}
 
 // ValidColor reports whether s is a colour a theme may set: #rgb, #rgba,
 // #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), oklch(), oklab() or
@@ -298,6 +298,14 @@ func (p Plugin) Validate() error {
 	for _, perm := range p.Permissions {
 		if !slices.Contains(permissions, perm) {
 			errs = append(errs, fmt.Errorf("permission %q is unknown; known ones: %s", perm, strings.Join(permissions, ", ")))
+		}
+	}
+	if slices.Contains(p.Permissions, "sources.provider") {
+		if p.Source != p.ID {
+			errs = append(errs, errors.New("provider source must match plugin ID"))
+		}
+		if slices.Contains(p.Permissions, "network") {
+			errs = append(errs, errors.New("providers cannot request network access"))
 		}
 	}
 	errs = append(errs, validateFiles(p.Files, "plugin.json", p.Main), validatePluginIcon(p.Icon, p.Files))

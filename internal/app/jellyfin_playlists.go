@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/jellyfin"
 	"github.com/fzn0x/mixmusic/internal/media"
 )
@@ -96,7 +97,7 @@ func (a *App) jellyfinCheckSession(ctx context.Context, cred jellyfinCredential,
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if a.settings != nil && !a.settings.Get().MediaOn(media.SourceJellyfin) {
+	if a.settings != nil && !a.currentSettings().MediaOn(media.SourceJellyfin) {
 		return errors.New("source disabled")
 	}
 	current, currentGeneration := a.jellyfinCredentialWithGeneration()
@@ -140,6 +141,10 @@ func (a *App) jellyfinPlaylistsPage(ctx context.Context, limit, offset int) (Jel
 		return JellyfinPlaylistPage{}, err
 	}
 	cred, generation, err = a.jellyfinEnsureUser(ctx, cred, generation)
+	if err != nil {
+		return JellyfinPlaylistPage{}, err
+	}
+	limit, err = (catalog.ProviderSearch{Registry: a.PluginSources()}).JellyfinLimit(ctx, "playlists", limit)
 	if err != nil {
 		return JellyfinPlaylistPage{}, err
 	}
@@ -249,7 +254,7 @@ func (a *App) jellyfinContinuationCurrent(token string) error {
 	if err != nil {
 		return err
 	}
-	if a.settings != nil && !a.settings.Get().MediaOn(media.SourceJellyfin) {
+	if a.settings != nil && !a.currentSettings().MediaOn(media.SourceJellyfin) {
 		return errors.New("source disabled")
 	}
 	cred, generation := a.jellyfinCredentialWithGeneration()
@@ -333,7 +338,11 @@ func (a *App) jellyfinPlaylistItemsPage(ctx context.Context, native string, offs
 			return nil, "", media.Unplayable{}, 0, ErrJellyfinSessionChanged
 		}
 	}
-	page, err := a.jellyfin.PlaylistItems(ctx, playlistID, cred.UserID, jellyfinPlaylistPageSize, offset)
+	limit, err := (catalog.ProviderSearch{Registry: a.PluginSources()}).JellyfinLimit(ctx, "tracks", jellyfinPlaylistPageSize)
+	if err != nil {
+		return nil, "", media.Unplayable{}, 0, err
+	}
+	page, err := a.jellyfin.PlaylistItems(ctx, playlistID, cred.UserID, limit, offset)
 	if err != nil {
 		if sessionErr := a.jellyfinCheckSession(ctx, cred, generation); sessionErr != nil {
 			return nil, "", media.Unplayable{}, 0, sessionErr

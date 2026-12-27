@@ -669,6 +669,12 @@ func TestRoamCatalogLocalEndToEnd(t *testing.T) {
 }
 
 func openTestRoamApp(t *testing.T, dir string) *App {
+	a := localRoamHost(t, dir)
+	testFileProvider(t, a)
+	return a
+}
+
+func localRoamHost(t *testing.T, dir string) *App {
 	t.Helper()
 	a, err := New(Options{
 		DataDir:      filepath.Join(dir, "data"),

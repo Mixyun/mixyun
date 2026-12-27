@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/fzn0x/mixmusic/internal/localfiles"
+	"github.com/fzn0x/mixmusic/internal/media"
 )
 
 // NASAccount identifies the one saved music root. The password never leaves Accounts.
@@ -33,6 +34,9 @@ var (
 )
 
 func (s *Accounts) NASAccount(ctx context.Context) (NASAccount, error) {
+	if !s.a.mediaOn(media.SourceNAS) {
+		return NASAccount{}, errSourceUnavailable
+	}
 	login, err := s.a.nasStore.Load()
 	if errors.Is(err, mygo.ErrSecretNotFound) {
 		return NASAccount{}, nil
@@ -58,7 +62,7 @@ func (s *Accounts) NASConnect(ctx context.Context, account NASAccount, password 
 
 func (s *Accounts) NASConnectPinned(ctx context.Context, account NASAccount, password, fingerprint string) ([]NASEntry, error) {
 	login := nasCredential{Folder: strings.TrimSpace(account.Folder), Username: strings.TrimSpace(account.Username), Password: password, Fingerprint: fingerprint}
-	entries, err := listNAS(ctx, s.a.nasTransport, login, "")
+	entries, err := s.browseNAS(ctx, login, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +89,41 @@ func (s *Accounts) NASList(ctx context.Context, account NASAccount, directory st
 	if login.Folder != account.Folder || login.Username != account.Username {
 		return nil, ErrNASAccess
 	}
-	return listNAS(ctx, s.a.nasTransport, login, directory)
+	return s.browseNAS(ctx, login, directory, nil)
+}
+
+// The plugin sees only kinds and extensions. Only entries from this
+// response can be selected, preserving WebDAV path and origin checks.
+func (s *Accounts) browseNAS(ctx context.Context, login nasCredential, directory string, cover *NASEntry) ([]NASEntry, error) {
+	if !s.a.mediaOn(media.SourceNAS) {
+		return nil, errSourceUnavailable
+	}
+	entries, err := listNASWithCover(ctx, s.a.nasTransport, login, directory, cover)
+	if err != nil || !s.a.PluginSources().Managed() {
+		return entries, err
+	}
+	type entryKind struct {
+		Directory bool   `json:"directory"`
+		Extension string `json:"extension"`
+	}
+	kinds := make([]entryKind, len(entries))
+	for i, e := range entries {
+		kinds[i] = entryKind{e.Directory, strings.TrimPrefix(path.Ext(e.Name), ".")}
+	}
+	var selected []int
+	if err := s.a.PluginSources().CallProvider(ctx, media.NASSetting, "browse", kinds, &selected); err != nil {
+		return nil, err
+	}
+	out := make([]NASEntry, 0, len(selected))
+	seen := make([]bool, len(entries))
+	for _, i := range selected {
+		if i < 0 || i >= len(entries) || seen[i] {
+			return nil, ErrNASListing
+		}
+		seen[i] = true
+		out = append(out, entries[i])
+	}
+	return out, nil
 }
 
 func validNASPath(name string) bool {

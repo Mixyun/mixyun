@@ -19,6 +19,9 @@ var errNotSignedIn = errors.New("sign in to that service in Settings › Account
 // YouTubeLiked returns the user's liked songs on YouTube Music, as the
 // playlist of their first page, which Catalog.ReadOn reads on from.
 func (c *Collection) YouTubeLiked(ctx context.Context) (media.Playlist, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return media.Playlist{}, errSourceUnavailable
+	}
 	return c.a.youtube.LikedSongs(ctx)
 }
 
@@ -27,6 +30,9 @@ func (c *Collection) YouTubeLiked(ctx context.Context) (media.Playlist, error) {
 // ones YouTube offers to delete, and the others of the account's name.
 // Those of others the user collaborates on are Editable and Collaborative.
 func (c *Collection) YouTubePlaylists(ctx context.Context) ([]media.Playlist, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return nil, errSourceUnavailable
+	}
 	playlists, err := c.a.youtube.LibraryPlaylists(ctx)
 	if len(playlists) > 0 {
 		if me := c.a.youtubeAccount(ctx).Account; me != nil {
@@ -82,19 +88,25 @@ func markOwn(playlists []media.Playlist, account string) {
 
 // YouTubeAlbums returns the albums the user saved on YouTube Music.
 func (c *Collection) YouTubeAlbums(ctx context.Context) ([]media.Album, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.LibraryAlbums(ctx)
 }
 
 // YouTubeArtists returns the artists the user subscribes to on YouTube
 // Music.
 func (c *Collection) YouTubeArtists(ctx context.Context) ([]media.Artist, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.youtube.LibraryArtists(ctx)
 }
 
 // syncYouTubeLike likes or unlikes a YouTube Music track on YouTube Music
 // too, when the user signed in.
 func (a *App) syncYouTubeLike(ctx context.Context, track media.Track, liked bool) {
-	if track.Source != media.SourceYouTube || !a.youtube.SignedIn() {
+	if track.Source != media.SourceYouTube || !a.mediaOn(media.SourceYouTube) || !a.youtube.SignedIn() {
 		return
 	}
 	_, id, _ := media.ParseID(track.ID)
@@ -107,7 +119,7 @@ func (a *App) syncYouTubeLike(ctx context.Context, track media.Track, liked bool
 // or takes the dislike back, when the user signed in. A Spotify track's
 // recording isn't disliked there: the match may be wrong.
 func (a *App) syncYouTubeDislike(ctx context.Context, track media.Track, disliked bool) {
-	if track.Source != media.SourceYouTube || !a.youtube.SignedIn() {
+	if track.Source != media.SourceYouTube || !a.mediaOn(media.SourceYouTube) || !a.youtube.SignedIn() {
 		return
 	}
 	_, id, _ := media.ParseID(track.ID)
@@ -128,6 +140,9 @@ func (c *Collection) SetFollowing(ctx context.Context, artistID string, on bool)
 		// while they're still followed.
 		defer c.a.releases.forget(c.a, artistID)
 	}
+	if !c.a.mediaOn(source) {
+		return errSourceUnavailable
+	}
 	switch source {
 	case media.SourceYouTube:
 		if !c.a.youtube.SignedIn() {
@@ -147,6 +162,9 @@ func (c *Collection) SetSaved(ctx context.Context, kind, id, playlistID string, 
 	source, native, err := media.ParseID(id)
 	if err != nil {
 		return err
+	}
+	if !c.a.mediaOn(source) {
+		return errSourceUnavailable
 	}
 	switch source {
 	case media.SourceYouTube:

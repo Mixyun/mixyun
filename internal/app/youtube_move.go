@@ -10,6 +10,9 @@ import (
 // on YouTube Music, to just before another of it, or to its end when
 // before is the zero track.
 func (c *Collection) MoveInYouTubePlaylist(ctx context.Context, playlistID string, track, before media.Track) error {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return errSourceUnavailable
+	}
 	if !c.a.youtube.SignedIn() {
 		return errNotSignedIn
 	}

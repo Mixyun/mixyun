@@ -359,16 +359,12 @@ func (s *shell) page(r *ui.Route) {
 	case r.Match(phoneThemesPath):
 		r.Title(locales.AppearanceThemes())
 		s.themesPage()
+	case r.Match("/settings/sources"), r.Match("/marketplace/sources"):
+		s.router.Replace("/marketplace/plugins")
+		r.Title(locales.MarketplaceTitle())
+		s.marketplacePage("plugins")
+		s.titleByHead(r)
 	case r.Match("/settings/{tab}"):
-		if r.Param("tab") == "sources" {
-			// The old standalone Music sources page now lives in the
-			// marketplace's Sources tab.
-			s.router.Replace("/marketplace/sources")
-			r.Title(locales.MarketplaceTitle())
-			s.marketplacePage("sources")
-			s.titleByHead(r)
-			return
-		}
 		// Named by its header: on a phone, the section's.
 		s.settingsPage(r.Param("tab"), r.Query("q"))
 		s.titleByHead(r)
