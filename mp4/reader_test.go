@@ -846,6 +846,23 @@ func TestBoxes(t *testing.T) {
 	checkPackets(t, got, []Packet{{Data: data[:3], Duration: tickTime(1024)}, {Data: data[3:], Time: tickTime(1024), Duration: tickTime(1024)}})
 }
 
+func TestAACEditTrimsLastSample(t *testing.T) {
+	l := layout{samples: 4, perChunk: 2, delay: 1024}
+	_, want := testFile(l)
+	// The table holds 500 ticks in the final packet, of which 68 play.
+	file := progressiveFile(l, want, 3*1024+68)
+	want[3].Duration = tickTime(68)
+	r, err := NewReader(bytes.NewReader(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkPackets(t, readAll(t, r), want)
+	if err := r.Seek(want[3].Time); err != nil {
+		t.Fatal(err)
+	}
+	checkPackets(t, readAll(t, r), want[3:])
+}
+
 // TestEditLists reads the priming of edit lists of either version, after
 // an empty edit, and the duration of their edits.
 func TestEditLists(t *testing.T) {
