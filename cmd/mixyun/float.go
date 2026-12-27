@@ -368,7 +368,7 @@ func (s *shell) floatLyricView(m *playbackui.Model, layout *ui.Memo[floatLayout]
 			pos := playbackLyricsAt(s, m, t, ly)
 			return sort.Search(len(lines), func(i int) bool { return ms(lines[i].TimeMs) > pos }) - 1
 		})
-		shift := lyricsTimingShift(s, m.Source.Peek().Speed, t, ly)
+		shift := s.svc.Catalog.LyricsOffset(t, ly)
 		type lineItem struct {
 			key floatLineKey
 			f   floatLyric
@@ -804,7 +804,7 @@ func (s *shell) pollFloatPointer(on bool) {
 // sung now, its index (-1 before the first, -2 for a note in place of
 // lyrics), its words when the lyrics time them, the line under it, and
 // when the line is sung from and to, and how far the user moved the
-// lyrics (lyricsShift).
+// lyrics before output delay.
 type floatLyric struct {
 	at            int
 	first, second string
@@ -864,8 +864,8 @@ func (s *shell) floatLines(t media.Track) floatLyric {
 	lines := l.value.Lines
 	latin, how := s.latinLines(t, l.value)
 	st := s.p.State()
-	shift := lyricsTimingShift(s, st.Speed, t, l.value)
-	pos := st.Position + lyricsLead(st.Speed) + shift
+	shift := s.svc.Catalog.LyricsOffset(t, l.value)
+	pos := st.Position + lyricsLead(st.Speed) + shift + s.outputLyricsShift(st.Speed)
 	f := floatText(lines, latin, how, pos)
 	f.shift = shift
 	if f.at >= 0 && f.first == lines[f.at].Text {
