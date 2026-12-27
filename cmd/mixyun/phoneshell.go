@@ -258,7 +258,16 @@ func (s *shell) phoneShell() {
 	}, func(v, _ float32) {
 		s.phone.foot = v
 	})
-	s.nowSheet()
+	// Rebind to the active tab's router when switching tabs.
+	ui.Watch(s.router.Location, func(loc, _ string) {
+		if loc != s.phone.sheetAt {
+			s.sheetOpenSignal().Set(false)
+		}
+		if loc != s.phone.queueAt {
+			s.queueOpenSignal().Set(false)
+		}
+	})
+	s.phoneQueueSheet()
 	s.phoneTrackSheet()
 }
 

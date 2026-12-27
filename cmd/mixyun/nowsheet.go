@@ -90,15 +90,7 @@ func (s *shell) closePhoneSheets() {
 // stay in place while paging, seeking or reading lyrics.
 func (s *shell) nowSheet() {
 	c := ui.Current()
-	open, queue := s.sheetOpenSignal(), s.queueOpenSignal()
-	ui.Watch(s.router.Location, func(loc, _ string) {
-		if loc != s.phone.sheetAt {
-			open.Set(false)
-		}
-		if loc != s.phone.queueAt {
-			queue.Set(false)
-		}
-	})
+	open := s.sheetOpenSignal()
 	ui.Watch(open.Get, func(on, _ bool) {
 		s.phone.sheet = on
 		if onPhone {
@@ -110,10 +102,26 @@ func (s *shell) nowSheet() {
 	})
 	safe := c.SafeArea()
 	mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{1}, NoGrabber: true, Background: style.Transparent, Label: locales.NowPlayingTitle()}, func() {
-		s.sheetBackground()
-		ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Dynamic(func() style.Attr { in := safe.Get(); return style.Padding(in.Top, in.Right, in.Bottom, in.Left) })).Children(s.nowSheetContent)
+		// A seek can start and stop buffering between finger-down and
+		// finger-up. Keep the lyrics list and its touch target in place.
+		ui.DynamicOn(func() windowKey {
+			key := s.windowKey()
+			key.buffering = false
+			return key
+		}, func(_ windowKey) {
+			s.sheetBackground()
+			ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Dynamic(func() style.Attr {
+				in := safe.Get()
+				return style.Padding(in.Top, in.Right, in.Bottom, in.Left)
+			})).Children(s.nowSheetContent)
+		})
 	})
-	mobile.Sheet(queue, mobile.SheetOptions{Detents: []float32{0.5}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
+}
+
+func (s *shell) phoneQueueSheet() {
+	c := ui.Current()
+	safe := c.SafeArea()
+	mobile.Sheet(s.queueOpenSignal(), mobile.SheetOptions{Detents: []float32{0.5}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
 		k := &s.lk
 		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-phoneCardRadius),
 			style.Overflow(style.Clip), style.Radius(phoneCardRadius), style.Background(k.raised),
@@ -332,6 +340,8 @@ func (s *shell) sheetPager(st *sheetPagerState, count int, page func(i int)) ui.
 // does, with the box over it that keeps fingers from the page and opens the
 // track's menu: false when it shows neither.
 func (s *shell) sheetSleeve(t media.Track, size float32) bool {
+	// Video and animated covers pause while the stream buffers.
+	s.playback.Buffering.Get()
 	if rec, ok := s.videoTrack(); ok {
 		s.videoSleeve(t, rec, size)
 		return true

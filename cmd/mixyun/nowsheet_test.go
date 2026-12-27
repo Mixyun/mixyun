@@ -310,6 +310,55 @@ func sheetLyricsAt(t *testing.T, sec int) (s *shell, tt *ui.Tester, at func(sec 
 	return s, tt, at
 }
 
+func TestPhoneLyricsSeekKeepsSheetOpen(t *testing.T) {
+	s, tt, _ := sheetLyricsAt(t, 20)
+	settle(tt)
+	lineCenter := func(n int) ui.Point {
+		t.Helper()
+		line, ok := tt.Find("Line number " + count(n))
+		if !ok {
+			t.Fatalf("missing line %d", n)
+		}
+		return ui.Point{X: line.X + line.W/2, Y: line.Y + line.H/2}
+	}
+	point := lineCenter(12)
+	tt.FingerDown(point)
+	tt.FingerUp(point)
+	s.settle(t, func(st player.State) bool { return st.Position == 24*time.Second })
+	// The stream can run out of buffered audio while seeking to the line.
+	for _, buffering := range []bool{true, false} {
+		s.p.Buffering(buffering)
+		s.settle(t, func(st player.State) bool { return st.Buffering == buffering })
+		for frame := range 12 {
+			tt.Advance(16 * time.Millisecond)
+			dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.NowPlayingTitle())
+			if !ok || abs32(dialog.Bounds.Y) > 0.5 || s.phone.pages.pageSignal().Peek() != sheetLyrics {
+				t.Fatalf("buffering %v, frame %d: lyrics sheet at %v", buffering, frame, dialog.Bounds)
+			}
+			if !dialog.Bounds.Contains(lineCenter(12)) {
+				t.Fatalf("buffering %v, frame %d: tapped line left the screen", buffering, frame)
+			}
+		}
+	}
+	if got := s.lyricsView.sheet.scrolled; got != 12 {
+		t.Errorf("following line %d after tapping line 12", got)
+	}
+	// A second tap can span a change in the buffer state.
+	point = lineCenter(11)
+	tt.FingerDown(point)
+	s.p.Buffering(true)
+	s.settle(t, func(st player.State) bool { return st.Buffering })
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerUp(point)
+	s.settle(t, func(st player.State) bool { return st.Position == 22*time.Second })
+	// Refreshing the controls must not replay the sheet's entrance either.
+	s.refreshChrome()
+	tt.Advance(16 * time.Millisecond)
+	if dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.NowPlayingTitle()); !ok || abs32(dialog.Bounds.Y) > 0.5 {
+		t.Fatalf("sheet moved during a refresh: %v", dialog.Bounds)
+	}
+}
+
 // TestPhoneLyricsRank sets the line sung apart in the sheet's synced
 // lyrics by its size too (#1057): the others are drawn at restScale, their
 // words starting where the line sung's do, and the next line sung grows
