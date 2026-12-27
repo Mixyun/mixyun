@@ -357,7 +357,6 @@ func (s *shell) videoTrack() (media.Track, bool) {
 // the visualizer over its foot, the clip of its album that loops
 // (movingclip.go), or the picture of the music video that plays.
 func (s *shell) sleeve(t media.Track, size float32) {
-	c := ui.Current()
 	// The sleeve builds what this page shows: clear what a sleeve before held
 	// until this one sets its want again.
 	s.video.mounted = false
@@ -372,21 +371,7 @@ func (s *shell) sleeve(t media.Track, size float32) {
 	// Scale the painted cover only. Its layout and cached artwork size stay
 	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
 	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(min(14, size/12)), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
-	reduce := ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
-	if !reduce && len(t.Artwork) > 0 {
-		target := func() float32 {
-			playing := false
-			if s.playback != nil {
-				playing = s.playback.Playing.Get() && !s.playback.Loading.Get() && !s.playback.Buffering.Get() && !s.playback.Waiting.Get()
-			} else {
-				playing = s.st.Playing && !s.st.Loading && !s.st.Buffering && !(s.st.Waiting && s.st.WillPlay)
-			}
-			if playing {
-				return 1
-			}
-			return 0.94
-		}
-		scale := ui.AnimateTo(target, ui.Animation{Duration: motionBase, Ease: ui.EaseOut})
+	if scale := s.move.coverScale; scale != nil && len(t.Artwork) > 0 {
 		frame.Style(style.Origin(0.5, 0.5), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 	}
 	playing := false

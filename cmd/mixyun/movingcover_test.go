@@ -108,6 +108,61 @@ func nearRGBA(a, b color.RGBA) bool {
 	return d(a.R, b.R) < 24 && d(a.G, b.G) < 24 && d(a.B, b.B) < 24
 }
 
+func TestNowPlayingCoverScale(t *testing.T) {
+	s := newTestShell(t)
+	track := localGIF(t, s, "scale.gif", solidGIF(t, 64, 64, 10, gifColors...))
+	tt := movingShell(t, s, track, true)
+	defer tt.Close()
+	label := "Moving cover: " + track.Title
+	until(t, s, tt, "the GIF", func() bool { _, ok := tt.Find(label); return ok })
+	tt.Advance(time.Second)
+	width := func() float32 {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatal("missing cover")
+		}
+		return r.W
+	}
+	toggle := func(playing bool) {
+		t.Helper()
+		s.p.Toggle()
+		s.settle(t, func(st player.State) bool { return st.Playing == playing })
+		tt.Frame()
+	}
+	full := width()
+	for _, playing := range []bool{false, true} {
+		start := width()
+		toggle(playing)
+		tt.Advance(100 * time.Millisecond)
+		middle := width()
+		tt.Advance(time.Second)
+		end := width()
+		want := full
+		if !playing {
+			want *= 0.94
+		}
+		if abs32(end-want) > 0.1 {
+			t.Fatalf("playing=%v: cover width settled at %g, want %g", playing, end, want)
+		}
+		if middle <= min(start, end) || middle >= max(start, end) {
+			t.Errorf("playing=%v: cover width jumped from %g to %g via %g", playing, start, end, middle)
+		}
+	}
+
+	// Resume while the cover is still shrinking.
+	toggle(false)
+	tt.Advance(100 * time.Millisecond)
+	before := width()
+	toggle(true)
+	if after := width(); abs32(after-before) > full*0.01 {
+		t.Errorf("reversing the animation jumped from %g to %g", before, after)
+	}
+	tt.Advance(time.Second)
+	if got := width(); abs32(got-full) > 0.1 {
+		t.Errorf("after resuming mid-animation, got width %g, want %g", got, full)
+	}
+}
+
 // TestMovingCoverSleeve plays a GIF cover on the now playing page's
 // sleeve: each frame shows as it comes due, from the painter's time
 // without building the page, and the first again after the last. It
