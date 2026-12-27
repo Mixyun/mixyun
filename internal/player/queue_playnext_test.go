@@ -30,7 +30,8 @@ func TestPlayNextAt(t *testing.T) {
 		t.Fatalf("queue %v", got)
 	}
 
-	h.p.PlayNextAt(4) // the radio entry
+	h.p.PlayNextEntry("gone")
+	h.p.PlayNextEntry("r1") // the radio entry
 	h.on(func(*Player) {})
 	s := h.p.State()
 	if got := queueIDs(s); !slices.Equal(got, []string{"a", "b", "r", "d", "c"}) {

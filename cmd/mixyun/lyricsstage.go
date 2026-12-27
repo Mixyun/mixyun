@@ -559,16 +559,8 @@ func (s *shell) pageLyricsStatus(track media.Track, message string, err error) {
 // lyricsEmpty says why there are no lyrics to show, in the panel's ink, or
 // the stage's when o is for the stage.
 func (s *shell) lyricsEmpty(o lyricsOptions, text string) {
-	if o.sheet {
-		ui.Show(func() bool {
-			_, ok := s.currentTrack()
-			return ok
-		}, func() {
-			ui.Row().Style(mygostyle.Justify(mygostyle.End), mygostyle.Padding(0, 12, 0, 12)).Children(func() { s.sheetStageButton() })
-		})
-	}
 	if o.stage == nil {
-		if o.large && !o.sheet {
+		if o.large && o.sheet == nil {
 			ui.Show(func() bool {
 				cur, ok := s.currentTrack()
 				return ok && !cur.IsEpisode()

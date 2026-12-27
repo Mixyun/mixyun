@@ -157,7 +157,7 @@ func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title
 
 func (s *shell) phoneHomeShortcut(key string, title, caption, label string, glyph *ui.SVG, art []media.Image, onClick func()) ui.Element {
 	k := &s.lk
-	row := s.buttonBase().Key(key).Style(style.MinHeight(58), style.Padding(8, 12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(label)
+	row := s.buttonBase().Key(key).Style(style.MinHeight(58), style.Padding(6, 4), style.Radius(phoneItemRadius), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(label)
 	if onClick != nil {
 		row.OnClick(onClick)
 	}
@@ -367,6 +367,9 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 			s.sectionHead(title, func() {
 				if links != nil {
 					links()
+				}
+				if s.phone.on {
+					return
 				}
 				s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
 					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)

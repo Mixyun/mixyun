@@ -818,7 +818,7 @@ func (s *shell) restyleAt(now time.Time) {
 	// status bar draws its icons to read on the theme's ground.
 	s.phoneLook(s.phone.on)
 	if onPhone {
-		setBarStyle(barStyleOf(s.lk.dark))
+		setBarStyle(barStyleOf(s.lk.dark || s.phone.sheet))
 	}
 	s.refreshChrome()
 	s.repaintGrounds()
@@ -972,6 +972,9 @@ func (s *shell) promptDialog() {
 		input := ui.TextInput(value)
 		input.OnSubmit(submit)
 		keyboard(input, fieldName).Key("prompt").AutoFocus().Label(p.label).Style(style.Width(360))
+		if s.phone.on {
+			input.Style(style.Width(style.Fill), style.MinHeight(44))
+		}
 	}, func() {
 		s.dialogButton("prompt-cancel", locales.ShortcutsCancel(), false).OnClick(func() {
 			open.Set(false)
@@ -1033,11 +1036,25 @@ var setAppearance = func(source mygo.ThemeSource) {
 var copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 
 // navigate shows the page at path.
-func (s *shell) navigate(path string) { s.router.Push(path) }
+func (s *shell) navigate(path string) {
+	if s.phone.on && (path == "/now-playing" || path == "/lyrics") {
+		s.openNowSheet()
+		if path == "/lyrics" {
+			s.phone.pages.pageSignal().Set(sheetLyrics)
+		}
+		return
+	}
+	// Pushing the current location produces no route change to dismiss the sheets.
+	if s.phone.on && path == s.router.Location() {
+		s.closePhoneSheets()
+		return
+	}
+	s.router.Push(path)
+}
 
 // Legacy lyrics links open Now Playing. A search fills the search box too.
 func (s *shell) open(target string) {
-	if target == "/lyrics" {
+	if target == "/lyrics" && !s.phone.on {
 		if s.router.Path() != "/now-playing" {
 			s.navigate("/now-playing")
 		}

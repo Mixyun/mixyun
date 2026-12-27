@@ -75,6 +75,27 @@ func (s *shell) roamModeSlider() {
 	k := &s.lk
 	labels := []string{locales.RoamModeFamiliar(), locales.RoamModeBalanced(), locales.RoamModeExplore()}
 	selected := roamModeIndex(s.svc.Roam.Mode())
+	if s.phone.on {
+		choice := ui.NewSignal(selected)
+		ui.Row().Key("roam-control").Style(style.Gap(4), style.Padding(4), style.Radius(16), style.Background(k.surface)).Children(func() {
+			for i, label := range labels {
+				active := func() bool { return choice.Get() == i }
+				b := s.buttonBase().Key(i).Style(style.Height(46), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(12), style.TextColor(k.muted), style.When(active, style.Background(k.selected), style.TextColor(k.selectedText))).Label(label).AccessSelected(active)
+				b.OnClick(func() {
+					if choice.Peek() != i {
+						s.tick(feelSelection)
+						s.setRoamMode(roamModes[i])
+						choice.Set(i)
+					}
+				})
+				b.Children(func() {
+					k.labelWeight(ui.Text(label).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0)))
+				})
+			}
+		})
+		ui.Text(func() string { return roamModeDesc(roamModes[choice.Get()]) }).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.Padding(12, 4))
+		return
+	}
 	value := ui.NewSignal(float64(selected))
 	mode := ui.NewMemo(func() int { return int(value.Get()) })
 	const radius = 14
@@ -126,7 +147,7 @@ func (s *shell) roamModeSlider() {
 func (s *shell) roamPage() {
 	k := &s.lk
 	s.pageScroll(func() {
-		s.discoveryHeader(locales.RoamTitle(), func() {
+		start := func() {
 			label := locales.RoamStart()
 			if s.st.Roaming {
 				label = locales.RoamRestart()
@@ -134,14 +155,22 @@ func (s *shell) roamPage() {
 			if s.roamContext != nil {
 				label = locales.RoamStarting()
 			}
-			s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(func() {
-				s.startPersonalRoam()
+			button := s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(s.startPersonalRoam)
+			if s.phone.on {
+				button.Style(style.AlignSelf(style.Stretch), style.Height(52), style.Margin(0, 0, 20))
+			}
+		}
+		prefs := func() { s.roamPrefsSignal().Set(true) }
+		if s.phone.on {
+			s.phoneHeading(locales.RoamTitle(), func() {
+				s.iconButton("roam-prefs", "settings", locales.RoamPreferences(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(prefs)
 			})
-			s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(func() {
-				s.roamPrefsSignal().Set(true)
-			})
-		})
-		s.roamModeSlider()
+			s.roamModeSlider()
+			start()
+		} else {
+			s.discoveryHeader(locales.RoamTitle(), func() { start(); s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs) })
+			s.roamModeSlider()
+		}
 		ui.DynamicOn(s.roamPageKey, func(string) {
 			s.st = s.p.State()
 			if s.st.Roaming {
@@ -202,7 +231,11 @@ func (s *shell) roamPreview() {
 		ui.Column().Style(style.Gap(s.lk.tokens().Space3), style.Align(style.Start)).Children(func() {
 			s.emptyLine(locales.RoamEmpty())
 			s.button("roam-search", locales.SearchTitle(), false).OnClick(func() {
-				s.navigate("/search")
+				if s.phone.on {
+					s.focusSearch()
+				} else {
+					s.navigate("/search")
+				}
 			})
 		})
 		return
@@ -215,7 +248,7 @@ func (s *shell) roamPreview() {
 	}
 	ui.Box().Key("roam-picks").Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(tok.Space5), style.GapY(tok.Space1)).Children(func() {
 		for i, ch := range res.value {
-			s.roamSongRow(i, ch.Track, localizeRoamReason(ch.Reason), false)
+			s.roamSongRow(i, ch.Track, localizeRoamReason(ch.Reason), "")
 		}
 	})
 }
@@ -230,28 +263,34 @@ func (s *shell) roamUpcoming() {
 		if shown == 0 {
 			s.sectionTitle(locales.PanelUpNext())
 		}
-		s.roamSongRow(i, item.Track, s.roamReasonLabel(item.Track.ID), true)
+		s.roamSongRow(i, item.Track, s.roamReasonLabel(item.Track.ID), item.UID)
 		shown++
 	}
 }
 
-func (s *shell) roamSongRow(index int, t media.Track, reason string, queued bool) {
+func (s *shell) roamSongRow(index int, t media.Track, reason, uid string) {
 	k := &s.lk
 	tok := k.tokens()
 	width := s.discoveryWidth()
-	inlineReason := queued && width >= k.size(42) && reason != ""
+	inlineReason := uid != "" && width >= k.size(42) && reason != ""
 	key := "roam-song-" + count(index) + "-" + t.ID
 	row := ui.Row().Key(key).Style(style.Padding(tok.Space2), style.Gap(tok.Space3), style.Align(style.Center), style.Radius(tok.RadiusMd), style.Hover(style.Background(k.hover)))
-	row.ContextMenu(func(m *ui.Menu) {
-		if queued {
-			s.trackMenuAt(m, t, index)
+	play := func() {
+		if uid != "" {
+			s.p.PlayEntry(uid)
 		} else {
-			s.trackMenu(m, t)
+			s.playTracks([]media.Track{t}, 0)
 		}
+	}
+	if s.phone.on {
+		row.Style(style.Padding(8, 0)).Role(ui.RoleButton).Label(locales.PanelPlayTrack(t.Title)).OnClick(play)
+	}
+	row.ContextMenu(func(m *ui.Menu) {
+		s.trackMenuForEntry(m, t, uid)
 	})
 	row.Children(func() {
 		size := float32(64)
-		if inlineReason || width < k.size(20) {
+		if s.phone.on || inlineReason || width < k.size(20) {
 			size = 44
 		}
 		s.cover(key+"-cover", t.Artwork, size, false)
@@ -270,14 +309,12 @@ func (s *shell) roamSongRow(index int, t media.Track, reason string, queued bool
 		if inlineReason {
 			ui.Text(reason).Style(style.Width(width*0.34), style.TextColor(k.muted), style.FontSize(tok.TypeSmall), style.SingleLine(true)).Tooltip(reason)
 		}
-		s.likeButton(key+"-like", t, 16)
-		s.iconButton(key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Style(style.NoShrink(true)).OnClick(func() {
-			if queued {
-				s.playAt(index)
-			} else {
-				s.playTracks([]media.Track{t}, 0)
-			}
-		})
+		if s.phone.on {
+			s.likeButton(key+"-like", t, 20)
+		} else {
+			s.likeButton(key+"-like", t, 16)
+			s.iconButton(key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Style(style.NoShrink(true)).OnClick(play)
+		}
 	})
 }
 

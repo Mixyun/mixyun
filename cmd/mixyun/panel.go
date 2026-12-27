@@ -73,7 +73,7 @@ func (s *shell) panelHead(title string, actions func()) {
 // queuePanel lists the track playing, and what plays next.
 func (s *shell) queuePanel() {
 	s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
-	s.queueEntries()
+	s.queueScroll(false, ui.NewScrollState())
 }
 
 // The deck already shows the current song. Give the first upcoming track
@@ -98,7 +98,7 @@ func (s *shell) playbackQueue(stacked bool) {
 			s.clearQueueButton()
 			s.closeQueueButton(title)
 		})
-		s.queueScroll(true)
+		s.queueScroll(true, ui.NewScrollState())
 	})
 }
 
@@ -127,6 +127,9 @@ func (s *shell) clearQueueButton() {
 		ink = withAlpha(k.text, 0.8)
 	}
 	clear := s.buttonBase().Label(locales.PanelClearQueue()).Style(mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.TextColor(ink), mygostyle.Hover(mygostyle.TextColor(k.text)))
+	if s.phone.on {
+		clear.Style(mygostyle.MinWidth(44), mygostyle.Height(44))
+	}
 	clear.OnClick(func() {
 		s.p.ClearUpcoming()
 	})
@@ -135,13 +138,10 @@ func (s *shell) clearQueueButton() {
 	})
 }
 
-// queueEntries is the track playing and what plays next, as the queue panel
-// and the phone's now playing sheet list them.
-func (s *shell) queueEntries() {
-	s.queueScroll(false)
-}
-
-func (s *shell) queueScroll(upcomingOnly bool) {
+// queueScroll lists the track playing and what plays next, as the queue panel
+// and the phone's now playing sheet list them. A phone sheet passes the
+// scroll state it keeps across edits until it closes.
+func (s *shell) queueScroll(upcomingOnly bool, scrollState *ui.ScrollState) {
 	k := &s.lk
 	q, at := s.st.Queue, s.st.Index
 	upcoming := s.upcoming()
@@ -162,7 +162,7 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 	if upcoming == 0 {
 		items = append(items, empty)
 	}
-	ui.List(items, func(i int) string {
+	list := ui.List(items, func(i int) string {
 		if i == empty {
 			return ""
 		}
@@ -186,7 +186,11 @@ func (s *shell) queueScroll(upcomingOnly bool) {
 		if i == at+1 && upcomingOnly {
 			ui.Box().Style(mygostyle.Height(1), mygostyle.Background(withAlpha(k.text, 0.19)), mygostyle.Margin(4, 8, 8, 8))
 		}
-	}).EstimatedRowHeight(queueRowHeight).Style(scrollAttrs...)
+	}).EstimatedRowHeight(queueRowHeight).KeepOffset(true).Style(scrollAttrs...)
+	if scrollState != nil {
+		// Keep the phone sheet where it scrolled as the queue changes.
+		list.TrackScroll(scrollState)
+	}
 }
 
 // queueRowHeight is the height of an entry of the queue.
@@ -235,22 +239,35 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	}
 	row := ui.Row().Key("q-" + it.UID).Style(rowAttrs...)
 	row.OnHover(hovered.Set)
-	row.ContextMenu(func(m *ui.Menu) { s.trackMenuAt(m, t, i) })
-	row.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 && !current {
-			s.playAt(i)
+	row.ContextMenu(func(m *ui.Menu) { s.trackMenuForEntry(m, t, it.UID) })
+	if s.phone.on {
+		row.Style(mygostyle.Gap(8), mygostyle.Radius(phoneBlockRadius), mygostyle.Align(mygostyle.Center))
+		if !current {
+			row.OnClick(func() { s.p.PlayEntry(it.UID) })
 		}
-	})
+	} else {
+		row.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Clicks >= 2 && !current {
+				s.p.PlayEntry(it.UID)
+			}
+		})
+	}
+	dragging := ui.NewSignal(false)
 	if !current {
-		s.reorderable(row, it.UID, i)
+		s.reorderable(row, it.UID, dragging)
 	}
 	row.Children(func() {
+		if s.phone.on && !current {
+			grip := s.gripDrag("q-grip-"+it.UID, queueDrag{it.UID})
+			grip.OnDragging(dragging.Set)
+			grip.Draggable(ui.NewSignal(ui.Point{}), ui.DraggableOptions{Axis: mygostyle.Vertical, Bounds: &ui.Rect{}, Rigid: true})
+		}
 		art := s.buttonBase().Style(mygostyle.Width(artSize), mygostyle.Height(artSize), mygostyle.NoShrink(true), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PanelPlayTrack(t.Title))
 		art.OnClick(func() {
 			if current {
 				s.p.Toggle()
 			} else {
-				s.playAt(i)
+				s.p.PlayEntry(it.UID)
 			}
 		})
 		art.Children(func() {
@@ -331,7 +348,7 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 		if playback {
 			ui.Row().Style(mygostyle.Width(40), mygostyle.NoShrink(true), mygostyle.Justify(mygostyle.End)).Children(func() {
 				ui.Show(func() bool { return !current && hovered.Get() }, func() {
-					s.removeQueueButton(it, i)
+					s.removeQueueButton(it)
 				}, func() {
 					if t.DurationMs > 0 {
 						ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
@@ -340,18 +357,23 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			})
 			return
 		}
+		if s.phone.on {
+			more := s.iconButton("q-more-"+it.UID, "more", locales.TracksMoreFor(t.Title), false, 20)
+			s.trackActionsButton(more, t, it.UID, nil)
+			return
+		}
 		if t.DurationMs > 0 {
 			ui.Text(clockLength(ms(t.DurationMs))).Style(mygostyle.FontSize(k.captionSize()), mygostyle.TextColor(sub), mygostyle.FontFeatures("tnum"))
 		}
 		ui.Show(func() bool { return !current && hovered.Get() }, func() {
-			s.removeQueueButton(it, i)
+			s.removeQueueButton(it)
 		})
 	})
 }
 
-func (s *shell) removeQueueButton(it player.Item, i int) {
+func (s *shell) removeQueueButton(it player.Item) {
 	s.iconButton("q-remove-"+it.UID, "close", locales.PanelRemoveTrack(it.Track.Title), false, 14).OnClick(func() {
-		s.p.RemoveAt(i)
+		s.p.RemoveEntry(it.UID)
 	})
 }
 
@@ -362,18 +384,18 @@ type queueDrag struct{ uid string }
 // reorderable lets the user drag the upcoming entry of uid, at i, onto
 // another, which takes it in its place, as the web interface's queue does:
 // a line of the accent over an entry shows where it would go.
-func (s *shell) reorderable(row ui.Element, uid string, i int) {
-	dragging := ui.NewSignal(false)
+func (s *shell) reorderable(row ui.Element, uid string, dragging *ui.Signal[bool]) {
 	over := ui.NewSignal(false)
-	row.Drag(queueDrag{uid})
-	row.OnDragging(dragging.Set)
+	if !s.phone.on {
+		row.Drag(queueDrag{uid})
+		row.OnDragging(dragging.Set)
+	}
 	row.OnDragOver(func(d queueDrag, in bool) {
 		over.Set(in && d.uid != uid)
 	})
 	row.OnDrop(func(d queueDrag, _ ui.Point) {
-		from := slices.IndexFunc(s.st.Queue, func(it player.Item) bool { return it.UID == d.uid })
-		if from >= 0 && from != i {
-			s.p.Move(from, i)
+		if d.uid != uid {
+			s.p.MoveEntry(d.uid, uid)
 			s.tick(feelSelection)
 		}
 	})
@@ -534,7 +556,7 @@ type lyricsOptions struct {
 	pageWidth float32
 	// sheet shows them in the phone's now playing sheet, which keeps
 	// where they scrolled apart from the page's (nowsheet.go).
-	sheet bool
+	sheet *sheetControls
 	// stage, when set, shows them as the full-screen lyrics do
 	// (lyricsstage.go), each line drawn in the style: with no switches,
 	// share bar or note above them, and no way to choose lines to share.
@@ -550,8 +572,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	switch {
 	case o.stage != nil:
 		view, where = &ls.stage, "stage"
-	case o.sheet:
+	case o.sheet != nil:
 		view, where = &ls.sheet, "sheet"
+		// The sheet restores s.lk after mounting. Retained lines still need
+		// the sheet palette when playback or scrolling updates the lyrics.
+		sheetLook := *k
+		k = &sheetLook
 	}
 	cur, ok := s.currentTrack()
 	if !ok {
@@ -568,7 +594,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		return
 	}
 	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-	if !l.done {
+	if !l.ready() {
 		s.lyricsEmpty(o, locales.LyricsLooking())
 		return
 	}
@@ -588,6 +614,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			ui.Row().Style(mygostyle.Padding(0, 24, 8, 24)).Children(func() {
 				s.button("lyrics-retry-"+where, locales.WidgetsTryAgain(), false).OnClick(func() {
 					s.forget("lyrics:" + t.ID)
+					if o.sheet != nil {
+						s.refreshChrome()
+					}
 				})
 			})
 		}
@@ -616,11 +645,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
 	}
-	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil})
+	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet})
 	if o.stage == nil {
 		s.lyricsShareBar(t, ly, where)
 		if ly.Note != "" {
-			s.lyricsNote(ly.Note)
+			s.lyricsNote(ly.Note, o.sheet)
 		}
 	}
 	// Keep the speed-dependent output delay out of the row builder.
@@ -635,6 +664,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// Whether the user scrolled the lyrics to read back, which keeps them
 	// where they scrolled for a while.
 	reading := ui.NewSignal(readingLyrics(view))
+	if o.sheet != nil {
+		ui.Watch(reading.Get, func(on, _ bool) { o.sheet.reading.Set(on) })
+		o.sheet.ready.Set(len(ly.Lines) > 0)
+	}
 	var cancelRead func()
 	armRead := func() {
 		if cancelRead != nil {
@@ -686,6 +719,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		gap = 0.16 * size
 		sub = max(k.bodySize(), size*0.5)
 		weight = lyricsPageWeight
+	} else if o.sheet != nil {
+		size = min(max(k.size(1.4), (c.Size().Peek().Width-2*padX)/13), k.size(2))
+		gap = size * 0.2
+		sub = max(k.bodySize(), size*0.6)
+		weight = lyricsPageWeight
 	} else if o.large {
 		size = min(max(k.size(2), s.paneWidth()/40), k.size(3))
 		sub = k.bodySize() * size / k.size(2)
@@ -706,7 +744,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	rankAnim := lyricsSpring
 	if largePage {
 		rankAnim = lyricsGlide
-	} else if o.sheet {
+	} else if o.sheet != nil {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
 	buildLine := func(i int, _ ui.ListRow) {
@@ -756,7 +794,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
 		scaleAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
@@ -771,7 +809,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return 1
 		}, rankAnim)
 		opacityAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
@@ -792,7 +830,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return 1
 		}, lyricsFade)
 		blurAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || reading.Get() || s.lyricPick.picking(t.ID) {
 					return 0
 				}
@@ -829,7 +867,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		p.Style(ui.LivePose(func() mygostyle.Transform {
 			sc := scaleAnim.Get()
 			dx := float32(0)
-			if o.sheet {
+			if o.sheet != nil {
 				dx = 24 * (1 - sc)
 				if origin == 1 {
 					dx = -dx
@@ -891,15 +929,15 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							s.lyricsText(text, size, weight, ink(), words, lineShift, 24, 4)
+							s.lyricsText(k, text, size, weight, ink(), words, lineShift, 24, 4)
 							return
 						}
-						label := s.lyricsText(text, size, weight, ink(), words, lineShift, 0, 0)
+						label := s.lyricsText(k, text, size, weight, ink(), words, lineShift, 0, 0)
 						if lineColor != nil && len(words) == 0 {
 							label.Style(mygostyle.TextColor(lineColor.Get))
 						}
 						if roman != "" {
-							s.lyricsRoman(roman, sub, romanWords, lineShift)
+							s.lyricsRoman(k, roman, sub, romanWords, lineShift)
 						}
 						if meaning != "" {
 							translationInk := mygostyle.TextColor(k.muted)
@@ -915,13 +953,22 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start))
 				}
 				lineEl := ui.Column().Style(lineAttrs...)
-				lineEl.Blur(func() float64 { return float64(blurAnim.Get()) })
+				lineEl.Blur(func() float64 {
+					if o.sheet != nil && (reading.Get() || o.sheet.paging.Get() || s.phone.pages.pageSignal().Get() != sheetLyrics) {
+						return 0
+					}
+					return float64(blurAnim.Get())
+				})
 				drawLine(lineEl)
 			})
 		})
 		// A line plays the song from there, once it plays: a song that
 		// loads isn't moved. While lines are chosen to share, it is chosen.
 		p.OnClick(func() {
+			if o.sheet != nil && o.sheet.hidden.Peek() {
+				o.sheet.activity()
+				return
+			}
 			if s.lyricPick.picking(t.ID) {
 				s.lyricPick.toggle(i, text)
 				return
@@ -943,7 +990,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// replace MyGo's wheel and touchpad handling.
 	var list *ui.ListElement[int, int]
 	ui.Column().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnScroll(func(ev ui.ScrollEvent) bool {
-		if !o.sheet || ev.DY != 0 {
+		if o.sheet != nil {
+			return false
+		}
+		if ev.DY != 0 {
 			// Changing reading mode can remove the hit lyric before MyGo
 			// dispatches the same event to its list.
 			c.Post(func() {
@@ -965,16 +1015,37 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		view.scroll = ui.NewScrollState()
 	}
 	list.TrackScroll(view.scroll)
-	seenScroll := false
-	ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
-		if !seenScroll {
-			seenScroll = true
-			return
-		}
-		if y != prev && view.autoFrames == 0 && !view.scroll.Scrolling() {
+	if o.sheet != nil {
+		// The padding above the first line and gaps between rows also take
+		// taps and pans, before the pager or enclosing sheet can take them.
+		list.OnClick(o.sheet.activity)
+		// Lyrics the user scrolls in the sheet, to read back say, stop
+		// following the song for a while, and never pull the page they're on.
+		list.OnScroll(func(ev ui.ScrollEvent) bool {
+			if ev.DY == 0 {
+				return false
+			}
+			view.pendingRepeat = false
 			markRead()
-		}
-	})
+			// Touch momentum measures the distance moved inside this callback.
+			// Each delta must take effect before the next event in the frame.
+			return list.ScrollBy(ev.DY)
+		})
+	}
+	// The sheet receives every finger and fling delta in OnScroll. Its own
+	// centering spring can still move by a fraction of a DIP after autoFrames.
+	if o.sheet == nil {
+		seenScroll := false
+		ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
+			if !seenScroll {
+				seenScroll = true
+				return
+			}
+			if y != prev && view.autoFrames == 0 && !view.scroll.Scrolling() {
+				markRead()
+			}
+		})
+	}
 	ui.AfterFrame(func() {
 		// The last offset can arrive as Scrolling turns false. Keep the
 		// landing covered even when the display draws hundreds of frames.
@@ -1003,7 +1074,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		font := k.size(o.stage.size*float32(s.set.LyricsSize)) * s.stage.lineScale()
 		list.Overscan(lyricOverscan(pad, font*(o.stage.leading+0.28)))
 	}
-	if where == "page" {
+	if where == "page" || o.sheet != nil && synced {
 		// Clear of the choices at their side (lyricsRail), which leave no room
 		// for a scrollbar: the lyrics follow the song, and scroll all the same.
 		initialPad := float32(0)
@@ -1018,12 +1089,15 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		ui.Effect(func() { list.Overscan(lyricOverscan(padSig.Get(), size*1.68)) })
 		list.Style(mygostyle.Dynamic(func() mygostyle.Attr {
 			pad := padSig.Get()
+			if o.sheet != nil {
+				return mygostyle.Padding(pad, 0)
+			}
 			return mygostyle.Padding(pad, lyricsRailWidth, pad, 0)
 		}))
 		list.Scrollbars(false)
 		// Clip only the scrolling viewport. The translation and dictionary
 		// retry controls above it must stay reachable when the bar appears.
-		if edges := s.nowControls; edges.active && edges.vis != nil {
+		if edges := s.nowControls; o.sheet == nil && edges.active && edges.vis != nil {
 			height := max(c.TitleBar().Peek().Height, 48)
 			covered := ui.NewSignal(float32(0))
 			ui.AfterFrame(func() { covered.Set(max(0, height-list.LayoutBounds().Y)) })
@@ -1062,7 +1136,8 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			a := active.Get()
 			rd := reading.Get()
 			pick := s.lyricPick.picking(t.ID)
-			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving {
+			still := o.sheet == nil || !o.sheet.paging.Get() && s.phone.pages.pageSignal().Get() == sheetLyrics
+			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
 				list.Mask(mask)
 			} else {
 				list.Mask()
@@ -1076,7 +1151,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 		})
 	}
-	if !o.sheet {
+	if o.sheet == nil {
 		list.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerMove {
 				markRead()
@@ -1131,7 +1206,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		near := delta >= -4 && delta <= 4
 		if o.stage != nil {
 			glide = stageGlide
-		} else if o.sheet {
+		} else if o.sheet != nil {
 			first, last := view.visible()
 			near = kf.active >= first && kf.active < last
 			glide = lyricsSpring
@@ -1166,7 +1241,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 1.0
+	sheetLyricsBlur = 0.28
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at
@@ -1219,12 +1294,11 @@ func (s *shell) emptyIn(text string) {
 // trackMenu is the menu of a track: play it, queue it, start its radio,
 // like it, keep it in a mix, go to its artist or album, open it on its
 // service.
-func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuAt(m, t, -1) }
+func (s *shell) trackMenu(m *ui.Menu, t media.Track) { s.trackMenuForEntry(m, t, "") }
 
-// trackMenuAt is the menu of a track of the queue, the entry at queued, or
-// of another track when queued is -1: in the queue, Play plays that entry,
-// and the entry can be taken out, but the current one.
-func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
+// An empty UID denotes a track outside the queue. A menu can outlive a
+// reorder, so resolve queued actions on the player goroutine by entry UID.
+func (s *shell) trackMenuForEntry(m *ui.Menu, t media.Track, uid string) {
 	one := []media.Track{t}
 	if s.a.RecordingChoice(t.ID).Separate {
 		m.Item(locales.SearchGroupRestore()).OnClick(func() {
@@ -1232,21 +1306,20 @@ func (s *shell) trackMenuAt(m *ui.Menu, t media.Track, queued int) {
 		})
 		m.Separator()
 	}
-	switch {
-	case queued >= 0:
+	if uid != "" {
 		m.Item(locales.PlayerPlay()).OnClick(func() {
-			s.playAt(queued)
+			s.p.PlayEntry(uid)
 		})
-		if queued != s.st.Index {
+		if cur, ok := s.st.Current(); !ok || uid != cur.UID {
 			m.Item(locales.PanelPlayNext()).OnClick(func() {
-				s.p.PlayNextAt(queued)
+				s.p.PlayNextEntry(uid)
 				s.pushNote(notice(locales.PanelPlaysNext(t.Title)))
 			})
 			m.Item(locales.PanelRemoveFromQueue()).OnClick(func() {
-				s.p.RemoveAt(queued)
+				s.p.RemoveEntry(uid)
 			})
 		}
-	default:
+	} else {
 		m.Item(locales.PlayerPlay()).OnClick(func() {
 			s.playTracks(one, 0)
 		})

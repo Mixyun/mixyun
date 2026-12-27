@@ -97,7 +97,7 @@ func (s *shell) round(key, name, label string, main, disabled bool, size, glyph 
 		)
 	}
 	r := size / 2
-	if k.motion == motionExpressive && main && name == "pause" {
+	if !k.phone && k.motion == motionExpressive && main && name == "pause" {
 		r = 0.3 * size
 	}
 	if !k.fx.litomore {
@@ -236,9 +236,12 @@ func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Elemen
 	} else if !k.fx.litomore {
 		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
+	if k.phone {
+		attrs = append(attrs, style.Height(46), style.Padding(0, 16))
+	}
 	b.Style(attrs...).Label(label)
 	b.Children(func() {
-		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(true))
+		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(!k.phone), style.MinWidth(0))
 		k.labelWeight(t)
 	})
 	return b
@@ -258,10 +261,32 @@ func (s *shell) pageHeader(title string, pivots []string, selected *ui.Signal[in
 // Tests set it.
 var tabBarNames = func(s *shell) bool { return false }
 
+func (s *shell) phoneHeading(title string, actions func()) {
+	k := &s.lk
+	s.headTitle = title
+	ui.Row().Style(style.Align(style.Center), style.Padding(6, 0, 12), style.Gap(4)).Children(func() {
+		if !tabBarNames(s) {
+			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(650), style.FontSize(k.size(1.5)), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
+		} else {
+			ui.Box().Style(style.Grow(1))
+		}
+		if actions != nil {
+			actions()
+		}
+	})
+}
+
 // pageHeaderCounts is a page's header whose pivots count what they show:
 // counts[i], or nothing where it's below 0. On a tab's first page, which
 // the tabs name, it shows only the pivots (#1032).
 func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
+	if s.phone.on {
+		s.phoneHeading(title, nil)
+		if len(pivots) > 0 && selected != nil {
+			s.chips(pivots, counts, selected)
+		}
+		return
+	}
 	if s.headTitle == "" {
 		s.headTitle = title
 	}
@@ -412,7 +437,11 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 // it's below 0.
 func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
-	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+	row := ui.Row().Style(style.Gap(8), style.Wrap(!k.phone))
+	if k.phone {
+		row.Role(ui.RoleTabList).Style(style.Height(44), style.Margin(0, 0, 12), style.Overflow(style.ScrollX))
+	}
+	row.Children(func() {
 		for i, p := range pivots {
 			i := i
 			fill := func() style.Color {
@@ -434,6 +463,9 @@ func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 				style.Hover(style.Background(k.surface2.Mix(k.text, 0.08))),
 			}
 			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
+			if k.phone {
+				b.Role(ui.RoleTab).Style(style.Height(44), style.Padding(0, 14), style.NoShrink(true)).AccessSelected(func() bool { return selected.Get() == i })
+			}
 			b.OnClick(func() {
 				selected.Set(i)
 			})
@@ -544,6 +576,8 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	r := k.radiusSm
 	if round {
 		r = size / 2
+	} else if k.phone && key == "sleeve" {
+		r = phoneCardRadius
 	}
 	frame := ui.Box().Key(key).Style(
 		style.Width(size), style.Height(size), style.Radius(r),

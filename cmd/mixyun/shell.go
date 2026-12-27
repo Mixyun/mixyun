@@ -92,6 +92,8 @@ func (s *shell) view() {
 			s.coverBackdrop()
 			ui.Column().Key("window").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).Children(func() { s.windowContent() })
 		})
+		// Keep the sheet's drag and entrance animation alive across playback updates.
+		ui.Show(func() bool { return c.Size().Get().Width < phoneWidth }, s.nowSheet)
 	})
 	s.lyricStage(root)
 	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })

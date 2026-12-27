@@ -603,18 +603,13 @@ func (s *shell) miniQueueEntry(m *playbackui.Model, it player.Item, r ui.ListRow
 	).Label(label)
 	row.OnHover(func(in bool) { hover.Set(in) })
 	row.ContextMenu(func(mu *ui.Menu) {
-		q := m.Queue.Peek()
-		i := queueIndexOf(q.Items, it.UID)
-		s.trackMenuAt(mu, t, i)
+		s.trackMenuForEntry(mu, t, it.UID)
 	})
 	row.OnClick(func() {
 		if current.Peek() {
 			m.Toggle()
 		} else {
-			q := m.Queue.Peek()
-			if i := queueIndexOf(q.Items, it.UID); i >= 0 {
-				s.playAt(i)
-			}
+			s.p.PlayEntry(it.UID)
 		}
 	})
 	row.Children(func() {
@@ -752,7 +747,7 @@ func (s *shell) miniLyrics(m *playbackui.Model) {
 				if cur >= 0 && cur < len(lines) && text == lines[cur].Text {
 					words = lines[cur].Words
 				}
-				s.lyricsText(text, k.size(1.25), k.leadWeight(), k.accent, words, shift, 0, 0).Style(style.MinWidth(0))
+				s.lyricsText(k, text, k.size(1.25), k.leadWeight(), k.accent, words, shift, 0, 0).Style(style.MinWidth(0))
 				if under := notchUnder(latin, how, cur); under != "" {
 					ui.Text(under).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MinWidth(0))
 				}

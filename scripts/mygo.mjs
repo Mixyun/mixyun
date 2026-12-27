@@ -1,0 +1,89 @@
+// MyGo 1.0 beta.16 uses circular corners on Android. Build against a private copy
+// so the GL shader, software renderer, clips and hit tests agree without
+// modifying the module cache or overriding MyGo's own build overlay.
+import { binaryPath } from "mygo-cli";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const moduleName = "github.com/egoist/mygo";
+
+function superellipse(dir) {
+  const read = file => readFileSync(join(dir, file), "utf8");
+  function update(file, edit) {
+    const path = join(dir, file);
+    const result = edit(read(file));
+    chmodSync(path, 0o644);
+    writeFileSync(path, result);
+  }
+  function section(src, start, end) {
+    const first = src.indexOf(start);
+    const last = src.indexOf(end, first + start.length);
+    if (first < 0 || last < 0) throw new Error("Review MyGo shader section " + start);
+    return src.slice(first, last);
+  }
+  function replace(src, from, to, count = 1) {
+    if (src.split(from).length !== count + 1) throw new Error("Review MyGo corner code at " + from);
+    return src.replaceAll(from, to);
+  }
+
+  // Enable MyGo's built-in continuous geometry throughout this private build.
+  update("ui/paint.go", src => replace(replace(src, '\t"runtime"\n', ''),
+    'const continuousCorners = runtime.GOOS == "darwin"', 'const continuousCorners = true'));
+  const gl = "internal/gpu/gl/";
+  update(gl + "gl.go", src => replace(src, "s = b.Build(s, r.imageTexture)",
+    "b.SplitCorners()\n\ts = b.Build(s, r.imageTexture)"));
+
+  // The Vulkan backend already implements the rasterizer's curves in GLSL.
+  // GLES shares one program for both radius signs, so enable the Vulkan
+  // specialization and keep its per-instance test for negative radii.
+  const vk = read("internal/gpu/vulkan/shader.glsl");
+  const geometry = section(vk, "// Continuous corners are", "// Frame is where");
+  const shadows = section(vk, "// The blurred rounded box", "// toLinear and toSRGB");
+  function shadowRadii(src) {
+    for (const r of ["vInner", "vRadii"]) {
+      src = replace(src, "float corner = max(max(" + r + ".x, " + r + ".y), max(" + r + ".z, " + r + ".w));",
+        "vec4 corner = " + r + ";");
+    }
+    return src;
+  }
+  update(gl + "shader.glsl", src => {
+    src = replace(src, section(src, "// rectCoverage returns", "vec4 premul"),
+      "const bool kContinuous = true;\n" + geometry);
+    src = replace(src, section(src, "// The blurred rounded box", "\n#endif"), shadows);
+    src = replace(src, "float d = sdRoundRect(", "float d = localValue(", 2);
+    src = replace(src, "n += sdRoundRect(", "n += localValue(", 2);
+    return shadowRadii(src);
+  });
+  update(gl + "classes.glsl", src => shadowRadii(replace(src, "sdRoundRect(", "localValue(", 2)));
+}
+
+function androidWorkspace(root) {
+  const { Dir } = JSON.parse(execFileSync("go", ["mod", "download", "-json", moduleName], { encoding: "utf8" }));
+  const dir = join(root, "mygo");
+  cpSync(Dir, dir, { recursive: true });
+  // Go stores cached modules read-only. The temporary directories need
+  // write permission for cleanup, even after a failed build.
+  chmodSync(dir, 0o755);
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) chmodSync(join(entry.parentPath, entry.name), 0o755);
+  }
+  superellipse(dir);
+  execFileSync("go", ["work", "init", process.cwd()], { cwd: root });
+  execFileSync("go", ["work", "edit", "-replace=" + moduleName + "=./mygo"], { cwd: root });
+  return join(root, "go.work");
+}
+
+const args = process.argv.slice(2);
+const android = args.some(arg => /^(?:--?platform=)?android(?:\/|$)/.test(arg));
+const root = android && mkdtempSync(join(tmpdir(), "mixyun-android-"));
+try {
+  const env = { ...process.env };
+  if (android) env.GOWORK = androidWorkspace(root);
+  const result = spawnSync(binaryPath(), args, { env, stdio: "inherit" });
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+} finally {
+  if (root) rmSync(root, { recursive: true, force: true });
+}

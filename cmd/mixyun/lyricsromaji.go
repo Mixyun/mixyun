@@ -54,13 +54,14 @@ func romajiKey(t media.Track) string { return "lyrics-romaji:" + t.ID }
 // their kanji download, or that they couldn't, with try again. Where quiet is
 // set, as for the full-screen lyrics, it says nothing: kanji show as they
 // are until the readings come.
-func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, quiet bool) []string {
+func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, o lyricsChoiceOptions) []string {
+	quiet := o.quiet
 	key := romajiKey(t)
 	r := fetch(s, key, func(ctx context.Context) (romaji.Lines, error) { return s.svc.Catalog.LyricsRomaji(ctx, ly) })
 	switch {
-	case !r.done:
+	case !r.ready():
 		if !quiet {
-			s.lyricsNote(locales.LyricsRomajiWaiting())
+			s.lyricsNote(locales.LyricsRomajiWaiting(), o.controls)
 		}
 		return nil
 	case r.err != nil || len(r.value.Romaji) != len(ly.Lines):
@@ -76,7 +77,7 @@ func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, quie
 	switch r.value.Readings {
 	case romaji.Downloading:
 		if !quiet {
-			s.lyricsNote(locales.LyricsKanjiDownloading())
+			s.lyricsNote(locales.LyricsKanjiDownloading(), o.controls)
 		}
 		s.awaitRomaji(key)
 	case romaji.Unavailable:
@@ -84,7 +85,7 @@ func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, quie
 			break
 		}
 		k := &s.lk
-		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
+		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
 			ui.Text(locales.LyricsKanjiUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			s.linkButton("lyrics-romaji-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.RomajiAgain()

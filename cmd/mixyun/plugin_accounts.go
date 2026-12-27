@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"image"
+	"image/draw"
 	"strings"
 	"time"
 
@@ -237,6 +239,8 @@ func (s *shell) pluginSignInDialog() {
 					return locales.AccountSettingsPluginQRConfirm()
 				case len(q.matrixSig.Get()) == 0:
 					return locales.AccountSettingsPluginQRLoading()
+				case onPhone:
+					return locales.AccountSettingsPluginQRPhone()
 				case res.Message != "":
 					return res.Message
 				}
@@ -250,6 +254,16 @@ func (s *shell) pluginSignInDialog() {
 			ui.Text(message).Style(style.FontSize(s.lk.bodySize()), style.TextAlign(style.Center))
 		})
 	}, func() {
+		if onPhone {
+			ui.Show(func() bool {
+				return !ended.Get() && len(q.matrixSig.Get()) > 0 && q.resultSig.Get().Status != pluginsources.QRConfirm
+			}, func() {
+				s.dialogButton("plugin-qr-save", locales.AccountSettingsPluginQRSave(), true).OnClick(func() {
+					matrix := q.matrixSig.Peek()
+					go s.savePhoneImage("Mixyun-login.png", func(path string) (string, error) { return writeImagePNG(path, pluginQRImage(matrix)) })
+				})
+			})
+		}
 		ui.Show(ended, func() {
 			s.dialogButton("plugin-qr-retry", locales.AccountSettingsPluginQRRetry(), true).OnClick(func() {
 				s.startPluginQR(entry)
@@ -264,8 +278,27 @@ func (s *shell) pluginSignInDialog() {
 	}
 }
 
+const qrQuiet = 4
+
+// Keep the same white border and whole modules in the photo picker and on screen.
+func pluginQRImage(matrix [][]bool) image.Image {
+	const scale = 8
+	side := (len(matrix) + 2*qrQuiet) * scale
+	img := image.NewGray(image.Rect(0, 0, side, side))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	for y, row := range matrix {
+		for x, dark := range row {
+			if dark {
+				left, top := (x+qrQuiet)*scale, (y+qrQuiet)*scale
+				draw.Draw(img, image.Rect(left, top, left+scale, top+scale), image.Black, image.Point{}, draw.Src)
+			}
+		}
+	}
+	return img
+}
+
 func drawPluginQR(p *ui.Painter, r ui.Rect, matrix [][]bool) {
-	const quiet = 4
+	const quiet = qrQuiet
 	n := len(matrix) + 2*quiet
 	module := max(1, int(r.W)/n)
 	pad := (r.W - float32(module*n)) / 2

@@ -90,11 +90,13 @@ func designOf(l settings.Layout) layoutDesign {
 	return layoutDesigns[settings.LayoutBlend]
 }
 
-// layoutOf sets the layout design d in k, scaled by the density; k.radius
-// is the theme's.
+// layoutOf sets the layout design d in k, scaled by the density.
 func (k *look) layoutOf(d layoutDesign) {
+	k.radius = k.themeRadius
 	k.radiusSm = k.radius * 0.6
-	if d.radius > 0 {
+	if k.phone {
+		k.radius, k.radiusSm = phoneBlockRadius, 12
+	} else if d.radius > 0 {
 		k.radius, k.radiusSm = d.radius, d.small
 	}
 	k.pill, k.tonal, k.cards, k.floating = d.pill, d.tonal, d.cards, d.floating

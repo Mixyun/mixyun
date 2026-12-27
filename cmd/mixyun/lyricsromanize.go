@@ -81,7 +81,7 @@ func romanizedKey(t media.Track, lang string) string { return "lyrics-romanized:
 // are.
 func (s *shell) lyricsRomanized(t media.Track, ly lyrics.Lyrics, lang string) *romanizedLines {
 	r := fetch(s, romanizedKey(t, lang), func(context.Context) (romanizedLines, error) { return romanizeLyrics(ly, lang), nil })
-	if !r.done || len(r.value.lines) != len(ly.Lines) {
+	if !r.ready() || len(r.value.lines) != len(ly.Lines) {
 		return nil
 	}
 	return &r.value
@@ -136,8 +136,7 @@ func (x lyricsExtra) words(i int, line lyrics.Line, text, roman string) (shown, 
 // lyricsRoman shows a line in Latin letters under its line, smaller and
 // muted; the words given, of the line sung now, light up as they are
 // sung, by the lyrics' time, which shift moves (lyricsShift).
-func (s *shell) lyricsRoman(text string, size float32, words []lyrics.Word, shift time.Duration) {
-	k := &s.lk
+func (s *shell) lyricsRoman(k *look, text string, size float32, words []lyrics.Word, shift time.Duration) {
 	e := ui.Text(text).Style(style.FontSize(size), style.TextColor(k.muted))
 	if len(words) > 0 {
 		s.sungText(e, text, ui.Font{Family: k.body, Size: size, Weight: 400}, k.accent, k.muted, words, shift, 0, 0)

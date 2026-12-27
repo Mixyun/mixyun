@@ -337,11 +337,9 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		// its place on the others. The focus a click leaves on it shows
 		// none, and it goes with the pointer.
 		// A finger has no pointer to show it: on a phone it always shows.
-		more := s.iconButton(key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
-		if s.phone.on {
-			more.Style(style.Width(44), style.Height(min(44, k.row)), style.Shrink(0))
-		}
-		if !onPhone {
+		more := s.iconButton(key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18)
+		s.trackActionsButton(more, t, "", menu)
+		if !s.phone.on {
 			more.Style(style.Opacity(func() float32 {
 				if hovered.Get() {
 					return 1

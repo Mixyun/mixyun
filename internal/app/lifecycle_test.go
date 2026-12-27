@@ -32,6 +32,8 @@ func TestSaveAsSuspended(t *testing.T) {
 		p.Close()
 		a.Close()
 	})
+	quits := 0
+	a.OnQuit(func() { quits++ })
 	windows := 0
 	defer a.OnFlush(func() { windows++ })()
 
@@ -51,7 +53,7 @@ func TestSaveAsSuspended(t *testing.T) {
 	p.Enqueue([]media.Track{track("c")})
 	until("c queued", func(s player.State) bool { return len(s.Queue) == 3 })
 
-	a.save()
+	a.SavePending()
 	q, err := store.Open(filepath.Join(a.opts.DataDir, "queue.json"), player.Saved{})
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +64,9 @@ func TestSaveAsSuspended(t *testing.T) {
 	if windows != 1 {
 		t.Errorf("suspended, the windows' savers ran %d times, want once", windows)
 	}
+	if quits != 0 {
+		t.Fatal("suspend ran quit hooks")
+	}
 	if stopped != 0 {
 		t.Error("suspended, MixMusic stopped following settings.json")
 	}
@@ -69,5 +74,9 @@ func TestSaveAsSuspended(t *testing.T) {
 	a.flush()
 	if stopped != 1 {
 		t.Errorf("quitting stopped following settings.json %d times, want once", stopped)
+	}
+	a.flush()
+	if quits != 1 {
+		t.Errorf("quit hooks ran %d times, want once", quits)
 	}
 }

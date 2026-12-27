@@ -19,8 +19,8 @@ import (
 var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "navidrome", "nas", "jellyfin"}
 
 var phoneLibraryGroups = [][]string{
-	{"liked", "mixes", "artists", "podcasts"},
-	{"downloads", "computer", "history", "disliked"},
+	{"liked", "mixes", "history", "downloads"},
+	{"computer", "artists", "podcasts", "disliked"},
 	{"spotify", "youtube", "navidrome", "nas", "jellyfin"},
 }
 
@@ -108,7 +108,7 @@ func (s *shell) libraryPage(tab string) {
 				s.phoneLibraryIndex(ids, labels, firstPlugin)
 				return
 			}
-			s.phoneLibraryHeading(labels[selected])
+			s.phoneHeading(labels[selected], nil)
 		} else {
 			counts := make([]int, len(ids))
 			for i, id := range ids {
@@ -182,11 +182,10 @@ func (s *shell) libraryPage(tab string) {
 	})
 }
 
-// phoneLibraryIndex shows the library's sections as tiles two across, in
-// groups: each its icon, bare as the rail's, over its name.
 func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
-	s.pageHeader(locales.RailLibrary(), nil, nil)
-	k := &s.lk
+	s.phoneHeading(locales.RailLibrary(), func() {
+		s.iconButton("library-new", "plus", locales.RailNewMix(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(s.newMix)
+	})
 	for i, group := range phoneLibraryGroups {
 		var visible []int
 		for _, section := range group {
@@ -202,32 +201,27 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 		if len(visible) == 0 {
 			continue
 		}
-		ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(k.gap/2), style.GapY(k.gap/2), style.Margin(0, 0, 2*k.gap)).Children(func() {
+		s.listGroup(func() {
 			for _, at := range visible {
-				section, label := ids[at], labels[at]
+				section := ids[at]
 				glyph := libraryIcons[section]
 				if at >= firstPlugin {
 					glyph = "disc"
 				}
-				tile := s.buttonBase().Style(style.Height(88), style.Padding(14), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween), style.Radius(k.radiusSm+max(8, 0.75*k.gap)), style.Background(k.surface), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(k.words(label))
-				tile.OnClick(func() {
-					s.navigate(libraryPath(section))
-				})
-				tile.Children(func() {
-					ui.Icon(icon(glyph)).Style(style.FontSize(24), style.TextColor(k.text))
-					k.labelWeight(ui.Text(k.words(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
-				})
+				s.listRow("library-"+section, labels[at], icon(glyph), libraryPath(section))
 			}
 		})
+		if i == 0 {
+			if playlists := s.svc.Collection.Playlists(); len(playlists) > 0 {
+				s.shelf("library-mixes", locales.RailYourMixes(), func() {
+					for _, p := range playlists[:min(8, len(playlists))] {
+						s.playlistTile("mix-"+p.ID, p)
+					}
+				})
+			}
+		}
 	}
-}
-
-func (s *shell) phoneLibraryHeading(title string) {
-	s.headTitle = title
-	if !tabBarNames(s) {
-		k := &s.lk
-		ui.Text(k.words(title)).Style(style.Font(k.display), style.FontSize(k.titleSize()), style.FontWeight(style.Weight(k.titleWeight())), style.Margin(8, 0, 16, 0))
-	}
+	s.phoneMoreGroup()
 }
 
 // librarySectionOn tells whether the music source of the library's pivot
@@ -310,12 +304,13 @@ func (s *shell) likedHead(liked []media.Track) {
 	row := ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16))
 	s.headed(row, h)
 	row.Children(func() {
-		s.button("liked-play", locales.LibraryPlay(), true).OnClick(func() {
-			h.play()
-		})
-		s.button("liked-shuffle", locales.LibraryShuffle(), false).OnClick(func() {
-			h.shuffle()
-		})
+		play := s.button("liked-play", locales.LibraryPlay(), true).OnClick(h.play)
+		if s.phone.on {
+			play.Style(style.Grow(1), style.Height(48))
+			s.round("liked-shuffle", "shuffle", locales.LibraryShuffle(), false, false, 48, 22).OnClick(h.shuffle)
+		} else {
+			s.button("liked-shuffle", locales.LibraryShuffle(), false).OnClick(h.shuffle)
+		}
 		s.downloadButton(d)
 	})
 }

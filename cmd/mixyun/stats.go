@@ -43,14 +43,18 @@ func (s *shell) statsPage() {
 	rangeSig := ui.NewSignal(initial)
 	ui.Watch(rangeSig.Get, func(v, _ int) { s.statsRange = v })
 	s.pageScroll(func() {
-		s.headTitle = locales.StatsTitle()
-		ui.Column().Style(style.Gap(16), style.Padding(12, 0, 24, 0)).Children(func() {
-			ui.Text(k.words(s.headTitle)).Style(style.FontSize(k.size(1.875)), style.FontWeight(650))
-			for i := range labels {
-				labels[i] = k.words(labels[i])
-			}
-			s.statsTabs(labels, rangeSig)
-		})
+		if s.phone.on {
+			s.pageHeader(locales.StatsTitle(), labels, rangeSig)
+		} else {
+			s.headTitle = locales.StatsTitle()
+			ui.Column().Style(style.Gap(16), style.Padding(12, 0, 24, 0)).Children(func() {
+				ui.Text(k.words(s.headTitle)).Style(style.FontSize(k.size(1.875)), style.FontWeight(650))
+				for i := range labels {
+					labels[i] = k.words(labels[i])
+				}
+				s.statsTabs(labels, rangeSig)
+			})
+		}
 		ui.DynamicOn(rangeSig.Get, func(index int) {
 			if len(years) > 0 && index == len(statsRanges) {
 				s.recapView(years)
@@ -103,6 +107,11 @@ func (s *shell) statsBody(days int) {
 	k := &s.lk
 	st := s.svc.Collection.Stats(days)
 	if st.Plays == 0 {
+		if s.phone.on {
+			s.sectionTitle(k.words(locales.StatsNothingCounted()))
+			s.emptyLine(locales.StatsCountRule())
+			return
+		}
 		ui.Text(k.words(locales.StatsNothingCounted())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 		ui.Text(locales.StatsCountRule()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		return
