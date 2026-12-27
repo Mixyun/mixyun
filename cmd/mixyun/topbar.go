@@ -27,7 +27,8 @@ func (s *shell) topBar(edges playbackEdges) {
 		rowAttrs = append(rowAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16), style.ZIndex(1))
 	}
 	row := ui.Row().Style(rowAttrs...)
-	edges.slide(row, 0, height, nil)
+	speedOpen := ui.NewSignal(false)
+	edges.slide(row, 0, height, speedOpen)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
@@ -59,7 +60,7 @@ func (s *shell) topBar(edges playbackEdges) {
 			}, func(_ barKey) { s.topBarHead(fade) })
 		})
 		if s.desktopPlaying() {
-			s.playbackExtras()
+			s.playbackExtras(speedOpen)
 		}
 		palette := s.buttonBase().Style(
 			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),

@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -106,6 +107,57 @@ func TestNowPlayingPointerControls(t *testing.T) {
 	check(true)
 	if seek, ok := tt.Find(locales.PlayerSeek()); !ok || seek.X < s.railWidth() {
 		t.Fatalf("navigation covers playback: %v", seek)
+	}
+}
+
+func TestNowPlayingPointerMenus(t *testing.T) {
+	outputs := []app.OutputDevice{{ID: "hp", Name: "Headphones"}, {ID: "sp", Name: "Speakers", Default: true}}
+	for _, tc := range []struct{ button, item string }{
+		{locales.SpeedTitle(), "1.5×"},
+		{locales.OutputChoiceButton(locales.OutputChoiceSystemDefault()), "Headphones"},
+		{locales.RailYourMixes(), locales.RailLikedSongs()},
+	} {
+		t.Run(tc.button, func(t *testing.T) {
+			s := miniShell(t, outputs)
+			tt := tester(t, s)
+			// Exercise the in-window device menu alongside the speed and mixes popovers.
+			tt.SetSystemMenus(false)
+			settleOutput(t, s, tt)
+			show(s, tt, "/now-playing")
+			tt.MoveTo(ui.Point{X: 900, Y: 410})
+			tt.Frame()
+			click(t, s, tt, tc.button)
+			item, ok := tt.Find(tc.item)
+			if !ok {
+				t.Fatalf("menu did not show %q", tc.item)
+			}
+			tt.MoveTo(item.Center())
+			tt.Frame()
+			tt.Advance(playbackIdle + time.Second)
+			if r, ok := tt.Find(tc.item); !ok || r != item {
+				t.Fatalf("after hovering %q, got %v (found=%v), want %v", tc.item, r, ok, item)
+			}
+			tt.ClickAt(item.Center())
+			tt.Frame()
+			switch tc.button {
+			case locales.SpeedTitle():
+				if got := s.svc.Preferences.Get().SongSpeed; got != 1.5 {
+					t.Fatalf("song speed = %v", got)
+				}
+				tt.Advance(playbackIdle + time.Second)
+				if r, ok := tt.Find(locales.TopbarBack()); ok && r.H > 0 {
+					t.Fatal("top bar stayed visible after choosing a speed")
+				}
+			case locales.RailYourMixes():
+				if got := s.router.Path(); got != "/library/liked" {
+					t.Fatalf("opened %q", got)
+				}
+			case locales.OutputChoiceButton(locales.OutputChoiceSystemDefault()):
+				if got := s.svc.Preferences.Get().OutputDevice.ID; got != "hp" {
+					t.Fatalf("output device = %q", got)
+				}
+			}
+		})
 	}
 }
 

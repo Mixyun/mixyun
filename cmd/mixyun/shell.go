@@ -224,12 +224,15 @@ func (p *playbackEdges) track(body ui.Element) {
 	})
 }
 
-func (p playbackEdges) slide(bar ui.Element, dx, dy float32, focus *ui.Signal[bool]) {
+func (p playbackEdges) slide(bar ui.Element, dx, dy float32, keepOpen *ui.Signal[bool]) {
 	if !p.active {
 		return
 	}
+	c := ui.Current()
 	visible := func() bool {
-		if focus != nil && focus.Get() {
+		// Entering a popup leaves the page. Keep its anchor in place
+		// even after the page's pointer idle timeout expires.
+		if c.PopoverMenuOpen() || keepOpen.Get() {
 			return true
 		}
 		if p.vis != nil {
