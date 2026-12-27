@@ -955,7 +955,7 @@ func TestRoamAccessBeforeRecordingDedup(t *testing.T) {
 		songs = append(songs, media.Track{ID: media.ID(src, name), Source: src, Title: "Same recording", Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
 	}
 	for _, online := range []bool{true, false} {
-		choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 20, online)
+		choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, nil, 20, online)
 		if err != nil || len(choices) != 1 || choices[0].Track.ID != songs[1].ID {
 			t.Fatalf("online=%v access=%v err=%v", online, choices, err)
 		}
@@ -989,7 +989,7 @@ func TestRoamAccessChecksReplacementsBeforeTruncating(t *testing.T) {
 	for _, id := range []string{"first", "second", "full"} {
 		songs = append(songs, media.Track{ID: media.ID(src, id), Source: src, Title: id, Artists: []media.Ref{{Name: "Band"}}, DurationMs: 210000})
 	}
-	choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, 1, true)
+	choices, err := a.rankRoam(t.Context(), RoamPersonal, songs, nil, nil, 1, true)
 	if err != nil || checked != len(songs) || len(choices) != 1 || choices[0].Track.ID != songs[2].ID {
 		t.Fatalf("checked=%d choices=%v err=%v", checked, choices, err)
 	}
