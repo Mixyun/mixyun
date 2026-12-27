@@ -209,7 +209,9 @@ func TestPhoneNowPlayingSheetStage(t *testing.T) {
 		t.Error("the sheet's full screen button left the lyrics closed")
 	}
 	s.stage.open = false
-	s.phone.pages.Page = sheetLyrics
+	tt.Frame()
+	settle(tt)
+	tapOn(t, s, tt, s.lk.words(s.lyricsTitle()))
 	settle(tt)
 	tapOn(t, s, tt, locales.LyricsFullScreen())
 	if !s.stage.open {
@@ -502,9 +504,9 @@ func TestPhoneQueueShortcutAndTouch(t *testing.T) {
 	if s.p.State().Index != 0 {
 		t.Fatal("opening the menu played the track")
 	}
-	if err := tt.ChooseMenuItem(locales.PanelRemoveFromQueue()); err != nil {
-		t.Fatalf("%v: menu %q", err, tt.Menu())
-	}
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelRemoveFromQueue())
+	settle(tt)
 	tt.Frame()
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == 2 })
 	tt.Frame()
@@ -518,9 +520,8 @@ func TestPhoneQueueShortcutAndTouch(t *testing.T) {
 		t.Fatal("opening Now playing from the bar lost the previous page or reopened the queue")
 	}
 	tapOn(t, s, tt, locales.TracksMoreFor(testTracks[2].Title))
-	if err := tt.ChooseMenuItem(locales.PanelGoToAlbum()); err != nil {
-		t.Fatalf("%v: menu %q", err, tt.Menu())
-	}
+	settle(tt)
+	tapOn(t, s, tt, locales.PanelGoToAlbum())
 	tt.Frame()
 	settle(tt)
 	if s.router.Location() != albumPath(testTracks[2].Album.ID) || s.phone.sheet {

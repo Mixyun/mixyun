@@ -348,7 +348,7 @@ func (s *shell) queueRow(c *ui.Context, i int, it player.Item, current bool) {
 		}
 		if s.phone.on {
 			more := s.iconButton(c, "q-more-"+it.UID, "more", locales.TracksMoreFor(t.Title), false, 20)
-			more.Size(44, 44).Shrink(0).Menu(menu)
+			s.trackActionsButton(more.Size(44, 44).Shrink(0), t, it.UID, nil)
 		} else if !current && hovered {
 			s.removeQueueButton(c, it, i)
 		}

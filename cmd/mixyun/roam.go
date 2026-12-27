@@ -73,6 +73,28 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 	k := &s.lk
 	labels := []string{locales.RoamModeFamiliar(), locales.RoamModeBalanced(), locales.RoamModeExplore()}
 	selected := roamModeIndex(s.svc.Roam.Mode())
+	if s.phone.on {
+		ui.Row(c.Key("roam-control")).Gap(4).Padding(4).Radius(16).Background(k.surface).Children(func() {
+			for i, label := range labels {
+				button := s.buttonBase(c.Key(i)).Height(46).Grow(1).Basis(0).MinWidth(0).Radius(12).Label(label).Checked(i == selected)
+				ink := k.muted
+				if selected == i {
+					button.Background(k.selected)
+					ink = k.selectedText
+				}
+				if button.Clicked() && selected != i {
+					s.tick(feelSelection)
+					s.setRoamMode(roamModes[i])
+					selected = i
+				}
+				button.Children(func() {
+					k.labelWeight(ui.Text(c, label).TextColor(ink).FontSize(k.bodySize()).SingleLine().MinWidth(0))
+				})
+			}
+		})
+		ui.Text(c, roamModeDesc(roamModes[selected])).TextColor(k.muted).FontSize(k.smallSize()).Padding(12, 4)
+		return
+	}
 	value := float64(selected)
 	const radius = 14
 	tok := k.tokens()
@@ -122,7 +144,7 @@ func (s *shell) roamModeSlider(c *ui.Context) {
 func (s *shell) roamPage(c *ui.Context) {
 	k := &s.lk
 	s.pageScroll(c, func() {
-		s.discoveryHeader(c, locales.RoamTitle(), func() {
+		start := func() {
 			label := locales.RoamStart()
 			if s.st.Roaming {
 				label = locales.RoamRestart()
@@ -130,14 +152,31 @@ func (s *shell) roamPage(c *ui.Context) {
 			if s.roamContext != nil {
 				label = locales.RoamStarting()
 			}
-			if s.button(c, "roam-start", label, true).Disabled(s.roamContext != nil).Clicked() {
+			button := s.button(c, "roam-start", label, true).Disabled(s.roamContext != nil)
+			if s.phone.on {
+				button.AlignSelf(ui.Stretch).Height(52).Margin(0, 0, 20)
+			}
+			if button.Clicked() {
 				s.startPersonalRoam()
 			}
-			if s.button(c, "roam-prefs", locales.RoamPreferences(), false).Clicked() {
-				s.roamPrefsOpen = true
-			}
-		})
-		s.roamModeSlider(c)
+		}
+		if s.phone.on {
+			s.phoneHeading(c, locales.RoamTitle(), func() {
+				if s.iconButton(c, "roam-prefs", "settings", locales.RoamPreferences(), false, 22).Size(44, 44).Clicked() {
+					s.roamPrefsOpen = true
+				}
+			})
+			s.roamModeSlider(c)
+			start()
+		} else {
+			s.discoveryHeader(c, locales.RoamTitle(), func() {
+				start()
+				if s.button(c, "roam-prefs", locales.RoamPreferences(), false).Clicked() {
+					s.roamPrefsOpen = true
+				}
+			})
+			s.roamModeSlider(c)
+		}
 		if s.st.Roaming {
 			if s.set.Autoplay {
 				ui.Text(c, locales.RoamNextBatch()).TextColor(k.muted).FontSize(k.smallSize()).Margin(0, 0, 12)
@@ -171,7 +210,11 @@ func (s *shell) roamPreview(c *ui.Context) {
 		ui.Column(c).Gap(s.lk.tokens().Space3).AlignItems(ui.Start).Children(func() {
 			s.emptyLine(c, locales.RoamEmpty())
 			if s.button(c, "roam-search", locales.SearchTitle(), false).Clicked() {
-				s.navigate("/search")
+				if s.phone.on {
+					s.focusSearch()
+				} else {
+					s.navigate("/search")
+				}
 			}
 		})
 		return
@@ -211,6 +254,19 @@ func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason stri
 	inlineReason := queued && width >= k.size(42) && reason != ""
 	key := "roam-song-" + count(index) + "-" + t.ID
 	row := ui.Row(c.Key(key)).Padding(tok.Space2).Gap(tok.Space3).AlignItems(ui.Center).Radius(tok.RadiusMd)
+	play := func() {
+		if queued {
+			s.playAt(index)
+		} else {
+			s.playTracks([]media.Track{t}, 0)
+		}
+	}
+	if s.phone.on {
+		row.Padding(8, 0).Role(ui.RoleButton).Label(locales.PanelPlayTrack(t.Title))
+		if row.Clicked() {
+			play()
+		}
+	}
 	if hovers(c, row) {
 		row.Background(k.hover)
 	}
@@ -223,7 +279,7 @@ func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason stri
 	})
 	row.Children(func() {
 		size := float32(64)
-		if inlineReason || width < k.size(20) {
+		if s.phone.on || inlineReason || width < k.size(20) {
 			size = 44
 		}
 		s.cover(c, key+"-cover", t.Artwork, size, false)
@@ -242,13 +298,13 @@ func (s *shell) roamSongRow(c *ui.Context, index int, t media.Track, reason stri
 		if inlineReason {
 			ui.Text(c, reason).Width(width * 0.34).TextColor(k.muted).FontSize(tok.TypeSmall).SingleLine().Tooltip(reason)
 		}
-		s.likeButton(c, key+"-like", t, 16)
-		if s.iconButton(c, key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Shrink(0).Clicked() {
-			if queued {
-				s.playAt(index)
-			} else {
-				s.playTracks([]media.Track{t}, 0)
-			}
+		sizeLike := float32(16)
+		if s.phone.on {
+			sizeLike = 20
+		}
+		s.likeButton(c, key+"-like", t, sizeLike)
+		if !s.phone.on && s.iconButton(c, key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Shrink(0).Clicked() {
+			play()
 		}
 	})
 }

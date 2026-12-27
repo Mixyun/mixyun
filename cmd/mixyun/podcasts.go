@@ -279,6 +279,9 @@ func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Tr
 	k := &s.lk
 	t := episodes[i]
 	row := ui.Row(c.Key(key+"-"+count(i)+"-"+t.ID)).Height(s.episodeRowHeight()).Padding(0, 8).Gap(16).Radius(k.radiusSm)
+	if s.phone.on {
+		row.Gap(8).PaddingX(0)
+	}
 	ink, sub := k.text, k.muted
 	switch {
 	case current:
@@ -294,7 +297,7 @@ func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Tr
 			s.playTracks(episodes, i)
 		}
 	}
-	if row.DoubleClicked() {
+	if row.DoubleClicked() || onPhone && row.Clicked() {
 		play()
 	}
 	menu := func(m *ui.Menu) { s.trackMenu(m, t) }
@@ -331,9 +334,12 @@ func (s *shell) episodeRow(c *ui.Context, key string, i int, episodes []media.Tr
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
-		ui.Text(c, duration).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").Width(64).TextAlign(ui.End).Shrink(0)
-		more := s.iconButton(c, key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
-		if !hovered && !more.FocusVisible() {
+		if !s.phone.on {
+			ui.Text(c, duration).FontSize(k.smallSize()).TextColor(sub).FontFeatures("tnum").Width(64).TextAlign(ui.End).Shrink(0)
+		}
+		more := s.iconButton(c, key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18)
+		s.trackActionsButton(more, t, "", menu)
+		if !s.phone.on && !hovered && !more.FocusVisible() {
 			more.Opacity(0)
 		}
 	})

@@ -24,10 +24,6 @@ var (
 
 // Reserve enough room for each shortcut's label at the chosen text size.
 func (s *shell) tileGrid(c *ui.Context, tiles func(columns int)) {
-	if s.phone.on {
-		s.listGroup(c, func() { tiles(1) })
-		return
-	}
 	k := &s.lk
 	tok := k.tokens()
 	width := min(s.discoveryWidth(c), tileGridMax)
@@ -58,9 +54,6 @@ func (s *shell) tileRow(c *ui.Context) float32 {
 // prints faintly under the words. In the layouts of cards it is a card
 // (cardTile). It returns whether it was clicked.
 func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, columns int, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
-	if s.phone.on {
-		return s.phoneHomeShortcut(c, key, title, caption, label, glyph, art)
-	}
 	k := &s.lk
 	if columns < 4 {
 		span.cols, span.rows = min(span.cols, columns), 1
@@ -133,32 +126,6 @@ func (s *shell) flatTile(c *ui.Context, key string, tone int, span tileSpan, col
 		}
 	})
 	return t.Clicked()
-}
-
-func (s *shell) phoneHomeShortcut(c *ui.Context, key string, title, caption, label string, glyph *ui.SVG, art []media.Image) bool {
-	k := &s.lk
-	row := s.buttonBase(c.Key(key)).MinHeight(58).Padding(8, 12).Gap(12).AlignItems(ui.Center).Justify(ui.Start).
-		Label(label).Cursor(ui.CursorPointer)
-	if row.Pressed() {
-		row.Background(k.press)
-	}
-	row.Children(func() {
-		const size = 40
-		if len(art) > 0 {
-			s.cover(c, "home-shortcut-cover", art, size, false)
-		} else {
-			// Bare, as the rail's, in a cover's room so the titles line up.
-			ui.Box(c).Size(size, size).Shrink(0).Center().Children(func() {
-				ui.Icon(c, glyph).FontSize(24).TextColor(k.text)
-			})
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			k.labelWeight(ui.Text(c, k.words(title)).FontSize(k.bodySize()).SingleLine())
-			ui.Text(c, caption).FontSize(k.smallSize()).TextColor(k.muted).MaxLines(2)
-		})
-		ui.Icon(c, icon("chevronRight")).FontSize(16).TextColor(k.muted).Shrink(0)
-	})
-	return row.Clicked()
 }
 
 // cardTile fills t, a tile of the user's own, as the layouts of cards
@@ -335,6 +302,9 @@ func (s *shell) shelfWith(c *ui.Context, key, title string, links, tiles func())
 		s.sectionHead(c, title, func() {
 			if links != nil {
 				links()
+			}
+			if s.phone.on {
+				return
 			}
 			if s.iconButton(c, key+"-back", "back", locales.TilesScrollBack(title), false, 18).Clicked() {
 				st.ScrollTo(max(st.X-step, 0), 0, ui.Smooth)

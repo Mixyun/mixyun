@@ -83,6 +83,11 @@ func (s *shell) takeContent(page, col ui.Element) {
 	if s.capScroll != nil {
 		return // capture mode scrolls it
 	}
+	if s.phone.on && s.phone.restoreScroll {
+		sp.scroll.Y = s.phone.offsets[s.phone.tab]
+		s.phone.restoreScroll = false
+		return
+	}
 	sp.scroll.Y = 0
 	if b, in := page.LayoutBounds(), col.LayoutBounds(); b != (ui.Rect{}) && in != (ui.Rect{}) {
 		sp.scroll.Y = max(b.Y-in.Y, 0)

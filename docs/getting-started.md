@@ -52,6 +52,12 @@ In the Flatpak, start at login goes through your desktop, which may ask you firs
 
 ![Mixyun's window on Home, in its default look: the sidebar on the left, with its pages and Your mixes under them, the top bar with the back and forward arrows, Refresh and the search box, Home's Jump back in, Add Spotify, Liked songs and Your mixes tiles over its Recently played shelf, and the player bar along the foot](shots/home.webp)
 
+### On a phone
+
+Use the bottom tabs for **Home**, **Roam**, **Library** and **Search**. Each tab remembers the page you left. Tap the selected tab again to return to its start. Tap **Search** to type, then swipe the category row to see more result types. **Explore** is on the empty search page when YouTube Music is enabled.
+
+Open **Settings** with the gear on Home or Library. In Library, tap **+** to create a mix or scroll down to Stats, Marketplace and plugin pages. The player bar appears when you have a queue.
+
 ### The sidebar
 
 The sidebar on the left goes to Mixyun's pages: Home, Search, Roam, Explore, Library, Stats, [Marketplace](marketplace.md) and [Settings](settings.md), then any custom pages plugins add. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. At its foot, a card shows what plays, and opens the now playing page. The button beside Mixyun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself.

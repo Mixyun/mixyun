@@ -83,7 +83,18 @@ func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track
 		s.filterBox(c, key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
 		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
 		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
-		if s.selectOf(c.Key(key+"-sort"), &chosen, labels).Width(180).Label(locales.TrackToolsSortBy()).Changed() {
+		if s.phone.on {
+			b := s.iconButton(c, key+"-sort", "sort", locales.TrackToolsSortBy()+" · "+chosen, tool.sort != "order", 20).Size(44, 44).Shrink(0)
+			opts := s.phoneMenuOptions(b)
+			opts.At, opts.Self = ui.AnchorBottomEnd, ui.AnchorTopEnd
+			b.PopoverMenuButton(func(m *ui.Menu) {
+				for i, label := range labels {
+					if m.Item(label).Checked(chosen == label).Chosen() {
+						tool.sort = trackSorts[i]
+					}
+				}
+			}, opts)
+		} else if s.selectOf(c.Key(key+"-sort"), &chosen, labels).Width(180).Label(locales.TrackToolsSortBy()).Changed() {
 			if i := slices.Index(labels, chosen); i >= 0 {
 				tool.sort = trackSorts[i]
 			}
@@ -113,6 +124,9 @@ func (s *shell) trackTools(c *ui.Context, key, noun string, tracks []media.Track
 func (s *shell) filterBox(c *ui.Context, key, placeholder, label string, query *string, focus bool, clear func()) ui.Element {
 	k := &s.lk
 	box := ui.Row(c).Height(36).Width(320).Shrink(1).MinWidth(160).Gap(8).PaddingX(12).Radius(k.round(36)).Cursor(ui.CursorText)
+	if s.phone.on {
+		box.Height(44).MinWidth(0).Grow(1).PaddingEnd(4)
+	}
 	var in ui.Element
 	box.Children(func() {
 		ui.Icon(c, icon("search")).FontSize(16).TextColor(k.muted)
@@ -120,6 +134,10 @@ func (s *shell) filterBox(c *ui.Context, key, placeholder, label string, query *
 			Label(label).FontSize(k.bodySize())
 		if *query != "" {
 			in.OnShortcut(0, ui.KeyEscape, clear)
+			if s.phone.on && s.iconButton(c, key+"-clear", "close", locales.SearchClear(), false, 18).Size(40, 40).Shrink(0).Clicked() {
+				clear()
+				in.Focus()
+			}
 		}
 		if focus {
 			in.Focus()

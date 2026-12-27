@@ -248,7 +248,7 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 			s.problem(c, res.err, func() { s.forget("search:" + q) })
 			return
 		}
-		if !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (s.searchScope == allScope || s.searchScope == spotifyScope) {
+		if !found.SpotifySignedIn && s.sourceOn(media.SourceSpotify) && (!s.phone.on && s.searchScope == allScope || s.searchScope == spotifyScope) {
 			ui.RichText(c).FontSize(k.smallSize()).TextColor(k.muted).Margin(0, 0, 16).Children(func() {
 				s.linkOf(c, locales.SearchSignInSpotify(), "/settings/accounts")
 				ui.Text(c, locales.SearchSignInTail())
@@ -395,6 +395,10 @@ func (s *shell) searchPage(c *ui.Context, q string) {
 
 func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []string) string {
 	order := sortBestMatch
+	if s.phone.on && len(pivots) > 0 {
+		pivots[0] = locales.SearchAllResults()
+		s.chips(c.Key("search-types"), pivots, nil, &s.searchPivot)
+	}
 	row := ui.Row(c.Key("search-filters")).AlignItems(ui.Center)
 	if s.phone.on {
 		row.Gap(6).Margin(0, 0, 14)
@@ -403,22 +407,6 @@ func (s *shell) searchFilters(c *ui.Context, q string, scopes []int, pivots []st
 		row.Margin(0, 0, tok.Space4).Wrap().GapX(tok.Space4).GapY(tok.Space2)
 	}
 	row.Children(func() {
-		if s.phone.on && len(pivots) > 0 {
-			label := pivots[s.searchPivot]
-			if s.searchPivot == 0 {
-				label = locales.SearchAllResults()
-			}
-			s.phoneMenuButton(c, "search-type", label, label, func(m *ui.Menu) {
-				for i, name := range pivots {
-					if i == 0 {
-						name = locales.SearchAllResults()
-					}
-					if m.Item(name).Checked(i == s.searchPivot).Chosen() {
-						s.searchPivot = i
-					}
-				}
-			})
-		}
 		if len(scopes) > 1 {
 			all := s.searchScopeLabels()
 			if s.phone.on {
@@ -505,8 +493,13 @@ func (s *shell) recentSearches(c *ui.Context) {
 				s.searchBox.Focus()
 			}
 		})
-	} else if len(searches) == 0 {
-		s.emptyLine(c, locales.SearchIntro())
+	} else {
+		if s.sourceOn(media.SourceYouTube) {
+			s.listGroup(c, func() { s.listRow(c, "explore", locales.ExploreTitle(), icon("compass"), "/explore") })
+		}
+		if len(searches) == 0 {
+			s.emptyLine(c, locales.SearchIntro())
+		}
 	}
 	if len(searches) == 0 {
 		return
@@ -518,6 +511,9 @@ func (s *shell) recentSearches(c *ui.Context) {
 		for i, q := range searches {
 			chip := s.buttonBase(c.Key("recent-" + count(i))).Height(34).PaddingX(14).
 				Radius(k.round(34)).Label(q).Cursor(ui.CursorPointer)
+			if s.phone.on {
+				chip.Height(44).MaxWidth(s.catalogWidth(c))
+			}
 			switch {
 			case k.tonal && chip.Hovered():
 				chip.Background(k.surface3)
@@ -530,12 +526,16 @@ func (s *shell) recentSearches(c *ui.Context) {
 			}
 			if chip.Clicked() {
 				s.query = q
+				s.phone.searchSubmitted = s.phone.on && onPhone
 				s.navigate(searchPath(q))
 			}
 			chip.Children(func() { ui.Text(c, q).FontSize(k.smallSize()).SingleLine() })
 		}
 	})
 	clear := s.buttonBase(c.Key("clear-searches")).Margin(16, 0, 0).AlignSelf(ui.Start).Label(locales.SearchClearRecent()).Cursor(ui.CursorPointer)
+	if s.phone.on {
+		clear.MinHeight(44)
+	}
 	if clear.Clicked() {
 		if err := s.svc.Collection.ClearSearches(); err != nil {
 			s.notes = append(s.notes, noticeOf(err))

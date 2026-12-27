@@ -154,7 +154,11 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 	version, builtin, has := s.installed(kind, e.ID)
 	outdated := has && !builtin && version != e.Version
 	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
-	ui.Column(c.Key(string(kind)+"-"+e.ID)).Width(300).Border(1, k.border).Radius(k.radius).Clip().Children(func() {
+	width := float32(300)
+	if s.phone.on {
+		width = s.catalogWidth(c)
+	}
+	ui.Column(c.Key(string(kind)+"-"+e.ID)).Width(width).Border(1, k.border).Radius(k.radius).Clip().Children(func() {
 		preview := ui.Box(c.Key("preview")).Height(120).FillWidth().Center()
 		shows := s.inView(c, preview)
 		if kind == addons.KindTheme {
@@ -163,6 +167,9 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 			}
 		} else {
 			preview.Background(k.surface2)
+			if s.phone.on {
+				preview.Height(80)
+			}
 		}
 		preview.Children(func() {
 			switch {
@@ -209,7 +216,11 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 			if len(e.Permissions) > 0 {
 				ui.Text(c, k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).FontSize(k.captionSize()).TextColor(k.muted)
 			}
-			ui.Row(c).Gap(8).Margin(8, 0, 0).Children(func() {
+			actions := ui.Row(c).Gap(8).Margin(8, 0, 0)
+			if s.phone.on {
+				actions.Wrap()
+			}
+			actions.Children(func() {
 				busy := s.installingAddon == e.ID
 				switch {
 				case builtin:
@@ -246,6 +257,9 @@ func (s *shell) marketCard(c *ui.Context, kind addons.Kind, e addons.Entry, base
 				// is the light or the dark one.
 				if has && kind == addons.KindTheme && s.set.ActiveTheme(s.lk.systemDark) != e.ID {
 					use := s.buttonBase(c.Key("use-" + e.ID)).Label(locales.MarketplaceUse(e.Name)).Cursor(ui.CursorPointer)
+					if s.phone.on {
+						use.MinHeight(44).PaddingX(10)
+					}
 					if use.Clicked() {
 						s.chooseTheme(e.ID)
 					}

@@ -134,10 +134,6 @@ func (s *shell) settingsPage(c *ui.Context, tab, q string) {
 	// search box under them, and scroll with it.
 	switch {
 	case s.phone.on:
-		// A phone's settings are two levels: the sections listed under the
-		// search box, followed by the pages the tab bar has no room for, and
-		// a section's page, which the section's row opens over the list, as
-		// a phone's settings do.
 		s.pageScroll(c, func() {
 			if tab != "" && !f.on() {
 				section := tabs[selected]
@@ -170,7 +166,6 @@ func (s *shell) settingsPage(c *ui.Context, tab, q string) {
 					}
 				})
 			}
-			s.phoneMoreGroup(c)
 		})
 	case s.settingsHasSide(c):
 		ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
@@ -210,7 +205,7 @@ func (s *shell) settingsHeading(c *ui.Context, title string) {
 		s.headTitle = k.sentence(title)
 	}
 	if !tabBarNames(s, c) {
-		heading := ui.Text(c, k.words(k.sentence(title))).FontSize(k.size(1.875)).FontWeight(650).Padding(12, 0, 20)
+		heading := ui.Text(c, k.words(k.sentence(title))).FontSize(k.size(1.5)).FontWeight(650).Padding(6, 0, 14)
 		if !s.phone.on {
 			tok := k.tokens()
 			heading.Font(k.display).FontWeight(k.displayWeight()).FontSize(tok.TypeTitle).TextColor(k.text).Padding(tok.Space3, 0, tok.Space4)

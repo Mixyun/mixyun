@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/fzn0x/mixmusic/locales"
 )
 
 const (
@@ -64,5 +66,12 @@ func (s *shell) phoneSearchBar(c *ui.Context, newSearch bool) {
 		}
 	}
 	offset := bar.AnimateTo("slide", target, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut})
-	bar.Translate(0, offset).Hidden(offset <= -phoneSearchHeight).Children(func() { s.searchField(c) })
+	bar.Translate(0, offset).Hidden(offset <= -phoneSearchHeight).Children(func() { s.phoneSearchField(c) })
+}
+
+func (s *shell) phoneSearchField(c *ui.Context) {
+	if s.router.CanGoBack() && s.iconButton(c, "search-back", "back", locales.TopbarBack(), false, 20).Size(44, 44).Shrink(0).Clicked() {
+		s.router.Back()
+	}
+	s.searchField(c)
 }

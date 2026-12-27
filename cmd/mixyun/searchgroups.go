@@ -999,7 +999,8 @@ func (s *shell) searchGroupVariants(c *ui.Context, key string, i int, uiKey stri
 					case hovered || s.a.IsLiked(t.ID):
 						s.likeButton(c, key+"-variant-like-"+variantKey, t, 14)
 					}
-					more := s.iconButton(c, key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16).Menu(menu)
+					more := s.iconButton(c, key+"-variant-more-"+variantKey, "more", locales.TracksMoreFor(t.Title), false, 16)
+					s.trackActionsButton(more, t, "", menu)
 					if !hovered && !more.FocusVisible() && !onPhone {
 						more.Opacity(0)
 					}

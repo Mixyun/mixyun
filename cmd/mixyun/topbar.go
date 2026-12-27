@@ -127,8 +127,12 @@ func (s *shell) searchField(c *ui.Context) {
 		}
 		in := keyboard(cb.Input, fieldFind).Grow(1).MinWidth(0).Bind(&s.searchBox).
 			Label(locales.TopbarSearch()).FontSize(k.bodySize())
-		if !s.phone.on { // a phone's box is the magnifier alone
-			in.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
+		in.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
+		if phone && s.query != "" && s.iconButton(c, "clear-query", "close", locales.SearchClear(), false, 18).Size(40, 40).Shrink(0).Clicked() {
+			s.query = ""
+			cb.SetOpen(false)
+			s.router.Replace("/search")
+			s.searchBox.Focus()
 		}
 		changed := in.Changed()
 		if changed {
@@ -138,7 +142,7 @@ func (s *shell) searchField(c *ui.Context) {
 			options []string
 			items   []media.Item
 		)
-		if cb.Open() {
+		if cb.Open() && (!phone || s.query != "") {
 			options, items = s.suggestions(c)
 		}
 		cb.Popup(func(panel ui.Element) {

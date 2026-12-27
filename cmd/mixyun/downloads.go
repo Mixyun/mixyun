@@ -253,6 +253,12 @@ func (s *shell) downloadCollection(d *downloadHead) {
 func (s *shell) downloadButton(c *ui.Context, d *downloadHead) {
 	s.syncDownload(d)
 	a := s.downloadOf(d)
+	if s.phone.on {
+		if s.iconButton(c, "head-download", "download", a.label, a.done, 22).Size(46, 46).Clicked() {
+			a.run()
+		}
+		return
+	}
 	if s.button(c, "head-download", a.label, a.done).Clicked() {
 		a.run()
 	}

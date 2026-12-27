@@ -54,7 +54,16 @@ func (s *shell) dialogFrame(c *ui.Context, open *bool, o dialogOptions, fn func(
 		if k.tonal {
 			radius = k.radius
 		}
-		s.frosted(panel).MaxWidth(max(w-2*dialogMargin, 0)).MaxHeight(max(h-2*dialogMargin, 0)).Radius(radius).
+		maxWidth, maxHeight := max(w-2*dialogMargin, 0), max(h-2*dialogMargin, 0)
+		if s.phone.on {
+			top, right, bottom, left := c.SafeArea()
+			back.Padding(top, right, bottom, left)
+			maxWidth = max(0, w-left-right-24)
+			maxHeight = max(0, h-top-bottom-24)
+			panel.Width(maxWidth)
+			radius = 18
+		}
+		s.frosted(panel).MaxWidth(maxWidth).MaxHeight(maxHeight).Radius(radius).
 			Border(1, k.border).Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3)).Clip().Label(o.title)
 		if o.alert {
 			panel.Role(ui.RoleAlertDialog).Description(o.message)
@@ -90,6 +99,12 @@ func (s *shell) dialog(c *ui.Context, open *bool, o dialogOptions, body, actions
 	sc := &ds.state
 	over := sc.MaxY > 0.5
 	_, h := c.Size()
+	pad := float32(32)
+	if s.phone.on {
+		top, _, bottom, _ := c.SafeArea()
+		h -= top + bottom
+		pad = 16
+	}
 	// The head is the title and 48 DIPs around it.
 	pinned := ds.title+48+ds.foot <= max(h-2*dialogMargin, 0)*2/3
 	// A hairline keeps its width, and shows only while the body hides
@@ -112,16 +127,18 @@ func (s *shell) dialog(c *ui.Context, open *bool, o dialogOptions, body, actions
 	// The title is as tall in the head as in the body, which are as wide.
 	title := func() {
 		size := k.titleSize()
-		if k.headings != headingsLight {
+		if s.phone.on {
+			size = k.size(1.25)
+		} else if k.headings != headingsLight {
 			// Material's headline small: a dialog's title.
 			size = k.size(1.5)
 		}
 		measure(ui.Text(c.Key(o.key+"-title"), k.sentence(o.title)).FontSize(size).FontWeight(k.titleWeight()).Font(k.display), &ds.title)
 	}
 	s.dialogFrame(c, open, o, func(panel ui.Element) {
-		top := float32(32)
+		top := pad
 		if pinned {
-			ui.Column(c).Shrink(0).Padding(32, 32, 15).BorderWidth(0, 0, 1, 0).BorderColor(hairline(over && sc.Y > 0.5)).Children(title)
+			ui.Column(c).Shrink(0).Padding(pad, pad, 15).BorderWidth(0, 0, 1, 0).BorderColor(hairline(over && sc.Y > 0.5)).Children(title)
 			top = 0
 		}
 		// The body keeps room for the focus ring, drawn outside it, which
@@ -130,12 +147,12 @@ func (s *shell) dialog(c *ui.Context, open *bool, o dialogOptions, body, actions
 		if over {
 			b.Focusable().Label(locales.DialogMoreOf(o.title))
 		}
-		bottom := float32(32)
+		bottom := pad
 		if actions != nil {
 			bottom = 0
 		}
 		b.Children(func() {
-			ui.Column(c).Padding(top, 28, bottom).Gap(16).Children(func() {
+			ui.Column(c).Padding(top, pad-4, bottom).Gap(16).Children(func() {
 				if !pinned {
 					title()
 				}
@@ -149,7 +166,7 @@ func (s *shell) dialog(c *ui.Context, open *bool, o dialogOptions, body, actions
 			}
 			return
 		}
-		foot := ui.Row(c.Key(o.key+"-foot")).Shrink(0).Padding(15, 32, 32).Gap(8).Justify(ui.End).Wrap().
+		foot := ui.Row(c.Key(o.key+"-foot")).Shrink(0).Padding(15, pad, pad).Gap(8).Justify(ui.End).Wrap().
 			BorderWidth(1, 0, 0, 0).BorderColor(hairline(over && sc.Y < sc.MaxY-0.5)).Children(actions)
 		measure(foot, &ds.foot)
 	})

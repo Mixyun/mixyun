@@ -3,7 +3,7 @@
 # (android-check.sh), from a build with MyGo's automation (e2e.go). MixMusic on a phone starts without what
 # belongs to computers (#885), so:
 #
-#   - its main window shows the player to MyGo's automation, as a screen
+#   - its main window exposes the four navigation tabs to MyGo's automation, as a screen
 #     reader reads it;
 #   - its log has nothing of what phones leave out: the tray, the global
 #     shortcuts and media keys, the taskbar's buttons, the keypad's +, the
@@ -47,16 +47,22 @@ if [ "$opened" = 0 ]; then
 	exit 1
 fi
 
-# The player bar, as the main window shows it below every page.
-player() { grep -q -e '\[button\] "Play"' -e '\[button\] "Pause"' snapshot.txt; }
+# A fresh install has an empty queue. Check each navigation destination
+# by its stable key, independent of theme capitalization and locale.
+navigation() {
+	local path
+	for path in / /roam /library /search; do
+		grep -Eq "\[tab\].* key=tab-$path( |$)" snapshot.txt || return 1
+	done
+}
 for _ in $(seq 60); do
 	mygo-automation snapshot >snapshot.txt 2>&1
-	player && break
+	navigation && break
 	if [[ $1 == adb ]]; then timeout 5 adb get-state >/dev/null || exit 1; fi
 	sleep 2
 done
 cat snapshot.txt
-player || fail "The main window shows no player."
+navigation || fail "The main window is missing one or more navigation tabs."
 mygo-automation screenshot "$shot" || echo "::warning::No screenshot of the window."
 mygo-automation close
 

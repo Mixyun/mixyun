@@ -851,6 +851,9 @@ func (s *shell) promptDialog(c *ui.Context) {
 	var in ui.Element
 	s.dialog(c, &open, dialogOptions{key: "prompt", title: s.lk.words(p.title)}, func() {
 		in = keyboard(ui.TextInput(c.Key("prompt"), &p.value), fieldName).AutoFocus().Label(p.label).Width(360)
+		if s.phone.on {
+			in.FillWidth().MinHeight(44)
+		}
 	}, func() {
 		name := strings.TrimSpace(p.value)
 		if s.dialogButton(c, "prompt-cancel", locales.ShortcutsCancel(), false).Clicked() {
@@ -906,11 +909,20 @@ var setAppearance = func(source mygo.ThemeSource) {
 var copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 
 // navigate shows the page at path.
-func (s *shell) navigate(path string) { s.router.Push(path) }
+func (s *shell) navigate(path string) {
+	if s.phone.on && (path == "/now-playing" || path == "/lyrics") {
+		s.openNowSheet()
+		if path == "/lyrics" {
+			s.phone.pages.Page = sheetLyrics
+		}
+		return
+	}
+	s.router.Push(path)
+}
 
 // Legacy lyrics links open Now Playing. A search fills the search box too.
 func (s *shell) open(target string) {
-	if target == "/lyrics" {
+	if target == "/lyrics" && !s.phone.on {
 		if s.router.Path() != "/now-playing" {
 			s.navigate("/now-playing")
 		}

@@ -35,20 +35,29 @@ func (s *shell) statsPage(c *ui.Context) {
 		s.statsRange = 0
 	}
 	s.pageScroll(c, func() {
-		s.headTitle = locales.StatsTitle()
-		ui.Column(c).Gap(16).Padding(12, 0, 24).Children(func() {
-			ui.Text(c, k.words(s.headTitle)).FontSize(k.size(1.875)).FontWeight(650)
-			for index := range labels {
-				labels[index] = k.words(labels[index])
-			}
-			s.chips(c, labels, nil, &s.statsRange)
-		})
+		if s.phone.on {
+			s.pageHeader(c, locales.StatsTitle(), labels, &s.statsRange)
+		} else {
+			s.headTitle = locales.StatsTitle()
+			ui.Column(c).Gap(16).Padding(12, 0, 24).Children(func() {
+				ui.Text(c, k.words(s.headTitle)).FontSize(k.size(1.875)).FontWeight(650)
+				for index := range labels {
+					labels[index] = k.words(labels[index])
+				}
+				s.chips(c, labels, nil, &s.statsRange)
+			})
+		}
 		if len(years) > 0 && s.statsRange == len(statsRanges) {
 			s.recapView(c, years)
 			return
 		}
 		st := s.svc.Collection.Stats(statsRanges[s.statsRange].days)
 		if st.Plays == 0 {
+			if s.phone.on {
+				s.sectionTitle(c, locales.StatsNothingCounted())
+				s.emptyLine(c, locales.StatsCountRule())
+				return
+			}
 			ui.Text(c, k.words(locales.StatsNothingCounted())).FontSize(k.bigSize()).FontWeight(k.displayWeight()).Font(k.display).TextColor(k.accent)
 			ui.Text(c, locales.StatsCountRule()).FontSize(k.subtitleSize()).FontWeight(k.leadWeight())
 			return

@@ -62,7 +62,7 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	}
 	tt.FingerUp(x, 255)
 	tt.Advance(time.Second)
-	tap(s, tt, x, 48+phoneSearchHeight/2)
+	tap(s, tt, x, phoneSearchHeight/2)
 	if !tt.Focused(label) {
 		t.Fatal("tap didn't focus the search field")
 	}
@@ -121,8 +121,8 @@ func TestPhoneSearchFilters(t *testing.T) {
 	source := find(services + locales.SearchAllServices())
 	sort := find(sortBy + locales.SearchSortBestMatch())
 	first := find("Spotify Cover")
-	if resultType.Y != source.Y || source.Y != sort.Y || sort.X+sort.W > 320 || first.Y+first.H > 640/2 {
-		t.Errorf("filters should share one row above the results: %v, %v, %v, first result %v", resultType, source, sort, first)
+	if resultType.Y+resultType.H > source.Y || source.Y != sort.Y || sort.X+sort.W > 320 || first.Y+first.H > 640/2 {
+		t.Errorf("types should be above the source and sort controls: %v, %v, %v, first result %v", resultType, source, sort, first)
 	}
 	if width := 2*s.lk.tileWidth() + s.lk.gap + 2*s.lk.gutter; width > 320 {
 		t.Errorf("two album cards need %v DIPs on a 320-DIP screen", width)
@@ -138,7 +138,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 		}
 		tt.Frame()
 	}
-	choose(locales.SearchAllResults(), locales.SearchPivotSongs())
+	tapOn(t, s, tt, locales.SearchPivotSongs())
 	choose(services+locales.SearchAllServices(), "YouTube Music")
 	choose(sortBy+locales.SearchSortBestMatch(), locales.SearchSortMostPlayed())
 	if s.searchPivot != 1 || s.searchScope != youtubeMusicScope || !textOrder(tt.Texts(), "Loud Cover", "Quiet Cover", "Plain Cover") || tt.HasText("Spotify Cover") {

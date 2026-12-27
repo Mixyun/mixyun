@@ -216,6 +216,9 @@ func (s *shell) button(c *ui.Context, key, label string, primary bool) ui.Elemen
 func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary bool) ui.Element {
 	k := &s.lk
 	b.Height(40).PaddingX(24).Radius(k.round(40)).Label(label).Cursor(ui.CursorPointer).AlignSelf(ui.Start)
+	if k.phone {
+		b.Height(46).PaddingX(16)
+	}
 	ink := k.text
 	switch {
 	case k.tonal && !primary && b.Pressed():
@@ -250,6 +253,9 @@ func (s *shell) styledButton(b ui.Element, c *ui.Context, label string, primary 
 	// fraction of a pixel short of it, and cut its last letter.
 	b.Children(func() {
 		t := ui.Text(c, k.sentence(label)).FontSize(k.bodySize()).TextColor(ink).SingleLine().Shrink(0)
+		if k.phone {
+			t.Shrink(1).MinWidth(0)
+		}
 		k.labelWeight(t)
 	})
 	return b
@@ -264,15 +270,39 @@ func (s *shell) pageHeader(c *ui.Context, title string, pivots []string, selecte
 	s.pageHeaderCounts(c, title, pivots, nil, selected)
 }
 
-// tabBarNames tells whether the phone's tabs name the page in text: with
-// icon-only tabs they do not, so top-level tab pages keep their heading.
-// Tests set it.
+// Some system tab bars supply their own large heading. The in-app bar
+// keeps the page heading, including its actions.
 var tabBarNames = func(s *shell, c *ui.Context) bool { return false }
 
-// pageHeaderCounts is a page's header whose pivots count what they show:
-// counts[i], or nothing where it's below 0. On a tab's first page, which
-// the tabs name, it shows only the pivots (#1032).
+func (s *shell) phoneSettingsButton(c *ui.Context) {
+	if s.iconButton(c, "phone-settings", "settings", locales.RailSettings(), false, 22).Size(44, 44).Clicked() {
+		s.navigate("/settings")
+	}
+}
+
+func (s *shell) phoneHeading(c *ui.Context, title string, actions func()) {
+	k := &s.lk
+	s.headTitle = title
+	ui.Row(c).AlignItems(ui.Center).Padding(6, 0, 12).Gap(4).Children(func() {
+		if !tabBarNames(s, c) {
+			ui.Text(c, k.words(title)).Font(k.display).FontWeight(650).FontSize(k.size(1.5)).Grow(1).MinWidth(0).MaxLines(2)
+		} else {
+			ui.Spacer(c)
+		}
+		if actions != nil {
+			actions()
+		}
+	})
+}
+
 func (s *shell) pageHeaderCounts(c *ui.Context, title string, pivots []string, counts []int, selected *int) {
+	if s.phone.on {
+		s.phoneHeading(c, title, nil)
+		if len(pivots) > 0 && selected != nil {
+			s.chips(c, pivots, counts, selected)
+		}
+		return
+	}
 	if s.headTitle == "" {
 		s.headTitle = title
 	}
@@ -429,9 +459,18 @@ func (s *shell) plainHeader(c *ui.Context, title string, pivots []string, counts
 // it's below 0.
 func (s *shell) chips(c *ui.Context, pivots []string, counts []int, selected *int) {
 	k := &s.lk
-	ui.Row(c).Gap(8).Wrap().Children(func() {
+	var row ui.Element
+	if k.phone {
+		row = ui.ScrollHorizontal(c).Role(ui.RoleTabList).Height(44).Margin(0, 0, 12)
+	} else {
+		row = ui.Row(c).Wrap()
+	}
+	row.Gap(8).Children(func() {
 		for i, p := range pivots {
 			b := s.buttonBase(c.Key("pivot-" + strconv.Itoa(i))).Height(32).PaddingX(16).Gap(6).Radius(k.round(32)).Label(p).Cursor(ui.CursorPointer)
+			if k.phone {
+				b.Height(44).PaddingX(14).Shrink(0).Role(ui.RoleTab).AccessSelected(i == *selected)
+			}
 			fill, ink := k.surface2, k.text
 			switch {
 			case i == *selected:
@@ -465,6 +504,15 @@ func (s *shell) sectionTitle(c *ui.Context, title string) { s.sectionHead(c, tit
 // without one, in the others.
 func (s *shell) sectionHead(c *ui.Context, title string, links func()) {
 	k := &s.lk
+	if k.phone {
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Margin(0, 0, 10).Children(func() {
+			ui.Text(c, title).FontSize(k.size(1.125)).FontWeight(650).TextColor(k.text).Grow(1).MinWidth(0).SingleLine()
+			if links != nil {
+				links()
+			}
+		})
+		return
+	}
 	if k.headings != headingsLight {
 		size := 22 * k.scale
 		if k.headings == headingsBold {

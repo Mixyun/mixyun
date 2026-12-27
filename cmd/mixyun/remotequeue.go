@@ -75,10 +75,12 @@ func (s *shell) remoteQueueRow(c *ui.Context, id, name string, t remote.Track) {
 			remove()
 		}
 	})
-	if row.DoubleClicked() {
+	if row.DoubleClicked() || s.phone.on && row.Clicked() {
 		play()
 	}
-	row.Drag(remoteDrag{t.Entry})
+	if !s.phone.on {
+		row.Drag(remoteDrag{t.Entry})
+	}
 	if row.Dragging() {
 		row.Opacity(0.4)
 	}
@@ -90,6 +92,9 @@ func (s *shell) remoteQueueRow(c *ui.Context, id, name string, t remote.Track) {
 	}
 	hovered := hovers(c, row)
 	row.Children(func() {
+		if s.phone.on {
+			s.gripDrag(c, "remote-grip-"+t.Entry, remoteDrag{t.Entry})
+		}
 		art := s.buttonBase(c.Key("rq-art-"+t.Entry)).Size(40, 40).Shrink(0).Label(locales.RemoteQueuePlayOn(t.Title, name)).
 			Cursor(ui.CursorPointer)
 		if art.Clicked() {
@@ -113,7 +118,7 @@ func (s *shell) remoteQueueRow(c *ui.Context, id, name string, t remote.Track) {
 				ui.Text(c, strings.Join(t.Artists, ", ")).FontSize(k.smallSize()).TextColor(k.muted).SingleLine().MinWidth(0)
 			}
 		})
-		if hovered {
+		if hovered || s.phone.on {
 			if s.iconButton(c, "rq-remove-"+t.Entry, "close", locales.RemoteQueueRemoveOn(t.Title, name), false, 14).Clicked() {
 				remove()
 			}

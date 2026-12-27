@@ -116,6 +116,9 @@ func (s *shell) nowSheetContent(c *ui.Context) {
 			})
 		}
 	}).Grow(1).MinHeight(0)
+	if _, ok := s.st.Current(); ok && pg.Page != sheetPlaying {
+		ui.Row(c.Key("sheet-controls")).Shrink(0).Justify(ui.Center).Padding(8, 16).Children(func() { s.transport(c) })
+	}
 }
 
 // sheetPager slides between the now playing sheet's pages without reading
@@ -173,7 +176,7 @@ func (s *shell) sheetPager(c *ui.Context, st *sheetPagerState, count int, page f
 		track.Children(func() {
 			for i := range count {
 				cell := ui.Box(c.Key(i)).Width(width).Shrink(0).FillHeight()
-				cell.Children(func() { page(i, bounds.H) })
+				cell.AccessHidden(i != st.Page).Children(func() { page(i, bounds.H) })
 			}
 		})
 	})
@@ -213,7 +216,11 @@ func (s *shell) sheetPlayingPage(c *ui.Context, height float32) {
 					return
 				}
 				if !s.sheetSleeve(c, t, size) {
-					s.cover(c, "sheet-cover", t.Artwork, size, false)
+					art := s.buttonBase(c.Key("show-lyrics")).Size(size, size).Label(s.lyricsTitle())
+					if art.Clicked() {
+						s.phone.pages.Page = sheetLyrics
+					}
+					art.Children(func() { s.cover(c, "sheet-cover", t.Artwork, size, false) })
 				}
 			})
 			ui.Column(c).FillWidth().Gap(4).Children(func() {
@@ -234,11 +241,11 @@ func (s *shell) sheetPlayingPage(c *ui.Context, height float32) {
 				s.likeButton(c, "sheet-like", t, 20)
 				s.dislikeButton(c, "sheet-dislike", t, 20)
 				// An episode has details, not lyrics: nothing to show full screen.
-				if !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Size(44, 44).Clicked() {
+				if s.phone.pages.Page == sheetPlaying && !t.IsEpisode() && s.iconButton(c, "sheet-stage", "expand", locales.LyricsFullScreen(), false, 20).Size(44, 44).Clicked() {
 					s.toggleStage()
 				}
 				more := s.iconButton(c, "sheet-more", "more", locales.TracksMoreFor(t.Title), false, 20).Size(44, 44)
-				more.Menu(func(m *ui.Menu) { s.trackMenuAt(m, t, s.st.Index) })
+				s.trackActionsButton(more, t, cur.UID, nil)
 			})
 		})
 	})
@@ -273,4 +280,131 @@ func (s *shell) sheetLyricsPage(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		s.lyricsWith(c, lyricsOptions{large: true, sheet: true})
 	})
+}
+
+// Keep the track and queue identity across frames. The queue can change
+// while the user reads the sheet, including moves of duplicate tracks.
+type phoneTrackActions struct {
+	open     bool
+	track    media.Track
+	uid      string
+	location string
+	menu     func(*ui.Menu)
+}
+
+func (s *shell) trackActionsButton(button ui.Element, t media.Track, uid string, menu func(*ui.Menu)) {
+	if !s.phone.on {
+		button.Menu(menu)
+		return
+	}
+	if button.Size(44, 44).Shrink(0).Clicked() {
+		s.phone.actions = phoneTrackActions{open: true, track: t, uid: uid, location: s.router.Location(), menu: menu}
+	}
+}
+
+func (s *shell) phoneTrackSheet(c *ui.Context) {
+	a := &s.phone.actions
+	if a.location == "" {
+		return
+	}
+	t, k := a.track, &s.lk
+	index := -1
+	if a.uid != "" {
+		for i, it := range s.st.Queue {
+			if it.UID == a.uid {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			a.open = false
+		}
+	}
+	if s.router.Location() != a.location {
+		a.open = false
+	}
+	_, h := c.Size()
+	_, _, bottom, _ := c.SafeArea()
+	upcoming := a.uid != "" && index > s.st.Index
+	album := t.Album != nil && t.Album.ID != ""
+	artist := media.Ref{}
+	for _, ref := range t.Artists {
+		if ref.ID != "" {
+			artist = ref
+			break
+		}
+	}
+	rows := 2
+	if upcoming || a.uid == "" {
+		rows += 2
+	}
+	if album {
+		rows++
+	}
+	if artist.ID != "" {
+		rows++
+	}
+	height := min(0.9, (float32(rows*52+110)+bottom)/max(h, 1))
+	drawn := false
+	mobile.Sheet(c, &a.open, mobile.SheetOptions{Detents: []float32{height}, Label: t.Title, Background: &k.bg}, func() {
+		drawn = true
+		ui.Row(c).Height(76).Shrink(0).AlignItems(ui.Center).PaddingX(16).Gap(12).Children(func() {
+			s.cover(c, "actions-cover", t.Artwork, 52, false)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+				k.labelWeight(ui.Text(c, t.Title).FontSize(k.bodySize()).TextColor(k.text).SingleLine())
+				ui.Text(c, s.artistsLine(t)).FontSize(k.smallSize()).TextColor(k.muted).SingleLine()
+			})
+			s.likeButton(c, "actions-like", t, 22)
+		})
+		ui.Scroll(c).Grow(1).MinHeight(0).Padding(0, 12, 12).Children(func() {
+			action := func(key, glyph, label string) ui.Element {
+				b := s.buttonBase(c.Key(key)).Height(52).PaddingX(12).Justify(ui.Start).Gap(16).Label(label)
+				if b.Pressed() {
+					b.Background(k.press)
+				}
+				b.Children(func() {
+					ui.Icon(c, icon(glyph)).FontSize(21).TextColor(k.accent).Shrink(0)
+					ui.Text(c, k.sentence(label)).FontSize(k.bodySize()).TextColor(k.text).SingleLine().MinWidth(0)
+				})
+				return b
+			}
+			if upcoming || a.uid == "" {
+				if action("next", "next", locales.PanelPlayNext()).Clicked() {
+					a.open = false
+					if upcoming {
+						s.p.PlayNextEntry(a.uid)
+					} else {
+						s.playNextTrack(t)
+					}
+				}
+				if a.uid == "" && action("queue", "queue", locales.PanelAddToQueue()).Clicked() {
+					a.open = false
+					s.queueTrack(t)
+				}
+				if upcoming && action("remove", "close", locales.PanelRemoveFromQueue()).Clicked() {
+					a.open = false
+					s.p.RemoveEntry(a.uid)
+				}
+			}
+			mix := action("mix", "plus", locales.ExploreAddToMix())
+			mix.PopoverMenuButton(func(m *ui.Menu) { s.mixItems(m, []media.Track{t}) }, s.phoneMenuOptions(mix))
+			if album && action("album", "disc", locales.PanelGoToAlbum()).Clicked() {
+				a.open = false
+				s.navigate(albumPath(t.Album.ID))
+			}
+			if artist.ID != "" && action("artist", "user", locales.PanelGoToArtist(artist.Name)).Clicked() {
+				a.open = false
+				s.navigate(artistPath(artist.ID))
+			}
+			more := action("more", "more", locales.CollectionMore())
+			menu := a.menu
+			if menu == nil {
+				menu = func(m *ui.Menu) { s.trackMenuAt(m, t, index) }
+			}
+			more.PopoverMenuButton(menu, s.phoneMenuOptions(more))
+		})
+	})
+	if !drawn {
+		*a = phoneTrackActions{}
+	}
 }
