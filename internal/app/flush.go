@@ -19,6 +19,14 @@ func (a *App) OnFlush(fn func()) (cancel func()) {
 	}
 }
 
+// OnQuit runs fn once before the final save. Use it for teardown that
+// would prevent the app from resuming after a suspend.
+func (a *App) OnQuit(fn func()) {
+	a.mu.Lock()
+	a.quitHooks = append(a.quitHooks, fn)
+	a.mu.Unlock()
+}
+
 // Close waits for the downloads, the covers fetched beside the app's
 // callers and the scrobblers' sends to stop, then saves at once what waits to be saved, as flush
 // does. It is for an app whose folders go as it ends, as a test's do, once
@@ -36,19 +44,24 @@ func (a *App) Close() {
 	a.flush()
 }
 
-// flush saves at once what waits a moment to be saved, as MixMusic quits:
-// it stops following settings.json first, then saves (save).
+// Both OnWillQuit and OnQuit may call flush. Run teardown only once,
+// before saving any changes the plugins made during cleanup.
 func (a *App) flush() {
 	a.mu.Lock()
 	stop := a.stopWatch
+	hooks := a.quitHooks
+	a.quitHooks = nil
 	a.mu.Unlock()
 	if stop != nil {
 		stop()
 	}
-	a.save()
+	for _, fn := range hooks {
+		fn()
+	}
+	a.SavePending()
 }
 
-// save saves at once what waits a moment to be saved: what the windows
+// SavePending writes pending changes to disk, starting with what the windows
 // hold back, then the queue and the volume, the index of the downloads,
 // where episodes were left,
 // then settings.json where it holds no settings MixMusic can read: gone,
@@ -59,7 +72,7 @@ func (a *App) flush() {
 // as MixMusic quits, or as the system suspends it (lifecycle.go), and
 // never waits on the player's goroutine, which may wait on the main
 // thread itself.
-func (a *App) save() {
+func (a *App) SavePending() {
 	a.mu.Lock()
 	fns := a.flushers
 	a.mu.Unlock()
