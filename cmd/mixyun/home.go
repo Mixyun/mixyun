@@ -133,52 +133,53 @@ func (s *shell) homePage() {
 			if len(playlistSources) > 0 {
 				mixesCaption = ""
 			}
-			s.tileGrid(func(columns int) {
-				title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
-				glyph := icon("search")
-				var art []media.Image
-				if last != nil {
-					title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
-					art = last.Artwork
-					glyph = icon("play")
+			if s.phone.on {
+				s.phoneHomeMusic(last, likedCaption, mixesCaption)
+				if pivots[pickIdx].source == media.SourceSpotify && accounts.done && !accounts.value.Spotify.SignedIn {
+					s.listGroup(func() {
+						s.phoneHomeShortcut("tile-spotify", locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() { s.navigate("/settings/accounts") })
+					})
 				}
-				// A phone's Home has the search box over it: no tile to search.
-				if last != nil || !s.phone.on {
+			} else {
+				s.tileGrid(func(columns int) {
+					title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
+					glyph := icon("search")
+					var art []media.Image
+					if last != nil {
+						title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
+						art = last.Artwork
+						glyph = icon("play")
+					}
 					s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
-						if cur, ok := s.st.Current(); s.phone.on && ok && last != nil && cur.Track.ID == last.ID {
-							if !s.st.Playing && !s.st.Loading {
-								s.p.Toggle()
-							}
-							s.openNowSheet()
-						} else if last != nil {
+						if last != nil {
 							s.playTracks([]media.Track{*last}, 0)
 						} else {
 							s.navigate("/search")
 						}
 					})
-				}
-				offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
-				span := tileWide
-				if columns == 2 {
-					span = tileSmall
-				}
-				if offer {
-					account := tileTall
-					span = tileSmall
+					offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
+					span := tileWide
 					if columns == 2 {
-						account = tileWide
+						span = tileSmall
 					}
-					s.flatTile("tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() {
-						s.navigate("/settings/accounts")
+					if offer {
+						account := tileTall
+						span = tileSmall
+						if columns == 2 {
+							account = tileWide
+						}
+						s.flatTile("tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() {
+							s.navigate("/settings/accounts")
+						})
+					}
+					s.flatTile("tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil, func() {
+						s.navigate("/library/liked")
 					})
-				}
-				s.flatTile("tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil, func() {
-					s.navigate("/library/liked")
+					s.flatTile("tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil, func() {
+						s.navigate("/library/mixes")
+					})
 				})
-				s.flatTile("tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil, func() {
-					s.navigate("/library/mixes")
-				})
-			})
+			}
 			// The user's own shelves show at once, then those of each service
 			// once they came: one that still loads holds back those after it,
 			// which would move once it came (homePlaces).
@@ -229,7 +230,11 @@ func (s *shell) homePage() {
 				case media.SourceLocal:
 					s.emptyLine(locales.HomeLocalEmpty())
 				default:
-					s.emptyLine(locales.HomeNothingYet())
+					if s.phone.on && source == "" {
+						s.phoneStartMusic()
+					} else {
+						s.emptyLine(locales.HomeNothingYet())
+					}
 				}
 			}
 		})
@@ -237,7 +242,7 @@ func (s *shell) homePage() {
 }
 
 func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int]) {
-	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 0, 12, 0)).Children(func() {
+	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, 12, 0)).Children(func() {
 		if len(pivots) > 1 {
 			label := pivots[selected].label()
 			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {
@@ -309,7 +314,7 @@ func (s *shell) pageScroll(content func()) {
 				if safe.Get().Bottom > 120 {
 					return style.PaddingBottom(phoneFloat)
 				}
-				return style.PaddingBottom(bottom)
+				return style.PaddingBottom(s.phoneBottom() + phoneFloat)
 			}))
 		}
 		col := ui.Column().Key("page-content")

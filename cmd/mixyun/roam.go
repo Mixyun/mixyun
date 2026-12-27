@@ -80,7 +80,7 @@ func (s *shell) roamModeSlider() {
 		ui.Row().Key("roam-control").Style(style.Gap(4), style.Padding(4), style.Radius(16), style.Background(k.surface)).Children(func() {
 			for i, label := range labels {
 				active := func() bool { return choice.Get() == i }
-				b := s.buttonBase().Key(i).Style(style.Height(46), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(12), style.TextColor(k.muted), style.When(active, style.Background(k.selected), style.TextColor(k.selectedText))).Label(label).AccessSelected(active)
+				b := s.buttonBase().Key(i).Style(style.Height(44), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(12), style.TextColor(k.muted), style.When(active, style.Background(k.selected), style.TextColor(k.selectedText))).Label(label).AccessSelected(active)
 				b.OnClick(func() {
 					if choice.Peek() != i {
 						s.tick(feelSelection)
@@ -157,7 +157,8 @@ func (s *shell) roamPage() {
 			}
 			button := s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(s.startPersonalRoam)
 			if s.phone.on {
-				button.Style(style.AlignSelf(style.Stretch), style.Height(52), style.Margin(0, 0, 20))
+				button.Style(style.AlignSelf(style.Stretch), style.Height(50), style.Radius(16), style.Margin(0, 0, 20))
+				s.pressMotion(button, 0.98)
 			}
 		}
 		prefs := func() { s.roamPrefsSignal().Set(true) }
@@ -166,7 +167,7 @@ func (s *shell) roamPage() {
 				s.iconButton("roam-prefs", "settings", locales.RoamPreferences(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(prefs)
 			})
 			s.roamModeSlider()
-			start()
+			ui.DynamicOn(func() bool { s.playback.Queue.Get(); return s.p.State().Roaming }, func(bool) { start() })
 		} else {
 			s.discoveryHeader(locales.RoamTitle(), func() { start(); s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs) })
 			s.roamModeSlider()
@@ -194,12 +195,11 @@ func (s *shell) roamPageKey() string {
 		m.Current.Get()
 		m.Track.Get()
 		m.Queue.Get()
-		m.Playing.Get()
-		m.Loading.Get()
+
 	}
 	st := s.p.State()
 	var b strings.Builder
-	fmt.Fprintf(&b, "%v/%v/%d/%d/%v/%d", st.Roaming, st.Learning, st.Index, len(st.Queue), st.Playing, st.LearnedPlays)
+	fmt.Fprintf(&b, "%v/%v/%d/%d/%d", st.Roaming, st.Learning, st.Index, len(st.Queue), st.LearnedPlays)
 	if cur, ok := st.Current(); ok {
 		fmt.Fprintf(&b, "/%s/%s/%s/%s", cur.UID, cur.Track.ID, cur.Track.Title, s.roamReasonLabel(cur.Track.ID))
 	}

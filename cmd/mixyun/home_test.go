@@ -42,7 +42,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 	if source.Y != edit.Y || source.H < 44 || edit.W < 44 || source.X+source.W > edit.X {
 		t.Errorf("source and edit should share a toolbar with room to tap: %v, %v", source, edit)
 	}
-	if first.Y+first.H > last.Y || last.Y+last.H > height/2 {
+	if first.Y != last.Y || first.X+first.W > last.X || last.Y+last.H > height/2 {
 		t.Errorf("home shortcuts should fit in the upper half of the screen: %v, %v", first, last)
 	}
 	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {

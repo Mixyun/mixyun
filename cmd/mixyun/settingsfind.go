@@ -645,6 +645,9 @@ func (s *shell) findBox(tab, q string, current bool, below float32) {
 		style.Height(36), style.Width(style.Fill), style.MaxWidth(320), style.MinWidth(160), style.Gap(8),
 		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText),
 	}
+	if s.phone.on {
+		boxStyle = append(boxStyle, style.Height(44), style.MaxWidth(580), style.Radius(14))
+	}
 	if k.tonal {
 		boxStyle = append(boxStyle, style.Background(k.surface2))
 	} else {

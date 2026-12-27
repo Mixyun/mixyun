@@ -75,14 +75,15 @@ func (s *shell) view() {
 	})).DrawOver(s.notePixels)
 	s.ground(root)
 	root.Children(func() {
-		ui.DynamicOn(func() windowKey { return s.windowKey() }, func(_ windowKey) {
+		ui.DynamicOn(func() windowKey {
 			if s.phone.on {
-				s.inWindowBuild = true
+				return windowKey{chrome: s.chromeRev.Get()}
+			}
+			return s.windowKey()
+		}, func(_ windowKey) {
+			if s.phone.on {
 				s.phoneShell()
-				s.picksBar()
 				s.overlay()
-				s.keepShown()
-				s.inWindowBuild = false
 				return
 			}
 			// Absolute elements paint above their siblings: the window's

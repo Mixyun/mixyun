@@ -578,6 +578,13 @@ type lyricsOptions struct {
 
 // lyricsWith follows the playing track and highlights synchronized lines.
 func (s *shell) lyricsWith(o lyricsOptions) {
+	// Publish readiness once the new lyrics view has settled. A temporary
+	// teardown during a theme refresh must not wake immersive controls.
+	sheetReady := false
+	if o.sheet != nil {
+		ui.AfterFrame(func() { o.sheet.ready.Set(sheetReady) })
+	}
+
 	c := ui.Current()
 	k := &s.lk
 	ls := &s.lyricsView
@@ -678,8 +685,8 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// where they scrolled for a while.
 	reading := ui.NewSignal(readingLyrics(view))
 	if o.sheet != nil {
+		sheetReady = len(ly.Lines) > 0
 		ui.Watch(reading.Get, func(on, _ bool) { o.sheet.reading.Set(on) })
-		o.sheet.ready.Set(len(ly.Lines) > 0)
 	}
 	var cancelRead func()
 	armRead := func() {
@@ -1222,7 +1229,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 0.28
+	sheetLyricsBlur = 0.22
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

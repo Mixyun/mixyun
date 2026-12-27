@@ -191,6 +191,9 @@ func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
 			tr := m.Track.Get()
 			k.present, k.current = cur.Present, cur.UID
 			k.track = tr.Track.ID
+			if s.phone.on {
+				return k
+			}
 			k.playing = m.Playing.Get()
 			k.loading = m.Loading.Get()
 			k.buffering = m.Buffering.Get()
@@ -342,7 +345,7 @@ func (s *shell) searchPage(q string) {
 			}
 			sectionGap := k.tokens().Space6
 			if s.phone.on {
-				sectionGap = 24
+				sectionGap = 16
 			}
 			if pivot == "all" || pivot == "songs" {
 				all := r.Tracks
@@ -466,7 +469,7 @@ func (s *shell) searchFilters(q string, scopes []int) string {
 	order := sortBestMatch
 	rowAttrs := []style.Attr{style.Align(style.Center)}
 	if s.phone.on {
-		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 14))
+		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 6))
 	} else {
 		tok := s.lk.tokens()
 		rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
