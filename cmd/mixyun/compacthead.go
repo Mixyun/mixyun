@@ -328,7 +328,7 @@ func (s *shell) pinRow(key string) (ui.Element, *pin) {
 	row := ui.Row().Key(key)
 	row.Style(style.Dynamic(func() style.Attr {
 		if p.rev.Get(); picker() {
-			return style.Of(style.Position(style.Absolute), style.Top(s.pageY()), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
+			return style.Of(style.Position(style.Absolute), style.ZIndex(1), style.Top(s.pageY()), style.Left(0), style.Right(0), style.Padding(pinPad, k.gutter), style.BorderColor(k.border), style.BorderWidth(0, 0, 1, 0))
 		}
 		return style.Of(style.Margin(0, 0, 16))
 	}))
