@@ -87,7 +87,7 @@ func TestHomePivotKept(t *testing.T) {
 }
 
 // TestRailPages leaves the pages the user hid off the sidebar, and
-// Explore while YouTube Music is off; Home, Search, Roam, Library and
+// Explore while YouTube Music is off; Home, Roam, Library and
 // Settings stay.
 func TestRailPages(t *testing.T) {
 	s := newTestShell(t)
@@ -99,7 +99,7 @@ func TestRailPages(t *testing.T) {
 	for _, n := range s.railPages() {
 		ids = append(ids, n.id)
 	}
-	if want := []string{"home", "search", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
+	if want := []string{"home", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
 		t.Errorf("the sidebar shows %v, want %v", ids, want)
 	}
 }

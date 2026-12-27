@@ -77,6 +77,9 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 30, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}),
 			style.Overflow(style.Clip),
 		).Label(o.title)
+		if k.fx.litomore {
+			panel.Style(style.Radius(10), style.BorderWidth(2), style.BorderColor(k.text), style.Shadow(style.BoxShadow{X: 4, Y: 4, Color: k.text}))
+		}
 		if o.alert {
 			panel.Role(ui.RoleAlertDialog).Description(o.message)
 			panel.OnKey(func(ev ui.KeyEvent) bool {

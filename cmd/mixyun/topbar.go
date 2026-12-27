@@ -13,7 +13,7 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-// topBar holds the history arrows, the refresh button and the search box,
+// topBar holds the history arrows and the refresh button,
 // then the head of the page shown once the page scrolled it away
 // (topBarHead). Under a hidden title bar, it keeps clear of the window's
 // controls and drags the window.
@@ -27,7 +27,7 @@ func (s *shell) topBar(edges playbackEdges) {
 		rowAttrs = append(rowAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Padding(0, bar.Right+12, 0, max(bar.Left, s.railWidth())+16), style.ZIndex(1))
 	}
 	row := ui.Row().Style(rowAttrs...)
-	edges.slide(row, 0, height)
+	edges.slide(row, 0, height, nil)
 	if bar.Height > 0 {
 		row.DragWindow()
 	}
@@ -41,22 +41,23 @@ func (s *shell) topBar(edges playbackEdges) {
 			})
 			s.refreshButton()
 		})
-		s.searchField()
 		type barKey struct {
 			rev, scroll uint64
 			path        string
 		}
 		fade := s.barHeadFade(k.spring(false))
-		ui.DynamicOn(func() barKey {
-			var rev, scroll uint64
-			if s.pageHeadRev != nil {
-				rev = s.pageHeadRev.Get()
-			}
-			if s.scrollRev != nil {
-				scroll = s.scrollRev.Get()
-			}
-			return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
-		}, func(_ barKey) { s.topBarHead(fade) })
+		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignSelf(style.Stretch)).Children(func() {
+			ui.DynamicOn(func() barKey {
+				var rev, scroll uint64
+				if s.pageHeadRev != nil {
+					rev = s.pageHeadRev.Get()
+				}
+				if s.scrollRev != nil {
+					scroll = s.scrollRev.Get()
+				}
+				return barKey{rev: rev, scroll: scroll, path: s.router.Path()}
+			}, func(_ barKey) { s.topBarHead(fade) })
+		})
 		if s.desktopPlaying() {
 			s.playbackExtras()
 		}
@@ -96,8 +97,8 @@ func (s *shell) setSearchQuery(q string) {
 	s.searchQuerySignal().Set(q)
 }
 
-// searchField is the 36px outlined box that searches both services, or,
-// with tonal controls, a filled one, outlined in the accent while focused.
+// searchField sits above the rail's pages. In a folded rail the same
+// input shows just its magnifier until focused, then opens over the page.
 // A phone's is a pill over the page, frosted as the bars at the foot are.
 // It suggests searches below it: what was typed, which Enter searches, then
 // YouTube Music's suggestions for it, or the recent searches while it is
@@ -108,28 +109,21 @@ func (s *shell) searchField() {
 	c := ui.Current()
 	k := &s.lk
 	phone := s.phone.on
-	boxAttrs := []style.Attr{
-		style.Height(36), style.MaxWidth(520), style.Grow(1), style.Shrink(1), style.MinWidth(160),
-		style.Position(style.Relative), style.Radius(k.round(36)), style.Background(k.bg), style.Cursor(style.CursorText),
-		style.TextColor(k.muted),
-	}
-	if s.nowControls.active {
-		boxAttrs = append(boxAttrs, style.MinWidth(64), style.Background(style.Transparent))
-	} else if !phone && k.tonal {
-		boxAttrs = append(boxAttrs, style.Background(k.surface2))
-	} else if !phone {
-		boxAttrs = append(boxAttrs, style.BorderWidth(2), style.BorderColor(k.outline))
-	}
-	if k.pill {
-		boxAttrs = append(boxAttrs, style.Padding(0, 16, 0, 16))
-	}
-	if s.onBackdrop() && !phone && !s.nowControls.active {
-		boxAttrs = append(boxAttrs, style.Background(withAlpha(k.bg, 0.3)))
-	}
-	boxAttrs = append(boxAttrs, style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent), style.TextColor(k.text)))
-	box := ui.Row().Style(boxAttrs...)
+	folded := !phone && s.railFolded()
+	box := ui.Row().Style(style.Position(style.Relative), style.Cursor(style.CursorText), style.TextColor(k.muted),
+		style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent), style.TextColor(k.text)))
 	if phone {
+		box.Style(style.MaxWidth(520), style.Grow(1), style.MinWidth(160))
+		if k.pill {
+			box.Style(style.Padding(0, 16))
+		}
 		s.floatingPill(box, phoneSearchFieldHeight)
+	} else {
+		box.Style(style.Height(railSearchHeight), style.NoShrink(true), style.Radius(k.radiusSm),
+			style.Background(k.surface2), style.BorderWidth(1), style.BorderColor(k.border))
+		if folded {
+			box.Style(style.FocusWithin(style.Width(k.rail-2*railPadding), style.Background(k.raised)))
+		}
 	}
 	query := s.searchQuerySignal()
 	var input ui.Element
@@ -143,15 +137,21 @@ func (s *shell) searchField() {
 			query.Set(q)
 			s.query = q
 			s.forget("suggest:")
+			if folded {
+				s.searchFocused.Set(false)
+			}
 			s.phone.searchSubmitted = s.phone.on && onPhone
 			s.navigate(searchPath(q))
 		}
 	}
 	box.Children(func() {
-		ui.Box().Style(
-			style.Position(style.Absolute), style.Left(12), style.Top(9), style.Width(18), style.Height(18),
-		).PassThrough(true).IgnoreInput(true).Children(func() {
-			ui.Icon(icon("search")).Style(style.FontSize(18))
+		iconSize, inputLeft := 16, 34
+		if phone {
+			iconSize, inputLeft = 18, 38
+		}
+		ui.Box().Style(style.Position(style.Absolute), style.Left(12), style.Top(9),
+			style.Width(iconSize), style.Height(iconSize)).PassThrough(true).IgnoreInput(true).Children(func() {
+			ui.Icon(icon("search")).Style(style.FontSize(iconSize))
 		})
 		cb := ui.ComboboxBase(query)
 		ui.Watch(func() uint64 {
@@ -170,16 +170,19 @@ func (s *shell) searchField() {
 			s.queryAt = c.Now()
 		}).OnSubmit(func() {
 			search(query.Peek())
-		}).OnFocus(func(on bool) {
-			if s.searchFocused != nil {
-				s.searchFocused.Set(on)
-			}
 		})
-		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()), style.PaddingLeft(38), style.PaddingRight(12)).Label(locales.TopbarSearch()).Key("search")
-		if !s.phone.on { // a phone's box is the magnifier alone
-			input = input.Placeholder(k.words(locales.TopbarSearchPlaceholder()))
+		input = in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize())).Label(locales.TopbarSearch()).Key("search")
+		if folded {
+			input.Style(style.Opacity(0), style.Focused(style.PaddingLeft(inputLeft), style.PaddingRight(12), style.Opacity(1)))
+			input.OnShortcut(0, ui.KeyEscape, c.Blur)
+		} else {
+			input.Style(style.PaddingLeft(inputLeft), style.PaddingRight(12))
 		}
-		s.searchBox = input
+		if !phone {
+			input.Style(style.AlignSelf(style.Stretch))
+			input = input.Placeholder(k.words(locales.RailSearch()))
+		}
+		s.searchBox = input.FocusBind(s.searchFocused, true)
 		cb.Popup(func(panel ui.Element) {
 			panel.Style(
 				style.MarginLeft(func() float32 { return box.Bounds().X - input.Bounds().X }),
@@ -439,8 +442,7 @@ func (s *shell) typeSearch(text string) {
 	show := true
 	s.query, s.queryAt, s.showSuggestions = text, time.Time{}, &show
 	s.searchQuerySignal().Set(text)
-	s.phone.search.reveal(s.pageY())
-	s.searchBox.Focus()
+	s.focusSearch()
 	s.bumpSuggestions()
 }
 
@@ -470,6 +472,9 @@ func (s *shell) chooseSuggested(kind string) {
 // openSuggested plays a song the box suggested at once, with its radio
 // after it, or opens the page of an album, artist or playlist.
 func (s *shell) openSuggested(it media.Item) {
+	if !s.phone.on && s.railFolded() {
+		s.searchFocused.Set(false)
+	}
 	if it.Track != nil {
 		s.playWithRadio(*it.Track)
 		return

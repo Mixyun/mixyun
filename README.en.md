@@ -42,7 +42,7 @@
 
 Control playback from the terminal. The TUI and CLI can connect to a running desktop instance, and the headless `daemon` runs on its own. AI assistants can use the local MCP server.
 
-> **Also included**: 4 layouts · 14 themes &amp; cover-derived colors · OBS stream overlay · Chromecast · Last.fm / ListenBrainz / Discord.
+> **Also included**: 4 layouts · 15 themes &amp; cover-derived colors · OBS stream overlay · Chromecast · Last.fm / ListenBrainz / Discord.
 
 ## Screenshots
 

@@ -318,6 +318,11 @@ func TestRailLayout(t *testing.T) {
 						if r, ok := tt.Find("Open now playing"); !ok || r.H == 0 || r.Y < top {
 							t.Errorf("%s: expected now playing in the player bar below %v, got %+v", what, top, r)
 						}
+						search, found := tt.Find("Search")
+						home, ok := tt.Find(s.lk.words("Home"))
+						if !found || !ok || search.X < 0 || search.X+search.W > s.railWidth() || search.Y+search.H > home.Y {
+							t.Errorf("%s: expected search %v in the rail above home %v", what, search, home)
+						}
 						entry, _ := tt.Find(s.lk.words("Settings"))
 						if h == 910 && entry.H != natural {
 							t.Errorf("%s: the entries are %v tall, want %v", what, entry.H, natural)

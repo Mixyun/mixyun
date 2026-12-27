@@ -47,6 +47,8 @@ type effects struct {
 	speedlines, screentone bool
 	// sparkles drift up the ground, twinkling (Mochi).
 	sparkles bool
+	// LitoMore uses ink outlines, hard shadows and a pixel heart.
+	litomore bool
 	// material makes the colours of Material's scheme of a seed: the
 	// artwork's, as the accent follows it, or the accent (Material).
 	material bool
@@ -99,6 +101,8 @@ func themeEffects(th addons.Theme, chosen map[string]string) effects {
 		fx.cover, fx.blur, fx.white = opt("cover") == "true", num("blur"), true
 	case "anime":
 		fx.speedlines, fx.screentone = opt("speedlines") == "true", opt("screentone") == "true"
+	case "litomore":
+		fx.litomore = true
 	case "mochi":
 		fx.sparkles = opt("sparkles") == "true"
 	case "material", "material-dark":

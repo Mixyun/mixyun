@@ -70,7 +70,9 @@ func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title
 		style.ColumnSpan(int16(span.cols)), style.RowSpan(int16(span.rows)),
 		style.Radius(k.radius), style.Cursor(style.CursorPointer), style.Overflow(style.Clip),
 	}
-	if k.moves() {
+	if k.fx.litomore {
+		attrs = append(attrs, k.inkFrame(4, false))
+	} else if k.moves() {
 		attrs = append(attrs, style.Pressed(style.Scale(0.97)), ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
 	} else {
 		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
