@@ -143,16 +143,17 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	until(t, s, tt, "the marketplace login button", func() bool {
 		return s.pluginQR == nil && tt.HasText(locales.AccountSettingsPluginQRSignIn())
 	})
-	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
-	until(t, s, tt, "the second sign-in dialog", func() bool {
-		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRWaiting())
-	})
-
-	// The same challenge stays open when the phone's save picker is cancelled.
+	// The dialog builds its actions once, when it opens on the device.
 	asDevice(t, "android", 320, 568)
 	tt.Resize(320, 568)
 	tt.SetInsets(24, 0, 40, 0)
-	waitText(t, s, tt, locales.AccountSettingsPluginQRPhone())
+	waitText(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
+	until(t, s, tt, "the phone sign-in dialog", func() bool {
+		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRPhone()) && tt.HasText(locales.AccountSettingsPluginQRSave())
+	})
+
+	// The same challenge stays open when the phone's save picker is cancelled.
 	tt.Advance(time.Second)
 	challenge := s.pluginQR
 	saved := make(chan int, 1)

@@ -1152,7 +1152,9 @@ func (msgs Messages) AccountSettingsPluginQRLoading() string {
 
 // AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
 // in the language the app shows.
-func AccountSettingsPluginQRPhone() string { return In(i18n.Locale()).AccountSettingsPluginQRPhone() }
+func AccountSettingsPluginQRPhone() string {
+	return Catalog.Say("accountSettingsPluginQRPhone", nil)
+}
 
 // AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
 // in the language of msgs.
@@ -1174,7 +1176,9 @@ func (msgs Messages) AccountSettingsPluginQRRetry() string {
 
 // AccountSettingsPluginQRSave says "Save QR code"
 // in the language the app shows.
-func AccountSettingsPluginQRSave() string { return In(i18n.Locale()).AccountSettingsPluginQRSave() }
+func AccountSettingsPluginQRSave() string {
+	return Catalog.Say("accountSettingsPluginQRSave", nil)
+}
 
 // AccountSettingsPluginQRSave says "Save QR code"
 // in the language of msgs.

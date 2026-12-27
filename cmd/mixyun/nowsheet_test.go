@@ -482,6 +482,7 @@ func TestPhoneBarSwipe(t *testing.T) {
 	tt.Frame()
 	fingerSwipe(tt, x-80, y, x, y)
 	s.settle(t, func(st player.State) bool { return st.Index == 0 && st.Playing && !st.Loading })
+	tt.Frame()
 	if s.phone.sheet {
 		t.Fatal("a swipe opened the sheet")
 	}
