@@ -80,7 +80,6 @@ type phoneState struct {
 	// as an album's, keeps.
 	tab     int
 	tabDrag phoneTabDrag
-	glows   [4]*ui.AnimatedColor
 	actions *ui.Signal[*phoneTrackActions]
 	// Only inactive stacks live here. The shell owns the active one.
 	stacks [len(phoneTabs)]phoneStack
@@ -595,6 +594,9 @@ func (s *shell) phonePlayerBar() {
 	k := &s.lk
 	bar := s.floatingPill(ui.Row().Key("phone-player"), phoneBar).Style(mygostyle.PaddingStart(8), mygostyle.PaddingEnd(4), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center))
 	cur, playing := s.st.Current()
+	if playing {
+		bar.Style(ui.Animate(&ui.Transition{Match: phonePlayerID(cur.UID)}))
+	}
 	bar.Children(func() {
 		if !playing {
 			s.buttonBase().Key("phone-pick").Label(locales.PlayerPickSomething()).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Height(mygostyle.Fill)).OnClick(s.focusSearch).Children(func() {
@@ -620,6 +622,7 @@ func (s *shell) phonePlayerBar() {
 			}})
 			open.OnClick(func() {
 				s.tick(feelLight)
+				s.phone.pages.fromBar = cur.UID
 				s.openNowSheet()
 			})
 			open.Children(func() {

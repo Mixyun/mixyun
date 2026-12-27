@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -568,7 +569,7 @@ type lyricsOptions struct {
 	pageWidth float32
 	// sheet shows them in the phone's now playing sheet, which keeps
 	// where they scrolled apart from the page's (nowsheet.go).
-	sheet bool
+	sheet *sheetControls
 	// stage, when set, shows them as the full-screen lyrics do
 	// (lyricsstage.go), each line drawn in the style: with no switches,
 	// share bar or note above them, and no way to choose lines to share.
@@ -584,7 +585,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	switch {
 	case o.stage != nil:
 		view, where = &ls.stage, "stage"
-	case o.sheet:
+	case o.sheet != nil:
 		view, where = &ls.sheet, "sheet"
 		// The sheet restores s.lk after mounting. Retained lines still need
 		// the sheet palette when playback or scrolling updates the lyrics.
@@ -606,7 +607,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		return
 	}
 	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
-	if !l.done {
+	if !l.ready() {
 		s.lyricsEmpty(o, locales.LyricsLooking())
 		return
 	}
@@ -626,6 +627,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			ui.Row().Style(mygostyle.Padding(0, 24, 8, 24)).Children(func() {
 				s.button("lyrics-retry-"+where, locales.WidgetsTryAgain(), false).OnClick(func() {
 					s.forget("lyrics:" + t.ID)
+					if o.sheet != nil {
+						s.refreshChrome()
+					}
 				})
 			})
 		}
@@ -654,11 +658,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
 	}
-	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil})
+	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet})
 	if o.stage == nil {
 		s.lyricsShareBar(t, ly, where)
 		if ly.Note != "" {
-			s.lyricsNote(ly.Note)
+			s.lyricsNote(ly.Note, o.sheet)
 		}
 	}
 	// Keep the speed-dependent output delay out of the row builder.
@@ -673,6 +677,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// Whether the user scrolled the lyrics to read back, which keeps them
 	// where they scrolled for a while.
 	reading := ui.NewSignal(readingLyrics(view))
+	if o.sheet != nil {
+		ui.Watch(reading.Get, func(on, _ bool) { o.sheet.reading.Set(on) })
+		o.sheet.ready.Set(len(ly.Lines) > 0)
+	}
 	var cancelRead func()
 	armRead := func() {
 		if cancelRead != nil {
@@ -724,7 +732,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		gap = 0.16 * size
 		sub = max(k.bodySize(), size*0.5)
 		weight = lyricsPageWeight
-	} else if o.sheet {
+	} else if o.sheet != nil {
 		size = min(max(k.size(1.4), (c.Size().Peek().Width-2*padX)/13), k.size(2))
 		gap = size * 0.2
 		sub = max(k.bodySize(), size*0.6)
@@ -747,12 +755,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		items[i] = i
 	}
 	rankAnim := lyricsSpring
-	if o.sheet {
+	if o.sheet != nil {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
 	list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-		if where == "page" {
-		}
 		if i == len(ly.Lines) {
 			if o.stage != nil {
 				s.stageCredit(ly)
@@ -799,7 +805,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
 		scaleAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
@@ -814,7 +820,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return 1
 		}, rankAnim)
 		opacityAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
@@ -835,7 +841,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return 1
 		}, lyricsFade)
 		blurAnim := ui.AnimateTo(func() float32 {
-			if o.sheet {
+			if o.sheet != nil {
 				if !synced || reading.Get() || s.lyricPick.picking(t.ID) {
 					return 0
 				}
@@ -872,7 +878,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		p.Style(ui.LivePose(func() mygostyle.Transform {
 			sc := scaleAnim.Get()
 			dx := float32(0)
-			if o.sheet {
+			if o.sheet != nil {
 				dx = 24 * (1 - sc)
 				if origin == 1 {
 					dx = -dx
@@ -892,19 +898,18 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 			return mygostyle.Attr{}
 		}))
+		// A new line only changes the text of the rows it passes.
+		rank := ui.NewMemo(func() int { return cmp.Compare(i, active.Get()) })
 		p.Children(func() {
 			ui.Dynamic(func() {
 				s.watchLyricsTiming()
 				lineShift := s.svc.Catalog.LyricsOffset(t, ly)
-				a := active.Get()
-				isActive := synced && i == a
-				_ = reading.Get()
-				_ = s.lyricPick.picking(t.ID)
+				isActive := synced && rank.Get() == 0
 				ink := k.text
 				switch {
-				case synced && i == a:
+				case isActive:
 					ink = k.accent
-				case synced && i < a:
+				case synced && rank.Get() < 0:
 					ink = k.muted
 				}
 				// The line sung now lights word by word, when its words have times
@@ -941,13 +946,22 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start))
 				}
 				lineEl := ui.Column().Style(lineAttrs...)
-				lineEl.Blur(func() float64 { return float64(blurAnim.Get()) })
+				lineEl.Blur(func() float64 {
+					if o.sheet != nil && (reading.Get() || o.sheet.paging.Get() || s.phone.pages.pageSignal().Get() != sheetLyrics) {
+						return 0
+					}
+					return float64(blurAnim.Get())
+				})
 				drawLine(lineEl)
 			})
 		})
 		// A line plays the song from there, once it plays: a song that
 		// loads isn't moved. While lines are chosen to share, it is chosen.
 		p.OnClick(func() {
+			if o.sheet != nil && o.sheet.hidden.Peek() {
+				o.sheet.activity()
+				return
+			}
 			if s.lyricPick.picking(t.ID) {
 				s.lyricPick.toggle(i, text)
 				return
@@ -971,16 +985,25 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		view.scroll = ui.NewScrollState()
 	}
 	list.TrackScroll(view.scroll)
-	seenScroll := false
-	ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
-		if !seenScroll {
-			seenScroll = true
-			return
-		}
-		if y != prev && view.autoFrames == 0 && !view.scroll.Scrolling() {
-			markRead()
-		}
-	})
+	if o.sheet != nil {
+		// The padding above the first line and gaps between rows also take
+		// taps and pans, before the pager or enclosing sheet can take them.
+		list.OnClick(o.sheet.activity)
+	}
+	// The sheet receives every finger and fling delta in OnScroll. Its own
+	// centering spring can still move by a fraction of a DIP after autoFrames.
+	if o.sheet == nil {
+		seenScroll := false
+		ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
+			if !seenScroll {
+				seenScroll = true
+				return
+			}
+			if y != prev && view.autoFrames == 0 && !view.scroll.Scrolling() {
+				markRead()
+			}
+		})
+	}
 	ui.AfterFrame(func() {
 		if view.autoFrames > 0 {
 			view.autoFrames--
@@ -1005,7 +1028,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		font := k.size(o.stage.size*float32(s.set.LyricsSize)) * s.stage.lineScale()
 		list.Overscan(lyricOverscan(pad, font*(o.stage.leading+0.28)))
 	}
-	if where == "page" || o.sheet && synced {
+	if where == "page" || o.sheet != nil && synced {
 		// Clear of the choices at their side (lyricsRail), which leave no room
 		// for a scrollbar: the lyrics follow the song, and scroll all the same.
 		initialPad := float32(0)
@@ -1020,7 +1043,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		ui.Effect(func() { list.Overscan(lyricOverscan(padSig.Get(), size*1.68)) })
 		list.Style(mygostyle.Dynamic(func() mygostyle.Attr {
 			pad := padSig.Get()
-			if o.sheet {
+			if o.sheet != nil {
 				return mygostyle.Padding(pad, 0)
 			}
 			return mygostyle.Padding(pad, lyricsRailWidth, pad, 0)
@@ -1028,7 +1051,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		list.Scrollbars(false)
 		// Clip only the scrolling viewport. The translation and dictionary
 		// retry controls above it must stay reachable when the bar appears.
-		if edges := s.nowControls; !o.sheet && edges.active && edges.vis != nil {
+		if edges := s.nowControls; o.sheet == nil && edges.active && edges.vis != nil {
 			height := max(c.TitleBar().Peek().Height, 48)
 			covered := ui.NewSignal(float32(0))
 			ui.AfterFrame(func() { covered.Set(max(0, height-list.LayoutBounds().Y)) })
@@ -1067,7 +1090,8 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			a := active.Get()
 			rd := reading.Get()
 			pick := s.lyricPick.picking(t.ID)
-			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving && (!o.sheet || s.phone.pages.pageSignal().Get() == sheetLyrics) {
+			still := o.sheet == nil || !o.sheet.paging.Get() && s.phone.pages.pageSignal().Get() == sheetLyrics
+			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
 				list.Mask(mask)
 			} else {
 				list.Mask()
@@ -1084,19 +1108,27 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// Lyrics the user scrolls, to read back say, stop following the song
 	// for a while, and never pull the page they're on.
 	list.OnScroll(func(ev ui.ScrollEvent) bool {
-		if !o.sheet || ev.DY != 0 {
+		if o.sheet != nil {
+			if ev.DY == 0 {
+				return false
+			}
+			view.pendingRepeat = false
 			markRead()
+			// Touch momentum measures the distance moved inside this callback.
+			// Each delta must take effect before the next event in the frame.
+			return list.ScrollBy(ev.DY)
 		}
+		markRead()
 		// OnScroll replaces the virtual list's wheel handler. Move its
 		// tracked viewport as well as suspending automatic following.
-		if (largePage || o.sheet) && ev.DY != 0 {
+		if largePage && ev.DY != 0 {
 			sc := view.scroll
 			sc.ScrollTo(0, min(max(sc.Y()+ev.DY, 0), sc.MaxY()))
 			return true
 		}
 		return s.scrollsInside(ev)
 	})
-	if !o.sheet {
+	if o.sheet == nil {
 		list.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerMove {
 				markRead()
@@ -1190,7 +1222,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 0.45
+	sheetLyricsBlur = 0.28
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

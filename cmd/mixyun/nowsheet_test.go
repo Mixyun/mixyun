@@ -310,6 +310,144 @@ func sheetLyricsAt(t *testing.T, sec int) (s *shell, tt *ui.Tester, at func(sec 
 	return s, tt, at
 }
 
+func TestPhoneSheetExpandsFromPlayerBar(t *testing.T) {
+	s, tt, _ := sheetLyricsAt(t, 20)
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	show(s, tt, albumPath("yt:album"))
+	for _, reduce := range []bool{false, false, true} {
+		tt.SetReduceMotion(reduce)
+		settle(tt)
+		bar := sheetControl(t, tt, locales.PlayerOpenNowPlaying())
+		p := ui.Point{X: bar.X + 24, Y: bar.Y + bar.H/2}
+		tt.FingerDown(p)
+		tt.FingerUp(p)
+		tt.Frame()
+		// The full-size contents are clipped by the expanding bar. Its top
+		// starts at the bar, higher than the bottom edge of the screen.
+		first, ok := tt.Find(locales.PlayerSeek())
+		if !ok {
+			t.Fatal("player did not open")
+		}
+		tt.Advance(120 * time.Millisecond)
+		middle, _ := tt.Find(locales.PlayerSeek())
+		settle(tt)
+		end, _ := tt.Find(locales.PlayerSeek())
+		if reduce {
+			if first != end || middle != end {
+				t.Errorf("reduced motion: %v, %v, %v", first, middle, end)
+			}
+		} else if abs32(first.Y-end.Y-bar.Y) > 32 || middle.Y >= first.Y || middle.Y <= end.Y {
+			t.Errorf("bar %v, seek during expansion: %v, %v, %v", bar, first, middle, end)
+		}
+		tt.Key(0, ui.KeyEscape)
+		settle(tt)
+	}
+}
+
+func TestPhoneLyricsArriveAfterOpening(t *testing.T) {
+	s, tt, _ := sheetLyricsAt(t, 20)
+	l := s.loads["lyrics:"+testTracks[0].ID].(*loaded[lyrics.Lyrics])
+	l.done = false
+	s.refreshChrome()
+	settle(tt)
+	if !tt.HasText(locales.LyricsLooking()) {
+		t.Fatal("missing loading state")
+	}
+	l.done = true
+	l.answers++
+	l.readySig.Set(l.answers)
+	settle(tt)
+	if !tt.HasText("Line number 10") {
+		t.Fatal("lyrics never appeared")
+	}
+	tt.Advance(sheetLyricsIdle)
+	if _, ok := tt.Find(locales.PlayerSeek()); ok {
+		t.Fatal("controls stayed after lyrics arrived")
+	}
+}
+
+func TestPhoneLyricsDragAndFling(t *testing.T) {
+	s, tt, at := sheetLyricsAt(t, 20)
+	fingerSwipe(tt, 80, 340, 320, 340)
+	fingerSwipe(tt, 320, 340, 80, 340)
+	line := func() float32 {
+		t.Helper()
+		b, ok := tt.Find("Line number 10")
+		if !ok {
+			t.Fatal("lost the starting line")
+		}
+		return b.Y
+	}
+	start := line()
+	p := ui.Point{X: 350, Y: 500}
+	tt.FingerDown(p)
+	for i := range 10 {
+		p.Y -= 12
+		tt.FingerMove(p)
+		if i == 4 {
+			at(22)
+		}
+		tt.Advance(16 * time.Millisecond)
+	}
+	dragged := line()
+	if delta := start - dragged; delta < 90 || delta > 122 {
+		t.Fatalf("120 DIP drag moved lyrics by %.1f", delta)
+	}
+	tt.FingerUp(p)
+	tt.Advance(100 * time.Millisecond)
+	if delta := dragged - line(); delta < 12 {
+		t.Errorf("fling stopped after %.1f DIPs", delta)
+	}
+	if !s.phone.sheet || s.phone.pages.Page.Peek() != sheetLyrics || !readingLyrics(&s.lyricsView.sheet) {
+		t.Fatal("vertical swipe left the lyrics instead of scrolling")
+	}
+}
+
+func TestPhoneLyricsIdle(t *testing.T) {
+	s, tt, at := sheetLyricsAt(t, 20)
+	list := s.lyricsView.sheet.list
+	normal := list.LayoutBounds().H
+	if normal < 600 {
+		t.Fatalf("lyrics only get %.1f of 873 DIPs", normal)
+	}
+	check := func(want bool) {
+		t.Helper()
+		for _, label := range []string{locales.PlayerSeek(), locales.CompactHeadMore(s.lyricsTitle()), locales.TopbarBack()} {
+			if _, ok := tt.Find(label); ok != want {
+				t.Errorf("%q visible = %v, want %v", label, ok, want)
+			}
+		}
+	}
+	tt.Advance(2 * time.Second)
+	check(true)
+	at(22)
+	tt.Advance(sheetLyricsIdle)
+	check(false)
+	if list.LayoutBounds().H < 872 {
+		t.Errorf("immersive viewport %v", list.LayoutBounds())
+	}
+	at(24)
+	s.refreshChrome()
+	settle(tt)
+	check(false)
+	if s.lyricsView.sheet.scrolled != 12 {
+		t.Fatal("immersive lyrics stopped following playback")
+	}
+	tapOn(t, s, tt, "Line number 14")
+	check(true)
+	if got := s.p.State().Position; got != 24*time.Second || s.lyricsView.sheet.list.LayoutBounds().H != normal {
+		t.Fatalf("waking controls changed playback to %v, viewport %v", got, s.lyricsView.sheet.list.LayoutBounds())
+	}
+	tapOn(t, s, tt, "Line number 14")
+	s.settle(t, func(st player.State) bool { return st.Position == 28*time.Second })
+	tapOn(t, s, tt, locales.TopbarBack())
+	tt.Advance(sheetLyricsIdle)
+	if _, ok := tt.Find(locales.PlayerSeek()); !ok || s.phone.pages.Page.Peek() != sheetPlaying {
+		t.Fatal("cover page lost its controls")
+	}
+}
+
 func TestPhoneLyricsSeekKeepsSheetOpen(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
 	settle(tt)
@@ -450,6 +588,7 @@ func TestPhoneLyricsToolbar(t *testing.T) {
 	}
 	tapOn(t, shell, window, more)
 	tapOn(t, shell, window, locales.LyricsTimingTitle())
+	window.Advance(sheetLyricsIdle)
 	if _, ok := window.Find(locales.LyricsTimingField()); !ok {
 		t.Fatal("timing controls did not open")
 	}
@@ -460,6 +599,10 @@ func TestPhoneLyricsToolbar(t *testing.T) {
 	}
 	tapOn(t, shell, window, more)
 	tapOn(t, shell, window, locales.LyricsShareLines())
+	window.Advance(sheetLyricsIdle)
+	if _, ok := window.Find(locales.PlayerSeek()); !ok {
+		t.Error("controls disappeared while picking lyrics")
+	}
 	if !shell.lyricPick.picking(testTracks[0].ID) {
 		t.Fatal("share did not select the current song")
 	}

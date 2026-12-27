@@ -560,7 +560,7 @@ func (s *shell) pageLyricsStatus(track media.Track, message string, err error) {
 // the stage's when o is for the stage.
 func (s *shell) lyricsEmpty(o lyricsOptions, text string) {
 	if o.stage == nil {
-		if o.large && !o.sheet {
+		if o.large && o.sheet == nil {
 			ui.Show(func() bool {
 				cur, ok := s.currentTrack()
 				return ok && !cur.IsEpisode()

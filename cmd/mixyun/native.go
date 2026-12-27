@@ -879,9 +879,6 @@ func (s *shell) followArtwork() {
 				// The palette becomes the new cover's only now: until here
 				// the previous cover's palette stays under its own key.
 				s.artPalette, s.artPaletteOK, s.artPaletteKey = pal, true, key
-				if s.phone.sheet {
-					s.refreshChrome()
-				}
 			}
 			if color != s.artColor {
 				s.artColor = color
@@ -903,7 +900,7 @@ func paletteKey(url string, dark bool) string {
 // wantsArtworkPalette reports whether the cover's palette is used now: by
 // the accent, a theme's ground, or the now playing page's backdrop.
 func (s *shell) wantsArtworkPalette() bool {
-	return s.phone.sheet || s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
+	return s.set.DynamicAccent || s.lk.fx.wash || s.lk.fx.cover ||
 		(s.set.CoverBackdrop && ui.Untrack(s.router.Path) == "/now-playing")
 }
 

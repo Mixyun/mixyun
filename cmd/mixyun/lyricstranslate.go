@@ -144,7 +144,8 @@ type lyricsChoiceOptions struct {
 	// quiet tells what the lines show without drawing the switches and the
 	// notes above them, as the full-screen lyrics (lyricsstage.go) have
 	// none: they show what the user chose on Now Playing.
-	quiet bool
+	quiet    bool
+	controls *sheetControls
 }
 
 // lyricsChoicesWith prepares translations and romanization for each line.
@@ -170,7 +171,7 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	var tr *loaded[translated]
 	if x.translate || !x.ja && romanize != "" && (x.local == "" && romanizedFirst[lang] || unisonFirst[x.local] && romanizedFirst[x.local]) {
 		tr = s.translation(t, ly, to, x.translate)
-		if tr.done && tr.err == nil && len(tr.value.Lines) == len(ly.Lines) {
+		if tr.ready() && tr.err == nil && len(tr.value.Lines) == len(ly.Lines) {
 			x.tr = &tr.value.Translation
 		}
 	}
@@ -182,12 +183,12 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	switch {
 	case o.quiet:
 	case where == "sheet":
-		s.sheetLyricsTools(t, ly, canTranslate, canRomanize, &x)
+		s.sheetLyricsTools(t, ly, canTranslate, canRomanize, &x, o.controls)
 	case where == "page":
 		s.lyricsRail(t, ly, lang, canTranslate, canRomanize, &x)
 	}
 	if x.ja && x.romanize != "" {
-		x.romaji = s.lyricsRomaji(t, ly, where, o.quiet)
+		x.romaji = s.lyricsRomaji(t, ly, where, o)
 	}
 	if x.local != "" && x.romanize != "" {
 		x.roman = s.lyricsRomanized(t, ly, x.local)
@@ -201,27 +202,30 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	}
 	switch {
 	case !tr.done && (x.translate || x.roman == nil):
-		s.lyricsNote(waiting)
+		s.lyricsNote(waiting, o.controls)
 	case tr.err != nil && (x.translate || x.local == ""):
 		// One quiet line; the lyrics show all the same.
 		k := &s.lk
-		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
+		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
 			ui.Text(failed).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			s.linkButton("lyrics-translate-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.TranslateAgain()
 				s.forget(s.translationKey(t, translationInto(ly, to, x.translate)))
+				if where == "sheet" {
+					s.refreshChrome()
+				}
 			})
 		})
 	}
 	return x
 }
 
-func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, translate, romanize bool, extra *lyricsExtra) {
+func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, translate, romanize bool, extra *lyricsExtra, controls *sheetControls) {
 	if s.phone.timingTrack != track.ID || s.set.LyricsPlain || !lines.Synced {
 		s.phone.timingTrack = ""
 	}
 	timing := ui.NewSignal(s.phone.timingTrack != "")
-	ui.Row().Style(style.NoShrink(true), style.Justify(style.End), style.Padding(0, 12, 4)).Children(func() {
+	ui.Row().Hidden(controls.hidden).Style(style.NoShrink(true), style.Order(1), style.AlignSelf(style.End), style.Margin(0, 18, 0, 0), style.Radius(22), style.Background(style.RGBA(255, 255, 255, 0.12))).Children(func() {
 		if translate {
 			btn := s.iconButton("lyrics-translate-sheet", "translate", locales.LyricsTranslateLyrics(), extra.translate, 18).Style(style.Width(44), style.Height(44))
 			btn.OnClick(func() {
@@ -239,11 +243,13 @@ func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, transla
 						timing.Set(false)
 					}
 					s.save()
+					s.refreshChrome()
 				})
 				menu.Item(locales.LyricsTimingTitle()).Checked(s.phone.timingTrack != "").OnClick(func() {
 					on := s.phone.timingTrack == ""
 					s.phone.timingTrack = pick(on, track.ID, "")
 					timing.Set(on)
+					controls.activity()
 				})
 			}
 			if romanize {
@@ -428,8 +434,8 @@ func (s *shell) setRomanize(lang, how string) {
 	s.refreshChrome()
 }
 
-func (s *shell) lyricsNote(text string) {
-	ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), style.Padding(0, 24, 8))
+func (s *shell) lyricsNote(text string, controls *sheetControls) {
+	ui.Text(text).Hidden(controls.hiddenOnSheet).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), style.Padding(0, 24, 8))
 }
 
 // translateOptions are the choices of "Translate lyrics to", the system's

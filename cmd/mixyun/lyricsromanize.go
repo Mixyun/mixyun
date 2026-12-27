@@ -81,7 +81,7 @@ func romanizedKey(t media.Track, lang string) string { return "lyrics-romanized:
 // are.
 func (s *shell) lyricsRomanized(t media.Track, ly lyrics.Lyrics, lang string) *romanizedLines {
 	r := fetch(s, romanizedKey(t, lang), func(context.Context) (romanizedLines, error) { return romanizeLyrics(ly, lang), nil })
-	if !r.done || len(r.value.lines) != len(ly.Lines) {
+	if !r.ready() || len(r.value.lines) != len(ly.Lines) {
 		return nil
 	}
 	return &r.value
