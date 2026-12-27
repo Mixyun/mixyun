@@ -6576,7 +6576,6 @@
   "topbarKindVideo": "Video",
   "topbarPalette": "Open the command palette",
   "topbarSearch": "Search",
-  "topbarSearchPlaceholder": "Search music",
   "topbarSuggestedLabel": "{title}, {line}",
   "@topbarSuggestedLabel": {
     "placeholders": {

@@ -529,7 +529,9 @@ func (s *shell) focusSearch() {
 		s.toTab("/search")
 	}
 	s.phone.search.reveal(s.pageY())
-	s.searchBox.Focus()
+	// The idle playback rail must become visible before its input can
+	// accept focus. FocusBind carries the request across that frame.
+	s.searchFocused.Set(true)
 }
 
 // phonePlayerBar is the phone's player bar: the artwork, the title and
@@ -589,7 +591,7 @@ func (s *shell) morePages() []navItem {
 	var pages []navItem
 	for _, n := range s.railPages() {
 		switch n.id {
-		case "home", "search", "roam", "library", "settings":
+		case "home", "roam", "library", "settings":
 			continue
 		case "stats":
 			if !s.set.SourceOn(settings.SourcePodcasts) {
