@@ -299,6 +299,13 @@ func (pl *plugin) natives() *sobek.Object {
 				return sourceJSON[[]media.Track](pl, ctx, liked)
 			}
 		}
+		if write := optional(24, "library.setLiked"); write != nil {
+			pl.requirePermission("library.likes.write")
+			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) error {
+				_, err := pl.callJSON(ctx, write, id, liked, account)
+				return err
+			}
+		}
 		if tags := optional(18, "roamTags"); tags != nil {
 			opts.RoamTags = func(ctx context.Context) ([]string, error) {
 				return sourceJSON[[]string](pl, ctx, tags)

@@ -21,6 +21,8 @@ type AuthHooks struct {
 }
 
 type AccountStatus struct {
+	source   media.Source
+	session  uint64
 	SignedIn bool   `json:"signedIn"`
 	ID       string `json:"-"` // Source-scoped identity; never publish it in status JSON.
 	Name     string `json:"name"`
@@ -108,6 +110,9 @@ func (r *Registry) Account(ctx context.Context, source media.Source) (AccountSta
 		r.resetAccountLocked(entry)
 	}
 	entry.accountKnown, entry.signedIn, entry.accountID = true, status.SignedIn, status.ID
+	if status.SignedIn {
+		status.source, status.session = source, entry.accountRevision
+	}
 	status.Name = truncateUTF8(strings.TrimSpace(status.Name), 256)
 	status.Benefit = truncateUTF8(strings.TrimSpace(status.Benefit), 256)
 	status.Avatar = sanitizePageURL(entry, status.Avatar)
@@ -231,6 +236,7 @@ func (r *Registry) accountChanged(entry *Entry) {
 }
 
 func (r *Registry) resetAccountLocked(entry *Entry) {
+	entry.revokeLikes()
 	entry.accountKnown, entry.signedIn, entry.accountID = false, false, ""
 	r.dropTracks(entry.Source)
 	r.revision++

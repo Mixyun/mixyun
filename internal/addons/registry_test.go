@@ -821,3 +821,47 @@ func TestOfficialRegistryMigration(t *testing.T) {
 		t.Fatalf("custom registry: %v", err)
 	}
 }
+
+func TestPluginPermissionReview(t *testing.T) {
+	old := []string{"network", "storage"}
+	for _, tt := range []struct {
+		requested []string
+		added     bool
+	}{
+		{nil, false},
+		{[]string{"storage"}, false},
+		{[]string{"storage", "network", "storage"}, false},
+		{[]string{"network", "playback"}, true},
+	} {
+		if got := (Entry{Permissions: tt.requested}).AddsPermissions(old); got != tt.added {
+			t.Errorf("permissions %v: added = %v", tt.requested, got)
+		}
+	}
+}
+
+func TestInstallRejectsUnlistedPermissionBeforeReplacingPlugin(t *testing.T) {
+	manifest := strings.Replace(pluginJSON, `"main"`, `"permissions":["network"],"main"`, 1)
+	srv := registryServer(t, map[string]string{"plugins/hello/plugin.json": manifest, "plugins/hello/index.js": "export default () => {}"})
+	m := NewManager(t.TempDir(), nil)
+	m.HTTP = srv.Client()
+	ctx := context.Background()
+	r, err := m.FetchRegistry(ctx, srv.URL+"/community/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Plugins[0].Permissions = []string{"network"}
+	if err := m.Install(ctx, r, KindPlugin, "hello"); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(m.Dir, "plugins", "hello", "index.js")
+	if err := os.WriteFile(file, []byte("installed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Plugins[0].Permissions = nil
+	if err := m.Install(ctx, r, KindPlugin, "hello"); err == nil || !strings.Contains(err.Error(), "network") {
+		t.Fatalf("unlisted permission: %v", err)
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != "installed" {
+		t.Fatalf("previous install lost: %q, %v", got, err)
+	}
+}

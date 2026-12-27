@@ -183,6 +183,7 @@ type Options struct {
 	Auth      AuthHooks
 	Playlists func(context.Context) ([]media.Playlist, error)
 	Liked     func(context.Context) ([]media.Track, error)
+	SetLiked  LikeWriter
 	Home      func(context.Context) ([]HomeShelf, error)
 }
 
@@ -218,6 +219,9 @@ type Entry struct {
 	QR                bool
 	LibraryLists      bool
 	LibraryLiked      bool
+	CanSetLiked       bool
+	setLiked          LikeWriter
+	grant             *LikeGrant
 	Home              bool
 	search            CatalogSearchFunc
 	resolve           ResolveFunc
@@ -289,6 +293,9 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		(opt.Auth.Start != nil && opt.Auth.Status == nil) {
 		return nil, errors.New("auth needs status and signOut, and QR login needs both start and poll")
 	}
+	if opt.SetLiked != nil && (opt.Auth.Status == nil || opt.Liked == nil) {
+		return nil, errors.New("library.setLiked requires auth.status and library.liked")
+	}
 	if opt.Playlists != nil && opt.Playlist == nil {
 		return nil, errors.New("library.playlists needs a playlist detail callback")
 	}
@@ -310,7 +317,7 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
 		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
 		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
-		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, Home: opt.Home != nil,
+		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, CanSetLiked: opt.SetLiked != nil, setLiked: opt.SetLiked, Home: opt.Home != nil,
 		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, home: opt.Home}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
@@ -335,6 +342,7 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		once.Do(func() {
 			r.mu.Lock()
 			if r.bySource[source] == entry {
+				entry.revokeLikes()
 				delete(r.bySource, source)
 				r.revision++
 			}
@@ -381,7 +389,7 @@ func publicEntry(entry *Entry) Entry {
 	return Entry{Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
-		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, Home: entry.Home}
+		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
 }
 
 // Has reports whether a source is currently registered.

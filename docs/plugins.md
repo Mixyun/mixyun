@@ -42,7 +42,8 @@ call to an API the plugin did not ask for throws. `playback` controls the
 player and its state, events and analyser; `network` reaches the internet
 through `fetch`, the catalog, lyrics providers and music sources; `storage`
 keeps values; `notifications` shows desktop notifications. Registering a
-music source needs both `network` and `playback`. The permissions are also
+music source needs both `network` and `playback`. Registering a remote
+favorites writer also requires `library.likes.write`. The permissions are
 shown before the user enables or installs the plugin.
 
 ## The module
@@ -182,7 +183,7 @@ Sources without a callback simply have no entry for that capability.
 Audio-source plugins can integrate with the native Accounts, Library and Roam
 surfaces on hosts that expose `api.sources.nativeSlots`:
 
-- `auth.status()` returns `{ signedIn, name?, avatar?, benefit? }`, and
+- `auth.status()` returns `{ signedIn, id?, name?, avatar?, benefit? }`, and
   `auth.signOut()` clears the plugin's session. The avatar uses a declared HTTPS
   host. When present, `auth.qr.start()` returns `{ url, key }`; the host renders
   the QR code from an HTTPS URL on a declared host (up to 134 UTF-8 bytes).
@@ -190,10 +191,24 @@ surfaces on hosts that expose `api.sources.nativeSlots`:
   or signed in. Poll returns `{ status, message? }` with `waiting`, `confirm`,
   `signedIn`, or `expired`. Persist the session in the plugin before reporting
   `signedIn`. The host passes the key only to that source's poll callback.
+  For account-specific actions, supply a stable source-local string `id`
+  (1–256 ASCII letters, digits, dots, underscores, tildes or hyphens, starting
+  with a letter or digit). Preserve leading zeros. Never use a display name
+  or a credential. Missing or invalid IDs leave read-only access available.
 - `library.playlists()` returns personal playlist summaries and requires
   `playlist(id)` for the native detail and playback flow. `library.liked()`
   returns personal liked tracks. Use local IDs for both; if the source declares
   `auth`, signed-in accounts are shown in Library. These are read-only lists.
+- `library.setLiked(nativeId, liked, expectedAccount)` is an optional host
+  callback requiring `auth.status`, `library.liked` and `library.likes.write`.
+  The host checks session consent and refreshes the account before dispatch.
+  Check the account against the exact credentials used for the request and
+  reject mismatches. Set the requested boolean state and throw on failure.
+  Signing out, switching accounts or unloading the plugin invalidates consent.
+  Revocation cannot undo a request already accepted by the provider.
+  The local `api.library.setLiked` does not trigger this callback. This check
+  applies to host dispatch; the separate `network` permission still allows
+  the plugin to issue its own requests.
 - `roamTags()` can offer extra labels, and `roam(tag)` provides candidates for
   both the host's built-in and contributed tags. `liked` is the special tag for
   personal favorites. Return an empty list for tags the source cannot serve.

@@ -15,6 +15,7 @@ import (
 func TestNativePluginAccountAndLibrary(t *testing.T) {
 	s := newTestShell(t)
 	var signedIn atomic.Bool
+	var removedElsewhere atomic.Bool
 	track := media.Track{ID: "track", Title: "Plugin favorite"}
 	list := media.Playlist{ID: "personal", Title: "Plugin personal playlist", TrackCount: 1}
 	reg := s.a.PluginSources()
@@ -41,7 +42,12 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 				p.Tracks = []media.Track{track}
 				return p, nil
 			},
-			Liked: func(context.Context) ([]media.Track, error) { return []media.Track{track}, nil },
+			Liked: func(context.Context) ([]media.Track, error) {
+				if removedElsewhere.Load() {
+					return nil, nil
+				}
+				return []media.Track{track}, nil
+			},
 			Home: func(context.Context) ([]pluginsources.HomeShelf, error) {
 				return []pluginsources.HomeShelf{{Key: "daily", Title: "Daily recommendations", Tracks: []media.Track{track}}}, nil
 			},
@@ -91,6 +97,18 @@ func TestNativePluginAccountAndLibrary(t *testing.T) {
 	waitText(t, s, tt, track.Title)
 	if !tt.HasText(localTrack.Title) || len(s.tools["liked"].view.tracks) != 2 {
 		t.Fatal("local and plugin favorites should share the same track list")
+	}
+	// A second client removes and re-adds its favorite. Refresh the
+	// visible library through the same shortcut as the listener.
+	for _, removed := range []bool{true, false} {
+		removedElsewhere.Store(removed)
+		pressRefresh(t, tt)
+		until(t, s, tt, "remote favorites refresh", func() bool {
+			return !s.refreshing() && tt.HasText(track.Title) != removed
+		})
+		if !tt.HasText(localTrack.Title) || !s.a.IsLiked(localTrack.ID) || s.a.IsLiked(media.ID(source, track.ID)) {
+			t.Fatal("refreshing remote favorites changed the local library")
+		}
 	}
 	show(s, tt, "/library/mixes")
 	waitText(t, s, tt, list.Title)
