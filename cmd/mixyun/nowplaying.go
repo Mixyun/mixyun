@@ -109,8 +109,10 @@ func (s *shell) nowPlayingContent() {
 			}
 			return 1 - riseAnim.Get()
 		}
-		liftBase := ui.NewSignal(float32(0))
-		var deckEl ui.Element
+		// Keep the artwork on its own flight path. A window-height offset
+		// would bring the controls in from beyond the bottom of tall windows.
+		lift := func() float32 { return 80 * rise() }
+		fade := func() float32 { return 1 - rise() }
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
 			grid := ui.Row().Key("now-grid").Style(gridAttrs...)
 			// Lyrics spacing follows the page's height, which is the grid's.
@@ -123,10 +125,9 @@ func (s *shell) nowPlayingContent() {
 					deckAttrs = append(deckAttrs, style.Width(max(244, sleeve)))
 				}
 				if riseAnim != nil {
-					deckAttrs = append(deckAttrs, style.Y(func() float32 { return liftBase.Get() * rise() }))
+					deckAttrs = append(deckAttrs, style.Y(lift))
 				}
 				deck := ui.Column().Key("now-deck").Style(deckAttrs...)
-				deckEl = deck
 				deck.Children(func() {
 					infoAttrs := []style.Attr{style.NoShrink(true), style.Gap(lay.CreditGap)}
 					if lay.Stack {
@@ -139,7 +140,7 @@ func (s *shell) nowPlayingContent() {
 							style.AlignSelf(style.Center), style.NoShrink(true),
 						}
 						if riseAnim != nil {
-							artAttrs = append(artAttrs, style.Y(func() float32 { return -liftBase.Get() * rise() }))
+							artAttrs = append(artAttrs, style.Y(func() float32 { return -lift() }))
 						}
 						if desktop && s.move.fromBar {
 							// Only a page entering from the player bar (or one built
@@ -155,7 +156,7 @@ func (s *shell) nowPlayingContent() {
 							creditAttrs = append(creditAttrs, style.Grow(1))
 						}
 						if riseAnim != nil {
-							creditAttrs = append(creditAttrs, style.Opacity(func() float32 { return 1 - rise() }))
+							creditAttrs = append(creditAttrs, style.Opacity(fade))
 						}
 						credits := ui.Column().Style(creditAttrs...)
 						credits.Children(func() {
@@ -217,21 +218,24 @@ func (s *shell) nowPlayingContent() {
 						}
 					})
 					if desktop {
-						ui.Column().Style(style.Width(style.Fill)).Children(func() {
-							if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
-								ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
-							}
-							s.progressRow(true)
+						controls := ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.NoShrink(true))
+						if riseAnim != nil {
+							controls.Style(style.Opacity(fade))
+						}
+						controls.Children(func() {
+							ui.Column().Style(style.Width(style.Fill)).Children(func() {
+								if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
+									ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
+								}
+								s.progressRow(true)
+							})
+							s.transportRow(true)
 						})
-						s.transportRow(true)
 					}
 				})
 				if riseAnim != nil {
 					prog := riseAnim
 					ui.AfterFrame(func() {
-						if deckEl.Valid() {
-							liftBase.Set(h - deckEl.LayoutBounds().Y - sleeve)
-						}
 						if !s.move.coverArmed {
 							s.move.coverArmed = true
 							prog.Set(1)
@@ -243,7 +247,7 @@ func (s *shell) nowPlayingContent() {
 					rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))
 				}
 				if riseAnim != nil {
-					rightAttrs = append(rightAttrs, style.Y(func() float32 { return 80 * rise() }), style.Opacity(func() float32 { return 1 - rise() }))
+					rightAttrs = append(rightAttrs, style.Y(lift), style.Opacity(fade))
 				}
 				right := ui.Column().Style(rightAttrs...)
 				right.Children(func() {
