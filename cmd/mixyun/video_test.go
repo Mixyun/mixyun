@@ -542,9 +542,9 @@ func TestPhoneSheetVideo(t *testing.T) {
 	onPhone = true
 	track := musicVideo()
 	s, tt, page, src := videoShell(t, track)
+	// Narrowing the now playing page opens the phone sheet directly.
 	tt.SetSize(390, 844)
-	show(s, tt, "/")
-	click(t, s, tt, "Open now playing")
+	tt.Frame()
 	if !s.phone.sheet {
 		t.Fatal("the sheet didn't open")
 	}
