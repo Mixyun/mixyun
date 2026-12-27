@@ -1,7 +1,7 @@
 # Look and feel
 <!-- docs: group=using order=50 -->
 
-Mixyun's look is a layout and a theme: four layouts, fourteen built-in
+Mixyun's look is a layout and a theme: four layouts, fifteen built-in
 themes, light and dark, and colours from the artwork or from pywal and matugen.
 
 Everything on this page is in [Settings › Appearance](settings.md#appearance).
@@ -64,6 +64,7 @@ The title bar of the window is light or dark as the theme is.
 | **Greenroom** | dark | Charcoal lit by one jade light, washed down from the top in the colour of the cover that plays. | Colour of the cover |
 | **Glasshouse** | light | White glass and a rose-red accent over the colours of the cover. | Colours of the cover, Glass blur (0 to 48 px) |
 | **Anime** | light | Summer-sky blues and cel colours, with manga screentone and speed lines that burst as each track starts. | Speed lines, Screentone |
+| **LitoMore** | light | Lavender selections, ink shadows and a pixel heart, inspired by [LitoMore Live UI](https://github.com/litomore-live/ui). | |
 | **Mochi** | light | Candy pastels, set in the round Quicksand, with sparkles drifting up while music plays. | Drifting sparkles |
 | **Material** | light | Every colour made of the cover that plays, in Roboto Flex. | |
 | **Material Dark** | dark | The same, in its dark colours. | |

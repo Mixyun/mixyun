@@ -64,6 +64,8 @@ func (s *shell) round(key, name, label string, main, disabled bool, size, glyph 
 	}
 	ink := k.text
 	switch {
+	case k.fx.litomore:
+		attrs = append(attrs, k.inkButton(main, disabled))
 	case k.tonal && main:
 		ink = k.accentText
 		attrs = append(attrs,
@@ -100,8 +102,12 @@ func (s *shell) round(key, name, label string, main, disabled bool, size, glyph 
 	if k.motion == motionExpressive && main && name == "pause" {
 		r = 0.3 * size
 	}
-	attrs = append(attrs, style.Radius(r))
+	if !k.fx.litomore {
+		attrs = append(attrs, style.Radius(r))
+	}
 	switch {
+	case k.fx.litomore:
+		// inkFrame handles the press.
 	case k.motion == motionExpressive:
 		if !disabled {
 			attrs = append(attrs, style.Pressed(style.Radius(r*0.6), style.Scale(0.92)))
@@ -202,6 +208,8 @@ func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Elemen
 	}
 	ink := k.text
 	switch {
+	case k.fx.litomore:
+		attrs = append(attrs, k.inkButton(primary, false))
 	case k.tonal && !primary:
 		ink = k.tonalInk
 		attrs = append(attrs,
@@ -222,12 +230,12 @@ func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Elemen
 			style.Pressed(style.Background(k.text), style.BorderColor(k.text), style.TextColor(k.bg)),
 		)
 	}
-	if k.moves() {
+	if !k.fx.litomore && k.moves() {
 		attrs = append(attrs,
 			style.Pressed(style.Scale(0.94)),
 			ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}),
 		)
-	} else {
+	} else if !k.fx.litomore {
 		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
 	b.Style(attrs...).Label(label)

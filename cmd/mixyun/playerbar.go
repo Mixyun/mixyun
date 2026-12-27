@@ -308,6 +308,14 @@ func (s *shell) ratingButton(key, name, label string, on bool, size float32, onC
 	)
 	b := s.buttonBase().Key(key).Style(st).Label(label).Tooltip(label).OnClick(onClick)
 	b.Children(func() {
+		if k.fx.litomore && name == "heart" {
+			fill := k.surface
+			if on {
+				fill = k.tiles[1]
+			}
+			ui.Box().Style(style.Width(size), style.Height(size)).Draw(func(p *ui.Painter, r ui.Rect) { pixelHeart(p, r, k.text, fill) })
+			return
+		}
 		ui.Icon(svg).Style(style.FontSize(size), style.TextColor(ink))
 	})
 }
