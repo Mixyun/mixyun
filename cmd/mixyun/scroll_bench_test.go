@@ -220,3 +220,47 @@ func TestFarTilesBuildNothing(t *testing.T) {
 	}
 	settled(t, tt)
 }
+
+func TestPlaylistScrollDistance(t *testing.T) {
+	s := likedShell(t, 60)
+	mix, err := s.svc.Collection.CreatePlaylist("Scroll test", "", s.svc.Collection.Liked())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := testerOf(t, s, 1280, 820)
+	defer tt.Close()
+	for _, path := range []string{playlistPath(mix.ID), "/library/liked"} {
+		show(s, tt, path)
+		until(t, s, tt, "scrollable tracks", func() bool { return s.pageScrolled().MaxY() > 600 })
+		sc := s.pageScrolled()
+		at := ui.Point{X: 640, Y: 400}
+		check := func(dy float32, precise bool, n int, want float32) {
+			t.Helper()
+			before := sc.Y()
+			for range n {
+				tt.Wheel(at, 0, dy, precise, 0)
+			}
+			tt.Advance(300 * time.Millisecond)
+			if got := sc.Y() - before; abs32(got-want) > 1 {
+				t.Errorf("%s: %d events of %g precise=%v moved %g, want %g", path, n, dy, precise, got, want)
+			}
+		}
+		check(50, false, 1, 100)
+		check(20, true, 1, 30)
+		check(50, false, 3, 300)
+		check(-20, true, 2, -60)
+		before := sc.Y()
+		for range 5 {
+			tt.Wheel(at, 0, 50, false, 0)
+		}
+		if sc.Y() <= before {
+			t.Error("page did not move during a burst of notches")
+		}
+		turn := sc.Y()
+		tt.Wheel(at, 0, -50, false, 0)
+		tt.Advance(300 * time.Millisecond)
+		if abs32(sc.Y()-turn+100) > 1 {
+			t.Errorf("reverse from %g ended at %g", turn, sc.Y())
+		}
+	}
+}
