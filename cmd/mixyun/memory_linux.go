@@ -5,7 +5,7 @@ package main
 import "github.com/ebitengine/purego"
 
 // GTK and the graphics driver use native allocations beyond the Go heap.
-// Ask glibc to return unused pages after a large burst. Other allocators
+// Ask glibc to return unused pages when hiding or after a burst. Other allocators
 // may have no such operation; keep the default no-op there.
 func init() {
 	trimNativeHeap = func() {
