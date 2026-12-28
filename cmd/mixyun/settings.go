@@ -137,6 +137,11 @@ func (s *shell) settingsPage(tab, q string) {
 		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.MaxWidth(880)).Children(func() {
 			s.settingsFileProblem()
 			for _, section := range tabs {
+				// Phone routes include the query. Entering search mounts every
+				// section for matching; browsing needs only the selected one.
+				if s.phone.on && !searchingAtBuild && (!showSelected || section != tabs[selected]) {
+					continue
+				}
 				sec := section
 				w := ui.Column()
 				w.Children(func() { buildSections(sec) })
@@ -182,7 +187,7 @@ func (s *shell) settingsPage(tab, q string) {
 				ui.Box().Style(style.Height(phoneSearchPadding))
 			}
 			findWrap := ui.Column()
-			findWrap.Children(func() { s.findBox(tab, q, current, 24) })
+			findWrap.Children(func() { s.findBox(tab, q, current, 14) })
 			if hasSection {
 				findWrap.Hidden(func() bool { return !pg.searchingQ(pg.query.Get()) })
 			}
@@ -256,7 +261,7 @@ func (s *shell) settingsHeading(title func() string) {
 func (s *shell) settingsGroupLabel(title string) {
 	ui.Text(s.lk.sentence(title)).Style(
 		style.FontSize(s.lk.smallSize()), style.FontWeight(600),
-		style.TextColor(s.lk.muted), style.Padding(8, 12, 6),
+		style.TextColor(s.lk.muted), style.Padding(4, 6, 8),
 	)
 }
 

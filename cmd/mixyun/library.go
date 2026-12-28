@@ -201,16 +201,25 @@ func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
 		if len(visible) == 0 {
 			continue
 		}
-		s.listGroup(func() {
-			for _, at := range visible {
-				section := ids[at]
-				glyph := libraryIcons[section]
-				if at >= firstPlugin {
-					glyph = "disc"
+		if i == 0 {
+			ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(10), style.Margin(0, 0, 18)).Children(func() {
+				for _, at := range visible {
+					section := ids[at]
+					s.phoneMusicLink("library-"+section, labels[at], "", icon(libraryIcons[section]), libraryPath(section))
 				}
-				s.listRow("library-"+section, labels[at], icon(glyph), libraryPath(section))
-			}
-		})
+			})
+		} else {
+			s.listGroup(func() {
+				for _, at := range visible {
+					section := ids[at]
+					glyph := libraryIcons[section]
+					if at >= firstPlugin {
+						glyph = "disc"
+					}
+					s.listRow("library-"+section, labels[at], icon(glyph), libraryPath(section))
+				}
+			})
+		}
 		if i == 0 {
 			if playlists := s.svc.Collection.Playlists(); len(playlists) > 0 {
 				s.shelf("library-mixes", locales.RailYourMixes(), func() {
@@ -331,6 +340,10 @@ func (s *shell) mixTiles(entries []pluginsources.Entry) {
 		if l.err == nil {
 			lists = append(lists, l.value)
 		}
+	}
+	if s.phone.on {
+		s.phoneMixList(lists)
+		return
 	}
 	s.tileWrap(func() {
 		s.newMixTile()

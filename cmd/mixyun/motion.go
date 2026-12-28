@@ -15,6 +15,7 @@ type pageMove struct {
 	leaving          bool
 	fromBar          bool
 	path             string // the path shown last
+	phoneTab         int
 	from             style.Transform
 	posing, starting bool
 	frames           int
@@ -126,6 +127,29 @@ func (s *shell) followPage() {
 		m.path, m.posing = path, false
 		return
 	}
+	if s.phone.on {
+		// A restored tab may already be several levels deep. Enter from the
+		// tab's direction, independent of the history saved inside that tab.
+		old, tab := m.path, m.phoneTab
+		m.path, m.phoneTab, m.posing = path, s.phone.tab, false
+		if old == "" || old == path && tab == m.phoneTab || ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
+			return
+		}
+		dx := float32(22)
+		if tab != m.phoneTab {
+			dx = 12
+			if tab > m.phoneTab {
+				dx = -dx
+			}
+		} else if ui.Untrack(s.router.CanGoForward) {
+			dx = -dx
+		}
+		if ui.Untrack(c.Direction) == ui.RightToLeft {
+			dx = -dx
+		}
+		m.from, m.posing = style.Transform{X: dx}, true
+		return
+	}
 	if path == m.path {
 		return
 	}
@@ -163,7 +187,11 @@ func (s *shell) movePage(el ui.Element) {
 	}
 	m.posing = false
 	from := m.from
-	el.Style(style.Pose(from), ui.Animate(&ui.Transition{Animation: s.lk.spring(true), Pose: true}))
+	anim := s.lk.spring(true)
+	if s.phone.on {
+		anim = ui.Animation{Spring: ui.SpringOptions{Duration: 240 * time.Millisecond}}
+	}
+	el.Style(style.Pose(from), ui.Animate(&ui.Transition{Animation: anim, Pose: true}))
 	ui.AfterFrame(func() { el.Style(style.Pose(style.Transform{})) })
 }
 

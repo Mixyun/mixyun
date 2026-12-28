@@ -331,11 +331,6 @@ func (s *shell) clearPicks() {
 // many, Select all while the list shows more, the actions, and a button
 // that lets them go, as Escape does. Another page lets them go too.
 func (s *shell) picksBar() {
-	ui.Shortcut(0, ui.KeyEscape, func() {
-		if len(s.picks.ids) > 0 {
-			s.clearPicks()
-		}
-	})
 	rev := s.picksSignal()
 	ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
 		s.picksBarContent()
@@ -351,6 +346,9 @@ func (s *shell) picksBarContent() {
 		*p = trackPicks{seq: p.seq + 1}
 		return
 	}
+	// Android offers Escape before Back. A shortcut registered with no
+	// selection would consume the system gesture before the router sees it.
+	ui.Shortcut(0, ui.KeyEscape, s.clearPicks)
 	k := &s.lk
 	tracks := p.inOrder()
 	// Over the main pane, between the rail and the side panel, or above

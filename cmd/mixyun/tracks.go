@@ -50,6 +50,13 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 	list.Children(func() {
 		pageRows(len(tracks), s.lk.row, nil, func(i int) {
 			t := tracks[i]
+			if s.phone.on && s.playback != nil {
+				ui.DynamicOn(func() bool {
+					tr := s.playback.Track.Get()
+					return tr.Present && tr.Track.ID == t.ID
+				}, func(active bool) { s.trackRow(key, i, t, tracks, active, o) })
+				return
+			}
 			s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
 		})
 	})
@@ -65,6 +72,18 @@ func trackRowSuffix(i int, t media.Track, o trackListOptions) (rowKey, itemKey s
 }
 
 func (s *shell) trackRow(key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
+	if s.phone.on && s.playback != nil {
+		rev := s.phoneRatings()
+		ui.DynamicOn(func() [3]bool {
+			rev.Get()
+			return [3]bool{current && s.playback.Playing.Get(), s.a.IsLiked(t.ID), s.a.IsDisliked(t.ID)}
+		}, func([3]bool) { s.trackRowContent(key, i, t, tracks, current, o) })
+		return
+	}
+	s.trackRowContent(key, i, t, tracks, current, o)
+}
+
+func (s *shell) trackRowContent(key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
 	// A finger swipes a phone's row aside to like the track, or to queue
 	// it (#912), but while tracks are picked, when a tap picks.
 	if onPhone && !s.picking(key) {
@@ -148,11 +167,13 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		lastPress = now
 	}
 	row.OnPointer(pressed)
-	row.OnShortcut(0, ui.KeyEscape, func() {
-		if len(s.picks.ids) > 0 {
-			s.clearPicks()
-		}
-	})
+	if !s.phone.on {
+		row.OnShortcut(0, ui.KeyEscape, func() {
+			if len(s.picks.ids) > 0 {
+				s.clearPicks()
+			}
+		})
+	}
 	s.pickRow(row, key, i, t, tracks, current)
 	if onPhone {
 		row.OnClick(func() {

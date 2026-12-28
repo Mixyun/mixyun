@@ -269,6 +269,10 @@ func (s *shell) artistsLineFrom(t media.Track, src playbackui.SourceState) strin
 
 // likeButton likes a track, or no longer.
 func (s *shell) likeButton(key string, t media.Track, size float32) {
+	if s.phone.on {
+		s.phoneRating(key, t, size, false)
+		return
+	}
 	on := s.a.IsLiked(t.ID)
 	label := locales.PlayerLike()
 	if on {
@@ -281,6 +285,10 @@ func (s *shell) likeButton(key string, t media.Track, size float32) {
 
 // dislikeButton dislikes a track, or no longer.
 func (s *shell) dislikeButton(key string, t media.Track, size float32) {
+	if s.phone.on {
+		s.phoneRating(key, t, size, true)
+		return
+	}
 	on := s.a.IsDisliked(t.ID)
 	label := locales.PlayerDislike()
 	if on {
@@ -309,6 +317,7 @@ func (s *shell) ratingButton(key, name, label string, on bool, size float32, onC
 	b := s.buttonBase().Key(key).Style(st).Label(label).Tooltip(label).OnClick(onClick)
 	if s.phone.on && size >= 20 {
 		b.Style(style.Width(44), style.Height(44), style.Radius(k.round(44)), style.NoShrink(true))
+		s.pressMotion(b, 0.86)
 	}
 	b.Children(func() {
 		if k.fx.litomore && name == "heart" {
@@ -340,7 +349,7 @@ func (s *shell) setLiked(t media.Track, on bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		err := s.svc.Collection.SetLiked(ctx, t, on)
-		s.update(func() {
+		s.ratingChanged(func() {
 			if err != nil {
 				s.pushNote(noticeOf(err))
 			}
@@ -360,7 +369,7 @@ func (s *shell) setDisliked(t media.Track, on bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		err := s.svc.Collection.SetDisliked(ctx, t, on)
-		s.update(func() {
+		s.ratingChanged(func() {
 			if err != nil {
 				// The library keeps what it had: the player too.
 				s.p.Disliked(t.ID, !on)
@@ -396,14 +405,13 @@ func (s *shell) transport() {
 func (s *shell) transportRow(deck bool) {
 	row := ui.Row().Style(style.Gap(12))
 	button := s.roundButton
-	var glass style.Attr
+
 	if deck {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween))
 		button = s.deckButton
 	} else if s.phone.on {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween), style.Align(style.Center))
 		button = s.sheetTransportButton
-		glass = style.Of(style.Background(s.lk.text.Alpha(0.10)), style.BorderWidth(1), style.BorderColor(s.lk.text.Alpha(0.32)), style.Radius(34))
 	}
 	row.Children(func() {
 		if deck {
@@ -416,7 +424,7 @@ func (s *shell) transportRow(deck bool) {
 			} else if s.st.Repeat == player.RepeatOff {
 				mode = "inOrder"
 			}
-			s.iconButton("play-mode", mode, label, false, 22).Style(glass, style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
+			s.iconButton("play-mode", mode, label, false, 22).Style(style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
 		} else {
 			s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
 				s.tick(feelSelection)
@@ -445,8 +453,8 @@ func (s *shell) transportRow(deck bool) {
 			})
 		}
 		if s.phone.on && !deck {
-			ui.Row().Style(glass, style.Padding(0, 6), style.Align(style.Center)).Children(playback)
-			s.iconButton("sheet-queue", "queue", locales.PlayerQueue(), false, 22).Style(glass, style.Width(44), style.Height(44)).OnClick(s.openPhoneQueue)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(playback)
+			s.iconButton("sheet-queue", "queue", locales.PlayerQueue(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(s.openPhoneQueue)
 			return
 		}
 		playback()

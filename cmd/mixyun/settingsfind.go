@@ -645,6 +645,9 @@ func (s *shell) findBox(tab, q string, current bool, below float32) {
 		style.Height(36), style.Width(style.Fill), style.MaxWidth(320), style.MinWidth(160), style.Gap(8),
 		style.Padding(0, 12, 0, 12), style.Radius(k.round(36)), style.Cursor(style.CursorText),
 	}
+	if s.phone.on {
+		boxStyle = append(boxStyle, style.Height(44), style.MaxWidth(580), style.Radius(14))
+	}
 	if k.tonal {
 		boxStyle = append(boxStyle, style.Background(k.surface2))
 	} else {
@@ -669,13 +672,15 @@ func (s *shell) findBox(tab, q string, current bool, below float32) {
 			s.recording = ""
 			s.router.Replace(settingsPath(tab, v))
 		})
-		in.OnShortcut(0, ui.KeyEscape, func() {
-			if pg.query.Peek() != "" {
-				pg.query.Set("")
-				f.query, f.route, f.typedAt = "", "", c.Now()
-				s.recording = ""
-				s.router.Replace(settingsPath(tab, ""))
+		in.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEscape || pg.query.Peek() == "" {
+				return false
 			}
+			pg.query.Set("")
+			f.query, f.route, f.typedAt = "", "", c.Now()
+			s.recording = ""
+			s.router.Replace(settingsPath(tab, ""))
+			return true
 		})
 		if focus {
 			in.AutoFocus()

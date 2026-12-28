@@ -16,113 +16,33 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-func TestPhoneGlassShowsContentUnderBars(t *testing.T) {
-	// Short enough for the library's rows to reach behind the bars.
+// The dock shields the controls and their gap from scrolling text, even
+// with glass enabled. Leave enough scroll room for the last destination.
+func TestPhoneDockCoversScrollingText(t *testing.T) {
 	const w, h = 360, 400
 	asDevice(t, "android", w, h)
-	s := newTestShell(t)
-	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.Layout = settings.LayoutBlend }); err != nil {
-		t.Fatal(err)
-	}
-	s.refresh()
-	tt := testerOf(t, s, w, h)
-	tapTab(s, tt, w, h, 0, 2)
-	barTop := float32(h - phoneFoot)
-	row := func(label string) ui.Rect {
-		t.Helper()
-		r, ok := tt.Find(label)
-		if !ok {
-			t.Fatalf("no %q in the library: %q", label, tt.Texts())
+	for _, glass := range []bool{false, true} {
+		s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:2]})
+		s.set.FrostedGlass = glass
+		tt := testerOf(t, s, w, h)
+		tapTab(s, tt, w, h, 0, 2)
+		before := tt.Image()
+		tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10000)
+		settle(tt)
+		after := tt.Image()
+		if s.pageY() <= 0 {
+			t.Fatal("library did not scroll")
 		}
-		return r
-	}
-	s.set.FrostedGlass = true
-	tt.Frame()
-	before := tt.Image()
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
-		renderTo(t, s, tt, dir, "phone-glass-on")
-	}
-	s.set.FrostedGlass = false
-	tt.Frame()
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
-		renderTo(t, s, tt, dir, "phone-glass-off")
-	}
-	// The page shows the whole window with the glass off too: the bars
-	// float over it, rather than a strip of the ground behind them (#88).
-	if s.here.view < float32(h) {
-		t.Errorf("with the glass off, the page stops at %v, short of the window's %v", s.here.view, h)
-	}
-	s.set.FrostedGlass = true
-	tt.Frame()
-	if r := row(locales.RailDownloads()); r.Y+r.H <= barTop {
-		t.Fatalf("Downloads at %v should extend behind the bars starting at %v", r, barTop)
-	}
-	tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10_000)
-	tt.Advance(time.Second)
-	if r := row(locales.LibraryHistory()); r.Y+r.H > barTop {
-		t.Fatalf("History at %v did not scroll clear of the bars at %v", r, barTop)
-	}
-	after := tt.Image()
-	changed := 0
-	for y := int(barTop) + 4; y < int(barTop)+int(phoneBar)-4; y++ {
-		for x := 40; x < 70; x++ {
-			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
-				changed++
+		for y := h - phoneTabH - 2*phoneFloat; y < h-phoneTabH-phoneFloat; y++ {
+			for x := 20; x < w-20; x++ {
+				if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+					t.Fatalf("glass=%v: content visible through dock at %d,%d", glass, x, y)
+				}
 			}
 		}
-	}
-	if changed == 0 {
-		t.Error("scrolling the library did not change any pixels inside the glass player bar")
-	}
-	tapTab(s, tt, w, h, 0, 0)
-	if s.router.Path() != "/" {
-		t.Fatalf("the floating glass tabs did not take the tap: %q", s.router.Path())
-	}
-}
-
-// TestPhonePlainBarsFloatOverThePage shows that with the frosted glass
-// off the bars float over the page as they do with it on: the page shows
-// in the room between them, rather than a strip of the window's ground
-// behind them, and the last item scrolls clear of them (#88).
-func TestPhonePlainBarsFloatOverThePage(t *testing.T) {
-	// Short enough for the library's rows to reach behind the bars.
-	const w, h = 360, 400
-	asDevice(t, "android", w, h)
-	s := newTestShell(t)
-	if _, err := s.svc.Preferences.Update(func(st *settings.Settings) { st.Layout = settings.LayoutBlend }); err != nil {
-		t.Fatal(err)
-	}
-	s.refresh()
-	s.set.FrostedGlass = false
-	tt := testerOf(t, s, w, h)
-	tapTab(s, tt, w, h, 0, 2)
-	// The room between the player bar and the tabs, over the page.
-	gapTop, gapBottom := float32(h)-phoneTabH-2*phoneFloat, float32(h)-phoneTabH-phoneFloat
-	before := tt.Image()
-	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 120)
-	tt.Advance(time.Second)
-	after := tt.Image()
-	changed := 0
-	for y := int(gapTop) + 1; y < int(gapBottom); y++ {
-		for x := 60; x < w-60; x++ {
-			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
-				changed++
-			}
+		if r, ok := tt.Find(s.lk.words(locales.RailMarketplace())); !ok || r.Y+r.H > h-phoneFoot {
+			t.Fatalf("last destination covered: %v", r)
 		}
-	}
-	if changed == 0 {
-		t.Error("the room between the player bar and the tabs shows the page, not a strip of the ground")
-	}
-	// The last item scrolls clear of the bars.
-	barTop := float32(h - phoneFoot)
-	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 10_000)
-	tt.Advance(time.Second)
-	r, ok := tt.Find(locales.LibraryHistory())
-	if !ok {
-		t.Fatalf("no History in the library: %q", tt.Texts())
-	}
-	if r.Y+r.H > barTop {
-		t.Errorf("History at %v did not scroll clear of the bars at %v", r, barTop)
 	}
 }
 
@@ -314,7 +234,7 @@ func TestPhoneLibraryDestinations(t *testing.T) {
 			tt.Advance(time.Second)
 			label := s.lk.words(dest.label)
 			r, ok := tt.Find(label)
-			if !ok || r.Y+r.H > float32(h-24-phoneFoot) {
+			if !ok || r.Y+r.H > float32(h-24)-s.phone.foot {
 				t.Fatalf("%q doesn't clear navigation: %v", label, r)
 			}
 			tapOn(t, s, tt, label)
@@ -404,8 +324,8 @@ func TestPhoneSafeArea(t *testing.T) {
 		if !ok || home.Y+home.H > float32(c.h)-c.bottom || home.Y < float32(c.h)-c.bottom-tabBarHeight() {
 			t.Errorf("%dx%d: Home's tab at %v, not in the bar above the home bar's %v", c.w, c.h, home, c.bottom)
 		}
-		if _, ok := tt.Find(locales.PlayerPlay()); !ok || s.phone.foot != phoneFoot {
-			t.Errorf("missing floating player, foot height: %v", s.phone.foot)
+		if _, ok := tt.Find(locales.PlayerPlay()); ok || s.phone.foot != phoneTabH+phoneFloat {
+			t.Errorf("unexpected empty player, foot height: %v", s.phone.foot)
 		}
 		tt.SetInsets(c.top, 0, 280, 0)
 		tt.Frame()
@@ -444,7 +364,7 @@ func TestPhoneSearchKey(t *testing.T) {
 
 // TestPhonePlayerBar shows in the phone's player bar the title and the
 // artists of what plays, which open the now playing sheet, with play and
-// next; and, with nothing to play, what to do, and play dimmed.
+// next; without reserving player space for an empty queue.
 func TestPhonePlayerBar(t *testing.T) {
 	s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} },
 		player.Saved{Tracks: []media.Track{testTracks[0], testTracks[1]}})
@@ -468,15 +388,15 @@ func TestPhonePlayerBar(t *testing.T) {
 	s = newTestShell(t)
 	tt = testerOf(t, s, 390, 844)
 	show(s, tt, "/")
-	if !tt.HasText(s.lk.words(locales.PlayerPickSomething())) {
-		t.Errorf("missing song picker: %q", tt.Texts())
+	if tt.HasText(s.lk.words(locales.PlayerPickSomething())) {
+		t.Errorf("unexpected empty player: %q", tt.Texts())
 	}
 	if _, ok := tt.Find(locales.PlayerOpenNowPlaying()); ok {
 		t.Error("an empty player bar opens now playing")
 	}
-	tapOn(t, s, tt, locales.PlayerPickSomething())
+	tapOn(t, s, tt, locales.TopbarSearch())
 	if s.router.Path() != "/search" || !tt.Focused(locales.TopbarSearch()) {
-		t.Error("the empty player did not open search")
+		t.Error("Home search did not open search")
 	}
 }
 
@@ -778,4 +698,111 @@ func TestPhoneTrackActionsBack(t *testing.T) {
 	settle(tt)
 	tapOn(t, s, tt, locales.PanelAddToQueue())
 	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.Title == "Lantern 1" })
+}
+
+// Android first offers Escape to a layer or selection and sends Back only
+// when nothing took Escape. Register the lowest priority shortcut as a probe.
+func TestPhoneSystemBack(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	al := pullAlbum(s, 9).value
+	passed := false
+	tt := ui.NewTester(func() {
+		ui.Shortcut(0, ui.KeyEscape, func() { passed = true })
+		s.view()
+	}, 390, 844)
+	settle(tt)
+	back := func(want string, consumed bool) {
+		t.Helper()
+		passed = false
+		tt.Key(0, ui.KeyEscape)
+		if passed {
+			tt.Key(0, ui.KeyBack)
+		}
+		s.drain()
+		settle(tt)
+		if got := s.router.Location(); got != want || passed == consumed {
+			t.Fatalf("Back: route %q, Escape consumed %t; want %q, %t", got, !passed, want, consumed)
+		}
+	}
+	tapTab(s, tt, 390, 844, 0, 2)
+	s.navigate("/library/liked")
+	settle(tt)
+	path := albumPath(al.ID)
+	s.navigate(path)
+	settle(tt)
+	tapOn(t, s, tt, locales.TracksMoreFor(al.Tracks[1].Title))
+	settle(tt)
+	back(path, true)
+	if s.actionSheetSignal().Peek() != nil {
+		t.Fatal("track menu stayed open")
+	}
+	s.pickClick("album", 0, al.Tracks[0], al.Tracks, ui.Cmd)
+	settle(tt)
+	back(path, true)
+	if len(s.picks.ids) != 0 {
+		t.Fatal("selection stayed active")
+	}
+	s.p.PlayTracks(al.Tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	settle(tt)
+	tapOn(t, s, tt, locales.PlayerOpenNowPlaying())
+	settle(tt)
+	s.openPhoneQueue()
+	settle(tt)
+	back(path, true)
+	if s.queueOpenSignal().Peek() || !s.phone.sheet {
+		t.Fatal("Back should only close the queue")
+	}
+	back(path, true)
+	if s.phone.sheet {
+		t.Fatal("player stayed open")
+	}
+	back("/library/liked", false)
+	back("/library", false)
+	tapTab(s, tt, 390, 844, 0, 3)
+	s.navigate("/settings/playback")
+	settle(tt)
+	back("/settings", false)
+	tapOn(t, s, tt, locales.SettingsSearchLabel())
+	typeKeys(s, tt, "crossfade")
+	settle(tt)
+	back("/settings", true)
+	back("/settings", false)
+	tapTab(s, tt, 390, 844, 0, 0)
+	tapOn(t, s, tt, locales.TopbarSearch())
+	settle(tt)
+	back("/", false)
+	back("/", false)
+}
+
+func TestPhoneMixFirstScreen(t *testing.T) {
+	asDevice(t, "android", 320, 568)
+	s := newTestShell(t)
+	tracks := pullAlbum(s, 9).value.Tracks
+	p, err := s.svc.Collection.CreatePlaylist("A very long playlist title for the drive by the ocean", "", tracks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.p.PlayTracks(tracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 320, 568)
+	tt.SetInsets(32, 0, 24, 0)
+	show(s, tt, "/library/mixes")
+	settle(tt)
+	open := sheetControl(t, tt, p.Title)
+	play := sheetControl(t, tt, locales.TilesPlay(p.Title))
+	if open.X+open.W > play.X || play.X+play.W > 320 || play.W < 44 {
+		t.Fatalf("open %v overlaps play %v", open, play)
+	}
+	tapOn(t, s, tt, p.Title)
+	until(t, s, tt, "playlist", func() bool { return tt.HasText(tracks[1].Title) })
+	settle(tt)
+	dock := sheetControl(t, tt, locales.PlayerOpenNowPlaying())
+	for _, label := range []string{locales.LibraryPlay(), locales.TrackToolsSearchLabel(locales.CollectionKindMix()), tracks[1].Title} {
+		r, ok := tt.Find(label)
+		if !ok || r.Y+r.H > dock.Y || r.X < 0 || r.X+r.W > 320 {
+			t.Fatalf("%q at %v, dock %v", label, r, dock)
+		}
+	}
 }

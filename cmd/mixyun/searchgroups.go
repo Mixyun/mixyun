@@ -686,15 +686,29 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 			uiKey := s.stableGroupKey(g, active)
 			rowOpts := o
 			rowOpts.rowKey = func(int, media.Track) string { return uiKey }
+			// Only the groups losing or gaining the active source need new rows.
+			withCurrent := func(render func(bool)) {
+				matches := func(id string) bool { return id == active.ID || g.containsTrackID(id) }
+				if !s.phone.on || s.playback == nil {
+					render(hasCur && matches(cur.Track.ID))
+					return
+				}
+				ui.DynamicOn(func() string {
+					tr := s.playback.Track.Get()
+					if tr.Present && matches(tr.Track.ID) {
+						return tr.Track.ID
+					}
+					return ""
+				}, func(id string) { render(id != "") })
+			}
 			if len(g.platforms) == 1 {
 				ui.Column().Key(key + "-wrap-" + uiKey).Children(func() {
-					s.trackRow(key, i, active, tracks, hasCur && cur.Track.ID == active.ID, rowOpts)
+					withCurrent(func(current bool) { s.trackRow(key, i, active, tracks, current, rowOpts) })
 				})
 				return
 			}
 
 			expanded := expandedRows != nil && expandedRows[i]
-			current := hasCur && (cur.Track.ID == active.ID || g.containsTrackID(cur.Track.ID))
 			rowOpts.titleBadge = func(_ int, t media.Track, ink, sub style.Color) {
 				if s.phone.on || s.catalogWidth() < s.lk.size(43) {
 					return
@@ -722,10 +736,12 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 			}
 
 			ui.Column().Key(key + "-wrap-" + uiKey).Children(func() {
-				s.trackRow(key, i, active, tracks, current, rowOpts)
-				if expanded {
-					s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
-				}
+				withCurrent(func(current bool) {
+					s.trackRow(key, i, active, tracks, current, rowOpts)
+					if expanded {
+						s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
+					}
+				})
 			})
 		})
 	})
