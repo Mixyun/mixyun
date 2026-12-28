@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -60,6 +61,12 @@ func (s *shell) libraryLabel(id string) string {
 
 func libraryPath(id string) string { return "/library/" + url.PathEscape(id) }
 
+// Plugin libraries have their own detail pages, outside the category strip.
+func libraryCategory(path string) bool {
+	id, ok := strings.CutPrefix(path, "/library/")
+	return path == "/library" || ok && slices.Contains(librarySections, id)
+}
+
 // libraryPage shows liked songs, the user's mixes, the history, the songs
 // they dislike once there are any, and the libraries of their music sources.
 func (s *shell) libraryPage(tab string) {
@@ -88,15 +95,16 @@ func (s *shell) libraryPage(tab string) {
 		ids = append(ids, string(entry.Source))
 		labels = append(labels, entry.Name)
 	}
-	at := slices.Index(ids, tab)
-	selected := max(at, 0)
+	selected := max(slices.Index(ids, tab), 0)
+	root := s.phone.on && (tab == "" || !ui.Untrack(s.router.CanGoBack) && selected < firstPlugin)
+	if root {
+		s.phoneLibraryTabs(ids, labels, selected, firstPlugin)
+	}
 	s.pageScroll(func() {
 		if s.phone.on {
-			if at < 0 {
-				s.phoneLibraryIndex(ids[:firstPlugin], labels[:firstPlugin], plugins)
-				return
+			if !root {
+				s.phoneHeading(labels[selected], nil)
 			}
-			s.phoneHeading(labels[selected], nil)
 		} else {
 			counts := make([]int, len(ids))
 			for i, id := range ids {
@@ -143,7 +151,7 @@ func (s *shell) libraryPage(tab string) {
 		case "liked":
 			s.likedSongs(likedSources)
 		case "mixes":
-			s.mixTiles(playlistSources)
+			s.mixTiles(playlistSources, root)
 		case "podcasts":
 			s.podcastLibrary()
 		case "artists":
@@ -170,80 +178,93 @@ func (s *shell) libraryPage(tab string) {
 	})
 }
 
-// The collection shortcuts follow enabled services, including plugin libraries.
-// Open a section on its own route so Back restores the index and its scroll.
-func (s *shell) phoneLibraryIndex(ids, labels []string, plugins []pluginsources.Entry) {
+// Library categories share one history entry. Links from Home and the
+// drawer still open standalone pages with a way back to their origin.
+func (s *shell) phoneLibraryTabs(ids, labels []string, selected, firstPlugin int) {
 	k := &s.lk
-	s.phoneHeading(locales.RailLibrary(), func() { s.phoneHeaderButton("library-new", "plus", locales.RailNewMix()).OnClick(s.newMix) })
-	latest := s.svc.Collection.Liked()
-	selected := "liked"
-	if len(latest) == 0 && s.sourceOn(media.SourceFile) {
-		latest = s.svc.LocalFiles.Tracks()
-		selected = "computer"
-	}
-	if len(latest) == 0 {
-		selected = "mixes"
-	}
-	ui.Row().Style(style.Gap(24), style.Overflow(style.ScrollX), style.Height(44)).Children(func() {
-		order := []string{"liked", "history", "mixes", "artists", "downloads"}
-		for _, id := range ids {
-			if !slices.Contains(order, id) {
-				order = append(order, id)
-			}
+	active := ids[selected]
+	var order []int
+	for _, id := range []string{"liked", "history", "mixes", "artists", "downloads"} {
+		if i := slices.Index(ids, id); i >= 0 {
+			order = append(order, i)
 		}
-		for _, id := range order {
-			i := slices.Index(ids, id)
-			if i < 0 {
-				continue
+	}
+	for i := range firstPlugin {
+		if !slices.Contains(order, i) {
+			order = append(order, i)
+		}
+	}
+	selectTab := func(id string) {
+		if id == active {
+			return
+		}
+		s.tick(feelSelection)
+		path := libraryPath(id)
+		if id == "liked" {
+			path = "/library"
+		}
+		s.router.Replace(path)
+	}
+	ui.Column().Key("library-header").Style(style.NoShrink(true), style.Padding(0, k.gutter, 8)).Children(func() {
+		s.phoneHeading(locales.RailLibrary(), func() {
+			s.phoneHeaderButton("library-new", "plus", locales.RailNewMix()).OnClick(s.newMix)
+		})
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			if s.phone.libraryStrip == nil {
+				s.phone.libraryStrip = ui.NewScrollState()
 			}
-			label := k.words(labels[i])
-			b := s.buttonBase().Key("library-"+id).Label(label).Style(style.Height(44), style.NoShrink(true), style.Padding(0, 2), style.TextColor(k.muted), style.Pressed(style.Background(k.press)))
-			if id == selected {
-				b.Style(style.TextColor(k.text))
-			}
-			b.OnClick(func() { s.navigate(libraryPath(id)) }).Children(func() {
-				ui.Text(label).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
-				if id == selected {
-					ui.Box().Style(style.Position(style.Absolute), style.Bottom(0), style.Width(22), style.Height(3), style.Radius(2), style.Background(k.text)).PassThrough(true)
+			row := ui.Row().TrackScroll(s.phone.libraryStrip).Role(ui.RoleTabList).Style(style.Grow(1), style.MinWidth(0), style.Gap(10), style.Overflow(style.ScrollX), style.Height(44), style.Padding(0, 14, 0, 0))
+			row.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+				{Color: style.RGB(0, 0, 0)}, {Color: style.RGB(0, 0, 0), At: 0.94}, {Color: style.Transparent, At: 1},
+			}}})
+			row.Children(func() {
+				for _, i := range order {
+					id, label := ids[i], k.words(labels[i])
+					b := s.buttonBase().Key("library-"+id).Role(ui.RoleTab).Label(label).AccessSelected(id == active).
+						Style(style.Height(44), style.MinWidth(44), style.NoShrink(true), style.Padding(0, 4), style.TextColor(k.muted), style.Pressed(style.Background(k.press)))
+					if id == active {
+						b.Style(style.TextColor(k.text))
+						// A refresh (for example, plugin data arriving) must not
+						// undo a manual pan of the strip.
+						ui.AfterFrame(func() {
+							clip := row.Bounds()
+							if clip.W == 0 || s.phone.libraryShown == id && s.phone.libraryWidth == clip.W {
+								return
+							}
+							s.phone.libraryShown, s.phone.libraryWidth = id, clip.W
+							tab := b.Bounds()
+							if tab.X < clip.X || tab.X+tab.W > clip.X+clip.W-12 {
+								b.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+							}
+						})
+					}
+					b.OnClick(func() { selectTab(id) }).Children(func() {
+						ui.Text(label).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
+						if id == active {
+							ui.Box().Style(style.Position(style.Absolute), style.Bottom(0), style.Left(0), style.Right(0), style.Align(style.Center)).PassThrough(true).Children(func() {
+								ui.Box().Style(style.Width(22), style.Height(3), style.Radius(2), style.Background(k.text)).PassThrough(true)
+							})
+						}
+					})
 				}
 			})
-		}
-	})
-	// Plugin names can be long. Keep them in full-width rows instead of
-	// placing them beyond the end of a horizontal strip.
-	if len(plugins) > 0 {
-		s.listGroup(func() {
-			for _, entry := range plugins {
-				id := string(entry.Source)
-				s.listRow("library-"+id, entry.Name, icon("disc"), libraryPath(id))
-			}
+			more := s.iconButton("library-sections", "chevronDown", locales.CompactHeadMore(locales.RailLibrary()), false, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
+			opts := s.phoneMenuOptions(more)
+			// A short screen may have more plugin sources than fit below the strip.
+			opts.Panel = style.Of(opts.Panel, style.Overflow(style.Scroll))
+			more.PopoverMenuButton(func(m *ui.Menu) {
+				for _, i := range order {
+					m.Item(labels[i]).Checked(i == selected).OnClick(func() { selectTab(ids[i]) })
+				}
+				if firstPlugin < len(ids) {
+					m.Separator()
+				}
+				for i, id := range ids[firstPlugin:] {
+					m.Item(labels[firstPlugin+i]).OnClick(func() { s.navigate(libraryPath(id)) })
+				}
+			}, opts)
 		})
-	}
-	if len(latest) > 0 {
-		s.phoneLibrarySongs(latest)
-		return
-	}
-	s.phoneMixList([][]media.Playlist{s.svc.Collection.Playlists()})
-}
-
-func (s *shell) phoneLibrarySongs(tracks []media.Track) {
-	k := &s.lk
-	const key = "library-preview"
-	tool := s.tools[key]
-	if tool == nil {
-		tool = &trackTool{sort: "order"}
-		s.tools[key] = tool
-	}
-	list := tool.viewOf(tracks, s.svc.Collection).tracks
-	ui.Row().Style(style.Align(style.Center), style.Gap(8), style.Margin(4, 0, 10)).Children(func() {
-		s.buttonBase().Key("library-shuffle").Label(locales.LibraryShuffle()).Style(style.Height(44), style.Gap(8), style.MinWidth(0)).OnClick(func() { s.shuffled(list) }).Children(func() {
-			ui.Icon(icon("shuffle")).Style(style.FontSize(22))
-			ui.Text(locales.LibraryShuffle()).Style(style.FontSize(k.bodySize()), style.FontWeight(550), style.SingleLine(true))
-		})
-		ui.Text(locales.LibraryTrackCount(len(list))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
-		s.phoneTrackSort(key, "list", tool)
 	})
-	s.trackList(key, list, trackListOptions{art: true})
 }
 
 // librarySectionOn tells whether the music source of the library's pivot
@@ -303,7 +324,10 @@ func (s *shell) likedSongs(entries []pluginsources.Entry) {
 	s.trackList("liked", view.tracks, trackListOptions{art: true, album: true,
 		empty: locales.LibraryNoLikedMatch(s.searching("liked")),
 		sourceSlot: func(_ int, t media.Track, current bool) {
-			if _, _, plugin := media.ParsePluginSource(t.Source); plugin && !s.phone.on {
+			if s.phone.on {
+				return
+			}
+			if _, _, plugin := media.ParsePluginSource(t.Source); plugin {
 				ink := k.muted
 				if current {
 					ink = k.selectedSub
@@ -324,6 +348,9 @@ func (s *shell) likedHead(liked []media.Track) {
 		shuffle: func() { s.shuffled(liked) },
 	}
 	row := ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16))
+	if s.phone.on {
+		row.Style(style.Margin(0))
+	}
 	s.headed(row, h)
 	row.Children(func() {
 		play := s.button("liked-play", locales.LibraryPlay(), true).OnClick(h.play)
@@ -345,17 +372,21 @@ func (s *shell) dislikedSongs(disliked []media.Track) {
 		empty: locales.LibraryNoDislikedMatch(s.searching("disliked"))})
 }
 
-func (s *shell) mixTiles(entries []pluginsources.Entry) {
+func (s *shell) mixTiles(entries []pluginsources.Entry, phoneRoot bool) {
 	lists := [][]media.Playlist{s.svc.Collection.Playlists()}
+	pending := false
 	for _, entry := range entries {
 		key, l := s.pluginPlaylists(entry.Source)
-		showLibraryLoad(s, key, entry.Name, l)
+		pending = showLibraryLoad(s, key, entry.Name, l) || pending
 		if l.err == nil {
 			lists = append(lists, l.value)
 		}
 	}
 	if s.phone.on {
-		s.phoneMixList(lists)
+		if phoneRoot && !pending && !slices.ContainsFunc(lists, func(list []media.Playlist) bool { return len(list) > 0 }) {
+			s.emptyLine(locales.HomeEditNoPlaylists())
+		}
+		s.phoneMixList(lists, !phoneRoot)
 		return
 	}
 	s.tileWrap(func() {

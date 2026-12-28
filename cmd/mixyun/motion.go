@@ -140,7 +140,9 @@ func (s *shell) followPage() {
 		// tab's direction, independent of the history saved inside that tab.
 		old, tab := m.path, m.phoneTab
 		m.path, m.phoneTab, m.posing = path, s.phone.tab, false
-		if old == "" || old == path && tab == m.phoneTab || ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
+		switchedCategory := libraryCategory(old) && libraryCategory(path) && !ui.Untrack(s.router.CanGoBack)
+		if old == "" || ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) ||
+			tab == m.phoneTab && (old == path || switchedCategory) {
 			return
 		}
 		dx := float32(22)

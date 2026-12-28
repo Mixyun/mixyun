@@ -100,6 +100,9 @@ type phoneState struct {
 	queue            *ui.Signal[bool]
 	queueAt          string
 	queueScroll      *ui.ScrollState
+	libraryStrip     *ui.ScrollState
+	libraryShown     string
+	libraryWidth     float32
 	timingTrack      string
 	pages            sheetPagerState
 	search           phoneSearchScroll
@@ -168,7 +171,8 @@ func (s *shell) applyPhoneSize(w, h float32) {
 			}
 		}
 		root := phoneTabs[s.phone.tab].path
-		if !s.router.CanGoBack() && s.router.Location() != root {
+		libraryTab := root == "/library" && libraryCategory(s.router.Path())
+		if !s.router.CanGoBack() && s.router.Location() != root && !libraryTab {
 			location := s.router.Location()
 			s.router.Replace(root)
 			s.router.Push(location)
@@ -614,6 +618,10 @@ func (s *shell) toTab(path string) {
 		}
 		p := &s.phone
 		if i == p.tab {
+			if path == "/library" && libraryCategory(s.router.Path()) && !s.router.CanGoBack() {
+				s.pageScrolled().ScrollTo(0, 0)
+				return
+			}
 			if path == "/" {
 				s.home.editing.Set(false)
 			}
