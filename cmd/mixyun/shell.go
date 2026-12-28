@@ -19,6 +19,7 @@ import (
 func (s *shell) view() {
 	c := ui.Current()
 	s.usePlayback(c)
+	s.followCoverScale()
 	// The artwork and controls rise into Now Playing from the player bar on
 	// one window-long animated value, so rebuilding the page does not
 	// restart it.
@@ -177,6 +178,12 @@ func (s *shell) windowContent() {
 
 const playbackIdle = 3 * time.Second
 
+var controlsFade = ui.Animation{
+	Duration:  180 * time.Millisecond,
+	Ease:      ui.EaseInOut,
+	NonMotion: true,
+}
+
 // Sample the stationary page so sliding controls and scrolling lyrics
 // don't count as pointer movement.
 type playbackEdges struct {
@@ -227,12 +234,15 @@ func (p *playbackEdges) track(body ui.Element) {
 	})
 }
 
-func (p playbackEdges) slide(bar ui.Element, dx, dy float32, focus *ui.Signal[bool]) {
+func (p playbackEdges) slide(bar ui.Element, dx, dy float32, keepOpen *ui.Signal[bool]) {
 	if !p.active {
 		return
 	}
+	c := ui.Current()
 	visible := func() bool {
-		if focus != nil && focus.Get() {
+		// Entering a popup leaves the page. Keep its anchor in place
+		// even after the page's pointer idle timeout expires.
+		if c.PopoverMenuOpen() || keepOpen.Get() {
 			return true
 		}
 		if p.vis != nil {
@@ -240,11 +250,25 @@ func (p playbackEdges) slide(bar ui.Element, dx, dy float32, focus *ui.Signal[bo
 		}
 		return p.visible
 	}
-	bar.Style(style.Dynamic(func() style.Attr {
+	fade := ui.AnimateTo(func() float32 {
 		shown := b2f(visible())
-		return style.Of(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
-	}))
-	bar.Hidden(func() bool { return !visible() })
+		return shown
+	}, controlsFade)
+	bar.Style(
+		ui.LiveOpacity(fade),
+		ui.LivePose(func() style.Transform {
+			if c.Preferences().ReduceMotion {
+				return style.Transform{}
+			}
+			shown := fade.Get()
+			return style.Transform{X: dx * (shown - 1), Y: dy * (shown - 1)}
+		}),
+	)
+	bar.IgnoreInput(func() bool { return !visible() })
+	bar.AccessHidden(func() bool { return !visible() })
+	// Input and accessibility follow the pointer at once; painting stays
+	// mounted until the fade finishes so the exit remains visible.
+	bar.Hidden(func() bool { return !visible() && fade.Target() == 0 && fade.Settled() })
 }
 
 // dialogs are the window's palette and dialogs, and what follows the
@@ -358,16 +382,12 @@ func (s *shell) page(r *ui.Route) {
 	case r.Match(phoneThemesPath):
 		r.Title(locales.AppearanceThemes())
 		s.themesPage()
+	case r.Match("/settings/sources"), r.Match("/marketplace/sources"):
+		s.router.Replace("/marketplace/plugins")
+		r.Title(locales.MarketplaceTitle())
+		s.marketplacePage("plugins")
+		s.titleByHead(r)
 	case r.Match("/settings/{tab}"):
-		if r.Param("tab") == "sources" {
-			// The old standalone Music sources page now lives in the
-			// marketplace's Sources tab.
-			s.router.Replace("/marketplace/sources")
-			r.Title(locales.MarketplaceTitle())
-			s.marketplacePage("sources")
-			s.titleByHead(r)
-			return
-		}
 		// Named by its header: on a phone, the section's.
 		s.settingsPage(r.Param("tab"), r.Query("q"))
 		s.titleByHead(r)

@@ -257,6 +257,9 @@ func TestMarketplacePermissionUpdate(t *testing.T) {
 	show(s, tt, "/marketplace/plugins")
 	update := locales.MarketplaceUpdateTo(shown.Version)
 	waitText(t, s, tt, update)
+	if !tt.HasText(locales.MarketplaceByAuthor(locales.MarketplaceInstalled("1.0.0"), shown.Author)) {
+		t.Errorf("the card should identify 1.0.0 as installed before the update: %q", tt.Texts())
+	}
 	click(t, s, tt, update)
 	waitText(t, s, tt, warningOf(shown))
 	click(t, s, tt, locales.ShortcutsCancel())
@@ -272,5 +275,21 @@ func TestMarketplacePermissionUpdate(t *testing.T) {
 	p, ok := pluginOfInventory(s.svc.Addons.List(), shown.ID)
 	if !ok || p.Version != shown.Version || !p.HasPermission("network") {
 		t.Fatalf("confirmed update: %+v", p)
+	}
+	if tt.HasText(update) || !tt.HasText(locales.MarketplaceByAuthor(locales.MarketplaceInstalled(p.Version), shown.Author)) {
+		t.Errorf("the card did not reflect the completed update: %q", tt.Texts())
+	}
+
+	// An older copy of the registry must not offer a downgrade as an update.
+	mu.Lock()
+	version = "1.9.0"
+	mu.Unlock()
+	click(t, s, tt, locales.MarketplaceRefresh())
+	until(t, s, tt, "the older registry", func() bool {
+		reg := s.loads["registry"].(*loaded[addons.Registry])
+		return reg.done && !reg.refreshing && len(reg.value.Plugins) == 1 && reg.value.Plugins[0].Version == "1.9.0"
+	})
+	if tt.HasText(locales.MarketplaceUpdateTo("1.9.0")) || !tt.HasText(locales.MarketplaceRemove()) {
+		t.Errorf("offered an older plugin as an update: %q", tt.Texts())
 	}
 }

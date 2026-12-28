@@ -102,6 +102,9 @@ func (m *Manager) pick() (*job, time.Duration, chan struct{}) {
 		if e.Failed != "" || m.jobs[id] != nil || m.done(e) {
 			continue
 		}
+		if m.opts.SourceEnabled != nil && !m.opts.SourceEnabled(e.Track) {
+			continue
+		}
 		if v := e.video(); v != "" && m.busy[v] {
 			continue
 		}

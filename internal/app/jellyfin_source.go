@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"strings"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
@@ -53,7 +54,7 @@ func parseJellyfinNative(native string) (serverID, libraryID, itemID string, err
 // operation, refusing while the source is off, the account is signed out,
 // or no music library is selected.
 func (a *App) jellyfinSourceCredential() (jellyfinCredential, uint64, error) {
-	if a.settings != nil && !a.settings.Get().MediaOn(media.SourceJellyfin) {
+	if a.settings != nil && !a.currentSettings().MediaOn(media.SourceJellyfin) {
 		return jellyfinCredential{}, 0, errors.New("source disabled")
 	}
 	cred, generation := a.jellyfinCredentialWithGeneration()
@@ -161,21 +162,22 @@ func (a *App) jellyfinSearch(ctx context.Context, query string) (media.SearchRes
 	if err := a.jellyfinVerifyServer(ctx, cred, generation); err != nil {
 		return out, err
 	}
-	page, err := a.jellyfin.SearchLibrary(ctx, cred.LibraryID, query, 50, 0)
-	if err != nil {
-		return out, err
-	}
-	if _, current := a.jellyfinCredentialWithGeneration(); current != generation {
-		return out, ErrJellyfinSessionChanged
-	}
-	out.Tracks = make([]media.Track, 0, len(page.Items))
-	for _, item := range page.Items {
-		if !jellyfin.ValidID(item.ID) {
-			continue
+	return (catalog.ProviderSearch{Registry: a.PluginSources()}).Jellyfin(ctx, query, func(term string, limit, offset int) (any, error) {
+		page, err := a.jellyfin.SearchLibrary(ctx, cred.LibraryID, term, limit, offset)
+		if err != nil {
+			return nil, err
 		}
-		out.Tracks = append(out.Tracks, jellyfinTrack(cred, item))
-	}
-	return out, nil
+		if _, current := a.jellyfinCredentialWithGeneration(); current != generation {
+			return nil, ErrJellyfinSessionChanged
+		}
+		items := make([]jellyfin.Item, 0, len(page.Items))
+		for _, item := range page.Items {
+			if jellyfin.ValidID(item.ID) {
+				items = append(items, item)
+			}
+		}
+		return map[string]any{"items": items, "server": cred.ServerID, "library": cred.LibraryID}, nil
+	})
 }
 
 // jellyfinLookupNative reads one track of the selected library by the

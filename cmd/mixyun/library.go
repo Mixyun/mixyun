@@ -241,6 +241,8 @@ func (s *shell) librarySectionOn(sec string) bool {
 		return s.sourceOn(media.SourceSpotify)
 	case "youtube":
 		return s.sourceOn(media.SourceYouTube)
+	case "navidrome":
+		return s.sourceOn(media.SourceNavidrome)
 	case "computer":
 		return s.sourceOn(media.SourceFile)
 	case "nas":
@@ -424,12 +426,6 @@ func (s *shell) history() {
 // serviceLibrary shows a service's playlists, albums and followed artists,
 // then its liked songs. A list that came in part shows what came, and
 // says how much, with Try again.
-// nearShelf builds of the shelf keyed key the tiles near where it
-// scrolled, again as it scrolls.
-func (s *shell) nearShelf(key string, n int, tile func(i int)) {
-	s.nearShelfTiles(key, n, tile)
-}
-
 func (s *shell) serviceLibrary(key string,
 	playlists *loaded[[]media.Playlist], albums *loaded[[]media.Album], artists *loaded[[]media.Artist],
 	liked func()) {
@@ -473,15 +469,12 @@ func (s *shell) serviceLibrary(key string,
 	s.servicePlaylistShelf(key, playlists.value, links, more)
 	if len(albums.value) > 0 {
 		s.shelf(key+"-albums", locales.LibraryAlbums(), func() {
-			groups := s.albumGroups(key+"-album", albums.value)
-			s.nearShelf(key+"-albums", len(groups), func(i int) {
-				s.albumTile(key+"-album-"+count(i), s.preferredVersion(groups[i]))
-			})
+			s.albumShelfTiles(key+"-album", albums.value)
 		})
 	}
 	if len(artists.value) > 0 {
 		s.shelf(key+"-artists", locales.LibraryArtistsFollowed(), func() {
-			s.nearShelf(key+"-artists", len(artists.value), func(i int) {
+			s.nearShelfTiles(key+"-artists", len(artists.value), func(i int) {
 				s.artistTile(key+"-artist-"+count(i), artists.value[i])
 			})
 		})
@@ -501,7 +494,7 @@ func (s *shell) servicePlaylistShelf(key string, playlists []media.Playlist, lin
 	}
 	if len(own) > 0 || links != nil {
 		s.shelfWith(key+"-playlists", locales.LibraryPlaylists(), links, func() {
-			s.nearShelf(key+"-playlists", len(own), func(j int) {
+			s.nearShelfTiles(key+"-playlists", len(own), func(j int) {
 				i := own[j]
 				s.playlistTileWith(key+"-playlist-"+count(i), playlists[i], more)
 			})

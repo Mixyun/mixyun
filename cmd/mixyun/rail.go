@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/brand"
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
@@ -102,16 +103,14 @@ func (s *shell) toggleRail() {
 	s.base.SidebarCollapsed = saved.SidebarCollapsed
 }
 
-// The rail's parts are railGap apart,
-// and the mixes take mixesLeast at least: their title and a mix and a
-// half. In a short window the entries of tonal controls tighten as far as
-// tightEntry, the least height Apple's guidelines give what is clicked.
+// The folded rail uses navGap throughout its icon column. The expanded
+// rail reserves room for the mixes heading and a mix and a half.
 const (
 	railPadding      = 16
 	railGap          = 16
+	navGap           = 4
 	railSearchHeight = 34
 	mixesLeast       = 88
-	mixesButtonSize  = 42
 	tightEntry       = 44
 )
 
@@ -134,14 +133,18 @@ func (s *shell) railContent(edges playbackEdges) {
 	path := ui.Untrack(s.router.Path)
 	current := section(path)
 	pad := float32(railPadding)
+	gap := float32(railGap)
+	controlsHeight := float32(railSearchHeight + mixesLeast)
 	if collapsed {
 		pad = 17
+		gap = navGap
+		controlsHeight = 2 * k.entryHeight()
 	}
 	items := s.plugins.SidebarItems()
 	pages := s.railPages()
 	// Settings stays outside the scrolling pages, level with the player.
 	entries := float32(len(pages) - 1 + len(items))
-	navLeast := entries*s.leastEntry() + (entries-1)*4
+	navLeast := entries*s.leastEntry() + (entries-1)*navGap
 	railGround := k.bg
 	if edges.active && !collapsed {
 		// The expanded playlist labels overlap the artwork.
@@ -163,15 +166,15 @@ func (s *shell) railContent(edges playbackEdges) {
 	rail := ui.Column().Style(railAttrs...)
 	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
-		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(railGap)).Children(func() {
-			least := s.brand(collapsed, s.railWidth()-2*pad) + 2*railGap + railSearchHeight + navLeast
-			s.searchField()
-			h := c.Size().Peek().Height
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(gap)).Children(func() {
+			brandHeight := s.brand(collapsed, s.railWidth()-2*pad)
+			least := brandHeight + 3*gap + controlsHeight + navLeast
 			if collapsed {
-				least += railGap + mixesButtonSize
+				s.foldedSearch(current == "search")
 			} else {
-				least += railGap + mixesLeast
+				s.searchField()
 			}
+			h := c.Size().Peek().Height
 			// Where the rail is short, and only there, as the mixes grow from
 			// nothing into the rest, the entries give some of their height.
 			var reveal bool
@@ -193,10 +196,10 @@ func (s *shell) railContent(edges playbackEdges) {
 				scroll := ui.ScrollView().Key("rail-pages").Style(style.Grow(1), style.MinHeight(0))
 				reveal = false
 				scroll.Children(func() {
-					ui.Column().Style(style.Gap(4)).Children(buildEntries)
+					ui.Column().Style(style.Gap(navGap)).Children(buildEntries)
 				})
 			} else {
-				ui.Column().Style(style.Gap(4), style.MinHeight(navLeast)).Children(buildEntries)
+				ui.Column().Style(style.Gap(navGap), style.MinHeight(navLeast)).Children(buildEntries)
 			}
 			switch {
 			case collapsed:
@@ -348,27 +351,27 @@ func fitSize(size, w, room float32) float32 {
 	return max(fit, float32(math.Round(float64(size)*2/3)))
 }
 
-// navEntry is an outlined box of an icon with its lowercase label; the
-// current page floods its box with the accent. Tonal controls show it as
-// an icon and its label on an indicator (tonalNav).
 func (s *shell) navEntry(key, label string, svg *ui.SVG, path string, current, reveal bool) {
-	k := &s.lk
-	row := s.buttonBase().Label(label).Style(style.Cursor(style.CursorPointer))
+	row := s.navButton(key, label, svg, current)
+	row.OnClick(func() { s.navigate(path) })
 	if current && reveal {
 		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
-	if k.tonal {
-		s.tonalNav(row, label, svg, path, current)
-		return
-	}
-	rowAttrs := []style.Attr{style.Cursor(style.CursorPointer), style.Gap(12), style.Justify(style.Start)}
-	row.Style(rowAttrs...)
+}
+
+// navButton shares the rail's icon, hit area and feedback between pages
+// and the folded rail's search and playlist controls.
+func (s *shell) navButton(key, label string, svg *ui.SVG, current bool) ui.Element {
+	k := &s.lk
+	row := s.buttonBase().Key(key).Label(label).Style(style.Cursor(style.CursorPointer))
 	if s.railFolded() {
 		row.Tooltip(label)
 	}
-	row.OnClick(func() {
-		s.navigate(path)
-	})
+	if k.tonal {
+		s.tonalNav(row, label, svg, current)
+		return row
+	}
+	row.Style(style.Gap(12), style.Justify(style.Start))
 	row.Children(func() {
 		boxAttrs := []style.Attr{style.Width(42), style.Height(42), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(k.radiusSm), style.BorderWidth(2), style.BorderColor(k.outline)}
 		ink := k.text
@@ -399,33 +402,33 @@ func (s *shell) navEntry(key, label string, svg *ui.SVG, path string, current, r
 			ui.Text(label).Style(style.FontSize(17*k.scale), style.Font(font), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0)).Tooltip(label)
 		}
 	})
+	return row
 }
 
-// tonalEntry is the height of a page's entry in the rail of tonal
-// controls.
-func (k *look) tonalEntry() float32 { return min(56, k.row-8) }
+func (k *look) entryHeight() float32 {
+	if k.tonal {
+		return min(56, k.row-8)
+	}
+	return 42
+}
 
 // leastEntry is the least height of a page's entry in the rail: a tonal
 // one tightens to tightEntry in a short window, and an outlined one keeps
 // its box.
 func (s *shell) leastEntry() float32 {
-	if s.lk.tonal {
-		return min(s.lk.tonalEntry(), tightEntry)
-	}
-	return 42
+	return min(s.lk.entryHeight(), tightEntry)
 }
 
 // tonalNav is a page of the rail as tonal controls show it: its icon and
 // label, the current one on an indicator in the fill of what is chosen,
 // which grows from the middle on the theme's spring as it becomes current.
-func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string, current bool) {
+func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, current bool) {
 	k := &s.lk
 	folded := s.railFolded()
-	h := k.tonalEntry()
+	h := k.entryHeight()
 	rowAttrs := []style.Attr{style.Height(h), style.MinHeight(s.leastEntry()), style.Shrink(1), style.Gap(14), style.Padding(0, 16), style.Justify(style.Start), style.Radius(k.round(h))}
 	if folded {
 		rowAttrs = append(rowAttrs, style.Padding(0), style.Justify(style.Center))
-		row.Tooltip(label)
 	}
 	if !current {
 		rowAttrs = append(rowAttrs,
@@ -434,9 +437,6 @@ func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string,
 		)
 	}
 	row.Style(rowAttrs...)
-	row.OnClick(func() {
-		s.navigate(path)
-	})
 	if current {
 		fill, radius := k.selected, k.round(h)
 		if s.move.posing {
@@ -470,9 +470,23 @@ func (s *shell) tonalNav(row ui.Element, label string, svg *ui.SVG, path string,
 	})
 }
 
+// Keep the same slot when the search field opens over the page.
+func (s *shell) foldedSearch(current bool) {
+	ui.Column().Style(style.Height(s.lk.entryHeight()), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+		ui.Show(s.searchFocused, s.searchField, func() {
+			s.navButton("search", locales.TopbarSearch(), icon("search"), current).OnClick(func() {
+				show := true
+				s.showSuggestions = &show
+				s.focusSearch()
+			})
+		})
+	})
+}
+
 // mixesButton keeps playlists reachable below the folded navigation.
 func (s *shell) mixesButton(path string) {
-	b := s.iconButton("rail-mixes", "mixes", locales.RailYourMixes(), false, 22).Style(style.Width(mixesButtonSize), style.Height(mixesButtonSize), style.NoShrink(true))
+	current := strings.HasPrefix(path, playlistPath(media.ID(media.SourceLocal, "")))
+	b := s.navButton("rail-mixes", locales.RailYourMixes(), icon("mixes"), current).Style(style.NoShrink(true))
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		m.Item(locales.RailNewMix()).OnClick(s.newMix)
 		m.Separator()

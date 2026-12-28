@@ -165,7 +165,9 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 		pluginCtx:    pluginCtx,
 		pluginCancel: pluginCancel,
 	}
+	b.PluginSources().StartProviders(nil)
 	b.player = player.New(tuiPlayerServices{b}, lazyAudioStream{b}, tuiConnectDevice{b}, qf.Get())
+	b.syncPlugins()
 	return b, nil
 }
 
@@ -217,7 +219,7 @@ func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
 }
 
 func (b *StandaloneBackend) Settings() settings.Settings {
-	return b.settingsFile.Get().Clean()
+	return b.PluginSources().WithProviders(b.settingsFile.Get()).Clean()
 }
 
 func (b *StandaloneBackend) Snapshot() tui.Snapshot {
@@ -336,17 +338,21 @@ func (b *StandaloneBackend) MixyunPlaylists() []media.Playlist { return b.librar
 func (b *StandaloneBackend) History() []media.Track            { return b.library.RecentTracks(100) }
 
 func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.ServicePlaylistGroup, error) {
+	b.syncPlugins()
+	st := b.Settings()
 	var groups []tui.ServicePlaylistGroup
 	var errs []string
 
-	if yt := b.getYouTube(); yt.SignedIn() {
+	if st.MediaOn(media.SourceYouTube) && b.getYouTube().SignedIn() {
+		yt := b.getYouTube()
 		if pls, err := yt.LibraryPlaylists(ctx); err == nil && len(pls) > 0 {
 			groups = append(groups, tui.ServicePlaylistGroup{Service: "YouTube Music", Playlists: pls})
 		} else if err != nil {
 			errs = append(errs, "YouTube: "+err.Error())
 		}
 	}
-	if sp := b.getSpotify(); sp.SignedIn() {
+	if st.MediaOn(media.SourceSpotify) && b.getSpotify().SignedIn() {
+		sp := b.getSpotify()
 		if pls, err := sp.MyPlaylists(ctx, b.spotifyUserID(ctx)); err == nil && len(pls) > 0 {
 			groups = append(groups, tui.ServicePlaylistGroup{Service: "Spotify", Playlists: pls})
 		} else if err != nil {
@@ -363,8 +369,10 @@ func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.Service
 			}
 		}
 	}
-	if nd := b.getNavidrome(); navidromeSignedIn(nd) {
-		if albums, err := nd.Albums(ctx); err == nil && len(albums) > 0 {
+	if st.MediaOn(media.SourceNavidrome) && navidromeSignedIn(b.getNavidrome()) {
+		nd := b.getNavidrome()
+		page, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).NavidromeLibrary(ctx, nd, "albums", "")
+		if albums := page.Albums; err == nil && len(albums) > 0 {
 			pls := make([]media.Playlist, 0, min(len(albums), 50))
 			for _, al := range albums[:min(len(albums), 50)] {
 				pls = append(pls, media.Playlist{
@@ -421,6 +429,9 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 	if err != nil {
 		return nil, err
 	}
+	if !b.Settings().MediaOn(src) {
+		return nil, errPluginSourceOff
+	}
 	if _, _, ok := media.ParsePluginSource(src); ok {
 		b.syncPlugins()
 		pl, err := b.PluginSources().Playlist(ctx, src, native)
@@ -434,7 +445,7 @@ func (b *StandaloneBackend) PlaylistTracks(ctx context.Context, id string) ([]me
 		pl, err := b.getSpotify().Playlist(ctx, native, b.spotifyUserID(ctx))
 		return pl.Tracks, err
 	case media.SourceNavidrome:
-		al, err := b.getNavidrome().Album(ctx, native)
+		al, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).NavidromeAlbum(ctx, b.getNavidrome(), native)
 		return al.Tracks, err
 	case media.SourceJellyfin:
 		return b.jellyfinPlaylistTracks(ctx, native)
@@ -453,6 +464,9 @@ func (b *StandaloneBackend) AlbumTracks(ctx context.Context, id string) ([]media
 	if err != nil {
 		return nil, err
 	}
+	if !b.Settings().MediaOn(src) {
+		return nil, errPluginSourceOff
+	}
 	switch src {
 	case media.SourceYouTube:
 		al, err := b.getYouTube().Album(ctx, native)
@@ -461,7 +475,7 @@ func (b *StandaloneBackend) AlbumTracks(ctx context.Context, id string) ([]media
 		al, err := b.getSpotify().Album(ctx, native)
 		return al.Tracks, err
 	case media.SourceNavidrome:
-		al, err := b.getNavidrome().Album(ctx, native)
+		al, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).NavidromeAlbum(ctx, b.getNavidrome(), native)
 		return al.Tracks, err
 	case media.SourceFile:
 		if lf := b.getLocalFiles(); lf != nil {
@@ -478,6 +492,9 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 	if err != nil {
 		return nil, err
 	}
+	if !b.Settings().MediaOn(src) {
+		return nil, errPluginSourceOff
+	}
 	switch src {
 	case media.SourceYouTube:
 		ar, err := b.getYouTube().Artist(ctx, native)
@@ -486,10 +503,10 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 		ar, err := b.getSpotify().Artist(ctx, native)
 		return ar.TopTracks, err
 	case media.SourceNavidrome:
-		ar, err := b.getNavidrome().Artist(ctx, native)
+		ar, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).NavidromeArtist(ctx, b.getNavidrome(), native)
 		var tracks []media.Track
 		for _, al := range ar.Albums {
-			if full, err := b.getNavidrome().Album(ctx, strings.TrimPrefix(al.ID, string(media.SourceNavidrome)+":")); err == nil {
+			if full, err := (catalog.ProviderSearch{Registry: b.PluginSources()}).NavidromeAlbum(ctx, b.getNavidrome(), strings.TrimPrefix(al.ID, "nd:")); err == nil {
 				tracks = append(tracks, full.Tracks...)
 			}
 		}
@@ -506,18 +523,8 @@ func (b *StandaloneBackend) ArtistTracks(ctx context.Context, id string) ([]medi
 
 // SearchFuncs initializes only enabled clients. A retry asks for one source.
 func (b *StandaloneBackend) SearchFuncs(only media.Source) catalog.SearchFuncs {
-	return b.searchFuncs(only, searchNavidrome)
-}
-
-func (b *StandaloneBackend) terminalSearch(only media.Source) catalog.SearchFuncs {
-	return b.searchFuncs(only, func(ctx context.Context, nd *subsonic.Client, q string) (media.SearchResults, error) {
-		return nd.SearchTracks(ctx, q)
-	})
-}
-
-func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context.Context, *subsonic.Client, string) (media.SearchResults, error)) catalog.SearchFuncs {
 	b.syncPlugins()
-	fn := b.builtinSearchFuncs(only, searchND)
+	fn := b.builtinSearchFuncs(only)
 	for _, entry := range b.PluginSources().List() {
 		source := entry.Source
 		if only != "" && only != source {
@@ -533,35 +540,32 @@ func (b *StandaloneBackend) searchFuncs(only media.Source, searchND func(context
 	return fn
 }
 
-func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(context.Context, *subsonic.Client, string) (media.SearchResults, error)) catalog.SearchFuncs {
+func (b *StandaloneBackend) builtinSearchFuncs(only media.Source) catalog.SearchFuncs {
 	set := b.Settings()
 	fn := catalog.SearchFuncs{Settings: set}
+	providers := catalog.ProviderSearch{Registry: b.PluginSources()}
 	want := func(source media.Source) bool { return (only == "" || only == source) && set.MediaOn(source) }
 	if want(media.SourceFile) {
-		fn.Register(media.SourceFile, func(_ context.Context, q string) (media.SearchResults, error) {
+		fn.Register(media.SourceFile, func(ctx context.Context, q string) (media.SearchResults, error) {
 			if lf := b.getLocalFiles(); lf != nil {
-				return lf.Search(q, 30), nil
+				return providers.Index(ctx, settings.SourceFiles, q, 30, lf.Search)
 			}
 			return catalog.EmptyResults(), nil
 		})
 	}
 	if want(media.SourceYouTube) {
-		fn.Register(media.SourceYouTube, b.getYouTube().SearchAll)
+		fn.Register(media.SourceYouTube, providers.Music(b.getYouTube()))
 	}
 	if want(media.SourceSpotify) {
 		sp := b.getSpotify()
 		if sp.SignedIn() {
 			fn.SpotifySignedIn = true
-			fn.Register(media.SourceSpotify, func(ctx context.Context, q string) (media.SearchResults, error) {
-				return sp.Search(ctx, q, b.spotifyUserID(ctx))
-			})
+			fn.Register(media.SourceSpotify, providers.Spotify(sp, b.spotifyUserID))
 		}
 	}
 	if want(media.SourceNavidrome) {
 		if nd := b.getNavidrome(); navidromeSignedIn(nd) {
-			fn.Register(media.SourceNavidrome, func(ctx context.Context, q string) (media.SearchResults, error) {
-				return searchND(ctx, nd, q)
-			})
+			fn.Register(media.SourceNavidrome, providers.Navidrome(nd))
 		}
 	}
 	if want(media.SourceJellyfin) {
@@ -573,39 +577,6 @@ func (b *StandaloneBackend) builtinSearchFuncs(only media.Source, searchND func(
 }
 
 func (b *StandaloneBackend) RecordSearch(query string) { _ = b.library.AddSearch(query) }
-
-func searchNavidrome(ctx context.Context, nd *subsonic.Client, query string) (media.SearchResults, error) {
-	q := strings.ToLower(strings.TrimSpace(query))
-	out := catalog.EmptyResults()
-	if q == "" {
-		return out, nil
-	}
-	albums, err := nd.Albums(ctx)
-	if err != nil {
-		return out, err
-	}
-	for _, al := range albums {
-		if strings.Contains(strings.ToLower(al.Title), q) {
-			out.Albums = append(out.Albums, al)
-			continue
-		}
-		for _, ar := range al.Artists {
-			if strings.Contains(strings.ToLower(ar.Name), q) {
-				out.Albums = append(out.Albums, al)
-				break
-			}
-		}
-	}
-	artists, err := nd.Artists(ctx)
-	if err == nil {
-		for _, ar := range artists {
-			if strings.Contains(strings.ToLower(ar.Name), q) {
-				out.Artists = append(out.Artists, ar)
-			}
-		}
-	}
-	return out, nil
-}
 
 // lyricsOf returns a track's lyrics, before the translation the settings
 // ask for, the romanization and the timing the display applies: the
@@ -621,7 +592,7 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 	}
 	var localLyr lyrics.Lyrics
 	hasLocal := false
-	if track.Source == media.SourceFile {
+	if track.Source == media.SourceFile && set.MediaOn(media.SourceFile) {
 		if lf := b.getLocalFiles(); lf != nil {
 			var filePaths []string
 			if p, ok := lf.FileOf(track.ID); ok {
@@ -657,6 +628,9 @@ func (b *StandaloneBackend) lyricsOf(ctx context.Context, track media.Track) (ly
 			return b.lrclib.Get(ctx, q)
 		},
 		settings.LyricsYouTubeMusic: func(ctx context.Context, t media.Track, _ lyrics.Query) (lyrics.Lyrics, error) {
+			if !set.MediaOn(media.SourceYouTube) {
+				return lyrics.Lyrics{}, lyricssources.ErrNotAsked
+			}
 			ytTrack := t
 			if t.Source != media.SourceYouTube {
 				var err error
@@ -732,12 +706,12 @@ func (b *StandaloneBackend) builtinAccounts() []control.Account {
 			jfDetail += " · user access token needed for playlists"
 		}
 	}
-	return []control.Account{
+	return control.InstalledAccounts(b.Settings(), []control.Account{
 		{ID: "youtube", Name: "YouTube Music", SignedIn: yt.SignedIn()},
 		{ID: "spotify", Name: "Spotify", SignedIn: sp.SignedIn()},
 		{ID: "navidrome", Name: "Navidrome", SignedIn: ndServer != "", Detail: ndDetail},
 		{ID: "jellyfin", Name: "Jellyfin", SignedIn: jf.Server != "" && jf.Token != "", Detail: jfDetail},
-	}
+	})
 }
 
 func navidromeSignedIn(nd *subsonic.Client) bool {
@@ -834,6 +808,9 @@ func (b *StandaloneBackend) getNavidrome() *subsonic.Client {
 }
 
 func (b *StandaloneBackend) getLocalFiles() *localfiles.Index {
+	if !b.Settings().MediaOn(media.SourceFile) {
+		return nil
+	}
 	b.localOnce.Do(func() {
 		idx, err := localfiles.Open(
 			filepath.Join(b.dirs.Data, "local-files.json"),
@@ -1041,6 +1018,9 @@ type tuiPlayerServices struct{ b *StandaloneBackend }
 func (s tuiPlayerServices) Prepare(ctx context.Context, track media.Track) (player.Source, error) {
 	if track.RecordingSource().Info().Playback == media.SpotifyPlayback && s.b.Settings().SpotifyPlayback == settings.SpotifyPlaybackConnect {
 		track.Source = media.SourceSpotify
+		if _, err := s.b.PluginSources().Playback(ctx, track, s.b.Settings(), false); err != nil {
+			return player.Source{}, err
+		}
 		return player.Source{Mode: player.ModeConnect, Track: track}, nil
 	}
 	return s.PrepareStream(ctx, track)
@@ -1050,6 +1030,15 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 	track.Source = track.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return s.b.preparePluginStream(ctx, track)
+	}
+	config := s.b.Settings()
+	if !config.TrackOn(track) {
+		return player.Source{}, pluginsources.ErrProviderMissing
+	}
+	if track.Source != media.SourceSpotify {
+		if _, err := s.b.PluginSources().Playback(ctx, track, config, true); err != nil {
+			return player.Source{}, err
+		}
 	}
 	switch track.Source.Info().Playback {
 	case media.NoPlayback:
@@ -1068,6 +1057,11 @@ func (s tuiPlayerServices) PrepareStream(ctx context.Context, track media.Track)
 	s.b.initStream()
 	if k, ok := s.b.downloads.Lookup(track.ID); ok {
 		return player.Source{Mode: player.ModeStream, URL: "stream://mixyun" + stream.Path(k.Video), Track: k.Track}, nil
+	}
+	if track.Source == media.SourceSpotify {
+		if _, err := s.b.PluginSources().Playback(ctx, track, config, true); err != nil {
+			return player.Source{}, err
+		}
 	}
 	matched, err := s.b.matcher.Match(ctx, track)
 	if err != nil {

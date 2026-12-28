@@ -206,6 +206,10 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 		{ID: "sp:2", Source: media.SourceSpotify, Title: "Song Two", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 200000},
 	}
 	d := startRemoteDesktop(t, tracks)
+	removeMusic, err := d.a.PluginSources().RegisterProvider("youtube-music", func(context.Context, string, any) (json.RawMessage, error) { return json.Marshal("yt") })
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := d.prefs.Update(func(s *settings.Settings) {
 		s.Lyrics.LyricsSources = lyricsSourcesOnly(settings.LyricsLRCLIB)
 	}); err != nil {
@@ -280,20 +284,15 @@ func TestRemoteTuiFollowsDesktopSettings(t *testing.T) {
 	}
 	before := d.p.State()
 
-	// Turning a music source off is a settings change too: the TUI reloads
-	// the settings once and fetches the current and next tracks again.
+	// Unregistering a provider changes the runtime snapshot without writing settings.json.
 	readsBeforeSource := reads.Load()
-	if _, err := d.prefs.Update(func(s *settings.Settings) {
-		s.SourcesOff = append(s.SourcesOff, settings.SourceYouTubeMusic)
-	}); err != nil {
-		t.Fatal(err)
-	}
+	removeMusic()
 	waitUntil(t, "lyrics refetched after a source was turned off", 5*time.Second, func() bool {
-		return lrcAsks.Load() == 4 && reads.Load() == readsBeforeSource+1
+		return lrcAsks.Load() == 4 && reads.Load() == readsBeforeSource
 	})
 	time.Sleep(250 * time.Millisecond)
-	if got := reads.Load(); got != readsBeforeSource+1 {
-		t.Errorf("settings.json read %d times after the source switch, want %d", got, readsBeforeSource+1)
+	if got := reads.Load(); got != readsBeforeSource {
+		t.Errorf("settings.json read %d times after the source switch, want %d", got, readsBeforeSource)
 	}
 	if rb.Settings().SourceOn(settings.SourceYouTubeMusic) {
 		t.Error("remote TUI still sees the source on after the desktop turned it off")

@@ -42,7 +42,7 @@ func TestWelcomeFirstRun(t *testing.T) {
 	// Next has the focus, for Enter; Shift+Tab reaches Back before it.
 	tt.Key(0, ui.KeyEnter)
 	tt.Advance(time.Second)
-	if !tt.HasText("Step 2 of 4") || !tt.HasText(locales.SourcesGroup()) {
+	if !tt.HasText("Step 2 of 4") || !tt.HasText(locales.PluginSettingsGetPlugins()) {
 		t.Fatalf("Next shows %q", tt.Texts())
 	}
 	tt.Key(ui.Shift, ui.KeyTab)

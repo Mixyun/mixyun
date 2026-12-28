@@ -72,7 +72,7 @@ func (c *Collection) LikeTracks(tracks []media.Track) (int, error) {
 // syncSpotifyLike saves a Spotify track to the user's Spotify library, or
 // removes it, when they signed in.
 func (a *App) syncSpotifyLike(ctx context.Context, track media.Track, liked bool) {
-	if track.Source != media.SourceSpotify || !a.spotify.SignedIn() {
+	if track.Source != media.SourceSpotify || !a.mediaOn(media.SourceSpotify) || !a.spotify.SignedIn() {
 		return
 	}
 	uri := spotify.TrackURI(track)
@@ -166,6 +166,9 @@ func (c *Collection) AddToPlaylist(ctx context.Context, id string, tracks []medi
 	source, native, err := media.ParseID(id)
 	if err != nil {
 		return err
+	}
+	if !c.a.mediaOn(source) {
+		return errSourceUnavailable
 	}
 	if source == media.SourceSpotify {
 		var uris []string
@@ -273,6 +276,9 @@ type TrackPage struct {
 
 // SpotifyLikedTracks returns a page of the user's liked songs on Spotify.
 func (c *Collection) SpotifyLikedTracks(ctx context.Context, offset int) (TrackPage, error) {
+	if !c.a.mediaOn(media.SourceSpotify) {
+		return TrackPage{}, errSourceUnavailable
+	}
 	tracks, total, err := c.a.spotify.SavedTracks(ctx, offset)
 	return TrackPage{Tracks: tracks, Total: total}, err
 }
@@ -280,15 +286,24 @@ func (c *Collection) SpotifyLikedTracks(ctx context.Context, offset int) (TrackP
 // SpotifyPlaylists returns the playlists the user made or follows on
 // Spotify.
 func (c *Collection) SpotifyPlaylists(ctx context.Context) ([]media.Playlist, error) {
+	if !c.a.mediaOn(media.SourceSpotify) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.spotify.MyPlaylists(ctx, c.a.spotifyUserID(ctx))
 }
 
 // SpotifyAlbums returns the albums the user saved on Spotify.
 func (c *Collection) SpotifyAlbums(ctx context.Context) ([]media.Album, error) {
+	if !c.a.mediaOn(media.SourceSpotify) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.spotify.SavedAlbums(ctx)
 }
 
 // SpotifyArtists returns the artists the user follows on Spotify.
 func (c *Collection) SpotifyArtists(ctx context.Context) ([]media.Artist, error) {
+	if !c.a.mediaOn(media.SourceSpotify) {
+		return nil, errSourceUnavailable
+	}
 	return c.a.spotify.FollowedArtists(ctx)
 }

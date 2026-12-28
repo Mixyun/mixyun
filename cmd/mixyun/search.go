@@ -35,18 +35,19 @@ const (
 	// YouTube Music doesn't list.
 	youtubeScope
 	jellyfinScope
+	navidromeScope
 	// Plugin scopes follow the built-in services and YouTube videos.
 	pluginScopeBase
 )
 
 // searchScopeLabels follows the order of scopeSources after All.
 func searchScopeLabels() []string {
-	return []string{locales.SearchScopeAll(), "Spotify", "YouTube Music", "YouTube", "Jellyfin"}
+	return []string{locales.SearchScopeAll(), "Spotify", "YouTube Music", "YouTube", "Jellyfin", "Navidrome"}
 }
 
 // scopeSources are the sources of the scopes past allScope, in their
 // order.
-var scopeSources = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceJellyfin}
+var scopeSources = []string{settings.SourceSpotify, settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceJellyfin, settings.SourceNavidrome}
 
 // searchScopes are the scopes the search offers, of the services on: All,
 // then each of theirs, or, with one service on, that one's alone.
@@ -55,6 +56,9 @@ func (s *shell) searchScopes() []int {
 	accounts := s.accounts()
 	for i, src := range scopeSources {
 		if !s.set.SourceOn(src) {
+			continue
+		}
+		if src == settings.SourceNavidrome && !accounts.Navidrome.SignedIn {
 			continue
 		}
 		if src == settings.SourceJellyfin && (!accounts.Jellyfin.SignedIn || accounts.Jellyfin.LibraryID == "") {
@@ -83,28 +87,11 @@ func (s *shell) ofSourcesOn(r app.SearchResponse) app.SearchResponse {
 	if !s.sourceOn(media.SourceYouTube) {
 		r.YouTube = media.SearchResults{}
 	}
-	if r.Additional == nil {
-		return r
-	}
-	clone := false
 	for source := range r.Additional {
-		if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
-			clone = true
+		if !s.searchSourceEnabled(source) {
+			r.Additional = maps.Clone(r.Additional)
+			maps.DeleteFunc(r.Additional, func(src media.Source, _ media.SearchResults) bool { return !s.searchSourceEnabled(src) })
 			break
-		}
-	}
-	if !clone && !s.sourceOn(media.SourceJellyfin) {
-		clone = true
-	}
-	if clone {
-		r.Additional = maps.Clone(r.Additional)
-		if !s.sourceOn(media.SourceJellyfin) {
-			delete(r.Additional, media.SourceJellyfin)
-		}
-		for source := range r.Additional {
-			if _, _, plugin := media.ParsePluginSource(source); plugin && !s.pluginSourceOn(source) {
-				delete(r.Additional, source)
-			}
 		}
 	}
 	if len(r.Aggregated) > 0 {
@@ -135,6 +122,8 @@ func interleave[T any](lists ...[]T) []T {
 // 2 YouTube Music. YouTube's own search is asked apart, by youtubeResults.
 func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source) media.SearchResults {
 	switch scope {
+	case navidromeScope:
+		return r.Additional[media.SourceNavidrome]
 	case jellyfinScope:
 		return r.Additional[media.SourceJellyfin]
 	case spotifyScope:
@@ -146,10 +135,10 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 		return r.Additional[source]
 	}
 	tracks := [][]media.Track{r.Spotify.Tracks, r.YouTube.Tracks,
-		r.Additional[media.SourceJellyfin].Tracks}
+		r.Additional[media.SourceJellyfin].Tracks, r.Additional[media.SourceNavidrome].Tracks}
 	videos := [][]media.Track{r.Spotify.Videos, r.YouTube.Videos}
-	albums := [][]media.Album{r.Spotify.Albums, r.YouTube.Albums}
-	artists := [][]media.Artist{r.Spotify.Artists, r.YouTube.Artists}
+	albums := [][]media.Album{r.Spotify.Albums, r.YouTube.Albums, r.Additional[media.SourceNavidrome].Albums}
+	artists := [][]media.Artist{r.Spotify.Artists, r.YouTube.Artists, r.Additional[media.SourceNavidrome].Artists}
 	playlists := [][]media.Playlist{r.Spotify.Playlists, r.YouTube.Playlists}
 	for _, source := range pluginSources {
 		found := r.Additional[source]
@@ -415,19 +404,19 @@ func (s *shell) searchPage(q string) {
 			case "all":
 				if len(r.Artists) > 0 {
 					s.shelf("artists", locales.SearchArtists(), func() {
-						for i, a := range r.Artists {
-							s.artistTile("artist-"+count(i), a)
-						}
+						s.nearShelfTiles("artist", len(r.Artists), func(i int) {
+							s.artistTile("artist-"+count(i), r.Artists[i])
+						})
 					})
 				}
 				if len(r.Albums) > 0 {
-					s.shelf("albums", locales.SearchAlbums(), func() { s.albumTiles("album", r.Albums) })
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("album", r.Albums) })
 				}
 				if len(r.Playlists) > 0 {
 					s.shelf("playlists", locales.SearchPlaylists(), func() {
-						for i, p := range r.Playlists {
-							s.playlistTile("playlist-"+count(i), p)
-						}
+						s.nearShelfTiles("playlist", len(r.Playlists), func(i int) {
+							s.playlistTile("playlist-"+count(i), r.Playlists[i])
+						})
 					})
 				}
 			case "albums":
@@ -578,9 +567,7 @@ func (s *shell) recentSearches() {
 		ui.Column().Style(style.Gap(16), style.Margin(0, 0, 48)).Children(func() {
 			ui.Text(k.words(locales.SearchFindAnything())).Style(style.FontSize(k.bigSize()), style.FontWeight(style.Weight(k.displayWeight())), style.Font(k.display), style.TextColor(k.accent))
 			ui.Text(locales.SearchIntro()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640))
-			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(func() {
-				s.searchBox.Focus()
-			})
+			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(s.focusSearch)
 		})
 	} else {
 		if s.sourceOn(media.SourceYouTube) {

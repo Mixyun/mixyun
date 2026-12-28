@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -209,7 +210,15 @@ func (s *Addons) InstallFrom(ctx context.Context, sourceURL string, kind addons.
 	if err := s.a.addons.Install(ctx, r, kind, id); err != nil {
 		return addons.Inventory{}, err
 	}
-	return s.Reload(), nil
+	inv := s.Reload()
+	if kind == addons.KindPlugin && slices.ContainsFunc(inv.Plugins, func(p addons.Plugin) bool { return p.ID == id && p.Source != "" }) {
+		_, err = (&Preferences{s.a}).Update(func(st *settings.Settings) {
+			if !slices.Contains(st.EnabledPlugins, id) {
+				st.EnabledPlugins = append(slices.Clone(st.EnabledPlugins), id)
+			}
+		})
+	}
+	return inv, err
 }
 
 // Uninstall removes an add-on the user installed.
@@ -217,7 +226,14 @@ func (s *Addons) Uninstall(kind addons.Kind, id string) (addons.Inventory, error
 	if err := s.a.addons.Uninstall(kind, id); err != nil {
 		return addons.Inventory{}, err
 	}
-	return s.Reload(), nil
+	inv := s.Reload()
+	if kind == addons.KindPlugin && slices.Contains(s.a.settings.Get().EnabledPlugins, id) {
+		_, err := (&Preferences{s.a}).Update(func(st *settings.Settings) {
+			st.EnabledPlugins = slices.DeleteFunc(slices.Clone(st.EnabledPlugins), func(key string) bool { return key == id })
+		})
+		return inv, err
+	}
+	return inv, nil
 }
 
 // OpenFolder opens the folder of the user's add-ons of a kind, where they

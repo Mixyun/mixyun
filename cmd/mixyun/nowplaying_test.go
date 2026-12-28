@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 	"github.com/fzn0x/mixmusic/lyrics"
@@ -109,6 +110,58 @@ func TestNowPlayingPointerControls(t *testing.T) {
 	}
 }
 
+func TestNowPlayingPointerMenus(t *testing.T) {
+	outputs := []app.OutputDevice{{ID: "hp", Name: "Headphones"}, {ID: "sp", Name: "Speakers", Default: true}}
+	for _, tc := range []struct{ button, item string }{
+		{locales.SpeedTitle(), "1.5×"},
+		{locales.OutputChoiceButton(locales.OutputChoiceSystemDefault()), "Headphones"},
+		{locales.RailYourMixes(), locales.RailLikedSongs()},
+	} {
+		t.Run(tc.button, func(t *testing.T) {
+			s := miniShell(t, outputs)
+			tt := tester(t, s)
+			// Exercise the in-window device menu alongside the speed and mixes popovers.
+			tt.SetSystemMenus(false)
+			settleOutput(t, s, tt)
+			show(s, tt, "/now-playing")
+			tt.MoveTo(ui.Point{X: 900, Y: 410})
+			tt.Frame()
+			tt.Advance(controlsFade.Duration)
+			click(t, s, tt, tc.button)
+			item, ok := tt.Find(tc.item)
+			if !ok {
+				t.Fatalf("menu did not show %q", tc.item)
+			}
+			tt.MoveTo(item.Center())
+			tt.Frame()
+			tt.Advance(playbackIdle + time.Second)
+			if r, ok := tt.Find(tc.item); !ok || r != item {
+				t.Fatalf("after hovering %q, got %v (found=%v), want %v", tc.item, r, ok, item)
+			}
+			tt.ClickAt(item.Center())
+			tt.Frame()
+			switch tc.button {
+			case locales.SpeedTitle():
+				if got := s.svc.Preferences.Get().SongSpeed; got != 1.5 {
+					t.Fatalf("song speed = %v", got)
+				}
+				tt.Advance(playbackIdle + time.Second)
+				if r, ok := tt.Find(locales.TopbarBack()); ok && r.H > 0 {
+					t.Fatal("top bar stayed visible after choosing a speed")
+				}
+			case locales.RailYourMixes():
+				if got := s.router.Path(); got != "/library/liked" {
+					t.Fatalf("opened %q", got)
+				}
+			case locales.OutputChoiceButton(locales.OutputChoiceSystemDefault()):
+				if got := s.svc.Preferences.Get().OutputDevice.ID; got != "hp" {
+					t.Fatalf("output device = %q", got)
+				}
+			}
+		})
+	}
+}
+
 func TestNowPlayingQueueLayout(t *testing.T) {
 	s := markedShell(t)
 	tt := testerOf(t, s, 1067, 730)
@@ -178,6 +231,37 @@ func TestNowPlayingCentersSongEnds(t *testing.T) {
 		if y := r.Y + r.H/2; !ok || y < 430 || y > 470 {
 			t.Errorf("%q at %v, want center near 450", line.Text, r)
 		}
+	}
+}
+
+func TestNowPlayingGlidesBetweenLines(t *testing.T) {
+	var lines []lyrics.Line
+	for i := range 24 {
+		lines = append(lines, lyrics.Line{TimeMs: i * 3000, Text: "line " + count(i)})
+	}
+	s, tt := sungOn(t, "/now-playing", "en", lines, 30*time.Second)
+	tt.Advance(time.Second)
+	center := stageMid(t, tt, "line 10")
+	start := stageMid(t, tt, "line 11")
+	s.p.Time(33*time.Second, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 33*time.Second })
+	tt.Frame()
+	first := stageMid(t, tt, "line 11")
+	tt.Advance(180 * time.Millisecond)
+	mid := stageMid(t, tt, "line 11")
+	// A high-refresh display can exhaust the initial layout guard before
+	// the animation has landed. The next line must still follow the song.
+	s.lyricsView.page.autoFrames = 0
+	tt.Advance(time.Second)
+	end := stageMid(t, tt, "line 11")
+	if stageAbs(first-start) > 3 || mid >= first || mid <= center+3 || stageAbs(end-center) > 3 {
+		t.Fatalf("next line at %v → %v → %v → %v, want a glide to %v", start, first, mid, end, center)
+	}
+	s.p.Time(36*time.Second, 200*time.Second)
+	s.settle(t, func(st player.State) bool { return st.Position == 36*time.Second })
+	tt.Advance(time.Second)
+	if y := stageMid(t, tt, "line 12"); stageAbs(y-center) > 3 {
+		t.Fatalf("after the glide, next line at %v, want %v", y, center)
 	}
 }
 

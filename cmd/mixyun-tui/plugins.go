@@ -87,18 +87,14 @@ func (b *StandaloneBackend) closePlugins() {
 func (b *StandaloneBackend) pluginSourceDisabled(t media.Track) bool {
 	src := t.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(src); !ok {
-		return false
+		return !b.Settings().TrackOn(t)
 	}
 	return !b.PluginSources().Has(src)
 }
 
 func (b *StandaloneBackend) pluginSourceOff(t media.Track) bool {
-	src := t.RecordingSource()
-	if _, _, ok := media.ParsePluginSource(src); !ok {
-		return false
-	}
 	b.syncPlugins()
-	return !b.PluginSources().Has(src)
+	return b.pluginSourceDisabled(t)
 }
 
 func (b *StandaloneBackend) preparePluginStream(ctx context.Context, track media.Track) (player.Source, error) {
@@ -141,7 +137,7 @@ func (s tuiPlayerServices) SourceEnabled(t media.Track) bool {
 	if _, _, plugin := media.ParsePluginSource(source); plugin && !s.b.PluginSources().Has(source) {
 		return false
 	}
-	return s.b.Settings().MediaOn(source)
+	return s.b.Settings().TrackOn(t)
 }
 
 func (s tuiPlayerServices) PluginPreloadValid(src player.Source) bool {
@@ -182,7 +178,7 @@ func (e standalonePluginEnv) RegisterLyricsProvider(string, string, func(context
 }
 
 func (e standalonePluginEnv) SearchBuiltin(ctx context.Context, query string) (any, error) {
-	return catalog.Search(ctx, query, e.b.builtinSearchFuncs("", searchNavidrome))
+	return catalog.Search(ctx, query, e.b.builtinSearchFuncs(""))
 }
 
 func (e standalonePluginEnv) Album(ctx context.Context, id string) (any, error) {

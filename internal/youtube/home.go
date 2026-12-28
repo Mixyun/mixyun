@@ -13,6 +13,10 @@ const maxHomePages = 6
 // Home returns the shelves of YouTube Music's home page: quick picks,
 // mixes, albums and playlists. Signed in, they are the user's own.
 func (c *Client) Home(ctx context.Context) ([]media.Shelf, error) {
+	return c.HomePages(ctx, maxHomePages)
+}
+
+func (c *Client) HomePages(ctx context.Context, pages int) ([]media.Shelf, error) {
 	n, err := c.browse(ctx, "FEmusic_home")
 	if err != nil {
 		return nil, err
@@ -20,7 +24,7 @@ func (c *Client) Home(ctx context.Context) ([]media.Shelf, error) {
 	shelves := parseShelves(n)
 	list := n.get("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer")
 	token := list.get("continuations", 0, "nextContinuationData", "continuation").str()
-	for page := 1; token != "" && page < maxHomePages; page++ {
+	for page := 1; token != "" && page < min(maxHomePages, pages); page++ {
 		more, err := c.call(ctx, "browse", map[string]any{"continuation": token}, nil)
 		if err != nil {
 			break // keep the shelves read so far

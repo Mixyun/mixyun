@@ -24,9 +24,37 @@ type pageMove struct {
 	// fromBar and leaving.
 	coverAnim   *ui.Animated
 	coverRise   *ui.Animated
+	coverScale  *ui.Animated
 	coverArmed  bool
 	moveRev     *ui.Signal[int]
 	leaveCancel func()
+}
+
+// Playback changes rebuild the window content. Keep the spring above that
+// subtree so a remounted sleeve picks up its current scale and velocity.
+func (s *shell) followCoverScale() {
+	c := ui.Current()
+	m := s.playback
+	ui.Watch(func() string {
+		if s.router.Path() != "/now-playing" || len(m.Track.Get().Track.Artwork) == 0 {
+			return ""
+		}
+		return m.Current.Get().UID
+	}, func(uid, _ string) {
+		s.move.coverScale = nil
+		if uid == "" {
+			return
+		}
+		s.move.coverScale = ui.Spring(func() float32 {
+			if c.Preferences().ReduceMotion {
+				return 1
+			}
+			if m.Playing.Get() && !m.Loading.Get() && !m.Buffering.Get() && !m.Waiting.Get() {
+				return 1
+			}
+			return 0.94
+		}, ui.SpringOptions{Duration: motionSlow})
+	})
 }
 
 // markMove wakes the bindings that follow the page's move to or from Now Playing.

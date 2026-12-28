@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/listenbrainz"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -95,15 +96,20 @@ func (s *Accounts) NavidromeLogout(ctx context.Context) error {
 // ask the server to transcode (format, maxBitRate) when people want to
 // save data on it.
 func (a *App) navidromeStream(ctx context.Context, songID string) (stream.Stream, error) {
+	if !a.mediaOn(media.SourceNavidrome) {
+		return stream.Stream{}, errSourceUnavailable
+	}
 	return engine.ResolveNavidromeStream(ctx, a.navidrome, songID)
 }
 
 // NavidromeAlbums returns the albums of the user's Navidrome library.
 func (c *Collection) NavidromeAlbums(ctx context.Context) ([]media.Album, error) {
-	return c.a.navidrome.Albums(ctx)
+	out, err := (catalog.ProviderSearch{Registry: c.a.PluginSources()}).NavidromeLibrary(ctx, c.a.navidrome, "albums", "")
+	return out.Albums, err
 }
 
 // NavidromeArtists returns the artists of the user's Navidrome library.
 func (c *Collection) NavidromeArtists(ctx context.Context) ([]media.Artist, error) {
-	return c.a.navidrome.Artists(ctx)
+	out, err := (catalog.ProviderSearch{Registry: c.a.PluginSources()}).NavidromeLibrary(ctx, c.a.navidrome, "artists", "")
+	return out.Artists, err
 }

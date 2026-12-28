@@ -65,6 +65,7 @@ func (s *readyStream) loaded() []string {
 // proxy serves that at once. So does turning 5.1 on mid-track (#457).
 func TestSurroundStartsInStereo(t *testing.T) {
 	a := newQuietApp(t, nil)
+	testProvider(t, a, "youtube-music", "yt")
 	// No request leaves the computer: yt-dlp alone finds streams, as the
 	// test answers, and nothing asks how loud they are.
 	a.resolver.Direct = nil

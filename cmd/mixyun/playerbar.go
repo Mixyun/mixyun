@@ -616,18 +616,18 @@ func pinAcross(sl ui.Element, pin *ui.Signal[ui.Point]) {
 }
 
 func (s *shell) playerSide() {
-	s.sideControls(false)
+	s.sideControls(false, ui.NewSignal(false))
 }
 
-func (s *shell) playbackExtras() {
+func (s *shell) playbackExtras(speedOpen *ui.Signal[bool]) {
 	ui.Row().Key("playback-extras").Style(style.Gap(4), style.NoShrink(true)).Children(func() {
 		cur, _ := s.st.Current()
 		s.dislikeButton("player-dislike", cur.Track, 18)
-		s.sideControls(true)
+		s.sideControls(true, speedOpen)
 	})
 }
 
-func (s *shell) sideControls(deck bool) {
+func (s *shell) sideControls(deck bool, speedOpen *ui.Signal[bool]) {
 	room := s.outputRoom()
 	if hasSurround(s.st) {
 		s.surroundButton()
@@ -662,7 +662,7 @@ func (s *shell) sideControls(deck bool) {
 	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
 		s.devicesButton()
 	}
-	s.speedButton()
+	s.speedButton(speedOpen)
 	s.outputButton(room)
 	if !deck {
 		s.volumeControl()

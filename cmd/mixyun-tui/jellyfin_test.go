@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"context"
 	"github.com/fzn0x/mixmusic/internal/core/control"
 	"github.com/fzn0x/mixmusic/internal/core/paths"
 	"github.com/fzn0x/mixmusic/internal/core/secrets"
 	"github.com/fzn0x/mixmusic/internal/jellyfin"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
 )
 
 type jellyfinTestKeeper struct {
@@ -196,24 +196,30 @@ func openTerminalJellyfin(t *testing.T, dir string) *StandaloneBackend {
 	return b
 }
 
-func onlyJellyfinSource(t *testing.T, b *StandaloneBackend, on bool) {
+func installTestJellyfin(t *testing.T, b *StandaloneBackend) func() {
 	t.Helper()
-	if err := b.settingsFile.Update(func(st *settings.Settings) error {
-		off := []string{}
-		for _, key := range settings.MusicSources {
-			if key != settings.SourceJellyfin {
-				off = append(off, key)
+	remove, err := b.PluginSources().RegisterProvider("jellyfin", func(_ context.Context, method string, input any) (json.RawMessage, error) {
+		switch method {
+		case "browse":
+			return json.Marshal(map[string]int{"limit": 100})
+		case "search":
+			return json.Marshal(map[string]any{"searchTerm": input, "limit": 50})
+		case "results":
+			data := input.(map[string]any)
+			cred := jellyfinCredential{ServerID: data["server"].(string), LibraryID: data["library"].(string)}
+			var out media.SearchResults
+			for _, item := range data["items"].([]jellyfin.Item) {
+				out.Tracks = append(out.Tracks, jellyfinTrack(cred, item))
 			}
+			return json.Marshal(out)
+		default:
+			return json.Marshal("jf")
 		}
-		if !on {
-			off = append(off, settings.SourceJellyfin)
-		}
-		st.SourcesOff = off
-		*st = st.Clean()
-		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return remove
 }
 
 func seedTerminalJellyfin(t *testing.T, b *StandaloneBackend, keeper *jellyfinTestKeeper, cred jellyfinCredential) {
@@ -232,7 +238,8 @@ func TestTerminalJellyfinCLISearchPlayAndSeek(t *testing.T) {
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
 	defer b.Flush()
-	onlyJellyfinSource(t, b, true)
+	remove := installTestJellyfin(t, b)
+	defer remove()
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
 	})
@@ -241,7 +248,7 @@ func TestTerminalJellyfinCLISearchPlayAndSeek(t *testing.T) {
 		t.Fatalf("standalone search sources = %v", sources)
 	}
 	stop, err := control.Listen(b.dirs.Data, "tui", control.Service{
-		Player: b.player, Settings: b.Settings, Search: b.terminalSearch,
+		Player: b.player, Settings: b.Settings, Search: b.SearchFuncs,
 		Lookup: control.Clients{Jellyfin: b.jellyfinLookupNative}.Lookup,
 	})
 	if err != nil {
@@ -324,7 +331,8 @@ func TestTerminalJellyfinSourceOffAndRestart(t *testing.T) {
 	f := newTerminalJellyfinFixture(t, "srv-a", "tok-a")
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
-	onlyJellyfinSource(t, b, true)
+	remove := installTestJellyfin(t, b)
+	defer remove()
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
 	})
@@ -338,7 +346,7 @@ func TestTerminalJellyfinSourceOffAndRestart(t *testing.T) {
 	if err := b.player.WaitPending(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	onlyJellyfinSource(t, b, false)
+	remove()
 	items, streams := f.counts()
 	notices := watchNotices(t, b)
 	if _, err := b.jellyfinSearch(t.Context(), "blue"); !errors.Is(err, errJellyfinOff) {
@@ -382,7 +390,8 @@ func TestTerminalJellyfinIsolationRestartAndLogout(t *testing.T) {
 	f := newTerminalJellyfinFixture(t, "srv-a", "tok-a")
 	keeper := newJellyfinTestKeeper()
 	b := openTerminalJellyfin(t, dir)
-	onlyJellyfinSource(t, b, true)
+	remove := installTestJellyfin(t, b)
+	defer remove()
 	seedTerminalJellyfin(t, b, keeper, jellyfinCredential{
 		Server: f.server.URL, Token: "tok-a", ServerID: "srv-a", LibraryID: "lib-shared", LibraryName: "Music",
 	})
@@ -456,6 +465,7 @@ func TestTerminalJellyfinIsolationRestartAndLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted := openTerminalJellyfin(t, dir)
+	installTestJellyfin(t, restarted)
 	restarted.keeper = keeper
 	restarted.getJellyfin()
 	if got := restarted.jellyfinCredentialState(); got.LibraryID != "lib-other" || got.ServerID != "srv-b" {
@@ -478,6 +488,7 @@ func TestTerminalJellyfinIsolationRestartAndLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	afterLogout := openTerminalJellyfin(t, dir)
+	installTestJellyfin(t, afterLogout)
 	defer afterLogout.Flush()
 	afterLogout.keeper = keeper
 	afterLogout.getJellyfin()

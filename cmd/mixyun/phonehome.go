@@ -69,11 +69,13 @@ func (s *shell) phoneMusicLink(key, title, caption string, glyph *ui.SVG, path s
 	})
 }
 
-func (s *shell) phoneStartMusic() {
+func (s *shell) phoneStartMusic(showPlugins bool) {
 	s.sectionTitle(locales.HomeStartHere())
 	s.listGroup(func() {
 		s.listRow("home-accounts", locales.SettingsTabAccounts(), icon("user"), "/settings/accounts")
-		s.listRow("home-sources", locales.MarketplaceSources(), icon("disc"), "/marketplace/sources")
+		if showPlugins {
+			s.listRow("home-plugins", locales.PluginSettingsGetPlugins(), icon("disc"), "/marketplace/plugins")
+		}
 		if s.sourceOn(media.SourceFile) {
 			s.listRow("home-local", locales.SourcesFiles(), icon("folder"), "/library/computer")
 		}

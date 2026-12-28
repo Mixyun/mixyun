@@ -8,6 +8,7 @@ import (
 	"errors"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 
 	"github.com/egoist/mygo"
@@ -96,15 +97,31 @@ func (s *shell) computerLibrary() {
 		return
 	}
 	albums, artists := lf.Albums(), lf.Artists()
+	browser := fetch(s, "file-browser", lf.Browser)
+	if !browser.done {
+		return
+	}
+	var views []string
+	var counts []int
+	for _, view := range browser.value.Views {
+		i := slices.Index(computerViews, view)
+		if i >= 0 && !slices.Contains(views, view) {
+			views = append(views, view)
+			counts = append(counts, []int{len(tracks), len(albums), len(artists)}[i])
+		}
+	}
+	if len(views) == 0 {
+		return
+	}
 	page := &s.computer
-	viewSig := ui.NewSignal(page.view)
+	viewSig := ui.NewSignal(min(page.view, len(views)-1))
 	ui.Watch(viewSig.Get, func(v, prev int) {
-		if v != prev && v >= 0 && v < len(computerViews) {
+		if v != prev && v >= 0 && v < len(views) {
 			page.view = v
 		}
 	})
 	ui.Row().Style(style.Gap(16), style.Wrap(true), style.Align(style.Center), style.Margin(0, 0, 24)).Children(func() {
-		s.chips(computerViews, []int{len(tracks), len(albums), len(artists)}, viewSig)
+		s.chips(views, counts, viewSig)
 		ui.RichText(func() {
 			if st.Scanning {
 				ui.Text(scanLine(st) + " · ")
@@ -115,7 +132,7 @@ func (s *shell) computerLibrary() {
 		}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 	})
 	ui.Dynamic(func() {
-		switch computerViews[viewSig.Get()] {
+		switch views[viewSig.Get()] {
 		case "songs":
 			ui.Row().Style(style.Gap(8), style.Margin(0, 0, 16)).Children(func() {
 				s.button("computer-play", locales.LibraryPlay(), true).OnClick(func() {
@@ -187,17 +204,17 @@ func (s *shell) computerResults(q, pivot string) {
 	case "albums":
 		if len(found.Albums) > 0 {
 			s.shelf("computer-albums", onThisDevice(), func() {
-				for i, a := range found.Albums {
-					s.albumTile("computer-album-"+count(i), a)
-				}
+				s.nearShelfTiles("computer-album", len(found.Albums), func(i int) {
+					s.albumTile("computer-album-"+count(i), found.Albums[i])
+				})
 			})
 		}
 	case "artists":
 		if len(found.Artists) > 0 {
 			s.shelf("computer-artists", onThisDevice(), func() {
-				for i, a := range found.Artists {
-					s.artistTile("computer-artist-"+count(i), a)
-				}
+				s.nearShelfTiles("computer-artist", len(found.Artists), func(i int) {
+					s.artistTile("computer-artist-"+count(i), found.Artists[i])
+				})
 			})
 		}
 	}
@@ -229,6 +246,9 @@ func init() { addSettings("storage", 30, (*shell).computerSettings) }
 // many files MixMusic skipped and how many of the folders in it can't be
 // read, a way to add one, to remove one, and to read them again.
 func (s *shell) computerSettings() {
+	if !s.sourceOn(media.SourceFile) {
+		return
+	}
 	s.watchLocalFiles()
 	if onPhone {
 		// A phone's one folder, which the user doesn't choose (#902).
@@ -339,6 +359,10 @@ func (s *shell) removeMusicFolder(folder string) {
 
 // openMusicFiles asks for music files, and plays them.
 func (s *shell) openMusicFiles() {
+	if !s.sourceOn(media.SourceFile) {
+		s.navigate("/marketplace/plugins")
+		return
+	}
 	go func() {
 		paths, err := s.svc.LocalFiles.ChooseFiles(s.win)
 		if err != nil {

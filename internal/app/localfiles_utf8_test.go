@@ -41,6 +41,7 @@ func TestLocalNamesNotUTF8(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	testFileProvider(t, a)
 	st := a.settings.Get()
 	st.LocalFiles = settings.LocalFiles{MusicFolders: []string{music}}
 	if err := a.settings.Set(st); err != nil {
@@ -61,6 +62,7 @@ func TestLocalNamesNotUTF8(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
+	testFileProvider(t, b)
 	if got := b.settings.Get().MusicFolders; !slices.Equal(got, []string{music}) {
 		t.Errorf("the folders after a restart: %q", got)
 	}

@@ -47,29 +47,8 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 	cur, hasCur := s.st.Current()
 	list := ui.Column().Key(key)
 	s.pickList(list, key, tracks)
-	type rowRange struct{ from, to int }
 	list.Children(func() {
-		visible := ui.NewMemo(func() rowRange {
-			_ = s.pageViewKey()
-			from, to := s.nearRows(key, list, len(tracks), s.lk.row)
-			return rowRange{from, to}
-		})
-		// This list owns one snapshot of tracks. Use positions so duplicate
-		// songs have distinct rows and scrolling retains the overlap.
-		spacer := func(n int) {
-			if n > 0 {
-				ui.Box().Style(style.Height(float32(n) * s.lk.row))
-			}
-		}
-		ui.DynamicOn(func() int { return visible.Get().from }, spacer)
-		ui.For(func() []int {
-			r := visible.Get()
-			indices := make([]int, r.to-r.from)
-			for i := range indices {
-				indices[i] = r.from + i
-			}
-			return indices
-		}, func(i int) int { return i }, func(i int) {
+		pageRows(len(tracks), s.lk.row, nil, func(i int) {
 			t := tracks[i]
 			if s.phone.on && s.playback != nil {
 				ui.DynamicOn(func() bool {
@@ -80,7 +59,6 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 			}
 			s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
 		})
-		ui.DynamicOn(func() int { return len(tracks) - visible.Get().to }, spacer)
 	})
 }
 

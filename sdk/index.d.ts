@@ -377,10 +377,22 @@ export interface MixMusicAPI {
   /**
    * Music sources this plugin registers: the main program bridges search and
    * playback, validates hosts and audio, namespaces track IDs, and removes
-   * the source when this plugin stops. A source requires the plugin's
+   * the source when this plugin stops. register() requires the plugin's
    * "network" and "playback" permissions.
    */
   sources: {
+    /**
+     * Implement an existing media namespace. The package and source IDs must
+     * match, with sources.provider permission and no network permission.
+     * The host handles credentials and I/O. search, home and browse return
+     * request plans. results and library map service pages to media objects.
+     * resolve receives recording metadata and returns a playback route.
+     * Returns the function that unregisters this provider.
+     */
+    registerProvider(
+      id: string,
+      handle: (method: "search" | "home" | "browse" | "results" | "library" | "resolve", input: unknown) => unknown,
+    ): () => void;
     /** Present on API v2 hosts with native account, library and roam slots. */
     readonly nativeSlots?: true;
     /** Search can return playlist summaries opened through playlist(id). */

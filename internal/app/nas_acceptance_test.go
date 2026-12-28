@@ -158,6 +158,7 @@ func TestNASResumesAfterNetworkLoss(t *testing.T) {
 	}))
 	defer server.Close()
 	a := newQuietApp(t, func(opts *Options) { opts.SecretKeeper = newKeeper() })
+	testProvider(t, a, "nas", "nas")
 	a.nasTransport = server.Client().Transport
 	account := NASAccount{server.URL + "/music/", "listener"}
 	if err := a.nasStore.Save(nasCredential{Folder: account.Folder, Username: account.Username, Password: "sample"}); err != nil {

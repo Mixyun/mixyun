@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/store"
@@ -57,6 +58,14 @@ func NewNASLibrary(account NASAccount, tracks []media.Track) *NASLibrary {
 		index.text = append(index.text, localfiles.TrackSearchText(track))
 	}
 	return index
+}
+
+func (accounts *Accounts) SearchNAS(index *NASLibrary, query string) []media.Track {
+	out, _ := (catalog.ProviderSearch{Registry: accounts.a.PluginSources()}).Index(context.Background(), media.NASSetting, query, len(index.Tracks), func(q string, limit int) media.SearchResults {
+		tracks := index.Search(q)
+		return media.SearchResults{Tracks: tracks[:min(len(tracks), limit)]}
+	})
+	return out.Tracks
 }
 
 func (index *NASLibrary) Search(query string) []media.Track {
@@ -141,7 +150,7 @@ func (accounts *Accounts) ScanNAS(ctx context.Context, account NASAccount) (*NAS
 			return nil, ErrNASListing
 		}
 		var cover NASEntry
-		entries, err := listNASWithCover(ctx, application.nasTransport, login, directory, &cover)
+		entries, err := accounts.browseNAS(ctx, login, directory, &cover)
 		if err != nil {
 			return nil, err
 		}

@@ -53,10 +53,12 @@ type Network interface {
 
 // Options are what a Manager downloads with. Each may be nil, but Fetcher.
 type Options struct {
-	Fetcher Fetcher
-	Matcher Matcher
-	Cache   Cache
-	Network Network
+	// SourceEnabled checks whether the recording can be fetched with the installed providers.
+	SourceEnabled func(media.Track) bool
+	Fetcher       Fetcher
+	Matcher       Matcher
+	Cache         Cache
+	Network       Network
 	// Art returns the bytes of a cover, as its host sent them.
 	Art func(ctx context.Context, url string) ([]byte, error)
 	// Avoid are folders the downloads never move into, as the cache's.
@@ -401,6 +403,19 @@ func (m *Manager) writeNow() {
 		return
 	}
 	m.dirty = false
+}
+
+// SourcesChanged pauses jobs whose source was removed and resumes queued
+// recordings after their provider is installed again.
+func (m *Manager) SourcesChanged() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, j := range m.jobs {
+		if m.opts.SourceEnabled != nil && !m.opts.SourceEnabled(j.track) {
+			j.cancel(errHeld)
+		}
+	}
+	m.wake()
 }
 
 // wake has the workers look for a download again. Its caller holds mu.

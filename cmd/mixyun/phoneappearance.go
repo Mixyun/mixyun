@@ -251,8 +251,7 @@ func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelA
 	view := ui.ScrollView().Key(key).Style(style.Height(wheelH), style.Width(84)).Scrollbars(false).ScrollSnap(style.SnapMandatory).TrackScroll(sc)
 	view.OnScroll(func(ev ui.ScrollEvent) bool {
 		axis.target = -1
-		s.pull.inside = true
-		return false
+		return s.scrollsInside(ev)
 	})
 	view.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerMove && ev.Button >= 0 {

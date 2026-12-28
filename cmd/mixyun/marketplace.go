@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -19,13 +20,10 @@ import (
 
 // marketTabLabels are the names of the tabs, in marketTabs' order.
 func marketTabLabels() []string {
-	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins(), locales.MarketplaceSources()}
+	return []string{locales.MarketplaceThemes(), locales.MarketplacePlugins()}
 }
 
-var marketTabs = []string{"themes", "plugins", "sources"}
-
-// marketSourcesTab is the index of the built-in music sources in marketTabs.
-const marketSourcesTab = 2
+var marketTabs = []string{"themes", "plugins"}
 
 // marketSourceQRLogin names the community music-source plugins known to
 // offer QR sign-in, so their card can offer install and sign in before the
@@ -40,17 +38,9 @@ var marketSourceQRLogin = map[string]bool{
 func (s *shell) marketplacePage(tab string) {
 	k := &s.lk
 	selected := max(slices.Index(marketTabs, tab), 0)
-	// A refresh asks the registry itself, past the answer the app keeps
-	// for ten minutes.
-	var reg *loaded[addons.Registry]
-	getRegistry := func() *loaded[addons.Registry] {
-		if reg == nil {
-			reg = fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) {
-				return s.svc.Addons.Registry(ctx, s.refreshingKey("registry"))
-			})
-		}
-		return reg
-	}
+	reg := fetch(s, "registry", func(ctx context.Context) (addons.Registry, error) {
+		return s.svc.Addons.Registry(ctx, s.refreshingKey("registry"))
+	})
 	confirming := s.pluginConfirmingSignal()
 	pending := s.pluginPendingSignal()
 	pendingSource := s.pluginSourceSignal()
@@ -61,18 +51,11 @@ func (s *shell) marketplacePage(tab string) {
 		}
 	})
 	s.pageScroll(func() {
-		counts := []int{-1, -1, len(settings.MusicSources)}
+		counts := []int{-1, -1}
 		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
 			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
 		}
 		s.pageHeaderCounts(locales.MarketplaceTitle(), marketTabLabels(), counts, sel)
-		// Sources are built into Mixyun: they stay manageable offline and
-		// while the remote marketplace is off.
-		if selected == marketSourcesTab {
-			s.sourceSettings()
-			return
-		}
-		reg = getRegistry()
 		kind := addons.KindTheme
 		if selected == 1 {
 			kind = addons.KindPlugin
@@ -202,8 +185,12 @@ func (s *shell) installed(kind addons.Kind, id string) (version string, builtin,
 // marketCard shows an add-on of the registry, a theme in its own colours.
 func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL string, confirming *ui.Signal[bool], pending *ui.Signal[addons.Entry], pendingSource *ui.Signal[string]) {
 	k := &s.lk
-	version, builtin, has := s.installed(kind, e.ID)
-	outdated := has && !builtin && version != e.Version
+	installedVersion, builtin, has := s.installed(kind, e.ID)
+	outdated := has && !builtin && mygo.CompareUpdateVersions(e.Version, installedVersion) > 0
+	versionLabel := e.Version
+	if has {
+		versionLabel = locales.MarketplaceInstalled(installedVersion)
+	}
 	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
 	width := float32(300)
 	if s.phone.on {
@@ -272,7 +259,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 		})
 		ui.Column().Style(style.Padding(16), style.Gap(6)).Children(func() {
 			ui.Text(k.words(e.Name)).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
-			ui.Text(locales.MarketplaceByAuthor(e.Version, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
+			ui.Text(locales.MarketplaceByAuthor(versionLabel, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			if e.Description != "" {
 				ui.Text(e.Description).Style(style.FontSize(k.smallSize()), style.MaxLines(3))
 			}
@@ -280,7 +267,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
-			ui.Row().Style(style.Gap(8), style.Margin(8, 0, 0, 0), style.Wrap(s.phone.on)).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
 				switch {
 				case builtin:
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
@@ -312,6 +299,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 						}
 					})
 				}
+				if has && slices.Contains(e.Permissions, "sources.provider") && sourceAccount(e.Source) {
+					s.link("source-account-"+e.ID, locales.SettingsTabAccounts()).OnClick(func() { s.navigate("/settings/accounts") })
+				}
 				if login && has && !builtin {
 					s.marketLoginButton(e)
 				}
@@ -341,37 +331,22 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 	_, _, had := s.installed(kind, e.ID)
 	go func() {
 		inv, err := s.svc.Addons.InstallFrom(context.Background(), sourceURL, kind, e)
-		autoSignIn := false
-		sourceID := e.Source
-		if err == nil && kind == addons.KindPlugin && !had {
-			if p, ok := pluginOfInventory(inv, e.ID); ok {
-				if p.Source != "" {
-					sourceID = p.Source
-				}
-				if sourceID != "" {
-					if _, err := s.svc.Preferences.Update(func(st *settings.Settings) {
-						if !slices.Contains(st.EnabledPlugins, e.ID) {
-							st.EnabledPlugins = append(slices.Clone(st.EnabledPlugins), e.ID)
-						}
-					}); err == nil {
-						autoSignIn = true
-					}
-				}
-			}
-		}
+		installed, found := pluginOfInventory(inv, e.ID)
+		source := kind == addons.KindPlugin && found && installed.Source != ""
 		s.update(func() {
 			s.installingAddon = ""
 			if err != nil {
 				s.pushNote(noticeOf(err))
 				return
 			}
+			// Rebuild the card from the installed manifests even if the
+			// window hasn't received the add-on change notification yet.
+			s.refresh()
 			message := locales.MarketplaceInstalled(e.Name)
 			if had {
 				message = locales.MarketplaceUpdated(e.Name)
 			}
-			if autoSignIn {
-				// The plugin is enabled and its sign-in dialog opens on its own.
-				s.refresh()
+			if source {
 				s.pushNote(notice(message))
 				return
 			}
@@ -388,8 +363,8 @@ func (s *shell) install(kind addons.Kind, e addons.Entry, sourceURL string) {
 			}
 			s.pushActionToast(use)
 		})
-		if autoSignIn {
-			s.waitForPluginQR(e.ID, sourceID)
+		if err == nil && !had && source && marketSourceQRLogin[installed.Source] {
+			s.waitForPluginQR(e.ID, installed.Source)
 		}
 	}()
 }
@@ -540,19 +515,14 @@ func (s *shell) waitForPluginQR(pluginID, sourceID string) {
 
 // uninstall removes an add-on, after making sure nothing uses it.
 func (s *shell) uninstall(kind addons.Kind, e addons.Entry) {
-	switch kind {
-	case addons.KindTheme:
-		if s.set.Theme == e.ID {
-			s.set.Theme = "mix"
-			s.save()
-		}
-	case addons.KindPlugin:
-		s.set.EnabledPlugins = slices.DeleteFunc(slices.Clone(s.set.EnabledPlugins), func(id string) bool { return id == e.ID })
-		s.save()
-	}
 	if _, err := s.svc.Addons.Uninstall(kind, e.ID); err != nil {
 		s.pushNote(noticeOf(err))
 		return
 	}
+	if kind == addons.KindTheme && s.set.Theme == e.ID {
+		s.set.Theme = "mix"
+		s.save()
+	}
+	s.refresh()
 	s.pushNote(notice(locales.MarketplaceRemoved(e.Name)))
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -89,6 +90,10 @@ func (s *shell) homePage() {
 				s.pageHeader(locales.HomeTitle(), nil, nil)
 				s.homeEditor()
 				return
+			}
+			showPluginButton := !slices.ContainsFunc(settings.MusicSources, s.set.SourceOn) && len(s.a.PluginSources().List()) == 0
+			if showPluginButton {
+				s.button("home-plugins", locales.PluginSettingsGetPlugins(), true).OnClick(func() { s.navigate("/marketplace/plugins") })
 			}
 			pickIdx := pick.Get()
 			if pickIdx < 0 || pickIdx >= len(pivots) {
@@ -231,7 +236,7 @@ func (s *shell) homePage() {
 					s.emptyLine(locales.HomeLocalEmpty())
 				default:
 					if s.phone.on && source == "" {
-						s.phoneStartMusic()
+						s.phoneStartMusic(!showPluginButton)
 					} else {
 						s.emptyLine(locales.HomeNothingYet())
 					}
@@ -294,7 +299,6 @@ func (s *shell) pageScroll(content func()) {
 		track = s.showPage(page)
 		s.scrollBack(track)
 	}
-	s.trackPageScroll()
 	page.Children(func() {
 		if track != nil && !onPhone {
 			s.pullStrip()

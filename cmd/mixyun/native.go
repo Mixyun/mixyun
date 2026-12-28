@@ -234,10 +234,9 @@ type shell struct {
 	cancelRoam        context.CancelFunc
 	suggestContext    context.Context
 	cancelSuggestions context.CancelFunc
-	// showSuggestions, set by capture mode, opens the box's suggestions
-	// once it has the focus, or, set false, closes them.
+	// The folded search button and capture mode can request suggestions
+	// before the field is mounted.
 	showSuggestions *bool
-	searchBox       ui.Element
 	// seeking and seekTo are the seek bar while the user drags it, and
 	// seekPin its offset as a Draggable, which never moves (pinAcross).
 	seeking bool
@@ -356,7 +355,6 @@ type shell struct {
 	volumeRest               *ui.Signal[float32]
 	pageScrolls              map[string]*ui.ScrollState
 	pluginsRev               *ui.Signal[uint64]
-	scrollRev                *ui.Signal[uint64]
 	panelOpenSig             *ui.Signal[bool]
 	searchFocused            *ui.Signal[bool]
 	suggestRev               *ui.Signal[uint64]
@@ -446,9 +444,6 @@ type shell struct {
 	// exports is whether the tracks selected have any to export
 	// (export.go).
 	exports exportMemo
-	// listTops are where the track lists and the shelves were in the frame
-	// before, by key.
-	listTops map[string]float32
 	// cardLooks are the looks of the themes' cards in Settings, by theme,
 	// made for the themes cardThemes in the layout design cardLayout.
 	cardLooks  map[string]*look
@@ -573,8 +568,8 @@ func (s *shell) watchLyricsTiming() {
 }
 
 func newShell(a *app.App, p *player.Player) *shell {
-	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)), pageRevs: map[string]*ui.Signal[uint64]{}, dialogsRev: ui.NewSignal(uint64(0)), chromeRev: ui.NewSignal(uint64(0)), pageHeadRev: ui.NewSignal(uint64(0)), refreshRev: ui.NewSignal(uint64(0)), scrollRev: ui.NewSignal(uint64(0)), pluginsRev: ui.NewSignal(uint64(0)), searchFocused: ui.NewSignal(false), suggestRev: ui.NewSignal(uint64(0)),
-		wells: map[string]*colorWell{}, pageScrolls: map[string]*ui.ScrollState{}, tools: map[string]*trackTool{}, listTops: map[string]float32{}, keeping: map[string]bool{}, licenseOpen: -1,
+	s := &shell{a: a, svc: a.Services(), p: p, router: ui.NewRouter("/"), loads: map[string]any{}, drafts: map[string]*draft{}, shelfScroll: map[string]*ui.ScrollState{}, seekPin: ui.NewSignal(ui.Point{}), seekTo: ui.NewSignal(float64(0)), statsRows: ui.NewSet[int](), notesRev: ui.NewSignal(uint64(0)), actionsRev: ui.NewSignal(uint64(0)), pageRevs: map[string]*ui.Signal[uint64]{}, dialogsRev: ui.NewSignal(uint64(0)), chromeRev: ui.NewSignal(uint64(0)), pageHeadRev: ui.NewSignal(uint64(0)), refreshRev: ui.NewSignal(uint64(0)), pluginsRev: ui.NewSignal(uint64(0)), searchFocused: ui.NewSignal(false), suggestRev: ui.NewSignal(uint64(0)),
+		wells: map[string]*colorWell{}, pageScrolls: map[string]*ui.ScrollState{}, tools: map[string]*trackTool{}, keeping: map[string]bool{}, licenseOpen: -1,
 		mountedViews: map[*plugins.View]bool{}, seenViews: map[*plugins.View]bool{}, pluginInputs: map[string]*string{},
 		canvasSizes: map[*plugins.Canvas][2]float32{}, cssColors: map[string]style.Color{}, svgs: map[string]*ui.SVG{},
 		dialogScrolls: map[string]*dialogScroll{}, shown: map[string]bool{}, showing: map[string]bool{}, used: map[string]bool{}, missingMemos: map[string]missingMemo{}}
@@ -749,6 +744,9 @@ func (s *shell) refresh() {
 	// read have.
 	old, first := s.set, s.base.Theme == ""
 	s.set = s.svc.Preferences.Get()
+	s.inv = s.svc.Addons.List()
+	s.syncPlugins()
+	s.set = s.a.PluginSources().WithProviders(s.set)
 	// A copy of its own, as the controls change s.set's maps and slices.
 	s.base = s.set.Clean()
 	s.colorFile = s.svc.Preferences.ColorFile()
@@ -764,7 +762,6 @@ func (s *shell) refresh() {
 		n := s.file.Notice
 		s.fileNotice = &n
 	}
-	s.inv = s.svc.Addons.List()
 	// A command to choose each theme, which the frames list.
 	s.themeCommands = s.themeCommands[:0]
 	for _, t := range s.inv.Themes {
@@ -776,7 +773,6 @@ func (s *shell) refresh() {
 		s.offer = s.svc.System.UpdateOffer()
 	}
 	s.restyle()
-	s.syncPlugins()
 }
 
 // restyle makes the look again, of the settings, the colour file, the

@@ -102,7 +102,7 @@ func startStandaloneIPC(t *testing.T, dirs paths.Dirs, b *StandaloneBackend) {
 	stop, err := control.Listen(dirs.Data, "daemon", control.Service{
 		Player:        b.player,
 		Settings:      b.Settings,
-		Search:        b.terminalSearch,
+		Search:        b.SearchFuncs,
 		PluginSources: b.PluginSources(),
 		Lookup:        lookup,
 		Lyrics:        lyricSource(b),

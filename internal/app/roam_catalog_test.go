@@ -269,7 +269,8 @@ func TestRoamRemoteErrorsNotSwallowedWhenLocalEmpty(t *testing.T) {
 }
 
 func TestRoamLocalCandidatesRespectSourceToggles(t *testing.T) {
-	a := openTestRoamApp(t, t.TempDir())
+	a := localRoamHost(t, t.TempDir())
+	remove := testFileProvider(t, a)
 	localTrack := media.Track{
 		ID: "file:local-1", Source: media.SourceFile, Title: "Local Song",
 		Artists: []media.Ref{{Name: "Local"}}, Genre: "pop", DurationMs: 200000,
@@ -294,12 +295,7 @@ func TestRoamLocalCandidatesRespectSourceToggles(t *testing.T) {
 		t.Fatalf("RoamLiked = %+v, want only %s", liked, localTrack.ID)
 	}
 
-	// Turning off Local Files excludes local file tracks from roam.
-	s := a.settings.Get()
-	s.Customize.SourcesOff = []string{settings.SourceFiles}
-	if _, err := a.Services().Preferences.Set(s); err != nil {
-		t.Fatal(err)
-	}
+	remove()
 	liked, err = (&Catalog{a: a}).RoamChoices(t.Context(), RoamLiked)
 	if err != nil {
 		t.Fatal(err)
@@ -348,6 +344,25 @@ func TestRoamChoicesCacheStrictLimitAndFIFO(t *testing.T) {
 	}
 	if !hasNew5 {
 		t.Fatal("new entry file:new-5 missing from cache")
+	}
+}
+
+func TestRoamPersonalSpacesAcrossQueueBoundary(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	songs := roamLibrary(3, 2)
+	if _, err := a.library.LikeAll(songs); err != nil {
+		t.Fatal(err)
+	}
+	catalog := &Catalog{a: a}
+	// The user may edit the queue after ranking. Its tail is another
+	// upload of song 3 by the first candidate's artist.
+	tail := songs[2]
+	tail.ID = "yt:tail"
+	tail.Source = media.SourceYouTube
+	tail.Artists = []media.Ref{{ID: "yt:artist", Name: "ARTIST 0"}}
+	got, err := catalog.RoamBatch(t.Context(), RoamPersonal, []media.Track{tail})
+	if err != nil || !slices.Equal(roamTrackIDs(got), []string{songs[1].ID, songs[0].ID}) {
+		t.Fatalf("queue refill: %v, %v", roamTrackIDs(got), err)
 	}
 }
 

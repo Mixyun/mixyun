@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -47,6 +48,16 @@ func (s *shell) showSettingsFile() {
 // settings the window had.
 func (s *shell) followSettings(old settings.Settings) {
 	s.resetSuggestionSources(old, s.set)
+	if !slices.Equal(old.SourcesOff, s.set.SourcesOff) {
+		s.stopSearch()
+		for key := range s.loads {
+			if key == "file-browser" || strings.HasPrefix(key, "search") || strings.HasPrefix(key, "home:") || strings.HasPrefix(key, "related-") || strings.HasPrefix(key, "podcast") {
+				s.forget(key)
+			}
+		}
+		s.computer.searched = false
+		s.nasResults = nasSearchResults{}
+	}
 	if old.LyricsOffset != s.set.LyricsOffset {
 		s.bumpLyricsTiming()
 	}
