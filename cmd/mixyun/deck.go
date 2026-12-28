@@ -53,13 +53,17 @@ func (s *shell) deckButton(key, name, label string, main, disabled bool) ui.Elem
 // Give the fine progress line a full-height hit target. Keep the custom
 // waveform and chapter markers when the user has enabled them.
 func (s *shell) deckSeek(at *ui.Signal[float64], most float64) ui.Element {
-	c := ui.Current()
-	sl := ui.SliderBase(at, 0, most).Key("seek").Style(style.Height(20), style.Padding(0, 4, 0, 4))
+	sl := fineSlider(at, most, s.lk.text).Key("seek")
 	if s.phone.on {
 		sl.Style(style.Height(36))
 	}
+	return sl
+}
+
+func fineSlider(at *ui.Signal[float64], most float64, ink style.Color) ui.Element {
+	c := ui.Current()
+	sl := ui.SliderBase(at, 0, most).Style(style.Height(20), style.Padding(0, 4))
 	rtl := ui.Untrack(c.Direction) == ui.RightToLeft
-	ink := s.lk.text
 	sl.Draw(func(p *ui.Painter, r ui.Rect) {
 		frac := clamp01f(float32(at.Peek() / most))
 		knob := float32(8)

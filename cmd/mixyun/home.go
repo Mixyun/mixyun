@@ -304,6 +304,9 @@ func (s *shell) pageScroll(content func()) {
 			s.pullStrip()
 		}
 		bottom := float32(64)
+		if !s.phone.on {
+			bottom += s.playerRoom()
+		}
 		top := float32(0)
 		if s.phone.on {
 			// The bars at the foot float over the page, as the search box

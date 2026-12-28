@@ -39,7 +39,10 @@ func (s *shell) seekSlider(at *ui.Signal[float64], most float64, deck bool) ui.E
 		if deck {
 			return s.deckSeek(at, most)
 		}
-		return ui.Slider(at, 0, most).Key("seek")
+		if !s.lk.floating {
+			return ui.Slider(at, 0, most).Key("seek")
+		}
+		return fineSlider(at, most, s.lk.accent).Key("seek")
 	}
 	dur := time.Duration(most * float64(time.Second))
 	marks := func(p *ui.Painter, line ui.Rect, rtl bool) { s.paintMarks(p, line, dur, rtl) }

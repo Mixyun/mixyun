@@ -14,7 +14,7 @@ import (
 // nowPlayingPage gives the track playing the whole pane: its sleeve under
 // a visualizer, or the picture of a music video, with its credits under
 // it, and its lyrics.
-func (s *shell) nowPlayingPage() {
+func (s *shell) nowPlayingPage(r *ui.Route) {
 	k := &s.lk
 	ui.Show(func() bool {
 		_, ok := s.currentTrack()
@@ -29,7 +29,7 @@ func (s *shell) nowPlayingPage() {
 			ui.Text(locales.NowPlayingEmpty()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		})
 	}, func() {
-		s.nowPlayingContent()
+		s.nowPlayingContent(r)
 	})
 }
 
@@ -41,7 +41,7 @@ type nowPageKey struct {
 	duration                                     int64
 }
 
-func (s *shell) nowPlayingContent() {
+func (s *shell) nowPlayingContent(r *ui.Route) {
 	c := ui.Current()
 	k := &s.lk
 	tok := k.tokens()
@@ -69,12 +69,11 @@ func (s *shell) nowPlayingContent() {
 		}
 		return ck
 	}
-	// Coming from the player bar, the artwork flies to its place while the
-	// controls and lyrics rise in from below. Only the paint transform
-	// changes, so the lyrics keep their full width throughout.
+	// The controls travel independently. Let the lyrics follow once the
+	// expanding surface has opened enough to show them.
 	var riseAnim *ui.Animated
-	if s.collecting && s.move.fromBar {
-		riseAnim = s.move.coverRise
+	if desktop && s.collecting && s.move.library != "" {
+		riseAnim = s.move.coverAnim
 	}
 	ui.DynamicOn(key, func(ck nowPageKey) {
 		if ck.uid == "" {
@@ -103,16 +102,8 @@ func (s *shell) nowPlayingContent() {
 			gridAttrs = append(gridAttrs, style.Direction(style.Vertical), style.Align(style.Stretch))
 		}
 		sleeve := float32(int(lay.Sleeve))
-		rise := func() float32 {
-			if riseAnim == nil {
-				return 0
-			}
-			return 1 - riseAnim.Get()
-		}
-		// Keep the artwork on its own flight path. A window-height offset
-		// would bring the controls in from beyond the bottom of tall windows.
-		lift := func() float32 { return 80 * rise() }
-		fade := func() float32 { return 1 - rise() }
+		fade := func() float32 { return clamp01f((riseAnim.Get() - 0.32) / 0.68) }
+		lift := func() float32 { return 36 * (1 - fade()) }
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
 			grid := ui.Row().Key("now-grid").Style(gridAttrs...)
 			// Lyrics spacing follows the page's height, which is the grid's.
@@ -124,10 +115,7 @@ func (s *shell) nowPlayingContent() {
 				if !lay.Stack {
 					deckAttrs = append(deckAttrs, style.Width(max(244, sleeve)))
 				}
-				if riseAnim != nil {
-					deckAttrs = append(deckAttrs, style.Y(lift))
-				}
-				deck := ui.Column().Key("now-deck").Style(deckAttrs...)
+				deck := ui.Column().Key("now-deck").Style(deckAttrs...).Hidden(func() bool { return !r.Active() })
 				deck.Children(func() {
 					infoAttrs := []style.Attr{style.NoShrink(true), style.Gap(lay.CreditGap)}
 					if lay.Stack {
@@ -139,15 +127,7 @@ func (s *shell) nowPlayingContent() {
 							style.Width(sleeve), style.Height(sleeve), style.Align(style.Center), style.Justify(style.Center),
 							style.AlignSelf(style.Center), style.NoShrink(true),
 						}
-						if riseAnim != nil {
-							artAttrs = append(artAttrs, style.Y(func() float32 { return -lift() }))
-						}
-						if desktop && s.move.fromBar {
-							// Only a page entering from the player bar (or one built
-							// while it arrived) carries the match, so an ordinary
-							// retained rebuild does not re-fly the same artwork.
-							artAttrs = append(artAttrs, coverFlight(t.ID, stageEnterAnim))
-						}
+						artAttrs = append(artAttrs, s.playerFlight("art", true))
 						ui.Box().Key("now-art").Style(artAttrs...).Children(func() {
 							s.sleeve(t, sleeve)
 						})
@@ -155,9 +135,7 @@ func (s *shell) nowPlayingContent() {
 						if lay.Stack {
 							creditAttrs = append(creditAttrs, style.Grow(1))
 						}
-						if riseAnim != nil {
-							creditAttrs = append(creditAttrs, style.Opacity(fade))
-						}
+						creditAttrs = append(creditAttrs, s.playerFlight("credits", true))
 						credits := ui.Column().Style(creditAttrs...)
 						credits.Children(func() {
 							ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
@@ -219,9 +197,6 @@ func (s *shell) nowPlayingContent() {
 					})
 					if desktop {
 						controls := ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.NoShrink(true))
-						if riseAnim != nil {
-							controls.Style(style.Opacity(fade))
-						}
 						controls.Children(func() {
 							ui.Column().Style(style.Width(style.Fill)).Children(func() {
 								if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
@@ -233,15 +208,6 @@ func (s *shell) nowPlayingContent() {
 						})
 					}
 				})
-				if riseAnim != nil {
-					prog := riseAnim
-					ui.AfterFrame(func() {
-						if !s.move.coverArmed {
-							s.move.coverArmed = true
-							prog.Set(1)
-						}
-					})
-				}
 				rightAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.AlignSelf(style.Stretch), style.Gap(tok.Space5)}
 				if !lay.Stack {
 					rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))

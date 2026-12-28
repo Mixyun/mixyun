@@ -23,7 +23,7 @@ func (s *shell) sidePanel(open *ui.Animated) {
 	w := s.panelWidth()
 	panelAttrs := []mygostyle.Attr{mygostyle.NoShrink(true), mygostyle.Background(k.surface)}
 	if k.floating {
-		panelAttrs = append(panelAttrs, mygostyle.Margin(0, floatMargin, floatMargin, 0), mygostyle.Radius(k.radius))
+		panelAttrs = append(panelAttrs, mygostyle.Margin(0, floatMargin, s.playerRoom()+floatMargin, 0), mygostyle.Radius(k.radius))
 	} else {
 		panelAttrs = append(panelAttrs, mygostyle.BorderWidth(0, 0, 0, 1), mygostyle.BorderColor(k.border))
 	}
