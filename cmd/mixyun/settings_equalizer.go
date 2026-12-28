@@ -61,7 +61,7 @@ func (s *shell) equalizerSettings() {
 	rev := ui.NewSignal(0)
 	enabled := ui.NewSignal(eq.Enabled)
 	s.group(locales.EqualizerTitle(), func() {
-		s.row(locales.EqualizerTitle(), locales.EqualizerDesc(), func() {
+		s.plainRow(locales.EqualizerTitle(), locales.EqualizerDesc(), func() {
 			el := s.pointerKeys(ui.Switch(enabled, "").Label(locales.EqualizerTitle()))
 			el.OnChange(func() {
 				eq.Enabled = enabled.Peek()

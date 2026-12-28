@@ -178,7 +178,7 @@ func TestZoomSetting(t *testing.T) {
 	if keys != "Ctrl+= and Ctrl+- change it, Ctrl+0 resets it." && keys != "⌘= and ⌘- change it, ⌘0 resets it." {
 		t.Errorf("the zoom's row names the keys %q", keys)
 	}
-	if !tt.HasText("Makes everything larger or smaller: text, buttons and artwork. " + s.zoomKeys()) {
+	if !tt.HasText(s.zoomKeys()) {
 		t.Errorf("the zoom's row doesn't name its keys: %q", tt.Texts())
 	}
 }

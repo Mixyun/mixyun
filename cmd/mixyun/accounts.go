@@ -50,7 +50,7 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 			if sp.Profile != nil {
 				who = locales.AccountSettingsSignedInAs(sp.Profile.Name)
 			}
-			s.row(who, locales.AccountSettingsSpotifyDesc(), func() {
+			s.plainRow(who, locales.AccountSettingsSpotifyDesc(), func() {
 				s.button("spotify-out", locales.AccountSettingsSignOut(), false).OnClick(func() {
 					s.signOutOfSpotify()
 				})
@@ -180,7 +180,7 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 		if yt.Account != nil {
 			who = locales.AccountSettingsSignedInAs(yt.Account.Name)
 		}
-		s.row(who, locales.AccountSettingsYouTubeSignedInDesc(), func() {
+		s.plainRow(who, locales.AccountSettingsYouTubeSignedInDesc(), func() {
 			s.button("youtube-out", locales.AccountSettingsSignOut(), false).OnClick(func() {
 				s.ask(locales.AccountSettingsYouTubeSignOutTitle(), locales.AccountSettingsYouTubeSignOutBody(), locales.AccountSettingsSignOut(), func() {
 					s.youtubePick = false
@@ -224,7 +224,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 		if yc.problem != "" {
 			s.alert(locales.AccountSettingsYouTubeDidntSignIn(), yc.problem, nil).Style(style.Margin(12, 0))
 		}
-		s.row(locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeImportDesc(), func() {
+		s.plainRow(locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeImportDesc(), func() {
 			// Wide enough for "Chromium (Flatpak)".
 			s.pointerKeys(ui.Select(browser, yc.names)).Style(style.Width(200)).Label(locales.AccountSettingsYouTubeBrowser()).OnChange(func() {
 				yc.browser = browser.Peek()

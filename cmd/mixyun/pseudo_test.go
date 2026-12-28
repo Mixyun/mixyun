@@ -35,10 +35,11 @@ func TestPseudoLocale(t *testing.T) {
 	xa := locales.In("en-XA")
 	// shortcut: these sentences put a link or a shortcut between their
 	// pieces, which one message can't hold yet; drop each when it's one.
-	pieced := []string{xa.MarketplaceCommunity(), xa.MenuZoomDescription(), xa.PlaybackSignInSpotifyLead(), xa.EqualizerSpotifyLead(),
+	pieced := []string{xa.MarketplaceCommunity(), xa.PlaybackSignInSpotifyLead(), xa.EqualizerSpotifyLead(),
 		xa.AccountSettingsSpotifyStep1(), xa.AccountSettingsSpotifyRedirect(), xa.AccountSettingsLastfmStep1A(), xa.DesktopSettingsDiscordBefore(),
 		xa.ListenBrainzSettingsStep1(), xa.DiscordPlaceholdersLabel(), xa.SkipPartsCreditBefore()}
 	s := newTestShell(t)
+	pieced = append(pieced, s.zoomKeys())
 	// The themes' and services' names are names, in every language.
 	written := map[string]bool{"Walnut Light": true, "Material Dark": true, "YouTube Music": true, "youtube music": true,
 		"Better Lyrics": true, "CC BY-NC-SA 4.0": true}
@@ -124,10 +125,6 @@ func usePseudoLocale(t *testing.T) {
 // artists and albums are as their services tell them, in every language.
 func checkPseudo(t *testing.T, where string, texts []string, names ...string) {
 	t.Helper()
-	xa := locales.In("en-XA")
-	// Zoom's description puts whole sentences side by side: what zoom
-	// does, its keys and its bounds, each there or not.
-	pieced := []string{xa.MenuZoomDescription()}
 	for _, txt := range texts {
 		words := txt
 		for _, n := range names {
@@ -137,7 +134,7 @@ func checkPseudo(t *testing.T, where string, texts []string, names ...string) {
 		if english.MatchString(words) && !strings.ContainsAny(txt, "[]") && !strings.Contains(txt, "://") && !pseudoWritten[txt] {
 			t.Errorf("%s shows %q, which no catalog translates", where, txt)
 		}
-		if groups(txt) > 1 && !startsWithAny(txt, pieced) {
+		if groups(txt) > 1 {
 			t.Errorf("%s shows %q, a sentence of pieces: make it one message, with arguments", where, txt)
 		}
 	}

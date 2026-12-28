@@ -201,7 +201,7 @@ func (s *shell) welcomeSettings() {
 		return
 	}
 	s.group(locales.WelcomeGuide(), func() {
-		s.row(locales.WelcomeGuide(), locales.WelcomeGuideAbout(), func() {
+		s.plainRow(locales.WelcomeGuide(), locales.WelcomeGuideAbout(), func() {
 			s.button("welcome-open", locales.WelcomeGuideOpen(), false).OnClick(func() {
 				s.openWelcome()
 			})

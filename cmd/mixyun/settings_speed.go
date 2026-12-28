@@ -48,7 +48,7 @@ func (s *shell) speedRow(key, title, label string, v *float64, words string) {
 	if *v != 1 {
 		initial = locales.SpeedAt(speedLabel(*v))
 	}
-	s.rowLive(title, initial, desc, func() {
+	s.valueRow(title, initial, desc, func() {
 		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
 			// Left of the slider, which stays where it is as it comes.
 			normal := s.settingsLink(key+"-normal", locales.SpeedNormal(), func() {

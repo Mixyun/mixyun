@@ -17,7 +17,7 @@ func init() { addSettings(colorTypeRows, 80, (*shell).coverBackdropRows) }
 // and off, and set its veil, in Settings › Appearance › Colour and type.
 func (s *shell) coverBackdropRows() {
 	sig := ui.NewSignal(s.set.CoverBackdrop)
-	s.row(locales.CoverBackdropTitle(), locales.CoverBackdropDescription(), func() {
+	s.plainRow(locales.CoverBackdropTitle(), locales.CoverBackdropDescription(), func() {
 		el := s.pointerKeys(ui.Switch(sig, "").Label(locales.CoverBackdropTitle()))
 		el.OnChange(func() {
 			s.set.CoverBackdrop = sig.Peek()

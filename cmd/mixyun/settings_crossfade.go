@@ -22,11 +22,11 @@ func (s *shell) crossfadeRow() {
 	if s.set.Crossfade > 0 {
 		initial = locales.CrossfadeOverlap(s.set.Crossfade)
 	}
-	s.rowLive(locales.CrossfadeTitle(), initial, desc, func() {
+	s.valueRow(locales.CrossfadeTitle(), initial, desc, func() {
 		el := ui.StepSlider(sig, 0, 12, 1).Key("crossfade").Style(style.Width(200)).Label(locales.CrossfadeTitle())
 		el.OnChange(func() {
 			s.set.Crossfade = int(sig.Peek() + 0.5)
 			s.save()
 		})
-	})
+	}, "overlap follow each other gapless 首尾相接 重叠")
 }

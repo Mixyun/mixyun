@@ -654,6 +654,12 @@ func (s *shell) row(title, description string, control func(), words ...string) 
 	}
 }
 
+// plainRow keeps the explanation searchable without showing a second
+// line when the title and control already describe the setting.
+func (s *shell) plainRow(title, keywords string, control func(), words ...string) {
+	s.row(title, "", control, append(words, keywords)...)
+}
+
 // rowOf builds a setting's row. A phone shows only the value its
 // description states (phoneNote), not what the setting does.
 func (s *shell) rowOf(title, description string, control func()) ui.Element {

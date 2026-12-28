@@ -164,7 +164,7 @@ func init() { addSettings(soundRows, 10, (*shell).qualityRow) }
 
 // qualityRow chooses between the best audio and smaller streams.
 func (s *shell) qualityRow() {
-	s.row(locales.PlaybackQuality(), locales.PlaybackQualityDesc(), func() {
+	s.plainRow(locales.PlaybackQuality(), locales.PlaybackQualityDesc(), func() {
 		saver := 0
 		if s.set.Quality == settings.QualitySaver {
 			saver = 1
@@ -205,7 +205,7 @@ func init() { addSettings(soundRows, 60, (*shell).autoplayRow) }
 
 // autoplayRow carries on with a radio as the queue runs out.
 func (s *shell) autoplayRow() {
-	s.row(locales.PlaybackAutoplay(), locales.PlaybackAutoplayDesc(), func() {
+	s.plainRow(locales.PlaybackAutoplay(), locales.PlaybackAutoplayDesc(), func() {
 		s.settingsSwitch(&s.set.Autoplay, locales.PlaybackAutoplay(), s.save)
 	})
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -21,7 +22,7 @@ const desktopRows = "desktop › On the desktop"
 func (s *shell) desktopSettings() {
 	s.group(locales.DesktopSettingsGroup(), func() {
 		toggle := func(key, title, description string, v *bool, words ...string) {
-			s.row(title, description, func() {
+			s.plainRow(title, description, func() {
 				el := s.settingsSwitch(v, title, s.save)
 				el.Key(key)
 			}, words...)
@@ -30,7 +31,7 @@ func (s *shell) desktopSettings() {
 		toggle("notifications", locales.DesktopSettingsNotificationsTitle(), locales.DesktopSettingsNotificationsAbout(), &s.set.Notifications)
 		toggle("title", locales.DesktopSettingsTitleTitle(), locales.DesktopSettingsTitleAbout(), &s.set.ShowInTitle)
 		discord := s.settingsFlag("discord-presence", s.set.DiscordPresence)
-		s.row(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
+		s.plainRow(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
 			el := s.pointerKeys(ui.Switch(discord, "").Label(locales.DesktopSettingsDiscordTitle()))
 			el.Key("discord")
 			el.OnChange(func() {
@@ -66,7 +67,7 @@ func (s *shell) startSettings() {
 		return
 	}
 	s.group(locales.GeneralStartGroup(), func() {
-		s.row(locales.DesktopSettingsTrayTitle(), locales.DesktopSettingsTrayAbout(), func() {
+		s.plainRow(locales.DesktopSettingsTrayTitle(), locales.DesktopSettingsTrayAbout(), func() {
 			s.settingsSwitch(&s.set.CloseToTray, locales.DesktopSettingsTrayTitle(), s.save)
 		}, "minimize background")
 		s.row(locales.DesktopSettingsLogin(), "", func() {
@@ -344,16 +345,20 @@ func (s *shell) updateSettings() {
 			}
 		}
 		checkSig := ui.NewSignal(checks)
-		s.row(locales.UpdatesCheckTitle(), locales.UpdatesCheckAbout(asks, last), func() {
+		description := last
+		if !u.Enabled {
+			description = strings.TrimSpace(asks + " " + last)
+		}
+		s.row(locales.UpdatesCheckTitle(), description, func() {
 			el := s.pointerKeys(ui.Switch(checkSig, "").Label(locales.UpdatesCheckTitle()))
 			el.OnChange(func() {
 				v := checkSig.Peek()
 				set(v, u.AutomaticDownloads)
 			})
-		})
+		}, locales.UpdatesCheckAbout(asks, last), "GitHub")
 		if u.Enabled {
 			installSig := ui.NewSignal(downloads)
-			s.row(locales.UpdatesInstallTitle(), locales.UpdatesInstallAbout(), func() {
+			s.plainRow(locales.UpdatesInstallTitle(), locales.UpdatesInstallAbout(), func() {
 				el := s.pointerKeys(ui.Switch(installSig, "").Label(locales.UpdatesInstallTitle()))
 				el.OnChange(func() {
 					v := installSig.Peek()

@@ -23,7 +23,7 @@ func TestPodcastSpeedSettings(t *testing.T) {
 	if r.Y <= songs.Y || !tt.HasText("Podcasts") {
 		t.Errorf("the podcasts' row isn't under the songs': %v, %v", songs, r)
 	}
-	if !tt.HasText("Tracks and episodes Spotify plays, in Mixyun or on Spotify Connect, keep their own speed.") {
+	if !tt.HasText("Spotify playback and live streams stay at their original speed.") {
 		t.Errorf("the settings don't tell that Spotify's episodes keep their speed: %q", tt.Texts())
 	}
 	tt.ClickAt(ui.Point{X: r.X + r.W - 1, Y: r.Y + r.H/2})
@@ -32,7 +32,7 @@ func TestPodcastSpeedSettings(t *testing.T) {
 	if got := s.svc.Preferences.Get(); got.PodcastSpeed != 3 || got.SongSpeed != 1 {
 		t.Errorf("the podcasts' slider keeps podcasts at %v and songs at %v", got.PodcastSpeed, got.SongSpeed)
 	}
-	if !tt.HasText("3×, at their own pitch.") {
+	if !tt.HasText("3×") {
 		t.Errorf("at 3×, the row doesn't say so: %q", tt.Texts())
 	}
 	click(t, s, tt, "normal")

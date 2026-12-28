@@ -20,7 +20,7 @@ func init() { addSettings("general", 10, (*shell).languageSettings) }
 func (s *shell) languageSettings() {
 	c := ui.Current()
 	s.group(locales.LanguageTitle(), func() {
-		s.row(locales.LanguageTitle(), locales.LanguageDescription(), func() {
+		s.plainRow(locales.LanguageTitle(), locales.LanguageDescription(), func() {
 			tags := append([]string{""}, mygo.App.Languages()...)
 			names := []string{locales.LanguageSystem()}
 			for _, t := range tags[1:] {

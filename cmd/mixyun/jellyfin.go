@@ -40,7 +40,7 @@ func (s *shell) jellyfinAccount(jf app.JellyfinAccount) {
 			case len(libs.value) == 0:
 				s.hint(locales.AccountSettingsJellyfinNoLibraries())
 			default:
-				s.row(locales.AccountSettingsJellyfinLibraries(), locales.AccountSettingsJellyfinLibrariesDesc(), func() {})
+				s.plainRow(locales.AccountSettingsJellyfinLibraries(), locales.AccountSettingsJellyfinLibrariesDesc(), func() {})
 				for i, lib := range libs.value {
 					selected := lib.ID == jf.LibraryID
 					label := lib.Name

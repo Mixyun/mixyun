@@ -450,8 +450,8 @@
   "audioAccount2Offer": "Your YouTube Music account has Premium, whose audio has a higher bitrate. Mixyun can ask for each track's audio as your account to play it. YouTube may flag an account used this way, and tracks may start more slowly. A track it can't get this way plays as before.",
   "audioAccount2Title": "play audio as your account",
   "audioAccount2TurnOn": "turn on",
-  "audioAsAccountDesc": "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube may flag an account used this way, and tracks may start more slowly. A track it can't get this way plays as before.",
-  "audioAsAccountSignIn": "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube may flag an account used this way, and tracks may start more slowly. A track it can't get this way plays as before. Sign in to YouTube Music in accounts first.",
+  "audioAsAccountDesc": "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account.",
+  "audioAsAccountSignIn": "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account. Sign in to YouTube Music in accounts first.",
   "audioAsAccountTitle": "Play audio as your account",
   "audioOutputGroup": "Output",
   "@audioOutputGroup": {
@@ -1337,8 +1337,8 @@
   "coverBackdropTitle": "Cover backdrop",
   "coverBackdropVeilDescription": "How much of the ground lies over the cover's backdrop: more keeps the text clearer, less makes the cover's colours stronger.",
   "coverBackdropVeilTitle": "Backdrop veil",
-  "crossfadeOff": "Off: tracks follow each other.",
-  "crossfadeOverlap": "Tracks overlap by {seconds} seconds.",
+  "crossfadeOff": "Off",
+  "crossfadeOverlap": "{seconds} s",
   "@crossfadeOverlap": {
     "placeholders": {
       "seconds": {
@@ -4540,15 +4540,15 @@
   },
   "playbackActiveDevice": "The active device",
   "playbackAutoSource": "Switch source on playback failure",
-  "playbackAutoSourceDesc": "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the title and artist to enabled music services.",
+  "playbackAutoSourceDesc": "Local files first, then up to two other sources. Enabled services may receive the track title and artist.",
   "playbackAutoSourceNotice": "Playback failed. Switched to {source}.",
   "@playbackAutoSourceNotice": {
     "placeholders": {
       "source": {"type": "String"}
     }
   },
-  "playbackAutoplay": "Autoplay",
-  "playbackAutoplayDesc": "When the queue runs out, a radio of what you played carries on.",
+  "playbackAutoplay": "Autoplay similar tracks when the queue ends",
+  "playbackAutoplayDesc": "Play similar tracks when the queue ends.",
   "playbackDevice": "Device",
   "playbackDeviceDesc": "Where Spotify tracks play. Open Spotify on a device for it to show here.",
   "playbackDeviceMissing": "a device not found now",
@@ -6105,15 +6105,15 @@
   "sidebarResetAbout": "Shows every page in the sidebar.",
   "skipAIDesc": "Skips the tracks YouTube labels as made with AI. YouTube labels only some of them, so others still play.",
   "skipAITitle": "Skip songs made with AI",
-  "skipPartsAbout": "Passes over the parts of music videos, uploads and episodes that SponsorBlock's community marks, and shows them on the seek bar. While it's on, Mixyun asks SponsorBlock of each video it plays from YouTube Music, sending the first 4 characters of a hash of its ID, never the ID.",
-  "skipPartsCreditAfter": ". Skipped parts count for nothing in plays and Last.fm scrobbles; each is skipped once a play, so seeking back into one plays it.",
+  "skipPartsAbout": "Only the first four characters of each video ID hash go to SponsorBlock.",
+  "skipPartsCreditAfter": ".",
   "skipPartsCreditBefore": "Uses SponsorBlock data licensed under ",
   "skipPartsCreditBetween": " from ",
   "skipPartsGroup": "Skip parts of videos",
-  "skipPartsHighlightAbout": "Marks the moment SponsorBlock's community calls a video's best with a dot on the seek bar. Jump to the highlight, on the now playing page and in the command palette, plays from there.",
+  "skipPartsHighlightAbout": "Mark the highlight on the seek bar.",
   "skipPartsHighlightMark": "Mark the highlight",
   "skipPartsHighlightTitle": "Highlight",
-  "skipPartsKindFiller": "Tangents and jokes beside the topic. It skips a lot, so it's off at first.",
+  "skipPartsKindFiller": "May skip long sections.",
   "skipPartsKindHook": "A teaser or a hello before the content starts.",
   "skipPartsKindInteraction": "Asking to like, subscribe or follow, in the middle of a video.",
   "skipPartsKindIntro": "An intro animation, a title card or a pause, without the content.",
@@ -6140,7 +6140,7 @@
   "skipPartsNamePreview": "Preview or recap",
   "skipPartsNameSelfPromo": "Self-promotion",
   "skipPartsNameSponsor": "Sponsor",
-  "skipPartsServerAbout": "SponsorBlock's own, or the https address of a mirror of it.",
+  "skipPartsServerAbout": "Use an HTTPS mirror URL.",
   "skipPartsServerLabel": "SponsorBlock server",
   "skipPartsServerTitle": "Server",
   "skipPartsServerUse": "Use the https address of the server, as {url}",
@@ -6154,7 +6154,7 @@
   "skipPartsSwitchLabel": "Skip the parts SponsorBlock marks",
   "skipPartsTitle": "Skip the parts SponsorBlock marks",
   "sourcesFiles": "Local files",
-  "speedAt": "{speed}, at their own pitch.",
+  "speedAt": "{speed}",
   "@speedAt": {
     "placeholders": {
       "speed": {
@@ -6162,7 +6162,7 @@
       }
     }
   },
-  "speedHint": "Speed changes what Mixyun plays itself: YouTube Music, and Spotify tracks played from it. Tracks and episodes Spotify plays, in Mixyun or on Spotify Connect, keep their own speed. So do live streams, which play as they're broadcast. The speed button by the player changes it too, for the kind of track that plays.",
+  "speedHint": "Spotify playback and live streams stay at their original speed.",
   "speedMenuLabel": "Speed: {what}",
   "@speedMenuLabel": {
     "placeholders": {
@@ -6176,7 +6176,7 @@
   "speedNormal": "normal",
   "speedOfPodcasts": "Speed of podcasts",
   "speedOfSongs": "Speed of songs",
-  "speedOwn": "Their own speed.",
+  "speedOwn": "1×",
   "speedPodcasts": "Podcasts",
   "speedSongs": "Songs",
   "speedTitle": "Speed",
@@ -7103,7 +7103,7 @@
     }
   },
   "updatesCheckAgain": "check again",
-  "updatesCheckTitle": "Check for updates",
+  "updatesCheckTitle": "Check for updates automatically",
   "updatesCouldntLook": "Couldn't look for a newer version",
   "updatesDownloadAny": "download it",
   "updatesDownloadApk": "download the APK",
@@ -7130,7 +7130,7 @@
   "updatesFlathub": " A new version comes from Flathub, through your software center.",
   "updatesGroup": "Updates",
   "updatesInstallAbout": "New versions download in the background and run at the next launch.",
-  "updatesInstallTitle": "Install updates without asking",
+  "updatesInstallTitle": "Install updates automatically on next launch",
   "updatesInstallVersion": "install {version}",
   "@updatesInstallVersion": {
     "placeholders": {
@@ -7147,7 +7147,7 @@
       }
     }
   },
-  "updatesLastChecked": " Last checked {time}.",
+  "updatesLastChecked": "Last checked {time}",
   "@updatesLastChecked": {
     "placeholders": {
       "time": {

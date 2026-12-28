@@ -191,15 +191,17 @@ func TestCacheOff(t *testing.T) {
 
 // TestTitleSwitch turns what plays in the window's title off and on again
 // from Settings › Desktop (#105). Its row's title carries the switch's
-// words too, so the keyboard reaches the switch: focused, it has them, and
-// the row's description doesn't.
+// words too, so the keyboard reaches the switch.
 func TestTitleSwitch(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)
 	show(s, tt, "/settings/desktop")
 	const label = "Show what plays in the window title"
 	const description = "The window's title names the track that plays, for the taskbar, the window switcher and screen readers."
-	focused := func() bool { return tt.Focused(label) && !tt.Focused(description) }
+	if tt.HasText(description) {
+		t.Error("redundant window title description")
+	}
+	focused := func() bool { return tt.Focused(label) }
 	for i := 0; i < 100 && !focused(); i++ {
 		tt.Key(0, ui.KeyTab)
 	}

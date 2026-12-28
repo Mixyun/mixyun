@@ -74,7 +74,11 @@ func (s *shell) partKindRows() {
 		for _, kind := range sponsorblock.Kinds {
 			kind := kind
 			on := s.set.SkipParts.Skips(kind)
-			s.row(partKindName(kind), partKindAbout(kind), func() {
+			description := ""
+			if kind == sponsorblock.Filler {
+				description = partKindAbout(kind) // Warn about skipping large parts of the video.
+			}
+			s.row(partKindName(kind), description, func() {
 				csig := ui.NewSignal(on)
 				box := s.pointerKeys(ui.Checkbox(csig, "").Key("skip-part-" + string(kind))).Label(locales.SkipPartsKindSkip(partKindName(kind)))
 				box.OnChange(func() {
@@ -85,7 +89,7 @@ func (s *shell) partKindRows() {
 					s.set.SkipParts.Kinds = kinds
 					s.save()
 				})
-			}, "sponsorblock skip part")
+			}, "sponsorblock skip part", partKindAbout(kind))
 		}
 	})
 }

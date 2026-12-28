@@ -225,13 +225,7 @@ func (s *shell) zoomRow() {
 	if onPhone {
 		return
 	}
-	description := locales.MenuZoomDescription()
-	if keys := s.zoomKeys(); keys != "" {
-		description += " " + keys
-	}
-	if limit := s.zoomLimit(); limit != "" {
-		description += " " + limit
-	}
+	description := strings.TrimSpace(s.zoomKeys() + " " + s.zoomLimit())
 	s.row(locales.MenuZoomLabel(), description, func() {
 		labels := make([]string, len(settings.ZoomSteps))
 		chosen := ""
@@ -250,7 +244,7 @@ func (s *shell) zoomRow() {
 				}
 			}
 		})
-	}, "scale")
+	}, "scale", locales.MenuZoomDescription())
 }
 
 // useMenuBar gives macOS's menu bar the system's menus, but a View menu
