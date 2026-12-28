@@ -61,6 +61,18 @@ type homeShelf struct {
 	build func(key string, source media.Source) int
 }
 
+// Resolve titles after reading the library cache or a saved layout.
+func localShelfTitle(key, fallback string) string {
+	switch key {
+	case homeRecent:
+		return locales.HomeEditRecent()
+	case homeMixes:
+		return locales.RailYourMixes()
+	default:
+		return fallback
+	}
+}
+
 // homeGroups returns Home's groups in their own order: the user's own
 // shelves, then Spotify's and YouTube Music's, then those the user added
 // in layout, which show only where they put them.
@@ -69,6 +81,7 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 	local := s.localShelves()
 	for i, key := range shelfKeys(local) {
 		sh := local[i]
+		sh.Title = localShelfTitle(key, sh.Title)
 		yours.shelves = append(yours.shelves, homeShelf{key: key, ui: "home-yours-" + count(i), title: sh.Title, source: sh.Source, shelf: sh})
 	}
 	// The new releases of the artists followed show at once too, as the
