@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -146,10 +145,19 @@ type lyricsChoiceOptions struct {
 	// none: they show what the user chose on Now Playing.
 	quiet    bool
 	controls *sheetControls
+	top      float32
+}
+
+// Only the first notice needs to clear the floating playback toolbar.
+// Keep that space stable as the pointer moves to the retry link.
+func (o *lyricsChoiceOptions) notePadding() style.Attr {
+	top := o.top
+	o.top = 0
+	return style.Padding(top, 24, 8)
 }
 
 // lyricsChoicesWith prepares translations and romanization for each line.
-func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string, o lyricsChoiceOptions) lyricsExtra {
+func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string, o *lyricsChoiceOptions) lyricsExtra {
 	lang, to := ly.Language, s.translateTarget()
 	// Lyrics of a language MixMusic can't tell may be in another.
 	canTranslate := lang != to
@@ -202,11 +210,11 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	}
 	switch {
 	case !tr.done && (x.translate || x.roman == nil):
-		s.lyricsNote(waiting, o.controls)
+		s.lyricsNote(waiting, o)
 	case tr.err != nil && (x.translate || x.local == ""):
 		// One quiet line; the lyrics show all the same.
 		k := &s.lk
-		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 24, 8)).Children(func() {
+		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), o.notePadding()).Children(func() {
 			ui.Text(failed).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			s.linkButton("lyrics-translate-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.TranslateAgain()
@@ -320,18 +328,16 @@ const lyricsRailWidth = 40
 func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTranslate, canRomanize bool, x *lyricsExtra) {
 	c := ui.Current()
 	rail := ui.Column().Key("lyrics-rail").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(lyricsRailWidth), style.Gap(8), style.Justify(style.Center), style.Align(style.Center), style.ZIndex(2))
-	if s.nowControls.active {
-		opacity := ui.AnimateTo(func() float32 {
-			visible := s.nowControls.visible || rail.FocusWithin() || s.lyricPick.picking(t.ID)
-			return b2f(visible)
-		}, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut})
-		_ = c
-		rail.Style(ui.LiveOpacity(opacity))
+	var buttons []ui.Element
+	button := func(key, icon, label string, on bool) ui.Element {
+		b := s.untippedIconButton(key, icon, label, on, 18)
+		buttons = append(buttons, b)
+		return b
 	}
 	rail.Children(func() {
 		if ly.Synced {
 			plain := ui.NewSignal(s.set.LyricsPlain)
-			s.untippedIconButton("lyrics-mode-page", "clock", locales.LyricsShowAs(), !plain.Peek(), 18).
+			button("lyrics-mode-page", "clock", locales.LyricsShowAs(), !plain.Peek()).
 				Tooltip(func() string {
 					if plain.Get() {
 						return locales.LyricsPlainText()
@@ -346,14 +352,14 @@ func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTran
 			})
 		}
 		if canTranslate {
-			s.untippedIconButton("lyrics-translate-page", "translate", locales.LyricsTranslateLyrics(), x.translate, 18).Tooltip(locales.LyricsTranslateTip()).OnClick(func() {
+			button("lyrics-translate-page", "translate", locales.LyricsTranslateLyrics(), x.translate).Tooltip(locales.LyricsTranslateTip()).OnClick(func() {
 				s.setTranslate(x, lang, !x.translate)
 			})
 		}
 		if canRomanize {
 			as, tip := romanizeAs(x, lang)
 			names := romanizeNames(as == "ja")
-			b := s.untippedIconButton("lyrics-romanize-page", "romanize", names[0], x.romanize != "", 18).Tooltip(tip)
+			b := button("lyrics-romanize-page", "romanize", names[0], x.romanize != "").Tooltip(tip)
 			b.ContextMenu(func(m *ui.Menu) {
 				m.Item(names[1]).Checked(x.romanize == settings.RomanizeUnder).OnClick(func() {
 					s.romanizeLyrics(x, as, true, settings.RomanizeUnder)
@@ -366,15 +372,30 @@ func (s *shell) lyricsRail(t media.Track, ly lyrics.Lyrics, lang string, canTran
 				s.romanizeLyrics(x, as, x.romanize == "", settings.RomanizeUnder)
 			})
 		}
-		s.iconButton("lyrics-share-start-page", "share", locales.LyricsShareLines(), s.lyricPick.picking(t.ID), 18).OnClick(func() {
+		share := locales.LyricsShareLines()
+		button("lyrics-share-start-page", "share", share, s.lyricPick.picking(t.ID)).Tooltip(share).OnClick(func() {
 			if s.lyricPick.picking(t.ID) {
 				s.lyricPick.reset()
 			} else {
 				s.lyricPick.start(t.ID)
 			}
 		})
-		s.lyricsChoiceButton(t, "page", 18)
+		choice := locales.LyricsChoiceOpen()
+		button("lyrics-choice-page", "disc", choice, s.hasLyricsChoice(t)).Tooltip(choice).OnClick(func() {
+			s.openLyricsChoice(t)
+		})
 	})
+	if edges := s.nowControls; edges.active {
+		hover := ui.NewSignal(false)
+		rail.OnHover(hover.Set)
+		opacity := ui.AnimateTo(func() float32 {
+			// A mouse click can leave focus behind after the pointer leaves.
+			// Only keyboard focus should keep the tools visible then.
+			return b2f(edges.vis.Get() || hover.Get() || s.lyricPick.picking(t.ID) ||
+				c.PopoverMenuOpen() || slices.ContainsFunc(buttons, ui.Element.FocusVisible))
+		}, controlsFade)
+		rail.Style(ui.LiveOpacity(opacity))
+	}
 }
 
 // setTranslate translates the lyrics in the language lang, or stops, as
@@ -434,8 +455,8 @@ func (s *shell) setRomanize(lang, how string) {
 	s.refreshChrome()
 }
 
-func (s *shell) lyricsNote(text string, controls *sheetControls) {
-	ui.Text(text).Hidden(controls.hiddenOnSheet).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), style.Padding(0, 24, 8))
+func (s *shell) lyricsNote(text string, o *lyricsChoiceOptions) {
+	ui.Text(text).Hidden(o.controls.hiddenOnSheet).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), o.notePadding())
 }
 
 // translateOptions are the choices of "Translate lyrics to", the system's
@@ -483,7 +504,8 @@ func (s *shell) lyricsSettings() {
 	s.group(locales.LyricsSettingsGroup(), func() {
 		s.translateToRow()
 		customShown := ui.NewSignal(s.set.LyricsLLMURL != "" || s.llmCustom)
-		var urlText, modelText, keyText *ui.Signal[string]
+		urlText := ui.NewSignal(s.set.LyricsLLMURL)
+		var modelText, keyText *ui.Signal[string]
 		s.row(locales.LyricsSettingsTranslateWith(), locales.LyricsSettingsLLMDesc(), func() {
 			custom := locales.LyricsSettingsLLMCustom()
 			options := []string{"Unison"}
@@ -508,16 +530,13 @@ func (s *shell) lyricsSettings() {
 				if i := slices.Index(options, chosen); i > 0 && i <= len(llmPresets) {
 					s.set.LyricsLLMURL = llmPresets[i-1].url
 				}
-				if urlText != nil {
-					urlText.Set(s.set.LyricsLLMURL)
-				}
+				urlText.Set(s.set.LyricsLLMURL)
 				customShown.Set(s.set.LyricsLLMURL != "" || s.llmCustom)
 				s.save()
 			})
 		}, "AI", "LLM", "language model", "OpenAI", "Ollama")
 		ui.Show(customShown, func() {
 			s.row(locales.LyricsSettingsLLMURL(), "", func() {
-				urlText = ui.NewSignal(s.set.LyricsLLMURL)
 				commit := func(resetIfSame bool) {
 					v := strings.TrimSpace(urlText.Peek())
 					if v != s.set.LyricsLLMURL {
@@ -541,6 +560,9 @@ func (s *shell) lyricsSettings() {
 						urlText.Set(s.set.LyricsLLMURL)
 					}
 				})
+			})
+			ui.Show(func() bool { return settings.LLMRemoteHTTP(strings.TrimSpace(urlText.Get())) }, func() {
+				ui.Text(locales.LyricsSettingsLLMHTTPWarning()).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.danger))
 			})
 			s.row(locales.LyricsSettingsLLMModel(), "", func() {
 				modelText = ui.NewSignal(s.set.LyricsLLMModel)

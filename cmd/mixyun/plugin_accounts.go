@@ -48,10 +48,21 @@ func (s *shell) pluginAccounts() {
 	}
 }
 
+func (s *shell) pluginSignOutButton(entry pluginsources.Entry) {
+	key := "source-account-" + string(entry.Source)
+	s.button(key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").OnClick(func() {
+		s.ask(entry.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsSignOut(), func() {
+			s.account(key, "", func(ctx context.Context) error {
+				return s.a.PluginSources().SignOut(ctx, entry.Source)
+			})
+		})
+	})
+}
+
 func (s *shell) pluginAccount(entry pluginsources.Entry) {
 	key := "source-account-" + string(entry.Source)
-	s.group(entry.Name, func() {
-		res := s.pluginAccountStatus(entry.Source)
+	res := s.pluginAccountStatus(entry.Source)
+	s.accountGroup(entry.Name, res.done && res.err == nil && res.value.SignedIn, func() {
 		if !res.done {
 			s.found(entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading() })
 			return
@@ -83,13 +94,7 @@ func (s *shell) pluginAccount(entry pluginsources.Entry) {
 						})
 					})
 				}, func() {
-					s.button(key+"-out", locales.AccountSettingsSignOut(), false).Disabled(s.signingIn != "").OnClick(func() {
-						s.ask(entry.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsSignOut(), func() {
-							s.account(key, "", func(ctx context.Context) error {
-								return s.a.PluginSources().SignOut(ctx, entry.Source)
-							})
-						})
-					})
+					s.pluginSignOutButton(entry)
 				})
 			})
 			return

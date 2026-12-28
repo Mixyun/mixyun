@@ -140,7 +140,7 @@ func (s *shell) nowSheet() {
 func (s *shell) phoneQueueSheet() {
 	c := ui.Current()
 	safe := c.SafeArea()
-	mobile.Sheet(s.queueOpenSignal(), mobile.SheetOptions{Detents: []float32{0.5}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
+	mobile.Sheet(s.queueOpenSignal(), mobile.SheetOptions{Detents: []float32{0.71}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
 		k := &s.lk
 		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-phoneCardRadius),
 			style.Overflow(style.Clip), style.Radius(phoneCardRadius), style.Background(k.raised),
@@ -152,7 +152,7 @@ func (s *shell) phoneQueueSheet() {
 			panel.Material(s.phoneFrost())
 		}
 		panel.Children(func() {
-			ui.DynamicOn(s.phoneQueueKey, func(phoneQueueKey) {
+			ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
 				ui.Box().Style(style.Width(36), style.Height(5), style.Radius(2.5), style.Background(k.muted.Alpha(0.45)), style.AlignSelf(style.Center), style.Margin(10, 0, 6), style.NoShrink(true))
 				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(0, 20, 8), style.Gap(8)).Children(func() {
 					k.labelWeight(ui.Text(locales.PlayerQueue()).Style(style.TextColor(k.text), style.FontSize(k.subtitleSize()), style.MinWidth(0), style.SingleLine(true)))
@@ -172,9 +172,9 @@ func (s *shell) phoneQueueSheet() {
 // worker blurs a thumbnail once, independently of the playback clock.
 func (s *shell) sheetBackground(full style.Attr) ui.Element {
 	c := ui.Current()
-	base := style.RGB(24, 23, 32)
+	base := style.RGB(21, 24, 26)
 	ground := ui.Box().Key("sheet-ground").Style(full, ui.GradientFill(ui.LinearGradient{
-		From: base.Mix(s.lk.accent, 0.36), To: base, Angle: 155,
+		From: base.Mix(s.lk.themeAccent, 0.24), To: base, Angle: 155,
 	})).PassThrough(true)
 	previous := ""
 	ground.Children(func() {
@@ -203,9 +203,9 @@ func (s *shell) sheetBackground(full style.Attr) ui.Element {
 				layer := ui.Box().Style(full).PassThrough(true)
 				layer.Children(func() {
 					ui.Image(entry.bmp).Fit(ui.Cover).Style(full).PassThrough(true)
-					shade := style.RGB(10, 9, 18)
+					shade := style.RGB(6, 12, 15)
 					alpha := 0.22 + 0.32*clamp01f((float32(entry.tones.bright)-110)/145)
-					ui.Box().Style(full, ui.GradientFill(ui.LinearGradient{Angle: 180, From: shade.Alpha(alpha), To: shade.Alpha(alpha + 0.16)})).PassThrough(true)
+					ui.Box().Style(full, ui.GradientFill(ui.LinearGradient{Angle: 180, From: shade.Alpha(alpha), To: shade.Alpha(alpha + 0.24)})).PassThrough(true)
 				})
 				return layer
 			}
@@ -283,7 +283,7 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 	pg := &s.phone.pages
 	sz, in := c.Size().Peek(), c.SafeArea().Peek()
 	space := min(max((sz.Height-in.Top-in.Bottom-480)/17, 5), 22)
-	inset := min(28, max(16, (sz.Width-in.Left-in.Right-264)/4))
+	inset := min(30, max(16, (sz.Width-in.Left-in.Right-264)/4))
 	cur, ok := s.st.Current()
 	if !ok {
 		ui.AfterFrame(func() { controls.ready.Set(false) })
@@ -346,19 +346,22 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 		})
 		ui.Row().Style(style.Align(style.Center), style.NoShrink(true), style.Padding(space, inset, 0)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Overflow(style.Clip), style.Gap(3)).Children(func() {
-				k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.size(1.48)), style.Font(k.display), style.TextColor(k.text), style.MaxLines(2)))
+				k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.size(1.55)), style.Font(k.display), style.TextColor(k.text), style.MaxLines(2)))
 				s.artistLinks("sheet-artists", t.Artists, k.muted)
 			})
 			s.likeButton("sheet-like", t, 20)
-			if sz.Width-in.Left-in.Right >= 360 {
+			if sz.Width-in.Left-in.Right >= 480 {
 				s.dislikeButton("sheet-dislike", t, 20)
 			}
 			more := s.iconButton("sheet-more", "more", locales.TracksMoreFor(t.Title), false, 22)
 			s.trackActionsButton(more, t, cur.UID, nil)
 		})
+		if sz.Height-in.Top-in.Bottom >= 640 && !t.IsEpisode() {
+			s.sheetLyricPreview(t, inset)
+		}
 	}).Style(style.Grow(1), style.MinHeight(0))
 	// Keep the indicator stationary while the two pages slide behind it.
-	indicator := ui.Box().Key("sheet-indicator").Hidden(controls.hidden).Style(style.Height(12), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
+	indicator := ui.Box().Key("sheet-indicator").Hidden(controls.hidden).Style(style.Height(10), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
 	shown := pg.shown
 	ui.Effect(func() { shown.Get(); indicator.Repaint() })
 	indicator.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -384,6 +387,31 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 			}
 			return transportState{s.phoneToggleKey(), mode}
 		}, func(transportState) { withLook(s.transport) })
+	})
+}
+
+// Missing or untimed lyrics leave the available space to the cover.
+func (s *shell) sheetLyricPreview(t media.Track, inset float32) {
+	size := s.lk.bodySize()
+	ui.Dynamic(func() {
+		l := s.trackLyrics(t)
+		if !l.ready() || l.err != nil || !l.value.Synced || l.value.Instrumental || s.set.LyricsPlain || len(l.value.Lines) == 0 {
+			return
+		}
+		ly := l.value
+		line := func() string {
+			if s.phone.pages.pageSignal().Get() != sheetPlaying {
+				return ""
+			}
+			i := activeLyric(ly.Lines, playbackLyricsAt(s, s.playback, t, ly))
+			if i < 0 {
+				return ""
+			}
+			return ly.Lines[i].Text
+		}
+		s.buttonBase().Key("sheet-line").Label(s.lyricsTitle()).Style(style.Justify(style.Start), style.Padding(0, inset), style.Height(44), style.NoShrink(true)).OnClick(func() { s.phone.pages.pageSignal().Set(sheetLyrics) }).Children(func() {
+			ui.Text(line).Style(style.FontSize(size), style.TextColor(style.RGBA(255, 255, 255, 0.85)), style.SingleLine(true), style.MinWidth(0))
+		})
 	})
 }
 
@@ -484,7 +512,7 @@ func (s *shell) sheetSleeve(t media.Track, size float32) bool {
 func (s *shell) sheetTransportButton(key, name, label string, main, disabled bool) ui.Element {
 	size, glyph := float32(48), float32(28)
 	if main {
-		size, glyph = 64, 40
+		size, glyph = 68, 36
 	}
 	b := s.buttonBase().Key(key).Label(label).Style(style.Width(size), style.Height(size), style.Radius(size/2), style.NoShrink(true), style.Pressed(style.Background(s.lk.press))).Disabled(disabled)
 	if disabled {

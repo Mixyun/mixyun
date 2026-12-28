@@ -191,7 +191,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 	if has {
 		versionLabel = locales.MarketplaceInstalled(installedVersion)
 	}
-	login := kind == addons.KindPlugin && s.pluginSupportsQRLogin(e)
+	login := kind == addons.KindPlugin && !has && s.pluginSupportsQRLogin(e)
 	width := float32(300)
 	if s.phone.on {
 		width = s.catalogWidth()
@@ -279,7 +279,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 					ui.Text(k.sentence(locales.MarketplaceOlder())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 				default:
 					label := locales.MarketplaceInstall()
-					if login && !has {
+					if login {
 						label = locales.MarketplaceInstallAndSignIn()
 					}
 					switch {
@@ -299,11 +299,9 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 						}
 					})
 				}
-				if has && slices.Contains(e.Permissions, "sources.provider") && sourceAccount(e.Source) {
-					s.link("source-account-"+e.ID, locales.SettingsTabAccounts()).OnClick(func() { s.navigate("/settings/accounts") })
-				}
-				if login && has && !builtin {
-					s.marketLoginButton(e)
+				if kind == addons.KindPlugin && has && !builtin {
+					p, _ := s.installedPlugin(e)
+					s.pluginAccountActions(p, true)
 				}
 				// The theme shown, which, while the themes follow the system,
 				// is the light or the dark one.
@@ -379,8 +377,7 @@ func pluginOfInventory(inv addons.Inventory, id string) (addons.Plugin, bool) {
 	return addons.Plugin{}, false
 }
 
-// pluginLoginSource returns the loaded music source of a marketplace plugin
-// that supports QR sign-in.
+// pluginLoginSource finds the installed source that manages its own account.
 func (s *shell) pluginLoginSource(e addons.Entry) (pluginsources.Entry, bool) {
 	for _, src := range s.a.PluginSources().List() {
 		if src.Plugin != e.ID {
@@ -389,7 +386,7 @@ func (s *shell) pluginLoginSource(e addons.Entry) (pluginsources.Entry, bool) {
 		if e.Source != "" && src.ID != e.Source {
 			continue
 		}
-		if src.Auth && src.QR {
+		if src.Auth {
 			return src, true
 		}
 	}
@@ -410,8 +407,8 @@ func (s *shell) pluginLoaded(e addons.Entry) bool {
 // sign-in. A loaded source's declared capability is authoritative; before a
 // plugin runs, the known community login sources are recognized.
 func (s *shell) pluginSupportsQRLogin(e addons.Entry) bool {
-	if _, ok := s.pluginLoginSource(e); ok {
-		return true
+	if src, ok := s.pluginLoginSource(e); ok {
+		return src.QR
 	}
 	if s.pluginLoaded(e) {
 		return false
@@ -428,18 +425,30 @@ func (s *shell) installedPlugin(e addons.Entry) (addons.Plugin, bool) {
 	return pluginOfInventory(addons.Inventory{Plugins: s.inv.Plugins}, e.ID)
 }
 
-// marketLoginButton shows the account state or sign-in button beside an
-// installed login plugin's card action.
-func (s *shell) marketLoginButton(e addons.Entry) {
+// Use the installed manifest for account actions, even on a custom registry.
+func (s *shell) pluginAccountActions(p addons.Plugin, market bool) {
+	if slices.Contains(p.Permissions, "sources.provider") {
+		if sourceAccount(p.Source) {
+			s.providerAccountActions(p)
+		}
+		return
+	}
+	e := addons.Entry{ID: p.ID, Source: p.Source}
 	k := &s.lk
 	if src, ok := s.pluginLoginSource(e); ok {
 		res := s.pluginAccountStatus(src.Source)
 		if res.done && res.err == nil && res.value.SignedIn {
-			who := locales.AccountSettingsSignedIn()
-			if res.value.Name != "" {
-				who = locales.AccountSettingsSignedInAs(res.value.Name)
+			s.pluginSignOutButton(src)
+			if market {
+				who := locales.AccountSettingsSignedIn()
+				if res.value.Name != "" {
+					who = locales.AccountSettingsSignedInAs(res.value.Name)
+				}
+				ui.Text(who).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 			}
-			ui.Text(who).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+			return
+		}
+		if !src.QR {
 			return
 		}
 		b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return !res.done || s.signingIn != "" })
@@ -448,10 +457,50 @@ func (s *shell) marketLoginButton(e addons.Entry) {
 		})
 		return
 	}
+	if !market || !s.pluginSupportsQRLogin(e) {
+		return
+	}
 	b := s.button("login-"+e.ID, locales.AccountSettingsPluginQRSignIn(), false).Disabled(func() bool { return s.signingIn != "" })
 	b.OnClick(func() {
 		s.marketPluginSignIn(e)
 	})
+}
+
+// Provider sessions are managed by the host.
+func (s *shell) providerAccountActions(p addons.Plugin) {
+	s.link("source-account-"+p.ID, locales.SettingsTabAccounts()).OnClick(func() { s.navigate("/settings/accounts") })
+	key := "logout-" + p.ID
+	busy := s.signingIn != ""
+	var disconnect func()
+	switch p.Source {
+	case settings.SourceSpotify:
+		if s.accounts().Spotify.SignedIn {
+			s.button(key, locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(s.signOutOfSpotify)
+		}
+	case settings.SourceYouTubeMusic, "youtube-music":
+		if s.accounts().YouTube.SignedIn {
+			s.button(key, locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(s.signOutOfYouTube)
+		}
+	case settings.SourceNavidrome:
+		if s.accounts().Navidrome.SignedIn {
+			disconnect = func() { s.account(p.Source, "", s.svc.Accounts.NavidromeLogout) }
+		}
+	case settings.SourceJellyfin:
+		if s.accounts().Jellyfin.SignedIn {
+			disconnect = func() { s.account(p.Source, "", s.svc.Accounts.JellyfinLogout) }
+		}
+	case settings.SourceNAS:
+		saved := fetch(s, "nas-account", s.svc.Accounts.NASAccount)
+		if saved.err == nil && saved.value.Folder != "" {
+			busy = busy || s.nas.cancel != nil
+			disconnect = s.disconnectNAS
+		}
+	}
+	if disconnect != nil {
+		s.button(key, locales.AccountSettingsDisconnect(), false).Disabled(busy).OnClick(func() {
+			s.ask(p.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsDisconnect(), disconnect)
+		})
+	}
 }
 
 // marketPluginSignIn enables an installed login plugin and opens its QR

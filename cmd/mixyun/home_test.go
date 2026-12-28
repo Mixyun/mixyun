@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -108,6 +109,45 @@ func TestHomeFollowsPlays(t *testing.T) {
 	}
 }
 
+func TestHomeLocalShelfLanguage(t *testing.T) {
+	s := newTestShell(t)
+	if err := s.svc.Collection.RecordPlay(testTracks[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.svc.Collection.CreatePlaylist("Night drive", "", testTracks[:1]); err != nil {
+		t.Fatal(err)
+	}
+	tt := testerOf(t, s, 1280, 1600)
+	show(s, tt, "/")
+	was := i18n.Locale()
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
+	show(s, tt, "/")
+	titles := []string{"最近播放", "你的歌单"}
+	for _, title := range titles {
+		if !shelfShows(tt, title) {
+			t.Errorf("missing shelf %q on Home: %q", title, tt.Texts())
+		}
+	}
+	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		renderTo(t, s, tt, dir, "home-zh-Hans")
+	}
+	click(t, s, tt, locales.HomeEditButton())
+	for _, title := range titles {
+		if _, ok := tt.Find(locales.HomeEditHide(title)); !ok {
+			t.Errorf("missing shelf %q in Edit home: %q", title, tt.Texts())
+		}
+	}
+}
+
+func TestHomeHiddenEmptyShelfLanguage(t *testing.T) {
+	layout := []settings.HomeShelf{{Key: homeRecent, Title: "最近播放", Hidden: true}}
+	full, _ := homeArrangement(layout, nil)
+	if got := full[0].Title; got != locales.HomeEditRecent() {
+		t.Errorf("hidden shelf kept its saved title %q", got)
+	}
+}
+
 // TestHomeYoursAlone shows the user's own shelves under the yours pivot
 // while the services' shelves still load, and no spinner for them.
 func TestHomeYoursAlone(t *testing.T) {
@@ -150,6 +190,6 @@ func TestHomeServiceFails(t *testing.T) {
 
 // shelfShows tells whether the shelf of title shows, by its arrows.
 func shelfShows(tt *ui.Tester, title string) bool {
-	_, ok := tt.Find("Scroll " + title + " on")
+	_, ok := tt.Find(locales.TilesScrollOn(title))
 	return ok
 }

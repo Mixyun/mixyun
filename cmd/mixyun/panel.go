@@ -72,8 +72,11 @@ func (s *shell) panelHead(title string, actions func()) {
 
 // queuePanel lists the track playing, and what plays next.
 func (s *shell) queuePanel() {
-	s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
-	s.queueScroll(false, ui.NewScrollState())
+	scroll := ui.NewScrollState()
+	ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
+		s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
+		s.queueScroll(false, scroll)
+	})
 }
 
 // The deck already shows the current song. Give the first upcoming track
@@ -87,18 +90,21 @@ func (s *shell) playbackQueue(stacked bool) {
 		top = max(48, c.TitleBar().Peek().Height)
 	}
 	panel := ui.Column().Key("now-queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Padding(top, 0, 0, 0))
+	scroll := ui.NewScrollState()
 	panel.Children(func() {
-		title := k.words(locales.PanelUpNext())
-		ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
-			ui.Text(title).Style(mygostyle.FontSize(k.size(1.1)), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
-			if w >= 800 {
-				ui.Text(locales.LibraryTrackCount(s.upcoming())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(withAlpha(k.text, 0.68)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
-			}
-			ui.Spacer()
-			s.clearQueueButton()
-			s.closeQueueButton(title)
+		ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
+			title := k.words(locales.PanelUpNext())
+			ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
+				ui.Text(title).Style(mygostyle.FontSize(k.size(1.1)), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+				if w >= 800 {
+					ui.Text(locales.LibraryTrackCount(s.upcoming())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(withAlpha(k.text, 0.68)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+				}
+				ui.Spacer()
+				s.clearQueueButton()
+				s.closeQueueButton(title)
+			})
+			s.queueScroll(true, scroll)
 		})
-		s.queueScroll(true, ui.NewScrollState())
 	})
 }
 
@@ -180,7 +186,11 @@ func (s *shell) queueScroll(upcomingOnly bool, scrollState *ui.ScrollState) {
 			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
 		}
 		if i == at+1 && !upcomingOnly {
-			ui.Box().Style(mygostyle.Height(12))
+			if s.phone.on {
+				ui.Text(locales.PanelUpNext()).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Padding(14, 8, 6))
+			} else {
+				ui.Box().Style(mygostyle.Height(12))
+			}
 		}
 		s.queueRow(i, q[i], i == at)
 		if i == at+1 && upcomingOnly {
@@ -231,6 +241,9 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	case playback:
 		sub = withAlpha(k.text, 0.65)
 		rowAttrs = append(rowAttrs, mygostyle.Hover(mygostyle.Background(withAlpha(k.text, 0.07))))
+	case current && s.phone.on:
+		rowAttrs = append(rowAttrs, mygostyle.Background(k.text.Alpha(0.065)))
+		ink = k.phonePlayingInk()
 	case current:
 		rowAttrs = append(rowAttrs, mygostyle.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
@@ -241,7 +254,8 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	row.OnHover(hovered.Set)
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuForEntry(m, t, it.UID) })
 	if s.phone.on {
-		row.Style(mygostyle.Gap(8), mygostyle.Radius(phoneBlockRadius), mygostyle.Align(mygostyle.Center))
+		artSize = 46
+		row.Style(mygostyle.Height(64), mygostyle.Gap(12), mygostyle.Radius(phoneItemRadius), mygostyle.Align(mygostyle.Center))
 		if !current {
 			row.OnClick(func() { s.p.PlayEntry(it.UID) })
 		}
@@ -319,7 +333,9 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			}
 			ui.Row().Style(mygostyle.Gap(6), mygostyle.MinWidth(0)).Children(func() {
 				if !playback {
-					s.sourceMark(t.Source, current)
+					if !s.phone.on {
+						s.sourceMark(t.Source, current)
+					}
 					s.downloadMark("q-dl-"+it.UID, t, current)
 				}
 				line := names(t.Artists)
@@ -434,12 +450,9 @@ type lyricsState struct {
 	room float32
 	// The current line can rewrap without the song advancing.
 	pageLayout lyricPageLayout
-	// frameSnap is what the root frame hook last saw, and waveRise the
-	// wave's persistent rise in each window, shared across its remakes.
-	frameSnap    uiFrameSnap
+	// The root frame hook keeps the wave's rise across window rebuilds.
 	frameSeeded  bool
 	waveByWindow map[*ui.Context]*ui.Animated
-	ptrCancel    map[*ui.Context]func()
 }
 
 type lyricPageLayout struct {
@@ -563,6 +576,11 @@ type lyricsOptions struct {
 	stage *lyricStyle
 }
 
+// The pager and its preview share the same load and completion signal.
+func (s *shell) trackLyrics(t media.Track) *loaded[lyrics.Lyrics] {
+	return fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
+}
+
 // lyricsWith follows the playing track and highlights synchronized lines.
 func (s *shell) lyricsWith(o lyricsOptions) {
 	// Publish readiness once the new lyrics view has settled. A temporary
@@ -600,7 +618,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		}
 		return
 	}
-	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
+	l := s.trackLyrics(t)
 	if !l.ready() {
 		s.lyricsEmpty(o, locales.LyricsLooking())
 		return
@@ -652,12 +670,16 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
 	}
-	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet})
+	choices := lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet}
+	if where == "page" && s.nowControls.active {
+		choices.top = max(48, c.TitleBar().Peek().Height) + 8
+	}
+	x := s.lyricsChoicesWith(t, ly, where, &choices)
 	if o.stage == nil {
-		s.lyricsShareBar(t, ly, where)
 		if ly.Note != "" {
-			s.lyricsNote(ly.Note, o.sheet)
+			s.lyricsNote(ly.Note, &choices)
 		}
+		s.lyricsShareBar(t, ly, where, choices.top)
 	}
 	// Keep the speed-dependent output delay out of the row builder.
 	shift := s.svc.Catalog.LyricsOffset(t, ly)
@@ -820,10 +842,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
-				if i > active.Get() {
-					return restOpacity
+				if reading.Get() {
+					return 1
 				}
-				return 1
+				distance := min(max(i-active.Get(), active.Get()-i), 5)
+				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
 			}
 			if synced && largePage && active.Get() >= 0 && !reading.Get() && i != active.Get() {
 				a := active.Get()
@@ -1104,7 +1127,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		list.Scrollbars(false)
 		// Clip only the scrolling viewport. The translation and dictionary
 		// retry controls above it must stay reachable when the bar appears.
-		if edges := s.nowControls; o.sheet == nil && edges.active && edges.vis != nil {
+		if edges := s.nowControls; o.sheet == nil && edges.active {
 			height := max(c.TitleBar().Peek().Height, 48)
 			covered := ui.NewSignal(float32(0))
 			ui.AfterFrame(func() { covered.Set(max(0, height-list.LayoutBounds().Y)) })
@@ -1248,7 +1271,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 0.22
+	sheetLyricsBlur = 0.12
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

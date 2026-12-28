@@ -140,17 +140,23 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	s.pagePath = "/"
 	src := &scriptedArt{}
 	s.art.src = src
-	mounts, releases := 0, 0
+	mounts, releases, last := 0, 0, 0
+	rev := ui.NewSignal(0)
 	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
 		ui.ScrollView().TrackScroll(page).Children(func() {
-			s.shelf("albums", "Albums", func() {
-				s.nearShelfTiles("albums", 40, func(i int) {
-					if i == 1 {
-						mounts++
-						ui.OnCleanup(func() { releases++ })
-					}
-					s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+			ui.DynamicOn(rev.Get, func(int) {
+				s.shelf("albums", "Albums", func() {
+					s.nearShelfTiles("albums", 40, func(i int) {
+						if i == 39 {
+							last++
+						}
+						if i == 1 {
+							mounts++
+							ui.OnCleanup(func() { releases++ })
+						}
+						s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+					})
 				})
 			})
 			ui.Box().Style(style.Height(1200))
@@ -167,6 +173,9 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	})
 	for range 3 {
 		tt.Frame()
+	}
+	if last != 0 {
+		t.Fatal("mounted the far end before scrolling")
 	}
 	before := mounts
 	for i := range 4 {
@@ -191,6 +200,12 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	tt.Frame()
 	if releases != mounts {
 		t.Error("distant tile still mounted")
+	}
+	before = last
+	rev.Set(1)
+	tt.Frame()
+	if last != before+1 || st.X() == 0 || releases != mounts {
+		t.Fatal("first frame after rebuild lost the scrolled span")
 	}
 }
 
@@ -224,7 +239,17 @@ func TestPlaylistCoverDuringSkip(t *testing.T) {
 		if !visible() {
 			t.Fatal("third cover flashed during skip")
 		}
-		return s.playback.Track.Peek().Track.ID == tracks[1].ID
+		return s.playback.Track.Peek().Track.ID == tracks[1].ID && !s.playback.Loading.Peek()
+	})
+	if _, ok := tt.Find(locales.TracksPause(tracks[1].Title)); !ok {
+		t.Fatal("skip did not move the pause action to the new row")
+	}
+	if err := tt.Click(locales.PlayerPause()); err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, tt, "paused row", func() bool {
+		_, ok := tt.Find(locales.TracksPlay(tracks[1].Title))
+		return ok && !s.playback.Playing.Peek()
 	})
 }
 

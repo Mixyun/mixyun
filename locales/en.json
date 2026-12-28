@@ -3715,12 +3715,13 @@
   "lyricsSettingsGroup": "Lyrics",
   "lyricsSettingsLLMCustom": "Custom",
   "lyricsSettingsLLMDesc": "Lyrics without a translation of their own are translated by Unison, or by a language model you choose: a preset, or any server that speaks OpenAI's chat completions, by its base URL. While a model is chosen, the lines of the lyrics you translate go to its server.",
+  "lyricsSettingsLLMHTTPWarning": "HTTP sends lyrics and any API key unencrypted. Use only on a trusted network.",
   "lyricsSettingsLLMKeyForget": "Forget",
   "lyricsSettingsLLMKeyKept": "Kept — type to replace it",
   "lyricsSettingsLLMKeyNone": "None, as for Ollama",
   "lyricsSettingsLLMModel": "Model",
   "lyricsSettingsLLMURL": "Server",
-  "lyricsSettingsLLMURLInvalid": "That isn't a server Mixyun can send the key to: give a URL of https, or of http on this computer, as http://localhost:11434/v1.",
+  "lyricsSettingsLLMURLInvalid": "Enter an HTTP or HTTPS server URL, such as http://localhost:11434/v1.",
   "lyricsSettingsSystemLanguage": "System language ({language})",
   "@lyricsSettingsSystemLanguage": {
     "placeholders": {
@@ -4497,6 +4498,8 @@
   "performanceRecording": "Recording in this session.",
   "performanceRestart": "Applies next time you open Mixyun.",
   "performanceTitle": "Performance diagnostics",
+  "phoneDrawerMarketplace": "Plugin marketplace",
+  "phoneDrawerPlugins": "Sources and plugins",
   "phoneMusicAddSongs": "add songs",
   "@phoneMusicAddSongs": {
     "description": "Button, lowercase as the other buttons, on iPhone and iPad: picks songs with the system's picker and copies them into Mixyun's folder."

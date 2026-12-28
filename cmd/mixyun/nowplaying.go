@@ -34,11 +34,12 @@ func (s *shell) nowPlayingPage(r *ui.Route) {
 }
 
 type nowPageKey struct {
-	uid, title, artists, album, albumID, artwork string
-	w, h                                         float32
-	desktop, roaming                             bool
-	queue                                        bool
-	duration                                     int64
+	uid, title, artists, album, albumID, artwork, entry string
+	source                                              bool
+	w, h                                                float32
+	desktop, roaming                                    bool
+	queue                                               bool
+	duration                                            int64
 }
 
 func (s *shell) nowPlayingContent(r *ui.Route) {
@@ -61,6 +62,8 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 		}
 		if s.playback != nil {
 			ck.duration = int64(s.playback.Duration.Get())
+			ck.source = s.playback.Source.Get().HasSource
+			ck.entry = s.playback.Current.Get().UID
 		}
 		if s.p != nil {
 			ck.roaming = s.p.State().Roaming
@@ -127,7 +130,7 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 						}
 						artAttrs = append(artAttrs, s.playerFlight("art", true))
 						ui.Box().Key("now-art").Style(artAttrs...).Children(func() {
-							s.sleeve(t, sleeve)
+							ui.DynamicOn(func() bool { return s.playback.Playing.Get() && !s.playback.Buffering.Get() }, func(bool) { s.sleeve(t, sleeve) })
 						})
 						creditAttrs := []style.Attr{style.Gap(tok.Space1), style.MinWidth(0)}
 						if lay.Stack {
@@ -175,7 +178,7 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 								if !t.IsEpisode() {
 									stage := s.iconButton("now-stage", "expand", locales.LyricsFullScreen(), false, 18)
 									stage.Style(style.Opacity(func() float32 {
-										if s.nowControls.active && !s.nowControls.visible && !stage.FocusVisible() {
+										if s.nowControls.active && !s.nowControls.vis.Get() && !stage.FocusVisible() {
 											return 0
 										}
 										return 1
@@ -196,13 +199,15 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 					if desktop {
 						controls := ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.NoShrink(true))
 						controls.Children(func() {
-							ui.Column().Style(style.Width(style.Fill)).Children(func() {
-								if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
-									ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
-								}
-								s.progressRow(true)
+							ui.DynamicOn(s.controlsKey, func(controlsKey) {
+								ui.Column().Style(style.Width(style.Fill)).Children(func() {
+									if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar {
+										ui.Box().Style(style.Height(12)).Children(func() { s.visualizer(12) })
+									}
+									s.progressRow(true)
+								})
+								s.transportRow(true)
 							})
-							s.transportRow(true)
 						})
 					}
 				})

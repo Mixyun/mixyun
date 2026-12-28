@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -238,6 +242,16 @@ func TestLyricsTranslationFails(t *testing.T) {
 	}
 	tt := testerOf(t, s, 1280, 900)
 	tt.Frame()
+	tt.MoveTo(ui.Point{X: 450, Y: 330})
+	tt.Advance(time.Second)
+	for _, label := range []string{locales.LyricsTranslationFailed(), s.lk.sentence(locales.WidgetsTryAgain())} {
+		if r, ok := tt.Find(label); !ok || r.Y < 56 {
+			t.Errorf("%q must sit below the playback toolbar: %v, found=%v", label, r, ok)
+		}
+	}
+	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		saveRenderFrame(t, tt, dir, "lyrics-retry")
+	}
 	click(t, s, tt, "try again")
 	if s.loads["lyrics-translation:"+testTracks[0].ID+":en"] == failed {
 		t.Error("try again didn't ask for the translation again")

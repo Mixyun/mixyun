@@ -99,17 +99,11 @@ func (p *lyricsPick) chosen() []string {
 
 // lyricsShareBar is the row above the lyrics of t, while lines of them are
 // being chosen, that saves them or stops.
-func (s *shell) lyricsShareBar(t media.Track, ly lyrics.Lyrics, where string) {
+func (s *shell) lyricsShareBar(t media.Track, ly lyrics.Lyrics, where string, top float32) {
 	k := &s.lk
 	pick := &s.lyricPick
-	// While the playback controls show over the page, the bar sits below them,
-	// offset without taking room from the lyrics under it.
-	lift := float32(0)
-	if s.nowControls.active && s.nowControls.visible {
-		lift = 56
-	}
 	ui.Show(func() bool { return pick.picking(t.ID) }, func() {
-		ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Padding(0, 24, 8), style.Position(style.Relative), style.Top(lift), style.ZIndex(2)).Children(func() {
+		ui.Row().Key("lyrics-share-"+where).Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Padding(top, 24, 8), style.ZIndex(2)).Children(func() {
 			hint := func() string {
 				n := pick.count()
 				if n > 0 {

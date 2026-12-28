@@ -5,6 +5,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 )
 
 // usePlayback returns this window's playback state model, creating it on the
@@ -86,4 +87,40 @@ func (s *shell) barOptions() playbackui.BarOptions {
 			s.navigate("/now-playing")
 		},
 	}
+}
+
+// The desktop player bar and deck own the state of their controls. The
+// toggle already binds playing and buffering directly to its icon and label.
+type controlsKey struct {
+	entry                   playbackui.Entry
+	source, live            bool
+	loading, shuffle, muted bool
+	repeat                  player.Repeat
+}
+
+func (s *shell) controlsKey() controlsKey {
+	m := s.playback
+	q := m.Queue.Get()
+	// Speed and waiting are bound in place. Remounting the bar when the
+	// engine acknowledges a speed change would close the open speed menu.
+	src := m.Source.Get()
+	return controlsKey{
+		entry: m.Current.Get(), source: src.HasSource, live: src.Live, loading: m.Loading.Get(),
+		shuffle: q.Shuffle, repeat: q.Repeat, muted: m.Volume.Get().Muted,
+	}
+}
+
+// The player replaces the queue slice on edits but shares it across ticks.
+type queueViewKey struct {
+	head          *player.Item
+	index, length int
+}
+
+func (s *shell) queueViewKey() queueViewKey {
+	q := s.playback.Queue.Get()
+	key := queueViewKey{index: q.Index, length: len(q.Items)}
+	if len(q.Items) > 0 {
+		key.head = &q.Items[0]
+	}
+	return key
 }

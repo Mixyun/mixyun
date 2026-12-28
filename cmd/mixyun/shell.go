@@ -52,9 +52,6 @@ func (s *shell) view() {
 	s.kept = s.svc.Downloads.Snapshot()
 	s.applyZoom()
 	s.usePhone()
-	if s.phone.on {
-		s.nowControls = playbackEdges{}
-	}
 	if s.svc.System.RecordingPerformance() {
 		sz := c.Size().Peek()
 		s.svc.System.PerformanceFrame(performancePage(ui.Untrack(s.router.Path), s.phone.sheet), s.phoneGlassOverContent(), sz.Width, sz.Height, s.pixelsOf())
@@ -93,6 +90,7 @@ func (s *shell) view() {
 			return k
 		}, func(_ windowKey) {
 			if s.phone.on {
+				s.nowControls.reset(false)
 				s.phoneShell()
 				s.overlay()
 				return
@@ -194,14 +192,13 @@ func (s *shell) windowContent(r *ui.Route) {
 		s.nowQueue = false
 	}
 	edges := &s.nowControls
-	if playing && ui.Untrack(func() bool { return c.Preferences().Hover() }) && !s.stageOpenSignal().Peek() {
+	active := playing && ui.Untrack(func() bool { return c.Preferences().Hover() })
+	if active && !s.stageOpenSignal().Peek() {
 		edges.active = true
 		edges.track(body)
 	} else {
-		vis := edges.vis
-		*edges = playbackEdges{active: playing && ui.Untrack(func() bool { return c.Preferences().Hover() }), vis: vis}
+		edges.reset(active)
 	}
-	s.lyricsView.frameSnap = s.frameSnap()
 	body.Children(func() {
 		s.rail(*edges)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
@@ -240,9 +237,11 @@ func (s *shell) windowContent(r *ui.Route) {
 				}
 			})
 			if !playing {
-				bar := s.playerBar()
-				// The new page draws the shared controls while both routes are visible.
-				bar.Hidden(func() bool { return !r.Active() })
+				ui.DynamicOn(s.controlsKey, func(controlsKey) {
+					bar := s.playerBar()
+					// The new page draws the shared controls while both routes are visible.
+					bar.Hidden(func() bool { return !r.Active() })
+				})
 			}
 		})
 	})
@@ -262,49 +261,41 @@ var controlsFade = ui.Animation{
 // Sample the stationary page so sliding controls and scrolling lyrics
 // don't count as pointer movement.
 type playbackEdges struct {
-	active, over, visible bool
-	expanded              bool
-	x, y                  float32
-	until                 time.Time
-	// vis follows visible reactively, so hiding the controls needs no
-	// remake of the window, and they leave the accessibility tree.
+	active, over, expanded bool
+	x, y                   float32
+	cancelIdle             func()
+	// Keep one visibility signal across page and window rebuilds.
 	vis *ui.Signal[bool]
+}
+
+func (p *playbackEdges) reset(active bool) {
+	if p.cancelIdle != nil {
+		p.cancelIdle()
+	}
+	p.vis.Set(false)
+	*p = playbackEdges{active: active, vis: p.vis}
 }
 
 func (p *playbackEdges) track(body ui.Element) {
 	c := ui.Current()
-	setVisible := func(v bool) {
-		if p.visible == v {
-			return
-		}
-		p.visible = v
-		if p.vis != nil {
-			p.vis.Set(v)
-		}
-	}
-	showUntil := func(now time.Time, d time.Duration) {
-		if d <= 0 {
-			return
-		}
-		c.After(d, func() {
-			if !c.Now().Before(p.until) {
-				setVisible(false)
-			}
-		})
-	}
 	body.OnPointerMove(func(x, y float32) {
-		now := c.Now()
-		if !p.over || x != p.x || y != p.y {
-			p.until = now.Add(playbackIdle)
+		if p.over && x == p.x && y == p.y {
+			return
 		}
 		p.over, p.x, p.y = true, x, y
-		setVisible(true)
-		showUntil(now, p.until.Sub(now))
+		if p.cancelIdle != nil {
+			p.cancelIdle()
+		}
+		p.vis.Set(true)
+		p.cancelIdle = c.After(playbackIdle, func() {
+			p.cancelIdle = nil
+			p.vis.Set(false)
+		})
 	})
 	body.OnHover(func(over bool) {
-		p.over = over
 		if !over {
-			setVisible(false)
+			p.over = false
+			p.vis.Set(false)
 		}
 	})
 }
@@ -320,10 +311,7 @@ func (p playbackEdges) slide(bar ui.Element, dx, dy float32, keepOpen *ui.Signal
 		if c.PopoverMenuOpen() || keepOpen.Get() {
 			return true
 		}
-		if p.vis != nil {
-			return p.vis.Get()
-		}
-		return p.visible
+		return p.vis.Get()
 	}
 	fade := ui.AnimateTo(func() float32 {
 		shown := b2f(visible())
@@ -674,13 +662,9 @@ func (s *shell) refreshDialogs() {
 }
 
 type windowKey struct {
-	route, current                                           string
-	present, playing, loading, buffering, waiting, stageOpen bool
-	queueLen, queueIndex                                     int
-	queueHead                                                *player.Item
-	shuffle                                                  bool
-	repeat                                                   player.Repeat
-	chrome                                                   uint64
+	route           string
+	stageOpen, deck bool
+	chrome          uint64
 }
 
 func (s *shell) refreshChrome() {
@@ -695,19 +679,9 @@ func (s *shell) windowKey() windowKey {
 		stageOpen: s.stageOpenSignal().Get(),
 		chrome:    s.chromeRev.Get(),
 	}
-	if m := s.playback; m != nil {
-		k.current = m.Current.Get().UID
-		k.present = m.Current.Peek().Present
-		k.playing = m.Playing.Get()
-		k.loading = m.Loading.Get()
-		k.buffering = m.Buffering.Get()
-		k.waiting = m.Waiting.Get()
-		k.present = m.Track.Get().Present
-		q := m.Queue.Get()
-		k.queueLen, k.queueIndex, k.shuffle, k.repeat = len(q.Items), q.Index, q.Shuffle, q.Repeat
-		if len(q.Items) > 0 {
-			k.queueHead = &q.Items[0]
-		}
+	// Only entering or leaving the full player changes the window layout.
+	if s.router.Path() == "/now-playing" && s.playback != nil {
+		k.deck = s.playback.Current.Get().Present
 	}
 	return k
 }

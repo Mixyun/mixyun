@@ -37,7 +37,9 @@ type settingsFind struct {
 	focus bool
 
 	// The page the settings builders are making now (nil outside a page).
-	building *settingsPageSearch
+	building      *settingsPageSearch
+	phoneExpanded map[string]bool
+
 	// pending is the metadata a caller passed to findable, consumed by the
 	// following show.
 	pending *settingsPending
@@ -121,11 +123,12 @@ type settingsPageSearch struct {
 // settingsGroupSearch is a group of a settings section as built, with the
 // rows it holds for the search.
 type settingsGroupSearch struct {
-	page     *settingsPageSearch
-	section  string
-	title    string
-	advanced bool
-	items    []*settingsItem
+	page      *settingsPageSearch
+	section   string
+	title     string
+	advanced  bool
+	connected bool
+	items     []*settingsItem
 }
 
 // settingsItem is a row or a found block the search sees.

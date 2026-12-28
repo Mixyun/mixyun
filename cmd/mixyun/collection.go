@@ -151,12 +151,12 @@ func (s *shell) collectionActions(h headProps) {
 			}
 			play := s.button("head-play", label, true).OnClick(h.play)
 			if s.phone.on {
-				play.Style(style.Grow(1), style.MinWidth(100), style.Height(48))
+				play.Style(style.Grow(1), style.MinWidth(100), style.Height(46), style.Radius(23))
 			}
 		}
 		if h.shuffle != nil {
 			if s.phone.on {
-				s.round("head-shuffle", "shuffle", locales.LibraryShuffle(), false, false, 48, 22).OnClick(h.shuffle)
+				s.iconButton("head-shuffle", "shuffle", locales.LibraryShuffle(), false, 22).Style(style.Width(44), style.Height(46), style.TextColor(s.lk.text)).OnClick(h.shuffle)
 			} else {
 				s.button("head-shuffle", locales.LibraryShuffle(), false).OnClick(h.shuffle)
 			}
@@ -181,7 +181,7 @@ func (s *shell) collectionActions(h headProps) {
 		if h.menu != nil {
 			more := s.roundButton("head-more", "more", locales.CollectionMore(), false, false).Menu(h.menu)
 			if s.phone.on {
-				more.Style(style.Width(46), style.Height(46))
+				more.Style(style.Width(44), style.Height(46), style.BorderWidth(0))
 			}
 		}
 	})
@@ -844,12 +844,12 @@ func (s *shell) artistPage(id string) {
 		})
 		if len(a.Albums) > 0 {
 			section("albums", func() {
-				s.shelf("albums", locales.LibraryAlbums(), func() { s.albumShelfTiles("album", a.Albums) })
+				s.shelf("albums", locales.LibraryAlbums(), func() { s.albumShelfTiles("albums", a.Albums) })
 			})
 		}
 		if len(a.Singles) > 0 {
 			section("singles", func() {
-				s.shelf("singles", locales.CollectionSinglesShelf(), func() { s.albumShelfTiles("single", a.Singles) })
+				s.shelf("singles", locales.CollectionSinglesShelf(), func() { s.albumShelfTiles("singles", a.Singles) })
 			})
 		}
 		if len(a.Related) > 0 {

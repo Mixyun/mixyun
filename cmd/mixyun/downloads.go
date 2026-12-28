@@ -681,7 +681,7 @@ func (s *shell) downloadedTile(key string, v downloads.CollectionView) {
 		sub = locales.DownloadsTileTracks(len(v.Tracks))
 	}
 	art := v.Artwork
-	s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, s.downloadsOf == v.ID, true, func(m *ui.Menu) {
+	s.artTile(key, art, shownTitle(v.ID, v.Title), sub, v.Source, false, func() bool { return s.downloadsOf == v.ID }, true, func(m *ui.Menu) {
 		m.Item(locales.DownloadsMenuShowTracks()).OnClick(func() {
 			s.downloadsOf = v.ID
 			s.refreshPageView()
