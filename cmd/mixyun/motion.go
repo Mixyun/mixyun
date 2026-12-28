@@ -261,15 +261,18 @@ func (s *shell) playerFlight(part string, deck bool) style.Attr {
 		case "seek":
 			return style.Of(match, ui.LiveOpacity(func() float32 {
 				p := progress.Get()
-				return clamp01f(max(1-5*p, (p-0.55)*3))
+				return clamp01f(max(1-6*p, (p-0.78)/0.19))
 			}))
 		case "credits":
 			return style.Of(match, ui.LiveOpacity(func() float32 {
 				p := progress.Get()
-				return clamp01f(max(1-9*p, (p-0.40)*3))
+				if !deck {
+					return clamp01f(1 - 12*p)
+				}
+				return clamp01f((p - 0.45) / 0.28)
 			}), ui.LivePose(func() style.Transform {
 				p := progress.Get()
-				return style.Transform{X: 32 * p * (1 - p), Y: 90 * p * (1 - p)}
+				return style.Transform{Y: 78 * p * (1 - p)}
 			}))
 		}
 	}

@@ -102,10 +102,8 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 			gridAttrs = append(gridAttrs, style.Direction(style.Vertical), style.Align(style.Stretch))
 		}
 		sleeve := float32(int(lay.Sleeve))
-		fade := func() float32 { return clamp01f((riseAnim.Get() - 0.32) / 0.68) }
-		lift := func() float32 { return 36 * (1 - fade()) }
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Padding(lay.PadTop, lay.PadX, lay.PadBottom, left)).Children(func() {
-			grid := ui.Row().Key("now-grid").Style(gridAttrs...)
+			grid := ui.Row().Key("now-grid").Style(gridAttrs...).Hidden(func() bool { return !r.Active() })
 			// Lyrics spacing follows the page's height, which is the grid's.
 			if room := h - lay.PadTop - lay.PadBottom; room != s.lyricsView.room {
 				s.lyricsView.room = room
@@ -115,7 +113,7 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 				if !lay.Stack {
 					deckAttrs = append(deckAttrs, style.Width(max(244, sleeve)))
 				}
-				deck := ui.Column().Key("now-deck").Style(deckAttrs...).Hidden(func() bool { return !r.Active() })
+				deck := ui.Column().Key("now-deck").Style(deckAttrs...)
 				deck.Children(func() {
 					infoAttrs := []style.Attr{style.NoShrink(true), style.Gap(lay.CreditGap)}
 					if lay.Stack {
@@ -213,6 +211,8 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 					rightAttrs = append(rightAttrs, style.MaxWidth(lay.LyricsMax))
 				}
 				if riseAnim != nil {
+					fade := func() float32 { return clamp01f((riseAnim.Get() - 0.32) / 0.68) }
+					lift := func() float32 { return 36 * (1 - fade()) }
 					rightAttrs = append(rightAttrs, style.Y(lift), style.Opacity(fade))
 				}
 				right := ui.Column().Style(rightAttrs...)

@@ -24,12 +24,15 @@ func (s *shell) view() {
 	// one window-long animated value, so rebuilding the page does not
 	// restart it.
 	initial := float32(0)
-	if s.move.library != "" && s.desktopPlaying() {
+	if s.move.library != "" && ui.Untrack(s.desktopPlaying) {
 		initial = 1
 	}
 	anim := ui.NewAnimated(initial, stageEnterAnim)
 	s.move.coverAnim = anim
 	s.move.coverArmed = false
+	if initial == 1 {
+		s.setFromBar(false)
+	}
 	ui.Watch(anim.Settled, func(settled, _ bool) {
 		if settled && s.move.coverArmed && s.move.fromBar {
 			s.setFromBar(false)
@@ -51,7 +54,6 @@ func (s *shell) view() {
 	s.usePhone()
 	if s.phone.on {
 		s.nowControls = playbackEdges{}
-		s.move.library = ""
 	}
 	if s.svc.System.RecordingPerformance() {
 		sz := c.Size().Peek()
@@ -166,15 +168,12 @@ func (s *shell) playerUnderlay(r *ui.Route, closing bool) {
 	c := ui.Current()
 	m := &s.move
 	ui.Show(func() bool {
-		if !r.Active() {
-			return m.fromBar
-		}
-		return closing && m.coverAnim.Get() > 0
+		return !r.Active() && m.fromBar || closing && m.coverAnim.Get() > 0
 	}, func() {
 		ui.Box().PassThrough(true).Style(style.Position(style.Absolute), style.Insets(0),
 			style.Background(s.lk.bg), ui.LiveOpacity(func() float32 {
-				if r.Active() {
-					return clamp01f(m.coverAnim.Get() * 9)
+				if closing && r.Active() {
+					return clamp01f(m.coverAnim.Get() * 12)
 				}
 				return 1
 			}), style.ClipInset(func() style.Inset {
