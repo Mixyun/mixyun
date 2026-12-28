@@ -138,7 +138,14 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 // signOutOfSpotify asks, then has MixMusic forget the Spotify sign-in.
 func (s *shell) signOutOfSpotify() {
 	s.ask(locales.AccountSettingsSpotifySignOutTitle(), locales.AccountSettingsSpotifySignOutBody(), locales.AccountSettingsSignOut(), func() {
-		s.account("", "", func(context.Context) error { return s.svc.Accounts.SpotifyLogout() })
+		s.account("spotify", "", func(context.Context) error { return s.svc.Accounts.SpotifyLogout() })
+	})
+}
+
+func (s *shell) signOutOfYouTube() {
+	s.ask(locales.AccountSettingsYouTubeSignOutTitle(), locales.AccountSettingsYouTubeSignOutBody(), locales.AccountSettingsSignOut(), func() {
+		s.youtubePick = false
+		s.account("youtube", "", s.svc.Accounts.YouTubeLogout)
 	})
 }
 
@@ -181,12 +188,7 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 			who = locales.AccountSettingsSignedInAs(yt.Account.Name)
 		}
 		s.row(who, locales.AccountSettingsYouTubeSignedInDesc(), func() {
-			s.button("youtube-out", locales.AccountSettingsSignOut(), false).OnClick(func() {
-				s.ask(locales.AccountSettingsYouTubeSignOutTitle(), locales.AccountSettingsYouTubeSignOutBody(), locales.AccountSettingsSignOut(), func() {
-					s.youtubePick = false
-					s.account("", "", func(ctx context.Context) error { return s.svc.Accounts.YouTubeLogout(ctx) })
-				})
-			})
+			s.button("youtube-out", locales.AccountSettingsSignOut(), false).OnClick(s.signOutOfYouTube)
 		}, "sign out, log out")
 		s.youtubeChannels()
 		s.row(locales.AccountSettingsYouTubeHistoryTitle(), locales.AccountSettingsYouTubeHistoryDesc(), func() {
@@ -557,7 +559,12 @@ func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 			if kind == "jellyfin" {
 				s.jellyfinToken = ""
 			}
-			clear(s.loads)
+			// The marketplace catalog is independent of music accounts.
+			for key := range s.loads {
+				if key != "registry" {
+					delete(s.loads, key)
+				}
+			}
 		})
 	}()
 }

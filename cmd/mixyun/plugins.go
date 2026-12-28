@@ -52,6 +52,8 @@ func (s *shell) pluginSettings() {
 				} else if !enabled {
 					// Manually copied scripts still need the user's trust before first run.
 					link("trust-"+p.ID, locales.PluginSettingsEnableButton(), func() { s.enablePlugin(p, true) })
+				} else {
+					s.pluginAccountActions(p, false)
 				}
 				if !p.Builtin {
 					s.iconButton("remove-plugin-"+p.ID, "trash", locales.PluginSettingsRemoveLabel(p.Name), false, 16).OnClick(func() {
