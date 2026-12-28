@@ -126,6 +126,7 @@ func TestNowPlayingPointerMenus(t *testing.T) {
 			show(s, tt, "/now-playing")
 			tt.MoveTo(ui.Point{X: 900, Y: 410})
 			tt.Frame()
+			tt.Advance(controlsFade.Duration)
 			click(t, s, tt, tc.button)
 			item, ok := tt.Find(tc.item)
 			if !ok {

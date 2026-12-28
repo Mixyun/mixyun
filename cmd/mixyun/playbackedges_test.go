@@ -4,10 +4,87 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/locales"
 )
+
+func TestPlaybackEdgesFade(t *testing.T) {
+	vis := ui.NewSignal(false)
+	edges := playbackEdges{active: true, vis: vis}
+	keepOpen := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0))).Children(func() {
+			bar := ui.Box().Style(style.Width(40), style.Height(40), style.Background(style.RGB(255, 255, 255))).Label("bar")
+			edges.slide(bar, 0, 0, keepOpen)
+		})
+	}, 100, 100)
+	defer tt.Close()
+	tt.Frame()
+	level := func() uint8 { return tt.Image().RGBAAt(20, 20).R }
+	if got := level(); got != 0 {
+		t.Fatalf("initially hidden controls draw at %d, want 0", got)
+	}
+
+	vis.Set(true)
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	opening := level()
+	if opening == 0 || opening == 255 {
+		t.Fatalf("fading in shows at %d, want a value between 0 and 255", opening)
+	}
+	tt.Advance(50 * time.Millisecond)
+	if later := level(); later <= opening {
+		t.Errorf("fading in did not advance: %d after 100 ms, %d after 50 ms", later, opening)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if got := level(); got != 255 {
+		t.Fatalf("fully shown controls draw at %d, want 255", got)
+	}
+
+	vis.Set(false)
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	closing := level()
+	if closing == 0 || closing == 255 {
+		t.Fatalf("fading out shows at %d, want a value between 0 and 255", closing)
+	}
+	tt.Advance(50 * time.Millisecond)
+	if later := level(); later >= closing {
+		t.Errorf("fading out did not advance: %d after 100 ms, %d after 50 ms", later, closing)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if got := level(); got != 0 {
+		t.Fatalf("hidden controls still draw at %d, want 0", got)
+	}
+}
+
+func TestPlaybackEdgesFadeWithReducedMotion(t *testing.T) {
+	vis := ui.NewSignal(false)
+	edges := playbackEdges{active: true, vis: vis}
+	keepOpen := ui.NewSignal(false)
+	var bar ui.Element
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0))).Children(func() {
+			bar = ui.Box().Style(style.Width(40), style.Height(40), style.Background(style.RGB(255, 255, 255)))
+			edges.slide(bar, 20, 0, keepOpen)
+		})
+	}, 100, 100)
+	defer tt.Close()
+	tt.SetReduceMotion(true)
+	tt.Frame()
+
+	vis.Set(true)
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	if x := bar.Bounds().X; x != 0 {
+		t.Errorf("with reduced motion the controls moved to x=%v", x)
+	}
+	if got := tt.Image().RGBAAt(20, 20).R; got == 0 || got == 255 {
+		t.Errorf("with reduced motion the controls faded to %d, want a value between 0 and 255", got)
+	}
+}
 
 func TestPlaybackEdges(t *testing.T) {
 	s := markedShell(t)

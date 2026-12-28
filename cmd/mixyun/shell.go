@@ -177,6 +177,12 @@ func (s *shell) windowContent() {
 
 const playbackIdle = 3 * time.Second
 
+var controlsFade = ui.Animation{
+	Duration:  180 * time.Millisecond,
+	Ease:      ui.EaseInOut,
+	NonMotion: true,
+}
+
 // Sample the stationary page so sliding controls and scrolling lyrics
 // don't count as pointer movement.
 type playbackEdges struct {
@@ -243,11 +249,25 @@ func (p playbackEdges) slide(bar ui.Element, dx, dy float32, keepOpen *ui.Signal
 		}
 		return p.visible
 	}
-	bar.Style(style.Dynamic(func() style.Attr {
+	fade := ui.AnimateTo(func() float32 {
 		shown := b2f(visible())
-		return style.Of(style.Opacity(shown), style.Translate(dx*(shown-1), dy*(shown-1)))
-	}))
-	bar.Hidden(func() bool { return !visible() })
+		return shown
+	}, controlsFade)
+	bar.Style(
+		ui.LiveOpacity(fade),
+		ui.LivePose(func() style.Transform {
+			if c.Preferences().ReduceMotion {
+				return style.Transform{}
+			}
+			shown := fade.Get()
+			return style.Transform{X: dx * (shown - 1), Y: dy * (shown - 1)}
+		}),
+	)
+	bar.IgnoreInput(func() bool { return !visible() })
+	bar.AccessHidden(func() bool { return !visible() })
+	// Input and accessibility follow the pointer at once; painting stays
+	// mounted until the fade finishes so the exit remains visible.
+	bar.Hidden(func() bool { return !visible() && fade.Target() == 0 && fade.Settled() })
 }
 
 // dialogs are the window's palette and dialogs, and what follows the
