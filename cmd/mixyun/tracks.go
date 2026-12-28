@@ -174,7 +174,9 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		}
 		lastPress = now
 	}
-	row.OnPointer(pressed)
+	if !onPhone {
+		row.OnPointer(pressed)
+	}
 	if !s.phone.on {
 		row.OnShortcut(0, ui.KeyEscape, func() {
 			if len(s.picks.ids) > 0 {
@@ -185,10 +187,13 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 	s.pickRow(row, key, i, t, tracks, current)
 	if onPhone {
 		row.OnClick(func() {
-			s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
-			if !s.picking(key) {
-				play()
+			// Deselecting the last row must not turn the same tap into Play.
+			mods := ui.Current().Modifiers()
+			if s.picking(key) || mods&(ui.Cmd|ui.Shift) != 0 {
+				s.pickClick(key, i, t, tracks, mods)
+				return
 			}
+			play()
 		})
 	}
 	menu := func(m *ui.Menu) {
@@ -220,6 +225,12 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		if current && s.st.Playing {
 			label = locales.TracksPause(t.Title)
 		}
+		if onPhone && s.picking(key) {
+			label = locales.TrackSelectRow(t.Title)
+			if s.picks.ids[t.ID] {
+				label = locales.TrackSelectDeselect() + " · " + t.Title
+			}
+		}
 		lead.Label(label)
 		if o.activePlay != nil {
 			mark := func() {
@@ -247,6 +258,10 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 			})
 		}
 		lead.OnClick(func() {
+			if onPhone && s.picking(key) {
+				s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
+				return
+			}
 			if o.activePlay != nil {
 				*o.activePlay = searchPlayTarget{}
 			}

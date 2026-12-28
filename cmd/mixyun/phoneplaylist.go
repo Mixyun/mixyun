@@ -50,9 +50,11 @@ func (s *shell) phonePlaylistPlaceholder(size float32) {
 	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(12), style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.accent, 0.2), To: k.surface, Angle: 130})).Children(func() { ui.Icon(icon("queue")).Style(style.FontSize(size*.43), style.TextColor(k.accent)) })
 }
 
-func (s *shell) phoneMixList(lists [][]media.Playlist) {
+func (s *shell) phoneMixList(lists [][]media.Playlist, create bool) {
 	k := &s.lk
-	s.button("mix-create", locales.RailNewMix(), true).Style(style.AlignSelf(style.Stretch), style.Radius(14), style.Margin(0, 0, 10)).OnClick(s.newMix)
+	if create {
+		s.button("mix-create", locales.RailNewMix(), true).Style(style.AlignSelf(style.Stretch), style.Radius(14), style.Margin(0, 0, 10)).OnClick(s.newMix)
+	}
 	for _, list := range lists {
 		for _, p := range list {
 			key := "mix-" + p.ID

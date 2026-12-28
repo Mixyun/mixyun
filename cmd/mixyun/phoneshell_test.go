@@ -458,8 +458,8 @@ func TestPhoneTabPageHasNoTopBar(t *testing.T) {
 		renderTo(t, s, tt, dir, "phone-library")
 	}
 	tapOn(t, s, tt, s.lk.words(locales.LibraryHistory()))
-	if _, back := tt.Find(locales.TopbarBack()); !back || s.router.Path() != "/library/history" {
-		t.Error("history should have a way back to library")
+	if _, back := tt.Find(locales.TopbarBack()); back || s.router.Path() != "/library/history" || !tt.HasText(s.lk.words(locales.LibraryLiked())) {
+		t.Error("history should stay in the library tab strip without adding a back step")
 	}
 }
 

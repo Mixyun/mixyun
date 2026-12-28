@@ -210,9 +210,11 @@ func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 // built tracks, select as pickClick tells, and show it selected: tinted,
 // but as the track that plays, which the accent floods.
 func (s *shell) pickRow(row ui.Element, key string, i int, t media.Track, tracks []media.Track, current bool) {
-	row.OnClick(func() {
-		s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
-	})
+	if !onPhone {
+		row.OnClick(func() {
+			s.pickClick(key, i, t, tracks, ui.Current().Modifiers())
+		})
+	}
 	if current || !s.picking(key) || !s.picks.ids[t.ID] {
 		return
 	}
