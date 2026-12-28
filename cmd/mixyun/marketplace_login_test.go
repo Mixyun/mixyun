@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 func TestMarketplacePluginLoginButton(t *testing.T) {
 	s := newTestShell(t)
 	var signedIn atomic.Bool
+	var attempts atomic.Int32
 	reg := s.a.PluginSources()
 	remove, err := reg.Register("authplug", "Auth Plug", "authsrc", "Auth Plug", []string{"example.com"},
 		func(context.Context, string) ([]media.Track, error) { return nil, nil },
@@ -30,7 +32,13 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 			Status: func(context.Context) (pluginsources.AccountStatus, error) {
 				return pluginsources.AccountStatus{SignedIn: signedIn.Load(), Name: "Test listener"}, nil
 			},
-			SignOut: func(context.Context) error { signedIn.Store(false); return nil },
+			SignOut: func(context.Context) error {
+				if attempts.Add(1) == 1 {
+					return errors.New("sign-out failed")
+				}
+				signedIn.Store(false)
+				return nil
+			},
 			Start: func(context.Context) (pluginsources.QRChallenge, error) {
 				return pluginsources.QRChallenge{URL: "https://example.com/login?key=one", Key: "one"}, nil
 			},
@@ -80,6 +88,79 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 	if !signedIn.Load() || tt.HasText(locales.AccountSettingsPluginQRSignIn()) {
 		t.Fatal("the signed-in card still offered sign-in")
 	}
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	if s.asking == nil || s.asking.title != "Auth Plug" || !signedIn.Load() {
+		t.Fatal("sign-out must ask for confirmation for this plugin")
+	}
+	click(t, s, tt, locales.ShortcutsCancel())
+	if attempts.Load() != 0 || !signedIn.Load() || !tt.HasText(locales.AccountSettingsSignOut()) {
+		t.Fatal("canceling sign-out changed the account")
+	}
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	until(t, s, tt, "retry after sign-out failed", func() bool {
+		button, ok := tt.AccessNamed(locales.AccountSettingsSignOut())
+		return attempts.Load() == 1 && s.signingIn == "" && ok && !button.Disabled
+	})
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	until(t, s, tt, "sign-in restored on the same card", func() bool {
+		login, ok := tt.AccessNamed(locales.AccountSettingsPluginQRSignIn())
+		return ok && !login.Disabled && !signedIn.Load()
+	})
+	if tt.HasText(locales.AccountSettingsSignedInAs("Test listener")) || !tt.HasText(locales.MarketplaceRemove()) {
+		t.Fatal("sign-out left stale account details or removed the plugin")
+	}
+}
+
+func TestProviderSignOutFromPlugins(t *testing.T) {
+	for _, tc := range []struct{ source, path, title string }{
+		{"spotify", "/marketplace/plugins", locales.AccountSettingsSpotifySignOutTitle()},
+		{"youtube-music", "/settings/plugins", locales.AccountSettingsYouTubeSignOutTitle()},
+		{"navidrome", "/marketplace/plugins", "navidrome"},
+		{"jellyfin", "/settings/plugins", "jellyfin"},
+		{"nas", "/marketplace/plugins", "nas"},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			s := newTestShell(t)
+			p := addons.Plugin{ID: tc.source, Source: tc.source, Name: tc.source, Version: "1.0.0", Permissions: []string{"sources.provider"}}
+			s.inv.Plugins = []addons.Plugin{p}
+			s.set.EnabledPlugins = []string{p.ID}
+			accounts := signedInTo(true, true)
+			accounts.value.Navidrome.SignedIn = true
+			accounts.value.Jellyfin.SignedIn = true
+			s.loads["accounts"] = accounts
+			s.loads["nas-account"] = &loaded[app.NASAccount]{done: true, value: app.NASAccount{Folder: "https://nas.example/music/"}}
+			s.loads["registry"] = &loaded[addons.Registry]{done: true, value: addons.Registry{Plugins: []addons.Entry{{
+				ID: p.ID, Source: p.Source, Name: p.Name, Version: p.Version, Permissions: p.Permissions, API: 2,
+			}}}}
+			tt := tester(t, s)
+			show(s, tt, tc.path)
+			label := locales.AccountSettingsSignOut()
+			if tc.source != "spotify" && tc.source != "youtube-music" {
+				label = locales.AccountSettingsDisconnect()
+			}
+			click(t, s, tt, label)
+			if s.asking == nil || s.asking.title != tc.title {
+				t.Fatalf("wrong confirmation: %+v", s.asking)
+			}
+			if tc.source == "youtube-music" {
+				// Clearing the webview's cookies requires the native event loop.
+				click(t, s, tt, locales.ShortcutsCancel())
+				if s.asking != nil || !tt.HasText(label) || !s.accounts().YouTube.SignedIn {
+					t.Fatal("canceling sign-out changed the YouTube account")
+				}
+				return
+			}
+			click(t, s, tt, label)
+			until(t, s, tt, "the provider signed out", func() bool {
+				return !tt.HasText(label) && tt.HasText(locales.SettingsTabAccounts())
+			})
+			if s.router.Path() != tc.path || !slices.Contains(s.set.EnabledPlugins, p.ID) {
+				t.Fatal("signing out left the plugin page or disabled the provider")
+			}
+		})
+	}
 }
 
 // TestMarketplaceInstallAndSignIn installs, enables and starts QR sign-in
@@ -100,7 +181,7 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
     resolve: async () => ({ url: "https://example.com/song.mp3", mimeType: "audio/mpeg" }),
     auth: {
       status: async () => ({ signedIn: (await api.storage.get("session")) === "saved", name: "Listener" }),
-      signOut: () => {},
+      signOut: () => api.storage.delete("session"),
       qr: {
         start: async () => ({ url: "https://example.com/login?key=one", key: "one" }),
         poll: async () => {
@@ -198,6 +279,9 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	until(t, s, tt, "the signed-in marketplace account", func() bool {
 		return s.pluginQR == nil && tt.HasText(locales.AccountSettingsSignedInAs("Listener"))
 	})
+	if r, ok := tt.Find(locales.AccountSettingsSignOut()); !ok || r.X < 0 || r.X+r.W > 320 {
+		t.Fatalf("sign-out not reachable on a narrow card: %v", r)
+	}
 	s.a.SavePending()
 	if !s.a.PluginSources().Has(source) {
 		t.Fatal("backgrounding after sign-in removed the source")
@@ -212,5 +296,19 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	account, err := reopened.a.PluginSources().Account(t.Context(), source)
 	if err != nil || !account.SignedIn || account.Name != "Listener" {
 		t.Fatalf("account after restart = %+v, %v", account, err)
+	}
+	reopened.plugins = host
+	w := testerOf(t, reopened, 320, 568)
+	show(reopened, w, "/settings/plugins")
+	waitText(t, reopened, w, locales.AccountSettingsSignOut())
+	click(t, reopened, w, locales.AccountSettingsSignOut())
+	click(t, reopened, w, locales.AccountSettingsSignOut())
+	until(t, reopened, w, "QR sign-in after signing out from Plugins", func() bool {
+		button, ok := w.AccessNamed(locales.AccountSettingsPluginQRSignIn())
+		return ok && !button.Disabled
+	})
+	account, err = reopened.a.PluginSources().Account(t.Context(), source)
+	if err != nil || account.SignedIn || !slices.Contains(reopened.svc.Preferences.Get().EnabledPlugins, "market-auth") {
+		t.Fatalf("sign-out should keep the plugin enabled: %+v, %v", account, err)
 	}
 }
