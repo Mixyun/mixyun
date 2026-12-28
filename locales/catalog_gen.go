@@ -13638,13 +13638,13 @@ func (msgs Messages) LyricCustomCover() string {
 	return Catalog.Format(msgs.locale, "lyricCustomCover", nil)
 }
 
-// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the full-screen lyrics. The preview follows each change."
+// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the lyrics on the now playing page and in full screen.…"
 // in the language the app shows.
 func LyricCustomDesc() string {
 	return Catalog.Say("lyricCustomDesc", nil)
 }
 
-// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the full-screen lyrics. The preview follows each change."
+// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the lyrics on the now playing page and in full screen.…"
 // in the language of msgs.
 func (msgs Messages) LyricCustomDesc() string {
 	return Catalog.Format(msgs.locale, "lyricCustomDesc", nil)

@@ -370,7 +370,11 @@ func (s *shell) sleeve(t media.Track, size float32) {
 	}
 	// Scale the painted cover only. Its layout and cached artwork size stay
 	// fixed, so pausing cannot reflow the lyrics or load a new rendition.
-	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(min(14, size/12)), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+	radius := min(float32(14), size/12)
+	if s.set.LyricsStyle == settings.LyricStyleCustom {
+		radius = min(float32(s.set.LyricsCustom.Clean().Cover), size/2)
+	}
+	frame := ui.Box().Key("now-sleeve").Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(radius), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 14, Blur: 36, Spread: -10, Color: style.RGBA(0, 0, 0, 0.42)})).ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 	if scale := s.move.coverScale; scale != nil && len(t.Artwork) > 0 {
 		frame.Style(style.Origin(0.5, 0.5), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 	}

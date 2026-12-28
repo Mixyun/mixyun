@@ -3480,7 +3480,7 @@
   "lyricBallRicochetName": "Ricochet",
   "lyricCustomBlur": "Blur per line",
   "lyricCustomCover": "Cover corner radius",
-  "lyricCustomDesc": "Shape the face, spacing, fade, blur, glow and cover corners of the full-screen lyrics. The preview follows each change.",
+  "lyricCustomDesc": "Shape the face, spacing, fade, blur, glow and cover corners of the lyrics on the now playing page and in full screen. The preview follows each change.",
   "lyricCustomDim": "Next line opacity",
   "lyricCustomFace": "Font",
   "lyricCustomFaceArchivo": "Archivo (tight)",

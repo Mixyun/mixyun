@@ -1078,7 +1078,7 @@
   "lyricBallRicochetName": "弹射",
   "lyricCustomBlur": "每行模糊",
   "lyricCustomCover": "封面圆角",
-  "lyricCustomDesc": "调整全屏歌词的字体、行距、淡出、模糊、发光和封面圆角，预览会随每次改动更新。",
+  "lyricCustomDesc": "调整正在播放页和全屏歌词的字体、行距、淡出、模糊、发光和封面圆角，预览会随每次改动更新。",
   "lyricCustomDim": "相邻行不透明度",
   "lyricCustomFace": "字体",
   "lyricCustomFaceArchivo": "Archivo（紧凑）",

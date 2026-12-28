@@ -33,11 +33,17 @@ import (
 // with padX and padY around it. The words given, those of the line sung
 // now, light up as they are sung, with the per-track offset shift.
 func (s *shell) lyricsText(k *look, text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
-	e := ui.Text(text).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
+	return s.lyricsTextIn(k, k.body, text, size, weight, ink, words, shift, padX, padY)
+}
+
+// lyricsTextIn is lyricsText set in family, which the custom lyrics style
+// gives the now playing page and the lyrics sheet.
+func (s *shell) lyricsTextIn(k *look, family, text string, size float32, weight int, ink style.Color, words []lyrics.Word, shift time.Duration, padX, padY float32) ui.Element {
+	e := ui.Text(text).Style(style.Font(family), style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink), style.Padding(padY, padX))
 	if len(words) == 0 {
 		return e
 	}
-	return s.sungText(e, text, ui.Font{Family: k.body, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
+	return s.sungText(e, text, ui.Font{Family: family, Size: size, Weight: weight}, ink, k.text, words, shift, padX, padY)
 }
 
 // lyricsPageWeight is the weight of the now playing page's lyrics, which

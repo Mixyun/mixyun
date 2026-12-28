@@ -604,6 +604,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		sheetLook := *k
 		k = &sheetLook
 	}
+	// The custom lyrics style shapes the now playing page and the phone's
+	// lyrics sheet too, in the theme's ink: its face, weight, line height,
+	// fade and blur, and the page's glow. The stage's scrim stays its own.
+	pageStyled := where != "stage" && s.set.LyricsStyle == settings.LyricStyleCustom
+	var pageStyle lyricStyle
+	if pageStyled {
+		pageStyle = s.lyricStyleFor(settings.LyricStyleCustom)
+	}
 	cur, ok := s.currentTrack()
 	if !ok {
 		s.lyricsEmpty(o, locales.LyricsPlayToSee())
@@ -739,24 +747,35 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	}
 	size, sub, weight := k.bodySize(), k.smallSize(), k.leadWeight()
 	largePage := where == "page"
+	scale := float32(1)
+	if pageStyled {
+		scale = float32(s.set.LyricsSize)
+	}
+	spacing := float32(1)
+	if pageStyled {
+		spacing = max(0.7, pageStyle.leading/1.2)
+	}
 	var padX, gap float32 = 24, 2
 	if largePage {
 		// Leave room for the controls and a full line of CJK lyrics.
 		padX = min(12, o.pageWidth*0.02)
 		measure := o.pageWidth - lyricsRailWidth - 2*padX
-		size = min(max(k.size(1.25), measure/16), k.size(2.6))
-		gap = 0.16 * size
+		size = min(max(k.size(1.25), measure/16), k.size(2.6)) * scale
+		gap = 0.16 * size * spacing
 		sub = max(k.bodySize(), size*0.5)
 		weight = lyricsPageWeight
 	} else if o.sheet != nil {
-		size = min(max(k.size(1.4), (c.Size().Peek().Width-2*padX)/13), k.size(2))
-		gap = size * 0.2
+		size = min(max(k.size(1.4), (c.Size().Peek().Width-2*padX)/13), k.size(2)) * scale
+		gap = size * 0.2 * spacing
 		sub = max(k.bodySize(), size*0.6)
 		weight = lyricsPageWeight
 	} else if o.large {
-		size = min(max(k.size(2), s.paneWidth()/40), k.size(3))
+		size = min(max(k.size(2), s.paneWidth()/40), k.size(3)) * scale
 		sub = k.bodySize() * size / k.size(2)
 		weight = lyricsPageWeight
+	}
+	if pageStyled {
+		weight = pageStyle.weight
 	}
 	origin := float32(0)
 	if ui.Untrack(c.Direction) == ui.RightToLeft {
@@ -846,11 +865,21 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					return 1
 				}
 				distance := min(max(i-active.Get(), active.Get()-i), 5)
+				if pageStyled {
+					return pageStyle.opacity(distance)
+				}
 				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
 			}
 			if synced && largePage && active.Get() >= 0 && !reading.Get() && i != active.Get() {
 				a := active.Get()
 				distance := min(max(i-a, a-i), 5)
+				if pageStyled {
+					op := pageStyle.opacity(distance)
+					if i < a {
+						op = min(1, op*1.25)
+					}
+					return op
+				}
 				op := [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
 				if i < a {
 					op = min(1, op*1.25)
@@ -868,6 +897,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				if a := active.Get(); a >= 0 {
 					dist = max(i-a, a-i)
 				}
+				if pageStyled {
+					return pageStyle.blurAt(dist)
+				}
 				if dist > 0 {
 					return sheetLyricsBlur * float32(min(dist, 4))
 				}
@@ -881,11 +913,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				return 0
 			}
 			distance := min(max(i-a, a-i), 5)
+			if pageStyled {
+				return pageStyle.blurAt(distance)
+			}
 			return lyricsBlur * float32(distance-1)
 		}, lyricsFade)
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
-			vertical := size * 0.34
+			vertical := size * 0.34 * spacing
 			if plain && synced {
 				vertical = max(vertical, min(0.65*size, ls.room*0.045-size*0.6))
 			}
@@ -956,15 +991,36 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				if synced && i == active.Get() {
 					words, romanWords = lineWords, latinWords
 				}
+				mainText := func(lineInk mygostyle.Color, lineWords []lyrics.Word, px, py float32) ui.Element {
+					if pageStyled {
+						return s.lyricsTextIn(k, pageStyle.family, text, size, weight, lineInk, lineWords, lineShift, px, py).
+							Style(mygostyle.LineHeight(pageStyle.leading))
+					}
+					return s.lyricsText(k, text, size, weight, lineInk, lineWords, lineShift, px, py)
+				}
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							s.lyricsText(k, text, size, weight, ink(), words, lineShift, 24, 4)
+							mainText(ink(), words, 24, 4)
 							return
 						}
-						label := s.lyricsText(k, text, size, weight, ink(), words, lineShift, 0, 0)
-						if lineColor != nil && len(words) == 0 {
-							label.Style(mygostyle.TextColor(lineColor.Get))
+						mainLabel := func() {
+							label := mainText(ink(), words, 0, 0)
+							if lineColor != nil && len(words) == 0 {
+								label.Style(mygostyle.TextColor(lineColor.Get))
+							}
+						}
+						if pageStyled && largePage && synced && i == active.Get() && pageStyle.glow > 0 && !reading.Get() {
+							ui.Box().Children(func() {
+								ui.Text(text).Style(
+									mygostyle.Font(pageStyle.family), mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)),
+									mygostyle.LineHeight(pageStyle.leading), mygostyle.TextColor(ink().Alpha(0.45)),
+									mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0),
+								).Blur(pageStyle.glow / 2).PassThrough(true)
+								mainLabel()
+							})
+						} else {
+							mainLabel()
 						}
 						if roman != "" {
 							s.lyricsRoman(k, roman, sub, romanWords, lineShift)
