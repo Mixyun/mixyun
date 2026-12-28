@@ -19,11 +19,14 @@ type pageMove struct {
 	from             style.Transform
 	posing, starting bool
 	frames           int
-	// coverRise is the progress of the artwork and controls rising into
+	// coverAnim reveals the playback surface and lyrics on entry to
 	// Now Playing from the player bar; moveRev wakes bindings that follow
 	// fromBar and leaving.
 	coverAnim   *ui.Animated
-	coverRise   *ui.Animated
+	bar         ui.Element
+	origin      ui.Rect
+	flight      uint64
+	library     string // location the bar expanded from, until the user leaves the player
 	coverScale  *ui.Animated
 	coverArmed  bool
 	moveRev     *ui.Signal[int]
@@ -121,13 +124,18 @@ func (s *shell) followPage() {
 		s.setFromBar(false)
 	}
 	if m.fromBar {
-		// The cover flies in from the bar, and the page's controls rise in
-		// place; it is not posed a second time as a page entry.
+		if m.leaveCancel != nil {
+			m.leaveCancel()
+			m.leaveCancel = nil
+		}
+		// The player owns this transition; skip the ordinary page slide.
 		s.setLeaving(false)
 		m.path, m.posing = path, false
 		return
 	}
 	if s.phone.on {
+		m.library = ""
+		m.coverArmed = false
 		// A restored tab may already be several levels deep. Enter from the
 		// tab's direction, independent of the history saved inside that tab.
 		old, tab := m.path, m.phoneTab
@@ -171,6 +179,9 @@ func (s *shell) followPage() {
 			m.leaveCancel = nil
 			s.setLeaving(false)
 		})
+	}
+	if old == "/now-playing" && m.library != "" {
+		return
 	}
 	if old == "" || !s.lk.moves() {
 		return
@@ -220,9 +231,67 @@ func stageHiddenPose(w float32) style.Transform {
 	return style.Transform{Y: 20, Scale: 0.96}
 }
 
-// Match only the same track so that a skip cannot carry the previous sleeve back.
-type playingCoverID string
+// Match individual controls across the route change. The deck has a
+// different control order, so scaling the entire bar would stretch its
+// text and icons and put the seek bar on the wrong side of the buttons.
+type playerPart struct {
+	track, part string
+	flight      uint64
+}
 
-func coverFlight(id string, anim ui.Animation) style.Attr {
-	return ui.Animate(&ui.Transition{Match: playingCoverID(id), Fly: true, ScaleContent: true, Animation: anim, Colors: true})
+func (s *shell) playerFlight(part string, deck bool) style.Attr {
+	if s.phone.on || s.playback == nil {
+		return style.Attr{}
+	}
+	item := s.playback.Current.Peek()
+	if !item.Present {
+		return style.Attr{}
+	}
+	anim := stageExitAnim
+	if deck {
+		anim = stageEnterAnim
+	}
+	match := ui.Animate(&ui.Transition{Match: playerPart{item.UID, part, s.move.flight},
+		Fly: true, ScaleContent: part != "credits", Animation: anim, Pose: true})
+	// The seek line crosses the transport as their order swaps. Fade it
+	// through the crossing and keep the title clear of the growing cover.
+	progress := s.move.coverAnim
+	if progress != nil && (s.move.library != "" || s.move.leaving) {
+		switch part {
+		case "seek":
+			return style.Of(match, ui.LiveOpacity(func() float32 {
+				p := progress.Get()
+				return clamp01f(max(1-6*p, (p-0.78)/0.19))
+			}))
+		case "credits":
+			return style.Of(match, ui.LiveOpacity(func() float32 {
+				p := progress.Get()
+				if !deck {
+					return clamp01f(1 - 12*p)
+				}
+				return clamp01f((p - 0.45) / 0.28)
+			}), ui.LivePose(func() style.Transform {
+				p := progress.Get()
+				return style.Transform{Y: 78 * p * (1 - p)}
+			}))
+		}
+	}
+	return match
+}
+
+// Times and deck-only controls appear once the shared buttons clear them.
+func (s *shell) deckFade() style.Attr {
+	if s.move.library == "" {
+		return style.Attr{}
+	}
+	progress := s.move.coverAnim
+	return ui.LiveOpacity(func() float32 { return clamp01f((progress.Get() - 0.82) / 0.18) })
+}
+
+// Reveal the final-size backdrop from the player rectangle. Clipping at
+// paint time keeps the lyrics measure and artwork resolution constant.
+func playerInset(r ui.Rect, size ui.Size, radius, remaining float32) style.Inset {
+	return style.Inset{Top: r.Y * remaining, Left: r.X * remaining,
+		Right: max(0, size.Width-r.X-r.W) * remaining, Bottom: max(0, size.Height-r.Y-r.H) * remaining,
+		Radius: radius * remaining}
 }

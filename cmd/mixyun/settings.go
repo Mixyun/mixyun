@@ -322,7 +322,7 @@ func (s *shell) settingsSide(tab, q string, current bool, tabs []string, selecte
 	width := s.settingsSideWidth()
 	ui.Column().Style(
 		style.Width(width+scrollbarRoom), style.NoShrink(true), style.MinHeight(0),
-		style.Margin(0, 0, 0, s.lk.gutter), style.Padding(settingsSideTop, 0, settingsSideInset),
+		style.Margin(0, 0, 0, s.lk.gutter), style.Padding(settingsSideTop, 0, settingsSideInset+s.playerRoom()),
 	).Children(func() {
 		ui.Column().Style(style.Width(width)).Children(func() {
 			s.findBox(tab, q, current, 16)

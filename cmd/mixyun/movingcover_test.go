@@ -86,9 +86,10 @@ func movingShell(t *testing.T, s *shell, track media.Track, on bool) *ui.Tester 
 	s.loads["related-"+track.ID] = &loaded[[]media.Shelf]{done: true}
 	s.p.PlayTracks([]media.Track{track}, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Source != nil })
-	tt := testerOf(t, s, 1600, 1000)
-	show(s, tt, "/now-playing")
-	return tt
+	// Start on the player so a route transition cannot tint the sampled
+	// pixels or advance the GIF clock during setup.
+	s.navigate("/now-playing")
+	return testerOf(t, s, 1600, 1000)
 }
 
 // coverColor is the colour the window shows in the upper middle of what
@@ -126,8 +127,9 @@ func TestNowPlayingCoverScale(t *testing.T) {
 	toggle := func(playing bool) {
 		t.Helper()
 		s.p.Toggle()
-		s.settle(t, func(st player.State) bool { return st.Playing == playing })
-		tt.Frame()
+		until(t, s, tt, "cover playback state", func() bool {
+			return s.p.State().Playing == playing && s.playback.Playing.Peek() == playing
+		})
 	}
 	full := width()
 	for _, playing := range []bool{false, true} {
@@ -173,7 +175,11 @@ func TestMovingCoverSleeve(t *testing.T) {
 	track := localGIF(t, s, "moving.gif", solidGIF(t, 64, 64, 10, gifColors...))
 	tt := movingShell(t, s, track, true)
 	label := "Moving cover: " + track.Title
-	until(t, s, tt, "the GIF", func() bool { _, ok := tt.Find(label); return ok })
+	defer tt.Close()
+	until(t, s, tt, "the first GIF paint", func() bool {
+		g := s.moving.m[track.Artwork[0].URL]
+		return g != nil && !g.drawn.IsZero() && hasLabel(tt, label)
+	})
 	first := coverColor(t, tt, label)
 	if !nearRGBA(first, gifColors[0]) {
 		t.Fatalf("the sleeve shows %v, not the first frame", first)
@@ -189,16 +195,20 @@ func TestMovingCoverSleeve(t *testing.T) {
 	// Paused, it holds its frame.
 	tt.Advance(100 * time.Millisecond)
 	s.p.Toggle()
-	s.settle(t, func(st player.State) bool { return !st.Playing })
-	tt.Frame()
+	// The engine and the window receive a toggle on different queues.
+	// Wait for both without advancing the painter's clock.
+	until(t, s, tt, "paused cover", func() bool {
+		return !s.p.State().Playing && !s.playback.Playing.Peek()
+	})
 	held := coverColor(t, tt, label)
 	tt.Advance(time.Second)
 	if got := coverColor(t, tt, label); got != held {
 		t.Errorf("paused, the sleeve went from %v to %v", held, got)
 	}
 	s.p.Toggle()
-	s.settle(t, func(st player.State) bool { return st.Playing })
-	tt.Frame()
+	until(t, s, tt, "resumed cover", func() bool {
+		return s.p.State().Playing && s.playback.Playing.Peek()
+	})
 	tt.Advance(100 * time.Millisecond)
 	if got := coverColor(t, tt, label); nearRGBA(got, held) {
 		t.Errorf("playing again, the sleeve still shows %v", got)

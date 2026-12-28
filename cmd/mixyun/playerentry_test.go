@@ -35,16 +35,20 @@ func TestPlayerCoverEntry(t *testing.T) {
 			coversLoad(t, s, tt)
 			tt.Advance(time.Second)
 
+			toggle := locales.PlayerPause()
+			if mode == "tall" {
+				toggle = locales.PlayerPlay()
+			}
+			start, _ := tt.Find(toggle)
+			barSeek, _ := tt.Find("Seek")
 			if err := tt.Click(locales.PlayerOpenNowPlaying()); err != nil {
 				t.Fatal(err)
 			}
-			var lowest float32
+			var first ui.Rect
 			for range 8 {
 				tt.Frame()
-				if mode == "tall" {
-					if r, ok := tt.Find(locales.PlayerPlay()); ok {
-						lowest = max(lowest, r.Y+r.H)
-					}
+				if first.W == 0 {
+					first, _ = tt.Find(toggle)
 				}
 			}
 			if !s.desktopPlaying() {
@@ -52,6 +56,7 @@ func TestPlayerCoverEntry(t *testing.T) {
 			}
 			tt.Advance(48 * time.Millisecond)
 			mid, _ := tt.Find("Seek")
+			moving, _ := tt.Find(toggle)
 			if s.move.fromBar != (mode != "reduce") {
 				t.Fatalf("unexpected origin %v", s.move.fromBar)
 			}
@@ -61,19 +66,19 @@ func TestPlayerCoverEntry(t *testing.T) {
 			}
 			tt.Advance(time.Second)
 			tt.Frame()
-			if mode == "tall" {
-				end, ok := tt.Find(locales.PlayerPlay())
-				if !ok || lowest == 0 || lowest > end.Y+end.H+80.5 {
-					t.Fatalf("play button bottom reached %v, settled at %v", lowest, end.Y+end.H)
-				}
-			}
-			if mode == "open" {
-				end, ok := tt.Find("Seek")
-				if !ok || mid.Y <= end.Y {
-					t.Fatalf("controls did not rise: %v -> %v", mid, end)
-				}
-			}
 			if mode != "back" {
+				end, ok := tt.Find(toggle)
+				seek, found := tt.Find("Seek")
+				if !ok || !found {
+					t.Fatal("missing controls on Now Playing")
+				}
+				if mode == "reduce" {
+					if moving != end || mid != seek {
+						t.Fatalf("controls moved with reduced motion: %v, %v", moving, mid)
+					}
+				} else if first.Y > start.Y+0.5 || moving.X <= end.X || moving.X >= start.X || mid.Y <= seek.Y || mid.Y >= barSeek.Y {
+					t.Fatalf("toggle %v -> %v -> %v -> %v; seek %v -> %v -> %v", start, first, moving, end, barSeek, mid, seek)
+				}
 				if mode == "button" {
 					tt.MoveTo(ui.Point{X: 350, Y: 20})
 					tt.Advance(time.Second)
@@ -85,6 +90,9 @@ func TestPlayerCoverEntry(t *testing.T) {
 				}
 				tt.Frame()
 				tt.Advance(70 * time.Millisecond)
+				if back, ok := tt.Find(toggle); mode != "reduce" && (!ok || back.X <= end.X || back.X >= start.X) {
+					t.Fatalf("toggle did not return toward the bar: %v -> %v -> %v", end, back, start)
+				}
 				if s.move.leaving != (mode != "reduce") {
 					t.Fatalf("unexpected exit transition: %v", s.move.leaving)
 				}

@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -30,63 +31,91 @@ func (s *shell) playerExtra() float32 {
 	return 0
 }
 
-// playerBar shows what plays, the transport and where it is in the track,
-// and the volume; the next track waits in view under the current one. It
-// sits below the page, leaving the sidebar its full height.
-// shortcut: its buttons are fixed; show, hide and reorder them as upstream's fzn0x/mixmusic#588 settles (#6).
-func (s *shell) playerBar() {
+// playerRoom includes the visualizer even while paused, so the last
+// item on a page can always scroll clear of the controls.
+func (s *shell) playerRoom() float32 {
+	if !s.lk.floating {
+		return 0
+	}
+	room := s.lk.barRoom() + s.playerExtra()
+	if s.barSpectrum() {
+		room += 12
+	}
+	return room
+}
+
+func (s *shell) barSpectrum() bool {
 	c := ui.Current()
+	return s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion })
+}
+
+// playerBar floats above the scrolling pane. Only its own bounds sample
+// the backdrop; the sidebar and the queue keep their own surfaces.
+func (s *shell) playerBar() ui.Element {
 	k := &s.lk
 	w := s.playerWidth()
-	if s.set.ShowSpectrum && s.set.SpectrumPosition == settings.SpectrumPlayerBar && !ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) {
-		// Keep the strip reserved while paused so page content never jumps.
-		ui.Box().Style(style.Margin(0, k.gutter), style.Height(12), style.NoShrink(true)).Children(func() { s.visualizer(12) })
+	extra := s.playerExtra()
+	if s.barSpectrum() {
+		strip := ui.Box().Style(style.Height(12), style.NoShrink(true), style.Margin(0, k.gutter))
+		if k.floating {
+			strip.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(k.barRoom()+extra))
+		}
+		strip.Children(func() { s.visualizer(12) })
 	}
-	bar := ui.Row().Style(style.Height(k.player), style.NoShrink(true), style.Margin(0, k.gutter), style.Padding(0, 9), style.Gap(8))
-	// Over the cover's backdrop, the bar has no ground of its own: the backdrop shows through.
-	bare := s.onBackdrop()
+	const pad, gap = 12, 12
+	bar := ui.Row().Key("desktop-player").Style(style.NoShrink(true), style.Height(k.player+extra), style.Padding(0, pad), style.Gap(gap), style.Align(style.Center))
+	// The space between controls belongs to the player, never a track below it.
+	bar.OnClick(s.expandPlayer)
+	s.move.bar = bar
+	if s.move.leaving {
+		// A resize or a sidebar change may have moved the destination.
+		ui.AfterFrame(func() {
+			if bar.Valid() && s.move.leaving {
+				s.move.origin = bar.Bounds()
+			}
+		})
+	}
 	if k.floating {
-		shade := 0.16
+		tint := col(over(nrgba(k.surface2), nrgba(k.bg)))
+		rim, shade, opacity := float32(0.76), float32(0.15), float32(0.43)
 		if k.dark {
-			shade = 0.4
+			rim, shade, opacity = 0.14, 0.38, 0.59
 		}
-		bar.Style(style.Margin(0, k.gutter, floatMargin), style.Radius(k.radius))
-		if !bare {
-			bar.Style(style.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
-				style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, float32(shade))}))
-		}
-	} else if !bare {
-		bar.Style(style.Background(k.surface), style.BorderWidth(1, 0, 0, 0), style.BorderColor(k.border))
+		bar.Style(style.Position(style.Absolute), style.Left(k.gutter), style.Right(k.gutter), style.Bottom(floatMargin))
+		bar.Material(frost{glass.Blur{Radius: 12}, tint.Alpha(opacity)})
+		bar.Style(style.Radius(k.radius), style.BorderWidth(1), style.BorderColor(style.RGBA(255, 255, 255, rim)),
+			style.Shadow(style.BoxShadow{Y: 5, Blur: 22, Spread: -5, Color: style.RGBA(0, 0, 0, shade)}))
+	} else {
+		bar.Style(style.Margin(0, k.gutter), style.Background(k.surface), style.BorderWidth(1, 0, 0, 0), style.BorderColor(k.border))
 	}
-	// Give the two sides equal space around the transport whenever they fit.
-	// On narrow pages let the title trim before squeezing the controls.
-	const transportMin = 240
-	inner := w - 2*9 - 2*8 // padding and gaps between the three groups
-	// Five 32-wide buttons, their gaps and the fixed volume control.
-	const side = 5*36 + 140
-	transport := max(float32(transportMin), min(inner-2*side, inner*0.30))
-	if extra := s.playerExtra(); extra > 0 {
+	// The transport stays centered when the two sides can share the
+	// remaining space. Reserve room for device and speed menu anchors.
+	const transportMin = 232
+	inner := w - 2*(pad+gap+1)
+	const side = 5*roomOutput + 140
+	transport := max(float32(transportMin), min(inner-2*side, inner*0.36, 560))
+	center := func(width float32) {
+		ui.Column().Style(style.Width(width), style.NoShrink(true), style.Gap(2), style.Align(style.Center)).Children(func() {
+			s.transport()
+			s.progressRow(false)
+		})
+	}
+	if extra > 0 {
 		// Give the auxiliary controls their own row so the title stays readable.
-		bar.Style(style.Height(k.player + extra)).Children(func() {
+		bar.Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 				ui.Row().Style(style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8)).Children(func() { s.nowPlayingInfo(true) })
-					ui.Column().Style(style.Width(max(float32(transportMin), w/2)), style.NoShrink(true), style.Align(style.Center)).Children(func() {
-						s.transport()
-						s.progress()
-					})
+					center(max(float32(transportMin), w/2))
 				})
 				ui.Row().Style(style.Gap(4), style.Justify(style.End)).Children(func() { s.playerSide() })
 			})
 		})
-		return
+		return bar
 	}
 	bar.Children(func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(72), style.Gap(12)).Children(func() { s.nowPlayingInfo(w < 800) })
-		ui.Column().Style(style.Width(transport), style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
-			s.transport()
-			s.progress()
-		})
+		center(transport)
 		// Let the right group grow to its intrinsic width when the speed
 		// icon becomes a label. Its right edge anchors the open speed menu.
 		minimum := float32(side)
@@ -107,6 +136,7 @@ func (s *shell) playerBar() {
 		}
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(minimum), style.Gap(4), style.Justify(style.End)).Children(func() { s.playerSide() })
 	})
+	return bar
 }
 
 // barRoom is the height the player bar takes at the window's foot, with
@@ -119,10 +149,23 @@ func (k *look) barRoom() float32 {
 }
 
 func (k *look) playerArtSize() float32 {
-	if k.player < 80 {
-		return k.player - 16
+	return min(56, k.player-20)
+}
+
+func (s *shell) expandPlayer() {
+	if _, ok := s.currentTrackPeek(); !ok {
+		return
 	}
-	return 62
+	if !ui.Current().Preferences().ReduceMotion {
+		s.move.library = s.router.Location()
+		s.move.origin = s.move.bar.Bounds()
+		if !s.move.leaving {
+			s.move.coverAnim.Jump(0)
+		}
+		s.move.coverArmed = false
+		s.setFromBar(true)
+	}
+	s.navigate("/now-playing")
 }
 
 func (s *shell) nowPlayingInfo(compact bool) {
@@ -146,25 +189,15 @@ func (s *shell) nowPlayingInfo(compact bool) {
 				return
 			}
 			tr := t.Track
-			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer), coverFlight(tr.ID, stageExitAnim)).Label(locales.PlayerOpenNowPlaying())
+			art := s.buttonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Cursor(style.CursorPointer), s.playerFlight("art", false)).Label(locales.PlayerOpenNowPlaying())
 			art.ContextMenu(func(menu *ui.Menu) { s.trackMenu(menu, tr) })
-			art.OnClick(func() {
-				if !c.Preferences().ReduceMotion {
-					if s.move.coverAnim != nil {
-						s.move.coverAnim.Jump(0)
-					}
-					s.move.coverRise = nil
-					s.move.coverArmed = false
-					s.setFromBar(true)
-				}
-				s.navigate("/now-playing")
-			})
+			art.OnClick(s.expandPlayer)
 			art.Children(func() { s.cover("player-cover", tr.Artwork, size, false) })
 			if compact {
 				art.Tooltip(trackLine(tr))
 			}
 		})
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(3), s.playerFlight("credits", false)).Children(func() {
 			link := s.buttonBase().Style(style.Justify(style.Start), style.MinWidth(0), style.Cursor(style.CursorPointer)).Label(func() string {
 				if cur, ok := m.CurrentTrack(); ok {
 					return cur.Title
@@ -180,10 +213,10 @@ func (s *shell) nowPlayingInfo(compact bool) {
 					s.navigate(albumPath(cur.Album.ID))
 					return
 				}
-				s.navigate("/now-playing")
+				s.expandPlayer()
 			})
 			link.Children(func() {
-				title := playbackui.Title(m).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
+				title := playbackui.Title(m).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true), style.MinWidth(0))
 				title.Tooltip(func() string {
 					if cur, ok := m.CurrentTrack(); ok {
 						return cur.Title
@@ -226,7 +259,7 @@ func (s *shell) nowPlayingInfo(compact bool) {
 					}
 					return locales.PlayerUpNextLine(next.Track.Title, names(next.Track.Artists))
 				}
-				up := ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+				up := ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.Opacity(0.82), style.SingleLine(true), style.MinWidth(0))
 				up.Tooltip(line)
 			})
 		})
@@ -403,19 +436,19 @@ func (s *shell) transport() {
 }
 
 func (s *shell) transportRow(deck bool) {
-	row := ui.Row().Style(style.Gap(12))
-	button := s.roundButton
+	k := &s.lk
+	row := ui.Row().Style(style.Gap(12), style.Align(style.Center))
+	button := s.deckButton
 
 	if deck {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween))
-		button = s.deckButton
 	} else if s.phone.on {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween), style.Align(style.Center))
 		button = s.sheetTransportButton
 	}
 	row.Children(func() {
 		if deck {
-			s.miniVolume(s.playback)
+			ui.Box().Style(s.deckFade()).Children(func() { s.miniVolume(s.playback) })
 		}
 		if s.phone.on && !deck {
 			mode, label := repeatOf(s.st.Repeat)
@@ -426,13 +459,13 @@ func (s *shell) transportRow(deck bool) {
 			}
 			s.iconButton("play-mode", mode, label, false, 22).Style(style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
 		} else {
-			s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
+			s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Style(s.playerFlight("shuffle", deck)).OnClick(func() {
 				s.tick(feelSelection)
 				s.p.ToggleShuffle()
 			})
 		}
 		playback := func() {
-			button("previous", "previous", locales.PlayerPrevious(), false, false).OnClick(func() {
+			button("previous", "previous", locales.PlayerPrevious(), false, false).Style(s.playerFlight("previous", deck)).OnClick(func() {
 				s.tick(feelLight)
 				s.prevTrack()
 			})
@@ -440,14 +473,18 @@ func (s *shell) transportRow(deck bool) {
 				name, label := toggleOf(s.st)
 				button("toggle", name, label, true, s.st.Loading || len(s.st.Queue) == 0).OnClick(func() { s.tick(feelLight); s.p.Toggle() })
 			} else if s.playback != nil {
-				playbackui.ToggleButton(s.playback, s.barOptions())
+				toggle := playbackui.ToggleButton(s.playback, s.barOptions())
+				toggle.Style(s.playerFlight("toggle", deck))
+				if !deck && k.floating {
+					toggle.Style(style.Shadow(style.BoxShadow{Y: 3, Blur: 10, Spread: -2, Color: k.text.Alpha(0.22)}), style.Pressed(style.Scale(0.94)))
+				}
 			} else {
 				name, label := toggleOf(s.st)
 				button("toggle", name, label, true, true)
 			}
 			// TODO(Phase 6): restore the buffering pulse with a Show-scoped
 			// animation, so an idle button requests no frames.
-			button("next", "next", locales.PlayerNext(), false, false).OnClick(func() {
+			button("next", "next", locales.PlayerNext(), false, false).Style(s.playerFlight("next", deck)).OnClick(func() {
 				s.tick(feelLight)
 				s.nextTrack()
 			})
@@ -459,12 +496,12 @@ func (s *shell) transportRow(deck bool) {
 		}
 		playback()
 		rep, label := repeatOf(s.st.Repeat)
-		s.iconButton("repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).OnClick(func() {
+		s.iconButton("repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).Style(s.playerFlight("repeat", deck)).OnClick(func() {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
 		})
 		if deck {
-			s.iconButton("now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).OnClick(func() {
+			s.iconButton("now-queue-toggle", "queue", locales.PlayerQueue(), s.nowQueue, 18).Style(s.deckFade()).OnClick(func() {
 				s.togglePanel("queue")
 			})
 		}
@@ -492,13 +529,9 @@ func toggleOf(st player.State) (name, label string) {
 // or waits for the network to play.
 func pulses(st player.State) bool { return st.Buffering || st.Waiting && st.WillPlay }
 
-// progress shows where the track is, and seeks once the user lets go. A
+// progressRow shows where the track is, and seeks once the user lets go. A
 // live stream shows that it is, in place of a time and a length, and has
 // no seeking; nor has a track that loads, as it can't be paused either.
-func (s *shell) progress() {
-	s.progressRow(false)
-}
-
 func (s *shell) progressRow(deck bool) {
 	k := &s.lk
 	if s.st.Live {
@@ -533,8 +566,8 @@ func (s *shell) progressRow(deck bool) {
 	length := clockLength(dur)
 	if deck {
 		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), true).Style(style.Width(style.Fill)).KeepFocus().Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
-		s.seekRelease(seek, ok)
-		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween)).Children(func() {
+		s.seekRelease(seek.Style(s.playerFlight("seek", deck)), ok)
+		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), s.deckFade()).Children(func() {
 			if s.playback != nil {
 				playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 				playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
@@ -564,7 +597,7 @@ func (s *shell) progressRow(deck bool) {
 		}
 		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
-		s.seekRelease(seek, ok)
+		s.seekRelease(seek.Style(s.playerFlight("seek", deck)), ok)
 		if s.playback != nil {
 			playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
 		} else {
@@ -759,7 +792,12 @@ func (s *shell) volumeControl() {
 	if s.st.Muted {
 		v = 0
 	}
-	s.wheelVolume(ui.Row().Style(style.Gap(4), style.Width(140), style.NoShrink(true))).Children(func() {
+	group := ui.Row().Style(style.Gap(4), style.Width(140), style.NoShrink(true))
+	if s.lk.floating {
+		group.Style(style.Gap(2), style.Padding(0, 9, 0, 4), style.Radius(18),
+			style.Background(s.lk.text.Alpha(0.055)), style.Hover(style.Background(s.lk.text.Alpha(0.09))))
+	}
+	s.wheelVolume(group).Children(func() {
 		name, label := muteOf(s.st)
 		s.iconButton("mute", name, label, false, 18).OnClick(func() {
 			s.p.ToggleMute()
@@ -768,10 +806,17 @@ func (s *shell) volumeControl() {
 		if s.playback != nil {
 			vol = s.playback.VolumeLevel
 		}
-		ui.Slider(vol, 0, 1).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
+		s.volumeSlider(vol).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
 			s.p.SetVolume(vol.Peek())
 		})
 	})
+}
+
+func (s *shell) volumeSlider(vol *ui.Signal[float64]) ui.Element {
+	if !s.lk.floating {
+		return ui.Slider(vol, 0, 1)
+	}
+	return fineSlider(vol, 1, s.lk.accent)
 }
 
 // devicesButton chooses the Spotify Connect device that plays Spotify

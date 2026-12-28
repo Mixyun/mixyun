@@ -23,14 +23,19 @@ func (s *shell) view() {
 	// The artwork and controls rise into Now Playing from the player bar on
 	// one window-long animated value, so rebuilding the page does not
 	// restart it.
-	anim := ui.NewAnimated(0, stageEnterAnim)
+	initial := float32(0)
+	if s.move.library != "" && ui.Untrack(s.desktopPlaying) {
+		initial = 1
+	}
+	anim := ui.NewAnimated(initial, stageEnterAnim)
 	s.move.coverAnim = anim
-	s.move.coverRise = nil
 	s.move.coverArmed = false
+	if initial == 1 {
+		s.setFromBar(false)
+	}
 	ui.Watch(anim.Settled, func(settled, _ bool) {
 		if settled && s.move.coverArmed && s.move.fromBar {
 			s.setFromBar(false)
-			s.move.coverRise = nil
 			s.move.coverArmed = false
 		}
 	})
@@ -77,7 +82,12 @@ func (s *shell) view() {
 			if s.phone.on {
 				return windowKey{chrome: s.chromeRev.Get()}
 			}
-			return s.windowKey()
+			// Keep both routes in the same View for the shared animation.
+			k := s.windowKey()
+			if k.route == "/now-playing" && s.move.library != "" {
+				k.route = s.move.library
+			}
+			return k
 		}, func(_ windowKey) {
 			if s.phone.on {
 				s.nowControls.reset(false)
@@ -85,11 +95,7 @@ func (s *shell) view() {
 				s.overlay()
 				return
 			}
-			// Absolute elements paint above their siblings: the window's
-			// content is one too, keyed, placed after the backdrop to paint
-			// above it.
-			s.coverBackdrop()
-			ui.Column().Key("window").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).Children(func() { s.windowContent() })
+			s.router.View(s.desktopWindow).Style(style.Grow(1), style.MinHeight(0))
 		})
 		// Keep the sheet's drag and entrance animation alive across playback updates.
 		ui.Show(func() bool { return c.Size().Get().Width < phoneWidth }, s.nowSheet)
@@ -108,13 +114,78 @@ func (s *shell) desktopPlaying() bool {
 	return ok && !s.phone.on && s.router.Path() == "/now-playing"
 }
 
+// The route owns the entire desktop surface, so the library can stay
+// visible underneath while Now Playing opens out of the floating bar.
+func (s *shell) desktopWindow(r *ui.Route) {
+	c := ui.Current()
+	m := &s.move
+	playing := s.desktopPlaying()
+	// A new window for a playback update must not match the old controls.
+	r.KeepAlive(false)
+	opening := playing && m.fromBar && m.path != r.Path()
+	closing := m.path == "/now-playing" && !playing && m.library != "" && m.library == ui.Untrack(s.router.Location)
+	if !opening && !closing {
+		m.flight++
+	}
+	s.followPage()
+	window := ui.Column().Key("window").Style(style.Position(style.Absolute), style.Insets(0))
+	if playing && m.library != "" {
+		r.Transition(ui.PageMatch)
+		r.Animation(stageEnterAnim)
+		if opening {
+			m.coverArmed = true
+			m.coverAnim.Set(1)
+		}
+		progress, radius := m.coverAnim, s.lk.radius
+		window.Style(style.Background(s.lk.bg), style.ClipInset(func() style.Inset {
+			return playerInset(m.origin, c.Size().Get(), radius, 1-clamp01f(progress.Get()))
+		}))
+	} else if !playing {
+		m.coverArmed = false
+		if closing {
+			m.coverAnim.Animate(0, stageExitAnim)
+		} else if m.library != "" {
+			m.coverAnim.Jump(0)
+		}
+		m.library = ""
+	}
+	window.Children(func() {
+		if playing {
+			s.coverBackdrop()
+		}
+		ui.Column().Style(style.Position(style.Absolute), style.Insets(0)).Children(func() { s.windowContent(r) })
+		if !playing {
+			s.playerUnderlay(r, closing)
+		}
+	})
+}
+
+// Mask list text under the moving glass even while the router crossfades
+// the two pages. Keep it out of the settled view and the input tree.
+func (s *shell) playerUnderlay(r *ui.Route, closing bool) {
+	c := ui.Current()
+	m := &s.move
+	ui.Show(func() bool {
+		return !r.Active() && m.fromBar || closing && m.coverAnim.Get() > 0
+	}, func() {
+		ui.Box().PassThrough(true).Style(style.Position(style.Absolute), style.Insets(0),
+			style.Background(s.lk.bg), ui.LiveOpacity(func() float32 {
+				if closing && r.Active() {
+					return clamp01f(m.coverAnim.Get() * 12)
+				}
+				return 1
+			}), style.ClipInset(func() style.Inset {
+				return playerInset(m.origin, c.Size().Get(), s.lk.radius, 1-clamp01f(m.coverAnim.Get()))
+			}))
+	})
+}
+
 // windowContent is the window's rail, top bar, page, panel and player bar.
-func (s *shell) windowContent() {
+func (s *shell) windowContent(r *ui.Route) {
 	s.inWindowBuild = true
 	defer func() { s.inWindowBuild = false }()
 	c := ui.Current()
 	k := &s.lk
-	s.followPage()
 	body := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
 	playing := s.desktopPlaying()
 	if !playing {
@@ -160,13 +231,17 @@ func (s *shell) windowContent() {
 				open.Animate(val, a)
 			})
 			row.Children(func() {
-				s.mainPane()
+				s.routePane(r)
 				if !playing {
 					ui.Show(func() bool { return open.Get() > 0 }, func() { s.sidePanel(open) })
 				}
 			})
 			if !playing {
-				ui.DynamicOn(s.controlsKey, func(controlsKey) { s.playerBar() })
+				ui.DynamicOn(s.controlsKey, func(controlsKey) {
+					bar := s.playerBar()
+					// The new page draws the shared controls while both routes are visible.
+					bar.Hidden(func() bool { return !r.Active() })
+				})
 			}
 		})
 	})
@@ -287,26 +362,25 @@ func (s *shell) dialogs() {
 // as pageScroll does, or as lists, which build only the rows in view.
 func (s *shell) mainPane() {
 	s.followPage()
-	if s.move.fromBar && s.move.coverRise == nil && s.move.coverAnim != nil {
-		s.move.coverRise = s.move.coverAnim
-	}
-	s.router.View(func(r *ui.Route) {
-		// The page's own column, which its move poses.
-		page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
-		s.movePage(page)
-		page.Children(func() {
-			path := r.Path()
-			rev := s.pageRevFor(path)
-			ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
-				s.startPage()
-				s.page(r)
-				s.here.was = true
-				if !s.inWindowBuild {
-					s.keepShown()
-				}
-			})
+	s.router.View(s.routePane).Style(style.Grow(1), style.MinWidth(0))
+}
+
+func (s *shell) routePane(r *ui.Route) {
+	// The page's own column, which its move poses.
+	page := ui.Column().Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0))
+	s.movePage(page)
+	page.Children(func() {
+		path := r.Path()
+		rev := s.pageRevFor(path)
+		ui.DynamicOn(func() uint64 { return rev.Get() }, func(_ uint64) {
+			s.startPage()
+			s.page(r)
+			s.here.was = true
+			if !s.inWindowBuild {
+				s.keepShown()
+			}
 		})
-	}).Style(style.Grow(1), style.MinWidth(0))
+	})
 }
 
 // titleByHead names the page of r, which is named by what it shows, as an
@@ -359,7 +433,7 @@ func (s *shell) page(r *ui.Route) {
 		s.titleByHead(r)
 	case r.Match("/now-playing"):
 		r.Title(locales.NowPlayingTitle())
-		s.nowPlayingPage()
+		s.nowPlayingPage(r)
 	case r.Match("/remote/{id}"):
 		s.remotePage(r.Param("id"))
 		s.titleByHead(r)

@@ -397,7 +397,7 @@ func TestControlsLeaveSpace(t *testing.T) {
 			case raw.MatchString(line) && !allowedRaw(name, line):
 				t.Errorf("%s builds a control without pointerKeys: %s", at, strings.TrimSpace(line))
 			case strings.Contains(line, ".KeepFocus()") && name != "mini.go" && !strings.Contains(line, "ui.Slider(") &&
-				!strings.Contains(line, "ui.StepSlider(") && !strings.Contains(line, "s.seekSlider("):
+				!strings.Contains(line, "ui.StepSlider(") && !strings.Contains(line, "s.seekSlider(") && !strings.Contains(line, "s.volumeSlider("):
 				t.Errorf("%s keeps the focus off a control: %s", at, strings.TrimSpace(line))
 			}
 		}

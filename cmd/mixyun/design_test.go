@@ -68,12 +68,15 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 			if r, ok := tt.Find("Album 0"); !ok || r.W != c.tile {
 				t.Errorf("a cover's tile is %v wide, want %v", r.W, c.tile)
 			}
-			// The surface of a docked bar extends to the window's foot.
-			// A floating bar casts a shadow on the ground below it.
-			img := tt.Image()
-			foot := at(img, img.Bounds().Dx()/2, img.Bounds().Dy()-3)
-			if floats := foot != at(img, img.Bounds().Dx()/2, img.Bounds().Dy()-int(s.lk.player)+8); floats != c.floating {
-				t.Errorf("the player bar floats: %v; the foot of the window is %v, the ground %v", floats, foot, s.lk.bg)
+			// Check the actual bottom edge. Artwork, shadows and the blurred
+			// list can all change the color of individual pixels in the bar.
+			bar := s.move.bar.Bounds()
+			bottom := float32(tt.Image().Bounds().Dy())
+			if c.floating {
+				bottom -= floatMargin
+			}
+			if bar.H != s.lk.player || bar.Y+bar.H != bottom {
+				t.Errorf("bar at %v, want height %v ending at %v", bar, s.lk.player, bottom)
 			}
 			// The song liked last comes first.
 			for _, tr := range testTracks[2:5] {
@@ -163,7 +166,8 @@ func TestHomeTilesLayOut(t *testing.T) {
 // shows, on a line across the entry over its icon and label.
 func indicatorWidth(t *testing.T, s *shell, tt *ui.Tester, label string) int {
 	t.Helper()
-	r, ok := tt.Find(label)
+	entry, ok := tt.AccessByRole(ui.RoleButton, label)
+	r := entry.Bounds
 	if !ok || r.X > s.railWidth() {
 		t.Fatalf("no %q in the rail: %v, %q", label, r, tt.Texts())
 	}
@@ -316,7 +320,8 @@ func TestRailLayout(t *testing.T) {
 							t.Errorf("%s: expected now playing in the player bar below %v, got %+v", what, top, r)
 						}
 						search, found := tt.Find("Search")
-						home, ok := tt.Find(s.lk.words("Home"))
+						homeEntry, ok := tt.AccessByRole(ui.RoleButton, s.lk.words("Home"))
+						home := homeEntry.Bounds
 						if !found || !ok || search.X < 0 || search.X+search.W > s.railWidth() || search.Y+search.H > home.Y {
 							t.Errorf("%s: expected search %v in the rail above home %v", what, search, home)
 						}
@@ -342,5 +347,55 @@ func TestRailLayout(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The player must sample the scrolling page and leave its last row reachable.
+func TestFloatingPlayerBar(t *testing.T) {
+	for _, width := range []float32{1280, 720} {
+		s, tt := themed(t, "sakura", settings.LayoutBlend)
+		defer tt.Close()
+		tt.Resize(width, 760)
+		p := longPlaylist(s, "yt:PLglass", "Player bar", 80)
+		show(s, tt, playlistPath(p.ID))
+		bar := s.move.bar.Bounds()
+		// The padding has no controls. With transparency reduced, the
+		// material paints a solid surface in place of the blurred rows.
+		sample := func() style.Color { return at(tt.Image(), int(bar.X+7), int(bar.Y+bar.H/2)) }
+		glass := sample()
+		tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
+		tt.Advance(time.Second)
+		if solid := sample(); solid == glass {
+			t.Errorf("width %g: identical glass and solid surfaces: %v", width, solid)
+		}
+		sc := s.pageScrolled()
+		sc.ScrollTo(0, sc.MaxY())
+		tt.Frame()
+		tt.Advance(time.Second)
+		last, ok := tt.Find(p.Tracks[len(p.Tracks)-1].Title)
+		if !ok || last.Y < 0 || last.Y+last.H > bar.Y {
+			t.Errorf("width %g: last row %v, bar %v", width, last, bar)
+		}
+		tt.ClickAt(ui.Point{X: bar.X + 7, Y: bar.Y + bar.H/2})
+		tt.Frame()
+		if !s.desktopPlaying() || s.move.origin != bar {
+			t.Fatalf("width %g: opening from %v instead of %v", width, s.move.origin, bar)
+		}
+		tt.Advance(60 * time.Millisecond)
+		if v := s.move.coverAnim.Peek(); v <= 0 || v >= 1 {
+			t.Fatalf("surface did not expand: %v", v)
+		}
+		tt.Advance(time.Second)
+		s.refreshChrome()
+		tt.Frame()
+		if s.move.fromBar || s.move.coverAnim.Peek() != 1 {
+			t.Fatal("rebuilding restarted the transition")
+		}
+		tt.Key(0, ui.KeyBack)
+		tt.Frame()
+		tt.Advance(time.Second)
+		if s.move.library != "" || s.move.coverAnim.Peek() != 0 || s.move.bar.Bounds() != bar {
+			t.Fatalf("player failed to return to %v: %v", bar, s.move.bar.Bounds())
+		}
 	}
 }
