@@ -172,25 +172,15 @@ func (s *shell) settingsPage(tab, q string) {
 
 		s.pageScroll(func() {
 			hasSection := tab != ""
-			if hasSection {
-				section := tabs[selected]
-				s.settingsHeading(func() string {
-					if pg.searching() {
-						return locales.SettingsTitle()
-					}
-					return settingsTabName(section)
-				})
-			} else {
-				s.settingsHeading(func() string { return locales.SettingsTitle() })
-			}
-			if tabBarNames(s) {
-				ui.Box().Style(style.Height(phoneSearchPadding))
-			}
-			findWrap := ui.Column()
+			showFind := ui.NewSignal(searchingAtBuild || current && f.focus)
+			s.phoneSettingsHeading(func() string {
+				if hasSection && !pg.searchingQ(pg.query.Get()) {
+					return settingsTabName(tabs[selected])
+				}
+				return locales.SettingsTitle()
+			}, showFind)
+			findWrap := ui.Column().Hidden(func() bool { return !showFind.Get() && !pg.searchingQ(pg.query.Get()) })
 			findWrap.Children(func() { s.findBox(tab, q, current, 14) })
-			if hasSection {
-				findWrap.Hidden(func() bool { return !pg.searchingQ(pg.query.Get()) })
-			}
 			// The sections list.
 			listView := ui.Column()
 			if !hasSection {
@@ -239,6 +229,30 @@ func (s *shell) settingsPage(tab, q string) {
 			body()
 		})
 	}
+}
+
+func (s *shell) phoneSettingsHeading(title func() string, showFind *ui.Signal[bool]) {
+	k := &s.lk
+	s.headTitle = k.sentence(title())
+	ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Padding(6, 0, 16)).Children(func() {
+		if ui.Untrack(s.router.CanGoBack) {
+			s.phoneHeaderButton("settings-back", "back", locales.TopbarBack()).OnClick(s.router.Back)
+		}
+		if !tabBarNames(s) {
+			ui.Text(func() string { return k.words(k.sentence(title())) }).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.size(1.5)), style.FontWeight(650), style.MaxLines(2))
+		} else {
+			ui.Box().Style(style.Grow(1))
+		}
+		s.phoneHeaderButton("settings-search", "search", locales.SettingsSearchLabel()).Hidden(showFind.Get).OnClick(func() {
+			showFind.Set(true)
+			in := s.find.inputs[s.pagePath]
+			ui.AfterFrame(func() {
+				if in.Valid() {
+					in.Focus()
+				}
+			})
+		})
+	})
 }
 
 func (s *shell) settingsHeading(title func() string) {
@@ -518,10 +532,43 @@ func (s *shell) persistSettings() bool {
 // group titles a set of rows.
 func (s *shell) group(title string, rows func()) { s.groupWith(title, nil, rows) }
 
+// Account sign-in forms and equalizer controls stay mounted when folded so
+// edits survive opening another section. A search always shows its matches.
+func (s *shell) phoneGroupButton(group *settingsGroupSearch, open *ui.Signal[bool]) {
+	k := &s.lk
+	glyph := "disc"
+	if group.section == "audio" {
+		glyph = "equalizer"
+	}
+	b := s.buttonBase().Key("phone-group-"+group.title).Label(group.title).Expanded(open.Get).Style(style.Height(56), style.Radius(18), style.Padding(0, 16), style.Gap(12), style.Background(k.surface), style.Pressed(style.Background(k.press)))
+	b.OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+		ui.Icon(icon(glyph)).Style(style.FontSize(20), style.TextColor(k.text))
+		ui.Text(group.title).Style(style.FontSize(k.bodySize()), style.FontWeight(550), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+		if group.connected {
+			ui.Text(locales.AccountSettingsSignedIn()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+		}
+		ui.DynamicOn(open.Get, func(active bool) {
+			arrow := "chevronRight"
+			if active {
+				arrow = "chevronDown"
+			}
+			ui.Icon(icon(arrow)).Style(style.FontSize(16), style.TextColor(k.muted))
+		})
+	})
+}
+
 // groupWith titles a set of rows, with links to what relates to them.
 // While the user searches the settings it shows what the search finds of
 // them, following the query signal.
 func (s *shell) groupWith(title string, links, rows func()) {
+	s.settingsGroup(title, links, rows, false)
+}
+
+func (s *shell) accountGroup(title string, connected bool, rows func()) {
+	s.settingsGroup(title, nil, rows, connected)
+}
+
+func (s *shell) settingsGroup(title string, links, rows func(), connected bool) {
 	k := &s.lk
 	f := &s.find
 	pg := f.building
@@ -564,7 +611,18 @@ func (s *shell) groupWith(title string, links, rows func()) {
 		}
 		return style.Attr{}
 	}))
-	gstate := &settingsGroupSearch{page: pg, section: pg.section, title: title, advanced: pg.buildingAdvanced}
+	gstate := &settingsGroupSearch{page: pg, section: pg.section, title: title, advanced: pg.buildingAdvanced, connected: connected}
+	fold := onPhone && k.phone && (pg.section == "accounts" || pg.section == "audio" && (title == locales.EqualizerTitle() || title == locales.HeadphoneEQ()))
+	var open *ui.Signal[bool]
+	if fold {
+		outer.Style(style.Margin(0, 0, 10))
+		if f.phoneExpanded == nil {
+			f.phoneExpanded = make(map[string]bool)
+		}
+		key := pg.section + ":" + title
+		open = ui.NewSignal(f.phoneExpanded[key] || f.reveal == title)
+		ui.Watch(open.Get, func(next, _ bool) { f.phoneExpanded[key] = next })
+	}
 	pg.groups = append(pg.groups, gstate)
 	if gstate.section != "" {
 		pg.sectionGroups[gstate.section] = append(pg.sectionGroups[gstate.section], gstate)
@@ -573,6 +631,10 @@ func (s *shell) groupWith(title string, links, rows func()) {
 	outer.Children(func() {
 		normalHead = ui.Column()
 		normalHead.Children(func() {
+			if fold {
+				s.phoneGroupButton(gstate, open)
+				return
+			}
 			if k.phone {
 				ui.Row().Style(style.Margin(0, 0, 8), style.Padding(0, 12, 0, 12), style.Gap(16)).Children(func() {
 					ui.Text(k.words(title)).Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0))
@@ -629,6 +691,9 @@ func (s *shell) groupWith(title string, links, rows func()) {
 	})
 	bodyGroup.Hidden(func() bool {
 		q := pg.query.Get()
+		if fold && !pg.searchingQ(q) {
+			return !open.Get()
+		}
 		return pg.searchingQ(q) && !pg.groupVisible(gstate, q)
 	})
 	// The group a search's link asked for comes into view.
@@ -638,6 +703,9 @@ func (s *shell) groupWith(title string, links, rows func()) {
 	}, func(on, _ bool) {
 		if !on {
 			return
+		}
+		if fold {
+			open.Set(true)
 		}
 		f.revealDone = title
 		if f.reveal == title {

@@ -55,11 +55,15 @@ func (n *nasBrowser) replace(next nasBrowser) {
 	}
 }
 
+func (s *shell) disconnectNAS() {
+	s.nasAccountRequest(app.NASAccount{}, func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
+}
+
 func (s *shell) nasSettings() {
 	n := &s.nas
 	n.ensureSignals()
 	title := locales.AccountSettingsNasTitle()
-	s.group(title, func() {
+	s.accountGroup(title, n.account.Folder != "", func() {
 		s.found(title, locales.AccountSettingsNasHint()+" fnOS 飞牛", func() {
 			ui.Show(func() bool { return n.expandedSig.Get() }, func() {
 				if n.cancel != nil {
@@ -85,9 +89,7 @@ func (s *shell) nasSettings() {
 						return
 					}
 					s.row(n.account.Username, n.account.Folder, func() {
-						s.button("nas-disconnect", locales.AccountSettingsDisconnect(), false).OnClick(func() {
-							s.nasAccountRequest(app.NASAccount{}, func(context.Context) ([]app.NASEntry, error) { return nil, s.svc.Accounts.NASDisconnect() })
-						})
+						s.button("nas-disconnect", locales.AccountSettingsDisconnect(), false).OnClick(s.disconnectNAS)
 					})
 					s.nasDirectory()
 				}

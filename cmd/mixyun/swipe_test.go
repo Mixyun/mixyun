@@ -49,16 +49,9 @@ func TestPhoneTrackSwipes(t *testing.T) {
 		t.Fatalf("a swipe to the right left the title at %v", x)
 	}
 	tapOn(t, s, tt, locales.PlayerLike())
-	for range 50 {
-		s.drain()
-		tt.Frame()
-		if s.a.IsLiked(tr.ID) {
-			break
-		}
-	}
-	if !s.a.IsLiked(tr.ID) {
-		t.Fatal("Like didn't like the track")
-	}
+	// Liking runs off the UI thread. A fixed number of test frames can
+	// finish before the collection write gets scheduled.
+	until(t, s, tt, "the collection to record the like", func() bool { return s.a.IsLiked(tr.ID) })
 	// Wait for the window to take in the library change, which remakes the
 	// row and its actions.
 	until(t, s, tt, "the row liked", func() bool { return tt.HasText(locales.PlayerUnlike()) })

@@ -223,23 +223,22 @@ type Translation struct {
 // LLM tells whether a language model translates lyrics.
 func (t Translation) LLM() bool { return t.LyricsLLMURL != "" && t.LyricsLLMModel != "" }
 
-// LLMURL tells whether raw can be the server of a language model: a URL
-// of https, or of http on this computer only (as Ollama's), since the API
-// key goes with each request.
+// LLMURL accepts an explicit HTTP or HTTPS endpoint, including servers
+// hosted on another machine. Presets keep their original scheme.
 func LLMURL(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
+	return err == nil && u.Hostname() != "" && (u.Scheme == "https" || u.Scheme == "http")
+}
+
+// LLMRemoteHTTP reports when lyrics and the API key would leave this
+// machine over an unencrypted connection.
+func LLMRemoteHTTP(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" {
 		return false
 	}
-	switch u.Scheme {
-	case "https":
-		return true
-	case "http":
-		h := u.Hostname()
-		ip := net.ParseIP(h)
-		return h == "localhost" || ip != nil && ip.IsLoopback()
-	}
-	return false
+	host := u.Hostname()
+	return !strings.EqualFold(host, "localhost") && !net.ParseIP(host).IsLoopback()
 }
 
 // clean is t with the system's language in place of one that isn't one.

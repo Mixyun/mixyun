@@ -85,7 +85,7 @@ func TestNowPlayingPointerControls(t *testing.T) {
 		tt.Advance(250 * time.Millisecond)
 		for _, label := range []string{locales.TopbarBack(), locales.RailExpand()} {
 			r, ok := tt.Find(label)
-			if s.nowControls.visible != want || (ok && r.H > 0 && r.W > 0) != want {
+			if s.nowControls.vis.Peek() != want || (ok && r.H > 0 && r.W > 0) != want {
 				t.Fatalf("want %q visible=%v, bounds=%v, found=%v", label, want, r, ok)
 			}
 		}
@@ -108,6 +108,69 @@ func TestNowPlayingPointerControls(t *testing.T) {
 	if seek, ok := tt.Find(locales.PlayerSeek()); !ok || seek.X < s.railWidth() {
 		t.Fatalf("navigation covers playback: %v", seek)
 	}
+}
+
+func TestLyricsRailPointerActivity(t *testing.T) {
+	s := newTestShell(t)
+	s.loads["lyrics:"+testTracks[0].ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{
+		Synced: true, Source: "Plugin", Language: "zh", Lines: []lyrics.Line{{Text: "窗台上的小风车"}},
+	}}
+	s.set.LyricsTranslateTo = "zh"
+	s.set.LyricsTranslate = []string{"", "zh"}
+	s.p.PlayTracks(testTracks, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := tester(t, s)
+	show(s, tt, "/now-playing")
+	away := ui.Point{X: 460, Y: 360}
+	tt.MoveTo(away)
+	tt.Frame()
+	tt.Advance(250 * time.Millisecond)
+	clock, ok := tt.Find(locales.LyricsShowAs())
+	if !ok || clock.W == 0 {
+		t.Fatal("missing sync button")
+	}
+	if tt.HasText(locales.LyricsTranslateLyrics()) || s.loads[s.translationKey(testTracks[0], "zh")] != nil {
+		t.Fatal("offered or requested a translation into the lyrics' own language")
+	}
+	// A transparent icon still has bounds. Check what actually got painted
+	// without navigating or rebuilding the page between pointer events.
+	check := func(want bool) {
+		t.Helper()
+		tt.Frame()
+		tt.Advance(250 * time.Millisecond)
+		if got := inkIn(tt.Image(), clock, s.lk.accent); (got > 0) != want {
+			t.Fatalf("sync button at %v: %d accent pixels, want visible=%v", clock, got, want)
+		}
+	}
+	check(true)
+	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		saveRenderFrame(t, tt, dir, "lyrics-tools")
+	}
+	tt.Advance(playbackIdle)
+	check(false)
+	tt.MoveTo(ui.Point{X: 460, Y: 366})
+	check(true)
+	tt.MoveTo(clock.Center())
+	tt.Advance(playbackIdle + time.Second)
+	check(true)
+	tt.MoveTo(away)
+	tt.Advance(playbackIdle + time.Second)
+	check(false)
+	tt.MoveTo(clock.Center())
+	check(true)
+	tt.ClickAt(clock.Center())
+	if !s.set.LyricsPlain {
+		t.Fatal("sync button did not respond after reappearing")
+	}
+	tt.ClickAt(clock.Center())
+	if s.set.LyricsPlain {
+		t.Fatal("sync button did not switch back to timed lyrics")
+	}
+	tt.MoveTo(away)
+	tt.Advance(playbackIdle + time.Second)
+	check(false)
+	tt.MoveTo(clock.Center())
+	check(true)
 }
 
 func TestNowPlayingPointerMenus(t *testing.T) {

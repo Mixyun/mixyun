@@ -57,6 +57,9 @@ it the theme of the mode the computer is in now.
    QR sign-in before they run, such as NetEase Cloud Music, QQ Music and
    Bilibili, show that combined button; any plugin whose source declares
    QR sign-in gets the same sign-in button once installed.
+   To switch accounts, choose **Sign out** on the card or in
+   **Settings › Plugins** and confirm. The plugin stays installed and
+   enabled. Server connections offer **Disconnect** instead.
 4. To enable or turn off an installed plugin later, use its switch in
    Settings › Plugins. Enabling it there asks you to trust it first, as
    installing does.

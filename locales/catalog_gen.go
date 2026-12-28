@@ -15366,6 +15366,18 @@ func (msgs Messages) LyricsSettingsLLMDesc() string {
 	return Catalog.Format(msgs.locale, "lyricsSettingsLLMDesc", nil)
 }
 
+// LyricsSettingsLLMHTTPWarning says "HTTP sends lyrics and any API key unencrypted. Use only on a trusted network."
+// in the language the app shows.
+func LyricsSettingsLLMHTTPWarning() string {
+	return Catalog.Say("lyricsSettingsLLMHTTPWarning", nil)
+}
+
+// LyricsSettingsLLMHTTPWarning says "HTTP sends lyrics and any API key unencrypted. Use only on a trusted network."
+// in the language of msgs.
+func (msgs Messages) LyricsSettingsLLMHTTPWarning() string {
+	return Catalog.Format(msgs.locale, "lyricsSettingsLLMHTTPWarning", nil)
+}
+
 // LyricsSettingsLLMKeyForget says "Forget"
 // in the language the app shows.
 func LyricsSettingsLLMKeyForget() string {
@@ -15426,13 +15438,13 @@ func (msgs Messages) LyricsSettingsLLMURL() string {
 	return Catalog.Format(msgs.locale, "lyricsSettingsLLMURL", nil)
 }
 
-// LyricsSettingsLLMURLInvalid says "That isn't a server Mixyun can send the key to: give a URL of https, or of http on this computer, as http://localhost…"
+// LyricsSettingsLLMURLInvalid says "Enter an HTTP or HTTPS server URL, such as http://localhost:11434/v1."
 // in the language the app shows.
 func LyricsSettingsLLMURLInvalid() string {
 	return Catalog.Say("lyricsSettingsLLMURLInvalid", nil)
 }
 
-// LyricsSettingsLLMURLInvalid says "That isn't a server Mixyun can send the key to: give a URL of https, or of http on this computer, as http://localhost…"
+// LyricsSettingsLLMURLInvalid says "Enter an HTTP or HTTPS server URL, such as http://localhost:11434/v1."
 // in the language of msgs.
 func (msgs Messages) LyricsSettingsLLMURLInvalid() string {
 	return Catalog.Format(msgs.locale, "lyricsSettingsLLMURLInvalid", nil)
@@ -18998,6 +19010,30 @@ func PerformanceTitle() string {
 // in the language of msgs.
 func (msgs Messages) PerformanceTitle() string {
 	return Catalog.Format(msgs.locale, "performanceTitle", nil)
+}
+
+// PhoneDrawerMarketplace says "Plugin marketplace"
+// in the language the app shows.
+func PhoneDrawerMarketplace() string {
+	return Catalog.Say("phoneDrawerMarketplace", nil)
+}
+
+// PhoneDrawerMarketplace says "Plugin marketplace"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerMarketplace() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerMarketplace", nil)
+}
+
+// PhoneDrawerPlugins says "Sources and plugins"
+// in the language the app shows.
+func PhoneDrawerPlugins() string {
+	return Catalog.Say("phoneDrawerPlugins", nil)
+}
+
+// PhoneDrawerPlugins says "Sources and plugins"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerPlugins() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerPlugins", nil)
 }
 
 // PhoneMusicAddSongs says "add songs"

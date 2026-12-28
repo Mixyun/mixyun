@@ -18,18 +18,6 @@ import (
 // librarySections are the library's pivots, by their paths' last part.
 var librarySections = []string{"liked", "mixes", "podcasts", "artists", "downloads", "computer", "history", "disliked", "spotify", "youtube", "navidrome", "nas", "jellyfin"}
 
-var phoneLibraryGroups = [][]string{
-	{"liked", "mixes", "history", "downloads"},
-	{"computer", "artists", "podcasts", "disliked"},
-	{"spotify", "youtube", "navidrome", "nas", "jellyfin"},
-}
-
-var libraryIcons = map[string]string{
-	"liked": "heart", "mixes": "queue", "artists": "user", "podcasts": "mic",
-	"downloads": "download", "computer": "folder", "history": "clock", "disliked": "dislike",
-	"spotify": "disc", "youtube": "video", "navidrome": "speaker", "nas": "folder", "jellyfin": "disc",
-}
-
 // librarySectionLabel is the label of the pivot id of the library.
 func librarySectionLabel(id string) string {
 	switch id {
@@ -105,7 +93,7 @@ func (s *shell) libraryPage(tab string) {
 	s.pageScroll(func() {
 		if s.phone.on {
 			if at < 0 {
-				s.phoneLibraryIndex(ids, labels, firstPlugin)
+				s.phoneLibraryIndex(ids[:firstPlugin], labels[:firstPlugin], plugins)
 				return
 			}
 			s.phoneHeading(labels[selected], nil)
@@ -182,55 +170,80 @@ func (s *shell) libraryPage(tab string) {
 	})
 }
 
-func (s *shell) phoneLibraryIndex(ids, labels []string, firstPlugin int) {
-	s.phoneHeading(locales.RailLibrary(), func() {
-		s.iconButton("library-new", "plus", locales.RailNewMix(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(s.newMix)
-	})
-	for i, group := range phoneLibraryGroups {
-		var visible []int
-		for _, section := range group {
-			if at := slices.Index(ids, section); at >= 0 {
-				visible = append(visible, at)
-			}
-		}
-		if i == len(phoneLibraryGroups)-1 {
-			for at := firstPlugin; at < len(ids); at++ {
-				visible = append(visible, at)
-			}
-		}
-		if len(visible) == 0 {
-			continue
-		}
-		if i == 0 {
-			ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(10), style.Margin(0, 0, 18)).Children(func() {
-				for _, at := range visible {
-					section := ids[at]
-					s.phoneMusicLink("library-"+section, labels[at], "", icon(libraryIcons[section]), libraryPath(section))
-				}
-			})
-		} else {
-			s.listGroup(func() {
-				for _, at := range visible {
-					section := ids[at]
-					glyph := libraryIcons[section]
-					if at >= firstPlugin {
-						glyph = "disc"
-					}
-					s.listRow("library-"+section, labels[at], icon(glyph), libraryPath(section))
-				}
-			})
-		}
-		if i == 0 {
-			if playlists := s.svc.Collection.Playlists(); len(playlists) > 0 {
-				s.shelf("library-mixes", locales.RailYourMixes(), func() {
-					for _, p := range playlists[:min(8, len(playlists))] {
-						s.playlistTile("mix-"+p.ID, p)
-					}
-				})
-			}
-		}
+// The collection shortcuts follow enabled services, including plugin libraries.
+// Open a section on its own route so Back restores the index and its scroll.
+func (s *shell) phoneLibraryIndex(ids, labels []string, plugins []pluginsources.Entry) {
+	k := &s.lk
+	s.phoneHeading(locales.RailLibrary(), func() { s.phoneHeaderButton("library-new", "plus", locales.RailNewMix()).OnClick(s.newMix) })
+	latest := s.svc.Collection.Liked()
+	selected := "liked"
+	if len(latest) == 0 && s.sourceOn(media.SourceFile) {
+		latest = s.svc.LocalFiles.Tracks()
+		selected = "computer"
 	}
-	s.phoneMoreGroup()
+	if len(latest) == 0 {
+		selected = "mixes"
+	}
+	ui.Row().Style(style.Gap(24), style.Overflow(style.ScrollX), style.Height(44)).Children(func() {
+		order := []string{"liked", "history", "mixes", "artists", "downloads"}
+		for _, id := range ids {
+			if !slices.Contains(order, id) {
+				order = append(order, id)
+			}
+		}
+		for _, id := range order {
+			i := slices.Index(ids, id)
+			if i < 0 {
+				continue
+			}
+			label := k.words(labels[i])
+			b := s.buttonBase().Key("library-"+id).Label(label).Style(style.Height(44), style.NoShrink(true), style.Padding(0, 2), style.TextColor(k.muted), style.Pressed(style.Background(k.press)))
+			if id == selected {
+				b.Style(style.TextColor(k.text))
+			}
+			b.OnClick(func() { s.navigate(libraryPath(id)) }).Children(func() {
+				ui.Text(label).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
+				if id == selected {
+					ui.Box().Style(style.Position(style.Absolute), style.Bottom(0), style.Width(22), style.Height(3), style.Radius(2), style.Background(k.text)).PassThrough(true)
+				}
+			})
+		}
+	})
+	// Plugin names can be long. Keep them in full-width rows instead of
+	// placing them beyond the end of a horizontal strip.
+	if len(plugins) > 0 {
+		s.listGroup(func() {
+			for _, entry := range plugins {
+				id := string(entry.Source)
+				s.listRow("library-"+id, entry.Name, icon("disc"), libraryPath(id))
+			}
+		})
+	}
+	if len(latest) > 0 {
+		s.phoneLibrarySongs(latest)
+		return
+	}
+	s.phoneMixList([][]media.Playlist{s.svc.Collection.Playlists()})
+}
+
+func (s *shell) phoneLibrarySongs(tracks []media.Track) {
+	k := &s.lk
+	const key = "library-preview"
+	tool := s.tools[key]
+	if tool == nil {
+		tool = &trackTool{sort: "order"}
+		s.tools[key] = tool
+	}
+	list := tool.viewOf(tracks, s.svc.Collection).tracks
+	ui.Row().Style(style.Align(style.Center), style.Gap(8), style.Margin(4, 0, 10)).Children(func() {
+		s.buttonBase().Key("library-shuffle").Label(locales.LibraryShuffle()).Style(style.Height(44), style.Gap(8), style.MinWidth(0)).OnClick(func() { s.shuffled(list) }).Children(func() {
+			ui.Icon(icon("shuffle")).Style(style.FontSize(22))
+			ui.Text(locales.LibraryShuffle()).Style(style.FontSize(k.bodySize()), style.FontWeight(550), style.SingleLine(true))
+		})
+		ui.Text(locales.LibraryTrackCount(len(list))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+		s.phoneTrackSort(key, "list", tool)
+	})
+	s.trackList(key, list, trackListOptions{art: true})
 }
 
 // librarySectionOn tells whether the music source of the library's pivot
@@ -469,7 +482,7 @@ func (s *shell) serviceLibrary(key string,
 	s.servicePlaylistShelf(key, playlists.value, links, more)
 	if len(albums.value) > 0 {
 		s.shelf(key+"-albums", locales.LibraryAlbums(), func() {
-			s.albumShelfTiles(key+"-album", albums.value)
+			s.albumShelfTiles(key+"-albums", albums.value)
 		})
 	}
 	if len(artists.value) > 0 {

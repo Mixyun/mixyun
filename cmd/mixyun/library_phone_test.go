@@ -23,7 +23,7 @@ func TestPhoneLibraryOpensSections(t *testing.T) {
 	}
 	tt := testerOf(t, s, 320, 640)
 	tapOn(t, s, tt, locales.RailLibrary())
-	if tt.HasText(track.Title) || !tt.HasText(locales.SourcesFiles()) || tt.HasText("Spotify") {
+	if !tt.HasText(track.Title) || !tt.HasText(locales.SourcesFiles()) || tt.HasText("Spotify") {
 		t.Fatalf("library index shows %q", tt.Texts())
 	}
 	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {

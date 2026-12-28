@@ -37,7 +37,7 @@ func (s *shell) listenbrainzDraft(key string) *draft {
 // the user's that speaks its API, and disconnect it.
 func (s *shell) listenbrainzSettings() {
 	lb := s.accounts().ListenBrainz
-	s.group("ListenBrainz", func() {
+	s.accountGroup("ListenBrainz", lb.Connected, func() {
 		if lb.Connected {
 			s.listenbrainzConnected(lb)
 			return

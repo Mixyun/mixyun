@@ -157,16 +157,11 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 	}
 }
 
-// searchPage searches both services at once, with the query as the page's
-// word; with nothing to search, it shows the recent searches.
-// searchPageKey says what the search page depends on outside its own
-// results: the query's progressive revisions and the playback entry that
-// a row shows as playing.
+// Search groups may switch their preferred recording when the current
+// track changes. Play/pause is local to the active row.
 type searchPageKey struct {
-	rev                uint64
-	present, playing   bool
-	loading, buffering bool
-	current, track     string
+	rev   uint64
+	track string
 }
 
 func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
@@ -175,27 +170,15 @@ func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
 		if run != nil {
 			k.rev = run.rev.Get()
 		}
-		if m := s.playback; m != nil {
-			cur := m.Current.Get()
-			tr := m.Track.Get()
-			k.present, k.current = cur.Present, cur.UID
-			k.track = tr.Track.ID
-			if s.phone.on {
-				return k
-			}
-			k.playing = m.Playing.Get()
-			k.loading = m.Loading.Get()
-			k.buffering = m.Buffering.Get()
-		} else {
-			if cur, ok := s.st.Current(); ok {
-				k.present, k.current, k.track = true, cur.UID, cur.Track.ID
-			}
-			k.playing, k.loading = s.st.Playing, s.st.Loading
+		if t, ok := s.currentTrack(); ok {
+			k.track = t.ID
 		}
 		return k
 	}
 }
 
+// searchPage searches both services at once, with the query as the page's
+// word; with nothing to search, it shows the recent searches.
 func (s *shell) searchPage(q string) {
 	q = strings.TrimSpace(q)
 	k := &s.lk
@@ -237,7 +220,7 @@ func (s *shell) searchPage(q string) {
 			if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
 				r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 				// An album counts once, however many versions it has.
-				albums := len(s.albumGroups("album", r.Albums))
+				albums := len(s.albumGroups("albums", r.Albums))
 				songsCount := len(r.Tracks)
 				if s.searchScope == allScope && len(found.Aggregated) > 0 {
 					songsCount = len(s.searchSongGroups(found, r))
@@ -271,13 +254,23 @@ func (s *shell) searchPage(q string) {
 			} else {
 				pivots = nil
 			}
+			var order string
 			if !s.phone.on {
 				s.pageHeaderCounts(q, pivots, counts, pivotSel)
-			} else if pivotSel != nil {
-				pivots[0] = locales.SearchAllResults()
-				s.chips(pivots, nil, pivotSel)
+				order = s.searchFilters(q, scopes)
+			} else {
+				ui.Row().Style(style.Gap(6), style.Align(style.Start)).Children(func() {
+					if pivotSel != nil {
+						pivots[0] = locales.SearchAllResults()
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Basis(0)).Children(func() { s.chips(pivots, nil, pivotSel) })
+					}
+					pivot := searchPivots[s.searchPivot]
+					if s.searchScope == youtubeScope {
+						pivot = "videos"
+					}
+					order = s.sortSelect(q, pivot, s.searchScope)
+				})
 			}
-			order := s.searchFilters(q, scopes)
 			if s.searchScope == youtubeScope {
 				s.youtubeResults(q, order)
 				return
@@ -404,17 +397,17 @@ func (s *shell) searchPage(q string) {
 			case "all":
 				if len(r.Artists) > 0 {
 					s.shelf("artists", locales.SearchArtists(), func() {
-						s.nearShelfTiles("artist", len(r.Artists), func(i int) {
+						s.nearShelfTiles("artists", len(r.Artists), func(i int) {
 							s.artistTile("artist-"+count(i), r.Artists[i])
 						})
 					})
 				}
 				if len(r.Albums) > 0 {
-					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("album", r.Albums) })
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("albums", r.Albums) })
 				}
 				if len(r.Playlists) > 0 {
 					s.shelf("playlists", locales.SearchPlaylists(), func() {
-						s.nearShelfTiles("playlist", len(r.Playlists), func(i int) {
+						s.nearShelfTiles("playlists", len(r.Playlists), func(i int) {
 							s.playlistTile("playlist-"+count(i), r.Playlists[i])
 						})
 					})
@@ -457,67 +450,48 @@ func (s *shell) searchFilters(q string, scopes []int) string {
 	c := ui.Current()
 	order := sortBestMatch
 	rowAttrs := []style.Attr{style.Align(style.Center)}
-	if s.phone.on {
-		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 6))
-	} else {
-		tok := s.lk.tokens()
-		rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
-	}
+	tok := s.lk.tokens()
+	rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
 	row := ui.Row().Key("search-filters").Style(rowAttrs...)
 	row.Children(func() {
 		if len(scopes) > 1 {
 			all := s.searchScopeLabels()
-			if s.phone.on {
-				all[allScope] = locales.SearchAllServices()
-				label := all[s.searchScope]
-				s.phoneMenuButton("search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
-					for _, scope := range scopes {
-						m.Item(all[scope]).Checked(scope == s.searchScope).OnClick(func() {
-							if s.searchScope != scope {
-								s.searchScope = scope
-								s.refreshPageView()
-							}
-						})
-					}
-				})
+			labels := make([]string, len(scopes))
+			for i, scope := range scopes {
+				labels[i] = all[scope]
+			}
+			at := slices.Index(scopes, s.searchScope)
+			// The segmented control clips its children; let long service lists wrap.
+			needed := float32(4)
+			for _, label := range labels {
+				layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
+				needed += layout.Width + 28
+			}
+			atSig := ui.NewSignal(at)
+			onScope := func(v int) {
+				if v >= 0 && v < len(scopes) && scopes[v] != s.searchScope {
+					s.searchScope = scopes[v]
+					s.refreshPageView()
+				}
+			}
+			watchingScope := false
+			ui.Watch(atSig.Get, func(v, prev int) {
+				if !watchingScope {
+					watchingScope = true
+					return
+				}
+				onScope(v)
+			})
+			if needed > s.catalogWidth() {
+				for i, label := range labels {
+					labels[i] = s.lk.words(label)
+				}
+				s.chips(labels, nil, atSig)
 			} else {
-				labels := make([]string, len(scopes))
-				for i, scope := range scopes {
-					labels[i] = all[scope]
-				}
-				at := slices.Index(scopes, s.searchScope)
-				// The segmented control clips its children; let long service lists wrap.
-				needed := float32(4)
-				for _, label := range labels {
-					layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
-					needed += layout.Width + 28
-				}
-				atSig := ui.NewSignal(at)
-				onScope := func(v int) {
-					if v >= 0 && v < len(scopes) && scopes[v] != s.searchScope {
-						s.searchScope = scopes[v]
-						s.refreshPageView()
-					}
-				}
-				watchingScope := false
-				ui.Watch(atSig.Get, func(v, prev int) {
-					if !watchingScope {
-						watchingScope = true
-						return
-					}
-					onScope(v)
-				})
-				if needed > s.catalogWidth() {
-					for i, label := range labels {
-						labels[i] = s.lk.words(label)
-					}
-					s.chips(labels, nil, atSig)
-				} else {
-					s.segmented("scope", locales.SearchServices(), atSig, nil, labels...)
-				}
-				if scopes[at] != s.searchScope {
-					s.searchScope = scopes[at]
-				}
+				s.segmented("scope", locales.SearchServices(), atSig, nil, labels...)
+			}
+			if scopes[at] != s.searchScope {
+				s.searchScope = scopes[at]
 			}
 		}
 		pivot := searchPivots[s.searchPivot]

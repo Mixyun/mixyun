@@ -259,13 +259,13 @@ func (k *look) sections() float32 { return 3 * k.gap }
 // circle. onOpen runs when the tile is opened, onPlay when its play circle
 // is clicked. In a theme of filled cards, it is a card, a step lighter
 // while hovered.
-func (s *shell) artTile(key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, menu func(m *ui.Menu), onOpen, onPlay func()) ui.Element {
+func (s *shell) artTile(key string, art []media.Image, title, subtitle string, source media.Source, round bool, active func() bool, playable bool, menu func(m *ui.Menu), onOpen, onPlay func()) ui.Element {
 	return s.artTileWith(key, art, title, subtitle, source, round, active, playable, "play", locales.TilesPlay(title), menu, onOpen, onPlay)
 }
 
 // artTileWith is artTile with the icon and the label of its circle: the
 // label, with the title after it, is what screen readers hear.
-func (s *shell) artTileWith(key string, art []media.Image, title, subtitle string, source media.Source, round, active, playable bool, circle, circleLabel string, menu func(m *ui.Menu), onOpen, onPlay func()) ui.Element {
+func (s *shell) artTileWith(key string, art []media.Image, title, subtitle string, source media.Source, round bool, active func() bool, playable bool, circle, circleLabel string, menu func(m *ui.Menu), onOpen, onPlay func()) ui.Element {
 	k := &s.lk
 	size := k.cover
 	attrs := []style.Attr{
@@ -297,8 +297,10 @@ func (s *shell) artTileWith(key string, art []media.Image, title, subtitle strin
 		frame := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
 		frame.Children(func() {
 			s.cover(key+"-cover", art, size, round)
-			if active {
-				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: k.accent, Inset: true}), style.Radius(k.radiusSm))
+			if active != nil {
+				ui.Show(active, func() {
+					ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: k.accent, Inset: true}), style.Radius(k.radiusSm))
+				})
 			}
 			if playable {
 				ui.Show(func() bool { return onPhone || rise.Get() > 0.01 }, func() {
@@ -414,7 +416,7 @@ func (s *shell) albumTile(key string, a media.Album) {
 	if n := names(a.Artists); n != "" {
 		parts = append(parts, n)
 	}
-	s.artTile(key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, false, true, func(m *ui.Menu) {
+	s.artTile(key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, nil, true, func(m *ui.Menu) {
 		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.openAlbum(a.ID)
 		})
@@ -442,14 +444,14 @@ func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.M
 	if _, _, plugin := media.ParsePluginSource(p.Source); plugin {
 		parts = append(parts, sourceName(p.Source))
 	}
-	if p.Owner != "" {
+	if p.Owner != "" && !(s.phone.on && p.Source == media.SourceLocal) {
 		parts = append(parts, p.Owner)
 	}
 	if p.TrackCount > 0 {
 		parts = append(parts, locales.TilesTracks(p.TrackCount))
 	}
 	hidden := tracksHidden(p)
-	s.artTile(key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, false, !hidden, s.playlistMenu(p, more), func() { s.navigate(playlistPath(p.ID)) }, func() { s.playPlaylist(p.ID) })
+	s.artTile(key, p.Artwork, p.Title, strings.Join(parts, " · "), p.Source, false, nil, !hidden, s.playlistMenu(p, more), func() { s.navigate(playlistPath(p.ID)) }, func() { s.playPlaylist(p.ID) })
 }
 
 func (s *shell) playlistMenu(p media.Playlist, more func(*ui.Menu, media.Playlist)) func(*ui.Menu) {
@@ -480,7 +482,7 @@ func (s *shell) artistTile(key string, a media.Artist) {
 		sub = locales.TopbarKindArtist()
 	}
 	// The circle shuffles all the artist's songs, as their page's does.
-	s.artTileWith(key, a.Artwork, a.Name, sub, a.Source, true, false, true, "shuffle", locales.TilesShuffle(a.Name), func(m *ui.Menu) {
+	s.artTileWith(key, a.Artwork, a.Name, sub, a.Source, true, nil, true, "shuffle", locales.TilesShuffle(a.Name), func(m *ui.Menu) {
 		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.navigate(artistPath(a.ID))
 		})
@@ -496,14 +498,7 @@ func (s *shell) artistTile(key string, a media.Artist) {
 }
 
 func (s *shell) trackTile(key string, t media.Track, queue []media.Track) {
-	active := false
-	if s.playback != nil {
-		if cur, ok := s.playback.CurrentTrack(); ok && cur.ID == t.ID {
-			active = true
-		}
-	} else if cur, ok := s.st.Current(); ok && cur.Track.ID == t.ID {
-		active = true
-	}
+	active := func() bool { cur, ok := s.currentTrack(); return ok && cur.ID == t.ID }
 	s.artTile(key, t.Artwork, t.Title, names(t.Artists), t.Source, false, active, true, func(m *ui.Menu) { s.trackMenu(m, t) }, func() {
 		if t.Album != nil && t.Album.ID != "" {
 			s.navigate(albumPath(t.Album.ID))
@@ -601,10 +596,25 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 // mounts its artwork and controls as it comes within one pane of the view.
 func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
 	w := s.lk.tileWidth()
-	margin := ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, s.paneWidth())}
+	pane := s.paneWidth()
+	margin := ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, pane)}
+	// InView reports after layout. Seed only the visible span from the
+	// saved offset so a restyle paints cached covers on its first frame.
+	var x float32
+	if st := s.shelfScroll[s.pagePath+" "+key]; st != nil {
+		x = ui.Untrack(st.X)
+	}
+	step := w + s.lk.gap
+	x = min(x, max(0, float32(n)*step-s.lk.gap-s.catalogWidth()))
 	for i := range n {
 		slot := ui.Column().Key(key+"-tile-"+count(i)).Style(style.Width(w), style.NoShrink(true))
 		near := slot.InView(margin)
-		slot.Children(func() { ui.Show(near.Get, func() { tile(i) }, func() { ui.Box().Style(style.Height(s.lk.cover)) }) })
+		shown := near.Get
+		left := float32(i) * step
+		if left+w >= x-step && left <= x+pane {
+			size := slot.Size()
+			shown = func() bool { return near.Get() || size.Get().Width == 0 }
+		}
+		slot.Children(func() { ui.Show(shown, func() { tile(i) }, func() { ui.Box().Style(style.Height(s.lk.cover)) }) })
 	}
 }

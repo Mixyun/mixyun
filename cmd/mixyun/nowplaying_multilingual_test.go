@@ -108,7 +108,7 @@ func TestNowPlayingMultilingual(t *testing.T) {
 				t.Fatal("lyrics did not enter reading mode")
 			}
 			capture()
-			if !s.nowControls.visible {
+			if !s.nowControls.vis.Peek() {
 				t.Fatal("scroll did not reveal top bar")
 			}
 			strip := ui.Rect{X: row.X, W: row.W, H: 48}
@@ -117,7 +117,7 @@ func TestNowPlayingMultilingual(t *testing.T) {
 			}
 			tt.Advance(playbackIdle + 250*time.Millisecond)
 			tt.Frame()
-			if s.nowControls.visible || inkIn(tt.Image(), strip, s.lk.accent) == 0 {
+			if s.nowControls.vis.Peek() || inkIn(tt.Image(), strip, s.lk.accent) == 0 {
 				t.Error("top of lyric did not return when toolbar hid")
 			}
 			capture()

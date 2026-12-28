@@ -257,11 +257,14 @@ func (s *shell) episodeList(key string, episodes []media.Track, o episodeListOpt
 		return
 	}
 	row := s.episodeRowHeight()
-	cur, hasCur := s.st.Current()
 	now := time.Now()
 	ui.Column().Key(key).Children(func() {
 		pageRows(len(episodes), row, nil, func(i int) {
-			s.episodeRow(key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
+			ui.DynamicOn(func() [2]bool {
+				cur, ok := s.currentTrack()
+				active := ok && cur.ID == episodes[i].ID
+				return [2]bool{active, active && s.playback != nil && s.playback.Playing.Get()}
+			}, func(state [2]bool) { s.episodeRow(key, i, episodes, state[0], o, now) })
 		})
 	})
 }
@@ -428,7 +431,7 @@ func (s *shell) podcastTile(key string, p media.Podcast) {
 	if sub == "" {
 		sub = locales.PodcastsPodcast()
 	}
-	s.artTile(key, p.Artwork, p.Title, sub, p.Source, false, false, true, func(m *ui.Menu) {
+	s.artTile(key, p.Artwork, p.Title, sub, p.Source, false, nil, true, func(m *ui.Menu) {
 		m.Item(locales.PodcastsOpen()).OnClick(func() {
 			s.navigate(podcastPath(p.ID))
 		})

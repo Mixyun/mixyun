@@ -87,7 +87,7 @@ func TestPhoneSettingsSearchOnDemand(t *testing.T) {
 	asDevice(t, "android", 390, 844)
 	s := newTestShell(t)
 	tt := testerOf(t, s, 390, 844)
-	tapTab(s, tt, 390, 844, 0, 3)
+	openDrawerSettings(t, s, tt)
 	tapOn(t, s, tt, locales.SettingsSearchLabel())
 	typeKeys(s, tt, "c")
 	gen := s.collectGen
@@ -124,7 +124,7 @@ func TestPhoneSheetPauseKeepsLyrics(t *testing.T) {
 	}
 }
 
-func TestPhoneLikeUpdatesBothPlayers(t *testing.T) {
+func TestPhoneLikeSurvivesReopening(t *testing.T) {
 	asDevice(t, "android", 390, 844)
 	s, tt := sheetShell(t)
 	id := testTracks[0].ID
@@ -137,8 +137,13 @@ func TestPhoneLikeUpdatesBothPlayers(t *testing.T) {
 	})
 	tt.Key(0, ui.KeyEscape)
 	settle(tt)
+	if _, ok := tt.Find(locales.PlayerUnlike()); ok {
+		t.Fatal("rating crowded the dock")
+	}
+	tapOn(t, s, tt, locales.PlayerOpenNowPlaying())
+	settle(tt)
 	if _, ok := tt.Find(locales.PlayerUnlike()); !ok {
-		t.Fatal("mini player missed the rating change")
+		t.Fatal("reopened player missed the rating change")
 	}
 }
 

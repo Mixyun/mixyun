@@ -12,11 +12,16 @@ import (
 func (s *shell) phonePlaylistHead(h headProps, owner, info string) {
 	k := &s.lk
 	s.headTitle = h.title
-	size := min(116, max(88, s.catalogWidth()*0.30))
-	head := ui.Column().Style(style.Gap(12), style.Margin(6, 0, 12))
+	size := min(128, max(88, s.catalogWidth()*0.35))
+	gap := float32(12)
+	if ui.Current().Size().Peek().Height < 620 {
+		size = min(size, 88)
+		gap = 6
+	}
+	head := ui.Column().Style(style.Gap(gap), style.Margin(6, 0, gap))
 	s.headed(head, barHead{title: h.title, art: h.art, play: h.play, shuffle: h.shuffle, download: h.download, menu: h.menu})
 	head.Children(func() {
-		ui.Row().Style(style.Align(style.Center), style.Gap(14)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(18)).Children(func() {
 			if len(h.art) == 0 {
 				s.phonePlaylistPlaceholder(size)
 			} else if h.moving {
@@ -25,8 +30,10 @@ func (s *shell) phonePlaylistHead(h headProps, owner, info string) {
 				s.cover("head-cover", h.art, size, false)
 			}
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
-				ui.Text(h.title).Style(style.Font(k.display), style.FontSize(k.size(1.24)), style.FontWeight(650), style.MaxLines(2))
-				ui.Text(owner).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+				if owner != "" {
+					ui.Text(owner).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+				}
+				ui.Text(h.title).Style(style.Font(k.display), style.FontSize(k.size(1.42)), style.FontWeight(700), style.MaxLines(2))
 				ui.Text(info).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 			})
 		})

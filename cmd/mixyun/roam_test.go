@@ -460,3 +460,21 @@ func TestRoamPluginRemoval(t *testing.T) {
 		t.Fatalf("removed: %v %v", preview, err)
 	}
 }
+
+func TestPhoneRoamCardFollowsPlayback(t *testing.T) {
+	asDevice(t, "android", 360, 800)
+	s := newTestShell(t)
+	tt := testerOf(t, s, 360, 800)
+	show(s, tt, "/roam")
+	if !tt.HasText(locales.RoamStart()) {
+		t.Fatal("no start button on the preview")
+	}
+	s.finishRoam(s.startRoamRequest(), testTracks[:2], nil)
+	until(t, s, tt, "current roam track", func() bool {
+		return tt.HasText(locales.RoamRestart()) && tt.HasText(testTracks[0].Title)
+	})
+	s.nextTrack()
+	until(t, s, tt, "the card to follow the next track", func() bool {
+		return tt.HasText(testTracks[1].Title) && !tt.HasText(testTracks[0].Title)
+	})
+}

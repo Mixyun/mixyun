@@ -264,7 +264,10 @@ var tabBarNames = func(s *shell) bool { return false }
 func (s *shell) phoneHeading(title string, actions func()) {
 	k := &s.lk
 	s.headTitle = title
-	ui.Row().Style(style.Align(style.Center), style.Padding(6, 0, 12), style.Gap(4)).Children(func() {
+	ui.Row().Style(style.Align(style.Center), style.Padding(6, 0, 12), style.Gap(10)).Children(func() {
+		if !ui.Untrack(s.router.CanGoBack) {
+			s.phoneMenuTrigger()
+		}
 		if !tabBarNames(s) {
 			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(650), style.FontSize(k.size(1.5)), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
 		} else {
@@ -446,12 +449,18 @@ func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 			i := i
 			fill := func() style.Color {
 				if selected.Get() == i {
+					if k.phone {
+						return k.text
+					}
 					return k.selected
 				}
 				return k.surface2
 			}
 			ink := func() style.Color {
 				if selected.Get() == i {
+					if k.phone {
+						return k.bg
+					}
 					return k.selectedText
 				}
 				return k.text
@@ -464,7 +473,7 @@ func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 			}
 			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
 			if k.phone {
-				b.Role(ui.RoleTab).Style(style.Height(44), style.Padding(0, 14), style.NoShrink(true)).AccessSelected(func() bool { return selected.Get() == i })
+				b.Role(ui.RoleTab).Style(style.Height(44), style.Radius(22), style.Padding(0, 14), style.NoShrink(true)).AccessSelected(func() bool { return selected.Get() == i })
 			}
 			b.OnClick(func() {
 				selected.Set(i)
@@ -536,6 +545,8 @@ func (s *shell) sourceMark(source media.Source, on bool) {
 	k := &s.lk
 	ink := k.muted
 	switch {
+	case k.phone:
+		ink = k.muted.Alpha(0.6)
 	case on && k.tonal:
 		ink = k.selectedSub
 	case on:
@@ -607,7 +618,7 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 			if visible && b == nil && key == "sleeve" {
 				small := k.playerArtSize()
 				if phoneSleeve {
-					small = phoneArt
+					small = phoneArt - 6
 				}
 				k := artKey{url: s.artAt(images, small), px: bucket(s.artPixels(small)), phosphor: s.art.phosphor}
 				if cached := s.art.m[k]; cached != nil {

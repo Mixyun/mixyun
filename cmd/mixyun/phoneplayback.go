@@ -3,7 +3,6 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -31,20 +30,6 @@ func (s *shell) phoneBottom() float32 {
 		return phoneFoot
 	}
 	return phoneTabH + phoneFloat
-}
-
-type phoneQueueKey struct {
-	head          *player.Item
-	index, length int
-}
-
-func (s *shell) phoneQueueKey() phoneQueueKey {
-	q := s.playback.Queue.Get()
-	key := phoneQueueKey{index: q.Index, length: len(q.Items)}
-	if len(q.Items) > 0 {
-		key.head = &q.Items[0]
-	}
-	return key
 }
 
 type phoneToggleKey struct{ playing, loading, waiting, buffering, willPlay bool }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"slices"
 	"testing"
 	"time"
 
@@ -16,33 +15,44 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-// The dock shields the controls and their gap from scrolling text, even
-// with glass enabled. Leave enough scroll room for the last destination.
-func TestPhoneDockCoversScrollingText(t *testing.T) {
-	const w, h = 360, 400
+// The shared dock floats over the scroll view and reserves enough space
+// for the last row even on short screens.
+func TestPhoneDockScrollRoom(t *testing.T) {
+	const w, h = 360, 360
 	asDevice(t, "android", w, h)
 	for _, glass := range []bool{false, true} {
 		s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:2]})
 		s.set.FrostedGlass = glass
-		tt := testerOf(t, s, w, h)
-		tapTab(s, tt, w, h, 0, 2)
-		before := tt.Image()
-		tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10000)
-		settle(tt)
-		after := tt.Image()
-		if s.pageY() <= 0 {
-			t.Fatal("library did not scroll")
-		}
-		for y := h - phoneTabH - 2*phoneFloat; y < h-phoneTabH-phoneFloat; y++ {
-			for x := 20; x < w-20; x++ {
-				if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
-					t.Fatalf("glass=%v: content visible through dock at %d,%d", glass, x, y)
-				}
+		tracks := pullAlbum(s, 10).value.Tracks
+		for _, tr := range tracks {
+			if err := s.svc.Collection.SetLiked(t.Context(), tr, true); err != nil {
+				t.Fatal(err)
 			}
 		}
-		if r, ok := tt.Find(s.lk.words(locales.RailMarketplace())); !ok || r.Y+r.H > h-phoneFoot {
-			t.Fatalf("last destination covered: %v", r)
+		tt := testerOf(t, s, w, h)
+		tapTab(s, tt, w, h, 0, 2)
+		tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10000)
+		settle(tt)
+		if s.pageY() <= 0 || s.phone.foot != phoneFoot {
+			t.Fatalf("scroll %v, dock %v", s.pageY(), s.phone.foot)
 		}
+		if r, ok := tt.Find(s.svc.Collection.Liked()[len(tracks)-1].Title); !ok || r.Y+r.H > h-phoneFoot || r.Y < 0 {
+			t.Fatalf("last song covered: %v", r)
+		}
+		if r, ok := tt.Find(locales.PlayerOpenNowPlaying()); !ok || r.Y < h-phoneFoot || r.Y+r.H > h-phoneTabH-phoneFloat {
+			t.Fatalf("player outside dock: %v", r)
+		}
+	}
+}
+
+func openDrawerSettings(t *testing.T, s *shell, tt *ui.Tester) {
+	t.Helper()
+	tapOn(t, s, tt, locales.RailExpand())
+	settle(tt)
+	tapOn(t, s, tt, s.lk.words(locales.RailSettings()))
+	settle(tt)
+	if s.phone.drawer.Peek() || s.router.Path() != "/settings" {
+		t.Fatalf("drawer: open %v route %s", s.phone.drawer.Peek(), s.router.Path())
 	}
 }
 
@@ -162,10 +172,11 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 			t.Errorf("%dx%d: the window went to %q", c.w, c.h, s.router.Path())
 		}
 		// A tab, an icon alone, is labeled.
-		texts := slices.Compact(tt.Texts())
-		tabs := []string{"home", "roam", "library", "settings"}
-		if has := len(texts) >= len(tabs) && slices.Equal(texts[len(texts)-len(tabs):], tabs); has != c.phone {
-			t.Errorf("%dx%d: the tabs show %v, want %v: %q", c.w, c.h, has, c.phone, texts)
+		for _, tab := range phoneTabs {
+			_, has := tt.AccessByRole(ui.RoleTab, s.lk.words(tab.label()))
+			if has != c.phone {
+				t.Errorf("%dx%d: tab %q present %v", c.w, c.h, tab.path, has)
+			}
 		}
 	}
 }
@@ -191,7 +202,9 @@ func TestPhoneTabs(t *testing.T) {
 		tapTab(s, tt, w, h, 0, 2)
 		check("/library", 2, false)
 		tapTab(s, tt, w, h, 0, 3)
-		check("/settings", 3, false)
+		check("/search", 3, false)
+		openDrawerSettings(t, s, tt)
+		check("/settings", 3, true)
 		for _, section := range shownSettingsTabs() {
 			label := s.lk.words(s.lk.sentence(settingsTabName(section)))
 			if _, ok := tt.Find(label); !ok {
@@ -214,14 +227,14 @@ func TestPhoneTabs(t *testing.T) {
 		tapTab(s, tt, w, h, 0, 3)
 		check("/settings/playback", 3, true)
 		tapOn(t, s, tt, locales.TopbarBack())
-		check("/settings", 3, false)
+		check("/settings", 3, true)
 		tapTab(s, tt, w, h, 0, 2)
 		check("/library", 2, false)
 	}
 }
 
-// Library destinations stay clear of the floating player on short screens.
-func TestPhoneLibraryDestinations(t *testing.T) {
+// The drawer scrolls separately from the tab, including on short screens.
+func TestPhoneDrawerDestinations(t *testing.T) {
 	for _, size := range [][2]int{{320, 480}, {390, 844}} {
 		w, h := size[0], size[1]
 		asDevice(t, "android", w, h)
@@ -229,12 +242,16 @@ func TestPhoneLibraryDestinations(t *testing.T) {
 		tt := testerOf(t, s, w, h)
 		tt.SetInsets(24, 0, 24, 0)
 		tapTab(s, tt, w, h, 24, 2)
-		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.RailMarketplace(), "/marketplace"}} {
-			tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 10000)
+		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.PhoneDrawerMarketplace(), "/marketplace/plugins"}, {locales.PhoneDrawerPlugins(), "/settings/plugins"}} {
+			tapOn(t, s, tt, locales.RailExpand())
+			settle(tt)
+			if r, ok := tt.Find(s.lk.words(dest.label)); !ok || r.Y+r.H > float32(h-100) {
+				tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 135)
+			}
 			tt.Advance(time.Second)
 			label := s.lk.words(dest.label)
 			r, ok := tt.Find(label)
-			if !ok || r.Y+r.H > float32(h-24)-s.phone.foot {
+			if !ok || r.Y+r.H > float32(h-24) {
 				t.Fatalf("%q doesn't clear navigation: %v", label, r)
 			}
 			tapOn(t, s, tt, label)
@@ -375,7 +392,7 @@ func TestPhonePlayerBar(t *testing.T) {
 			t.Errorf("the player bar has no %q: %q", text, tt.Texts())
 		}
 	}
-	for _, label := range []string{locales.PlayerPlay(), locales.PlayerNext(), locales.PlayerLike()} {
+	for _, label := range []string{locales.PlayerPlay(), locales.PlayerNext(), locales.PlayerQueue()} {
 		if _, ok := tt.Find(label); !ok {
 			t.Errorf("the player bar has no %q", label)
 		}
@@ -500,14 +517,14 @@ func TestPhoneTabBarDrag(t *testing.T) {
 		t.Fatalf("drag 0->2 landed on %q, tab %d, back %v", s.router.Path(), s.phone.tab, s.router.CanGoBack())
 	}
 
-	// Drag from Library (2) onto Settings (3).
+	// Drag from Library (2) onto Search (3).
 	dragTabs(2, 3)
-	if s.router.Path() != "/settings" || s.phone.tab != 3 {
+	if s.router.Path() != "/search" || s.phone.tab != 3 {
 		t.Fatalf("drag 2->3 landed on %q, tab %d", s.router.Path(), s.phone.tab)
 	}
 
-	// On a nested Settings subpage, dragging out and back to Settings does not
-	// accidentally pop back to /settings.
+	// A drag that settles on the same tab keeps its nested page.
+	openDrawerSettings(t, s, tt)
 	tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
 	if s.router.Path() != "/settings/playback" {
 		t.Fatalf("opened %q, want /settings/playback", s.router.Path())
@@ -760,7 +777,13 @@ func TestPhoneSystemBack(t *testing.T) {
 	}
 	back("/library/liked", false)
 	back("/library", false)
-	tapTab(s, tt, 390, 844, 0, 3)
+	tapOn(t, s, tt, locales.RailExpand())
+	settle(tt)
+	back("/library", true)
+	if s.phone.drawer.Peek() {
+		t.Fatal("drawer stayed open")
+	}
+	openDrawerSettings(t, s, tt)
 	s.navigate("/settings/playback")
 	settle(tt)
 	back("/settings", false)
@@ -768,7 +791,7 @@ func TestPhoneSystemBack(t *testing.T) {
 	typeKeys(s, tt, "crossfade")
 	settle(tt)
 	back("/settings", true)
-	back("/settings", false)
+	back("/library", false)
 	tapTab(s, tt, 390, 844, 0, 0)
 	tapOn(t, s, tt, locales.TopbarSearch())
 	settle(tt)
@@ -804,5 +827,73 @@ func TestPhoneMixFirstScreen(t *testing.T) {
 		if !ok || r.Y+r.H > dock.Y || r.X < 0 || r.X+r.W > 320 {
 			t.Fatalf("%q at %v, dock %v", label, r, dock)
 		}
+	}
+}
+
+func TestPhoneDrawerActions(t *testing.T) {
+	asDevice(t, "android", 393, 852)
+	s := newTestShell(t)
+	tt := testerOf(t, s, 393, 852)
+	tapTab(s, tt, 393, 852, 0, 2)
+	open := func() { t.Helper(); tapOn(t, s, tt, locales.RailExpand()); settle(tt) }
+	open()
+	tapOn(t, s, tt, s.lk.words(locales.SettingsTabAccounts()))
+	settle(tt)
+	if s.phone.drawer.Peek() || s.router.Path() != "/settings/accounts" || tt.HasText(locales.AccountSettingsYouTubeSignInButton()) {
+		t.Fatal("expected folded account forms")
+	}
+	tapOn(t, s, tt, "YouTube Music")
+	settle(tt)
+	if !tt.HasText(locales.AccountSettingsYouTubeSignInButton()) {
+		t.Fatal("sign-in form did not open")
+	}
+	tapOn(t, s, tt, locales.TopbarBack())
+	settle(tt)
+	open()
+	tapOn(t, s, tt, s.lk.words(locales.EqualizerTitle()))
+	settle(tt)
+	if s.router.Path() != "/settings/audio" || !tt.HasText(locales.EqualizerPreset()) {
+		t.Fatalf("equalizer shortcut: %q, %q", s.router.Path(), tt.Texts())
+	}
+	tapOn(t, s, tt, locales.TopbarBack())
+	settle(tt)
+	open()
+	tapOn(t, s, tt, s.lk.words(locales.AppearanceInDarkMode()))
+	settle(tt)
+	if err := chooseMenu(tt, locales.AppearanceInLightMode()); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	if s.lk.dark || s.set.FollowSystem || s.set.ScheduleDarkMode || s.phone.drawer.Peek() {
+		t.Fatal("light mode did not take effect")
+	}
+	open()
+	tapOn(t, s, tt, s.lk.words(locales.HomeEditButton()))
+	settle(tt)
+	if s.router.Path() != "/" || !s.home.editing.Peek() || s.phone.drawer.Peek() {
+		t.Fatal("edit home did not switch to the editor")
+	}
+}
+
+func TestPhoneProgressRing(t *testing.T) {
+	asDevice(t, "android", 320, 640)
+	s := newTestShell(t)
+	s.p.PlayTracks(testTracks[:2], 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 320, 640)
+	settle(tt)
+	open := sheetControl(t, tt, locales.PlayerOpenNowPlaying())
+	ring := ui.Rect{X: open.X, Y: open.Y, W: phoneArt, H: open.H}
+	ink := func(sec int) int {
+		t.Helper()
+		at := time.Duration(sec) * time.Second
+		s.p.Time(at, 200*time.Second)
+		s.settle(t, func(st player.State) bool { return st.Position == at })
+		settle(tt)
+		return inkIn(tt.Image(), ring, s.lk.phonePlayingInk())
+	}
+	start, half, end := ink(0), ink(100), ink(199)
+	if half <= start+10 || end <= half+10 {
+		t.Fatalf("ring at 0, 50 and 99 percent: %d, %d, %d", start, half, end)
 	}
 }

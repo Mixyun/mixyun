@@ -57,6 +57,10 @@ func (c *Catalog) pluginSourceLyrics(ctx context.Context, track media.Track) (ly
 	if err != nil || !has || (len(l.Lines) == 0 && !l.Instrumental) {
 		return lyrics.Lyrics{}, false
 	}
+	// Direct source lyrics bypass the language detection in onlineLyrics.
+	if l.Language == "" {
+		l.Language = lyrics.GuessLanguage(l.Lines)
+	}
 	return l, true
 }
 

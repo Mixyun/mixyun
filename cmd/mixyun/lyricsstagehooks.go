@@ -11,21 +11,10 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// Compare only the two pointer flags that affect the retained chrome.
-// Copying lyrics settings here used to allocate on every playback frame.
-type uiFrameSnap struct{ active, expanded bool }
-
-func (s *shell) frameSnap() uiFrameSnap {
-	return uiFrameSnap{active: s.nowControls.active, expanded: s.nowControls.expanded}
-}
-
 // hookFrame installs this window's root frame hook and long-lived wave value.
 func (s *shell) hookFrame() {
 	c := ui.Current()
-	if !s.lyricsView.frameSeeded {
-		s.lyricsView.frameSeeded = true
-		s.lyricsView.frameSnap = s.frameSnap()
-	}
+	s.lyricsView.frameSeeded = true
 	if s.video.statusSig == nil {
 		s.video.statusSig = ui.NewSignal(s.video.status)
 	}
@@ -35,36 +24,12 @@ func (s *shell) hookFrame() {
 		if s.lyricsView.waveByWindow[c] == wave {
 			delete(s.lyricsView.waveByWindow, c)
 		}
-		if cancel := s.lyricsView.ptrCancel[c]; cancel != nil {
-			cancel()
-			delete(s.lyricsView.ptrCancel, c)
-		}
 	})
-}
-
-func (s *shell) refreshChromeLater() {
-	if s.post != nil {
-		s.post(func() { s.refreshChrome() })
-		return
-	}
-	s.refreshChrome()
 }
 
 func (s *shell) frameTick() {
 	s.followDarkModeSchedule()
 	s.followArtwork()
-	if s.desktopPlaying() && !s.stageOpenSignal().Peek() {
-		s.nowControls.active = true
-	}
-	snap := s.frameSnap()
-	stored := &s.lyricsView.frameSnap
-	// The playback controls the pointer shows are remade after the pointer
-	// rests a moment, so a click that moved it finishes before its button is
-	// made again.
-	if snap != *stored {
-		*stored = snap
-		s.refreshChromeLater()
-	}
 	s.followVideo()
 }
 

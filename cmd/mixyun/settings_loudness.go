@@ -14,6 +14,10 @@ func init() { addSettings(audioRows, 20, (*shell).loudnessRow) }
 // loudnessRow turns loud tracks down to one level, in Settings › Audio
 // › Sound.
 func (s *shell) loudnessRow() {
+	if s.phone.on {
+		s.row(locales.LoudnessEven(), "", func() { s.settingsSwitch(&s.set.Loudness, locales.LoudnessEven(), s.save) }, locales.LoudnessEvenDesc())
+		return
+	}
 	rev := ui.NewSignal(0)
 	stop := s.a.Watch(func() {
 		s.postUI(func() { rev.Set(rev.Peek() + 1) })
