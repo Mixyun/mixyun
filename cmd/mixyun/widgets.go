@@ -1,8 +1,6 @@
 package main
 
 import (
-	"math"
-
 	"strings"
 	"unicode/utf8"
 
@@ -99,7 +97,7 @@ func (s *shell) round(key, name, label string, main, disabled bool, size, glyph 
 		)
 	}
 	r := size / 2
-	if k.motion == motionExpressive && main && name == "pause" {
+	if !k.phone && k.motion == motionExpressive && main && name == "pause" {
 		r = 0.3 * size
 	}
 	if !k.fx.litomore {
@@ -238,9 +236,12 @@ func (s *shell) styledButton(b ui.Element, label string, primary bool) ui.Elemen
 	} else if !k.fx.litomore {
 		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
 	}
+	if k.phone {
+		attrs = append(attrs, style.Height(46), style.Padding(0, 16))
+	}
 	b.Style(attrs...).Label(label)
 	b.Children(func() {
-		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(true))
+		t := ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.NoShrink(!k.phone), style.MinWidth(0))
 		k.labelWeight(t)
 	})
 	return b
@@ -260,10 +261,32 @@ func (s *shell) pageHeader(title string, pivots []string, selected *ui.Signal[in
 // Tests set it.
 var tabBarNames = func(s *shell) bool { return false }
 
+func (s *shell) phoneHeading(title string, actions func()) {
+	k := &s.lk
+	s.headTitle = title
+	ui.Row().Style(style.Align(style.Center), style.Padding(6, 0, 12), style.Gap(4)).Children(func() {
+		if !tabBarNames(s) {
+			ui.Text(k.words(title)).Style(style.Font(k.display), style.FontWeight(650), style.FontSize(k.size(1.5)), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
+		} else {
+			ui.Box().Style(style.Grow(1))
+		}
+		if actions != nil {
+			actions()
+		}
+	})
+}
+
 // pageHeaderCounts is a page's header whose pivots count what they show:
 // counts[i], or nothing where it's below 0. On a tab's first page, which
 // the tabs name, it shows only the pivots (#1032).
 func (s *shell) pageHeaderCounts(title string, pivots []string, counts []int, selected *ui.Signal[int]) {
+	if s.phone.on {
+		s.phoneHeading(title, nil)
+		if len(pivots) > 0 && selected != nil {
+			s.chips(pivots, counts, selected)
+		}
+		return
+	}
 	if s.headTitle == "" {
 		s.headTitle = title
 	}
@@ -414,7 +437,11 @@ func (s *shell) plainHeader(title string, pivots []string, counts []int, selecte
 // it's below 0.
 func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 	k := &s.lk
-	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+	row := ui.Row().Style(style.Gap(8), style.Wrap(!k.phone))
+	if k.phone {
+		row.Role(ui.RoleTabList).Style(style.Height(44), style.Margin(0, 0, 12), style.Overflow(style.ScrollX))
+	}
+	row.Children(func() {
 		for i, p := range pivots {
 			i := i
 			fill := func() style.Color {
@@ -436,6 +463,9 @@ func (s *shell) chips(pivots []string, counts []int, selected *ui.Signal[int]) {
 				style.Hover(style.Background(k.surface2.Mix(k.text, 0.08))),
 			}
 			b := s.buttonBase().Key("chip-" + p).Style(attrs...).Label(p)
+			if k.phone {
+				b.Role(ui.RoleTab).Style(style.Height(44), style.Padding(0, 14), style.NoShrink(true)).AccessSelected(func() bool { return selected.Get() == i })
+			}
 			b.OnClick(func() {
 				selected.Set(i)
 			})
@@ -546,12 +576,17 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	r := k.radiusSm
 	if round {
 		r = size / 2
+	} else if k.phone && key == "sleeve" {
+		r = phoneCardRadius
 	}
 	frame := ui.Box().Key(key).Style(
 		style.Width(size), style.Height(size), style.Radius(r),
 		style.NoShrink(true), style.Overflow(style.Clip),
 		style.Background(k.surface3),
 	)
+	if len(images) == 0 && key != "sleeve" {
+		return frame
+	}
 	frame.Children(func() {
 		ui.Dynamic(func() {
 			visible := frame.InView(ui.InViewOptions{}).Get()
@@ -584,90 +619,28 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	return frame
 }
 
-// pageViewKey is what the virtualized rows and shelves follow: where the
-// page scrolled and the window's size, so that rows near the view rebuild
-// as it moves.
-type pageViewKey struct {
-	rev, w, h uint64
-}
-
-func (s *shell) pageViewKey() pageViewKey {
-	c := ui.Current()
-	sz := c.Size().Get()
-	var rev uint64
-	if s.scrollRev != nil {
-		rev = s.scrollRev.Get()
-	}
-	return pageViewKey{rev, uint64(sz.Width), uint64(sz.Height)}
-}
-
-// trackPageScroll wakes the virtualized rows and shelves in the next
-// frame after the page scrolls, before it lays them out.
-func (s *shell) trackPageScroll() {
-	c := ui.Current()
-	sc := s.pageScrolled()
-	type pos struct{ x, y float32 }
-	first := true
-	ui.Watch(func() pos { return pos{sc.X(), sc.Y()} }, func(v, prev pos) {
-		if first {
-			first = false
-			return
+// pageRows lets the surrounding page own scrolling. MyGo mounts just
+// the rows near its viewport. Split embedded lists below MyGo's limit
+// of 4096 rows per layout, including on jumps to the end of a long page.
+func pageRows(n int, height float32, expanded []bool, row func(int)) {
+	const batch = 1024
+	for start := 0; start < n; start += batch {
+		items := make([]int, min(n-start, batch))
+		for i := range items {
+			items[i] = start + i
 		}
-		if s.scrollRev == nil {
-			return
-		}
-		c.Post(func() {
-			s.scrollRev.Set(s.scrollRev.Peek() + 1)
+		list := ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
+			row(i)
 		})
-	})
-}
-
-func (s *shell) nearRows(key string, e ui.Element, n int, row float32) (from, to int) {
-	c := ui.Current()
-	h := c.Size().Peek().Height
-	previous, known := s.listTops[key]
-	top := s.followMoves(key, e)
-	margin := h
-	if known && float32(n)*row > h && e.Bounds().H > 0 {
-		travel := float32(math.Abs(float64(top - previous)))
-		margin = min(h, max(3*row, 2*travel))
+		if expanded == nil {
+			list.RowHeight(height)
+		} else {
+			list.EstimatedRowHeight(height)
+		}
+		// Measure expanded rows separately so their extra height never
+		// contributes to MyGo's estimate for unmounted songs.
+		list.MadeWhileShown(func(i int) bool { return expanded == nil || !expanded[i] })
 	}
-	from = min(max(int((-margin-top)/row), 0), n)
-	to = min(max(int(math.Ceil(float64((h+margin-top)/row))), from), n)
-	return from, to
-}
-
-// farFromView reports whether e, keyed key, lay more than a window's
-// height from the window in the frame before, and its height then: a
-// shelf far from the view keeps its room, and builds nothing. It is told
-// from where e was, as followMoves says.
-func (s *shell) farFromView(key string, e ui.Element) (height float32, far bool) {
-	c := ui.Current()
-	h := c.Size().Peek().Height
-	s.followMoves(key, e)
-	b := e.Bounds()
-	if b == (ui.Rect{}) {
-		return 0, false
-	}
-	return e.LayoutBounds().H, b.Y+b.H < -h || b.Y > 2*h
-}
-
-// followMoves returns the top of e, keyed key, in the frame before. What
-// is near the view is told from there: when e moved since the frame
-// before, as when its page scrolls, followMoves asks for another frame,
-// for what a jump, as to the page's end, brought into view.
-func (s *shell) followMoves(key string, e ui.Element) float32 {
-	top := e.Bounds().Y
-	s.moved(key, top)
-	return top
-}
-
-// moved keeps where what is keyed key is, at, and asks for another frame
-// when it moved since the frame before.
-func (s *shell) moved(key string, at float32) {
-	c := ui.Current()
-	_ = c
-	s.listTops[key] = at
 }
 
 // artPixels is how many pixels artwork of size DIPs takes, at the scale of

@@ -27,6 +27,8 @@ type State struct {
 	Repeat  string `json:"repeat,omitempty"`
 	// Next are the tracks after the one that plays, MaxNext at most.
 	Next []Track `json:"next,omitempty"`
+	// SourcesOff is the live provider snapshot, nil on older hosts.
+	SourcesOff []string `json:"sourcesOff"`
 	// SettingsVersion counts the changes of the controlled computer's
 	// settings, so a controller reloads them only when they changed.
 	SettingsVersion uint64 `json:"settingsVersion,omitempty"`

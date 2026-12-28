@@ -49,6 +49,9 @@ func (c *Collection) CreateYouTubePlaylist(ctx context.Context, title string, tr
 // createOnYouTube is CreateYouTubePlaylist of a playlist that privacy says
 // who may open.
 func (c *Collection) createOnYouTube(ctx context.Context, title string, tracks []media.Track, privacy media.Privacy) (media.Playlist, error) {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return media.Playlist{}, errSourceUnavailable
+	}
 	if !c.a.youtube.SignedIn() {
 		return media.Playlist{}, errNotSignedIn
 	}
@@ -90,6 +93,9 @@ func (c *Collection) AddToYouTubePlaylist(ctx context.Context, playlistID string
 // addToYouTube adds a track of any service to a playlist of the user on
 // YouTube Music with add, by its video there.
 func (c *Collection) addToYouTube(ctx context.Context, playlistID string, track media.Track, add func(ctx context.Context, list, video string) error) error {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return errSourceUnavailable
+	}
 	if !c.a.youtube.SignedIn() {
 		return errNotSignedIn
 	}
@@ -110,6 +116,9 @@ func (c *Collection) addToYouTube(ctx context.Context, playlistID string, track 
 // RemoveFromYouTubePlaylist takes a track, as read from the playlist, out
 // of a playlist of the user on YouTube Music.
 func (c *Collection) RemoveFromYouTubePlaylist(ctx context.Context, playlistID string, track media.Track) error {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return errSourceUnavailable
+	}
 	if !c.a.youtube.SignedIn() {
 		return errNotSignedIn
 	}
@@ -128,6 +137,9 @@ func (c *Collection) RemoveFromYouTubePlaylist(ctx context.Context, playlistID s
 // by its MixMusic ID: it goes from YouTube too. Mixes copied from it keep
 // their tracks, and the queue its.
 func (c *Collection) DeleteYouTubePlaylist(ctx context.Context, playlistID string) error {
+	if !c.a.mediaOn(media.SourceYouTube) {
+		return errSourceUnavailable
+	}
 	if !c.a.youtube.SignedIn() {
 		return errNotSignedIn
 	}
@@ -141,7 +153,7 @@ func (c *Collection) DeleteYouTubePlaylist(ctx context.Context, playlistID strin
 // reportYouTubePlay adds a play of a YouTube Music track to the user's
 // history there, when they signed in and keep it on.
 func (a *App) reportYouTubePlay(t media.Track) {
-	if t.Source != media.SourceYouTube || !a.settings.Get().YouTubeHistory || !a.youtube.SignedIn() {
+	if t.Source != media.SourceYouTube || !a.mediaOn(media.SourceYouTube) || !a.settings.Get().YouTubeHistory || !a.youtube.SignedIn() {
 		return
 	}
 	_, id, err := media.ParseID(t.ID)

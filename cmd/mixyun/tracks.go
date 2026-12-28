@@ -47,33 +47,11 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 	cur, hasCur := s.st.Current()
 	list := ui.Column().Key(key)
 	s.pickList(list, key, tracks)
-	type rowRange struct{ from, to int }
 	list.Children(func() {
-		visible := ui.NewMemo(func() rowRange {
-			_ = s.pageViewKey()
-			from, to := s.nearRows(key, list, len(tracks), s.lk.row)
-			return rowRange{from, to}
-		})
-		// This list owns one snapshot of tracks. Use positions so duplicate
-		// songs have distinct rows and scrolling retains the overlap.
-		spacer := func(n int) {
-			if n > 0 {
-				ui.Box().Style(style.Height(float32(n) * s.lk.row))
-			}
-		}
-		ui.DynamicOn(func() int { return visible.Get().from }, spacer)
-		ui.For(func() []int {
-			r := visible.Get()
-			indices := make([]int, r.to-r.from)
-			for i := range indices {
-				indices[i] = r.from + i
-			}
-			return indices
-		}, func(i int) int { return i }, func(i int) {
+		pageRows(len(tracks), s.lk.row, nil, func(i int) {
 			t := tracks[i]
 			s.trackRow(key, i, t, tracks, hasCur && cur.Track.ID == t.ID, o)
 		})
-		ui.DynamicOn(func() int { return len(tracks) - visible.Get().to }, spacer)
 	})
 }
 
@@ -359,11 +337,9 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		// its place on the others. The focus a click leaves on it shows
 		// none, and it goes with the pointer.
 		// A finger has no pointer to show it: on a phone it always shows.
-		more := s.iconButton(key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18).Menu(menu)
-		if s.phone.on {
-			more.Style(style.Width(44), style.Height(min(44, k.row)), style.Shrink(0))
-		}
-		if !onPhone {
+		more := s.iconButton(key+"-more-"+itemKey, "more", locales.TracksMoreFor(t.Title), false, 18)
+		s.trackActionsButton(more, t, "", menu)
+		if !s.phone.on {
 			more.Style(style.Opacity(func() float32 {
 				if hovered.Get() {
 					return 1

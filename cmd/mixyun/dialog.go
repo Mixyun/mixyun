@@ -68,9 +68,19 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 		if k.tonal {
 			radius = k.radius
 		}
+		width := func() float32 { return max(size.Get().Width-2*dialogMargin, 0) }
+		height := func() float32 { return max(size.Get().Height-2*dialogMargin, 0) }
+		if s.phone.on {
+			safe := c.SafeArea()
+			back.Style(style.Dynamic(func() style.Attr { in := safe.Get(); return style.Padding(in.Top, in.Right, in.Bottom, in.Left) }))
+			width = func() float32 { in := safe.Get(); return max(0, size.Get().Width-in.Left-in.Right-24) }
+			height = func() float32 { in := safe.Get(); return max(0, size.Get().Height-in.Top-in.Bottom-24) }
+			panel.Style(style.Width(width))
+			radius = 18
+		}
 		s.frosted(panel).Style(
-			style.MaxWidth(func() float32 { return max(size.Get().Width-2*dialogMargin, 0) }),
-			style.MaxHeight(func() float32 { return max(size.Get().Height-2*dialogMargin, 0) }),
+			style.MaxWidth(width),
+			style.MaxHeight(height),
 			style.Radius(radius),
 			style.BorderWidth(1),
 			style.BorderColor(k.border),
@@ -108,6 +118,10 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 	c := ui.Current()
 	k := &s.lk
 	size := c.Size()
+	pad := float32(32)
+	if s.phone.on {
+		pad = 16
+	}
 	s.dialogFrame(open, o, func(panel ui.Element) {
 		ds := &dialogScroll{
 			state: ui.NewScrollState(),
@@ -125,6 +139,10 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 		over := ui.NewMemo(func() bool { return sc.MaxY() > 0.5 })
 		pinned := ui.NewMemo(func() bool {
 			h := max(size.Get().Height-2*dialogMargin, 0)
+			if s.phone.on {
+				in := c.SafeArea().Get()
+				h = max(size.Get().Height-in.Top-in.Bottom-24, 0)
+			}
 			return ds.title.Get()+48+ds.foot.Get() <= h*2/3
 		})
 		measure := func(e ui.Element, at *ui.Signal[float32]) {
@@ -137,7 +155,9 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 		// The title is as tall in the head as in the body, which are as wide.
 		title := func() {
 			size := k.titleSize()
-			if k.headings != headingsLight {
+			if s.phone.on {
+				size = k.size(1.25)
+			} else if k.headings != headingsLight {
 				// Material's headline small: a dialog's title.
 				size = k.size(1.5)
 			}
@@ -155,12 +175,12 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 				style.BorderWidth(0, 0, 1, 0),
 				style.BorderColor(style.Transparent),
 				style.When(func() bool { return over.Get() && sc.Y() > 0.5 }, style.BorderColor(k.border)),
-				style.Padding(32, 32, 15),
+				style.Padding(pad, pad, 15),
 			).Children(title)
 		})
 		// The body keeps room for the focus ring, drawn outside it, which
 		// the panel would cut.
-		bottom := float32(32)
+		bottom := pad
 		if actions != nil {
 			bottom = 0
 		}
@@ -174,9 +194,9 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 					style.Gap(16),
 					style.Dynamic(func() style.Attr {
 						if pinned.Get() {
-							return style.Padding(0, 28, bottom)
+							return style.Padding(0, pad-4, bottom)
 						}
-						return style.Padding(32, 28, bottom)
+						return style.Padding(pad, pad-4, bottom)
 					}),
 				).Children(func() {
 					ui.Show(func() bool { return !pinned.Get() }, title)
@@ -191,7 +211,7 @@ func (s *shell) dialog(open *ui.Signal[bool], o dialogOptions, body, actions fun
 				style.BorderWidth(1, 0, 0, 0),
 				style.BorderColor(style.Transparent),
 				style.When(func() bool { return over.Get() && sc.Y() < sc.MaxY()-0.5 }, style.BorderColor(k.border)),
-				style.Padding(15, 32, 32),
+				style.Padding(15, pad, pad),
 			).Children(actions)
 			measure(footEl, ds.foot)
 		}

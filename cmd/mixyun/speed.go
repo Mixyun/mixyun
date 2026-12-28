@@ -82,7 +82,7 @@ func (s *shell) speedLocked() string {
 // volume, unless it's 1×, and opens speedMenu, which changes it. While it
 // can't change, the button is dimmed, and its tip tells why: MyGo shows no
 // tip on a disabled button, so the box around it shows the button's.
-func (s *shell) speedButton() {
+func (s *shell) speedButton(open *ui.Signal[bool]) {
 	k := &s.lk
 	podcasts := func() bool {
 		cur, ok := s.currentTrack()
@@ -111,7 +111,6 @@ func (s *shell) speedButton() {
 		}
 		return locales.SpeedTitle()
 	}
-	open := ui.NewSignal(false)
 	ui.Watch(func() string { return locked() }, func(why, _ string) {
 		if why != "" {
 			open.Set(false)

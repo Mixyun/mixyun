@@ -307,6 +307,9 @@ func (s *shell) ratingButton(key, name, label string, on bool, size float32, onC
 		style.Hover(style.Background(k.hover), style.TextColor(k.text)),
 	)
 	b := s.buttonBase().Key(key).Style(st).Label(label).Tooltip(label).OnClick(onClick)
+	if s.phone.on && size >= 20 {
+		b.Style(style.Width(44), style.Height(44), style.Radius(k.round(44)), style.NoShrink(true))
+	}
 	b.Children(func() {
 		if k.fx.litomore && name == "heart" {
 			fill := k.surface
@@ -393,41 +396,61 @@ func (s *shell) transport() {
 func (s *shell) transportRow(deck bool) {
 	row := ui.Row().Style(style.Gap(12))
 	button := s.roundButton
+	var glass style.Attr
 	if deck {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween))
 		button = s.deckButton
+	} else if s.phone.on {
+		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween), style.Align(style.Center))
+		button = s.sheetTransportButton
+		glass = style.Of(style.Background(s.lk.text.Alpha(0.10)), style.BorderWidth(1), style.BorderColor(s.lk.text.Alpha(0.32)), style.Radius(34))
 	}
 	row.Children(func() {
 		if deck {
 			s.miniVolume(s.playback)
 		}
-		s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
-			s.tick(feelSelection)
-			s.p.ToggleShuffle()
-		})
-		button("previous", "previous", locales.PlayerPrevious(), false, false).OnClick(func() {
-			s.tick(feelLight)
-			s.prevTrack()
-		})
-		if s.playback != nil {
-			playbackui.ToggleButton(s.playback, s.barOptions())
+		if s.phone.on && !deck {
+			mode, label := repeatOf(s.st.Repeat)
+			if s.st.Shuffle {
+				mode, label = "shuffle", locales.PlayerShuffle()
+			} else if s.st.Repeat == player.RepeatOff {
+				mode = "inOrder"
+			}
+			s.iconButton("play-mode", mode, label, false, 22).Style(glass, style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
 		} else {
-			name, label := toggleOf(s.st)
-			button("toggle", name, label, true, true)
+			s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).OnClick(func() {
+				s.tick(feelSelection)
+				s.p.ToggleShuffle()
+			})
 		}
-		// TODO(Phase 6): restore the buffering pulse with a Show-scoped
-		// animation, so an idle button requests no frames.
-		button("next", "next", locales.PlayerNext(), false, false).OnClick(func() {
-			s.tick(feelLight)
-			s.nextTrack()
-		})
-		rep, label := "repeat", locales.PlayerRepeatOff()
-		switch s.st.Repeat {
-		case player.RepeatAll:
-			label = locales.PlayerRepeatAll()
-		case player.RepeatOne:
-			rep, label = "repeatOne", locales.PlayerRepeatOne()
+		playback := func() {
+			button("previous", "previous", locales.PlayerPrevious(), false, false).OnClick(func() {
+				s.tick(feelLight)
+				s.prevTrack()
+			})
+			if s.phone.on && !deck {
+				name, label := toggleOf(s.st)
+				button("toggle", name, label, true, s.st.Loading || len(s.st.Queue) == 0).OnClick(func() { s.tick(feelLight); s.p.Toggle() })
+			} else if s.playback != nil {
+				playbackui.ToggleButton(s.playback, s.barOptions())
+			} else {
+				name, label := toggleOf(s.st)
+				button("toggle", name, label, true, true)
+			}
+			// TODO(Phase 6): restore the buffering pulse with a Show-scoped
+			// animation, so an idle button requests no frames.
+			button("next", "next", locales.PlayerNext(), false, false).OnClick(func() {
+				s.tick(feelLight)
+				s.nextTrack()
+			})
 		}
+		if s.phone.on && !deck {
+			ui.Row().Style(glass, style.Padding(0, 6), style.Align(style.Center)).Children(playback)
+			s.iconButton("sheet-queue", "queue", locales.PlayerQueue(), false, 22).Style(glass, style.Width(44), style.Height(44)).OnClick(s.openPhoneQueue)
+			return
+		}
+		playback()
+		rep, label := repeatOf(s.st.Repeat)
 		s.iconButton("repeat", rep, label, s.st.Repeat != player.RepeatOff, 18).OnClick(func() {
 			s.tick(feelSelection)
 			s.p.CycleRepeat()
@@ -585,18 +608,18 @@ func pinAcross(sl ui.Element, pin *ui.Signal[ui.Point]) {
 }
 
 func (s *shell) playerSide() {
-	s.sideControls(false)
+	s.sideControls(false, ui.NewSignal(false))
 }
 
-func (s *shell) playbackExtras() {
+func (s *shell) playbackExtras(speedOpen *ui.Signal[bool]) {
 	ui.Row().Key("playback-extras").Style(style.Gap(4), style.NoShrink(true)).Children(func() {
 		cur, _ := s.st.Current()
 		s.dislikeButton("player-dislike", cur.Track, 18)
-		s.sideControls(true)
+		s.sideControls(true, speedOpen)
 	})
 }
 
-func (s *shell) sideControls(deck bool) {
+func (s *shell) sideControls(deck bool, speedOpen *ui.Signal[bool]) {
 	room := s.outputRoom()
 	if hasSurround(s.st) {
 		s.surroundButton()
@@ -631,7 +654,7 @@ func (s *shell) sideControls(deck bool) {
 	if s.set.SpotifyPlayback == settings.SpotifyPlaybackConnect {
 		s.devicesButton()
 	}
-	s.speedButton()
+	s.speedButton(speedOpen)
 	s.outputButton(room)
 	if !deck {
 		s.volumeControl()

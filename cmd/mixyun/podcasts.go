@@ -258,19 +258,11 @@ func (s *shell) episodeList(key string, episodes []media.Track, o episodeListOpt
 	}
 	row := s.episodeRowHeight()
 	cur, hasCur := s.st.Current()
-	list := ui.Column().Key(key)
-	from, to := s.nearRows(key, list, len(episodes), row)
 	now := time.Now()
-	list.Children(func() {
-		if from > 0 {
-			ui.Box().Style(style.Height(float32(from) * row))
-		}
-		for i := from; i < to; i++ {
+	ui.Column().Key(key).Children(func() {
+		pageRows(len(episodes), row, nil, func(i int) {
 			s.episodeRow(key, i, episodes, hasCur && cur.Track.ID == episodes[i].ID, o, now)
-		}
-		if to < len(episodes) {
-			ui.Box().Style(style.Height(float32(len(episodes)-to) * row))
-		}
+		})
 	})
 }
 
@@ -298,11 +290,15 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 			s.playTracks(episodes, i)
 		}
 	}
-	row.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
-			play()
-		}
-	})
+	if s.phone.on {
+		row.Style(style.Gap(8), style.Padding(0)).OnClick(play)
+	} else {
+		row.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
+				play()
+			}
+		})
+	}
 	menu := func(m *ui.Menu) { s.trackMenu(m, t) }
 	row.ContextMenu(menu)
 	hovered := ui.NewSignal(false)
@@ -338,8 +334,14 @@ func (s *shell) episodeRow(key string, i int, episodes []media.Track, current bo
 		if t.DurationMs > 0 {
 			duration = clockLength(ms(t.DurationMs))
 		}
-		ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
-		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18).Menu(menu)
+		if !s.phone.on {
+			ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.Width(64), style.TextAlign(style.End), style.NoShrink(true))
+		}
+		more := s.iconButton(key+"-more-"+count(i), "more", locales.PodcastsMoreFor(t.Title), false, 18)
+		s.trackActionsButton(more, t, "", menu)
+		if s.phone.on {
+			return
+		}
 		more.Style(style.Opacity(func() float32 {
 			if hovered.Get() {
 				return 1

@@ -122,7 +122,7 @@ func TestEditInfo(t *testing.T) {
 	openFileDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{cover}, nil }
 	t.Cleanup(func() { openFileDialog = dialog })
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	choose(t, s, tt, "Slow Tide", "Edit info…")
 	e := &s.tagDialogs.edit
 	until(t, s, tt, "the dialog", func() bool { return e.open.Peek() && tt.HasText("edit info") })
@@ -154,7 +154,7 @@ func TestEditInfo(t *testing.T) {
 func TestEditInfoProblems(t *testing.T) {
 	s, _ := tagShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	choose(t, s, tt, "Voice memo", "Edit info…")
 	until(t, s, tt, "the notice", func() bool {
 		return tt.HasText("Mixyun can't change Voice memo.wav: Mixyun doesn't change the tags of this kind of file")
@@ -181,7 +181,7 @@ func TestEditInfoProblems(t *testing.T) {
 func TestEditAlbum(t *testing.T) {
 	s, music := tagShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	s.computer.view = 1
 	s.refreshPageView()
 	tt.Frame()
@@ -225,7 +225,7 @@ func TestEditAlbum(t *testing.T) {
 func TestMoveToAlbum(t *testing.T) {
 	s, music := tagShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	choose(t, s, tt, "Paper Kites", "Move to album…")
 	mv := &s.tagDialogs.move
 	until(t, s, tt, "the dialog", func() bool { return mv.open.Peek() && tt.HasText("move to album") })

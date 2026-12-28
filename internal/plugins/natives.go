@@ -234,6 +234,23 @@ func (pl *plugin) natives() *sobek.Object {
 			Shortcut: call.Argument(2).String(), pl: pl, run: function(call.Argument(3), "the command's run")}))
 	})
 
+	// Source callbacks receive data, never file handles or account secrets.
+	set("registerProvider", func(call sobek.FunctionCall) sobek.Value {
+		pl.requirePermission("sources.provider")
+		id := call.Argument(0).String()
+		if pl.hasPermission("network") {
+			panic(vm.NewTypeError("source providers cannot request network access"))
+		}
+		if pl.id != id || pl.source != id {
+			panic(vm.NewTypeError("provider must match plugin and source IDs"))
+		}
+		remove, err := pl.registerProvider(id, function(call.Argument(1), "provider callback"))
+		if err != nil {
+			panic(vm.NewTypeError(err.Error()))
+		}
+		return remover(remove)
+	})
+
 	// Plugin music sources: registered only with the plugin's declared
 	// network and playback permissions, through the main program's bridge.
 	set("registerSource", func(call sobek.FunctionCall) sobek.Value {

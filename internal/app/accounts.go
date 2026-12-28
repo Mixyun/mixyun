@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -99,9 +100,19 @@ func (a *App) knownAccountsStatus() AccountsStatus {
 		Lastfm:  a.lastfmAccount(),
 	}
 	status.Spotify.Profile = spotifyMe
+	if !a.mediaOn(media.SourceSpotify) {
+		status.Spotify = SpotifyAccount{}
+	}
+	if !a.mediaOn(media.SourceYouTube) {
+		status.YouTube = YouTubeAccount{}
+	}
 	status.ListenBrainz = a.listenbrainzAccount()
-	status.Navidrome = a.navidromeAccount()
-	status.Jellyfin = a.jellyfinAccount()
+	if a.mediaOn(media.SourceNavidrome) {
+		status.Navidrome = a.navidromeAccount()
+	}
+	if a.mediaOn(media.SourceJellyfin) {
+		status.Jellyfin = a.jellyfinAccount()
+	}
 	read := false
 	if status.Spotify.SignedIn && spotifyMe == nil {
 		status.Spotify.Error = errs.spotify
@@ -149,6 +160,9 @@ func (a *App) spotifyAccount() SpotifyAccount {
 // asks the services for when it has not read them yet.
 func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 	sp := a.spotifyAccount()
+	if !a.mediaOn(media.SourceSpotify) {
+		sp = SpotifyAccount{}
+	}
 	if sp.SignedIn {
 		me, err := a.spotifyProfile(ctx)
 		if err != nil {
@@ -157,7 +171,17 @@ func (a *App) accountsStatus(ctx context.Context) AccountsStatus {
 			sp.Profile = &me
 		}
 	}
-	return AccountsStatus{Spotify: sp, YouTube: a.youtubeAccount(ctx), Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount(), Navidrome: a.navidromeAccount(), Jellyfin: a.jellyfinAccount()}
+	st := AccountsStatus{Spotify: sp, Lastfm: a.lastfmAccount(), ListenBrainz: a.listenbrainzAccount()}
+	if a.mediaOn(media.SourceYouTube) {
+		st.YouTube = a.youtubeAccount(ctx)
+	}
+	if a.mediaOn(media.SourceNavidrome) {
+		st.Navidrome = a.navidromeAccount()
+	}
+	if a.mediaOn(media.SourceJellyfin) {
+		st.Jellyfin = a.jellyfinAccount()
+	}
+	return st
 }
 
 // spotifyProfile returns the signed-in Spotify user, asking Spotify once.

@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/locales"
@@ -87,7 +90,7 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(community, "plugins", "market-auth"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","main":"index.js","api":2,"permissions":["network","playback"],"files":["plugin.json","index.js"]}`
+	manifest := `{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","main":"index.js","api":2,"permissions":["network","playback","storage"],"files":["plugin.json","index.js"]}`
 	script := `export default function activate(api) {
   api.sources.register({
     id: "netease",
@@ -96,16 +99,20 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
     search: async () => [],
     resolve: async () => ({ url: "https://example.com/song.mp3", mimeType: "audio/mpeg" }),
     auth: {
-      status: async () => ({ signedIn: false }),
+      status: async () => ({ signedIn: (await api.storage.get("session")) === "saved", name: "Listener" }),
       signOut: () => {},
       qr: {
         start: async () => ({ url: "https://example.com/login?key=one", key: "one" }),
-        poll: async () => ({ status: "waiting" }),
+        poll: async () => {
+          if (!await api.storage.get("approved")) return { status: "waiting" };
+          await api.storage.set("session", "saved");
+          return { status: "signedIn" };
+        },
       },
     },
   });
 }`
-	registry := `{"version":2,"themes":[],"plugins":[{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","path":"plugins/market-auth","files":["plugin.json","index.js"],"permissions":["network","playback"],"api":2}]}`
+	registry := `{"version":2,"themes":[],"plugins":[{"id":"market-auth","name":"Market Auth","version":"1.0.0","author":"A","description":"Login test","source":"netease","path":"plugins/market-auth","files":["plugin.json","index.js"],"permissions":["network","playback","storage"],"api":2}]}`
 	for name, data := range map[string]string{
 		"registry-2.json":                 registry,
 		"plugins/market-auth/plugin.json": manifest,
@@ -116,9 +123,8 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 		}
 	}
 	s.a.ReadCommunityFrom(community)
-	s.plugins = newAppPluginHost(s.a, s.p)
+	s.plugins = pluginHost(s.a, s.p)
 	s.plugins.SetUI(pluginUI{s})
-	t.Cleanup(s.plugins.Close)
 	t.Cleanup(s.cancelPluginQR)
 	tt := testerOf(t, s, 1280, 1000)
 	show(s, tt, "/marketplace/plugins")
@@ -137,8 +143,74 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 	until(t, s, tt, "the marketplace login button", func() bool {
 		return s.pluginQR == nil && tt.HasText(locales.AccountSettingsPluginQRSignIn())
 	})
+	// The dialog builds its actions once, when it opens on the device.
+	asDevice(t, "android", 320, 568)
+	tt.Resize(320, 568)
+	tt.SetInsets(24, 0, 40, 0)
+	waitText(t, s, tt, locales.AccountSettingsPluginQRSignIn())
 	click(t, s, tt, locales.AccountSettingsPluginQRSignIn())
-	until(t, s, tt, "the second sign-in dialog", func() bool {
-		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRWaiting())
+	until(t, s, tt, "the phone sign-in dialog", func() bool {
+		return s.pluginQR != nil && tt.HasText(locales.AccountSettingsPluginQRPhone()) && tt.HasText(locales.AccountSettingsPluginQRSave())
 	})
+
+	// The same challenge stays open when the phone's save picker is cancelled.
+	tt.Advance(time.Second)
+	challenge := s.pluginQR
+	saved := make(chan int, 1)
+	original := saveFileCopy
+	t.Cleanup(func() { saveFileCopy = original })
+	saveFileCopy = func(path, name string) (string, error) {
+		f, err := os.Open(path)
+		if err != nil {
+			return "", err
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			return "", err
+		}
+		saved <- img.Bounds().Dx()
+		return "", nil
+	}
+	tapOn(t, s, tt, locales.AccountSettingsPluginQRSave())
+	select {
+	case size := <-saved:
+		if size != (len(challenge.matrix)+2*qrQuiet)*8 {
+			t.Errorf("saved QR width = %d", size)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the save picker did not receive a QR image")
+	}
+	tt.Frame()
+	if s.pluginQR != challenge || !tt.HasText(locales.AccountSettingsPluginQRSave()) {
+		t.Fatal("saving a QR code interrupted sign-in")
+	}
+
+	// Android suspends Mixyun when the user switches to the scanner.
+	source := challenge.entry.Source
+	s.a.SavePending()
+	if entry, ok := s.a.PluginSources().Get(source); !ok || entry.Generation != challenge.entry.Generation {
+		t.Fatal("switching to the scanner removed or restarted the login source")
+	}
+	if err := s.svc.Addons.StorageSet("market-auth", "approved", "yes"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, tt, "the signed-in marketplace account", func() bool {
+		return s.pluginQR == nil && tt.HasText(locales.AccountSettingsSignedInAs("Listener"))
+	})
+	s.a.SavePending()
+	if !s.a.PluginSources().Has(source) {
+		t.Fatal("backgrounding after sign-in removed the source")
+	}
+
+	// Reopen from the same data directory, with a fresh plugin VM and storage.
+	dir := s.svc.System.Info().DataDir
+	s.a.Close()
+	reopened := newTestShellOf(t, func(o *app.Options) { o.DataDir = dir })
+	host := pluginHost(reopened.a, reopened.p)
+	host.SyncAndWait(reopened.set.EnabledPlugins, reopened.svc.Addons.List().Plugins)
+	account, err := reopened.a.PluginSources().Account(t.Context(), source)
+	if err != nil || !account.SignedIn || account.Name != "Listener" {
+		t.Fatalf("account after restart = %+v, %v", account, err)
+	}
 }

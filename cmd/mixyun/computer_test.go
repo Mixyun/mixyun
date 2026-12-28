@@ -116,13 +116,25 @@ func computerShell(t *testing.T, layout settings.Layout, theme string) (*shell, 
 	return s, music
 }
 
+// showComputer opens Library › On this computer, once the browser of its
+// provider has answered which views it has. A folder with no music asks
+// no provider, and opens at once.
+func showComputer(t *testing.T, s *shell, tt *ui.Tester) {
+	t.Helper()
+	show(s, tt, "/library/computer")
+	until(t, s, tt, "the views of the music on this computer", func() bool {
+		l, ok := s.loads["file-browser"].(*loaded[app.FileBrowser])
+		return !ok || l.done
+	})
+}
+
 // TestComputerLibrary lists the music on this computer in its pivot of
 // the library: its songs, a file without tags by its name and an unknown
 // artist, its albums and its artists.
 func TestComputerLibrary(t *testing.T) {
 	s, _ := computerShell(t, settings.LayoutTiles, "mix")
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	for _, want := range []string{"Slow Tide", "Paper Kites", "Voice memo 14", localfiles.UnknownArtist, "The Harbour Lights", "Shore"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
@@ -160,7 +172,7 @@ func TestComputerMissingFile(t *testing.T) {
 		t.Fatal("the file gone isn't missing")
 	}
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	if !tt.HasText("File not found") {
 		t.Errorf("no File not found in %q", tt.Texts())
 	}
@@ -242,7 +254,7 @@ func TestRenderComputer(t *testing.T) {
 				renderTo(t, s, tt, dir, name+shot)
 			}
 			tt := ui.NewTester(s.view, 1280, 900)
-			show(s, tt, "/library/computer")
+			showComputer(t, s, tt)
 			twice(tt, "songs")
 			s.computer.view = 1
 			twice(tt, "albums")
@@ -259,6 +271,6 @@ func TestRenderComputer(t *testing.T) {
 	}
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 900)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	renderTo(t, s, tt, dir, "computer-empty")
 }

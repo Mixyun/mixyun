@@ -134,7 +134,9 @@
   "accountSettingsPluginQRConfirm": "Confirm sign-in on your phone.",
   "accountSettingsPluginQRExpired": "This QR code has expired.",
   "accountSettingsPluginQRLoading": "Getting a QR code…",
+  "accountSettingsPluginQRPhone": "On this phone, save the code, then choose it from your photos in the music app’s scanner.",
   "accountSettingsPluginQRRetry": "Get a new QR code",
+  "accountSettingsPluginQRSave": "Save QR code",
   "accountSettingsPluginQRSignIn": "Sign in with a QR code",
   "accountSettingsPluginQRWaiting": "Scan this code in the service’s app.",
   "accountSettingsPluginSignedOut": "Signed out",
@@ -3977,7 +3979,6 @@
   "marketplaceShareYours": "Share yours",
   "marketplaceThemes": "themes",
   "marketplaceTitle": "Marketplace",
-  "marketplaceSources": "sources",
   "marketplaceUpdateTo": "update to {version}",
   "@marketplaceUpdateTo": {
     "placeholders": {
@@ -6152,12 +6153,7 @@
   },
   "skipPartsSwitchLabel": "Skip the parts SponsorBlock marks",
   "skipPartsTitle": "Skip the parts SponsorBlock marks",
-  "sourcesAbout": "A source turned off leaves Home, Search, the library and Accounts. Its account stays signed in, and what you liked, added or downloaded of it comes back once it's on again. One stays on.",
   "sourcesFiles": "Local files",
-  "sourcesGroup": "Music sources",
-  "sourcesMatchNote": "Spotify's songs play by finding them here: matching still looks here while it's off, but if it can't, some Spotify songs may not play.",
-  "sourcesResetAbout": "Restores the default music sources.",
-  "sourcesYouTube": "YouTube videos",
   "speedAt": "{speed}, at their own pitch.",
   "@speedAt": {
     "placeholders": {

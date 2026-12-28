@@ -20,6 +20,21 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
+func installTestFiles(t *testing.T, b *StandaloneBackend) {
+	t.Helper()
+	_, err := b.PluginSources().RegisterProvider("files", func(_ context.Context, method string, input any) (json.RawMessage, error) {
+		if method == "search" {
+			plan := input.(map[string]any)
+			plan["kinds"] = []string{"tracks", "albums", "artists"}
+			return json.Marshal(plan)
+		}
+		return json.Marshal("file")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCLICommands(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MIXMUSIC_DATA_DIR", dir)
@@ -46,6 +61,7 @@ func TestCLICommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Flush()
+	installTestFiles(t, b)
 	stop, err := control.Listen(dirs.Data, "tui", control.Service{Player: b.player, Settings: b.Settings, Search: b.SearchFuncs})
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +95,7 @@ func TestCLILocalPlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Flush()
+	installTestFiles(t, b)
 	data, err := os.ReadFile("../../internal/audio/testdata/tone.mp3")
 	if err != nil {
 		t.Fatal(err)

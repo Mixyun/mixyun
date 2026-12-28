@@ -36,6 +36,9 @@ func newRemoteApp(t *testing.T, n *remotetest.Network, name string) *App {
 	a := newQuietApp(t, func(o *Options) {
 		o.Remote = &RemoteOptions{Discovery: n, Listen: remotetest.Listen, Identity: id, Name: name, Timing: fastRemote}
 	})
+	testFileProvider(t, a)
+	testProvider(t, a, "youtube-music", "yt")
+	testProvider(t, a, "spotify", "match")
 	t.Cleanup(a.closeRemote)
 	return a
 }

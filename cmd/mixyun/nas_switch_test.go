@@ -147,19 +147,13 @@ func settleNASFor(s *shell, d time.Duration) {
 	s.drain()
 }
 
-// TestNASDisableFromSourcesCancelsRequests turns NAS off from Marketplace › Sources and checks that in-flight listing and scan requests are
-// cancelled and a directory refresh cannot start a new request.
-func TestNASDisableFromSourcesCancelsRequests(t *testing.T) {
+// Removing the NAS plugin cancels outstanding listings and scans.
+func TestNASRemovalCancelsRequests(t *testing.T) {
 	s := newTestShell(t)
-	tt := testerOf(t, s, 1280, 1800)
 	var listingCanceled, scanCanceled bool
 	s.nas.cancel = func() { listingCanceled = true }
 	s.nasScanCancel = func() { scanCanceled = true }
-	show(s, tt, "/marketplace/sources")
-	clickSwitch(t, s, tt, "NAS")
-	if !slices.Contains(s.set.SourcesOff, settings.SourceNAS) {
-		t.Fatalf("clicking NAS did not switch it off: %v", s.set.SourcesOff)
-	}
+	customize(t, s, func(c *settings.Customize) { c.SourcesOff = []string{settings.SourceNAS} })
 	if !listingCanceled || !scanCanceled {
 		t.Errorf("cancelled listing=%v scan=%v, want both", listingCanceled, scanCanceled)
 	}

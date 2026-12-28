@@ -90,7 +90,7 @@ func kitesSong(t *testing.T, s *shell) localfiles.Song {
 func TestCopiesShowOnce(t *testing.T) {
 	s, music := copiesShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	until(t, s, tt, "the songs", func() bool { return tt.HasText("Low Water") })
 	if n := textCount(tt, "Paper Kites"); n != 1 {
 		t.Errorf("the songs show Paper Kites %d times: %q", n, tt.Texts())
@@ -131,7 +131,7 @@ func TestCopiesShowOnce(t *testing.T) {
 func TestCopiesDialog(t *testing.T) {
 	s, music := copiesShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	until(t, s, tt, "the songs", func() bool { return tt.HasText("Paper Kites") })
 	choose(t, s, tt, "Paper Kites", "2 copies…")
 	v := &s.copies
@@ -165,7 +165,7 @@ func TestCopiesDialog(t *testing.T) {
 func TestLinkACopy(t *testing.T) {
 	s, _ := copiesShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	until(t, s, tt, "the songs", func() bool { return tt.HasText("Low Water") })
 	choose(t, s, tt, "Low Water", "Link a copy…")
 	until(t, s, tt, "the dialog", func() bool { return s.copies.open.Peek() && tt.HasText("copies of Low Water") })
@@ -186,7 +186,7 @@ func TestLinkACopy(t *testing.T) {
 func TestCopiesTrackInfo(t *testing.T) {
 	s, music := copiesShell(t)
 	tt := testerOf(t, s, 1280, 1400)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	until(t, s, tt, "the songs", func() bool { return tt.HasText("Paper Kites") })
 	choose(t, s, tt, "Paper Kites", "Track info")
 	until(t, s, tt, "the dialog", func() bool { return tt.HasText("its copies") })

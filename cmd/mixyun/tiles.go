@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"math"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -158,7 +157,7 @@ func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title
 
 func (s *shell) phoneHomeShortcut(key string, title, caption, label string, glyph *ui.SVG, art []media.Image, onClick func()) ui.Element {
 	k := &s.lk
-	row := s.buttonBase().Key(key).Style(style.MinHeight(58), style.Padding(8, 12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(label)
+	row := s.buttonBase().Key(key).Style(style.MinHeight(58), style.Padding(6, 4), style.Radius(phoneItemRadius), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer), style.Pressed(style.Background(k.press))).Label(label)
 	if onClick != nil {
 		row.OnClick(onClick)
 	}
@@ -361,30 +360,16 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	}
 	step := 0.8 * (s.paneWidth() - 2*k.gutter)
 	col := ui.Column().Key(key).Style(style.Margin(0, 0, k.sections()))
-	colSize := col.Size()
+	size := col.Size()
+	near := col.InView(ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, 0)})
 	col.Children(func() {
-		// Keep this row mounted until it crosses the virtualization boundary.
-		type shelfState struct {
-			height float32
-			far    bool
-		}
-		ui.DynamicOn(func() shelfState {
-			_ = s.pageViewKey()
-			_ = colSize.Get()
-			h, far := s.farFromView("shelf "+at, col)
-			if far {
-				return shelfState{h, true}
-			}
-			return shelfState{}
-		}, func(state shelfState) {
-			if state.far {
-				// Its tiles build once it nears the view.
-				ui.Box().Style(style.Height(state.height))
-				return
-			}
+		ui.Show(func() bool { return size.Get().Height == 0 || near.Get() }, func() {
 			s.sectionHead(title, func() {
 				if links != nil {
 					links()
+				}
+				if s.phone.on {
+					return
 				}
 				s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
 					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
@@ -394,7 +379,7 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 				})
 			})
 			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(0, 0, 12)).TrackScroll(st).Children(tiles)
-		})
+		}, func() { ui.Box().Style(style.Height(size.Peek().Height)) })
 	})
 }
 
@@ -608,44 +593,14 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 	})
 }
 
-// tileRange includes a pane's width on either side of the visible cards.
-func (s *shell) tileRange(at string, n int) (from, to int) {
-	x := float32(0)
-	if st := s.shelfScroll[at]; st != nil {
-		x = st.X()
-	}
-	w, step := s.paneWidth(), s.lk.tileWidth()+s.lk.gap
-	from = min(max(int((x-w)/step), 0), n)
-	to = min(max(int(math.Ceil(float64((x+2*w)/step))), from), n)
-	return from, to
-}
-
-// nearShelfTiles builds, of the n art tiles of the shelf keyed key, those
-// near the view (tileRange) with tile, which is given each one's place:
-// those far to either side take their room, and build nothing.
+// nearShelfTiles keeps each card's width in the horizontal scroller and
+// mounts its artwork and controls as it comes within one pane of the view.
 func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
-	at := s.pagePath + " " + key
-	type span struct{ from, to int }
-	visible := ui.NewMemo(func() span {
-		from, to := s.tileRange(at, n)
-		return span{from, to}
-	})
-	// Keep overlapping cards mounted when either end of the range changes.
-	// Spacer widths include the gaps within the omitted run.
-	step := s.lk.tileWidth() + s.lk.gap
-	spacer := func(count int) {
-		if count > 0 {
-			ui.Box().Style(style.Width(float32(count)*step-s.lk.gap), style.NoShrink(true))
-		}
+	w := s.lk.tileWidth()
+	margin := ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, s.paneWidth())}
+	for i := range n {
+		slot := ui.Column().Key(key+"-tile-"+count(i)).Style(style.Width(w), style.NoShrink(true))
+		near := slot.InView(margin)
+		slot.Children(func() { ui.Show(near.Get, func() { tile(i) }, func() { ui.Box().Style(style.Height(s.lk.cover)) }) })
 	}
-	ui.DynamicOn(func() int { return visible.Get().from }, spacer)
-	ui.For(func() []int {
-		r := visible.Get()
-		indices := make([]int, r.to-r.from)
-		for i := range indices {
-			indices[i] = r.from + i
-		}
-		return indices
-	}, func(i int) int { return i }, tile)
-	ui.DynamicOn(func() int { return n - visible.Get().to }, spacer)
 }

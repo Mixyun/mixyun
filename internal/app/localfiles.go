@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/core/catalog"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -67,7 +68,7 @@ func (a *App) startLocalFiles() {
 	a.localScans.mu.Lock()
 	a.localScans.started = true
 	a.localScans.mu.Unlock()
-	a.scanLocalFiles(a.musicFolders(a.settings.Get()), false)
+	a.scanLocalFiles(a.musicFolders(a.currentSettings()), false)
 }
 
 // followLocalFiles scans the folders the settings s name, once they differ
@@ -91,6 +92,11 @@ func (a *App) scanLocalFiles(folders []string, force bool) {
 	sc := &a.localScans
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
+	if !a.currentSettings().SourceOn(settings.SourceFiles) {
+		a.watchLocalFiles(nil)
+		sc.folders = nil
+		return
+	}
 	a.watchLocalFiles(folders)
 	if sc.ctx.Err() != nil || !force && len(folders) == 0 && len(sc.folders) == 0 && len(a.localFiles.Tracks()) == 0 {
 		sc.folders = slices.Clone(folders)
@@ -131,17 +137,33 @@ func (l *LocalFiles) Watch(fn func()) (cancel func()) { return l.a.localFiles.Wa
 
 // Rescan scans the folders of the settings again, now: on a phone, its
 // own folder (phonemusic.go).
-func (l *LocalFiles) Rescan() { l.a.scanLocalFiles(l.a.musicFolders(l.a.settings.Get()), true) }
+func (l *LocalFiles) Rescan() { l.a.scanLocalFiles(l.a.musicFolders(l.a.currentSettings()), true) }
 
 // Tracks, Albums and Artists return what the index holds.
-func (l *LocalFiles) Tracks() []media.Track   { return l.a.localFiles.Tracks() }
-func (l *LocalFiles) Albums() []media.Album   { return l.a.localFiles.Albums() }
-func (l *LocalFiles) Artists() []media.Artist { return l.a.localFiles.Artists() }
+func (l *LocalFiles) Tracks() []media.Track {
+	if !l.a.mediaOn(media.SourceFile) {
+		return nil
+	}
+	return l.a.localFiles.Tracks()
+}
+func (l *LocalFiles) Albums() []media.Album {
+	if !l.a.mediaOn(media.SourceFile) {
+		return nil
+	}
+	return l.a.localFiles.Albums()
+}
+func (l *LocalFiles) Artists() []media.Artist {
+	if !l.a.mediaOn(media.SourceFile) {
+		return nil
+	}
+	return l.a.localFiles.Artists()
+}
 
 // Search returns the tracks, albums and artists of the index that hold the
 // words of q, up to limit of each.
 func (l *LocalFiles) Search(q string, limit int) media.SearchResults {
-	return l.a.localFiles.Search(q, limit)
+	out, _ := (catalog.ProviderSearch{Registry: l.a.PluginSources()}).Index(context.Background(), settings.SourceFiles, q, limit, l.a.localFiles.Search)
+	return out
 }
 
 // Missing reports whether the file of a local track isn't there, as when
@@ -214,11 +236,30 @@ type Opened struct {
 	Cue error
 }
 
+type FileBrowser struct{ Views, Extensions []string }
+
+func (l *LocalFiles) Browser(ctx context.Context) (FileBrowser, error) {
+	var plan FileBrowser
+	err := l.a.PluginSources().CallProvider(ctx, settings.SourceFiles, "browse", nil, &plan)
+	return plan, err
+}
+
 // Open reads files the user opened or dropped, and the music files of the
 // folders among them, in the order of their names: those that play, as
 // tracks, and how many don't. The index keeps none of them; their tracks
 // play as long as their files are there.
 func (l *LocalFiles) Open(paths []string) Opened {
+	if !l.a.mediaOn(media.SourceFile) {
+		return Opened{Skipped: len(paths)}
+	}
+	var plan FileBrowser
+	if l.a.PluginSources().Managed() {
+		var err error
+		plan, err = l.Browser(context.Background())
+		if err != nil {
+			return Opened{Skipped: len(paths)}
+		}
+	}
 	var files []string
 	for _, p := range paths {
 		info, err := os.Stat(p)
@@ -234,7 +275,7 @@ func (l *LocalFiles) Open(paths []string) Opened {
 				if d.IsDir() && path != p && strings.HasPrefix(d.Name(), ".") {
 					return filepath.SkipDir
 				}
-				if !d.IsDir() && localfiles.Plays(path) {
+				if !d.IsDir() && localfiles.Plays(path) && (len(plan.Extensions) == 0 || slices.Contains(plan.Extensions, strings.ToLower(filepath.Ext(path)))) {
 					in = append(in, path)
 				}
 				return nil
@@ -309,6 +350,9 @@ func (a *App) prepareFile(track media.Track) (PlaybackSource, error) {
 // change meanwhile, the new file taking its place, as the engine goes on
 // playing it (store.OpenShared).
 func (a *App) openFile(native string) (audio.Source, error) {
+	if !a.mediaOn(media.SourceFile) {
+		return nil, errSourceUnavailable
+	}
 	if path, start, end, ok := localfiles.CuePartOf(media.ID(media.SourceFile, native)); ok {
 		f, err := store.OpenShared(path)
 		if err != nil {

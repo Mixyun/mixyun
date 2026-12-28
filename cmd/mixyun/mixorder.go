@@ -111,10 +111,13 @@ func (s *shell) inOwnOrder(key string) bool {
 	return tool == nil || tool.sort == "order" && strings.TrimSpace(tool.query) == ""
 }
 
-// movedTo returns tracks with the one at from moved to to, in a new slice.
-func movedTo(tracks []media.Track, from, to int) []media.Track {
-	t := tracks[from]
-	return slices.Insert(slices.Delete(slices.Clone(tracks), from, from+1), to, t)
+// movedTo drops an item onto the destination row. MyGo takes the index
+// to insert before, so a downward move inserts after the destination.
+func movedTo[T any](items []T, from, to int) []T {
+	if from < to {
+		to++
+	}
+	return ui.MoveItems(items, []int{from}, to)
 }
 
 // moveInMix moves the track at from of the mix id to to, and the page,

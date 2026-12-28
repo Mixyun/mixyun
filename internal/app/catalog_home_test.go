@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -38,6 +39,13 @@ func TestHomeOfEachService(t *testing.T) {
 	client.SetToken(spotify.Token{AccessToken: "ACCESS", Expiry: time.Now().Add(time.Hour)})
 	a := &App{auth: spotify.NewAuth("client"), spotify: client, youtube: youtube.New()}
 	a.youtube.BaseURL = yt.URL
+	a.PluginSources().StartProviders(nil)
+	_, err := a.PluginSources().RegisterProvider("spotify", func(context.Context, string, any) (json.RawMessage, error) {
+		return json.Marshal([]spotify.HomeShelf{{Key: "albums", Title: "Saved albums"}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	c := &Catalog{a: a}
 	ctx := context.Background()
 

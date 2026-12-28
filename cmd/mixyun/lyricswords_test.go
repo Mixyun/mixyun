@@ -255,7 +255,7 @@ func TestSungWordsAsLines(t *testing.T) {
 				c := ui.Current()
 				c.SetTheme(&s.lk.theme)
 				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Font(s.lk.body), style.Background(s.lk.bg)).Children(func() {
-					s.lyricsText(line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
+					s.lyricsText(&s.lk, line.Text, s.lk.bodySize(), s.lk.leadWeight(), s.lk.accent, words, 3*time.Second, 0, 0)
 				})
 			}, 300, 400)
 			tt.Frame()

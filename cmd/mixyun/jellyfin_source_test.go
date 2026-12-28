@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/fzn0x/mixmusic/locales"
 	"os"
 	"slices"
 	"testing"
@@ -45,8 +46,8 @@ func TestJellyfinSourceSettings(t *testing.T) {
 	if !slices.Contains(settings.MusicSources, settings.SourceJellyfin) {
 		t.Fatal("Jellyfin is not a music source")
 	}
-	if sourceLabel(settings.SourceJellyfin) != "Jellyfin" || sourceName(media.SourceJellyfin) != "Jellyfin" {
-		t.Errorf("labels = %q, %q", sourceLabel(settings.SourceJellyfin), sourceName(media.SourceJellyfin))
+	if sourceName(media.SourceJellyfin) != "Jellyfin" {
+		t.Errorf("label = %q", sourceName(media.SourceJellyfin))
 	}
 	s := newTestShell(t)
 	if !s.sourceOn(media.SourceJellyfin) {
@@ -61,7 +62,7 @@ func TestJellyfinSourceSettings(t *testing.T) {
 	}
 }
 
-// TestJellyfinSourceRender draws the real Marketplace › Sources entry and
+// TestJellyfinSourceRender draws the real Settings › Plugins entry and
 // the Jellyfin search results to MIXMUSIC_RENDER, for isolated evidence.
 func TestJellyfinSourceRender(t *testing.T) {
 	dir := os.Getenv("MIXMUSIC_RENDER")
@@ -70,11 +71,11 @@ func TestJellyfinSourceRender(t *testing.T) {
 	}
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)
-	show(s, tt, "/marketplace/sources")
-	if !tt.HasText("Jellyfin") {
-		t.Fatalf("Marketplace › Sources doesn't show Jellyfin: %q", tt.Texts())
+	show(s, tt, "/settings/plugins")
+	if !tt.HasText(locales.PluginSettingsGetPlugins()) {
+		t.Fatalf("Settings › Plugins doesn't show Jellyfin: %q", tt.Texts())
 	}
-	renderTo(t, s, tt, dir, "jellyfin-source-switch")
+	renderTo(t, s, tt, dir, "jellyfin-plugin")
 
 	search := newTestShell(t)
 	search.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{

@@ -316,6 +316,10 @@ func (s *shell) downloadButton(d *downloadHead) {
 	s.syncKept()
 	s.syncDownload(d)
 	a := s.downloadOf(d)
+	if s.phone.on {
+		s.iconButton("head-download", "download", a.label, a.done, 22).Style(style.Width(46), style.Height(46)).OnClick(func() { a.run() })
+		return
+	}
 	s.button("head-download", a.label, a.done).OnClick(func() {
 		a.run()
 	})

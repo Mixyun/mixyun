@@ -274,7 +274,8 @@ func TestDownloadsRefreshNothing(t *testing.T) {
 	s, _ := newKeptShell(t, keptTracks...)
 	tt := tester(t, s)
 	show(s, tt, "/library/downloads")
-	tt.Frame()
+	// The track list starts below the album shelf on short windows.
+	scrollBy(tt, 1000)
 	if !tt.HasText("Teardrop") || !tt.HasText("Mezzanine") {
 		t.Fatalf("the downloads show %q", tt.Texts())
 	}

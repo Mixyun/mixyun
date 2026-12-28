@@ -1150,6 +1150,18 @@ func (msgs Messages) AccountSettingsPluginQRLoading() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginQRLoading", nil)
 }
 
+// AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
+// in the language the app shows.
+func AccountSettingsPluginQRPhone() string {
+	return Catalog.Say("accountSettingsPluginQRPhone", nil)
+}
+
+// AccountSettingsPluginQRPhone says "On this phone, save the code, then choose it from your photos in the music app’s scanner."
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRPhone() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRPhone", nil)
+}
+
 // AccountSettingsPluginQRRetry says "Get a new QR code"
 // in the language the app shows.
 func AccountSettingsPluginQRRetry() string {
@@ -1160,6 +1172,18 @@ func AccountSettingsPluginQRRetry() string {
 // in the language of msgs.
 func (msgs Messages) AccountSettingsPluginQRRetry() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginQRRetry", nil)
+}
+
+// AccountSettingsPluginQRSave says "Save QR code"
+// in the language the app shows.
+func AccountSettingsPluginQRSave() string {
+	return Catalog.Say("accountSettingsPluginQRSave", nil)
+}
+
+// AccountSettingsPluginQRSave says "Save QR code"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsPluginQRSave() string {
+	return Catalog.Format(msgs.locale, "accountSettingsPluginQRSave", nil)
 }
 
 // AccountSettingsPluginQRSignIn says "Sign in with a QR code"
@@ -16764,18 +16788,6 @@ func (msgs Messages) MarketplaceTitle() string {
 	return Catalog.Format(msgs.locale, "marketplaceTitle", nil)
 }
 
-// MarketplaceSources says "sources"
-// in the language the app shows.
-func MarketplaceSources() string {
-	return Catalog.Say("marketplaceSources", nil)
-}
-
-// MarketplaceSources says "sources"
-// in the language of msgs.
-func (msgs Messages) MarketplaceSources() string {
-	return Catalog.Format(msgs.locale, "marketplaceSources", nil)
-}
-
 // MarketplaceUpdateTo says "update to {version}"
 // in the language the app shows.
 func MarketplaceUpdateTo(version string) string {
@@ -25028,18 +25040,6 @@ func (msgs Messages) SkipPartsTitle() string {
 	return Catalog.Format(msgs.locale, "skipPartsTitle", nil)
 }
 
-// SourcesAbout says "A source turned off leaves Home, Search, the library and Accounts. Its account stays signed in, and what you liked, a…"
-// in the language the app shows.
-func SourcesAbout() string {
-	return Catalog.Say("sourcesAbout", nil)
-}
-
-// SourcesAbout says "A source turned off leaves Home, Search, the library and Accounts. Its account stays signed in, and what you liked, a…"
-// in the language of msgs.
-func (msgs Messages) SourcesAbout() string {
-	return Catalog.Format(msgs.locale, "sourcesAbout", nil)
-}
-
 // SourcesFiles says "Local files"
 // in the language the app shows.
 func SourcesFiles() string {
@@ -25050,54 +25050,6 @@ func SourcesFiles() string {
 // in the language of msgs.
 func (msgs Messages) SourcesFiles() string {
 	return Catalog.Format(msgs.locale, "sourcesFiles", nil)
-}
-
-// SourcesGroup says "Music sources"
-// in the language the app shows.
-func SourcesGroup() string {
-	return Catalog.Say("sourcesGroup", nil)
-}
-
-// SourcesGroup says "Music sources"
-// in the language of msgs.
-func (msgs Messages) SourcesGroup() string {
-	return Catalog.Format(msgs.locale, "sourcesGroup", nil)
-}
-
-// SourcesMatchNote says "Spotify's songs play by finding them here: matching still looks here while it's off, but if it can't, some Spotify so…"
-// in the language the app shows.
-func SourcesMatchNote() string {
-	return Catalog.Say("sourcesMatchNote", nil)
-}
-
-// SourcesMatchNote says "Spotify's songs play by finding them here: matching still looks here while it's off, but if it can't, some Spotify so…"
-// in the language of msgs.
-func (msgs Messages) SourcesMatchNote() string {
-	return Catalog.Format(msgs.locale, "sourcesMatchNote", nil)
-}
-
-// SourcesResetAbout says "Restores the default music sources."
-// in the language the app shows.
-func SourcesResetAbout() string {
-	return Catalog.Say("sourcesResetAbout", nil)
-}
-
-// SourcesResetAbout says "Restores the default music sources."
-// in the language of msgs.
-func (msgs Messages) SourcesResetAbout() string {
-	return Catalog.Format(msgs.locale, "sourcesResetAbout", nil)
-}
-
-// SourcesYouTube says "YouTube videos"
-// in the language the app shows.
-func SourcesYouTube() string {
-	return Catalog.Say("sourcesYouTube", nil)
-}
-
-// SourcesYouTube says "YouTube videos"
-// in the language of msgs.
-func (msgs Messages) SourcesYouTube() string {
-	return Catalog.Format(msgs.locale, "sourcesYouTube", nil)
 }
 
 // SpeedAt says "{speed}, at their own pitch."

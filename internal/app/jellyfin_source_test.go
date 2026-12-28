@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -189,31 +190,16 @@ func newJellyfinSourceApp(t *testing.T, keeper *fakeKeeper, dir string) *App {
 		dir = t.TempDir()
 	}
 	settingsPath := filepath.Join(dir, "settings.json")
-	_, statErr := os.Stat(settingsPath)
+
 	prefs, err := store.Open(settingsPath, settings.Default())
 	if err != nil {
 		t.Fatal(err)
-	}
-	if errors.Is(statErr, os.ErrNotExist) {
-		if err := prefs.Update(func(s *settings.Settings) error {
-			off := []string{}
-			for _, key := range settings.MusicSources {
-				if key != settings.SourceJellyfin {
-					off = append(off, key)
-				}
-			}
-			s.SourcesOff = off
-			*s = s.Clean()
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
 	}
 	lib, err := library.Open(filepath.Join(dir, "library.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &App{
+	a := &App{
 		settings:      prefs,
 		library:       lib,
 		jellyfin:      jellyfin.New(),
@@ -221,26 +207,34 @@ func newJellyfinSourceApp(t *testing.T, keeper *fakeKeeper, dir string) *App {
 		spotify:       spotify.NewClient(spotify.NewAuth("")),
 		youtube:       youtube.New(),
 	}
+	a.PluginSources().StartProviders(nil)
+	return a
 }
 
-func setJellyfinSource(t *testing.T, a *App, on bool) {
+func installTestJellyfin(t *testing.T, a *App) func() {
 	t.Helper()
-	if err := a.settings.Update(func(s *settings.Settings) error {
-		off := []string{}
-		for _, key := range settings.MusicSources {
-			if key != settings.SourceJellyfin {
-				off = append(off, key)
+	remove, err := a.PluginSources().RegisterProvider("jellyfin", func(_ context.Context, method string, input any) (json.RawMessage, error) {
+		switch method {
+		case "browse":
+			return json.Marshal(map[string]int{"limit": 100})
+		case "search":
+			return json.Marshal(map[string]any{"searchTerm": input, "limit": 50})
+		case "results":
+			data := input.(map[string]any)
+			cred := jellyfinCredential{ServerID: data["server"].(string), LibraryID: data["library"].(string)}
+			var out media.SearchResults
+			for _, item := range data["items"].([]jellyfin.Item) {
+				out.Tracks = append(out.Tracks, jellyfinTrack(cred, item))
 			}
+			return json.Marshal(out)
+		default:
+			return json.Marshal("jf")
 		}
-		if !on {
-			off = append(off, settings.SourceJellyfin)
-		}
-		s.SourcesOff = off
-		*s = s.Clean()
-		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return remove
 }
 
 func connectJellyfinSource(t *testing.T, a *App, f *jellyfinSourceFixture, libraryID string) {
@@ -261,6 +255,7 @@ func TestJellyfinSearchUsesSelectedLibrary(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	ctx := t.Context()
 	connectJellyfinSource(t, a, f, "lib-shared")
 
@@ -302,6 +297,7 @@ func TestJellyfinSearchNeedsSelectedLibrary(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	connectJellyfinSource(t, a, f, "")
 
 	if sources := (&Catalog{a: a}).searchFuncs().Sources(); slices.Contains(sources, media.SourceJellyfin) {
@@ -319,6 +315,7 @@ func TestJellyfinPlaysOriginalFileAndSeeks(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	ctx := t.Context()
 	connectJellyfinSource(t, a, f, "lib-shared")
 
@@ -379,6 +376,7 @@ func TestJellyfinSourceOffBlocksSearchAndPlayback(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, "")
+	uninstall := installTestJellyfin(t, a)
 	ctx := t.Context()
 	connectJellyfinSource(t, a, f, "lib-shared")
 	res, err := (&Catalog{a: a}).Search(ctx, "blue")
@@ -392,7 +390,7 @@ func TestJellyfinSourceOffBlocksSearchAndPlayback(t *testing.T) {
 	}
 	items, streams := f.countPath("/Items"), f.streamCount()
 
-	setJellyfinSource(t, a, false)
+	uninstall()
 	if sources := (&Catalog{a: a}).searchFuncs().Sources(); slices.Contains(sources, media.SourceJellyfin) {
 		t.Fatalf("Jellyfin registered with source off: %v", sources)
 	}
@@ -409,7 +407,7 @@ func TestJellyfinSourceOffBlocksSearchAndPlayback(t *testing.T) {
 		t.Fatal("source off reached the Jellyfin server")
 	}
 
-	setJellyfinSource(t, a, true)
+	installTestJellyfin(t, a)
 	if _, err := a.jellyfinSearch(ctx, "blue"); err != nil {
 		t.Fatalf("search after source on: %v", err)
 	}
@@ -422,6 +420,7 @@ func TestJellyfinCrossServerAndLibraryIsolation(t *testing.T) {
 	keeper := newKeeper()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, "")
+	installTestJellyfin(t, a)
 	ctx := t.Context()
 	connectJellyfinSource(t, a, f, "lib-shared")
 	res, err := (&Catalog{a: a}).Search(ctx, "blue")
@@ -481,6 +480,7 @@ func TestJellyfinSourceSurvivesRestartAndOffState(t *testing.T) {
 	dir := t.TempDir()
 	f := newJellyfinSourceFixture(t, "srv-a", "tok-a")
 	a := newJellyfinSourceApp(t, keeper, dir)
+	installTestJellyfin(t, a)
 	ctx := t.Context()
 	connectJellyfinSource(t, a, f, "lib-shared")
 	res, err := (&Catalog{a: a}).Search(ctx, "blue")
@@ -490,6 +490,7 @@ func TestJellyfinSourceSurvivesRestartAndOffState(t *testing.T) {
 	track := res.Additional[media.SourceJellyfin].Tracks[0]
 
 	restarted := newJellyfinSourceApp(t, keeper, dir)
+	installTestJellyfin(t, restarted)
 	restarted.openJellyfin()
 	if got := restarted.jellyfinAccount(); !got.SignedIn || got.ServerID != "srv-a" || got.LibraryID != "lib-shared" {
 		t.Fatalf("restarted account = %+v", got)
@@ -502,7 +503,6 @@ func TestJellyfinSourceSurvivesRestartAndOffState(t *testing.T) {
 		t.Fatalf("Prepare after restart: %v", err)
 	}
 
-	setJellyfinSource(t, restarted, false)
 	offRestart := newJellyfinSourceApp(t, keeper, dir)
 	offRestart.openJellyfin()
 	if sources := (&Catalog{a: offRestart}).searchFuncs().Sources(); slices.Contains(sources, media.SourceJellyfin) {

@@ -286,9 +286,9 @@ func (h *Host) stopLocked(pl *plugin) {
 	h.removeLocked(pl)
 	// Unregister sources at once, without waiting for a cleanup that may
 	// hang, so a disabled plugin can no longer bridge searches or audio.
+	pl.cancel()
 	pl.closeSources()
 	pl.markReady()
-	pl.cancel()
 	pl.loop.post(pl.shutdown)
 	pl.loop.stop()
 	wait := stopWait

@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/fzn0x/mixmusic/locales"
 )
 
 const (
@@ -86,6 +87,21 @@ func (s *shell) phoneSearchBar(newSearch bool) {
 		style.Height(phoneSearchHeight), style.Padding(phoneSearchPadding, phoneGutter),
 	).PassThrough(true).Style(ui.LivePose(ui.AnimatedPose{Y: offset})).Hidden(func() bool {
 		return offset.Get() <= -phoneSearchHeight
-	}).Children(func() { s.searchField() })
+	}).Children(s.phoneSearchField)
 	_ = bar
+}
+
+func (s *shell) phoneSearchField() {
+	if ui.Untrack(s.router.Path) == "/" {
+		b := s.buttonBase().Key("home-search").Style(style.Grow(1), style.Justify(style.Start), style.Padding(0, 16)).Label(locales.TopbarSearch()).OnClick(s.focusSearch)
+		s.floatingPill(b, phoneSearchFieldHeight).Children(func() {
+			ui.Icon(icon("search")).Style(style.FontSize(18), style.TextColor(s.lk.muted))
+			ui.Text(s.lk.words(locales.TopbarSearch())).Style(style.TextColor(s.lk.muted), style.FontSize(s.lk.smallSize()), style.PaddingLeft(8), style.SingleLine(true))
+		})
+		return
+	}
+	if ui.Untrack(s.router.CanGoBack) {
+		s.iconButton("search-back", "back", locales.TopbarBack(), false, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(s.router.Back)
+	}
+	s.searchField()
 }

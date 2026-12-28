@@ -42,6 +42,7 @@ const (
 	FilesSetting        = "files"
 	NASSetting          = "nas"
 	JellyfinSetting     = "jellyfin"
+	NavidromeSetting    = "navidrome"
 )
 
 var sources = map[Source]SourceInfo{
@@ -54,7 +55,7 @@ var sources = map[Source]SourceInfo{
 		Prefix: "sp", Setting: SpotifySetting, Playback: SpotifyPlayback,
 		Search: true, Playlists: true, SyncLikes: true, Radio: true,
 	},
-	SourceNavidrome: {Prefix: "nd", Playback: NativeStream, Search: true},
+	SourceNavidrome: {Prefix: "nd", Setting: NavidromeSetting, Playback: NativeStream, Search: true},
 	SourceJellyfin:  {Prefix: "jf", Setting: JellyfinSetting, Playback: JellyfinFile, Search: true, Playlists: true},
 	SourceNAS:       {Prefix: "nas", Setting: NASSetting, Playback: NASFile, Search: true},
 	SourceFile:      {Prefix: "file", Setting: FilesSetting, Playback: LocalFile, Search: true, NativeLyrics: true},

@@ -472,10 +472,10 @@ func (a *App) orderRoam(ctx context.Context, tag string, candidates []media.Trac
 // profile, roam mode, play history, and previously pushed tracks for tag,
 // keeping the head for the next roam and caching each choice's reason.
 func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []media.Track) ([]recommend.Choice, error) {
-	return a.rankRoam(ctx, tag, candidates, nil, 0, true)
+	return a.rankRoam(ctx, tag, candidates, nil, nil, 0, true)
 }
 
-func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
+func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked, queued []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
 	var recordings match.Recordings
 	recordingKey := func(t media.Track) string {
 		if a.RecordingChoice(t.ID).Separate {
@@ -540,6 +540,9 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked []medi
 	}
 	candidates = roamSongCandidates(candidates)
 	if opts.Personal {
+		if len(queued) > 0 {
+			opts.QueueTail = &queued[len(queued)-1]
+		}
 		var preliminary []recommend.Choice
 		if remember {
 			// Check replacements before the final batch is truncated. A

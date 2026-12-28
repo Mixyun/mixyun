@@ -11,6 +11,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/stream"
 )
 
@@ -29,6 +30,10 @@ func (a *App) openDownloads(folder string) {
 	}
 	o := downloads.Options{Fetcher: a.proxy, Matcher: a.matcher, Cache: a.cache, Network: a.online, Art: a.artStore.Bytes,
 		Avoid: []string{filepath.Join(a.opts.CacheDir, "audio"), filepath.Join(a.opts.CacheDir, "artwork")}, Exists: chosen}
+	o.SourceEnabled = func(t media.Track) bool {
+		st := a.PluginSources().WithProviders(settings.Settings{})
+		return st.TrackOn(t) && (t.RecordingSource() != media.SourceSpotify || st.SourceOn(settings.SourceYouTubeMusic))
+	}
 	a.downloads = downloads.Open(folder, o)
 	a.proxy.Kept = a.downloads
 }

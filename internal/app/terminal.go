@@ -35,21 +35,19 @@ func (a *App) StartTerminalControl() (func(), error) {
 	search := func(only media.Source) catalog.SearchFuncs {
 		fn := (&Catalog{a}).searchFuncs()
 		fn.Register(media.SourceFile, func(_ context.Context, q string) (media.SearchResults, error) {
-			return a.localFiles.Search(q, 100), nil
+			return (&LocalFiles{a}).Search(q, 100), nil
 		})
-		if a.navidromeAccount().SignedIn {
-			fn.Register(media.SourceNavidrome, a.navidrome.SearchTracks)
-		}
+
 		return fn.Only(only)
 	}
-	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, PluginSources: a.PluginSources(), Settings: a.settings.Get, Lyrics: a.controlLyrics,
+	return control.Listen(a.opts.DataDir, datalock.KindDesktop, control.Service{Player: a.GoPlayer(), Search: search, Lookup: clients.Lookup, PluginSources: a.PluginSources(), Settings: a.currentSettings, Lyrics: a.controlLyrics,
 		BuiltinAccounts: func() []control.Account {
-			return []control.Account{
+			return control.InstalledAccounts(a.currentSettings(), []control.Account{
 				{ID: "youtube", Name: "YouTube Music", SignedIn: a.youtube.SignedIn()},
 				{ID: "spotify", Name: "Spotify", SignedIn: a.spotify.SignedIn()},
 				{ID: "navidrome", Name: "Navidrome", SignedIn: a.navidromeAccount().SignedIn},
 				{ID: "jellyfin", Name: "Jellyfin", SignedIn: a.jellyfinAccount().SignedIn},
-			}
+			})
 		},
 		Playlists: func() []media.Playlist { return a.library.Playlists() },
 		Playlist:  func(id string) (media.Playlist, error) { return a.library.Playlist(id) },

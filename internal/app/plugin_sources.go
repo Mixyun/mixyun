@@ -79,3 +79,26 @@ func (p *Player) preparePluginStream(ctx context.Context, track media.Track) (Pl
 		Track: track,
 	}, nil
 }
+
+func (a *App) sourceOn(key string) bool {
+	return a.settings == nil || a.currentSettings().SourceOn(key)
+}
+
+func (a *App) mediaOn(source media.Source) bool {
+	return a.settings == nil || a.currentSettings().MediaOn(source)
+}
+
+func (a *App) trackSourceEnabled(track media.Track) bool {
+	src := pluginRecording(track).RecordingSource()
+	if src == "" || track.ID == "" {
+		return false
+	}
+	if a.settings != nil && !a.currentSettings().TrackOn(pluginRecording(track)) {
+		return false
+	}
+	if _, _, isPlugin := media.ParsePluginSource(src); isPlugin {
+		return a.PluginSources().Has(src)
+	}
+	// Legacy service IDs can survive in the library after a source moves to a plugin.
+	return src.Info().Playback != media.NoPlayback
+}

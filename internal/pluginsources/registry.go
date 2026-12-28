@@ -250,12 +250,14 @@ type Held struct {
 
 // Registry holds the loaded plugin sources and the prepared audio handles.
 type Registry struct {
-	mu         sync.RWMutex
-	bySource   map[media.Source]*Entry
-	held       map[string]*Held
-	tracks     map[string]media.Track
-	trackOrder []string
-	revision   uint64
+	providers        map[string]*providerEntry
+	providersChanged func()
+	mu               sync.RWMutex
+	bySource         map[media.Source]*Entry
+	held             map[string]*Held
+	tracks           map[string]media.Track
+	trackOrder       []string
+	revision         uint64
 }
 
 // New returns an empty registry.

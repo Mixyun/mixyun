@@ -48,7 +48,7 @@ func (a *App) startGoPlayer() (*player.Player, error) {
 	p.Subscribe(func(player.Event) { l.follow(p.State()) })
 	a.goPlayer.Store(p)
 	a.syncRoamPlayer(p)
-	a.applyEngine(a.settings.Get().Clean())
+	a.applyEngine(a.currentSettings().Clean())
 	return p, nil
 }
 
@@ -155,7 +155,7 @@ func (s playerServices) RoamRevision() uint64 {
 func (s playerServices) SourceEnabled(t media.Track) bool { return s.a.trackSourceEnabled(t) }
 
 func (s playerServices) PlaybackQuality() settings.Quality {
-	return s.a.streamQuality(s.a.settings.Get())
+	return s.a.streamQuality(s.a.currentSettings())
 }
 
 func (s playerServices) Prepare(ctx context.Context, t media.Track) (player.Source, error) {
@@ -188,7 +188,7 @@ func (s playerServices) Radio(ctx context.Context, t media.Track) ([]media.Track
 // Skip passes over the tracks the user disliked, while the settings skip
 // those.
 func (s playerServices) Skip(t media.Track) string {
-	if s.a.settings.Get().SkipDisliked && s.a.IsDisliked(t.ID) {
+	if s.a.currentSettings().SkipDisliked && s.a.IsDisliked(t.ID) {
 		return player.SkipDisliked
 	}
 	return ""
@@ -210,7 +210,7 @@ func (s playerServices) WaitOnline(ctx context.Context) error { return s.a.onlin
 func (s playerServices) KickOnline()                          { s.a.online.Kick() }
 
 func (s playerServices) Settings() settings.Settings {
-	return s.a.settings.Get().Clean()
+	return s.a.currentSettings().Clean()
 }
 
 func (s playerServices) SaveVolume(v float64) {

@@ -48,7 +48,7 @@ func (s *shell) clipSleeve(t media.Track, size float32) bool {
 		return false
 	}
 	res := s.clipSource(t)
-	if !res.done || res.err != nil {
+	if !res.ready() || res.err != nil {
 		return false
 	}
 	src := &res.value
@@ -75,6 +75,9 @@ func (s *shell) clipSleeve(t media.Track, size float32) bool {
 		gen := v.gen
 		v.want = wantOf()
 		v.mounted = true
+		if s.phone.sheet {
+			ui.AfterFrame(s.followVideo)
+		}
 		ui.OnCleanup(func() {
 			if v.gen == gen {
 				v.mounted = false

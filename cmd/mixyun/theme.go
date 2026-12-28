@@ -38,10 +38,10 @@ type look struct {
 	// through, as Aurora's glass does.
 	raised style.Color
 
-	radius, radiusSm float32
-	body, display    string
-	scale            float32
-	compact          bool
+	themeRadius, radius, radiusSm float32
+	body, display                 string
+	scale                         float32
+	compact                       bool
 	// phone is set while the main window takes the phone's layout, whose
 	// measures layoutOf gives (#889).
 	phone bool
@@ -205,7 +205,7 @@ func newLook(s settings.Settings, themes []addons.Theme, dark bool, artwork stri
 	k.outline = col(alpha(text, 0.85))
 	k.scrim = col(alpha(bg, 0.72))
 	k.raised = col(over(p.surface2, bg))
-	k.radius = cssLength(th.Radius)
+	k.themeRadius = cssLength(th.Radius)
 	k.body = fontFamily(th.Fonts.Body)
 	k.display = k.body
 	if th.Fonts.Display != "" && th.Fonts.Display != th.Fonts.Body {

@@ -1,6 +1,7 @@
 package recommend
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -404,5 +405,97 @@ func TestRankPersonalArtistAcrossServiceIDs(t *testing.T) {
 	got := Rank([]media.Track{first, second, other}, RankOptions{Personal: true, Mode: RoamExplore})
 	if !slices.Equal(ids(got), []string{first.ID, other.ID, second.ID}) {
 		t.Fatalf("cross-source artist spacing: %v", ids(got))
+	}
+}
+
+func TestRankPersonalSpacingRespectsRelevanceAndFeedback(t *testing.T) {
+	first := testTrack("file:1", "One", "Band", "rock")
+	second := testTrack("file:2", "Two", "Band", "rock")
+	distant := testTrack("file:3", "Three", "Other", "jazz")
+	recent := testTrack("file:4", "Four", "Recent", "rock")
+	skipped := testTrack("file:5", "Five", "Skipped", "")
+	p := NewProfile()
+	if err := p.Record(skipped, SignalSkip, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	opts := RankOptions{
+		Personal: true, Mode: RoamFamiliar, Profile: p, Recent: []string{recent.ID},
+		LibraryLikes: []media.Track{testTrack("file:like", "Like", "Band", "rock")},
+	}
+	got := Rank([]media.Track{skipped, recent, distant, first, second}, opts)
+	want := []string{first.ID, second.ID, distant.ID, recent.ID, skipped.ID}
+	if !slices.Equal(ids(got), want) || got[1].Score-got[2].Score <= 1 {
+		t.Fatalf("got %v, want %v", ids(got), want)
+	}
+}
+
+func TestRankPersonalRefillsArtistWindow(t *testing.T) {
+	var songs []media.Track
+	for i := range 50 {
+		id := fmt.Sprintf("file:%d", i)
+		songs = append(songs, testTrack(id, id, id, ""))
+	}
+	more := testTrack("file:more", "More", songs[0].Artists[0].Name, "")
+	songs = slices.Insert(songs, 1, more)
+	got := Rank(songs, RankOptions{Personal: true})
+	if len(got) != len(songs) || got[len(got)-1].Track.ID != more.ID {
+		t.Fatalf("expected the repeated artist last: %v", ids(got))
+	}
+	for i := range 50 {
+		if got[i].Track.ID != fmt.Sprintf("file:%d", i) {
+			t.Fatalf("unstable tie at %d: %v", i, ids(got))
+		}
+	}
+}
+
+func TestRankPersonalGroupedArtists(t *testing.T) {
+	// A catalog sorted by artist can have several albums before the
+	// first song from another artist. Every artist has both kinds of pick.
+	var songs, likes []media.Track
+	for artist := range 10 {
+		name := fmt.Sprintf("Artist %d", artist)
+		for song := range 60 {
+			id := fmt.Sprintf("file:%d-%d", artist, song)
+			track := testTrack(id, id, name, "")
+			songs = append(songs, track)
+			if song%3 == 2 {
+				likes = append(likes, track)
+			}
+		}
+	}
+	for _, mode := range []RoamMode{RoamFamiliar, RoamBalanced, RoamExplore} {
+		opts := RankOptions{Personal: true, Mode: mode, LibraryLikes: likes, Limit: 20}
+		got := Rank(songs, opts)
+		artists := map[string]bool{}
+		repeats, discoveries := 0, 0
+		for i, ch := range got {
+			artist := primaryArtist(ch.Track)
+			artists[artist] = true
+			if i > 0 && artist == primaryArtist(got[i-1].Track) {
+				repeats++
+			}
+			if ch.Discovery {
+				discoveries++
+			}
+			if mode == RoamBalanced && ch.Discovery != (i%3 != 2) {
+				t.Fatalf("balanced slot %d: %+v", i, ch)
+			}
+		}
+		t.Logf("%s: %d artists, %d adjacent repeats, %d discoveries", mode, len(artists), repeats, discoveries)
+		if len(got) != 20 || len(artists) != 10 || repeats != 0 {
+			t.Errorf("%s: %v", mode, ids(got))
+		}
+		opts.Limit = 0
+		all := Rank(songs, opts)
+		if len(all) != len(songs) || !slices.Equal(ids(got), ids(all[:20])) {
+			t.Fatalf("%s: inconsistent full queue", mode)
+		}
+		seen := map[string]bool{}
+		for _, ch := range all {
+			if seen[ch.Track.ID] {
+				t.Fatalf("%s: duplicate %s", mode, ch.Track.ID)
+			}
+			seen[ch.Track.ID] = true
+		}
 	}
 }

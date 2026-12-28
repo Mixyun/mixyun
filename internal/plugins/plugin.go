@@ -38,9 +38,9 @@ type none struct{}
 // plugin is a plugin that runs. Its fields belong to its loop, but where
 // they say otherwise.
 type plugin struct {
-	h                 *Host
-	id, name, version string
-	loop              *loop
+	h                         *Host
+	id, name, version, source string
+	loop                      *loop
 	// runtime is the plugin's runtime, for stopping it from another
 	// goroutine; ctx ends the work of its calls when it stops.
 	runtime   atomic.Pointer[sobek.Runtime]
@@ -89,7 +89,7 @@ func newPlugin(h *Host, p addons.Plugin) *plugin {
 	for _, perm := range p.Permissions {
 		perms[perm] = true
 	}
-	return &plugin{h: h, id: p.ID, name: p.Name, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
+	return &plugin{h: h, id: p.ID, name: p.Name, source: p.Source, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
 		ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
 }
 

@@ -66,6 +66,9 @@ type Player struct{ a *App }
 // through Spotify plays from its download, or the offline cache, instead,
 // or can't play: no Spotify device would play it.
 func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource, error) {
+	if p.a.settings != nil && !p.a.currentSettings().TrackOn(pluginRecording(track)) {
+		return PlaybackSource{}, errSourceUnavailable
+	}
 	if track.RecordingSource().Info().Playback == media.SpotifyPlayback {
 		track.Source = media.SourceSpotify
 		mode := p.a.settings.Get().SpotifyPlayback
@@ -75,6 +78,9 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 					return p.PrepareStream(ctx, track)
 				}
 				return PlaybackSource{}, player.ErrOffline
+			}
+			if _, err := p.a.PluginSources().Playback(ctx, track, p.a.currentSettings(), false); err != nil {
+				return PlaybackSource{}, err
 			}
 			if mode == settings.SpotifyPlaybackConnect {
 				return PlaybackSource{Mode: PlaybackConnect, Track: track}, nil
@@ -101,15 +107,21 @@ func (p *Player) Prepare(ctx context.Context, track media.Track) (PlaybackSource
 // network.
 func (p *Player) PrepareStream(ctx context.Context, track media.Track) (PlaybackSource, error) {
 	track = pluginRecording(track)
+	if p.a.settings != nil && !p.a.currentSettings().TrackOn(pluginRecording(track)) {
+		return PlaybackSource{}, errSourceUnavailable
+	}
 	track.Source = track.RecordingSource()
 	if _, _, ok := media.ParsePluginSource(track.Source); ok {
 		return p.preparePluginStream(ctx, track)
 	}
+	if track.Source != media.SourceSpotify && p.a.PluginSources().Managed() {
+		if _, err := p.a.PluginSources().Playback(ctx, track, p.a.currentSettings(), true); err != nil {
+			return PlaybackSource{}, err
+		}
+	}
 	switch track.Source.Info().Playback {
 	case media.NASFile:
-		if p.a.settings != nil && !p.a.settings.Get().MediaOn(media.SourceNAS) {
-			return PlaybackSource{}, errors.New("source disabled")
-		}
+
 		_, native, err := p.a.nasFile(track.ID)
 		if err != nil {
 			return PlaybackSource{}, err
@@ -130,6 +142,11 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 	if k, ok := p.a.downloads.Lookup(track.ID); ok {
 		p.learnLoudness(k.Video)
 		return PlaybackSource{Mode: PlaybackStream, URL: streamURL(k.Video), Track: k.Track, Cached: true}, nil
+	}
+	if track.Source == media.SourceSpotify && p.a.PluginSources().Managed() {
+		if _, err := p.a.PluginSources().Playback(ctx, track, p.a.currentSettings(), true); err != nil {
+			return PlaybackSource{}, err
+		}
 	}
 	var yt media.Track
 	if p.a.offline() {

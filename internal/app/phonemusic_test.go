@@ -56,6 +56,7 @@ func phoneApp(t *testing.T, acc MediaAccess) (*App, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
+	testFileProvider(t, a)
 	st := a.settings.Get()
 	st.LocalFiles = settings.LocalFiles{MusicFolders: []string{computer}}
 	if err := a.settings.Set(st); err != nil {

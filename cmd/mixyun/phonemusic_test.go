@@ -54,7 +54,7 @@ func phoneMusicShell(t *testing.T, acc app.MediaAccess) (*shell, *ui.Tester, str
 	}
 	s := newTestShellOf(t, func(o *app.Options) { o.PhoneMusic = &app.PhoneMusicOptions{Dir: dir, Access: acc} })
 	tt := testerOf(t, s, 390, 844)
-	show(s, tt, "/library/computer")
+	showComputer(t, s, tt)
 	return s, tt, dir
 }
 

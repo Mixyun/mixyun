@@ -227,8 +227,8 @@ func TestPhoneSheetClip(t *testing.T) {
 	s, tt, page, _ := clipShell(t)
 	track := testTracks[0]
 	tt.Resize(390, 844)
-	show(s, tt, "/")
-	click(t, s, tt, "Open now playing")
+	tt.Frame()
+	tt.Advance(time.Second)
 	framesUntil(t, s, tt, page, "playing: true, active: true")
 	tt.Frame()
 	r, ok := tt.Find("Album clip: " + track.Title)

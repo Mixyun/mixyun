@@ -16,11 +16,11 @@ func (s playerServices) FallbackTracks(ctx context.Context, track media.Track, l
 	if local {
 		var tracks []media.Track
 		if source != media.SourceFile && set.MediaOn(media.SourceFile) && s.a.localFiles != nil {
-			tracks = s.a.localFiles.Search(track.Title, 50).Tracks
+			tracks = (&LocalFiles{s.a}).Search(track.Title, 50).Tracks
 		}
 		if source != media.SourceNAS && set.MediaOn(media.SourceNAS) && ctx.Err() == nil {
 			if index, err := (&Accounts{s.a}).NASLibrary(ctx); err == nil && index != nil {
-				tracks = append(tracks, index.Search(track.Title)...)
+				tracks = append(tracks, (&Accounts{s.a}).SearchNAS(index, track.Title)...)
 			}
 		}
 		return tracks

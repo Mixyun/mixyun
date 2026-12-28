@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -16,13 +17,14 @@ func TestPhoneRouteSelection(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 360, 810)
 	defer tt.Close()
-	for _, x := range []struct {
-		path string
-		tab  int
-	}{{"/stats", 3}, {"/library", 2}, {"/search", 0}} {
-		show(s, tt, x.path)
-		if s.phone.tab != x.tab {
-			t.Errorf("%s: tab %d, want %d", x.path, s.phone.tab, x.tab)
+	// A link belongs to the tab from which the user followed it.
+	for i, tab := range phoneTabs {
+		s.toTab(tab.path)
+		for _, path := range []string{"/stats", "/library/liked", "/search"} {
+			show(s, tt, path)
+			if s.phone.tab != i {
+				t.Errorf("%s from %s: tab %d, want %d", path, tab.path, s.phone.tab, i)
+			}
 		}
 	}
 }
@@ -139,15 +141,19 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 	src := &scriptedArt{}
 	s.art.src = src
 	mounts, releases := 0, 0
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
-		s.shelf("albums", "Albums", func() {
-			s.nearShelfTiles("albums", 40, func(i int) {
-				if i == 1 {
-					mounts++
-					ui.OnCleanup(func() { releases++ })
-				}
-				s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+		ui.ScrollView().TrackScroll(page).Children(func() {
+			s.shelf("albums", "Albums", func() {
+				s.nearShelfTiles("albums", 40, func(i int) {
+					if i == 1 {
+						mounts++
+						ui.OnCleanup(func() { releases++ })
+					}
+					s.cover(count(i), []media.Image{{URL: "fixture:" + count(i)}}, s.lk.tileWidth(), false)
+				})
 			})
+			ui.Box().Style(style.Height(1200))
 		})
 	}, 1280, 820)
 	defer tt.Close()
@@ -163,11 +169,11 @@ func TestShelfRetainsVisibleCovers(t *testing.T) {
 		tt.Frame()
 	}
 	before := mounts
-	for range 4 {
-		s.scrollRev.Set(s.scrollRev.Peek() + 1)
+	for i := range 4 {
+		page.ScrollTo(0, float32(i+1)*10)
 		tt.Frame()
 	}
-	if mounts != before {
+	if page.Y() != 40 || mounts != before {
 		t.Errorf("vertical scrolling remounted a visible tile %d times", mounts-before)
 	}
 	st := s.shelfScroll["/ albums"]

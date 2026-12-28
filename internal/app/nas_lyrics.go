@@ -34,7 +34,7 @@ func (c *Catalog) nasLyrics(ctx context.Context, track media.Track) (lyrics.Lyri
 	if track.Source != media.SourceNAS || c.a.nasStore.secret == nil {
 		return lyrics.Lyrics{}, false
 	}
-	if c.a.settings != nil && !c.a.settings.Get().MediaOn(media.SourceNAS) {
+	if c.a.settings != nil && !c.a.currentSettings().MediaOn(media.SourceNAS) {
 		return lyrics.Lyrics{}, false
 	}
 	login, err := c.a.nasStore.Load()
