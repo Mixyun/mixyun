@@ -147,19 +147,41 @@ func (s *shell) roamModeSlider() {
 func (s *shell) roamPage() {
 	k := &s.lk
 	s.pageScroll(func() {
-		start := func() {
+		roaming := func() bool { s.playback.Queue.Get(); return s.p.State().Roaming }
+		start := func(active bool) {
 			label := locales.RoamStart()
-			if s.st.Roaming {
+			if active {
 				label = locales.RoamRestart()
 			}
 			if s.roamContext != nil {
 				label = locales.RoamStarting()
 			}
-			button := s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(s.startPersonalRoam)
-			if s.phone.on {
-				button.Style(style.AlignSelf(style.Start), style.Height(44), style.Radius(22), style.Margin(6, 0, 0), style.Background(style.RGB(255, 255, 255)), style.TextColor(style.RGB(24, 24, 25)))
-				s.pressMotion(button, 0.98)
+			button := func() {
+				b := s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(s.startPersonalRoam)
+				if s.phone.on {
+					b.Style(style.AlignSelf(style.Start), style.Height(44), style.Radius(22), style.Margin(6, 0, 0), style.Background(style.RGB(255, 255, 255)), style.TextColor(style.RGB(24, 24, 25)))
+					s.pressMotion(b, 0.98)
+				}
 			}
+			if !s.phone.on {
+				button()
+				return
+			}
+			if active {
+				ui.DynamicOn(s.roamPageKey, func(string) {
+					cur, _ := s.p.State().Current()
+					s.phoneRoamCard(cur.Track, true, button)
+				})
+				return
+			}
+			res := s.roamChoices()
+			ui.Dynamic(func() {
+				var first media.Track
+				if res.ready() && len(res.value) > 0 {
+					first = res.value[0].Track
+				}
+				s.phoneRoamCard(first, false, button)
+			})
 		}
 		prefs := func() { s.roamPrefsSignal().Set(true) }
 		if s.phone.on {
@@ -167,17 +189,17 @@ func (s *shell) roamPage() {
 				s.phoneHeaderButton("roam-prefs", "equalizer", locales.RoamPreferences()).OnClick(prefs)
 			})
 			s.roamModeSlider()
+			ui.DynamicOn(roaming, start)
 		} else {
-			s.discoveryHeader(locales.RoamTitle(), func() { start(); s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs) })
+			s.discoveryHeader(locales.RoamTitle(), func() {
+				ui.DynamicOn(roaming, start)
+				s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs)
+			})
 			s.roamModeSlider()
 		}
 		ui.DynamicOn(s.roamPageKey, func(string) {
 			s.st = s.p.State()
 			if s.st.Roaming {
-				if s.phone.on {
-					cur, _ := s.st.Current()
-					s.phoneRoamCard(cur.Track, start)
-				}
 				if s.set.Autoplay {
 					ui.Text(locales.RoamNextBatch()).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.Margin(0, 0, 12))
 				}
@@ -188,7 +210,7 @@ func (s *shell) roamPage() {
 				}
 				s.roamUpcoming()
 			} else {
-				s.roamPreview(start)
+				s.roamPreview()
 			}
 		})
 	})
@@ -219,7 +241,7 @@ func (s *shell) roamPageKey() string {
 
 // Use the first recommendation as the cover. The button remains available
 // during loading, with an empty library, and after a failed preview.
-func (s *shell) phoneRoamCard(t media.Track, start func()) {
+func (s *shell) phoneRoamCard(t media.Track, active bool, start func()) {
 	k := &s.lk
 	full := style.Of(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Left(0), style.Right(0))
 	white := style.RGB(255, 255, 255)
@@ -238,7 +260,7 @@ func (s *shell) phoneRoamCard(t media.Track, start func()) {
 		ui.Box().Style(full, ui.GradientFill(ui.LinearGradient{From: shade.Alpha(0.02), To: shade.Alpha(0.92), Angle: 180})).PassThrough(true)
 		ui.Column().Style(style.Gap(8), style.Padding(22)).Children(func() {
 			caption := locales.RoamPreview()
-			if s.st.Roaming {
+			if active {
 				caption = locales.RoamNowTitle()
 			}
 			ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(white.Alpha(0.9)))
@@ -247,7 +269,7 @@ func (s *shell) phoneRoamCard(t media.Track, start func()) {
 				title = roamModeDesc(s.svc.Roam.Mode())
 			}
 			ui.Text(title).Style(style.FontSize(k.size(1.45)), style.FontWeight(700), style.TextColor(white), style.MaxLines(2))
-			if s.st.Roaming {
+			if active {
 				detail := names(t.Artists)
 				if reason := s.roamReasonLabel(t.ID); reason != "" {
 					detail = locales.RoamReasonLabel(reason)
@@ -261,28 +283,26 @@ func (s *shell) phoneRoamCard(t media.Track, start func()) {
 	})
 }
 
-func (s *shell) roamPreview(start func()) {
+const roamPreviewKey = "roam-preview"
+
+func (s *shell) roamChoices() *loaded[[]recommend.Choice] {
 	version := fmt.Sprint(s.svc.Roam.Mode(), "/", s.svc.Roam.Version(), "/", s.svc.Collection.Version(), "/", s.svc.LocalFiles.Version(), "/", s.a.PluginSources().Revision(), "/", s.set.SourcesOff, s.set.HideExplicit, s.set.SkipDisliked)
-	const key = "roam-preview"
 	if version != s.roamPreviewVersion {
-		s.forget(key)
+		s.forget(roamPreviewKey)
 		s.roamPreviewVersion = version
 	}
-	s.keepFresh(key, time.Minute)
-	res := fetch(s, key, s.svc.Catalog.RoamPreview)
-	if s.phone.on {
-		var first media.Track
-		if len(res.value) > 0 {
-			first = res.value[0].Track
-		}
-		s.phoneRoamCard(first, start)
-	}
+	s.keepFresh(roamPreviewKey, time.Minute)
+	return fetch(s, roamPreviewKey, s.svc.Catalog.RoamPreview)
+}
+
+func (s *shell) roamPreview() {
+	res := s.roamChoices()
 	if !res.done {
 		s.loading()
 		return
 	}
 	if res.err != nil && len(res.value) == 0 {
-		s.problem(res.err, func() { s.forget(key) })
+		s.problem(res.err, func() { s.forget(roamPreviewKey) })
 		return
 	}
 	if len(res.value) == 0 {
@@ -708,7 +728,7 @@ func (s *shell) finishRoam(ctx context.Context, tracks []media.Track, err error)
 	case len(tracks) == 0:
 		s.pushNote(notice(locales.RoamNothing()))
 	default:
-		s.forget("roam-preview")
+		s.forget(roamPreviewKey)
 		s.playEndless(tracks, func(ctx context.Context) ([]media.Track, error) {
 			queue := s.p.State().Queue
 			queued := make([]media.Track, len(queue))
