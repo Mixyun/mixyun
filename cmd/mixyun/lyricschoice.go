@@ -70,17 +70,6 @@ func (s *shell) hasLyricsChoice(t media.Track) bool {
 	return false
 }
 
-// lyricsChoiceButton draws the icon button that opens the lyrics choice
-// dialog for t.
-func (s *shell) lyricsChoiceButton(t media.Track, where string, size float32) {
-	if t.IsEpisode() {
-		return
-	}
-	s.iconButton("lyrics-choice-"+where, "disc", locales.LyricsChoiceOpen(), s.hasLyricsChoice(t), size).OnClick(func() {
-		s.openLyricsChoice(t)
-	})
-}
-
 // lyricsChoiceDialog shows the ranked lyrics candidates for v.track, allows
 // picking a source, confirming or rejecting a matched recording, adjusting
 // timing offset, picking a translation source, and resetting to default.

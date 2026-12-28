@@ -202,7 +202,7 @@ func (s *shell) nowPlayingContent() {
 								if !t.IsEpisode() {
 									stage := s.iconButton("now-stage", "expand", locales.LyricsFullScreen(), false, 18)
 									stage.Style(style.Opacity(func() float32 {
-										if s.nowControls.active && !s.nowControls.visible && !stage.FocusVisible() {
+										if s.nowControls.active && !s.nowControls.vis.Get() && !stage.FocusVisible() {
 											return 0
 										}
 										return 1

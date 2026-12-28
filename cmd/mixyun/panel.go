@@ -450,12 +450,9 @@ type lyricsState struct {
 	room float32
 	// The current line can rewrap without the song advancing.
 	pageLayout lyricPageLayout
-	// frameSnap is what the root frame hook last saw, and waveRise the
-	// wave's persistent rise in each window, shared across its remakes.
-	frameSnap    uiFrameSnap
+	// The root frame hook keeps the wave's rise across window rebuilds.
 	frameSeeded  bool
 	waveByWindow map[*ui.Context]*ui.Animated
-	ptrCancel    map[*ui.Context]func()
 }
 
 type lyricPageLayout struct {
@@ -673,12 +670,16 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	if view.track != t.ID || (synced && seeked) {
 		view.track, view.scrolled, view.userAt = t.ID, -1, time.Time{}
 	}
-	x := s.lyricsChoicesWith(t, ly, where, lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet})
+	choices := lyricsChoiceOptions{quiet: o.stage != nil, controls: o.sheet}
+	if where == "page" && s.nowControls.active {
+		choices.top = max(48, c.TitleBar().Peek().Height) + 8
+	}
+	x := s.lyricsChoicesWith(t, ly, where, &choices)
 	if o.stage == nil {
-		s.lyricsShareBar(t, ly, where)
 		if ly.Note != "" {
-			s.lyricsNote(ly.Note, o.sheet)
+			s.lyricsNote(ly.Note, &choices)
 		}
+		s.lyricsShareBar(t, ly, where, choices.top)
 	}
 	// Keep the speed-dependent output delay out of the row builder.
 	shift := s.svc.Catalog.LyricsOffset(t, ly)
@@ -1126,7 +1127,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		list.Scrollbars(false)
 		// Clip only the scrolling viewport. The translation and dictionary
 		// retry controls above it must stay reachable when the bar appears.
-		if edges := s.nowControls; o.sheet == nil && edges.active && edges.vis != nil {
+		if edges := s.nowControls; o.sheet == nil && edges.active {
 			height := max(c.TitleBar().Peek().Height, 48)
 			covered := ui.NewSignal(float32(0))
 			ui.AfterFrame(func() { covered.Set(max(0, height-list.LayoutBounds().Y)) })
