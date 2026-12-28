@@ -50,7 +50,7 @@ func (s *shell) trackList(key string, tracks []media.Track, o trackListOptions) 
 	list.Children(func() {
 		pageRows(len(tracks), s.lk.row, nil, func(i int) {
 			t := tracks[i]
-			if s.phone.on && s.playback != nil {
+			if s.playback != nil {
 				ui.DynamicOn(func() bool {
 					tr := s.playback.Track.Get()
 					return tr.Present && tr.Track.ID == t.ID
@@ -72,6 +72,10 @@ func trackRowSuffix(i int, t media.Track, o trackListOptions) (rowKey, itemKey s
 }
 
 func (s *shell) trackRow(key string, i int, t media.Track, tracks []media.Track, current bool, o trackListOptions) {
+	if current && !s.phone.on && s.playback != nil {
+		ui.DynamicOn(s.playback.Playing.Get, func(bool) { s.trackRowContent(key, i, t, tracks, current, o) })
+		return
+	}
 	if s.phone.on && s.playback != nil {
 		rev := s.phoneRatings()
 		ui.DynamicOn(func() [3]bool {

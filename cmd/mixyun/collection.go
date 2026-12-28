@@ -844,12 +844,12 @@ func (s *shell) artistPage(id string) {
 		})
 		if len(a.Albums) > 0 {
 			section("albums", func() {
-				s.shelf("albums", locales.LibraryAlbums(), func() { s.albumShelfTiles("album", a.Albums) })
+				s.shelf("albums", locales.LibraryAlbums(), func() { s.albumShelfTiles("albums", a.Albums) })
 			})
 		}
 		if len(a.Singles) > 0 {
 			section("singles", func() {
-				s.shelf("singles", locales.CollectionSinglesShelf(), func() { s.albumShelfTiles("single", a.Singles) })
+				s.shelf("singles", locales.CollectionSinglesShelf(), func() { s.albumShelfTiles("singles", a.Singles) })
 			})
 		}
 		if len(a.Related) > 0 {

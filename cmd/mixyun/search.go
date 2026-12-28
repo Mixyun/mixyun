@@ -157,16 +157,11 @@ func mergeResults(r app.SearchResponse, scope int, pluginSources ...media.Source
 	}
 }
 
-// searchPage searches both services at once, with the query as the page's
-// word; with nothing to search, it shows the recent searches.
-// searchPageKey says what the search page depends on outside its own
-// results: the query's progressive revisions and the playback entry that
-// a row shows as playing.
+// Search groups may switch their preferred recording when the current
+// track changes. Play/pause is local to the active row.
 type searchPageKey struct {
-	rev                uint64
-	present, playing   bool
-	loading, buffering bool
-	current, track     string
+	rev   uint64
+	track string
 }
 
 func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
@@ -175,27 +170,15 @@ func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
 		if run != nil {
 			k.rev = run.rev.Get()
 		}
-		if m := s.playback; m != nil {
-			cur := m.Current.Get()
-			tr := m.Track.Get()
-			k.present, k.current = cur.Present, cur.UID
-			k.track = tr.Track.ID
-			if s.phone.on {
-				return k
-			}
-			k.playing = m.Playing.Get()
-			k.loading = m.Loading.Get()
-			k.buffering = m.Buffering.Get()
-		} else {
-			if cur, ok := s.st.Current(); ok {
-				k.present, k.current, k.track = true, cur.UID, cur.Track.ID
-			}
-			k.playing, k.loading = s.st.Playing, s.st.Loading
+		if t, ok := s.currentTrack(); ok {
+			k.track = t.ID
 		}
 		return k
 	}
 }
 
+// searchPage searches both services at once, with the query as the page's
+// word; with nothing to search, it shows the recent searches.
 func (s *shell) searchPage(q string) {
 	q = strings.TrimSpace(q)
 	k := &s.lk
@@ -237,7 +220,7 @@ func (s *shell) searchPage(q string) {
 			if !s.phone.on && (res.done || run != nil) && res.err == nil && s.searchScope != youtubeScope {
 				r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
 				// An album counts once, however many versions it has.
-				albums := len(s.albumGroups("album", r.Albums))
+				albums := len(s.albumGroups("albums", r.Albums))
 				songsCount := len(r.Tracks)
 				if s.searchScope == allScope && len(found.Aggregated) > 0 {
 					songsCount = len(s.searchSongGroups(found, r))
@@ -414,17 +397,17 @@ func (s *shell) searchPage(q string) {
 			case "all":
 				if len(r.Artists) > 0 {
 					s.shelf("artists", locales.SearchArtists(), func() {
-						s.nearShelfTiles("artist", len(r.Artists), func(i int) {
+						s.nearShelfTiles("artists", len(r.Artists), func(i int) {
 							s.artistTile("artist-"+count(i), r.Artists[i])
 						})
 					})
 				}
 				if len(r.Albums) > 0 {
-					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("album", r.Albums) })
+					s.shelf("albums", locales.SearchAlbums(), func() { s.albumShelfTiles("albums", r.Albums) })
 				}
 				if len(r.Playlists) > 0 {
 					s.shelf("playlists", locales.SearchPlaylists(), func() {
-						s.nearShelfTiles("playlist", len(r.Playlists), func(i int) {
+						s.nearShelfTiles("playlists", len(r.Playlists), func(i int) {
 							s.playlistTile("playlist-"+count(i), r.Playlists[i])
 						})
 					})

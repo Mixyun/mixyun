@@ -739,7 +739,16 @@ func (s *shell) searchGroupList(key string, groups []searchSongGroup, tracks []m
 				withCurrent(func(current bool) {
 					s.trackRow(key, i, active, tracks, current, rowOpts)
 					if expanded {
-						s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
+						// Only the active drawer offers switching once its stream is ready.
+						ui.Dynamic(func() {
+							if m := s.playback; current && m != nil {
+								m.Current.Get()
+								m.Source.Get()
+								m.Loading.Get()
+								m.Error.Get()
+							}
+							s.searchGroupVariants(key, i, uiKey, g, active, tracks, o)
+						})
 					}
 				})
 			})

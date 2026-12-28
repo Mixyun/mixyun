@@ -72,8 +72,11 @@ func (s *shell) panelHead(title string, actions func()) {
 
 // queuePanel lists the track playing, and what plays next.
 func (s *shell) queuePanel() {
-	s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
-	s.queueScroll(false, ui.NewScrollState())
+	scroll := ui.NewScrollState()
+	ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
+		s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
+		s.queueScroll(false, scroll)
+	})
 }
 
 // The deck already shows the current song. Give the first upcoming track
@@ -87,18 +90,21 @@ func (s *shell) playbackQueue(stacked bool) {
 		top = max(48, c.TitleBar().Peek().Height)
 	}
 	panel := ui.Column().Key("now-queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Padding(top, 0, 0, 0))
+	scroll := ui.NewScrollState()
 	panel.Children(func() {
-		title := k.words(locales.PanelUpNext())
-		ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
-			ui.Text(title).Style(mygostyle.FontSize(k.size(1.1)), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
-			if w >= 800 {
-				ui.Text(locales.LibraryTrackCount(s.upcoming())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(withAlpha(k.text, 0.68)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
-			}
-			ui.Spacer()
-			s.clearQueueButton()
-			s.closeQueueButton(title)
+		ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
+			title := k.words(locales.PanelUpNext())
+			ui.Row().Style(mygostyle.NoShrink(true), mygostyle.Padding(6, 0, 6, 8), mygostyle.Align(mygostyle.Center), mygostyle.Gap(12)).Children(func() {
+				ui.Text(title).Style(mygostyle.FontSize(k.size(1.1)), mygostyle.FontWeight(mygostyle.Weight(k.titleWeight())), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+				if w >= 800 {
+					ui.Text(locales.LibraryTrackCount(s.upcoming())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(withAlpha(k.text, 0.68)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
+				}
+				ui.Spacer()
+				s.clearQueueButton()
+				s.closeQueueButton(title)
+			})
+			s.queueScroll(true, scroll)
 		})
-		s.queueScroll(true, ui.NewScrollState())
 	})
 }
 

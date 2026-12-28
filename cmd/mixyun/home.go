@@ -118,16 +118,6 @@ func (s *shell) homePage() {
 			s.toolProblems()
 			accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
 
-			// The track played last, as the library has it now.
-			var last *media.Track
-			if recent := s.svc.Collection.History(1); len(recent) > 0 {
-				last = &recent[0].Track
-			} else if cur, ok := s.st.Current(); ok {
-				last = &cur.Track
-			}
-			if last != nil && s.hides(*last) {
-				last = nil // the settings hide it (explicit.go)
-			}
 			// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
 			likedSources, playlistSources := s.pluginLibrarySources()
 			likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
@@ -139,7 +129,7 @@ func (s *shell) homePage() {
 				mixesCaption = ""
 			}
 			if s.phone.on {
-				s.phoneHomeMusic(last, likedCaption, mixesCaption)
+				s.phoneHomeMusic(s.lastHomeTrack(), likedCaption, mixesCaption)
 				if pivots[pickIdx].source == media.SourceSpotify && accounts.done && !accounts.value.Spotify.SignedIn {
 					s.listGroup(func() {
 						s.phoneHomeShortcut("tile-spotify", locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() { s.navigate("/settings/accounts") })
@@ -147,20 +137,23 @@ func (s *shell) homePage() {
 				}
 			} else {
 				s.tileGrid(func(columns int) {
-					title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
-					glyph := icon("search")
-					var art []media.Image
-					if last != nil {
-						title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
-						art = last.Artwork
-						glyph = icon("play")
-					}
-					s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
+					ui.Dynamic(func() {
+						last := s.lastHomeTrack()
+						title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
+						glyph := icon("search")
+						var art []media.Image
 						if last != nil {
-							s.playTracks([]media.Track{*last}, 0)
-						} else {
-							s.navigate("/search")
+							title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
+							art = last.Artwork
+							glyph = icon("play")
 						}
+						s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
+							if last != nil {
+								s.playTracks([]media.Track{*last}, 0)
+							} else {
+								s.navigate("/search")
+							}
+						})
 					})
 					offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
 					span := tileWide
@@ -264,6 +257,21 @@ func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Sign
 			s.home.editing.Set(true)
 		})
 	})
+}
+
+// lastHomeTrack follows the first play even before history has an entry.
+func (s *shell) lastHomeTrack() *media.Track {
+	var last *media.Track
+	cur, ok := s.currentTrack()
+	if recent := s.svc.Collection.History(1); len(recent) > 0 {
+		last = &recent[0].Track
+	} else if ok {
+		last = &cur
+	}
+	if last != nil && s.hides(*last) {
+		return nil
+	}
+	return last
 }
 
 // showHomeShelf shows the shelf sh of Home, of the pivot of source, and

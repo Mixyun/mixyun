@@ -617,7 +617,7 @@ func shownPanel(panel string) string {
 // MixMusic quits, as Windows ending the session doesn't close it.
 func (s *shell) start() {
 	s.follow(
-		s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }),
+		s.p.Notices(func(n player.Notice) { s.updateNoPage(func() { s.pushNote(n) }) }),
 		s.a.OnNavigate(func(target string) { s.update(func() { s.open(target) }) }),
 		s.followRemote(),
 		s.followOutput(),

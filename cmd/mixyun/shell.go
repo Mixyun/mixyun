@@ -167,7 +167,7 @@ func (s *shell) windowContent() {
 				}
 			})
 			if !playing {
-				s.playerBar()
+				ui.DynamicOn(s.controlsKey, func(controlsKey) { s.playerBar() })
 			}
 		})
 	})
@@ -600,13 +600,9 @@ func (s *shell) refreshDialogs() {
 }
 
 type windowKey struct {
-	route, current                                           string
-	present, playing, loading, buffering, waiting, stageOpen bool
-	queueLen, queueIndex                                     int
-	queueHead                                                *player.Item
-	shuffle                                                  bool
-	repeat                                                   player.Repeat
-	chrome                                                   uint64
+	route           string
+	stageOpen, deck bool
+	chrome          uint64
 }
 
 func (s *shell) refreshChrome() {
@@ -621,19 +617,9 @@ func (s *shell) windowKey() windowKey {
 		stageOpen: s.stageOpenSignal().Get(),
 		chrome:    s.chromeRev.Get(),
 	}
-	if m := s.playback; m != nil {
-		k.current = m.Current.Get().UID
-		k.present = m.Current.Peek().Present
-		k.playing = m.Playing.Get()
-		k.loading = m.Loading.Get()
-		k.buffering = m.Buffering.Get()
-		k.waiting = m.Waiting.Get()
-		k.present = m.Track.Get().Present
-		q := m.Queue.Get()
-		k.queueLen, k.queueIndex, k.shuffle, k.repeat = len(q.Items), q.Index, q.Shuffle, q.Repeat
-		if len(q.Items) > 0 {
-			k.queueHead = &q.Items[0]
-		}
+	// Only entering or leaving the full player changes the window layout.
+	if s.router.Path() == "/now-playing" && s.playback != nil {
+		k.deck = s.playback.Current.Get().Present
 	}
 	return k
 }
