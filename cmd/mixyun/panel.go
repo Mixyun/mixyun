@@ -180,7 +180,11 @@ func (s *shell) queueScroll(upcomingOnly bool, scrollState *ui.ScrollState) {
 			ui.Text(k.words(locales.NowPlayingTitle())).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 8, 6, 8))
 		}
 		if i == at+1 && !upcomingOnly {
-			ui.Box().Style(mygostyle.Height(12))
+			if s.phone.on {
+				ui.Text(locales.PanelUpNext()).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.muted), mygostyle.Padding(14, 8, 6))
+			} else {
+				ui.Box().Style(mygostyle.Height(12))
+			}
 		}
 		s.queueRow(i, q[i], i == at)
 		if i == at+1 && upcomingOnly {
@@ -231,6 +235,9 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	case playback:
 		sub = withAlpha(k.text, 0.65)
 		rowAttrs = append(rowAttrs, mygostyle.Hover(mygostyle.Background(withAlpha(k.text, 0.07))))
+	case current && s.phone.on:
+		rowAttrs = append(rowAttrs, mygostyle.Background(k.text.Alpha(0.065)))
+		ink = k.phonePlayingInk()
 	case current:
 		rowAttrs = append(rowAttrs, mygostyle.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
@@ -241,7 +248,8 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	row.OnHover(hovered.Set)
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuForEntry(m, t, it.UID) })
 	if s.phone.on {
-		row.Style(mygostyle.Gap(8), mygostyle.Radius(phoneBlockRadius), mygostyle.Align(mygostyle.Center))
+		artSize = 46
+		row.Style(mygostyle.Height(64), mygostyle.Gap(12), mygostyle.Radius(phoneItemRadius), mygostyle.Align(mygostyle.Center))
 		if !current {
 			row.OnClick(func() { s.p.PlayEntry(it.UID) })
 		}
@@ -319,7 +327,9 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 			}
 			ui.Row().Style(mygostyle.Gap(6), mygostyle.MinWidth(0)).Children(func() {
 				if !playback {
-					s.sourceMark(t.Source, current)
+					if !s.phone.on {
+						s.sourceMark(t.Source, current)
+					}
 					s.downloadMark("q-dl-"+it.UID, t, current)
 				}
 				line := names(t.Artists)
@@ -563,6 +573,11 @@ type lyricsOptions struct {
 	stage *lyricStyle
 }
 
+// The pager and its preview share the same load and completion signal.
+func (s *shell) trackLyrics(t media.Track) *loaded[lyrics.Lyrics] {
+	return fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
+}
+
 // lyricsWith follows the playing track and highlights synchronized lines.
 func (s *shell) lyricsWith(o lyricsOptions) {
 	// Publish readiness once the new lyrics view has settled. A temporary
@@ -600,7 +615,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		}
 		return
 	}
-	l := fetch(s, "lyrics:"+t.ID, func(ctx context.Context) (lyrics.Lyrics, error) { return s.svc.Catalog.Lyrics(ctx, t) })
+	l := s.trackLyrics(t)
 	if !l.ready() {
 		s.lyricsEmpty(o, locales.LyricsLooking())
 		return
@@ -820,10 +835,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
 					return 1
 				}
-				if i > active.Get() {
-					return restOpacity
+				if reading.Get() {
+					return 1
 				}
-				return 1
+				distance := min(max(i-active.Get(), active.Get()-i), 5)
+				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
 			}
 			if synced && largePage && active.Get() >= 0 && !reading.Get() && i != active.Get() {
 				a := active.Get()
@@ -1248,7 +1264,7 @@ var (
 const (
 	lyricsAside     = 0.96
 	lyricsBlur      = 0.6
-	sheetLyricsBlur = 0.22
+	sheetLyricsBlur = 0.12
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

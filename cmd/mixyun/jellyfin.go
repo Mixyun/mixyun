@@ -15,7 +15,7 @@ import (
 // jellyfinAccount configures a Jellyfin server with its API token and
 // chooses one of its read-only music libraries.
 func (s *shell) jellyfinAccount(jf app.JellyfinAccount) {
-	s.group("Jellyfin", func() {
+	s.accountGroup("Jellyfin", jf.SignedIn, func() {
 		if jf.SignedIn {
 			s.row(locales.AccountSettingsJellyfinSignedIn(), jf.Server, func() {
 				s.button("jellyfin-out", locales.AccountSettingsDisconnect(), false).OnClick(func() {

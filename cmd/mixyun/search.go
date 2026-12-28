@@ -271,13 +271,23 @@ func (s *shell) searchPage(q string) {
 			} else {
 				pivots = nil
 			}
+			var order string
 			if !s.phone.on {
 				s.pageHeaderCounts(q, pivots, counts, pivotSel)
-			} else if pivotSel != nil {
-				pivots[0] = locales.SearchAllResults()
-				s.chips(pivots, nil, pivotSel)
+				order = s.searchFilters(q, scopes)
+			} else {
+				ui.Row().Style(style.Gap(6), style.Align(style.Start)).Children(func() {
+					if pivotSel != nil {
+						pivots[0] = locales.SearchAllResults()
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Basis(0)).Children(func() { s.chips(pivots, nil, pivotSel) })
+					}
+					pivot := searchPivots[s.searchPivot]
+					if s.searchScope == youtubeScope {
+						pivot = "videos"
+					}
+					order = s.sortSelect(q, pivot, s.searchScope)
+				})
 			}
-			order := s.searchFilters(q, scopes)
 			if s.searchScope == youtubeScope {
 				s.youtubeResults(q, order)
 				return
@@ -457,67 +467,48 @@ func (s *shell) searchFilters(q string, scopes []int) string {
 	c := ui.Current()
 	order := sortBestMatch
 	rowAttrs := []style.Attr{style.Align(style.Center)}
-	if s.phone.on {
-		rowAttrs = append(rowAttrs, style.Gap(6), style.Margin(0, 0, 6))
-	} else {
-		tok := s.lk.tokens()
-		rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
-	}
+	tok := s.lk.tokens()
+	rowAttrs = append(rowAttrs, style.Margin(0, 0, tok.Space4), style.Wrap(true), style.GapX(tok.Space4), style.GapY(tok.Space2))
 	row := ui.Row().Key("search-filters").Style(rowAttrs...)
 	row.Children(func() {
 		if len(scopes) > 1 {
 			all := s.searchScopeLabels()
-			if s.phone.on {
-				all[allScope] = locales.SearchAllServices()
-				label := all[s.searchScope]
-				s.phoneMenuButton("search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
-					for _, scope := range scopes {
-						m.Item(all[scope]).Checked(scope == s.searchScope).OnClick(func() {
-							if s.searchScope != scope {
-								s.searchScope = scope
-								s.refreshPageView()
-							}
-						})
-					}
-				})
+			labels := make([]string, len(scopes))
+			for i, scope := range scopes {
+				labels[i] = all[scope]
+			}
+			at := slices.Index(scopes, s.searchScope)
+			// The segmented control clips its children; let long service lists wrap.
+			needed := float32(4)
+			for _, label := range labels {
+				layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
+				needed += layout.Width + 28
+			}
+			atSig := ui.NewSignal(at)
+			onScope := func(v int) {
+				if v >= 0 && v < len(scopes) && scopes[v] != s.searchScope {
+					s.searchScope = scopes[v]
+					s.refreshPageView()
+				}
+			}
+			watchingScope := false
+			ui.Watch(atSig.Get, func(v, prev int) {
+				if !watchingScope {
+					watchingScope = true
+					return
+				}
+				onScope(v)
+			})
+			if needed > s.catalogWidth() {
+				for i, label := range labels {
+					labels[i] = s.lk.words(label)
+				}
+				s.chips(labels, nil, atSig)
 			} else {
-				labels := make([]string, len(scopes))
-				for i, scope := range scopes {
-					labels[i] = all[scope]
-				}
-				at := slices.Index(scopes, s.searchScope)
-				// The segmented control clips its children; let long service lists wrap.
-				needed := float32(4)
-				for _, label := range labels {
-					layout := c.ShapeText(s.lk.sentence(s.lk.words(label)), style.Of(style.Font(s.lk.body), style.FontSize(s.lk.smallSize())), 1e9)
-					needed += layout.Width + 28
-				}
-				atSig := ui.NewSignal(at)
-				onScope := func(v int) {
-					if v >= 0 && v < len(scopes) && scopes[v] != s.searchScope {
-						s.searchScope = scopes[v]
-						s.refreshPageView()
-					}
-				}
-				watchingScope := false
-				ui.Watch(atSig.Get, func(v, prev int) {
-					if !watchingScope {
-						watchingScope = true
-						return
-					}
-					onScope(v)
-				})
-				if needed > s.catalogWidth() {
-					for i, label := range labels {
-						labels[i] = s.lk.words(label)
-					}
-					s.chips(labels, nil, atSig)
-				} else {
-					s.segmented("scope", locales.SearchServices(), atSig, nil, labels...)
-				}
-				if scopes[at] != s.searchScope {
-					s.searchScope = scopes[at]
-				}
+				s.segmented("scope", locales.SearchServices(), atSig, nil, labels...)
+			}
+			if scopes[at] != s.searchScope {
+				s.searchScope = scopes[at]
 			}
 		}
 		pivot := searchPivots[s.searchPivot]

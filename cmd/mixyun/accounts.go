@@ -44,7 +44,7 @@ func (s *shell) accountSettings() {
 
 func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 	c := ui.Current()
-	s.group("Spotify", func() {
+	s.accountGroup("Spotify", sp.SignedIn, func() {
 		if sp.SignedIn && sp.Error == "" {
 			who := locales.AccountSettingsSignedIn()
 			if sp.Profile != nil {
@@ -143,7 +143,7 @@ func (s *shell) signOutOfSpotify() {
 }
 
 func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
-	s.group("YouTube Music", func() {
+	s.accountGroup("YouTube Music", yt.SignedIn, func() {
 		if !yt.SignedIn {
 			// One sign-in at a time, of the three ways.
 			busy := strings.HasPrefix(s.signingIn, "youtube")
@@ -409,7 +409,7 @@ func lastfmDisconnectText(lf app.LastfmAccount) string {
 }
 
 func (s *shell) lastfmAccount(lf app.LastfmAccount) {
-	s.group("Last.fm", func() {
+	s.accountGroup("Last.fm", lf.Connected, func() {
 		if lf.Connected {
 			if lf.Other != "" {
 				title, text := locales.AccountSettingsLastfmSendTitle(lf.Other), lastfmOtherText(lf)

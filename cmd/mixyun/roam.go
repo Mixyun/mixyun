@@ -77,10 +77,10 @@ func (s *shell) roamModeSlider() {
 	selected := roamModeIndex(s.svc.Roam.Mode())
 	if s.phone.on {
 		choice := ui.NewSignal(selected)
-		ui.Row().Key("roam-control").Style(style.Gap(4), style.Padding(4), style.Radius(16), style.Background(k.surface)).Children(func() {
+		ui.Row().Key("roam-control").Style(style.Gap(8)).Children(func() {
 			for i, label := range labels {
 				active := func() bool { return choice.Get() == i }
-				b := s.buttonBase().Key(i).Style(style.Height(44), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(12), style.TextColor(k.muted), style.When(active, style.Background(k.selected), style.TextColor(k.selectedText))).Label(label).AccessSelected(active)
+				b := s.buttonBase().Key(i).Style(style.Height(44), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(22), style.Background(k.surface), style.TextColor(k.text), style.When(active, style.Background(k.text), style.TextColor(k.bg))).Label(label).AccessSelected(active)
 				b.OnClick(func() {
 					if choice.Peek() != i {
 						s.tick(feelSelection)
@@ -93,7 +93,7 @@ func (s *shell) roamModeSlider() {
 				})
 			}
 		})
-		ui.Text(func() string { return roamModeDesc(roamModes[choice.Get()]) }).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.Padding(12, 4))
+
 		return
 	}
 	value := ui.NewSignal(float64(selected))
@@ -157,17 +157,16 @@ func (s *shell) roamPage() {
 			}
 			button := s.button("roam-start", label, true).Disabled(s.roamContext != nil).OnClick(s.startPersonalRoam)
 			if s.phone.on {
-				button.Style(style.AlignSelf(style.Stretch), style.Height(50), style.Radius(16), style.Margin(0, 0, 20))
+				button.Style(style.AlignSelf(style.Start), style.Height(44), style.Radius(22), style.Margin(6, 0, 0), style.Background(style.RGB(255, 255, 255)), style.TextColor(style.RGB(24, 24, 25)))
 				s.pressMotion(button, 0.98)
 			}
 		}
 		prefs := func() { s.roamPrefsSignal().Set(true) }
 		if s.phone.on {
 			s.phoneHeading(locales.RoamTitle(), func() {
-				s.iconButton("roam-prefs", "settings", locales.RoamPreferences(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(prefs)
+				s.phoneHeaderButton("roam-prefs", "equalizer", locales.RoamPreferences()).OnClick(prefs)
 			})
 			s.roamModeSlider()
-			ui.DynamicOn(func() bool { s.playback.Queue.Get(); return s.p.State().Roaming }, func(bool) { start() })
 		} else {
 			s.discoveryHeader(locales.RoamTitle(), func() { start(); s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs) })
 			s.roamModeSlider()
@@ -175,13 +174,21 @@ func (s *shell) roamPage() {
 		ui.DynamicOn(s.roamPageKey, func(string) {
 			s.st = s.p.State()
 			if s.st.Roaming {
+				if s.phone.on {
+					cur, _ := s.st.Current()
+					s.phoneRoamCard(cur.Track, start)
+				}
 				if s.set.Autoplay {
 					ui.Text(locales.RoamNextBatch()).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.Margin(0, 0, 12))
 				}
-				s.roamNowCard()
+				if !s.phone.on {
+					s.roamNowCard()
+				} else if cur, ok := s.st.Current(); ok {
+					s.roamNowActions(cur.Track)
+				}
 				s.roamUpcoming()
 			} else {
-				s.roamPreview()
+				s.roamPreview(start)
 			}
 		})
 	})
@@ -210,7 +217,42 @@ func (s *shell) roamPageKey() string {
 	return b.String()
 }
 
-func (s *shell) roamPreview() {
+// Use the first recommendation as the cover. The button remains available
+// during loading, with an empty library, and after a failed preview.
+func (s *shell) phoneRoamCard(t media.Track, start func()) {
+	k := &s.lk
+	full := style.Of(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Left(0), style.Right(0))
+	white := style.RGB(255, 255, 255)
+	shade := style.RGB(12, 18, 22)
+	height := min(float32(282), max(float32(182), s.discoveryWidth()*0.72))
+	card := ui.Column().Style(style.Overflow(style.Clip), style.Radius(phoneBlockRadius), style.MinHeight(height), style.Justify(style.End), style.Margin(14, 0, 20), ui.GradientFill(ui.LinearGradient{From: style.RGB(104, 128, 136), To: shade, Angle: 158}))
+	card.Children(func() {
+		if len(t.Artwork) > 0 {
+			ui.Dynamic(func() {
+				side := s.discoveryWidth()
+				if b := s.art.watch(s.artAt(t.Artwork, side), s.artPixels(side)); b != nil {
+					ui.Image(b).Fit(ui.Cover).Style(full).PassThrough(true)
+				}
+			})
+		}
+		ui.Box().Style(full, ui.GradientFill(ui.LinearGradient{From: shade.Alpha(0.02), To: shade.Alpha(0.92), Angle: 180})).PassThrough(true)
+		ui.Column().Style(style.Gap(8), style.Padding(22)).Children(func() {
+			caption := locales.RoamPreview()
+			if s.st.Roaming {
+				caption = locales.RoamNowTitle()
+			}
+			ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(white.Alpha(0.9)))
+			title := t.Title
+			if title == "" {
+				title = roamModeDesc(s.svc.Roam.Mode())
+			}
+			ui.Text(title).Style(style.FontSize(k.size(1.45)), style.FontWeight(700), style.TextColor(white), style.MaxLines(2))
+			start()
+		})
+	})
+}
+
+func (s *shell) roamPreview(start func()) {
 	version := fmt.Sprint(s.svc.Roam.Mode(), "/", s.svc.Roam.Version(), "/", s.svc.Collection.Version(), "/", s.svc.LocalFiles.Version(), "/", s.a.PluginSources().Revision(), "/", s.set.SourcesOff, s.set.HideExplicit, s.set.SkipDisliked)
 	const key = "roam-preview"
 	if version != s.roamPreviewVersion {
@@ -219,6 +261,13 @@ func (s *shell) roamPreview() {
 	}
 	s.keepFresh(key, time.Minute)
 	res := fetch(s, key, s.svc.Catalog.RoamPreview)
+	if s.phone.on {
+		var first media.Track
+		if len(res.value) > 0 {
+			first = res.value[0].Track
+		}
+		s.phoneRoamCard(first, start)
+	}
 	if !res.done {
 		s.loading()
 		return
@@ -240,7 +289,11 @@ func (s *shell) roamPreview() {
 		})
 		return
 	}
-	s.sectionTitle(locales.RoamPreview())
+	if s.phone.on {
+		s.sectionTitle(locales.PanelUpNext())
+	} else {
+		s.sectionTitle(locales.RoamPreview())
+	}
 	tok := s.lk.tokens()
 	columns := 1
 	if s.discoveryWidth() >= 2*s.lk.size(23)+tok.Space5 {
@@ -297,7 +350,9 @@ func (s *shell) roamSongRow(index int, t media.Track, reason, uid string) {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(tok.Space1)).Children(func() {
 			ui.Text(t.Title).Style(style.SingleLine(true), style.TextColor(k.text), style.FontSize(tok.TypeBody), style.FontWeight(600)).Tooltip(t.Title)
 			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-				s.sourceMark(t.Source, false)
+				if !s.phone.on {
+					s.sourceMark(t.Source, false)
+				}
 				if artist := names(t.Artists); artist != "" {
 					ui.Text(artist).Style(style.SingleLine(true), style.MinWidth(0), style.Grow(1), style.TextColor(k.muted), style.FontSize(k.smallSize())).Tooltip(artist)
 				}
@@ -310,7 +365,8 @@ func (s *shell) roamSongRow(index int, t media.Track, reason, uid string) {
 			ui.Text(reason).Style(style.Width(width*0.34), style.TextColor(k.muted), style.FontSize(tok.TypeSmall), style.SingleLine(true)).Tooltip(reason)
 		}
 		if s.phone.on {
-			s.likeButton(key+"-like", t, 20)
+			more := s.iconButton(key+"-more", "more", locales.TracksMoreFor(t.Title), false, 20)
+			s.trackActionsButton(more, t, uid, nil)
 		} else {
 			s.likeButton(key+"-like", t, 16)
 			s.iconButton(key+"-play", "play", locales.PanelPlayTrack(t.Title), false, 16).Style(style.NoShrink(true)).OnClick(play)
@@ -352,14 +408,18 @@ func (s *shell) roamNowCard() {
 				}
 			})
 		})
-		ui.Row().Style(style.Gap(tok.Space2), style.Align(style.Center), style.Wrap(true)).Children(func() {
-			s.likeButton("roam-now-like", t, 16)
-			s.button("roam-not-interested", locales.RoamNotInterested(), false).OnClick(func() {
-				s.setDisliked(t, true)
-			})
-			s.button("roam-next", locales.PlayerNext(), false).OnClick(func() {
-				s.nextTrack()
-			})
+		s.roamNowActions(t)
+	})
+}
+
+func (s *shell) roamNowActions(t media.Track) {
+	ui.Row().Style(style.Gap(s.lk.tokens().Space2), style.Align(style.Center), style.Wrap(true)).Children(func() {
+		s.likeButton("roam-now-like", t, 16)
+		s.button("roam-not-interested", locales.RoamNotInterested(), false).OnClick(func() {
+			s.setDisliked(t, true)
+		})
+		s.button("roam-next", locales.PlayerNext(), false).OnClick(func() {
+			s.nextTrack()
 		})
 	})
 }

@@ -97,10 +97,18 @@ func (s *shell) equalizerSettings() {
 		}, labels...)
 		s.showFoundAt(locales.EqualizerBands(), locales.EqualizerBandsDesc(), "", func() {
 			ui.DynamicOn(rev.Get, func(_ int) {
-				ui.Row().Style(style.Gap(12), style.Padding(16, 0)).Children(func() {
+				bands := ui.Row().Style(style.Gap(12), style.Padding(16, 0))
+				if k.phone {
+					bands.Style(style.Overflow(style.ScrollX))
+				}
+				bands.Children(func() {
 					band := func(key, label string, v float64, set func(float64)) {
 						sig := ui.NewSignal(v)
-						ui.Column().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						column := ui.Column().Style(style.Gap(6), style.Align(style.Center))
+						if k.phone {
+							column.Style(style.NoShrink(true), style.MinWidth(36))
+						}
+						column.Children(func() {
 							ui.Text(func() string { return eqGainLabel(sig.Get()) }).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
 							sl := s.bandSlider(key, locales.EqualizerBandDB(label), sig, -12, 12)
 							sl.OnChange(func() {
@@ -127,7 +135,9 @@ func (s *shell) equalizerSettings() {
 				})
 			})
 		})
-		s.headphoneEQRows()
+		if !onPhone || !s.phone.on {
+			s.headphoneEQRows()
+		}
 		// Spotify's audio plays in Spotify's own player, which no app may
 		// change: only the system's equalizer reaches it.
 		s.found("", locales.EqualizerSpotifyNote(), func() {
@@ -138,6 +148,9 @@ func (s *shell) equalizerSettings() {
 			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(12, 0), style.MaxWidth(720))
 		})
 	})
+	if onPhone && s.phone.on {
+		s.group(locales.HeadphoneEQ(), s.headphoneEQRows)
+	}
 }
 
 // spotifyEqualizer is Spotify's page on its equalizer, which says that its

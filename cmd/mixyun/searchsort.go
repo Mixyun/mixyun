@@ -76,7 +76,6 @@ func (s *shell) sortSelect(q, pivot string, scope int) string {
 		*chosen = sortBestMatch
 	}
 	if s.phone.on {
-		ui.Box().Style(style.Grow(1))
 		label := locales.TrackToolsSortBy() + " · " + sortLabel(*chosen)
 		b := s.iconButton("sort", "sort", label, *chosen != sortBestMatch, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
 		opts := s.phoneMenuOptions(b)

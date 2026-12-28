@@ -59,7 +59,7 @@ func (s *shell) nasSettings() {
 	n := &s.nas
 	n.ensureSignals()
 	title := locales.AccountSettingsNasTitle()
-	s.group(title, func() {
+	s.accountGroup(title, n.account.Folder != "", func() {
 		s.found(title, locales.AccountSettingsNasHint()+" fnOS 飞牛", func() {
 			ui.Show(func() bool { return n.expandedSig.Get() }, func() {
 				if n.cancel != nil {

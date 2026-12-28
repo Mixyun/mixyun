@@ -62,7 +62,7 @@ func TestPhoneSearchBarFollowsScroll(t *testing.T) {
 	}
 	tt.FingerUp(ui.Point{X: x, Y: 255})
 	tt.Advance(time.Second)
-	tap(s, tt, x, phoneSearchHeight/2)
+	tap(s, tt, x, phoneSearchHeading+phoneSearchHeight/2)
 	if !tt.Focused(label) {
 		t.Fatal("tap didn't focus the search field")
 	}
@@ -121,8 +121,8 @@ func TestPhoneSearchFilters(t *testing.T) {
 	source := find(services + locales.SearchAllServices())
 	sort := find(sortBy + locales.SearchSortBestMatch())
 	first := find("Spotify Cover")
-	if resultType.Y+resultType.H > source.Y || source.Y != sort.Y || sort.X+sort.W > 320 || first.Y+first.H > 640/2 {
-		t.Errorf("types should be above the source and sort controls: %v, %v, %v, first result %v", resultType, source, sort, first)
+	if source.Y+source.H > resultType.Y || resultType.Y != sort.Y || sort.X+sort.W > 320 || first.Y+first.H > 640/2 {
+		t.Errorf("source should be above the types and sort controls: %v, %v, %v, first result %v", resultType, source, sort, first)
 	}
 	if width := 2*s.lk.tileWidth() + s.lk.gap + 2*s.lk.gutter; width > 320 {
 		t.Errorf("two album cards need %v DIPs on a 320-DIP screen", width)

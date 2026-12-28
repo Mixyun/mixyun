@@ -5,6 +5,9 @@ import "github.com/egoist/mygo/ui"
 // MixMusic's icons, as the web interface had them: thin line glyphs with
 // square ends on a 24-unit grid, drawn in the text colour.
 var iconPaths = map[string]string{
+	"playing":      "M3 10v4M7.5 6v12M12 3v18M16.5 8v8M21 6v12",
+	"menu":         "M3.5 5.5h17M3.5 12h17M3.5 18.5h17",
+	"moon":         "M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z",
 	"home":         "M3.5 11 12 3.5l8.5 7.5M5.5 9.5V20h5v-6h3v6h5V9.5",
 	"search":       "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.2 15.2 20.5 20.5",
 	"sort":         "M4.5 6.5h15M4.5 12h11M4.5 17.5h7",
