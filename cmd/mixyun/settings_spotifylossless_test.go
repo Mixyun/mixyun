@@ -41,33 +41,35 @@ func TestSpotifyLosslessHint(t *testing.T) {
 	until(t, s, tt, "the search", func() bool { return tt.HasText(spotifyLossless(settings.SpotifyPlaybackMatch)) })
 }
 
-// TestPhoneSpotifyPlaybackChoices offers, in Settings › Content, a phone two ways for Spotify
-// tracks to play, on Spotify Connect and from YouTube Music, without a
-// computer's third, in MixMusic, turned off with a computer's reason: the
-// webview, which named WebKitGTK on Android (#1048). A computer keeps all
-// three.
+// Phones omit the desktop playback option. On desktop, a disabled
+// option always explains why; an available one only needs optional help.
 func TestPhoneSpotifyPlaybackChoices(t *testing.T) {
-	for _, phone := range []bool{true, false} {
-		func() {
-			defer func(was bool) { onPhone = was }(onPhone)
-			onPhone = phone
-			s := newTestShell(t)
-			// A phone's narrow window, a computer's wide one: a narrow one
-			// takes a phone's layout, which leaves out the reasons.
-			w := 1280
-			if phone {
-				w = 392
-			}
-			tt := testerOf(t, s, w, 1800)
-			show(s, tt, "/settings/content")
-			here := tt.HasText(s.lk.words(locales.PlaybackFromSpotify()))
-			why := tt.HasText(locales.PlaybackSpotifyNoWebKit()) || tt.HasText(locales.PlaybackSpotifyHere())
-			if !tt.HasText(s.lk.words(locales.PlaybackOnConnect())) || !tt.HasText(s.lk.words(locales.PlaybackFromYouTube())) {
-				t.Errorf("phone %v: Settings › Content lacks Connect or YouTube Music: %q", phone, tt.Texts())
-			}
-			if here == phone || why == phone {
-				t.Errorf("phone %v: the choice in MixMusic shows %v, its reason %v", phone, here, why)
-			}
-		}()
+	defer func(phone, here bool) { onPhone, spotifyPlaysHere = phone, here }(onPhone, spotifyPlaysHere)
+	for _, tc := range []struct {
+		phone, available bool
+		width            int
+	}{
+		{true, false, 392},
+		{false, false, 1280},
+		{false, true, 1280},
+	} {
+		onPhone, spotifyPlaysHere = tc.phone, tc.available
+		s := newTestShell(t)
+		tt := testerOf(t, s, tc.width, 1800)
+		show(s, tt, "/settings/content")
+		showsAll(t, tt, "Spotify choices", s.lk.words(locales.PlaybackOnConnect()), s.lk.words(locales.PlaybackFromYouTube()))
+		choice := s.lk.words(locales.PlaybackFromSpotify())
+		warning, help := locales.PlaybackSpotifyNoWebKit(), locales.PlaybackSpotifyHere()
+		switch {
+		case tc.phone:
+			showsOnly(t, tt, "phone", nil, []string{choice, warning, help})
+		case !tc.available:
+			showsOnly(t, tt, "unavailable", []string{choice, warning}, []string{help})
+		default:
+			showsOnly(t, tt, "available", []string{choice}, []string{warning, help})
+			click(t, s, tt, locales.SettingsShowHelp())
+			showsOnly(t, tt, "expanded", []string{choice, help}, []string{warning})
+		}
+		tt.Close()
 	}
 }
