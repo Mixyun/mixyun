@@ -57,7 +57,7 @@ func (s *shell) topBar(edges playbackEdges) {
 			}, func(_ barKey) { s.topBarHead(fade) })
 		})
 		if s.desktopPlaying() {
-			s.playbackExtras(speedOpen)
+			ui.DynamicOn(s.controlsKey, func(controlsKey) { s.playbackExtras(speedOpen) })
 		}
 		palette := s.buttonBase().Style(
 			style.Height(32), style.Padding(0, 8, 0, 8), style.Radius(k.round(32)), style.Cursor(style.CursorPointer),

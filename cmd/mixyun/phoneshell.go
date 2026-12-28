@@ -319,7 +319,7 @@ func (s *shell) phoneDock() {
 		}
 	})
 	s.phoneQueueSheet()
-	ui.DynamicOn(s.phoneQueueKey, func(phoneQueueKey) { s.phoneTrackSheet() })
+	ui.DynamicOn(s.queueViewKey, func(queueViewKey) { s.phoneTrackSheet() })
 }
 
 // phoneSearchShown tells whether the search box shows over the page: over

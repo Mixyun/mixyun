@@ -469,7 +469,7 @@ func (s *shell) serviceLibrary(key string,
 	s.servicePlaylistShelf(key, playlists.value, links, more)
 	if len(albums.value) > 0 {
 		s.shelf(key+"-albums", locales.LibraryAlbums(), func() {
-			s.albumShelfTiles(key+"-album", albums.value)
+			s.albumShelfTiles(key+"-albums", albums.value)
 		})
 	}
 	if len(artists.value) > 0 {

@@ -147,9 +147,10 @@ func (s *shell) roamModeSlider() {
 func (s *shell) roamPage() {
 	k := &s.lk
 	s.pageScroll(func() {
-		start := func() {
+		roaming := func() bool { s.playback.Queue.Get(); return s.p.State().Roaming }
+		start := func(active bool) {
 			label := locales.RoamStart()
-			if s.st.Roaming {
+			if active {
 				label = locales.RoamRestart()
 			}
 			if s.roamContext != nil {
@@ -167,9 +168,12 @@ func (s *shell) roamPage() {
 				s.iconButton("roam-prefs", "settings", locales.RoamPreferences(), false, 22).Style(style.Width(44), style.Height(44)).OnClick(prefs)
 			})
 			s.roamModeSlider()
-			ui.DynamicOn(func() bool { s.playback.Queue.Get(); return s.p.State().Roaming }, func(bool) { start() })
+			ui.DynamicOn(roaming, start)
 		} else {
-			s.discoveryHeader(locales.RoamTitle(), func() { start(); s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs) })
+			s.discoveryHeader(locales.RoamTitle(), func() {
+				ui.DynamicOn(roaming, start)
+				s.button("roam-prefs", locales.RoamPreferences(), false).OnClick(prefs)
+			})
 			s.roamModeSlider()
 		}
 		ui.DynamicOn(s.roamPageKey, func(string) {

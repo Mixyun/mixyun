@@ -152,7 +152,7 @@ func (s *shell) phoneQueueSheet() {
 			panel.Material(s.phoneFrost())
 		}
 		panel.Children(func() {
-			ui.DynamicOn(s.phoneQueueKey, func(phoneQueueKey) {
+			ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
 				ui.Box().Style(style.Width(36), style.Height(5), style.Radius(2.5), style.Background(k.muted.Alpha(0.45)), style.AlignSelf(style.Center), style.Margin(10, 0, 6), style.NoShrink(true))
 				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(0, 20, 8), style.Gap(8)).Children(func() {
 					k.labelWeight(ui.Text(locales.PlayerQueue()).Style(style.TextColor(k.text), style.FontSize(k.subtitleSize()), style.MinWidth(0), style.SingleLine(true)))
