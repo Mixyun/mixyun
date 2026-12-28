@@ -212,6 +212,7 @@ func TestStageBallNeedsTheNextLineTimedByWords(t *testing.T) {
 // while the ball is on, says what the chosen one does, and keeps the one
 // chosen.
 func TestLyricBallMotionSettings(t *testing.T) {
+	asLargeScreen(t)
 	s := newTestShell(t)
 	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3000)

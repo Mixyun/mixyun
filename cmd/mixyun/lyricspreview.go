@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 	"time"
 
@@ -13,14 +12,11 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// The preview in Settings › Appearance › Lyrics style shows the style, the
-// size of its text, the ball and its motion between lines as the full-screen
-// lyrics will, in small: made-up lines, sung one after another in a loop,
-// over the ground of the cover that plays, so that the user sees what each
-// setting does as it is changed. It draws its lines as the stage does
-// (stageLineView), and follows a made-up song's clock rather than the
-// player's: a clock that goes on from line to line, as the ball's flight from
-// one line to the next needs.
+// The preview in Settings › Lyrics style shows the style and the size of its
+// text as the lyrics page will, in small: made-up lines, sung one after
+// another in a loop, in the theme's ink, so that the user sees what each
+// setting does as it is changed. It follows a made-up song's clock rather
+// than the player's.
 
 // previewLines are the made-up lines in English, which the tests count the
 // lines the preview shows by; the app sings previewLinesOf.
@@ -38,8 +34,8 @@ const (
 	previewLineFor = 4000 * time.Millisecond
 	previewSung    = 2200 * time.Millisecond
 	// previewScale is how much smaller the preview's text is than the
-	// stage's, and previewHeight how tall the preview is.
-	previewScale  = 0.36
+	// page's, and previewHeight how tall the preview is.
+	previewScale  = 0.42
 	previewHeight = 176
 	// previewTick is how often the preview was built anew in immediate mode:
 	// as often as the player tells the time. The retained view follows its
@@ -65,8 +61,8 @@ func previewWordsOf(line int) []lyrics.Word {
 }
 
 // lyricPreview shows the preview: the line sung and the ones around it, in
-// the style and size set, with the ball if it's on, on the ground of the
-// cover playing. It follows a clock signal while it is in view.
+// the style and size set, in the theme's ink on the theme's surface. It
+// follows a clock signal while it is in view.
 func (s *shell) lyricPreview() {
 	c := ui.Current()
 	k := &s.lk
@@ -77,7 +73,8 @@ func (s *shell) lyricPreview() {
 	pos := ui.NewSignal(max(c.Now().Sub(ls.previewAt), 0))
 	box := ui.Box().Key("lyric-preview").Style(
 		mygostyle.Height(previewHeight), mygostyle.MaxWidth(560), mygostyle.Margin(14, 0),
-		mygostyle.Radius(14), mygostyle.Overflow(mygostyle.Clip), mygostyle.Background(mygostyle.RGB(0, 0, 0)),
+		mygostyle.Radius(14), mygostyle.Overflow(mygostyle.Clip),
+		mygostyle.Background(k.surface2), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.border),
 	).Label(locales.LyricsPreviewLabel())
 	box.Children(func() {
 		var cancelTick func()
@@ -98,20 +95,12 @@ func (s *shell) lyricPreview() {
 		})
 		tick(c.Now())
 		ui.Dynamic(func() {
-			cur, ok := s.currentTrack()
-			var b *ui.Bitmap
-			if ok && len(cur.Artwork) > 0 {
-				b = s.art.watch(artworkURL(cur.Artwork, 64), 64)
-			}
-			accent := k.accent
-			lyricStyle := s.lyricStyleFor(s.set.LyricsStyle)
-			box.Draw(func(p *ui.Painter, r ui.Rect) { paintStageGround(p, r, b, accent, lyricStyle.scrim) })
-			ball := s.lyricsBallOn()
+			style := s.lyricStyleFor(s.set.LyricsStyle)
+			size := k.size(style.size*float32(s.set.LyricsSize)) * previewScale
 			ui.DynamicOn(func() int { return int(pos.Get() / previewLineFor) }, func(active int) {
 				lines := previewLinesOf()
 				n := len(lines)
-				style := s.lyricStyleFor(s.set.LyricsStyle)
-				ui.Column().Style(mygostyle.Height(previewHeight), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(0, 14)).Children(func() {
+				ui.Column().Style(mygostyle.Height(previewHeight), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(0, 20)).Children(func() {
 					for d := -1; d <= 1; d++ {
 						line := active + d
 						if line < 0 {
@@ -122,28 +111,40 @@ func (s *shell) lyricPreview() {
 						if dist < 0 {
 							dist = -dist
 						}
-						v := stageLineView{
-							style: style, scale: previewScale, text: lines[line%n], key: "preview-" + strconv.Itoa((line%n+n)%n),
-							opacity: style.opacity(dist), blur: style.blurAt(dist), ball: ball,
-						}
-						if d == 0 {
-							v.words, v.active = previewWordsOf(line), true
-							v.stateFn = func() player.State {
-								return player.State{Playing: true, Position: pos.Get(), Speed: 1}
+						text := lines[line%n]
+						ui.Column().Style(
+							mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(style.opacity(dist)),
+						).Blur(func() float64 { return float64(style.blurAt(dist) * previewScale) }).Children(func() {
+							draw := func() ui.Element {
+								e := ui.Text(text).Style(
+									mygostyle.Font(style.family), mygostyle.FontSize(size),
+									mygostyle.FontWeight(mygostyle.Weight(style.weight)), mygostyle.LineHeight(style.leading),
+									mygostyle.TextColor(k.text),
+								)
+								if d != 0 {
+									return e
+								}
+								return s.sungTextWith(e, text, ui.Font{Family: style.family, Size: size, Weight: style.weight}, k.accent, k.text, previewWordsOf(line), 0, 0,
+									sungOptions{stateFn: func() player.State {
+										return player.State{Playing: true, Position: pos.Get(), Speed: 1}
+									}})
 							}
-							if ball {
-								v.rig, v.line, v.motion = &ls.previewBall, line, s.set.LyricsBallMotion
-								next := previewWordsOf(line + 1)
-								v.next = ballNext{ok: true, text: lines[(line+1)%n], word: next[0]}
+							if d == 0 && style.glow > 0 {
+								ui.Box().Children(func() {
+									ui.Text(text).Style(
+										mygostyle.Font(style.family), mygostyle.FontSize(size),
+										mygostyle.FontWeight(mygostyle.Weight(style.weight)), mygostyle.LineHeight(style.leading),
+										mygostyle.TextColor(k.accent.Alpha(0.45)),
+										mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0),
+									).Blur(style.glow * previewScale / 2).PassThrough(true)
+									draw()
+								})
+							} else {
+								draw()
 							}
-						}
-						s.stageLineView(v)
+						})
 					}
 				})
-				if ball {
-					// The ball flies over the lines, inside the preview.
-					ballOverlay(&ls.previewBall)
-				}
 			})
 		})
 	})

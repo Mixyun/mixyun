@@ -103,6 +103,7 @@ func TestPageRisesAndSettles(t *testing.T) {
 // TestStageOpensAndCloses opens the full-screen lyrics in a layout that
 // moves, and closes them: nothing asks for frames once they're still.
 func TestStageOpensAndCloses(t *testing.T) {
+	asLargeScreen(t)
 	s, tt := themed(t, "mix", settings.LayoutExpressive)
 	show(s, tt, "/stats")
 	if !tt.HasText(empty) {
@@ -134,12 +135,11 @@ func TestStageOpensAndCloses(t *testing.T) {
 // the view underneath during the close transition without blocking it, unmount
 // cleanly once settled, and reverse smoothly if re-opened mid-close.
 func TestStageTransitionClosesSmoothlyAndInterrupts(t *testing.T) {
-	defer func(was bool) { onPhone = was }(onPhone)
-	onPhone = true
+	asLargeScreen(t)
 	for _, layout := range []settings.Layout{settings.LayoutBlend, settings.LayoutTiles} {
 		t.Run(string(layout), func(t *testing.T) {
 			s, _ := themed(t, "mix", layout)
-			tt := testerOf(t, s, 390, 844)
+			tt := testerOf(t, s, 820, 1180)
 			emptyText := s.lk.words(empty)
 			show(s, tt, "/stats")
 			if !tt.HasText(emptyText) {

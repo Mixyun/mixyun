@@ -228,46 +228,41 @@ func TestPhoneSettingsLeaveOut(t *testing.T) {
 	}
 }
 
-// TestPhoneLyricsNoBall omits the bouncing ball from a phone's Settings, its
-// preview, and the full-screen lyrics (both upright and rotated on its side),
-// while keeping it on computers.
-func TestPhoneLyricsNoBall(t *testing.T) {
-	defer func(was bool) { onPhone = was }(onPhone)
-	for _, phone := range []bool{false, true} {
-		onPhone = phone
-		s := newTestShell(t)
-		tt := testerOf(t, s, 390, 4000)
-		show(s, tt, settingsPath("lyrics", ""))
-		for _, text := range []string{locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallMotion()} {
-			if got := tt.HasText(text); got == phone {
-				t.Errorf("on a phone %v, Settings > Lyrics shows %q %v", phone, text, got)
-			}
-		}
-		tt.Advance(previewTick)
-		tt.Frame()
-		if got := s.lyricsView.previewBall.has; got == phone {
-			t.Errorf("on a phone %v, the lyrics preview published a ball %v", phone, got)
-		}
-		for _, q := range []string{"bouncing ball", "boomerang"} {
-			none := slices.Contains(paneTexts(t, s, settingsPath("", q)), locales.SettingsNoMatch(q))
-			if none != phone {
-				t.Errorf("on a phone %v, searching settings for %q finds nothing %v", phone, q, none)
-			}
-		}
+// TestStageSettingsOnlyOnLargeScreens keeps the full-screen lyrics' bouncing
+// ball settings and search entries off desktop windows and phone-sized
+// layouts, showing them only on large-screen devices. The lyrics page
+// preview never publishes a ball: that belongs to the full-screen stage.
+func TestStageSettingsOnlyOnLargeScreens(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T)
+		w     int
+		want  bool
+	}{
+		{"desktop", func(t *testing.T) {}, 1280, false},
+		{"phone", func(t *testing.T) { asDevice(t, "android", 390, 844) }, 390, false},
+		{"large screen", func(t *testing.T) { asLargeScreen(t) }, 1280, true},
 	}
-
-	// Full-screen lyrics on a phone stay free of the bouncing ball both upright
-	// and rotated landscape, even with LyricsBall left at its default (true).
-	onPhone = true
-	for _, size := range [][2]int{{360, 800}, {800, 360}} {
-		s, _ := stageOn(t, stageSong, 14000*time.Millisecond, false)
-		tt := testerOf(t, s, size[0], size[1])
-		tt.Advance(time.Second)
-		if !s.set.LyricsBall {
-			t.Fatal("expected default LyricsBall setting to remain true")
-		}
-		if s.stage.ball.has {
-			t.Errorf("%dx%d on phone: full-screen lyrics published a bouncing ball", size[0], size[1])
-		}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			c.setup(t)
+			s := newTestShell(t)
+			tt := testerOf(t, s, c.w, 4000)
+			show(s, tt, settingsPath("lyrics", ""))
+			for _, text := range []string{locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallMotion()} {
+				if got := tt.HasText(text); got != c.want {
+					t.Errorf("%s: Settings > Lyrics shows %q %v", c.name, text, got)
+				}
+			}
+			tt.Advance(previewTick)
+			tt.Frame()
+			for _, q := range []string{"bouncing ball", "boomerang"} {
+				show(s, tt, settingsPath("", q))
+				found := !slices.Contains(tt.Texts(), locales.SettingsNoMatch(q))
+				if found != c.want {
+					t.Errorf("%s: searching settings for %q found %v, want %v", c.name, q, found, c.want)
+				}
+			}
+		})
 	}
 }

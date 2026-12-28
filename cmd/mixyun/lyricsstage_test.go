@@ -77,6 +77,7 @@ func stageOn(t *testing.T, lines []lyrics.Line, pos time.Duration, cover bool) (
 // none, for a nil src.
 func stageOnWith(t testing.TB, lines []lyrics.Line, pos time.Duration, src artSource) (*shell, *ui.Tester) {
 	t.Helper()
+	asLargeScreen(t)
 	s := newTestShell(t)
 	track := testTracks[0]
 	if src != nil {
@@ -244,6 +245,7 @@ func TestStagePaletteOverStage(t *testing.T) {
 
 // Open the stage from Now Playing and toggle it with the shortcut.
 func TestStageOpensFromTheLyrics(t *testing.T) {
+	asLargeScreen(t)
 	s, tt := sungIn(t, "en", stageSong, 15200*time.Millisecond)
 	if err := tt.Click("Full-screen lyrics"); err != nil {
 		t.Fatalf("Now Playing has no button for the stage: %v; the window shows %q", err, tt.Texts())
@@ -295,6 +297,7 @@ func TestStageInkReadsOnAnyCover(t *testing.T) {
 // a pointer does, and finds Space still plays and pauses and Enter does
 // nothing: no button of the stage, the close button included, takes them.
 func TestStageKeyboardOpen(t *testing.T) {
+	asLargeScreen(t)
 	s, tt := sungIn(t, "en", stageSong, 15200*time.Millisecond)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
@@ -433,9 +436,10 @@ func TestLyricCustomControls(t *testing.T) {
 	}
 }
 
-// TestLyricBallSwitch sets the bouncing ball from Settings: on in a new
-// install, and kept as the user leaves it.
+// TestLyricBallSwitch sets the bouncing ball from Settings on a large-screen
+// device, on in a new install, and kept as the user leaves it.
 func TestLyricBallSwitch(t *testing.T) {
+	asLargeScreen(t)
 	s := newTestShell(t)
 	tt := tester(t, s)
 	if !s.set.LyricsBall {
@@ -458,7 +462,7 @@ func TestLyricPreview(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	show(s, tt, "/settings/lyrics")
-	if _, ok := tt.Find("Preview of the full-screen lyrics"); !ok {
+	if _, ok := tt.Find(locales.LyricsPreviewLabel()); !ok {
 		t.Fatalf("Settings has no preview: %q", tt.Texts())
 	}
 	shown := func() (n int) {
@@ -506,6 +510,7 @@ func brightIn(img *image.RGBA, r ui.Rect) int {
 }
 
 func TestStageRomanizedWords(t *testing.T) {
+	asLargeScreen(t)
 	lines := []lyrics.Line{{TimeMs: 1000, Text: "종이 배", Words: []lyrics.Word{word("종이", 1000, 2000), word("배", 2000, 3000)}}}
 	s, tt := sungOn(t, "/now-playing", "ko", lines, 1500*time.Millisecond)
 	s.p.Toggle()
@@ -694,57 +699,71 @@ func TestStageFollowsTheWindow(t *testing.T) {
 	}
 }
 
-// TestStageUpright stacks the stage on a phone held upright: the cover
-// small, beside the title, at the top, and the lyrics across the width
-// under them, in smaller lines. A computer's stage left the lyrics a column
-// a third of the width, a word or two a line. The close button shows, and
-// the system's bar goes while the stage shows.
-func TestStageUpright(t *testing.T) {
-	asDevice(t, "android", 360, 800)
-	s, _ := stageOn(t, stageSong, 15200*time.Millisecond, false)
-	tt := testerOf(t, s, 360, 800)
-	// The status bar over the top, the home bar under the foot.
-	tt.SetInsets(24, 0, 48, 0)
-	tt.Advance(time.Second)
-	// The player bar under the stage shows the title too.
-	var head, closer ui.Rect
-	for _, a := range tt.AccessAll() {
-		switch {
-		case a.Name == "Midnight City" && a.Bounds.Y < 200:
-			head = a.Bounds
-		case a.Name == locales.LyricsStageClose():
-			closer = a.Bounds
+// TestStageOnlyOnLargeScreen offers the full-screen lyrics only on large-
+// screen devices, tablets, unfolded foldables and TVs: a desktop window and
+// a phone-sized layout leave out its button, command, settings group and
+// opening, while a wide mobile window keeps them.
+func TestStageOnlyOnLargeScreen(t *testing.T) {
+	hasStageCommand := func(s *shell) bool {
+		for _, c := range s.commands() {
+			if c.id == "view.lyricsStage" {
+				return true
+			}
 		}
+		return false
 	}
-	if head.H == 0 || head.Y < 24 {
-		t.Errorf("the title isn't at the top, under the status bar: at %v", head)
-	}
-	if closer.H == 0 || closer.Y < 24 || closer.Y+closer.H < head.Y {
-		t.Errorf("the close button lies at %v, the title at %v", closer, head)
-	}
-	r, ok := tt.Find("Lifts me, sets me down again")
-	if !ok {
-		t.Fatalf("the next line doesn't show: %q", tt.Texts())
-	}
-	// A line of the default style is 51 DIPs high on a computer: on a phone,
-	// this one takes two lines at most, from the start of the window.
-	if r.X > 40 || r.H > 100 {
-		t.Errorf("the line lies at %v, not across the width", r)
-	}
-	if d := stageMid(t, tt, "Slow wind over the pier") - float32(800)/2; stageAbs(d) > 80 {
-		t.Errorf("the line sung lies %v from the middle", d)
-	}
-	if err := tt.Click(locales.LyricsStageClose()); err != nil {
-		t.Fatalf("closing: %v", err)
-	}
-	tt.Frame()
-	if s.stageOpenSignal().Peek() {
-		t.Error("closed, the stage still shows")
-	}
+	t.Run("desktop", func(t *testing.T) {
+		s := newTestShell(t)
+		tt := tester(t, s)
+		show(s, tt, "/settings/lyrics")
+		if s.stageAvailable() || hasStageCommand(s) {
+			t.Errorf("a desktop offers the stage: available %v, command %v", s.stageAvailable(), hasStageCommand(s))
+		}
+		for _, text := range []string{locales.LyricStyleSettingsBall(), s.lk.words(locales.LyricsFullScreen())} {
+			if tt.HasText(text) {
+				t.Errorf("a desktop's lyrics settings show %q: %q", text, tt.Texts())
+			}
+		}
+		s.toggleStage()
+		if s.stageOpenSignal().Peek() {
+			t.Error("the stage opened on a desktop")
+		}
+	})
+	t.Run("narrow phone", func(t *testing.T) {
+		asDevice(t, "android", 390, 844)
+		s := newTestShell(t)
+		tt := testerOf(t, s, 390, 844)
+		show(s, tt, "/settings/lyrics")
+		if s.stageAvailable() || hasStageCommand(s) {
+			t.Errorf("a phone offers the stage: available %v, command %v", s.stageAvailable(), hasStageCommand(s))
+		}
+		for _, text := range []string{locales.LyricStyleSettingsBall(), s.lk.words(locales.LyricsFullScreen())} {
+			if tt.HasText(text) {
+				t.Errorf("a phone's lyrics settings show %q: %q", text, tt.Texts())
+			}
+		}
+		s.toggleStage()
+		if s.stageOpenSignal().Peek() {
+			t.Error("the stage opened on a phone")
+		}
+	})
+	t.Run("large screen", func(t *testing.T) {
+		asLargeScreen(t)
+		s := newTestShell(t)
+		tt := tester(t, s)
+		show(s, tt, "/settings/lyrics")
+		if !s.stageAvailable() || !hasStageCommand(s) {
+			t.Errorf("a large screen lacks the stage: available %v, command %v", s.stageAvailable(), hasStageCommand(s))
+		}
+		if !tt.HasText(locales.LyricStyleSettingsBall()) || !tt.HasText(s.lk.words(locales.LyricsFullScreen())) {
+			t.Errorf("a large screen's lyrics settings lack the stage's group: %q", tt.Texts())
+		}
+	})
 }
 
 // TestStageWithoutATrack shows nothing, and says why.
 func TestStageWithoutATrack(t *testing.T) {
+	asLargeScreen(t)
 	s := newTestShell(t)
 	s.toggleStage()
 	if s.stageOpenSignal().Peek() {

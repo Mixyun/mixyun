@@ -55,6 +55,9 @@ func (s *shell) commands() []command {
 	if onPhone {
 		cmds = slices.DeleteFunc(cmds, func(c command) bool { return computerCommands[c.id] })
 	}
+	if !s.stageAvailable() {
+		cmds = slices.DeleteFunc(cmds, func(c command) bool { return c.id == "view.lyricsStage" })
+	}
 	return cmds
 }
 
@@ -143,6 +146,9 @@ func (s *shell) shortcutCommands(yield func(command) bool) {
 	for _, list := range [][]command{s.keyCommands, s.themeCommands, s.styleKeys} {
 		for _, cmd := range list {
 			if onPhone && computerCommands[cmd.id] {
+				continue
+			}
+			if !s.stageAvailable() && cmd.id == "view.lyricsStage" {
 				continue
 			}
 			if !yield(cmd) {

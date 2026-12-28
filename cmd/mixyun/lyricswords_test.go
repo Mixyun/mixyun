@@ -30,15 +30,16 @@ func word(text string, start, end int) lyrics.Word {
 	return lyrics.Word{Text: text, StartMs: start, EndMs: end}
 }
 
-// TestNowPlayingUsesCustomLyricsStyle checks that the custom lyrics style
-// shapes the now playing page too: its face, weight, line height and size,
-// while the built-in styles keep the page as it was.
-func TestNowPlayingUsesCustomLyricsStyle(t *testing.T) {
+// TestNowPlayingUsesLyricStyle checks that the lyric style shapes the now
+// playing page, built-in presets and custom alike: its face, weight, size
+// and the text size setting, in the theme's ink.
+func TestNowPlayingUsesLyricStyle(t *testing.T) {
 	s, tt := sungIn(t, "en", stageSong, 15200*time.Millisecond)
-	base := s.lyricsView.pageLayout.size
 	if s.set.LyricsStyle != settings.LyricStyleSpotlight {
 		t.Fatalf("a new install's style is %q, not Spotlight", s.set.LyricsStyle)
 	}
+	// The width-fitted size before the style's own scale.
+	base := s.lyricsView.pageLayout.size / lyricStyleOf(settings.LyricStyleSpotlight).pageScale()
 	s.set.LyricsStyle = settings.LyricStyleCustom
 	c := settings.DefaultLyricCustom()
 	c.Face, c.Weight, c.Leading = settings.LyricFaceQuicksand, 500, 1.5
@@ -66,16 +67,17 @@ func TestNowPlayingUsesCustomLyricsStyle(t *testing.T) {
 	if stageAbs(r.W-wantW) > 2 {
 		t.Errorf("the page sets %q %v wide, not Quicksand at weight 500, %v wide", text, r.W, wantW)
 	}
-	// Built-in styles keep the page's own typography.
+	// A built-in style shapes the page too.
 	s.set.LyricsStyle = settings.LyricStyleBold
+	s.set.LyricsSize = 1
 	s.refreshPageView()
 	s.refreshChrome()
 	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
-	if got := s.lyricsView.pageLayout.size; stageAbs(got-base) > 0.5 {
-		t.Errorf("a built-in style changed the page's lyrics size to %v, from %v", got, base)
+	if got, want := s.lyricsView.pageLayout.size, base*lyricStyleOf(settings.LyricStyleBold).pageScale(); stageAbs(got-want) > 0.5 {
+		t.Errorf("Bold sets the page's lyrics at %v, not %v", got, want)
 	}
 }
 

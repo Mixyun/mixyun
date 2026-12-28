@@ -181,6 +181,9 @@ func (s *shell) applyPhoneSize(w, h float32) {
 		s.phone.stacks[s.phone.tab] = phoneStack{}
 	}
 	s.phone.on = on
+	if on && s.stage.open != nil && s.stage.open.Peek() {
+		s.stage.open.Set(false)
+	}
 	s.phoneLook(on)
 	if on {
 		// Fit two cover cards across even on the narrowest phones, including

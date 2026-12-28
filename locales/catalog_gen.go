@@ -13638,13 +13638,13 @@ func (msgs Messages) LyricCustomCover() string {
 	return Catalog.Format(msgs.locale, "lyricCustomCover", nil)
 }
 
-// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the lyrics on the now playing page and in full screen.…"
+// LyricCustomDesc says "Shape the lyrics page's face, spacing, fade, blur, glow and cover corners. The preview follows each change."
 // in the language the app shows.
 func LyricCustomDesc() string {
 	return Catalog.Say("lyricCustomDesc", nil)
 }
 
-// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the lyrics on the now playing page and in full screen.…"
+// LyricCustomDesc says "Shape the lyrics page's face, spacing, fade, blur, glow and cover corners. The preview follows each change."
 // in the language of msgs.
 func (msgs Messages) LyricCustomDesc() string {
 	return Catalog.Format(msgs.locale, "lyricCustomDesc", nil)
@@ -13926,13 +13926,13 @@ func (msgs Messages) LyricStyleSettingsPreview() string {
 	return Catalog.Format(msgs.locale, "lyricStyleSettingsPreview", nil)
 }
 
-// LyricStyleSettingsPreviewDesc says "how the full-screen lyrics look in the style, size and ball set"
+// LyricStyleSettingsPreviewDesc says "how the lyrics page looks in the style and size set"
 // in the language the app shows.
 func LyricStyleSettingsPreviewDesc() string {
 	return Catalog.Say("lyricStyleSettingsPreviewDesc", nil)
 }
 
-// LyricStyleSettingsPreviewDesc says "how the full-screen lyrics look in the style, size and ball set"
+// LyricStyleSettingsPreviewDesc says "how the lyrics page looks in the style and size set"
 // in the language of msgs.
 func (msgs Messages) LyricStyleSettingsPreviewDesc() string {
 	return Catalog.Format(msgs.locale, "lyricStyleSettingsPreviewDesc", nil)
@@ -15354,13 +15354,13 @@ func (msgs Messages) LyricsPreferWordsDescription() string {
 	return Catalog.Format(msgs.locale, "lyricsPreferWordsDescription", nil)
 }
 
-// LyricsPreviewLabel says "Preview of the full-screen lyrics"
+// LyricsPreviewLabel says "Preview of the lyrics page"
 // in the language the app shows.
 func LyricsPreviewLabel() string {
 	return Catalog.Say("lyricsPreviewLabel", nil)
 }
 
-// LyricsPreviewLabel says "Preview of the full-screen lyrics"
+// LyricsPreviewLabel says "Preview of the lyrics page"
 // in the language of msgs.
 func (msgs Messages) LyricsPreviewLabel() string {
 	return Catalog.Format(msgs.locale, "lyricsPreviewLabel", nil)

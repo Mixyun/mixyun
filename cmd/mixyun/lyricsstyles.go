@@ -8,11 +8,12 @@ import (
 	"github.com/fzn0x/mixmusic/locales"
 )
 
-// lyricStyle is how the full-screen lyrics (lyricsstage.go) look in one
-// style: what their lines are set in, how those away from the line sung
-// fade and blur, and the glow of the words sung. The theme's colours don't
-// reach them: the stage sets its own ink over the cover. A style is data:
-// the stage draws all of them the same way.
+// lyricStyle is how the lyrics look in one style, on the lyrics page
+// (panel.go) and in the full-screen stage for large screens
+// (lyricsstage.go): what their lines are set in, how those away from the
+// line sung fade and blur, and the glow of the words sung. The page keeps
+// the theme's ink; the stage sets its own white ink over the cover. A style
+// is data: both draw all of them the same way.
 type lyricStyle struct {
 	id settings.LyricStyle
 	// family, weight and size set the line sung now, size in rem, as
@@ -38,6 +39,11 @@ type lyricStyle struct {
 	// which a test checks.
 	cover, scrim float32
 }
+
+// pageReferenceSize is the size a style scales the lyrics page's
+// width-fitted text by: its own size relative to the custom style's 2.4
+// rem. The stage uses each style's size directly.
+const pageReferenceSize = 2.4
 
 // lyricStyles are the styles, in the order of settings.LyricStyles: a test
 // keeps the two the same. The custom style is the default shape of
@@ -143,7 +149,7 @@ func lyricStyleOfCustom(c settings.LyricCustom) lyricStyle {
 	c = c.Clean()
 	return lyricStyle{
 		id: settings.LyricStyleCustom, family: lyricFace(c.Face), weight: c.Weight,
-		size: 2.4, leading: float32(c.Leading),
+		size: pageReferenceSize, leading: float32(c.Leading),
 		dim: float32(c.Dim), fade: float32(c.Fade), floor: float32(c.Floor),
 		blur: float32(c.Blur), maxBlur: float32(c.MaxBlur), glow: float32(c.Glow),
 		cover: float32(c.Cover), scrim: float32(c.Scrim),
@@ -163,6 +169,11 @@ func lyricStyleWith(id settings.LyricStyle, c settings.LyricCustom) lyricStyle {
 func (s *shell) lyricStyleFor(id settings.LyricStyle) lyricStyle {
 	return lyricStyleWith(id, s.set.LyricsCustom)
 }
+
+// pageScale is how the style sizes the lyrics page's width-fitted text:
+// its own size relative to the custom style's, which the page has long
+// set its own fit by.
+func (st lyricStyle) pageScale() float32 { return st.size / pageReferenceSize }
 
 // opacity is how opaque the line is that lies dist lines from the one sung:
 // whole for the line sung, the style's dim for its neighbours, and less

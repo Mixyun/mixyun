@@ -66,6 +66,7 @@ func TestLyricSizeSliderReachesTheEnds(t *testing.T) {
 // kanji download or couldn't, to the lyrics panel: the full-screen lyrics
 // show the lyrics alone, kanji as they are until the readings come.
 func TestStageRomajiNotes(t *testing.T) {
+	asLargeScreen(t)
 	g := &gate{open: make(chan struct{}), answer: func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }}
 	s, tt := romajiFrom(t, g)
 	const downloading = "The readings of kanji are downloading: kanji show as they are until then."
@@ -124,11 +125,10 @@ func TestStageBallRoomNeedsSyncedLyrics(t *testing.T) {
 	}
 }
 
-// TestStageShortcutCanBeChanged gives the full-screen lyrics other keys from
-// Settings › Shortcuts, as any command has: Ctrl+Shift+F is taken by some
-// input methods on Windows. The old keys then open nothing, and the new ones
-// open the stage.
-func TestStageShortcutCanBeChanged(t *testing.T) {
+// TestStageShortcutGoneOnDesktop leaves the full-screen lyrics out of a
+// desktop's Settings › Shortcuts and keyboard shortcuts: the mode belongs to
+// large-screen devices.
+func TestStageShortcutGoneOnDesktop(t *testing.T) {
 	s := newTestShell(t)
 	track := testTracks[0]
 	s.loads["lyrics:"+track.ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Source: "Unison", Language: "en", Lines: stageSong}}
@@ -136,26 +136,13 @@ func TestStageShortcutCanBeChanged(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
 	tt := testerOf(t, s, 1280, 4000)
 	show(s, tt, "/settings/shortcuts")
-	if !tt.HasText("Show or hide the full-screen lyrics") {
-		t.Fatalf("Settings › Shortcuts doesn't list the full-screen lyrics: %q", tt.Texts())
-	}
-	if err := tt.Click("change the shortcut of Show or hide the full-screen lyrics"); err != nil {
-		t.Fatalf("the full-screen lyrics have no shortcut to change: %v", err)
-	}
-	tt.Key(ui.Cmd|ui.Alt, ui.KeyF)
-	if got := s.set.Shortcuts["view.lyricsStage"]; got != "Mod+Alt+F" {
-		t.Fatalf("the shortcut is %q, not Mod+Alt+F; shortcuts %v", got, s.set.Shortcuts)
+	if tt.HasText("Show or hide the full-screen lyrics") {
+		t.Fatalf("a desktop's Settings › Shortcuts lists the full-screen lyrics: %q", tt.Texts())
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	s.drain()
 	tt.Frame()
 	if s.stageOpenSignal().Peek() {
-		t.Error("the keys given up still open the full-screen lyrics")
-	}
-	tt.Key(ui.Cmd|ui.Alt, ui.KeyF)
-	s.drain()
-	tt.Frame()
-	if !s.stageOpenSignal().Peek() {
-		t.Error("the new keys don't open the full-screen lyrics")
+		t.Error("a desktop shortcut opened the full-screen lyrics")
 	}
 }

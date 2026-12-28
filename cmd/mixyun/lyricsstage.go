@@ -19,8 +19,9 @@ import (
 // in the queue (lyricsstageside.go). The lines are those of Now Playing's
 // lyrics (lyricsWith): the same lyrics, the same translation and
 // romanization the user chose there, and a click on a line plays the song
-// from there. The stage has no controls for its style, the size of its text
-// or its ball: those are Settings', with a preview.
+// from there. The stage is offered only on large-screen devices
+// (stageAvailable): tablets, unfolded foldables and TVs. It has no controls
+// for its style, the size of its text or its ball: those are Settings'.
 //
 // The stage sets its own ink, white over the dark ground, whatever the
 // theme: a light theme's black text would not read on the cover.
@@ -82,9 +83,15 @@ func (s *shell) stageOpenSignal() *ui.Signal[bool] {
 	return s.stage.open
 }
 
-// lyricsBallOn reports whether the bouncing ball shows over the lyrics:
-// phones omit it in Settings, the preview, and the full-screen stage.
-func (s *shell) lyricsBallOn() bool { return !onPhone && s.set.LyricsBall }
+// stageAvailable reports whether the full-screen lyrics are offered: only
+// on large screens, tablets, unfolded foldables and TVs, in the mobile app
+// with a window wider than a phone's. Desktop builds leave the mode out for
+// large-screen devices; narrow phone layouts don't show it.
+func (s *shell) stageAvailable() bool { return onPhone && !s.phone.on }
+
+// lyricsBallOn reports whether the bouncing ball shows over the full-screen
+// lyrics, for the large-screen devices that offer them.
+func (s *shell) lyricsBallOn() bool { return s.stageAvailable() && s.set.LyricsBall }
 
 // lineScale is the scale of the stage's lines, 1 before the stage set one.
 func (st *stageState) lineScale() float32 {
@@ -117,8 +124,12 @@ type stageLook struct {
 }
 
 // toggleStage shows the stage, or hides it. Nothing playing, and a podcast's
-// episode, have no lyrics to show.
+// episode, have no lyrics to show. It is offered only on large screens
+// (stageAvailable).
 func (s *shell) toggleStage() {
+	if !s.stageAvailable() {
+		return
+	}
 	open := s.stageOpenSignal()
 	if open.Peek() {
 		open.Set(false)
@@ -157,10 +168,6 @@ type stageKey struct {
 // lyricStage shows the stage over the window while it is open.
 func (s *shell) lyricStage(window ui.Element) {
 	c := ui.Current()
-	ui.Box().Key("lyric-hooks").Style(
-		mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0),
-		mygostyle.Width(1), mygostyle.Height(1), mygostyle.Invisible(true),
-	).Children(func() { s.hookFrame() })
 	open := s.stageOpenSignal()
 	st := &s.stage
 	shownSig := ui.NewSignal(false)
@@ -308,7 +315,7 @@ func (s *shell) lyricStage(window ui.Element) {
 						}
 						panel.Style(ui.LivePose(func() mygostyle.Transform {
 							p := progress.Get()
-							if onPhone || w < phoneWidth {
+							if w < phoneWidth {
 								return mygostyle.Transform{YPercent: 10 * (1 - p), Scale: 0.95 + 0.05*p}
 							}
 							return mygostyle.Transform{Y: 20 * (1 - p), Scale: 0.96 + 0.04*p}
@@ -325,6 +332,7 @@ func (s *shell) lyricStage(window ui.Element) {
 								s.stageClose(top + 28)
 								return
 							}
+
 							margin := max(24, 0.03*w)
 							left := min(max(0.26*w, 190), 380)
 							cover := min(left, 0.42*h)

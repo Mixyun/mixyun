@@ -116,37 +116,28 @@ func TestTabletAndComputerTurnFreely(t *testing.T) {
 	})
 }
 
-// TestLyricsStageTurnsThePhone lets a phone's screen turn every way while
-// the lyrics stage shows (#916), which stays as the phone turns on its side
-// and its window lays out two panes beneath; closed, the phone is upright
-// again. A tablet, which turns freely, is asked nothing more.
-func TestLyricsStageTurnsThePhone(t *testing.T) {
-	upright, free := mygo.OrientationPortrait, mygo.OrientationAny
-	screen, ready := [2]int{390, 844}, true
-	s, asked := screenTurns(t, true, &screen, &ready)
-	s.p.PlayTracks(testTracks[:1], 0)
-	s.settle(t, func(st player.State) bool { return st.Playing })
-	tt := testerOf(t, s, 390, 844)
-	tt.Frame()
-	s.toggleStage()
-	tt.Frame()
-	if want := []mygo.Orientation{upright, free}; !slices.Equal(*asked, want) {
-		t.Fatalf("with the lyrics stage, the screen was asked %v, want %v", *asked, want)
-	}
-	screen = [2]int{844, 390}
-	tt.Resize(844, 390)
-	tt.Frame()
-	if !s.stageOpenSignal().Peek() || s.phone.on {
-		t.Errorf("on its side: the stage open %v, the phone's layout %v", s.stageOpenSignal().Peek(), s.phone.on)
-	}
-	if want := []mygo.Orientation{upright, free}; !slices.Equal(*asked, want) {
-		t.Errorf("turned on its side, the screen was asked %v, want %v", *asked, want)
-	}
-	s.toggleStage()
-	tt.Frame()
-	if want := []mygo.Orientation{upright, free, upright}; !slices.Equal(*asked, want) {
-		t.Errorf("the stage closed, the screen was asked %v, want %v", *asked, want)
-	}
+// TestLyricsStageOnlyOnLargeScreens keeps the lyrics stage off a phone,
+// which stays upright, and offers it on a tablet, which turns freely and is
+// asked nothing more.
+func TestLyricsStageOnlyOnLargeScreens(t *testing.T) {
+	upright := mygo.OrientationPortrait
+	t.Run("phone", func(t *testing.T) {
+		screen, ready := [2]int{390, 844}, true
+		s, asked := screenTurns(t, true, &screen, &ready)
+		s.p.PlayTracks(testTracks[:1], 0)
+		s.settle(t, func(st player.State) bool { return st.Playing })
+		tt := testerOf(t, s, 390, 844)
+		tt.Frame()
+		s.turnScreen(390, 844)
+		s.toggleStage()
+		tt.Frame()
+		if s.stageOpenSignal().Peek() {
+			t.Error("the lyrics stage opened on a phone")
+		}
+		if want := []mygo.Orientation{upright}; !slices.Equal(*asked, want) {
+			t.Errorf("a phone's screen was asked %v, want %v", *asked, want)
+		}
+	})
 
 	t.Run("tablet", func(t *testing.T) {
 		screen, ready := [2]int{820, 1180}, true
@@ -157,6 +148,9 @@ func TestLyricsStageTurnsThePhone(t *testing.T) {
 		tt.Frame()
 		s.toggleStage()
 		tt.Frame()
+		if !s.stageOpenSignal().Peek() {
+			t.Fatal("the lyrics stage didn't open on a tablet")
+		}
 		s.toggleStage()
 		tt.Frame()
 		if len(*asked) != 0 {

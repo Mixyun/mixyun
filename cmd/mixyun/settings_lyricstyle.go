@@ -40,10 +40,11 @@ func lyricFaceLabel(id string) string {
 	return locales.LyricCustomFaceSelawik()
 }
 
-// lyricStyleSettings choose how the full-screen lyrics look: their style, the
-// size of their text and whether a ball hops over the words, with a preview
-// of what the three make, and show them. When the style is the user's own,
-// its controls sit above the preview.
+// lyricStyleSettings choose how the lyrics page looks: their style and the
+// size of their text, with a preview of what the two make. When the style is
+// the user's own, its controls sit above the preview. Large-screen devices
+// also get the full-screen lyrics' own group, with the bouncing ball and
+// the button that shows them.
 func (s *shell) lyricStyleSettings() {
 	s.group(locales.LyricStyleSettingsGroup(), func() {
 		stylev := slices.Index(settings.LyricStyles, s.set.LyricsStyle)
@@ -64,11 +65,7 @@ func (s *shell) lyricStyleSettings() {
 		})
 		custom := slices.Index(settings.LyricStyles, settings.LyricStyleCustom)
 		ui.Show(func() bool { return styleSig.Get() == custom }, func() { s.lyricCustomSettings() })
-		previewDesc := locales.LyricStyleSettingsPreviewDesc()
-		if onPhone {
-			previewDesc = locales.LyricsFullScreen()
-		}
-		s.found(locales.LyricStyleSettingsPreview(), previewDesc, func() { s.lyricPreview() })
+		s.found(locales.LyricStyleSettingsPreview(), locales.LyricStyleSettingsPreviewDesc(), func() { s.lyricPreview() })
 		pct := ui.NewSignal(math.Round(s.set.LyricsSize * 100))
 		s.valueRow(locales.LyricStyleSettingsSize(),
 			locales.LyricStyleSettingsSizePercent(int(s.set.LyricsSize*100+0.5)),
@@ -83,36 +80,39 @@ func (s *shell) lyricStyleSettings() {
 					s.save()
 				})
 			}, "font")
-		if !onPhone {
-			ball := ui.NewSignal(s.set.LyricsBall)
-			s.helpRow(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
-				el := s.pointerKeys(ui.Switch(ball, "").Label(locales.LyricStyleSettingsBallShow()))
-				el.OnChange(func() {
-					s.set.LyricsBall = ball.Peek()
-					s.save()
-				})
-			}, "karaoke")
-			ui.Show(ball, func() {
-				// How the ball goes from a line to the next: one motion, or a
-				// different one for each line.
-				labels, chosen := make([]string, len(ballMotions)), ""
-				for i, m := range ballMotions {
-					labels[i] = m.name()
-					if m.id == s.set.LyricsBallMotion {
-						chosen = m.name()
-					}
-				}
-				s.helpRow(locales.LyricStyleSettingsBallMotion(), ballMotionOf(s.set.LyricsBallMotion).about(), func() {
-					s.settingsSelect(chosen, labels, locales.LyricStyleSettingsBallMotionLabel(), func(v string) {
-						if i := slices.Index(labels, v); i >= 0 {
-							s.set.LyricsBallMotion = ballMotions[i].id
-							s.save()
-						}
-					}).Style(style.Width(200))
-				}, "boomerang", "loop", "motion", "animation")
+	})
+	if !s.stageAvailable() {
+		return
+	}
+	s.group(locales.LyricsFullScreen(), func() {
+		ball := ui.NewSignal(s.set.LyricsBall)
+		s.helpRow(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
+			el := s.pointerKeys(ui.Switch(ball, "").Label(locales.LyricStyleSettingsBallShow()))
+			el.OnChange(func() {
+				s.set.LyricsBall = ball.Peek()
+				s.save()
 			})
-		}
-		s.plainRow(locales.LyricsFullScreen(), locales.LyricStyleSettingsStageDesc(), func() {
+		}, "karaoke")
+		ui.Show(ball, func() {
+			// How the ball goes from a line to the next: one motion, or a
+			// different one for each line.
+			labels, chosen := make([]string, len(ballMotions)), ""
+			for i, m := range ballMotions {
+				labels[i] = m.name()
+				if m.id == s.set.LyricsBallMotion {
+					chosen = m.name()
+				}
+			}
+			s.helpRow(locales.LyricStyleSettingsBallMotion(), ballMotionOf(s.set.LyricsBallMotion).about(), func() {
+				s.settingsSelect(chosen, labels, locales.LyricStyleSettingsBallMotionLabel(), func(v string) {
+					if i := slices.Index(labels, v); i >= 0 {
+						s.set.LyricsBallMotion = ballMotions[i].id
+						s.save()
+					}
+				}).Style(style.Width(200))
+			}, "boomerang", "loop", "motion", "animation")
+		})
+		s.plainRow(locales.CmdViewLyricsStage(), locales.LyricStyleSettingsStageDesc(), func() {
 			s.button("lyric-stage-show", locales.LyricStyleSettingsStageShow(), false).OnClick(func() {
 				s.toggleStage()
 			})

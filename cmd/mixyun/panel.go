@@ -434,9 +434,8 @@ type lyricsState struct {
 	// stage is the full-screen lyrics' (lyricsstage.go).
 	stage lyricsScroll
 	// previewAt is when the preview's made-up song started, in Settings
-	// (lyricspreview.go), and previewBall what its line tells its ball.
-	previewAt   time.Time
-	previewBall ballRig
+	// (lyricspreview.go).
+	previewAt time.Time
 	// system is the system's language, and languages the choices of the
 	// language lyrics translate to, once asked for.
 	system    string
@@ -604,13 +603,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		sheetLook := *k
 		k = &sheetLook
 	}
-	// The custom lyrics style shapes the now playing page and the phone's
-	// lyrics sheet too, in the theme's ink: its face, weight, line height,
-	// fade and blur, and the page's glow. The stage's scrim stays its own.
-	pageStyled := where != "stage" && s.set.LyricsStyle == settings.LyricStyleCustom
+	// The chosen lyric style shapes the now playing page and the phone's
+	// lyrics sheet, in the theme's ink: its face, weight, line height, fade,
+	// blur and the page's glow. The full-screen stage, for large screens,
+	// draws the same style in its own white ink over the cover.
+	pageStyled := where != "stage"
 	var pageStyle lyricStyle
 	if pageStyled {
-		pageStyle = s.lyricStyleFor(settings.LyricStyleCustom)
+		pageStyle = s.lyricStyleFor(s.set.LyricsStyle)
 	}
 	cur, ok := s.currentTrack()
 	if !ok {
@@ -749,7 +749,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	largePage := where == "page"
 	scale := float32(1)
 	if pageStyled {
-		scale = float32(s.set.LyricsSize)
+		scale = float32(s.set.LyricsSize) * pageStyle.pageScale()
 	}
 	spacing := float32(1)
 	if pageStyled {

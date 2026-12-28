@@ -100,7 +100,15 @@ func (s *shell) view() {
 		// Keep the sheet's drag and entrance animation alive across playback updates.
 		ui.Show(func() bool { return c.Size().Get().Width < phoneWidth }, s.nowSheet)
 	})
-	s.lyricStage(root)
+	// Frame hooks drive what follows playback without rebuilding the view,
+	// on every device, whether or not the stage is offered.
+	ui.Box().Key("lyric-hooks").Style(
+		style.Position(style.Absolute), style.Top(0), style.Left(0),
+		style.Width(1), style.Height(1), style.Invisible(true),
+	).Children(func() { s.hookFrame() })
+	if s.stageAvailable() {
+		s.lyricStage(root)
+	}
 	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })
 }
 

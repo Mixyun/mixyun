@@ -21,6 +21,7 @@ func stageQueueOn(t *testing.T) (*shell, *ui.Tester) { return stageQueueWith(t, 
 // none, for a nil src.
 func stageQueueWith(t *testing.T, src artSource) (*shell, *ui.Tester) {
 	t.Helper()
+	asLargeScreen(t)
 	s := newTestShell(t)
 	tracks := slices.Clone(testTracks)
 	if src != nil {
