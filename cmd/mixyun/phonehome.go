@@ -26,7 +26,7 @@ func (s *shell) phoneHomeMusic(last *media.Track, liked, mixes string) {
 
 func (s *shell) phoneResumeCard(t media.Track) {
 	k := &s.lk
-	card := s.buttonBase().Key("tile-last").Label(locales.HomePlayAgain(t.Title)).Style(style.Radius(20), style.Padding(12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Margin(0, 0, 10), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.accent, 0.16), To: k.surface, Angle: 112}))
+	card := s.buttonBase().Key("tile-last").Label(locales.HomePlayAgain(t.Title)).Style(style.Radius(20), style.Padding(12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Margin(0, 0, 10), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.text, 0.045), To: k.surface, Angle: 112}))
 	s.pressMotion(card, 0.98)
 	card.OnClick(func() {
 		if cur, ok := s.st.Current(); ok && cur.Track.ID == t.ID {
@@ -59,7 +59,7 @@ func (s *shell) phoneMusicLink(key, title, caption string, glyph *ui.SVG, path s
 	s.pressMotion(b, 0.96)
 	b.OnClick(func() { s.tick(feelSelection); s.navigate(path) })
 	b.Children(func() {
-		ui.Icon(glyph).Style(style.TextColor(k.accent), style.FontSize(21), style.NoShrink(true))
+		ui.Icon(glyph).Style(style.TextColor(k.text), style.FontSize(21), style.NoShrink(true))
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			k.labelWeight(ui.Text(k.words(title)).Style(style.FontSize(k.bodySize()), style.MaxLines(2)))
 			if caption != "" {

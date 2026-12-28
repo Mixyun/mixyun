@@ -85,18 +85,12 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	}
 	row.Style(rowStyle...).Children(func() {
 		s.filterBox(key+"-search", locales.TrackToolsSearchPlaceholder(noun), locales.TrackToolsSearchLabel(noun), &tool.query, false, func() { tool.query = "" })
-		labels := []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
-		chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
 		if s.phone.on {
-			b := s.iconButton(key+"-sort", "sort", locales.TrackToolsSortBy()+" · "+chosen, tool.sort != "order", 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
-			opts := s.phoneMenuOptions(b)
-
-			b.PopoverMenuButton(func(m *ui.Menu) {
-				for i, label := range labels {
-					m.Item(label).Checked(chosen == label).OnClick(func() { tool.sort = trackSorts[i]; s.refreshPageView() })
-				}
-			}, opts)
+			s.phoneTrackSort(key, noun, tool)
 		} else {
+			labels := trackSortLabels(noun)
+			chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
+
 			sortSel := ui.NewSignal(chosen)
 			s.pointerKeys(ui.Select(sortSel, labels)).Style(style.Width(180)).Label(locales.TrackToolsSortBy()).OnChange(func() {
 				if i := slices.Index(labels, sortSel.Peek()); i >= 0 && trackSorts[i] != tool.sort {
@@ -123,6 +117,24 @@ func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	_ = query
 	_ = sort
 	return view
+}
+
+func trackSortLabels(noun string) []string {
+	return []string{locales.TrackToolsOrder(noun), locales.TrackToolsSortTitle(), locales.TrackToolsSortArtist(), locales.TrackToolsSortLength(), locales.TrackToolsSortPlays()}
+}
+
+func (s *shell) phoneTrackSort(key, noun string, tool *trackTool) {
+	labels := trackSortLabels(noun)
+	chosen := labels[max(slices.Index(trackSorts, tool.sort), 0)]
+
+	b := s.iconButton(key+"-sort", "sort", locales.TrackToolsSortBy()+" · "+chosen, tool.sort != "order", 20).Style(style.Width(44), style.Height(44), style.NoShrink(true))
+	opts := s.phoneMenuOptions(b)
+
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		for i, label := range labels {
+			m.Item(label).Checked(chosen == label).OnClick(func() { tool.sort = trackSorts[i]; s.refreshPageView() })
+		}
+	}, opts)
 }
 
 // filterBox is the 36px box, outlined or, with tonal controls, filled,

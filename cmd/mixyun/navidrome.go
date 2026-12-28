@@ -15,7 +15,7 @@ import (
 // navidromeAccount connects to the user's Navidrome server with its
 // address, their name and password, and disconnects.
 func (s *shell) navidromeAccount(nd app.NavidromeAccount) {
-	s.group("Navidrome", func() {
+	s.accountGroup("Navidrome", nd.SignedIn, func() {
 		if nd.SignedIn {
 			s.row(locales.AccountSettingsSignedInAs(nd.User), nd.Server, func() {
 				s.button("navidrome-out", locales.AccountSettingsDisconnect(), false).OnClick(func() {

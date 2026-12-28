@@ -50,8 +50,8 @@ func (s *shell) pluginAccounts() {
 
 func (s *shell) pluginAccount(entry pluginsources.Entry) {
 	key := "source-account-" + string(entry.Source)
-	s.group(entry.Name, func() {
-		res := s.pluginAccountStatus(entry.Source)
+	res := s.pluginAccountStatus(entry.Source)
+	s.accountGroup(entry.Name, res.done && res.err == nil && res.value.SignedIn, func() {
 		if !res.done {
 			s.found(entry.Name, locales.AccountSettingsPluginQRSignIn(), func() { s.loading() })
 			return

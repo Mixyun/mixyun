@@ -152,6 +152,20 @@ func newLook(s settings.Settings, themes []addons.Theme, dark bool, artwork stri
 		return c
 	}
 	p := paletteOf(tok)
+	// Only the stock phone palettes use neutral controls. Leave user themes,
+	// colour files and explicit accents alone.
+	if onPhone && th.Builtin && (id == "mix" || id == "daylight") && fromFile == nil && mat == nil && s.Accent == "" {
+		if mode == "dark" {
+			p.bg, p.surface, p.surface2, p.surface3 = color.NRGBA{19, 19, 20, 255}, color.NRGBA{32, 32, 33, 255}, color.NRGBA{40, 40, 41, 255}, color.NRGBA{52, 52, 53, 255}
+			p.text, p.muted = color.NRGBA{247, 246, 244, 255}, color.NRGBA{174, 173, 171, 255}
+		} else {
+			p.bg, p.surface, p.surface2, p.surface3 = color.NRGBA{248, 248, 246, 255}, color.NRGBA{255, 255, 255, 255}, color.NRGBA{241, 241, 239, 255}, color.NRGBA{231, 231, 228, 255}
+			p.text, p.muted = color.NRGBA{25, 25, 26, 255}, color.NRGBA{102, 102, 100, 255}
+		}
+		p.border = alpha(p.text, 0.14)
+		p.accent, p.accentText = p.text, p.bg
+		pick = ""
+	}
 	p.bg.A = 255
 	whiteTiles := th.Builtin && th.ID == "mix" && optionValue(th, s.ThemeOptions[th.ID], "white-tiles") == "true"
 	if whiteTiles {

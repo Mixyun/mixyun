@@ -81,7 +81,7 @@ func TestPhoneNowPlayingSheet(t *testing.T) {
 	tap(s, tt, queue.X+queue.W/2, queue.Y+queue.H/2)
 	settle(tt)
 	dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.PlayerQueue())
-	if !ok || dialog.Bounds.Y < 421 || dialog.Bounds.Y > 423 || dialog.Bounds.H < 421 || dialog.Bounds.H > 423 || !tt.HasText("Strobe") {
+	if !ok || abs32(dialog.Bounds.Y-844*0.29) > 1 || abs32(dialog.Bounds.H-844*0.71) > 1 || !tt.HasText("Strobe") {
 		t.Fatalf("queue %v, texts %q", dialog.Bounds, tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -91,7 +91,7 @@ func TestPhoneNowPlayingSheet(t *testing.T) {
 	}
 	for _, dismiss := range []func(){
 		func() { tap(s, tt, 195, 200); settle(tt) },
-		func() { fingerSwipe(tt, 195, 439, 195, 810) },
+		func() { fingerSwipe(tt, 195, 261, 195, 810) },
 	} {
 		tap(s, tt, queue.X+queue.W/2, queue.Y+queue.H/2)
 		settle(tt)
@@ -349,6 +349,7 @@ func TestPhoneLyricsArriveAfterOpening(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
 	l := s.loads["lyrics:"+testTracks[0].ID].(*loaded[lyrics.Lyrics])
 	l.done = false
+	s.phone.pages.pageSignal().Set(sheetPlaying)
 	s.refreshChrome()
 	settle(tt)
 	if !tt.HasText(locales.LyricsLooking()) {
@@ -357,6 +358,11 @@ func TestPhoneLyricsArriveAfterOpening(t *testing.T) {
 	l.done = true
 	l.answers++
 	l.readySig.Set(l.answers)
+	settle(tt)
+	if r, ok := tt.Find("Line number 10"); !ok || r.X < 0 || r.X >= 393 {
+		t.Fatalf("late lyrics missing from player preview: %v", r)
+	}
+	s.phone.pages.pageSignal().Set(sheetLyrics)
 	settle(tt)
 	if !tt.HasText("Line number 10") {
 		t.Fatal("lyrics never appeared")
@@ -782,7 +788,7 @@ func TestPhoneQueueScrollAfterRemoval(t *testing.T) {
 	tt.Scroll(ui.Point{X: 150, Y: 680}, 0, 600)
 	settle(tt)
 	before, ok := tt.Find("Lantern 13")
-	if !ok || before.Y < 422 || before.Y+before.H > 844 {
+	if !ok || before.Y < 844*0.29 || before.Y+before.H > 844 {
 		t.Fatalf("queue did not scroll to the target: %v", before)
 	}
 	tapOn(t, s, tt, locales.TracksMoreFor("Lantern 13"))

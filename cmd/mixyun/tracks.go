@@ -121,7 +121,9 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 	rowAttrs := []style.Attr{style.Height(k.row), style.Padding(0, 8), style.Gap(16), style.Radius(k.radiusSm)}
 	width := s.catalogWidth()
 	compact := width < k.size(43)
-	if s.phone.on || compact {
+	if s.phone.on {
+		rowAttrs = append(rowAttrs, style.Padding(0), style.Gap(12))
+	} else if compact {
 		rowAttrs = append(rowAttrs, style.Padding(0, 4), style.Gap(8))
 	}
 	ink, sub := k.text, k.muted
@@ -131,6 +133,8 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		ink = k.muted
 	}
 	switch {
+	case current && s.phone.on:
+		ink = k.phonePlayingInk()
 	case current:
 		rowAttrs = append(rowAttrs, style.Background(k.selected))
 		ink, sub = k.selectedText, k.selectedSub
@@ -256,8 +260,15 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 					if current && s.st.Playing {
 						name = "pause"
 					}
-					ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(art), style.Height(art), style.Background(k.scrim), style.Radius(k.scrimRadius()), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						ui.Icon(icon(name)).Style(style.FontSize(16), style.TextColor(k.text))
+					scrim, fg := k.scrim, k.text
+					if s.phone.on {
+						scrim, fg = style.RGBA(0, 0, 0, 0.24), style.RGB(255, 255, 255)
+						if name == "pause" {
+							name = "playing"
+						}
+					}
+					ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(art), style.Height(art), style.Background(scrim), style.Radius(k.scrimRadius()), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(icon(name)).Style(style.FontSize(18), style.TextColor(fg))
 					})
 				})
 			default:
@@ -274,7 +285,10 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		})
 		ui.Column().Style(style.Grow(2), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
-				ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
+				title := ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
+				if s.phone.on {
+					title.Style(style.FontWeight(550), style.FontSize(k.size(1)))
+				}
 				s.explicitMark(t, sub)
 				if o.titleBadge != nil {
 					o.titleBadge(i, t, ink, sub)
@@ -321,7 +335,7 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 		}
 		if o.sourceSlot != nil {
 			o.sourceSlot(i, t, current)
-		} else {
+		} else if !s.phone.on {
 			s.sourceMark(t.Source, current)
 		}
 		s.downloadMark(key+"-dl-"+itemKey, t, current)
@@ -340,18 +354,12 @@ func (s *shell) trackRowBody(key string, i int, t media.Track, tracks []media.Tr
 				}
 			})
 		}
-		duration := ""
-		if t.DurationMs > 0 {
-			duration = clockLength(ms(t.DurationMs))
-		}
-		if !s.phone.on || duration != "" {
-			timeAttrs := []style.Attr{style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.TextAlign(style.End)}
-			if s.phone.on {
-				timeAttrs = append(timeAttrs, style.Shrink(0))
-			} else {
-				timeAttrs = append(timeAttrs, style.Width(k.size(3)), style.SingleLine(true), style.Shrink(0))
+		if !s.phone.on {
+			duration := ""
+			if t.DurationMs > 0 {
+				duration = clockLength(ms(t.DurationMs))
 			}
-			ui.Text(duration).Style(timeAttrs...)
+			ui.Text(duration).Style(style.FontSize(k.smallSize()), style.TextColor(sub), style.FontFeatures("tnum"), style.TextAlign(style.End), style.Width(k.size(3)), style.SingleLine(true), style.Shrink(0))
 		}
 		// The menu, without a right click: shown on the row the pointer is
 		// on, or while its focus shows a ring, as Tab's does, and kept in

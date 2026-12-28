@@ -51,7 +51,7 @@ fi
 # by its stable key, independent of theme capitalization and locale.
 navigation() {
 	local icon
-	for icon in home shuffle library settings; do
+	for icon in home shuffle library search; do
 		grep -Eq "\[tab\].* key=phone-tab-$icon( |$)" snapshot.txt || return 1
 	done
 }

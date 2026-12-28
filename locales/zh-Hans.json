@@ -1513,6 +1513,8 @@
   "performanceRecording": "本次运行正在记录。",
   "performanceRestart": "重新打开混云后生效。",
   "performanceTitle": "性能诊断",
+  "phoneDrawerMarketplace": "插件市场",
+  "phoneDrawerPlugins": "音源与插件",
   "phoneMusicAddSongs": "添加歌曲",
   "phoneMusicAdded": "{count, plural, other {已添加 # 首歌曲}}",
   "phoneMusicAllow": "允许",

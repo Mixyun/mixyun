@@ -19000,6 +19000,30 @@ func (msgs Messages) PerformanceTitle() string {
 	return Catalog.Format(msgs.locale, "performanceTitle", nil)
 }
 
+// PhoneDrawerMarketplace says "Plugin marketplace"
+// in the language the app shows.
+func PhoneDrawerMarketplace() string {
+	return Catalog.Say("phoneDrawerMarketplace", nil)
+}
+
+// PhoneDrawerMarketplace says "Plugin marketplace"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerMarketplace() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerMarketplace", nil)
+}
+
+// PhoneDrawerPlugins says "Sources and plugins"
+// in the language the app shows.
+func PhoneDrawerPlugins() string {
+	return Catalog.Say("phoneDrawerPlugins", nil)
+}
+
+// PhoneDrawerPlugins says "Sources and plugins"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerPlugins() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerPlugins", nil)
+}
+
 // PhoneMusicAddSongs says "add songs"
 // in the language the app shows.
 //

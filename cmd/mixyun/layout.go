@@ -113,6 +113,9 @@ func (k *look) layoutOf(d layoutDesign) {
 	}
 	if k.phone {
 		k.gutter, k.gap = phoneGutter, min(k.gap, 12)
+		if !k.compact {
+			k.row = max(k.row, 64)
+		}
 	}
 }
 
