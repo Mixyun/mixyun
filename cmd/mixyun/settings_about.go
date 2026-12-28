@@ -31,9 +31,8 @@ func (s *shell) mixmusicSettings() {
 		about := locales.AboutDescription(info.DataDir)
 		s.found("Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
 			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
-				ui.Text("Mixyun").Style(style.FontSize(k.bodySize()))
-				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-				ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(12, 0, 0, 0)).Children(func() {
+				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Hidden(s.helpHidden)
+				ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 					// Mixyun's, and MixMusic, which it comes from and credits.
 					const repo, upstream = "https://github.com/Mixyun/mixyun", "https://github.com/fzn0x/mixmusic"
 					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {

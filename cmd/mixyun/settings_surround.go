@@ -13,7 +13,7 @@ func (s *shell) surroundRow() {
 	if onPhone {
 		return
 	}
-	s.row(locales.SurroundTitle(), surroundDescription(), func() {
+	s.helpRow(locales.SurroundTitle(), surroundDescription(), func() {
 		s.settingsSwitch(&s.set.Surround, locales.SurroundTitle(), s.save)
 	})
 }

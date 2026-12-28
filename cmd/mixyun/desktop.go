@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -21,7 +22,7 @@ const desktopRows = "desktop › On the desktop"
 func (s *shell) desktopSettings() {
 	s.group(locales.DesktopSettingsGroup(), func() {
 		toggle := func(key, title, description string, v *bool, words ...string) {
-			s.row(title, description, func() {
+			s.plainRow(title, description, func() {
 				el := s.settingsSwitch(v, title, s.save)
 				el.Key(key)
 			}, words...)
@@ -30,7 +31,7 @@ func (s *shell) desktopSettings() {
 		toggle("notifications", locales.DesktopSettingsNotificationsTitle(), locales.DesktopSettingsNotificationsAbout(), &s.set.Notifications)
 		toggle("title", locales.DesktopSettingsTitleTitle(), locales.DesktopSettingsTitleAbout(), &s.set.ShowInTitle)
 		discord := s.settingsFlag("discord-presence", s.set.DiscordPresence)
-		s.row(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
+		s.plainRow(locales.DesktopSettingsDiscordTitle(), locales.DesktopSettingsDiscordAbout(), func() {
 			el := s.pointerKeys(ui.Switch(discord, "").Label(locales.DesktopSettingsDiscordTitle()))
 			el.Key("discord")
 			el.OnChange(func() {
@@ -44,7 +45,7 @@ func (s *shell) desktopSettings() {
 				s.linkOf(locales.DesktopSettingsDiscordPortal(), "https://discord.com/developers/applications")
 				ui.Text(locales.DesktopSettingsDiscordAfter())
 			}
-			s.rowWith(locales.DesktopSettingsDiscordAppID(), describe, func() {
+			s.helpRowWith(locales.DesktopSettingsDiscordAppID(), describe, func() {
 				in, _ := s.settingInput("discord-app", s.set.DiscordAppID, func(id string) {
 					s.set.DiscordAppID = id
 					s.save()
@@ -66,7 +67,7 @@ func (s *shell) startSettings() {
 		return
 	}
 	s.group(locales.GeneralStartGroup(), func() {
-		s.row(locales.DesktopSettingsTrayTitle(), locales.DesktopSettingsTrayAbout(), func() {
+		s.plainRow(locales.DesktopSettingsTrayTitle(), locales.DesktopSettingsTrayAbout(), func() {
 			s.settingsSwitch(&s.set.CloseToTray, locales.DesktopSettingsTrayTitle(), s.save)
 		}, "minimize background")
 		s.row(locales.DesktopSettingsLogin(), "", func() {
@@ -111,7 +112,7 @@ func (s *shell) settingsFileSettings() {
 	s.group(locales.DesktopSettingsSettingsFile(), func() {
 		// A phone has no editor nor file manager to open it in (#63).
 		if opensFolders() {
-			s.row(locales.DesktopSettingsSettingsFile(), locales.DesktopSettingsSettingsFileAbout(), func() {
+			s.helpRow(locales.DesktopSettingsSettingsFile(), locales.DesktopSettingsSettingsFileAbout(), func() {
 				s.button("settings-file-open", locales.DesktopSettingsOpen(), false).OnClick(func() {
 					s.openSettingsFile()
 				})
@@ -158,9 +159,12 @@ func (s *shell) shortcutSettings() {
 	// The search of the settings shows the commands it finds without the
 	// section's introduction.
 	if pg := s.find.building; pg != nil {
-		ui.Show(func() bool { return !pg.searchingQ(pg.query.Get()) }, func() {
+		ui.Show(func() bool {
+			rev.Get()
+			return !pg.searchingQ(pg.query.Get()) && (!s.helpHidden() || len(s.set.Shortcuts) != 0 || len(s.set.GlobalShortcuts) != 0)
+		}, func() {
 			ui.Row().Style(style.Gap(24), style.Align(style.Center), style.Margin(0, 0, 32)).Children(func() {
-				ui.Text(locales.ShortcutsHint(palette)).
+				ui.Text(locales.ShortcutsHint(palette)).Hidden(s.helpHidden).
 					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.MaxWidth(640))
 				resetAll := s.settingsLink("shortcuts-reset", locales.ShortcutsResetAll(), func() {
 					s.set.Shortcuts, s.set.GlobalShortcuts = nil, nil
@@ -344,16 +348,20 @@ func (s *shell) updateSettings() {
 			}
 		}
 		checkSig := ui.NewSignal(checks)
-		s.row(locales.UpdatesCheckTitle(), locales.UpdatesCheckAbout(asks, last), func() {
+		description := last
+		if !u.Enabled {
+			description = strings.TrimSpace(asks + " " + last)
+		}
+		s.row(locales.UpdatesCheckTitle(), description, func() {
 			el := s.pointerKeys(ui.Switch(checkSig, "").Label(locales.UpdatesCheckTitle()))
 			el.OnChange(func() {
 				v := checkSig.Peek()
 				set(v, u.AutomaticDownloads)
 			})
-		})
+		}, locales.UpdatesCheckAbout(asks, last), "GitHub")
 		if u.Enabled {
 			installSig := ui.NewSignal(downloads)
-			s.row(locales.UpdatesInstallTitle(), locales.UpdatesInstallAbout(), func() {
+			s.plainRow(locales.UpdatesInstallTitle(), locales.UpdatesInstallAbout(), func() {
 				el := s.pointerKeys(ui.Switch(installSig, "").Label(locales.UpdatesInstallTitle()))
 				el.OnChange(func() {
 					v := installSig.Peek()

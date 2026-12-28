@@ -55,12 +55,12 @@ func (s *shell) movingClipsRow() {
 		}
 		return sizes[i], true
 	}
-	s.rowLive(locales.MovingClipsSize(), what(s.set.MovingCoversMB), func() string {
+	s.liveSetting(locales.MovingClipsSize(), what(s.set.MovingCoversMB), func() string {
 		if mb, ok := sizeAt(chosenSig.Get()); ok {
 			return what(mb)
 		}
 		return what(s.set.MovingCoversMB)
-	}, func() {
+	}, false, s.helpHidden, func() {
 		sel := s.pointerKeys(ui.Select(chosenSig, labels))
 		sel.Label(locales.MovingClipsSize())
 		sel.Style(style.Width(160))

@@ -13,7 +13,7 @@ func init() { addSettings(skipRows, 20, (*shell).skipDislikedRow) }
 // Playback › Sound, and tells where dislikes go.
 func (s *shell) skipDislikedRow() {
 	k := &s.lk
-	s.row(locales.DislikeSkip(), locales.DislikeSkipDesc(), func() {
+	s.helpRow(locales.DislikeSkip(), locales.DislikeSkipDesc(), func() {
 		s.settingsSwitch(&s.set.SkipDisliked, locales.DislikeSkip(), s.save)
 	})
 	// Where dislikes go, and, once there are any, a link to them.

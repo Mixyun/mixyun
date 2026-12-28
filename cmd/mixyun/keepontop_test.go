@@ -37,6 +37,7 @@ func keptAbove(t *testing.T) func() []bool {
 func TestKeepOnTopRow(t *testing.T) {
 	told := keptAbove(t)
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	s.main = true
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, "/settings/desktop")

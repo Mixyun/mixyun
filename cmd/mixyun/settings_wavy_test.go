@@ -29,12 +29,15 @@ func TestWavyProgressRow(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	var above float32
-	for _, text := range []string{"Icons only in the sidebar", "Wavy progress bar", locales.WavyProgressDescription()} {
+	for _, text := range []string{"Icons only in the sidebar", "Wavy progress bar"} {
 		r, ok := tt.Find(text)
 		if !ok || r.H <= 0 || r.Y <= above {
 			t.Fatalf("Settings › Appearance shows %q out of place, at %v: %q", text, r, tt.Texts())
 		}
 		above = r.Y
+	}
+	if tt.HasText(locales.WavyProgressDescription()) {
+		t.Fatal("redundant wave description")
 	}
 	for _, want := range []bool{true, false} {
 		tt.Key(0, ui.KeySpace)

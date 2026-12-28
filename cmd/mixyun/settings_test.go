@@ -169,6 +169,7 @@ func TestPluginSettings(t *testing.T) {
 // TestCacheOff turns the offline cache off, which its sizes start with.
 func TestCacheOff(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	// The window's own height: click scrolls the page to the cache's size,
 	// below the groups of Playback before it, however many they are.
 	tt := tester(t, s)
@@ -191,15 +192,17 @@ func TestCacheOff(t *testing.T) {
 
 // TestTitleSwitch turns what plays in the window's title off and on again
 // from Settings › Desktop (#105). Its row's title carries the switch's
-// words too, so the keyboard reaches the switch: focused, it has them, and
-// the row's description doesn't.
+// words too, so the keyboard reaches the switch.
 func TestTitleSwitch(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)
 	show(s, tt, "/settings/desktop")
 	const label = "Show what plays in the window title"
 	const description = "The window's title names the track that plays, for the taskbar, the window switcher and screen readers."
-	focused := func() bool { return tt.Focused(label) && !tt.Focused(description) }
+	if tt.HasText(description) {
+		t.Error("redundant window title description")
+	}
+	focused := func() bool { return tt.Focused(label) }
 	for i := 0; i < 100 && !focused(); i++ {
 		tt.Key(0, ui.KeyTab)
 	}
@@ -221,6 +224,7 @@ func TestTitleSwitch(t *testing.T) {
 // only some (#97).
 func TestSkipAISwitch(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/content")
 	const label = "Skip songs made with AI"
@@ -317,6 +321,7 @@ func TestCacheSizeLabel(t *testing.T) {
 // TestThemeCards says who made each theme: MixMusic, or its author.
 func TestThemeCards(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 1600)
 	show(s, tt, "/settings/appearance")
 	if !tt.HasText("built in") {
@@ -379,6 +384,7 @@ func TestEvenLoudness(t *testing.T) {
 	const line = "Turns loud tracks down to one level, from YouTube's measure of each, so none jumps out. Quiet recordings keep their level."
 	const spotify = " Spotify plays its own tracks at its own loudness."
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	for _, c := range []struct {
 		mode settings.SpotifyPlayback

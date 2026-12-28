@@ -213,6 +213,7 @@ func TestStageBallNeedsTheNextLineTimedByWords(t *testing.T) {
 // chosen.
 func TestLyricBallMotionSettings(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3000)
 	show(s, tt, "/settings/lyrics")
 	if !tt.HasText("Ball between lines") || !tt.HasText(ballMotionOf(settings.LyricBallMix).about()) {

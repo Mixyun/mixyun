@@ -18,7 +18,7 @@ func (s *shell) memorySettings() {
 	sys := s.svc.System
 	on := ui.NewSignal(sys.RecordingMemory())
 	s.group(locales.MemoryUse(), func() {
-		s.row(locales.MemoryRecordTitle(), locales.MemoryRecordAbout(), func() {
+		s.helpRow(locales.MemoryRecordTitle(), locales.MemoryRecordAbout(), func() {
 			el := s.pointerKeys(ui.Switch(on, "").Label(locales.MemoryRecordTitle()))
 			el.OnChange(func() {
 				if err := sys.RecordMemory(on.Peek()); err != nil {
@@ -30,7 +30,7 @@ func (s *shell) memorySettings() {
 			})
 		}, "memory ram heap profile leak usage report problem")
 		ui.Show(on, func() {
-			s.row(locales.MemoryHeapTitle(), locales.MemoryHeapAbout(), func() {
+			s.helpRow(locales.MemoryHeapTitle(), locales.MemoryHeapAbout(), func() {
 				s.button("heap-profile", locales.MemorySaveHeap(), false).OnClick(func() {
 					s.saveHeapProfile()
 				})

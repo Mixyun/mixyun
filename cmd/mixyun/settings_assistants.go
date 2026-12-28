@@ -31,7 +31,7 @@ var mixyunSkill string
 
 func (s *shell) agentSetup() {
 	s.group(locales.AgentSetupTitle(), func() {
-		s.row(locales.AgentSetupSkill(), locales.AgentSetupAbout(), func() {
+		s.helpRow(locales.AgentSetupSkill(), locales.AgentSetupAbout(), func() {
 			s.button("agent-copy", locales.AgentSetupCopy(), true).OnClick(func() {
 				copyText(locales.AgentSetupPrompt() + "\n\n" + mixyunSkill)
 				s.pushNote(notice(locales.AgentSetupCopied()))
@@ -86,7 +86,7 @@ func (s *shell) assistantSettings() {
 					copyText(st.Command)
 				})
 			}, assistantWords)
-			s.rowWith(locales.AssistantsConfiguration(), func() {
+			s.helpRowWith(locales.AssistantsConfiguration(), func() {
 				ui.Text(locales.AssistantsConfigNote())
 				s.linkOf(locales.AssistantsHowTo(), assistantHelp)
 			}, func() {
@@ -94,7 +94,7 @@ func (s *shell) assistantSettings() {
 					copyText(st.Config)
 				})
 			}, assistantWords)
-			s.found("", st.Config, func() {
+			s.helpBlock(st.Config, func() {
 				ui.Text(st.Config).Style(style.FontSize(k.captionSize()), style.Font(monospace()), style.TextColor(k.muted), style.Padding(0, 0, 12, 0)).Selectable()
 			})
 			names := ui.NewSignal(strings.Join(st.Connected, locales.AssistantsNameSeparator()))

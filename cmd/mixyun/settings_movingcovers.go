@@ -10,7 +10,7 @@ func init() { addSettings("content", 50, (*shell).movingCoverSettings) }
 // beside the picture of music videos (movingcover.go).
 func (s *shell) movingCoverSettings() {
 	s.group(locales.MovingCoversGroup(), func() {
-		s.row(locales.MovingCoversShow(), locales.MovingCoversDesc(), func() {
+		s.helpRow(locales.MovingCoversShow(), locales.MovingCoversDesc(), func() {
 			s.settingsSwitch(&s.set.MovingCovers, locales.MovingCoversShow(), s.save)
 		}, "gif animated animation")
 	})

@@ -13,7 +13,7 @@ func init() { addSettings(advancedOf("playback"), 10, (*shell).volumeSettings) }
 // Advanced › Volume (#383).
 func (s *shell) volumeSettings() {
 	s.group(locales.VolumeCurveGroup(), func() {
-		s.row(locales.VolumeCurveTitle(), volumeCurveDescription(), func() {
+		s.helpRow(locales.VolumeCurveTitle(), volumeCurveDescription(), func() {
 			curve := max(slices.Index(volume.Curves, s.set.VolumeCurve), 0)
 			s.settingsSegmented(curve, locales.VolumeCurveTitle(), []string{locales.VolumeCurveNatural(), locales.VolumeCurveLinear()}, func(i int) {
 				if i >= 0 && i < len(volume.Curves) {

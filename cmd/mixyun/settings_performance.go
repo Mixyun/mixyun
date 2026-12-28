@@ -39,7 +39,7 @@ func (s *shell) performanceSettings() {
 		// A phone, which shows no row's explanation, still says to reopen.
 		s.rowWith(locales.PerformanceRecord(), func() {
 			if !s.lk.phone {
-				ui.Text(about + " ")
+				ui.Show(s.settingsHelp(), func() { ui.Text(about + " ") })
 			}
 			ui.Text(func() string { return status() })
 		}, func() {

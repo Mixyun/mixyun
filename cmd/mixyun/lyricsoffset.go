@@ -317,7 +317,7 @@ func init() { addSettings(lyricsRows, 27, (*shell).lyricsTimingRow) }
 // as a field, which takes one typed as far as maxTiming. The slider keeps
 // a timing past its ends where it is, and reset shows while it isn't 0.
 func (s *shell) lyricsTimingRow() {
-	s.row(locales.LyricsTimingTitle(), locales.LyricsTimingDescription(), func() {
+	s.helpRow(locales.LyricsTimingTitle(), locales.LyricsTimingDescription(), func() {
 		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
 			edge := float64(settings.LyricsOffsetSlider)
 			d := ui.NewSignal(ms(s.set.LyricsOffset))

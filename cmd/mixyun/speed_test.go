@@ -15,9 +15,10 @@ import (
 // puts back their own with normal.
 func TestSpeedSettings(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/playback")
-	for _, want := range []string{"speed", "Songs", "Their own speed.", "Speed changes what Mixyun plays itself: YouTube Music, and Spotify tracks played from it.", "So do live streams, which play as they're broadcast."} {
+	for _, want := range []string{"speed", "Songs", "1×", "Spotify playback and live streams stay at their original speed."} {
 		if !tt.HasText(want) {
 			t.Errorf("the settings don't say %q", want)
 		}
@@ -33,7 +34,7 @@ func TestSpeedSettings(t *testing.T) {
 		x    float32
 		want float64
 		says string
-	}{{r.X + r.W/2, 1.75, "1.75×, at their own pitch."}, {r.X + r.W - 1, 3, "3×, at their own pitch."}, {r.X + 1, 0.5, "0.5×, at their own pitch."}} {
+	}{{r.X + r.W/2, 1.75, "1.75×"}, {r.X + r.W - 1, 3, "3×"}, {r.X + 1, 0.5, "0.5×"}} {
 		tt.ClickAt(ui.Point{X: c.x, Y: r.Y + r.H/2})
 		s.drain()
 		tt.Frame()
@@ -48,7 +49,7 @@ func TestSpeedSettings(t *testing.T) {
 	if got := s.svc.Preferences.Get().SongSpeed; got != 1 {
 		t.Errorf("normal keeps the speed %v", got)
 	}
-	if !tt.HasText("Their own speed.") || tt.HasText("normal") {
+	if !tt.HasText("1×") || tt.HasText("normal") {
 		t.Errorf("at 1×, the row shows %q", tt.Texts())
 	}
 }
@@ -191,7 +192,7 @@ func TestSpeedToastLive(t *testing.T) {
 	}
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, settingsPath("playback", "live streams"))
-	showsOnly(t, tt, "searching live streams", []string{"speed", "So do live streams, which play as they're broadcast."}, []string{"Crossfade"})
+	showsOnly(t, tt, "searching live streams", []string{"speed", "Spotify playback and live streams stay at their original speed."}, []string{"Crossfade"})
 }
 
 // TestLyricsLead lights the lyrics up as far ahead as the track moves on

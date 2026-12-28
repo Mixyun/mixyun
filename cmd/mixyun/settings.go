@@ -268,7 +268,15 @@ func (s *shell) settingsHeading(title func() string) {
 				style.Padding(tok.Space3, 0, tok.Space4),
 			)
 		}
-		ui.Text(func() string { return k.words(k.sentence(title())) }).Style(attrs...)
+		heading := func() { ui.Text(func() string { return k.words(k.sentence(title())) }).Style(attrs...) }
+		if s.phone.on {
+			heading()
+			return
+		}
+		ui.Row().Style(style.Align(style.Center), style.Gap(12), style.Wrap(true)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(heading)
+			s.pointerKeys(ui.Checkbox(s.settingsHelp(), locales.SettingsShowHelp())).Key("settings-help")
+		})
 	}
 }
 
@@ -715,31 +723,73 @@ func (s *shell) settingsGroup(title string, links, rows func(), connected bool) 
 // row is a setting: its title and description, and its control. The
 // search of the settings finds it by them, and by words.
 func (s *shell) row(title, description string, control func(), words ...string) {
-	el := s.rowOf(title, description, control)
-	if pg := s.find.building; pg != nil && pg.inside == 0 {
-		s.find.pending = nil
-		pg.registerItem(el, title, description, strings.Join(words, " "))
+	s.rowOf(title, description, control, nil, words...)
+}
+
+// plainRow keeps the explanation searchable without showing a second
+// line when the title and control already describe the setting.
+func (s *shell) plainRow(title, keywords string, control func(), words ...string) {
+	s.row(title, "", control, append(words, keywords)...)
+}
+
+// Optional instructions stay available across tabs for the current session.
+// Values, errors and warnings use row directly and never depend on this flag.
+func (s *shell) settingsHelp() *ui.Signal[bool] {
+	return s.settingsFlag("settings-help", false)
+}
+
+func (s *shell) helpHidden() bool {
+	return !s.phone.on && !s.welcome.open && !s.settingsHelp().Get()
+}
+
+func (s *shell) helpRow(title, description string, control func(), words ...string) {
+	s.rowOf(title, description, control, s.helpHidden, words...)
+}
+
+// Help-only blocks have no setting of their own. A search must still be
+// able to reveal them (for example, the steps for Spotify's redirect URI).
+func (s *shell) helpBlock(text string, build func()) {
+	pg := s.find.building
+	hidden := func() bool { return s.helpHidden() && (pg == nil || !pg.searchingQ(pg.query.Get())) }
+	if pg == nil || pg.inside > 0 {
+		ui.Column().Hidden(hidden).Children(build)
+		return
+	}
+	s.showFoundFull("", text, "", hidden, nil, build)
+}
+
+func (s *shell) helpHint(text string) {
+	if !s.lk.phone {
+		s.helpBlock(text, func() { s.hintText(text) })
 	}
 }
 
 // rowOf builds a setting's row. A phone shows only the value its
 // description states (phoneNote), not what the setting does.
-func (s *shell) rowOf(title, description string, control func()) ui.Element {
+func (s *shell) rowOf(title, description string, control func(), hide func() bool, words ...string) {
+	searchText := description
 	k := &s.lk
 	if k.phone {
 		description = phoneNote(description)
 	}
-	return s.settingRow(func(text ui.Element) {
+	el := s.settingRow(func(text ui.Element) {
 		text.Children(func() {
 			label := ui.Text(title).Style(style.FontSize(k.bodySize()))
 			if !k.phone {
 				k.labelWeight(label)
 			}
 			if description != "" {
-				ui.Text(description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+				note := ui.Text(description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+				if hide != nil {
+					note.Hidden(hide)
+				}
 			}
 		})
 	}, control)
+	if pg := s.find.building; pg != nil && pg.inside == 0 {
+		s.find.pending = nil
+		pg.registerItem(el, title, searchText, strings.Join(words, " "))
+	}
 }
 
 // phoneNote is what a phone shows of a row's description: its first
@@ -842,11 +892,22 @@ func (s *shell) settingInput(key, saved string, commit func(string)) (*ui.TextIn
 // The search of the settings finds it by its title, and by words, which
 // say what describe does.
 func (s *shell) rowWith(title string, describe, control func(), words ...string) {
+	s.richRow(title, describe, control, nil, words...)
+}
+
+func (s *shell) helpRowWith(title string, describe, control func(), words ...string) {
+	s.richRow(title, describe, control, s.helpHidden, words...)
+}
+
+func (s *shell) richRow(title string, describe, control func(), hide func() bool, words ...string) {
 	k := &s.lk
 	row := s.settingRow(func(text ui.Element) {
 		text.Children(func() {
 			ui.Text(title).Style(style.FontSize(k.bodySize()))
-			ui.RichText(func() { describe() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			note := ui.RichText(func() { describe() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			if hide != nil {
+				note.Hidden(hide)
+			}
 		})
 	}, control)
 	if pg := s.find.building; pg != nil && pg.inside == 0 {
@@ -861,9 +922,11 @@ func (s *shell) hint(text string) {
 	if s.lk.phone {
 		return
 	}
-	s.found("", text, func() {
-		ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Padding(12, 0), style.MaxWidth(720))
-	})
+	s.found("", text, func() { s.hintText(text) })
+}
+
+func (s *shell) hintText(text string) {
+	ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.Padding(12, 0), style.MaxWidth(720))
 }
 
 // problems tells of the add-ons of a kind that didn't load.

@@ -22,7 +22,7 @@ func keepOnTopDescription() string { return locales.KeepOnTopDescription() }
 
 // keepOnTopRow turns keeping the main window on top on and off.
 func (s *shell) keepOnTopRow() {
-	s.row(keepOnTopTitle(), keepOnTopDescription(), func() {
+	s.helpRow(keepOnTopTitle(), keepOnTopDescription(), func() {
 		on := ui.NewSignal(s.set.KeepOnTop)
 		ui.Watch(func() bool {
 			if s.chromeRev != nil {
@@ -30,7 +30,7 @@ func (s *shell) keepOnTopRow() {
 			}
 			return s.set.KeepOnTop
 		}, func(v, _ bool) { on.Set(v) })
-		s.pointerKeys(ui.Switch(on, keepOnTopTitle())).OnChange(func() {
+		s.pointerKeys(ui.Switch(on, "").Label(keepOnTopTitle())).OnChange(func() {
 			s.set.KeepOnTop = on.Peek()
 			s.save()
 		})

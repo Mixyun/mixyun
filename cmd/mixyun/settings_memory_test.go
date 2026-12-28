@@ -17,6 +17,7 @@ import (
 // folder, which a toast names. A search for "memory" or "heap" finds it.
 func TestRecordMemoryRow(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	t.Cleanup(func() { _ = s.svc.System.RecordMemory(false) })
 	openAdvanced(t, s)
 	tt := testerOf(t, s, 1280, 2400)

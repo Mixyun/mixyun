@@ -65,6 +65,7 @@ func TestRefusedSpotifySignOut(t *testing.T) {
 // signs in under Users Management.
 func TestSpotifySteps(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true}
 	tt := testerOf(t, s, 1280, 1800)
 	show(s, tt, "/settings/accounts")

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
@@ -20,16 +23,16 @@ func TestSettingsBesideQueue(t *testing.T) {
 	s.refreshChrome()
 	tt.Resize(960, 820)
 	show(s, tt, settingsPath("general", ""))
-	desc, found := tt.Find(locales.LanguageDescription())
-	control, ok := tt.Find(locales.LanguageSystem())
-	if !found || !ok || control.Y < desc.Y+desc.H || desc.W < 350 {
-		t.Fatalf("expected the language selector under a full-width description: %v, %v", desc, control)
+	heading, found := tt.Find(locales.LanguageTitle())
+	selectBox, ok := tt.AccessByRole(ui.RolePopUpButton, locales.LanguageTitle())
+	control := selectBox.Bounds
+	if !found || !ok || control.Y < heading.Y+heading.H || control.X > heading.X+32 || control.W < 200 {
+		t.Fatalf("expected the language selector below the label at the left edge: %v, %v", heading, control)
 	}
 }
 
-// TestPhoneSettingsRows shows a phone's settings without what each does:
-// the language's row keeps its select, and no description (#63). A wide
-// window keeps them side by side.
+// The language selector stays beside its label on wide screens. Neither
+// layout needs a second line explaining the selector.
 func TestPhoneSettingsRows(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
 	onPhone = true
@@ -53,17 +56,74 @@ func TestPhoneSettingsRows(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)
 	show(s, tt, settingsPath("general", ""))
-	desc, ok := tt.Find(locales.LanguageDescription())
+	showsOnly(t, tt, "general settings", []string{locales.LanguageTitle(), locales.DesktopSettingsTrayTitle(), locales.WelcomeGuide()},
+		[]string{locales.LanguageDescription(), locales.DesktopSettingsTrayAbout(), locales.WelcomeGuideAbout()})
+	label, ok := tt.Find(locales.LanguageTitle())
 	if !ok {
-		t.Fatalf("wide: no language desc: %q", tt.Texts())
+		t.Fatal("missing language label")
 	}
-	sel, ok := tt.Find(locales.LanguageSystem())
+	selector, ok := tt.AccessByRole(ui.RolePopUpButton, locales.LanguageTitle())
+	sel := selector.Bounds
 	if !ok {
 		t.Fatalf("wide: no language select: %q", tt.Texts())
 	}
-	if sel.Y >= desc.Y+desc.H || sel.X <= desc.X+desc.W {
-		t.Errorf("a wide window's select at %v isn't beside the description at %v", sel, desc)
+	if sel.Y >= label.Y+label.H || sel.X <= label.X+label.W {
+		t.Errorf("a wide window's select at %v isn't beside the label at %v", sel, label)
 	}
+}
+
+func TestSettingsSearchHiddenCopy(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 1800)
+	defer tt.Close()
+	show(s, tt, settingsPath("playback", ""))
+	showsOnly(t, tt, "playback settings", []string{locales.PlaybackQuality(), locales.PlaybackAutoSourceDesc(), locales.AudioAsAccountSignIn()},
+		[]string{locales.PlaybackQualityDesc(), locales.SpeedHint()})
+	show(s, tt, settingsPath("", "ten bands"))
+	showsOnly(t, tt, "search by explanation", []string{locales.EqualizerTitle()}, []string{locales.EqualizerDesc()})
+}
+
+// Help is optional across sections, even for custom controls and forms.
+// Expanding and collapsing it leaves each setting in place.
+func TestSettingsHelp(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 4200)
+	defer tt.Close()
+	for _, c := range []struct{ tab, label, note string }{
+		{"accounts", locales.AccountsClientID(), locales.AccountSettingsSpotifyDashboard()},
+		{"appearance", locales.AppearanceFollowComputer(), locales.AppearanceLayoutBlendDescription()},
+		{"playback", locales.SpeedSongs(), locales.SpeedHint()},
+		{"audio", locales.ReplayGain(), locales.ReplayGainDesc()},
+		{"lyrics", locales.LyricsSourcesTitle(), lyricsSourcesAbout()},
+		{"content", locales.SkipAITitle(), locales.SkipAIDesc()},
+		{"sync", locales.BackupExportTitle(), locales.BackupExportAbout()},
+		{"storage", locales.CacheSettingsSize(), locales.CacheSettingsLimit("1 GB")},
+		{"desktop", keepOnTopTitle(), keepOnTopDescription()},
+		{"shortcuts", locales.ShortcutsCommandPalette(), globalHint(runtime.GOOS)},
+		{"plugins", locales.MarketplaceSource(), locales.MarketplaceRemoteAbout()},
+		{"assistants", locales.AgentSetupSkill(), locales.AgentSetupAbout()},
+		{"about", locales.AboutVersion(), locales.AboutDescription(s.svc.System.Info().DataDir)},
+	} {
+		show(s, tt, settingsPath(c.tab, ""))
+		showsOnly(t, tt, c.tab, []string{c.label}, []string{c.note})
+		click(t, s, tt, locales.SettingsShowHelp())
+		showsOnly(t, tt, c.tab, []string{c.label, c.note}, nil)
+		click(t, s, tt, locales.SettingsShowHelp())
+		showsOnly(t, tt, c.tab, []string{c.label}, []string{c.note})
+	}
+}
+
+func TestCompactSettingsWarnings(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 3600)
+	defer tt.Close()
+	show(s, tt, "/settings/accounts")
+	showsAll(t, tt, "credentials", locales.AccountSettingsYouTubePasteHint(), locales.AccountSettingsYouTubeImportHint())
+	show(s, tt, "/settings/assistants")
+	showsAll(t, tt, "permissions", locales.AssistantsAbout())
+	show(s, tt, "/settings/sync")
+	click(t, s, tt, s.lk.words("WebDAV"))
+	showsAll(t, tt, "server storage", locales.SyncDavHint())
 }
 
 // TestPhoneSettingsNothingSqueezed lays every section of the settings

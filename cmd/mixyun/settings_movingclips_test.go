@@ -24,6 +24,7 @@ func TestMovingClipsRows(t *testing.T) {
 	}
 
 	s, tt, page, _ := clipShell(t)
+	s.settingsHelp().Set(true)
 	framesUntil(t, s, tt, page, "mv.load(")
 	tt.Resize(1280, 4000)
 	show(s, tt, "/settings/storage")

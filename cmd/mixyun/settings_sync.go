@@ -118,7 +118,7 @@ func (s *shell) webDAVSetup() {
 					input.Password(true)
 				}
 				input.Placeholder(hint)
-				el := input.Key(key).Style(style.MinWidth(0), style.MaxWidth(320), style.Width(style.Fill)).Label(title)
+				el := input.Key(key).Style(style.MinWidth(0), style.Width(260)).Label(title)
 				el.OnChange(func() { d.text = sig.Peek() })
 			})
 			return sig
@@ -149,7 +149,7 @@ type syncQuestion struct {
 // sync merges with another computer's data, whether to.
 func (s *shell) syncSetup() {
 	s.found(locales.SyncSetupTitle(), locales.SyncSetupAbout(), func() {
-		ui.Text(locales.SyncSetupAbout()).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(12, 0))
+		ui.Text(locales.SyncSetupAbout()).Style(style.FontSize(s.lk.bodySize()), style.TextColor(s.lk.muted), style.Padding(12, 0)).Hidden(s.helpHidden)
 		s.steps(
 			func() {
 				ui.Text(locales.SyncStep1() + " ")
@@ -168,14 +168,14 @@ func (s *shell) syncSetup() {
 		s.row(locales.SyncRepoLabel(), "", func() {
 			in := keyboard(ui.TextInput(rsig), fieldCode)
 			in.Placeholder("owner/mixyun-sync")
-			el := in.Key(syncRepoKey).Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncRepoLabel())
+			el := in.Key(syncRepoKey).Style(style.MinWidth(0), style.Width(260)).Label(locales.SyncRepoLabel())
 			el.OnChange(func() { repo.text = rsig.Peek() })
 		})
 		s.row(locales.SyncTokenLabel(), "", func() {
 			in := keyboard(ui.TextInput(tsig), fieldCode)
 			in.Password(true)
 			in.Placeholder("github_pat_…")
-			el := in.Key(syncTokenKey).Style(style.MinWidth(0), style.MaxWidth(260), style.Width(style.Fill)).Label(locales.SyncTokenLabel())
+			el := in.Key(syncTokenKey).Style(style.MinWidth(0), style.Width(260)).Label(locales.SyncTokenLabel())
 			el.OnChange(func() { token.text = tsig.Peek() })
 		})
 		label := locales.SyncConnect()
@@ -197,7 +197,7 @@ func (s *shell) syncSetup() {
 				s.syncConnect(r, "", tok)
 			})
 		})
-		s.hint(locales.SyncHint())
+		s.helpHint(locales.SyncHint())
 	})
 }
 
@@ -322,7 +322,7 @@ func (s *shell) syncStatus(st app.SyncStatus) {
 			})
 		})
 	}
-	s.row(locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
+	s.helpRow(locales.SyncQueueTitle(), locales.SyncQueueAbout(), func() {
 		queue := ui.NewSignal(st.Queue)
 		el := s.pointerKeys(ui.Switch(queue, "").Label(locales.SyncQueueTitle()))
 		el.OnChange(func() {

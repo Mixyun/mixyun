@@ -33,9 +33,9 @@ func (s *shell) marketplaceSourceSettings() {
 	d := s.registryDraft()
 	text := ui.NewSignal(d.text)
 	s.group(locales.MarketplaceSourceGroup(), func() {
-		s.row(locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
+		s.helpRow(locales.MarketplaceSource(), locales.MarketplaceRemoteAbout(), func() {
 			on := ui.NewSignal(!s.set.RegistryOff)
-			s.pointerKeys(ui.Switch(on, locales.MarketplaceRemote())).Disabled(busy).OnChange(func() {
+			s.pointerKeys(ui.Switch(on, "").Label(locales.MarketplaceRemote())).Disabled(busy).OnChange(func() {
 				s.set.RegistryOff = !on.Peek()
 				s.save()
 				s.forget("registry")
@@ -47,11 +47,11 @@ func (s *shell) marketplaceSourceSettings() {
 		} else {
 			current = locales.MarketplaceRegistryCurrent(st.URL)
 		}
-		s.row(locales.MarketplaceRegistryURL(), current, func() {
+		s.rowOf(locales.MarketplaceRegistryURL(), current, func() {
 			keyboard(ui.TextInput(text), fieldURL).Key(registryURLKey).Placeholder("https://example.com/registry.json").Style(style.Width(320)).Label(locales.MarketplaceRegistryURL()).OnChange(func() {
 				d.text = text.Peek()
 			})
-		}, "registry url directory https source")
+		}, func() bool { return !st.Off && text.Get() == st.URL && s.helpHidden() }, "registry url directory https source")
 		if !st.Off && st.URL == settings.LegacyRegistryURL {
 			s.hint(locales.MarketplaceLegacyRegistry())
 		}

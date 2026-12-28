@@ -41,14 +41,16 @@ func (s *shell) pluginSettings() {
 		})
 		ui.For(plugins, func(p addons.Plugin) string { return p.ID }, func(p addons.Plugin) {
 			desc := strings.TrimSpace(locales.PluginSettingsDescribed(p.Description, p.Author))
+			row := s.helpRow
 			if f := s.plugins.Failure(p.ID); f != "" {
 				desc = locales.PluginSettingsFailed(desc, f)
+				row = s.row
 			}
-			s.row(p.Name+" "+p.Version, desc, func() {
+			row(p.Name+" "+p.Version, desc, func() {
 				enabled := slices.Contains(s.set.EnabledPlugins, p.ID)
 				if p.Source == "" {
 					on := ui.NewSignal(enabled)
-					s.pointerKeys(ui.Switch(on, locales.PluginSettingsEnable(p.Name))).OnChange(func() { s.enablePlugin(p, on.Peek()) })
+					s.pointerKeys(ui.Switch(on, "").Label(locales.PluginSettingsEnable(p.Name))).OnChange(func() { s.enablePlugin(p, on.Peek()) })
 				} else if !enabled {
 					// Manually copied scripts still need the user's trust before first run.
 					link("trust-"+p.ID, locales.PluginSettingsEnableButton(), func() { s.enablePlugin(p, true) })

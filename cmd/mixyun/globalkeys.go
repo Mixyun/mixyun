@@ -65,7 +65,7 @@ func (s *shell) globalShortcutSettings() {
 		return
 	}
 	s.group(locales.GlobalKeysGroup(), func() {
-		s.hint(globalHint(runtime.GOOS))
+		s.helpHint(globalHint(runtime.GOOS))
 		for _, gc := range app.GlobalCommands {
 			s.globalShortcutRow(gc)
 		}

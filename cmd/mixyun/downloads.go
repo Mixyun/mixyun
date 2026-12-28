@@ -741,7 +741,7 @@ func (s *shell) downloadSettings() {
 		if onPhone {
 			metered, meteredDesc = locales.DownloadSettingsMobileData(), locales.DownloadSettingsMobileDataDesc()
 		}
-		s.row(metered, meteredDesc, func() {
+		s.helpRow(metered, meteredDesc, func() {
 			sig := ui.NewSignal(s.set.DownloadOnMetered)
 			s.switchOf(sig).Key("download-metered").Label(metered).OnChange(func() {
 				s.set.DownloadOnMetered = sig.Peek()

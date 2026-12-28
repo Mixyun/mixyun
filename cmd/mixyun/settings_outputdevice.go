@@ -32,11 +32,13 @@ func (s *shell) outputDeviceRow() {
 	if onPhone {
 		return
 	}
+	row := s.helpRow
 	description := outputDescription()
 	if s.set.OutputDevice.ID != "" && s.svc.Player.OutputFallback() {
 		description = locales.OutputDescriptionGone(s.set.OutputDevice.Name)
+		row = s.row
 	}
-	s.row(locales.OutputDevice(), description, func() {
+	row(locales.OutputDevice(), description, func() {
 		devices := s.outputDevices()
 		choices := outputChoices(devices.value, devices.done && devices.err == nil, s.set.OutputDevice)
 		titles := make([]string, len(choices))

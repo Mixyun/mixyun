@@ -3200,25 +3200,25 @@ func (msgs Messages) AudioAccount2TurnOn() string {
 	return Catalog.Format(msgs.locale, "audioAccount2TurnOn", nil)
 }
 
-// AudioAsAccountDesc says "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube…"
+// AudioAsAccountDesc says "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account."
 // in the language the app shows.
 func AudioAsAccountDesc() string {
 	return Catalog.Say("audioAsAccountDesc", nil)
 }
 
-// AudioAsAccountDesc says "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube…"
+// AudioAsAccountDesc says "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account."
 // in the language of msgs.
 func (msgs Messages) AudioAsAccountDesc() string {
 	return Catalog.Format(msgs.locale, "audioAsAccountDesc", nil)
 }
 
-// AudioAsAccountSignIn says "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube…"
+// AudioAsAccountSignIn says "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account. Sign in to YouTube Music in accoun…"
 // in the language the app shows.
 func AudioAsAccountSignIn() string {
 	return Catalog.Say("audioAsAccountSignIn", nil)
 }
 
-// AudioAsAccountSignIn says "For YouTube Music Premium's higher bitrate, Mixyun asks for each track's audio as your YouTube Music account. YouTube…"
+// AudioAsAccountSignIn says "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account. Sign in to YouTube Music in accoun…"
 // in the language of msgs.
 func (msgs Messages) AudioAsAccountSignIn() string {
 	return Catalog.Format(msgs.locale, "audioAsAccountSignIn", nil)
@@ -6570,25 +6570,25 @@ func (msgs Messages) CoverBackdropVeilTitle() string {
 	return Catalog.Format(msgs.locale, "coverBackdropVeilTitle", nil)
 }
 
-// CrossfadeOff says "Off: tracks follow each other."
+// CrossfadeOff says "Off"
 // in the language the app shows.
 func CrossfadeOff() string {
 	return Catalog.Say("crossfadeOff", nil)
 }
 
-// CrossfadeOff says "Off: tracks follow each other."
+// CrossfadeOff says "Off"
 // in the language of msgs.
 func (msgs Messages) CrossfadeOff() string {
 	return Catalog.Format(msgs.locale, "crossfadeOff", nil)
 }
 
-// CrossfadeOverlap says "Tracks overlap by {seconds} seconds."
+// CrossfadeOverlap says "{seconds} s"
 // in the language the app shows.
 func CrossfadeOverlap(seconds int) string {
 	return Catalog.Say("crossfadeOverlap", map[string]any{"seconds": seconds})
 }
 
-// CrossfadeOverlap says "Tracks overlap by {seconds} seconds."
+// CrossfadeOverlap says "{seconds} s"
 // in the language of msgs.
 func (msgs Messages) CrossfadeOverlap(seconds int) string {
 	return Catalog.Format(msgs.locale, "crossfadeOverlap", map[string]any{"seconds": seconds})
@@ -19232,13 +19232,13 @@ func (msgs Messages) PlaybackAutoSource() string {
 	return Catalog.Format(msgs.locale, "playbackAutoSource", nil)
 }
 
-// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// PlaybackAutoSourceDesc says "Local files first, then up to two other sources. Enabled services may receive the track title and artist."
 // in the language the app shows.
 func PlaybackAutoSourceDesc() string {
 	return Catalog.Say("playbackAutoSourceDesc", nil)
 }
 
-// PlaybackAutoSourceDesc says "Try up to two other sources for the same recording, starting with local files. For public tracks, Mixyun may send the…"
+// PlaybackAutoSourceDesc says "Local files first, then up to two other sources. Enabled services may receive the track title and artist."
 // in the language of msgs.
 func (msgs Messages) PlaybackAutoSourceDesc() string {
 	return Catalog.Format(msgs.locale, "playbackAutoSourceDesc", nil)
@@ -19256,25 +19256,25 @@ func (msgs Messages) PlaybackAutoSourceNotice(source string) string {
 	return Catalog.Format(msgs.locale, "playbackAutoSourceNotice", map[string]any{"source": source})
 }
 
-// PlaybackAutoplay says "Autoplay"
+// PlaybackAutoplay says "Autoplay similar tracks when the queue ends"
 // in the language the app shows.
 func PlaybackAutoplay() string {
 	return Catalog.Say("playbackAutoplay", nil)
 }
 
-// PlaybackAutoplay says "Autoplay"
+// PlaybackAutoplay says "Autoplay similar tracks when the queue ends"
 // in the language of msgs.
 func (msgs Messages) PlaybackAutoplay() string {
 	return Catalog.Format(msgs.locale, "playbackAutoplay", nil)
 }
 
-// PlaybackAutoplayDesc says "When the queue runs out, a radio of what you played carries on."
+// PlaybackAutoplayDesc says "Play similar tracks when the queue ends."
 // in the language the app shows.
 func PlaybackAutoplayDesc() string {
 	return Catalog.Say("playbackAutoplayDesc", nil)
 }
 
-// PlaybackAutoplayDesc says "When the queue runs out, a radio of what you played carries on."
+// PlaybackAutoplayDesc says "Play similar tracks when the queue ends."
 // in the language of msgs.
 func (msgs Messages) PlaybackAutoplayDesc() string {
 	return Catalog.Format(msgs.locale, "playbackAutoplayDesc", nil)
@@ -23504,6 +23504,18 @@ func (msgs Messages) SettingsAdvanced() string {
 	return Catalog.Format(msgs.locale, "settingsAdvanced", nil)
 }
 
+// SettingsShowHelp says "Show help"
+// in the language the app shows.
+func SettingsShowHelp() string {
+	return Catalog.Say("settingsShowHelp", nil)
+}
+
+// SettingsShowHelp says "Show help"
+// in the language of msgs.
+func (msgs Messages) SettingsShowHelp() string {
+	return Catalog.Format(msgs.locale, "settingsShowHelp", nil)
+}
+
 // SettingsFileAdjusted says "Put {names} back in range."
 // in the language the app shows.
 func SettingsFileAdjusted(names string) string {
@@ -24668,25 +24680,25 @@ func (msgs Messages) SkipAITitle() string {
 	return Catalog.Format(msgs.locale, "skipAITitle", nil)
 }
 
-// SkipPartsAbout says "Passes over the parts of music videos, uploads and episodes that SponsorBlock's community marks, and shows them on th…"
+// SkipPartsAbout says "Only the first four characters of each video ID hash go to SponsorBlock."
 // in the language the app shows.
 func SkipPartsAbout() string {
 	return Catalog.Say("skipPartsAbout", nil)
 }
 
-// SkipPartsAbout says "Passes over the parts of music videos, uploads and episodes that SponsorBlock's community marks, and shows them on th…"
+// SkipPartsAbout says "Only the first four characters of each video ID hash go to SponsorBlock."
 // in the language of msgs.
 func (msgs Messages) SkipPartsAbout() string {
 	return Catalog.Format(msgs.locale, "skipPartsAbout", nil)
 }
 
-// SkipPartsCreditAfter says ". Skipped parts count for nothing in plays and Last.fm scrobbles; each is skipped once a play, so seeking back into o…"
+// SkipPartsCreditAfter says "."
 // in the language the app shows.
 func SkipPartsCreditAfter() string {
 	return Catalog.Say("skipPartsCreditAfter", nil)
 }
 
-// SkipPartsCreditAfter says ". Skipped parts count for nothing in plays and Last.fm scrobbles; each is skipped once a play, so seeking back into o…"
+// SkipPartsCreditAfter says "."
 // in the language of msgs.
 func (msgs Messages) SkipPartsCreditAfter() string {
 	return Catalog.Format(msgs.locale, "skipPartsCreditAfter", nil)
@@ -24728,13 +24740,13 @@ func (msgs Messages) SkipPartsGroup() string {
 	return Catalog.Format(msgs.locale, "skipPartsGroup", nil)
 }
 
-// SkipPartsHighlightAbout says "Marks the moment SponsorBlock's community calls a video's best with a dot on the seek bar. Jump to the highlight, on …"
+// SkipPartsHighlightAbout says "Mark the highlight on the seek bar."
 // in the language the app shows.
 func SkipPartsHighlightAbout() string {
 	return Catalog.Say("skipPartsHighlightAbout", nil)
 }
 
-// SkipPartsHighlightAbout says "Marks the moment SponsorBlock's community calls a video's best with a dot on the seek bar. Jump to the highlight, on …"
+// SkipPartsHighlightAbout says "Mark the highlight on the seek bar."
 // in the language of msgs.
 func (msgs Messages) SkipPartsHighlightAbout() string {
 	return Catalog.Format(msgs.locale, "skipPartsHighlightAbout", nil)
@@ -24764,13 +24776,13 @@ func (msgs Messages) SkipPartsHighlightTitle() string {
 	return Catalog.Format(msgs.locale, "skipPartsHighlightTitle", nil)
 }
 
-// SkipPartsKindFiller says "Tangents and jokes beside the topic. It skips a lot, so it's off at first."
+// SkipPartsKindFiller says "May skip long sections."
 // in the language the app shows.
 func SkipPartsKindFiller() string {
 	return Catalog.Say("skipPartsKindFiller", nil)
 }
 
-// SkipPartsKindFiller says "Tangents and jokes beside the topic. It skips a lot, so it's off at first."
+// SkipPartsKindFiller says "May skip long sections."
 // in the language of msgs.
 func (msgs Messages) SkipPartsKindFiller() string {
 	return Catalog.Format(msgs.locale, "skipPartsKindFiller", nil)
@@ -25004,13 +25016,13 @@ func (msgs Messages) SkipPartsNameSponsor() string {
 	return Catalog.Format(msgs.locale, "skipPartsNameSponsor", nil)
 }
 
-// SkipPartsServerAbout says "SponsorBlock's own, or the https address of a mirror of it."
+// SkipPartsServerAbout says "Use an HTTPS mirror URL."
 // in the language the app shows.
 func SkipPartsServerAbout() string {
 	return Catalog.Say("skipPartsServerAbout", nil)
 }
 
-// SkipPartsServerAbout says "SponsorBlock's own, or the https address of a mirror of it."
+// SkipPartsServerAbout says "Use an HTTPS mirror URL."
 // in the language of msgs.
 func (msgs Messages) SkipPartsServerAbout() string {
 	return Catalog.Format(msgs.locale, "skipPartsServerAbout", nil)
@@ -25088,25 +25100,25 @@ func (msgs Messages) SourcesFiles() string {
 	return Catalog.Format(msgs.locale, "sourcesFiles", nil)
 }
 
-// SpeedAt says "{speed}, at their own pitch."
+// SpeedAt says "{speed}"
 // in the language the app shows.
 func SpeedAt(speed string) string {
 	return Catalog.Say("speedAt", map[string]any{"speed": speed})
 }
 
-// SpeedAt says "{speed}, at their own pitch."
+// SpeedAt says "{speed}"
 // in the language of msgs.
 func (msgs Messages) SpeedAt(speed string) string {
 	return Catalog.Format(msgs.locale, "speedAt", map[string]any{"speed": speed})
 }
 
-// SpeedHint says "Speed changes what Mixyun plays itself: YouTube Music, and Spotify tracks played from it. Tracks and episodes Spotify…"
+// SpeedHint says "Spotify playback and live streams stay at their original speed."
 // in the language the app shows.
 func SpeedHint() string {
 	return Catalog.Say("speedHint", nil)
 }
 
-// SpeedHint says "Speed changes what Mixyun plays itself: YouTube Music, and Spotify tracks played from it. Tracks and episodes Spotify…"
+// SpeedHint says "Spotify playback and live streams stay at their original speed."
 // in the language of msgs.
 func (msgs Messages) SpeedHint() string {
 	return Catalog.Format(msgs.locale, "speedHint", nil)
@@ -25184,13 +25196,13 @@ func (msgs Messages) SpeedOfSongs() string {
 	return Catalog.Format(msgs.locale, "speedOfSongs", nil)
 }
 
-// SpeedOwn says "Their own speed."
+// SpeedOwn says "1×"
 // in the language the app shows.
 func SpeedOwn() string {
 	return Catalog.Say("speedOwn", nil)
 }
 
-// SpeedOwn says "Their own speed."
+// SpeedOwn says "1×"
 // in the language of msgs.
 func (msgs Messages) SpeedOwn() string {
 	return Catalog.Format(msgs.locale, "speedOwn", nil)
@@ -29084,13 +29096,13 @@ func (msgs Messages) UpdatesCheckAgain() string {
 	return Catalog.Format(msgs.locale, "updatesCheckAgain", nil)
 }
 
-// UpdatesCheckTitle says "Check for updates"
+// UpdatesCheckTitle says "Check for updates automatically"
 // in the language the app shows.
 func UpdatesCheckTitle() string {
 	return Catalog.Say("updatesCheckTitle", nil)
 }
 
-// UpdatesCheckTitle says "Check for updates"
+// UpdatesCheckTitle says "Check for updates automatically"
 // in the language of msgs.
 func (msgs Messages) UpdatesCheckTitle() string {
 	return Catalog.Format(msgs.locale, "updatesCheckTitle", nil)
@@ -29294,13 +29306,13 @@ func (msgs Messages) UpdatesInstallAbout() string {
 	return Catalog.Format(msgs.locale, "updatesInstallAbout", nil)
 }
 
-// UpdatesInstallTitle says "Install updates without asking"
+// UpdatesInstallTitle says "Install updates automatically on next launch"
 // in the language the app shows.
 func UpdatesInstallTitle() string {
 	return Catalog.Say("updatesInstallTitle", nil)
 }
 
-// UpdatesInstallTitle says "Install updates without asking"
+// UpdatesInstallTitle says "Install updates automatically on next launch"
 // in the language of msgs.
 func (msgs Messages) UpdatesInstallTitle() string {
 	return Catalog.Format(msgs.locale, "updatesInstallTitle", nil)
@@ -29330,13 +29342,13 @@ func (msgs Messages) UpdatesInstalledTitle(version string) string {
 	return Catalog.Format(msgs.locale, "updatesInstalledTitle", map[string]any{"version": version})
 }
 
-// UpdatesLastChecked says " Last checked {time}."
+// UpdatesLastChecked says "Last checked {time}"
 // in the language the app shows.
 func UpdatesLastChecked(time_ string) string {
 	return Catalog.Say("updatesLastChecked", map[string]any{"time": time_})
 }
 
-// UpdatesLastChecked says " Last checked {time}."
+// UpdatesLastChecked says "Last checked {time}"
 // in the language of msgs.
 func (msgs Messages) UpdatesLastChecked(time_ string) string {
 	return Catalog.Format(msgs.locale, "updatesLastChecked", map[string]any{"time": time_})

@@ -61,7 +61,7 @@ func (s *shell) equalizerSettings() {
 	rev := ui.NewSignal(0)
 	enabled := ui.NewSignal(eq.Enabled)
 	s.group(locales.EqualizerTitle(), func() {
-		s.row(locales.EqualizerTitle(), locales.EqualizerDesc(), func() {
+		s.plainRow(locales.EqualizerTitle(), locales.EqualizerDesc(), func() {
 			el := s.pointerKeys(ui.Switch(enabled, "").Label(locales.EqualizerTitle()))
 			el.OnChange(func() {
 				eq.Enabled = enabled.Peek()
@@ -140,7 +140,7 @@ func (s *shell) equalizerSettings() {
 		}
 		// Spotify's audio plays in Spotify's own player, which no app may
 		// change: only the system's equalizer reaches it.
-		s.found("", locales.EqualizerSpotifyNote(), func() {
+		s.helpBlock(locales.EqualizerSpotifyNote(), func() {
 			ui.RichText(func() {
 				ui.Text(locales.EqualizerSpotifyLead())
 				s.linkOf(locales.EqualizerSpotifyNotes(), spotifyEqualizer)

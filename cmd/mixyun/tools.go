@@ -142,7 +142,7 @@ func (s *shell) toolSettings() {
 				}
 			})
 		}, "Deno Node.js Bun QuickJS")
-		s.row(locales.ToolSettingsOwn(), ownYTDLPHelp(flatpak), func() {
+		s.helpRow(locales.ToolSettingsOwn(), ownYTDLPHelp(flatpak), func() {
 			in, _ := s.settingInput("ytdlp-path", s.set.YTDLPPath, func(path string) {
 				s.set.YTDLPPath = path
 				s.save()
@@ -248,7 +248,7 @@ func (s *shell) cacheSettings() {
 			}
 			return locales.CacheSettingsOff()
 		}
-		s.rowLive(locales.CacheSettingsSize(), desc(), desc, func() {
+		s.liveSetting(locales.CacheSettingsSize(), desc(), desc, false, s.helpHidden, func() {
 			s.selectOf(sel, labels).Style(style.Width(160)).Label(locales.CacheSettingsSizeLabel()).OnChange(func() {
 				if i := slices.Index(labels, sel.Peek()); i >= 0 {
 					s.set.CacheSizeMB = sizes[i]

@@ -51,7 +51,7 @@ func TestSkipPartsSettings(t *testing.T) {
 			t.Errorf("%s ticked %v at first", kind.Name(), ticked)
 		}
 	}
-	if !tt.HasText("Tangents and jokes beside the topic. It skips a lot, so it's off at first.") {
+	if !tt.HasText("May skip long sections.") {
 		t.Error("Filler doesn't warn that it skips a lot")
 	}
 	if !reveal(tt, "Filler") {

@@ -54,7 +54,7 @@ func (s *shell) sidebarSettings() {
 		return
 	}
 	s.group(locales.SidebarGroup(), func() {
-		s.hint(locales.SidebarAbout())
+		s.helpHint(locales.SidebarAbout())
 		for _, n := range nav {
 			if !slices.Contains(settings.SidebarPages, n.id) {
 				continue
@@ -82,7 +82,7 @@ func (s *shell) sidebarSettings() {
 // resetRow puts a part of the settings back as a new install has it, by
 // reset, once changed tells it isn't.
 func (s *shell) resetRow(key, about string, changed bool, reset func()) {
-	s.row(locales.CustomizeReset(), about, func() {
+	s.plainRow(locales.CustomizeReset(), about, func() {
 		s.button(key, locales.CustomizeResetButton(), false).Disabled(!changed).OnClick(func() {
 			reset()
 			s.save()

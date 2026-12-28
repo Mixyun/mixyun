@@ -20,7 +20,7 @@ func init() { addSettings(skipRows, 10, (*shell).skipAIRow) }
 // skipAIRow skips the tracks YouTube labels as made with AI, in Settings ›
 // Content › Songs to skip.
 func (s *shell) skipAIRow() {
-	s.row(locales.SkipAITitle(), locales.SkipAIDesc(), func() {
+	s.helpRow(locales.SkipAITitle(), locales.SkipAIDesc(), func() {
 		s.settingsSwitch(&s.set.SkipAI, locales.SkipAITitle(), s.save)
 	})
 }

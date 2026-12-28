@@ -54,7 +54,7 @@ func TestSettingsOrder(t *testing.T) {
 	for path, texts := range map[string][]string{
 		"/settings/appearance": {"layout", "Layout", "theme", "Follow the computer", "mix options", "colour and type",
 			"Colours from a file", "Follow the artwork", "Accent colour", "Zoom", "Text size", "Density", "Icons only in the sidebar"},
-		"/settings/playback": {"sound", "Quality", "Crossfade", "Autoplay", "speed", "skip parts of videos"},
+		"/settings/playback": {"sound", "Quality", "Crossfade", locales.PlaybackAutoplay(), "speed", "skip parts of videos"},
 		"/settings/audio":    {"output", "Output device", "Even loudness", "Volume levelling", "Play 5.1 surround when a track has it", "equalizer"},
 		"/settings/content": {"spotify tracks", "How Spotify tracks play", "explicit content", "songs to skip", "Skip songs made with AI",
 			"Skip songs you dislike", "music videos"},

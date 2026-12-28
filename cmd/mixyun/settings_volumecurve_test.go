@@ -12,6 +12,7 @@ import (
 // found by a search for "decibel".
 func TestVolumeCurveRow(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	s.p.SetVolume(0.5)
 	s.settle(t, volumeNear(0.5))
 	// The window's own height: the page scrolls to the row, wherever the

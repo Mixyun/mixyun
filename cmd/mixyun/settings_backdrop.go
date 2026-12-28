@@ -17,7 +17,7 @@ func init() { addSettings(colorTypeRows, 80, (*shell).coverBackdropRows) }
 // and off, and set its veil, in Settings › Appearance › Colour and type.
 func (s *shell) coverBackdropRows() {
 	sig := ui.NewSignal(s.set.CoverBackdrop)
-	s.row(locales.CoverBackdropTitle(), locales.CoverBackdropDescription(), func() {
+	s.plainRow(locales.CoverBackdropTitle(), locales.CoverBackdropDescription(), func() {
 		el := s.pointerKeys(ui.Switch(sig, "").Label(locales.CoverBackdropTitle()))
 		el.OnChange(func() {
 			s.set.CoverBackdrop = sig.Peek()
@@ -56,7 +56,7 @@ func (s *shell) spectrumSettings() {
 			})
 		}, "spectrum", "visualizer", "频谱")
 		ui.Show(sig, func() {
-			s.row(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
+			s.helpRow(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
 				positions := []settings.SpectrumPosition{settings.SpectrumCoverBottom, settings.SpectrumCoverTop, settings.SpectrumPlayerBar}
 				labels := []string{locales.NowPlayingVisualizerBottom(), locales.NowPlayingVisualizerCoverTop(), locales.NowPlayingVisualizerPlayerBar()}
 				chosen := labels[max(0, slices.Index(positions, s.set.SpectrumPosition))]

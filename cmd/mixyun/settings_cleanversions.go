@@ -25,10 +25,12 @@ func init() { addSettings(explicitRows, 10, (*shell).cleanVersionsRow) }
 func (s *shell) cleanVersionsRow() {
 	description := locales.CleanVersionsDesc()
 	on, fixed := s.set.PrefersClean(), s.set.HideExplicit
+	row := s.helpRow
 	if fixed {
 		description = locales.CleanVersionsFixed()
+		row = s.row
 	}
-	s.row(locales.CleanVersionsPrefer(), description, func() {
+	row(locales.CleanVersionsPrefer(), description, func() {
 		el, _ := s.settingsBoolSwitch(on, locales.CleanVersionsPrefer(), func(v bool) {
 			if fixed {
 				return

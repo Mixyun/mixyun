@@ -13,7 +13,7 @@ func init() { addSettings(lyricsRows, 25, (*shell).timeVideosRow) }
 
 // timeVideosRow switches the timing of music videos' lyrics to them.
 func (s *shell) timeVideosRow() {
-	s.row(locales.LyricsTimeVideosTitle(), locales.LyricsTimeVideosDescription(), func() {
+	s.helpRow(locales.LyricsTimeVideosTitle(), locales.LyricsTimeVideosDescription(), func() {
 		s.settingsSwitch(&s.set.LyricsTimeVideos, locales.LyricsTimeVideosTitle(), func() {
 			s.save()
 			s.lyricsAgain()
