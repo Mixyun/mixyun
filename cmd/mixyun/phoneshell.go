@@ -803,11 +803,11 @@ func (s *shell) phoneMoreGroupContent() {
 	}
 	s.listGroup(func() {
 		for _, n := range pages {
-			path := n.path
+			label, path := n.label(), n.path
 			if n.id == "marketplace" {
-				path = "/marketplace/plugins"
+				label, path = locales.PhoneDrawerMarketplace(), "/marketplace/plugins"
 			}
-			s.listRow("more-"+n.id, n.label(), icon(n.icon), path)
+			s.listRow("more-"+n.id, label, icon(n.icon), path)
 		}
 		for _, it := range plugins {
 			s.listRow("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)

@@ -104,6 +104,7 @@ func (s *shell) phoneSearchBarHeight() float32 {
 
 func (s *shell) phoneSearchContent() {
 	if ui.Untrack(s.router.Path) == "/search" {
+		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(phoneSearchHeading+phoneSearchPadding), style.Background(s.lk.bg)).PassThrough(true)
 		ui.Row().Style(style.Align(style.Center), style.Height(phoneSearchHeading), style.Padding(0, 0, 8), style.Gap(10)).Children(func() {
 			if ui.Untrack(s.router.CanGoBack) && phoneTabs[s.phone.tab].path != "/search" {
 				s.phoneHeaderButton("search-back", "back", locales.TopbarBack()).OnClick(s.router.Back)

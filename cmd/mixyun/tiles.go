@@ -442,7 +442,7 @@ func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.M
 	if _, _, plugin := media.ParsePluginSource(p.Source); plugin {
 		parts = append(parts, sourceName(p.Source))
 	}
-	if p.Owner != "" {
+	if p.Owner != "" && !(s.phone.on && p.Source == media.SourceLocal) {
 		parts = append(parts, p.Owner)
 	}
 	if p.TrackCount > 0 {

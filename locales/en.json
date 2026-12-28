@@ -4497,6 +4497,8 @@
   "performanceRecording": "Recording in this session.",
   "performanceRestart": "Applies next time you open Mixyun.",
   "performanceTitle": "Performance diagnostics",
+  "phoneDrawerMarketplace": "Plugin marketplace",
+  "phoneDrawerPlugins": "Sources and plugins",
   "phoneMusicAddSongs": "add songs",
   "@phoneMusicAddSongs": {
     "description": "Button, lowercase as the other buttons, on iPhone and iPad: picks songs with the system's picker and copies them into Mixyun's folder."

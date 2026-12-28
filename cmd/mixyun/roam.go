@@ -247,6 +247,15 @@ func (s *shell) phoneRoamCard(t media.Track, start func()) {
 				title = roamModeDesc(s.svc.Roam.Mode())
 			}
 			ui.Text(title).Style(style.FontSize(k.size(1.45)), style.FontWeight(700), style.TextColor(white), style.MaxLines(2))
+			if s.st.Roaming {
+				detail := names(t.Artists)
+				if reason := s.roamReasonLabel(t.ID); reason != "" {
+					detail = locales.RoamReasonLabel(reason)
+				}
+				if detail != "" {
+					ui.Text(detail).Style(style.FontSize(k.smallSize()), style.TextColor(white.Alpha(0.92)), style.MaxLines(2))
+				}
+			}
 			start()
 		})
 	})

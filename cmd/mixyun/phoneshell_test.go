@@ -242,7 +242,7 @@ func TestPhoneDrawerDestinations(t *testing.T) {
 		tt := testerOf(t, s, w, h)
 		tt.SetInsets(24, 0, 24, 0)
 		tapTab(s, tt, w, h, 24, 2)
-		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.RailMarketplace(), "/marketplace/plugins"}} {
+		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.PhoneDrawerMarketplace(), "/marketplace/plugins"}, {locales.PhoneDrawerPlugins(), "/settings/plugins"}} {
 			tapOn(t, s, tt, locales.RailExpand())
 			settle(tt)
 			if r, ok := tt.Find(s.lk.words(dest.label)); !ok || r.Y+r.H > float32(h-100) {

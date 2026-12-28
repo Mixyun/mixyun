@@ -69,6 +69,16 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 	local := s.localShelves()
 	for i, key := range shelfKeys(local) {
 		sh := local[i]
+		// Only local shelf titles come from the app. Service and user titles
+		// stay in their original language.
+		if s.phone.on {
+			switch key {
+			case homeRecent:
+				sh.Title = locales.HomeEditRecent()
+			case homeMixes:
+				sh.Title = locales.RailYourMixes()
+			}
+		}
 		yours.shelves = append(yours.shelves, homeShelf{key: key, ui: "home-yours-" + count(i), title: sh.Title, source: sh.Source, shelf: sh})
 	}
 	// The new releases of the artists followed show at once too, as the

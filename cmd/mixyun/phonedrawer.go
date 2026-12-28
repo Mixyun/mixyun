@@ -30,7 +30,7 @@ func (s *shell) phoneDrawer() {
 			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 				s.listGroup(func() {
 					s.listRow("drawer-accounts", locales.SettingsTabAccounts(), icon("user"), "/settings/accounts")
-					s.listRow("drawer-plugins", locales.SettingsTabPlugins(), icon("puzzle"), "/settings/plugins")
+					s.listRow("drawer-plugins", locales.PhoneDrawerPlugins(), icon("puzzle"), "/settings/plugins")
 					s.listRow("drawer-downloads", locales.RailDownloads(), icon("download"), libraryPath("downloads"))
 				})
 				s.phoneMoreGroup()
