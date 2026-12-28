@@ -68,7 +68,9 @@ func arranged(layout []settings.HomeShelf, rows []homeRow, gone func(key string)
 	for _, e := range layout {
 		if title, ok := titles[e.Key]; ok {
 			e.Title = title
-		} else if !e.Hidden && gone(e.Key) {
+		} else if e.Hidden {
+			e.Title = localShelfTitle(e.Key, e.Title)
+		} else if gone(e.Key) {
 			continue
 		}
 		placed[e.Key] = true
