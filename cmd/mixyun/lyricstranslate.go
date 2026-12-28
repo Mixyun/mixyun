@@ -504,7 +504,8 @@ func (s *shell) lyricsSettings() {
 	s.group(locales.LyricsSettingsGroup(), func() {
 		s.translateToRow()
 		customShown := ui.NewSignal(s.set.LyricsLLMURL != "" || s.llmCustom)
-		var urlText, modelText, keyText *ui.Signal[string]
+		urlText := ui.NewSignal(s.set.LyricsLLMURL)
+		var modelText, keyText *ui.Signal[string]
 		s.row(locales.LyricsSettingsTranslateWith(), locales.LyricsSettingsLLMDesc(), func() {
 			custom := locales.LyricsSettingsLLMCustom()
 			options := []string{"Unison"}
@@ -529,16 +530,13 @@ func (s *shell) lyricsSettings() {
 				if i := slices.Index(options, chosen); i > 0 && i <= len(llmPresets) {
 					s.set.LyricsLLMURL = llmPresets[i-1].url
 				}
-				if urlText != nil {
-					urlText.Set(s.set.LyricsLLMURL)
-				}
+				urlText.Set(s.set.LyricsLLMURL)
 				customShown.Set(s.set.LyricsLLMURL != "" || s.llmCustom)
 				s.save()
 			})
 		}, "AI", "LLM", "language model", "OpenAI", "Ollama")
 		ui.Show(customShown, func() {
 			s.row(locales.LyricsSettingsLLMURL(), "", func() {
-				urlText = ui.NewSignal(s.set.LyricsLLMURL)
 				commit := func(resetIfSame bool) {
 					v := strings.TrimSpace(urlText.Peek())
 					if v != s.set.LyricsLLMURL {
@@ -562,6 +560,9 @@ func (s *shell) lyricsSettings() {
 						urlText.Set(s.set.LyricsLLMURL)
 					}
 				})
+			})
+			ui.Show(func() bool { return settings.LLMRemoteHTTP(strings.TrimSpace(urlText.Get())) }, func() {
+				ui.Text(locales.LyricsSettingsLLMHTTPWarning()).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.danger))
 			})
 			s.row(locales.LyricsSettingsLLMModel(), "", func() {
 				modelText = ui.NewSignal(s.set.LyricsLLMModel)

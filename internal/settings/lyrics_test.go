@@ -44,18 +44,29 @@ func TestLyricsTranslation(t *testing.T) {
 // TestLyricsLLM keeps the server of a language model only when it is a
 // URL of the web, and translates with it only with a model too.
 func TestLyricsLLM(t *testing.T) {
-	for url, want := range map[string]string{
-		" https://api.openai.com/v1 ": "https://api.openai.com/v1",
-		"http://localhost:11434/v1":   "http://localhost:11434/v1",
-		"http://127.0.0.1:1234/v1":    "http://127.0.0.1:1234/v1",
-		"http://[::1]:1234/v1":        "http://[::1]:1234/v1",
-		"http://api.example.com/v1":   "",
-		"api.openai.com/v1":           "",
-		"file:///etc/passwd":          "",
-		"https://":                    "",
+	for _, tc := range []struct {
+		url, want string
+		warn      bool
+	}{
+		{" https://api.openai.com/v1 ", "https://api.openai.com/v1", false},
+		{"http://localhost:11434/v1", "http://localhost:11434/v1", false},
+		{"http://127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1", false},
+		{"http://[::1]:1234/v1", "http://[::1]:1234/v1", false},
+		{"http://api.example.com/v1", "http://api.example.com/v1", true},
+		{" http://192.168.1.5:8080/v1 ", "http://192.168.1.5:8080/v1", true},
+		{"http://[fd00::5]:1234/v1", "http://[fd00::5]:1234/v1", true},
+		{"http://:1234/v1", "", false},
+		{"http://", "", false},
+		{"http://server:invalid/v1", "", false},
+		{"api.openai.com/v1", "", false},
+		{"file:///etc/passwd", "", false},
+		{"https://", "", false},
 	} {
-		if got := (Settings{Translation: Translation{LyricsLLMURL: url}}).Clean().LyricsLLMURL; got != want {
-			t.Errorf("%q kept as %q", url, got)
+		if got := LLMRemoteHTTP(strings.TrimSpace(tc.url)); got != tc.warn {
+			t.Errorf("remote HTTP warning for %q = %v, want %v", tc.url, got, tc.warn)
+		}
+		if got := (Settings{Translation: Translation{LyricsLLMURL: tc.url}}).Clean().LyricsLLMURL; got != tc.want {
+			t.Errorf("%q kept as %q, want %q", tc.url, got, tc.want)
 		}
 	}
 	if (Translation{LyricsLLMURL: "https://x"}).LLM() || !(Translation{LyricsLLMURL: "https://x", LyricsLLMModel: "m"}).LLM() {
