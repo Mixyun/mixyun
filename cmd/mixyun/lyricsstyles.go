@@ -40,8 +40,9 @@ type lyricStyle struct {
 }
 
 // lyricStyles are the styles, in the order of settings.LyricStyles: a test
-// keeps the two the same.
-var lyricStyles = []lyricStyle{
+// keeps the two the same. The custom style is the default shape of
+// settings.LyricCustom; the shell overlays the user's own values on it.
+var lyricStyles = append([]lyricStyle{
 	{
 		id:     settings.LyricStyleSpotlight,
 		family: face, weight: 700, size: 3.2, leading: 1.1,
@@ -72,7 +73,7 @@ var lyricStyles = []lyricStyle{
 		family: faceMaterial, weight: 500, size: 1.5, leading: 1.4,
 		dim: 0.5, fade: 0.05, floor: 0.25, blur: 0.5, maxBlur: 2, cover: 14, scrim: 0.62,
 	},
-}
+}, lyricStyleOfCustom(settings.DefaultLyricCustom()))
 
 // title is the name of the style, and about says what it looks like, in
 // the language shown: what Settings and the command palette call it.
@@ -88,6 +89,8 @@ func (st lyricStyle) title() string {
 		return locales.LyricsStyleBold()
 	case settings.LyricStyleCalm:
 		return locales.LyricsStyleCalm()
+	case settings.LyricStyleCustom:
+		return locales.LyricsStyleCustom()
 	}
 	return locales.LyricsStyleSpotlight()
 }
@@ -104,6 +107,8 @@ func (st lyricStyle) about() string {
 		return locales.LyricsStyleBoldAbout()
 	case settings.LyricStyleCalm:
 		return locales.LyricsStyleCalmAbout()
+	case settings.LyricStyleCustom:
+		return locales.LyricsStyleCustomAbout()
 	}
 	return locales.LyricsStyleSpotlightAbout()
 }
@@ -117,14 +122,56 @@ func lyricStyleOf(id settings.LyricStyle) lyricStyle {
 	return lyricStyles[0]
 }
 
+// lyricFace returns the face of the custom style's face name, or the
+// plain face for one it doesn't know.
+func lyricFace(id string) string {
+	switch id {
+	case settings.LyricFaceQuicksand:
+		return faceRound
+	case settings.LyricFaceRoboto:
+		return faceMaterial
+	case settings.LyricFaceArchivo:
+		return faceArchivo
+	}
+	return face
+}
+
+// lyricStyleOfCustom is the custom style shaped by c: its face and weight,
+// its line height, its fade and blur, its glow, its cover's corners and its
+// scrim. The text's base size is the style's own, scaled by LyricsSize.
+func lyricStyleOfCustom(c settings.LyricCustom) lyricStyle {
+	c = c.Clean()
+	return lyricStyle{
+		id: settings.LyricStyleCustom, family: lyricFace(c.Face), weight: c.Weight,
+		size: 2.4, leading: float32(c.Leading),
+		dim: float32(c.Dim), fade: float32(c.Fade), floor: float32(c.Floor),
+		blur: float32(c.Blur), maxBlur: float32(c.MaxBlur), glow: float32(c.Glow),
+		cover: float32(c.Cover), scrim: float32(c.Scrim),
+	}
+}
+
+// lyricStyleWith is the style with the id, with c shaping the custom style.
+func lyricStyleWith(id settings.LyricStyle, c settings.LyricCustom) lyricStyle {
+	if id == settings.LyricStyleCustom {
+		return lyricStyleOfCustom(c)
+	}
+	return lyricStyleOf(id)
+}
+
+// lyricStyleFor is the style the settings select, with the user's custom
+// values when it is the custom style.
+func (s *shell) lyricStyleFor(id settings.LyricStyle) lyricStyle {
+	return lyricStyleWith(id, s.set.LyricsCustom)
+}
+
 // opacity is how opaque the line is that lies dist lines from the one sung:
 // whole for the line sung, the style's dim for its neighbours, and less
-// farther away, down to the floor.
+// farther away, down to the floor, which never rises above dim.
 func (st lyricStyle) opacity(dist int) float32 {
 	if dist <= 0 {
 		return 1
 	}
-	return max(st.floor, st.dim-st.fade*float32(dist-1))
+	return max(min(st.floor, st.dim), st.dim-st.fade*float32(dist-1))
 }
 
 // blurAt is the blur of the line dist lines from the one sung, in whole

@@ -45,12 +45,137 @@ const (
 	// LyricStyleSpotlight is Selawik Bold, very large, the lines away from
 	// the one sung blurred hard.
 	LyricStyleSpotlight LyricStyle = "spotlight"
+	// LyricStyleCustom is the style the user shapes in LyricsCustom: its
+	// face, weight, line height, fade, blur, glow and cover corners.
+	LyricStyleCustom LyricStyle = "custom"
 )
 
 // LyricStyles are the lyrics' styles, in the order the settings list them.
 // The first is the one a new install has, and the one a style the settings
 // don't know becomes.
-var LyricStyles = []LyricStyle{LyricStyleSpotlight, LyricStyleGlow, LyricStyleFocus, LyricStyleSimple, LyricStyleBold, LyricStyleCalm}
+var LyricStyles = []LyricStyle{LyricStyleSpotlight, LyricStyleGlow, LyricStyleFocus, LyricStyleSimple, LyricStyleBold, LyricStyleCalm, LyricStyleCustom}
+
+// The faces the custom lyrics style can be set in, in the order the settings
+// offer them.
+const (
+	LyricFaceSelawik   = "selawik"
+	LyricFaceQuicksand = "quicksand"
+	LyricFaceRoboto    = "roboto"
+	LyricFaceArchivo   = "archivo"
+)
+
+// LyricFaces are the faces of the custom lyrics style, in the order the
+// settings list them. The first is the one a new install has, and the one a
+// face the settings don't know becomes.
+var LyricFaces = []string{LyricFaceSelawik, LyricFaceQuicksand, LyricFaceRoboto, LyricFaceArchivo}
+
+// LyricCustom is the style of the full-screen lyrics when LyricsStyle is
+// LyricStyleCustom. Its bounds keep a line sung readable and the lines
+// around it fading and blurring as they lie farther from it.
+type LyricCustom struct {
+	// Face is the typeface, one of LyricFaces.
+	Face string `json:"face"`
+	// Weight is the weight of the letters: 400 to 800, in steps of 100.
+	Weight int `json:"weight"`
+	// Leading is the line height, a multiple of the text size: 0.95 to 1.6.
+	Leading float64 `json:"leading"`
+	// Dim is the opacity of the lines beside the one sung, 0.2 to 0.7.
+	Dim float64 `json:"dim"`
+	// Fade is how much each line farther away takes off Dim, from 0 to 0.15.
+	Fade float64 `json:"fade"`
+	// Floor is the least opacity a far line keeps, 0.1 to 0.5, up to Dim.
+	Floor float64 `json:"floor"`
+	// Blur is the blur each line of distance from the one sung takes on, in
+	// DIPs, from 0 to 4.
+	Blur float64 `json:"blur"`
+	// MaxBlur is the most blur a far line takes on, in DIPs, 0 to 16.
+	MaxBlur float64 `json:"maxBlur"`
+	// Glow is the blur of the glow behind the words sung, in DIPs, 0 to 16.
+	Glow float64 `json:"glow"`
+	// Cover is the corner radius of the track's cover, in DIPs, 0 to 32.
+	Cover float64 `json:"cover"`
+	// Scrim is how dark the blurred cover is under the lyrics, from
+	// MinLyricsScrim to 0.9, so that the stage's white ink reads on any cover.
+	Scrim float64 `json:"scrim"`
+}
+
+// The bounds of the custom style's values, shared by the settings that keep
+// them and the controls that set them.
+const (
+	MinLyricWeight  = 400
+	MaxLyricWeight  = 800
+	LyricWeightStep = 100
+	MinLyricLeading = 0.95
+	MaxLyricLeading = 1.6
+	MinLyricDim     = 0.2
+	MaxLyricDim     = 0.7
+	MinLyricFade    = 0
+	MaxLyricFade    = 0.15
+	MinLyricFloor   = 0.1
+	MaxLyricFloor   = 0.5
+	MinLyricBlur    = 0
+	MaxLyricBlur    = 4
+	MinLyricMaxBlur = 0
+	MaxLyricMaxBlur = 16
+	MinLyricGlow    = 0
+	MaxLyricGlow    = 16
+	MinLyricCover   = 0
+	MaxLyricCover   = 32
+	MinLyricsScrim  = 0.62
+	MaxLyricsScrim  = 0.9
+)
+
+// DefaultLyricCustom is the custom style of a new install: Selawik Bold,
+// with a soft glow and a modest fade and blur.
+func DefaultLyricCustom() LyricCustom {
+	return LyricCustom{
+		Face: LyricFaceSelawik, Weight: 700, Leading: 1.2,
+		Dim: 0.42, Fade: 0.06, Floor: 0.16,
+		Blur: 1.5, MaxBlur: 6, Glow: 6, Cover: 12, Scrim: 0.64,
+	}
+}
+
+// Clean puts each value of the custom style in its range, and the default
+// in place of one missing or invalid.
+func (c LyricCustom) Clean() LyricCustom {
+	d := DefaultLyricCustom()
+	if !slices.Contains(LyricFaces, c.Face) {
+		c.Face = d.Face
+	}
+	if c.Weight < MinLyricWeight || c.Weight > MaxLyricWeight {
+		c.Weight = d.Weight
+	}
+	if !(c.Leading >= MinLyricLeading && c.Leading <= MaxLyricLeading) {
+		c.Leading = d.Leading
+	}
+	if !(c.Dim >= MinLyricDim && c.Dim <= MaxLyricDim) {
+		c.Dim = d.Dim
+	}
+	if !(c.Fade >= MinLyricFade && c.Fade <= MaxLyricFade) {
+		c.Fade = d.Fade
+	}
+	if !(c.Floor >= MinLyricFloor && c.Floor <= MaxLyricFloor) {
+		c.Floor = d.Floor
+	}
+	c.Floor = min(c.Floor, c.Dim)
+	if !(c.Blur >= MinLyricBlur && c.Blur <= MaxLyricBlur) {
+		c.Blur = d.Blur
+	}
+	if !(c.MaxBlur >= MinLyricMaxBlur && c.MaxBlur <= MaxLyricMaxBlur) {
+		c.MaxBlur = d.MaxBlur
+	}
+	c.MaxBlur = max(c.MaxBlur, c.Blur)
+	if !(c.Glow >= MinLyricGlow && c.Glow <= MaxLyricGlow) {
+		c.Glow = d.Glow
+	}
+	if !(c.Cover >= MinLyricCover && c.Cover <= MaxLyricCover) {
+		c.Cover = d.Cover
+	}
+	if !(c.Scrim >= MinLyricsScrim && c.Scrim <= MaxLyricsScrim) {
+		c.Scrim = d.Scrim
+	}
+	return c
+}
 
 // The bounds of the scale of the full-screen lyrics' text (LyricsSize), and
 // the step the settings move it by.
@@ -135,6 +260,9 @@ type Lyrics struct {
 	// LyricsStyle is the style of the full-screen lyrics, one of
 	// LyricStyles.
 	LyricsStyle LyricStyle `json:"lyricsStyle"`
+	// LyricsCustom shapes the full-screen lyrics when LyricsStyle is
+	// LyricStyleCustom.
+	LyricsCustom LyricCustom `json:"lyricsCustom"`
 	// LyricsSize scales the text of the full-screen lyrics, from
 	// MinLyricsSize to MaxLyricsSize, in steps of LyricsSizeStep.
 	LyricsSize float64 `json:"lyricsSize"`
@@ -160,6 +288,7 @@ func defaultLyrics() Lyrics {
 	l.LyricsSources = []LyricsSource{}
 	l.LyricsTimeVideos = true
 	l.LyricsStyle = LyricStyles[0]
+	l.LyricsCustom = DefaultLyricCustom()
 	l.LyricsSize = 1
 	l.LyricsBall = true
 	l.LyricsBallMotion = LyricBallMotions[0]
@@ -177,6 +306,7 @@ func (l Lyrics) clean() Lyrics {
 	if !slices.Contains(LyricStyles, l.LyricsStyle) {
 		l.LyricsStyle = LyricStyles[0]
 	}
+	l.LyricsCustom = l.LyricsCustom.Clean()
 	if !(l.LyricsSize >= MinLyricsSize && l.LyricsSize <= MaxLyricsSize) {
 		l.LyricsSize = 1
 	}

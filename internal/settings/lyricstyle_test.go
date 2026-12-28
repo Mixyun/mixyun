@@ -80,3 +80,42 @@ func TestLyricStyleSetting(t *testing.T) {
 		t.Error("the styles repeat")
 	}
 }
+
+// TestLyricCustomSetting starts a new install with the default custom style,
+// keeps what the custom style allows, clamps the values that depend on one
+// another, and puts values out of range back to their defaults.
+func TestLyricCustomSetting(t *testing.T) {
+	if got := Default().LyricsCustom; got != DefaultLyricCustom() {
+		t.Errorf("a new install's custom style is %+v, not %+v", got, DefaultLyricCustom())
+	}
+	valid := LyricCustom{
+		Face: LyricFaceQuicksand, Weight: 600, Leading: 1.35,
+		Dim: 0.5, Fade: 0.04, Floor: 0.2,
+		Blur: 2, MaxBlur: 8, Glow: 8, Cover: 18, Scrim: 0.68,
+	}
+	if got := valid.Clean(); got != valid {
+		t.Errorf("Clean changes a valid custom style to %+v", got)
+	}
+	c := valid
+	c.Dim, c.Floor = 0.3, 0.5
+	if got := c.Clean().Floor; got != c.Dim {
+		t.Errorf("a floor above dim becomes %v, not dim %v", got, c.Dim)
+	}
+	c = valid
+	c.Blur, c.MaxBlur = 3, 1
+	if got := c.Clean().MaxBlur; got != c.Blur {
+		t.Errorf("a most blur below the blur becomes %v, not %v", got, c.Blur)
+	}
+	d := DefaultLyricCustom()
+	for _, bad := range []LyricCustom{
+		{Face: "Comic Sans", Weight: 900, Leading: 2, Dim: 1, Fade: -1, Floor: 0.9, Blur: -1, MaxBlur: 40, Glow: -2, Cover: 50, Scrim: 0.2},
+		{Face: "", Weight: 100, Leading: 0, Dim: 0, Fade: 1, Floor: 0, Blur: 9, MaxBlur: -1, Glow: 20, Cover: -1, Scrim: 1},
+	} {
+		if got := bad.Clean(); got != d {
+			t.Errorf("Clean makes the invalid custom style %+v, not the defaults %+v", got, d)
+		}
+	}
+	if len(slices.Compact(slices.Sorted(slices.Values(LyricFaces)))) != len(LyricFaces) {
+		t.Error("the faces repeat")
+	}
+}

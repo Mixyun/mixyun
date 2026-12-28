@@ -104,13 +104,13 @@ func (s *shell) lyricPreview() {
 				b = s.art.watch(artworkURL(cur.Artwork, 64), 64)
 			}
 			accent := k.accent
-			lyricStyle := lyricStyleOf(s.set.LyricsStyle)
+			lyricStyle := s.lyricStyleFor(s.set.LyricsStyle)
 			box.Draw(func(p *ui.Painter, r ui.Rect) { paintStageGround(p, r, b, accent, lyricStyle.scrim) })
 			ball := s.lyricsBallOn()
 			ui.DynamicOn(func() int { return int(pos.Get() / previewLineFor) }, func(active int) {
 				lines := previewLinesOf()
 				n := len(lines)
-				style := lyricStyleOf(s.set.LyricsStyle)
+				style := s.lyricStyleFor(s.set.LyricsStyle)
 				ui.Column().Style(mygostyle.Height(previewHeight), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(0, 14)).Children(func() {
 					for d := -1; d <= 1; d++ {
 						line := active + d

@@ -109,10 +109,11 @@ func stageScale(w float32) float32 {
 // size of the text, the room the ball keeps above each line, and the size of
 // the window, which wraps them.
 type stageLook struct {
-	style settings.LyricStyle
-	size  float64
-	ball  bool
-	w, h  float32
+	style  settings.LyricStyle
+	custom settings.LyricCustom
+	size   float64
+	ball   bool
+	w, h   float32
 }
 
 // toggleStage shows the stage, or hides it. Nothing playing, and a podcast's
@@ -146,6 +147,7 @@ type stageKey struct {
 	uid, title, artists, artwork string
 	w, h, top, bottom            float32
 	style                        settings.LyricStyle
+	custom                       settings.LyricCustom
 	size                         float64
 	ball                         bool
 	plain                        bool
@@ -230,6 +232,9 @@ func (s *shell) lyricStage(window ui.Element) {
 				style: s.set.LyricsStyle, size: s.set.LyricsSize, ball: s.lyricsBallOn(), plain: s.set.LyricsPlain,
 				data: dataRev.Get(),
 			}
+			if k.style == settings.LyricStyleCustom {
+				k.custom = s.set.LyricsCustom.Clean()
+			}
 			area := c.SafeArea().Get()
 			k.top, k.bottom = area.Top, area.Bottom
 			if s.playback != nil {
@@ -260,10 +265,10 @@ func (s *shell) lyricStage(window ui.Element) {
 			if w <= 0 || h <= 0 {
 				return
 			}
-			style := lyricStyleOf(k.style)
+			style := lyricStyleWith(k.style, k.custom)
 			ball := k.ball
 			s.stage.scale = stageScale(w)
-			if look := (stageLook{k.style, k.size, ball, w, h}); look != s.stage.look {
+			if look := (stageLook{k.style, k.custom, k.size, ball, w, h}); look != s.stage.look {
 				s.stage.look = look
 				view := &s.lyricsView.stage
 				view.scrolled, view.userAt = -1, time.Time{}

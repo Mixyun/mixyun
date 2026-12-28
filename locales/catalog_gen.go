@@ -13614,6 +13614,234 @@ func (msgs Messages) LyricBallRicochetName() string {
 	return Catalog.Format(msgs.locale, "lyricBallRicochetName", nil)
 }
 
+// LyricCustomBlur says "Blur per line"
+// in the language the app shows.
+func LyricCustomBlur() string {
+	return Catalog.Say("lyricCustomBlur", nil)
+}
+
+// LyricCustomBlur says "Blur per line"
+// in the language of msgs.
+func (msgs Messages) LyricCustomBlur() string {
+	return Catalog.Format(msgs.locale, "lyricCustomBlur", nil)
+}
+
+// LyricCustomCover says "Cover corner radius"
+// in the language the app shows.
+func LyricCustomCover() string {
+	return Catalog.Say("lyricCustomCover", nil)
+}
+
+// LyricCustomCover says "Cover corner radius"
+// in the language of msgs.
+func (msgs Messages) LyricCustomCover() string {
+	return Catalog.Format(msgs.locale, "lyricCustomCover", nil)
+}
+
+// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the full-screen lyrics. The preview follows each change."
+// in the language the app shows.
+func LyricCustomDesc() string {
+	return Catalog.Say("lyricCustomDesc", nil)
+}
+
+// LyricCustomDesc says "Shape the face, spacing, fade, blur, glow and cover corners of the full-screen lyrics. The preview follows each change."
+// in the language of msgs.
+func (msgs Messages) LyricCustomDesc() string {
+	return Catalog.Format(msgs.locale, "lyricCustomDesc", nil)
+}
+
+// LyricCustomDim says "Next line opacity"
+// in the language the app shows.
+func LyricCustomDim() string {
+	return Catalog.Say("lyricCustomDim", nil)
+}
+
+// LyricCustomDim says "Next line opacity"
+// in the language of msgs.
+func (msgs Messages) LyricCustomDim() string {
+	return Catalog.Format(msgs.locale, "lyricCustomDim", nil)
+}
+
+// LyricCustomFace says "Font"
+// in the language the app shows.
+func LyricCustomFace() string {
+	return Catalog.Say("lyricCustomFace", nil)
+}
+
+// LyricCustomFace says "Font"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFace() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFace", nil)
+}
+
+// LyricCustomFaceArchivo says "Archivo (tight)"
+// in the language the app shows.
+func LyricCustomFaceArchivo() string {
+	return Catalog.Say("lyricCustomFaceArchivo", nil)
+}
+
+// LyricCustomFaceArchivo says "Archivo (tight)"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFaceArchivo() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFaceArchivo", nil)
+}
+
+// LyricCustomFaceDesc says "The typeface of the full-screen lyrics."
+// in the language the app shows.
+func LyricCustomFaceDesc() string {
+	return Catalog.Say("lyricCustomFaceDesc", nil)
+}
+
+// LyricCustomFaceDesc says "The typeface of the full-screen lyrics."
+// in the language of msgs.
+func (msgs Messages) LyricCustomFaceDesc() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFaceDesc", nil)
+}
+
+// LyricCustomFaceQuicksand says "Quicksand (round)"
+// in the language the app shows.
+func LyricCustomFaceQuicksand() string {
+	return Catalog.Say("lyricCustomFaceQuicksand", nil)
+}
+
+// LyricCustomFaceQuicksand says "Quicksand (round)"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFaceQuicksand() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFaceQuicksand", nil)
+}
+
+// LyricCustomFaceRoboto says "Roboto Flex (even)"
+// in the language the app shows.
+func LyricCustomFaceRoboto() string {
+	return Catalog.Say("lyricCustomFaceRoboto", nil)
+}
+
+// LyricCustomFaceRoboto says "Roboto Flex (even)"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFaceRoboto() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFaceRoboto", nil)
+}
+
+// LyricCustomFaceSelawik says "Selawik (plain)"
+// in the language the app shows.
+func LyricCustomFaceSelawik() string {
+	return Catalog.Say("lyricCustomFaceSelawik", nil)
+}
+
+// LyricCustomFaceSelawik says "Selawik (plain)"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFaceSelawik() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFaceSelawik", nil)
+}
+
+// LyricCustomFade says "Fade per line"
+// in the language the app shows.
+func LyricCustomFade() string {
+	return Catalog.Say("lyricCustomFade", nil)
+}
+
+// LyricCustomFade says "Fade per line"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFade() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFade", nil)
+}
+
+// LyricCustomFloor says "Farthest line opacity"
+// in the language the app shows.
+func LyricCustomFloor() string {
+	return Catalog.Say("lyricCustomFloor", nil)
+}
+
+// LyricCustomFloor says "Farthest line opacity"
+// in the language of msgs.
+func (msgs Messages) LyricCustomFloor() string {
+	return Catalog.Format(msgs.locale, "lyricCustomFloor", nil)
+}
+
+// LyricCustomGlow says "Glow of sung words"
+// in the language the app shows.
+func LyricCustomGlow() string {
+	return Catalog.Say("lyricCustomGlow", nil)
+}
+
+// LyricCustomGlow says "Glow of sung words"
+// in the language of msgs.
+func (msgs Messages) LyricCustomGlow() string {
+	return Catalog.Format(msgs.locale, "lyricCustomGlow", nil)
+}
+
+// LyricCustomLeading says "Line height"
+// in the language the app shows.
+func LyricCustomLeading() string {
+	return Catalog.Say("lyricCustomLeading", nil)
+}
+
+// LyricCustomLeading says "Line height"
+// in the language of msgs.
+func (msgs Messages) LyricCustomLeading() string {
+	return Catalog.Format(msgs.locale, "lyricCustomLeading", nil)
+}
+
+// LyricCustomMaxBlur says "Most blur"
+// in the language the app shows.
+func LyricCustomMaxBlur() string {
+	return Catalog.Say("lyricCustomMaxBlur", nil)
+}
+
+// LyricCustomMaxBlur says "Most blur"
+// in the language of msgs.
+func (msgs Messages) LyricCustomMaxBlur() string {
+	return Catalog.Format(msgs.locale, "lyricCustomMaxBlur", nil)
+}
+
+// LyricCustomReset says "Reset custom style"
+// in the language the app shows.
+func LyricCustomReset() string {
+	return Catalog.Say("lyricCustomReset", nil)
+}
+
+// LyricCustomReset says "Reset custom style"
+// in the language of msgs.
+func (msgs Messages) LyricCustomReset() string {
+	return Catalog.Format(msgs.locale, "lyricCustomReset", nil)
+}
+
+// LyricCustomScrim says "Background dimming"
+// in the language the app shows.
+func LyricCustomScrim() string {
+	return Catalog.Say("lyricCustomScrim", nil)
+}
+
+// LyricCustomScrim says "Background dimming"
+// in the language of msgs.
+func (msgs Messages) LyricCustomScrim() string {
+	return Catalog.Format(msgs.locale, "lyricCustomScrim", nil)
+}
+
+// LyricCustomTitle says "Custom lyrics style"
+// in the language the app shows.
+func LyricCustomTitle() string {
+	return Catalog.Say("lyricCustomTitle", nil)
+}
+
+// LyricCustomTitle says "Custom lyrics style"
+// in the language of msgs.
+func (msgs Messages) LyricCustomTitle() string {
+	return Catalog.Format(msgs.locale, "lyricCustomTitle", nil)
+}
+
+// LyricCustomWeight says "Font weight"
+// in the language the app shows.
+func LyricCustomWeight() string {
+	return Catalog.Say("lyricCustomWeight", nil)
+}
+
+// LyricCustomWeight says "Font weight"
+// in the language of msgs.
+func (msgs Messages) LyricCustomWeight() string {
+	return Catalog.Format(msgs.locale, "lyricCustomWeight", nil)
+}
+
 // LyricStyleSettingsBall says "Bouncing ball"
 // in the language the app shows.
 func LyricStyleSettingsBall() string {
@@ -15928,6 +16156,30 @@ func LyricsStyleCalmAbout() string {
 // in the language of msgs.
 func (msgs Messages) LyricsStyleCalmAbout() string {
 	return Catalog.Format(msgs.locale, "lyricsStyleCalmAbout", nil)
+}
+
+// LyricsStyleCustom says "Custom"
+// in the language the app shows.
+func LyricsStyleCustom() string {
+	return Catalog.Say("lyricsStyleCustom", nil)
+}
+
+// LyricsStyleCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) LyricsStyleCustom() string {
+	return Catalog.Format(msgs.locale, "lyricsStyleCustom", nil)
+}
+
+// LyricsStyleCustomAbout says "Your own letters, spacing, fade, blur, glow and cover corners, set below."
+// in the language the app shows.
+func LyricsStyleCustomAbout() string {
+	return Catalog.Say("lyricsStyleCustomAbout", nil)
+}
+
+// LyricsStyleCustomAbout says "Your own letters, spacing, fade, blur, glow and cover corners, set below."
+// in the language of msgs.
+func (msgs Messages) LyricsStyleCustomAbout() string {
+	return Catalog.Format(msgs.locale, "lyricsStyleCustomAbout", nil)
 }
 
 // LyricsStyleFocus says "Focus"

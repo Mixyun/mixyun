@@ -272,7 +272,13 @@ func TestStageOpensFromTheLyrics(t *testing.T) {
 // under its scrim, a bright cover being the worst the stage lies over.
 func TestStageInkReadsOnAnyCover(t *testing.T) {
 	white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
-	for _, st := range lyricStyles {
+	customMin := settings.LyricCustom{
+		Face: settings.LyricFaceSelawik, Weight: 700, Leading: 1.2,
+		Dim: 0.42, Fade: 0.06, Floor: 0.16, Blur: 1.5, MaxBlur: 6, Glow: 6, Cover: 12,
+		Scrim: settings.MinLyricsScrim,
+	}
+	styles := append(slices.Clone(lyricStyles), lyricStyleOfCustom(customMin))
+	for _, st := range styles {
 		ground := over(color.NRGBA{A: uint8(255 * st.scrim)}, white)
 		for _, ink := range []struct {
 			name string
@@ -331,6 +337,99 @@ func TestLyricStyleSettings(t *testing.T) {
 	}
 	if got := newShell(s.a, s.p).set.LyricsStyle; got != settings.LyricStyleGlow {
 		t.Errorf("the style kept is %q", got)
+	}
+}
+
+// TestLyricCustomStyleShapes builds the custom style from the user's
+// settings and leaves the built-in styles as they are.
+func TestLyricCustomStyleShapes(t *testing.T) {
+	s := newTestShell(t)
+	if got := lyricStyleWith(settings.LyricStyleCustom, settings.DefaultLyricCustom()); got != lyricStyleOf(settings.LyricStyleCustom) {
+		t.Errorf("the default custom style is %+v, not the table's %+v", got, lyricStyleOf(settings.LyricStyleCustom))
+	}
+	s.set.LyricsCustom = settings.LyricCustom{
+		Face: settings.LyricFaceArchivo, Weight: 600, Leading: 1.5,
+		Dim: 0.5, Fade: 0.05, Floor: 0.25,
+		Blur: 2, MaxBlur: 8, Glow: 10, Cover: 20, Scrim: 0.7,
+	}
+	st := s.lyricStyleFor(settings.LyricStyleCustom)
+	if st.family != faceArchivo || st.weight != 600 || st.size != 2.4 || st.leading != 1.5 {
+		t.Errorf("the custom style's letters are %+v", st)
+	}
+	if st.dim != 0.5 || st.fade != 0.05 || st.floor != 0.25 || st.blur != 2 || st.maxBlur != 8 || st.glow != 10 || st.cover != 20 || st.scrim != 0.7 {
+		t.Errorf("the custom style's effects are %+v", st)
+	}
+	if got := s.lyricStyleFor(settings.LyricStyleGlow); got != lyricStyleOf(settings.LyricStyleGlow) {
+		t.Errorf("the custom settings changed the Glow style to %+v", got)
+	}
+	// The style follows the values as they change.
+	s.set.LyricsCustom.Face = settings.LyricFaceQuicksand
+	s.set.LyricsCustom.Weight = 500
+	if got := s.lyricStyleFor(settings.LyricStyleCustom); got.family != faceRound || got.weight != 500 {
+		t.Errorf("the custom style didn't follow the changed face and weight: %+v", got)
+	}
+}
+
+// TestLyricCustomControls lists the custom style in Settings › Lyrics, with
+// its controls above the preview only while it is chosen, and keeps their
+// changes, and their reset puts the defaults back.
+func TestLyricCustomControls(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 4000)
+	show(s, tt, "/settings/lyrics")
+	if tt.HasText(locales.LyricCustomWeight()) {
+		t.Fatal("the custom controls show before the custom style is chosen")
+	}
+	click(t, s, tt, s.lk.words(locales.LyricsStyleCustom()))
+	if got := s.set.LyricsStyle; got != settings.LyricStyleCustom {
+		t.Fatalf("choosing Custom leaves the style %q", got)
+	}
+	if got := newShell(s.a, s.p).set.LyricsStyle; got != settings.LyricStyleCustom {
+		t.Fatalf("the style kept is %q", got)
+	}
+	for _, title := range []string{
+		locales.LyricCustomFace(), locales.LyricCustomWeight(), locales.LyricCustomLeading(),
+		locales.LyricCustomDim(), locales.LyricCustomFade(), locales.LyricCustomFloor(),
+		locales.LyricCustomBlur(), locales.LyricCustomMaxBlur(), locales.LyricCustomGlow(),
+		locales.LyricCustomCover(), locales.LyricCustomScrim(),
+	} {
+		if !tt.HasText(title) {
+			t.Errorf("Settings lacks the custom style's %q: %q", title, tt.Texts())
+		}
+	}
+	// The controls sit above the preview.
+	preview, ok := tt.Find(locales.LyricsPreviewLabel())
+	if !ok {
+		t.Fatalf("Settings lacks the preview: %q", tt.Texts())
+	}
+	weightRow, ok := tt.Find(locales.LyricCustomWeight())
+	if !ok || weightRow.Y >= preview.Y {
+		t.Errorf("the custom controls don't sit above the preview: weight at %v, preview at %v", weightRow.Y, preview.Y)
+	}
+	// Moving a slider to its end keeps the value in the settings.
+	reveal(tt, locales.LyricCustomWeight())
+	a, ok := tt.AccessByRole(ui.RoleSlider, locales.LyricCustomWeight())
+	if !ok {
+		t.Fatalf("Settings has no slider of the font weight: %q", tt.Texts())
+	}
+	b := a.Bounds
+	tt.ClickAt(ui.Point{X: b.X + b.W - 1, Y: b.Y + b.H/2})
+	s.drain()
+	tt.Frame()
+	if got := s.set.LyricsCustom.Weight; got != settings.MaxLyricWeight {
+		t.Errorf("a click at the far right takes the weight to %d, not %d", got, settings.MaxLyricWeight)
+	}
+	if got := newShell(s.a, s.p).set.LyricsCustom.Weight; got != settings.MaxLyricWeight {
+		t.Errorf("the weight kept is %d", got)
+	}
+	// Reset puts the defaults back.
+	reveal(tt, locales.LyricCustomReset())
+	click(t, s, tt, locales.LyricCustomReset())
+	if got := s.set.LyricsCustom; got != settings.DefaultLyricCustom() {
+		t.Errorf("reset leaves the custom style %+v", got)
+	}
+	if got := newShell(s.a, s.p).set.LyricsCustom; got != settings.DefaultLyricCustom() {
+		t.Errorf("the reset custom style kept is %+v", got)
 	}
 }
 
