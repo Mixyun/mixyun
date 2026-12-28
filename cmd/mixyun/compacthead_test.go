@@ -149,6 +149,7 @@ func TestPinnedSearch(t *testing.T) {
 		if _, ok := tt.Find("Midnight City 0"); ok {
 			t.Errorf("%s: the list's start shows, scrolled far", layout)
 		}
+		// A focused input can still be covered by a passing track row.
 		if err := tt.Click(label); err != nil {
 			t.Errorf("%s: clicking the pinned search: %v", layout, err)
 		}
