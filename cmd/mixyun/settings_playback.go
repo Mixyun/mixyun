@@ -97,7 +97,7 @@ func (s *shell) spotifyTrackSettings() {
 		}, func() {
 			s.deviceRow()
 		})
-		s.found("", spotifyLossless(modeAt(mode)), func() {
+		s.helpBlock(spotifyLossless(modeAt(mode)), func() {
 			ui.Text(func() string {
 				return spotifyLossless(modeAt(modeSig.Get()))
 			}).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Padding(12, 0), style.MaxWidth(720))
@@ -124,7 +124,7 @@ func (s *shell) deviceRow() {
 }
 
 func (s *shell) deviceRowBody(rev *ui.Signal[int]) {
-	s.row(locales.PlaybackDevice(), locales.PlaybackDeviceDesc(), func() {
+	s.helpRow(locales.PlaybackDevice(), locales.PlaybackDeviceDesc(), func() {
 		devices := fetch(s, "devices", s.svc.Player.Devices)
 		labels, ids := []string{locales.PlaybackActiveDevice()}, []string{""}
 		for _, d := range devices.value {
@@ -196,7 +196,7 @@ func (s *shell) saverOnMobileRow() {
 	if !onPhone {
 		return
 	}
-	s.row(locales.PlaybackSaverOnMobile(), locales.PlaybackSaverOnMobileDesc(), func() {
+	s.helpRow(locales.PlaybackSaverOnMobile(), locales.PlaybackSaverOnMobileDesc(), func() {
 		s.settingsSwitch(&s.set.SaverOnMetered, locales.PlaybackSaverOnMobile(), s.save)
 	}, "cellular metered")
 }

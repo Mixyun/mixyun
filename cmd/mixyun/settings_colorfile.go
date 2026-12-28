@@ -59,7 +59,7 @@ func (s *shell) colorFileSettings() {
 		s.postUI(func() { rev.Set(rev.Peek() + 1) })
 	})
 	ui.OnCleanup(stop)
-	s.row(locales.ColorFileSourceTitle(), locales.ColorFileSourceDescription(), func() {
+	s.helpRow(locales.ColorFileSourceTitle(), locales.ColorFileSourceDescription(), func() {
 		sig := ui.NewSignal(chosen)
 		picked := s.pointerKeys(ui.Select(sig, labels))
 		picked.Label(locales.ColorFileSourceTitle())

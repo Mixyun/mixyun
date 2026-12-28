@@ -44,9 +44,9 @@ func (s *shell) discordStatusRowsBody() {
 	s.discordLineRow(live, discordFirstLineKey, locales.DiscordFirstLine(), &s.set.DiscordFirstLine, settings.DefaultDiscordFirstLine, func(d settings.Desktop) string { return d.DiscordFirstLine }, func(d *settings.Desktop, v string) { d.DiscordFirstLine = v })
 	s.discordLineRow(live, discordSecondLineKey, locales.DiscordSecondLine(), &s.set.DiscordSecondLine, settings.DefaultDiscordSecondLine, func(d settings.Desktop) string { return d.DiscordSecondLine }, func(d *settings.Desktop, v string) { d.DiscordSecondLine = v })
 	toggle := func(key, title, label, description string, v *bool, set func(*settings.Desktop, bool)) {
-		s.row(title, description, func() {
+		s.helpRow(title, description, func() {
 			on := ui.NewSignal(*v)
-			s.pointerKeys(ui.Switch(on, label)).OnChange(func() {
+			s.pointerKeys(ui.Switch(on, "").Label(label)).OnChange(func() {
 				value := on.Peek()
 				*v = value
 				setDiscordDesktop(live, func(d *settings.Desktop) { set(d, value) })
@@ -86,14 +86,16 @@ func (s *shell) discordLineRow(live *ui.Signal[settings.Desktop], key, title str
 		text = dr.text
 	}
 	describe := func() {
-		ui.Text(locales.DiscordPlaceholdersLabel())
-		for i, name := range app.DiscordPlaceholders {
-			if i > 0 {
-				ui.Text(", ")
+		ui.Show(func() bool { return !s.helpHidden() }, func() {
+			ui.Text(locales.DiscordPlaceholdersLabel())
+			for i, name := range app.DiscordPlaceholders {
+				if i > 0 {
+					ui.Text(", ")
+				}
+				ui.Text("{" + name + "}").Style(style.TextColor(k.text))
 			}
-			ui.Text("{" + name + "}").Style(style.TextColor(k.text))
-		}
-		ui.Text(locales.DiscordPlaceholdersEmpty())
+			ui.Text(locales.DiscordPlaceholdersEmpty())
+		})
 		ui.Show(func() bool { return len(app.UnknownDiscordPlaceholders(get(live.Get()))) > 0 }, func() {
 			ui.Text(func() string {
 				unknown := app.UnknownDiscordPlaceholders(get(live.Get()))

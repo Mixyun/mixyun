@@ -18,7 +18,7 @@ func (s *shell) notchRow() {
 	if !hasNotch() {
 		return
 	}
-	s.row(locales.NotchTitle(), notchDescription(), func() {
+	s.helpRow(locales.NotchTitle(), notchDescription(), func() {
 		s.settingsSwitch(&s.set.NotchPlayer, locales.NotchTitle(), s.save)
 	}, "notch dynamic island menu bar camera")
 }

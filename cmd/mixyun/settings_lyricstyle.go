@@ -65,7 +65,7 @@ func (s *shell) lyricStyleSettings() {
 			}, "font")
 		if !onPhone {
 			ball := ui.NewSignal(s.set.LyricsBall)
-			s.row(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
+			s.helpRow(locales.LyricStyleSettingsBall(), locales.LyricStyleSettingsBallDesc(), func() {
 				el := s.pointerKeys(ui.Switch(ball, "").Label(locales.LyricStyleSettingsBallShow()))
 				el.OnChange(func() {
 					s.set.LyricsBall = ball.Peek()
@@ -82,7 +82,7 @@ func (s *shell) lyricStyleSettings() {
 						chosen = m.name()
 					}
 				}
-				s.row(locales.LyricStyleSettingsBallMotion(), ballMotionOf(s.set.LyricsBallMotion).about(), func() {
+				s.helpRow(locales.LyricStyleSettingsBallMotion(), ballMotionOf(s.set.LyricsBallMotion).about(), func() {
 					s.settingsSelect(chosen, labels, locales.LyricStyleSettingsBallMotionLabel(), func(v string) {
 						if i := slices.Index(labels, v); i >= 0 {
 							s.set.LyricsBallMotion = ballMotions[i].id

@@ -21,7 +21,7 @@ func (s *shell) speedSettings() {
 		s.settingsOf(speedRows)
 		// Spotify's players have no speed to set, and a live stream has
 		// nothing ahead of its live edge to play faster.
-		s.hint(locales.SpeedHint())
+		s.helpHint(locales.SpeedHint())
 	})
 }
 

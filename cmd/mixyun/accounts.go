@@ -130,7 +130,7 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 					})
 				}
 			})
-			s.hint(locales.AccountSettingsSpotifyHint())
+			s.helpHint(locales.AccountSettingsSpotifyHint())
 		})
 	})
 }
@@ -148,7 +148,7 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 			// One sign-in at a time, of the three ways.
 			busy := strings.HasPrefix(s.signingIn, "youtube")
 			s.found(locales.AccountSettingsYouTubeSignInTitle(), locales.AccountSettingsYouTubeForm(), func() {
-				s.hint(locales.AccountSettingsYouTubeHint())
+				s.helpHint(locales.AccountSettingsYouTubeHint())
 				label := locales.AccountSettingsYouTubeSignInButton()
 				if s.signingIn == "youtube" {
 					label = locales.AccountSettingsWaitingWindow()
@@ -160,7 +160,7 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 						return err
 					})
 				})
-				s.hint(locales.AccountSettingsYouTubeSession())
+				s.helpHint(locales.AccountSettingsYouTubeSession())
 			})
 			// A phone has no browser profiles to read, nor developer
 			// tools to copy a cookie header from.
@@ -189,7 +189,7 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 			})
 		}, "sign out, log out")
 		s.youtubeChannels()
-		s.row(locales.AccountSettingsYouTubeHistoryTitle(), locales.AccountSettingsYouTubeHistoryDesc(), func() {
+		s.helpRow(locales.AccountSettingsYouTubeHistoryTitle(), locales.AccountSettingsYouTubeHistoryDesc(), func() {
 			on := ui.NewSignal(s.set.YouTubeHistory)
 			s.pointerKeys(ui.Switch(on, locales.AccountSettingsYouTubeHistoryLabel())).OnChange(func() {
 				s.set.YouTubeHistory = on.Peek()
@@ -230,7 +230,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 				yc.browser = browser.Peek()
 			})
 		})
-		s.row(locales.AccountSettingsYouTubeProfileTitle(), locales.AccountSettingsYouTubeProfileDesc(), func() {
+		s.helpRow(locales.AccountSettingsYouTubeProfileTitle(), locales.AccountSettingsYouTubeProfileDesc(), func() {
 			keyboard(ui.TextInput(profile), fieldCode).Key("youtube-profile").Placeholder(k.sentence(locales.AccountSettingsYouTubeProfilePlaceholder())).Style(style.Width(260)).Label(locales.AccountSettingsYouTubeProfileTitle()).OnChange(func() {
 				yc.profile = profile.Peek()
 			})
@@ -254,7 +254,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 		s.hint(locales.AccountSettingsYouTubeImportHint())
 		ui.Column().Style(style.Gap(8), style.Padding(14, 0)).Children(func() {
 			ui.Text(locales.AccountSettingsYouTubePasteTitle()).Style(style.FontSize(k.bodySize()))
-			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720))
+			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720)).Hidden(s.helpHidden)
 			keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88), style.MaxWidth(720)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
 				yc.pasted = pasted.Peek()
 			}).OnScroll(s.scrollsInside)
@@ -450,7 +450,7 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 			if lf.Waiting > 0 && !lf.Expired && lf.Other == "" {
 				s.hint(waitingText(lf.Waiting, "scrobble", "Last.fm"))
 			}
-			s.row(locales.AccountSettingsLastfmLoves(), locales.AccountSettingsLastfmLovesDesc(), func() {
+			s.helpRow(locales.AccountSettingsLastfmLoves(), locales.AccountSettingsLastfmLovesDesc(), func() {
 				on := ui.NewSignal(s.set.LastfmLoves)
 				s.pointerKeys(ui.Switch(on, locales.AccountSettingsLastfmLovesLabel())).OnChange(func() {
 					s.set.LastfmLoves = on.Peek()
@@ -508,7 +508,7 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 					})
 				})
 			})
-			s.hint(locales.AccountSettingsLastfmHint())
+			s.helpHint(locales.AccountSettingsLastfmHint())
 		})
 	})
 }
@@ -516,6 +516,12 @@ func (s *shell) lastfmAccount(lf app.LastfmAccount) {
 // steps lists what the user does, in order: paragraphs, which may hold
 // links.
 func (s *shell) steps(steps ...func()) {
+	s.helpBlock("", func() {
+		s.stepList(steps)
+	})
+}
+
+func (s *shell) stepList(steps []func()) {
 	k := &s.lk
 	ui.Column().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
 		for i, step := range steps {

@@ -22,7 +22,7 @@ var restartApp = func(sys *app.System) { sys.Restart() }
 // import one (#7).
 func (s *shell) backupSettings() {
 	s.group(locales.BackupGroup(), func() {
-		s.row(locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
+		s.helpRow(locales.BackupExportTitle(), locales.BackupExportAbout(), func() {
 			s.button("backup-export", locales.BackupExportButton(), false).OnClick(func() {
 				s.exportBackup()
 			})

@@ -312,7 +312,7 @@ func TestSettingsFindNothingElse(t *testing.T) {
 		for _, x := range paneTexts(t, s, settingsPath("", "zzzz")) {
 			switch {
 			// The page's title, which the router announces, shows too.
-			case x == "settings", x == "Settings", x == "Search the settings", x == "zzzz", x == "No setting matches “zzzz”.",
+			case x == "settings", x == "Settings", x == locales.SettingsShowHelp(), x == "Search the settings", x == "zzzz", x == "No setting matches “zzzz”.",
 				slices.ContainsFunc(settingsTabs, func(tab string) bool { return s.lk.sentence(settingsTabName(tab)) == x }),
 				x == s.lk.sentence(locales.SettingsBasics()), x == s.lk.sentence(locales.SettingsListening()),
 				x == s.lk.sentence(locales.SettingsData()), x == s.lk.sentence(locales.SettingsApp()):

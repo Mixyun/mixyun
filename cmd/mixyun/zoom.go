@@ -226,7 +226,7 @@ func (s *shell) zoomRow() {
 		return
 	}
 	description := strings.TrimSpace(s.zoomKeys() + " " + s.zoomLimit())
-	s.row(locales.MenuZoomLabel(), description, func() {
+	s.helpRow(locales.MenuZoomLabel(), description, func() {
 		labels := make([]string, len(settings.ZoomSteps))
 		chosen := ""
 		for i, z := range settings.ZoomSteps {

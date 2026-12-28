@@ -54,7 +54,7 @@ func (s *shell) sidebarSettings() {
 		return
 	}
 	s.group(locales.SidebarGroup(), func() {
-		s.hint(locales.SidebarAbout())
+		s.helpHint(locales.SidebarAbout())
 		for _, n := range nav {
 			if !slices.Contains(settings.SidebarPages, n.id) {
 				continue

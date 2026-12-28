@@ -13,6 +13,7 @@ import (
 // on, and the search of the settings finds it.
 func TestSpotifyLosslessHint(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 1800)
 	for _, mode := range []settings.SpotifyPlayback{settings.SpotifyPlaybackHere, settings.SpotifyPlaybackConnect, settings.SpotifyPlaybackMatch} {
 		st := s.svc.Preferences.Get()

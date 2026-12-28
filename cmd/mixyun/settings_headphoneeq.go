@@ -37,12 +37,11 @@ func (s *shell) peqSignals() (*ui.Signal[string], *ui.Signal[bool], *ui.Signal[s
 func (s *shell) headphoneEQRows() {
 	h := &s.set.HeadphoneEQ
 	problem, enabled, name, profile, attenuation := s.peqSignals()
-	desc := func() string { return locales.HeadphoneEQDesc() }
 	initial := locales.HeadphoneEQNone()
 	if h.Profile != "" {
 		initial = h.Name
 	}
-	s.rowLive(locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), desc, func() {
+	s.helpRow(locales.HeadphoneEQ(), locales.HeadphoneEQDesc(), func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Show(func() bool { return profile.Get() != "" }, func() {
 				sw := s.pointerKeys(ui.Switch(enabled, "").Label(locales.HeadphoneEQ()))

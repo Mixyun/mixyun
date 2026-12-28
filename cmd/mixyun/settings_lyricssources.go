@@ -66,7 +66,7 @@ func (s *shell) lyricsSourcesRow() {
 			ui.Row().Style(style.Gap(24), style.Margin(0, 0, 8)).Children(func() {
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 					ui.Text(locales.LyricsSourcesTitle()).Style(style.FontSize(k.bodySize()))
-					ui.Text(lyricsSourcesAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+					ui.Text(lyricsSourcesAbout()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Hidden(s.helpHidden)
 				})
 				ui.Row().Style(style.NoShrink(true)).Children(func() {
 					s.button("lyrics-sources-reset", locales.LyricsSourcesReset(), false).
@@ -223,7 +223,7 @@ func (s *shell) lyricsSourceRow(src settings.LyricsSource, orderSig *ui.Signal[[
 				ink = k.muted
 			}
 			ui.Text(text.name).Style(style.FontSize(k.bodySize()), style.TextColor(ink), style.SingleLine(true), style.MinWidth(0))
-			ui.Text(text.sent).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			ui.Text(text.sent).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Hidden(s.helpHidden)
 		})
 		lit := !src.Off
 		// The last source on stays on: lyrics come from somewhere.
@@ -291,7 +291,7 @@ func init() { addSettings(lyricsRows, 20, (*shell).preferWordsRow) }
 
 // preferWordsRow has lyrics timed word by word come first.
 func (s *shell) preferWordsRow() {
-	s.row(locales.LyricsPreferWords(), locales.LyricsPreferWordsDescription(), func() {
+	s.helpRow(locales.LyricsPreferWords(), locales.LyricsPreferWordsDescription(), func() {
 		s.settingsSwitch(&s.set.LyricsPreferWords, locales.LyricsPreferWords(), func() {
 			s.save()
 			s.lyricsAgain()
@@ -304,7 +304,7 @@ func init() { addSettings(lyricsRows, 30, (*shell).captionLanguageRow) }
 // captionLanguageRow chooses the language of the captions lyrics come
 // from: the video's own, or one Translate lyrics to offers.
 func (s *shell) captionLanguageRow() {
-	s.row(locales.LyricsCaptionLanguage(), locales.LyricsCaptionLanguageDescription(), func() {
+	s.helpRow(locales.LyricsCaptionLanguage(), locales.LyricsCaptionLanguageDescription(), func() {
 		options := make([]string, 0, len(translateLanguages)+1)
 		options = append(options, locales.LyricsCaptionLanguageOriginal())
 		chosen := options[0]

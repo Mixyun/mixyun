@@ -92,7 +92,7 @@ func (s *shell) jellyfinAccount(jf app.JellyfinAccount) {
 					})
 				})
 			})
-			s.hint(locales.AccountSettingsJellyfinHint())
+			s.helpHint(locales.AccountSettingsJellyfinHint())
 		})
 	})
 }

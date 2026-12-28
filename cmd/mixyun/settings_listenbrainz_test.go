@@ -24,6 +24,7 @@ func showAccounts(t *testing.T, st app.AccountsStatus) (*shell, func() string) {
 // the server, and warns of a plain http server.
 func TestListenBrainzForm(t *testing.T) {
 	s, texts := showAccounts(t, app.AccountsStatus{})
+	s.settingsHelp().Set(true)
 	got := texts()
 	for _, want := range []string{"ListenBrainz", "your ListenBrainz settings", "User token", "Server", "Maloja its address followed by /apis/listenbrainz", "connect to listenbrainz"} {
 		if !strings.Contains(got, want) {

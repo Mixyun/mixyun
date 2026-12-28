@@ -5797,6 +5797,7 @@
   "@settingsAdvanced": {
     "description": "The fold at the foot of a section of the settings that holds what few change."
   },
+  "settingsShowHelp": "Show help",
   "settingsFileAdjusted": "Put {names} back in range.",
   "@settingsFileAdjusted": {
     "placeholders": {

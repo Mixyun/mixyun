@@ -58,7 +58,7 @@ func (s *shell) youtubeBrowserSignIn(busy bool) {
 			s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserNone(), func() {})
 			return
 		}
-		s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
+		s.helpRow(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
 			chosen := ui.NewSignal(yb.chosen)
 			s.pointerKeys(ui.Select(chosen, yb.names)).Style(style.Width(200)).Label(locales.YoutubeBrowserChoose()).OnChange(func() {
 				yb.chosen = chosen.Peek()
@@ -81,7 +81,7 @@ func (s *shell) youtubeBrowserSignIn(busy bool) {
 				})
 			}
 		})
-		s.hint(locales.YoutubeBrowserHint())
+		s.helpHint(locales.YoutubeBrowserHint())
 	})
 }
 

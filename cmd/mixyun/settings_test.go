@@ -169,6 +169,7 @@ func TestPluginSettings(t *testing.T) {
 // TestCacheOff turns the offline cache off, which its sizes start with.
 func TestCacheOff(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	// The window's own height: click scrolls the page to the cache's size,
 	// below the groups of Playback before it, however many they are.
 	tt := tester(t, s)
@@ -223,6 +224,7 @@ func TestTitleSwitch(t *testing.T) {
 // only some (#97).
 func TestSkipAISwitch(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/content")
 	const label = "Skip songs made with AI"
@@ -319,6 +321,7 @@ func TestCacheSizeLabel(t *testing.T) {
 // TestThemeCards says who made each theme: MixMusic, or its author.
 func TestThemeCards(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 1600)
 	show(s, tt, "/settings/appearance")
 	if !tt.HasText("built in") {
@@ -381,6 +384,7 @@ func TestEvenLoudness(t *testing.T) {
 	const line = "Turns loud tracks down to one level, from YouTube's measure of each, so none jumps out. Quiet recordings keep their level."
 	const spotify = " Spotify plays its own tracks at its own loudness."
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	for _, c := range []struct {
 		mode settings.SpotifyPlayback

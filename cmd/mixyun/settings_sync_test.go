@@ -97,6 +97,7 @@ func liked(s *shell, id string) bool { return slices.Contains(s.svc.Collection.L
 func TestSyncSettings(t *testing.T) {
 	remote, keep := gitsync.NewMemory(), &memKeeper{kept: map[string][]byte{}}
 	s, data := syncShell(t, remote, keep)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, settingsPath("sync", ""))
 	if !tt.HasText("Paste both here, and connect.") {

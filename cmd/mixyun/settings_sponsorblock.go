@@ -101,7 +101,7 @@ func init() { addSettings(partRows, 30, (*shell).highlightRow) }
 func (s *shell) highlightRow() {
 	sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
 	ui.Show(sig, func() {
-		s.row(locales.SkipPartsHighlightTitle(), locales.SkipPartsHighlightAbout(), func() {
+		s.helpRow(locales.SkipPartsHighlightTitle(), locales.SkipPartsHighlightAbout(), func() {
 			on := s.set.SkipParts.Highlight
 			csig := ui.NewSignal(on)
 			box := s.pointerKeys(ui.Checkbox(csig, "").Key("part-highlight")).Label(locales.SkipPartsHighlightMark())
@@ -120,7 +120,7 @@ func init() { addSettings(partRows, 40, (*shell).partServerRow) }
 func (s *shell) partServerRow() {
 	sig := s.settingsFlag("skip-parts", s.set.SkipParts.On)
 	ui.Show(sig, func() {
-		s.row(locales.SkipPartsServerTitle(), locales.SkipPartsServerAbout(), func() {
+		s.helpRow(locales.SkipPartsServerTitle(), locales.SkipPartsServerAbout(), func() {
 			in, _ := s.settingInput("part-server", s.set.SkipParts.Server, func(address string) {
 				server := sponsorblock.Server(address)
 				if address != "" && server == "" {

@@ -15,6 +15,7 @@ import (
 // puts back their own with normal.
 func TestSpeedSettings(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/playback")
 	for _, want := range []string{"speed", "Songs", "1×", "Spotify playback and live streams stay at their original speed."} {

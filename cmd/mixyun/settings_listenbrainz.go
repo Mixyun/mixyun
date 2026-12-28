@@ -60,7 +60,7 @@ func (s *shell) listenbrainzSettings() {
 				in.Placeholder(locales.ListenBrainzSettingsTokenPlaceholder())
 				in.Key(listenbrainzTokenKey).Style(style.Width(260)).Label(locales.ListenBrainzSettingsUserToken())
 			})
-			s.row(locales.ListenBrainzSettingsServerLabel(), locales.ListenBrainzSettingsServer(), func() {
+			s.helpRow(locales.ListenBrainzSettingsServerLabel(), locales.ListenBrainzSettingsServer(), func() {
 				in := keyboard(ui.TextInput(ssig), fieldURL)
 				in.Placeholder("https://api.listenbrainz.org")
 				in.Key(listenbrainzServerKey).Style(style.Width(260)).Label(locales.ListenBrainzSettingsServerLabel())
@@ -84,7 +84,7 @@ func (s *shell) listenbrainzSettings() {
 					})
 				})
 			})
-			s.hint(locales.ListenBrainzSettingsHint())
+			s.helpHint(locales.ListenBrainzSettingsHint())
 		})
 	})
 }
@@ -142,7 +142,7 @@ func (s *shell) listenbrainzConnected(lb app.ListenBrainzAccount) {
 	if lb.Plain {
 		s.listenbrainzWarning()
 	}
-	s.row(locales.ListenBrainzSettingsLovesTitle(), locales.ListenBrainzSettingsLoves(), func() {
+	s.helpRow(locales.ListenBrainzSettingsLovesTitle(), locales.ListenBrainzSettingsLoves(), func() {
 		s.settingsSwitch(&s.set.ListenBrainzLoves, locales.ListenBrainzSettingsLovesSwitch(), s.save)
 	})
 	s.found(locales.AccountSettingsDisconnect(), "sign out log out of ListenBrainz", func() {

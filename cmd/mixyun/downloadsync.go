@@ -73,7 +73,7 @@ func init() { addSettings(downloadRows, 10, (*shell).downloadAddedRow) }
 // downloadAddedRow chooses whether the tracks added to the collections
 // downloaded download on their own, in Settings › Playback › Downloads.
 func (s *shell) downloadAddedRow() {
-	s.row(locales.DownloadAddedRowTitle(), downloadAddedAbout(), func() {
+	s.helpRow(locales.DownloadAddedRowTitle(), downloadAddedAbout(), func() {
 		sig := ui.NewSignal(s.set.DownloadAdded)
 		s.switchOf(sig).Key("download-added").Label(locales.DownloadAddedRowTitle()).OnChange(func() {
 			s.set.DownloadAdded = sig.Peek()

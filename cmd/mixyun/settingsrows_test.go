@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 	"unicode/utf8"
 
@@ -77,9 +78,52 @@ func TestSettingsSearchHiddenCopy(t *testing.T) {
 	defer tt.Close()
 	show(s, tt, settingsPath("playback", ""))
 	showsOnly(t, tt, "playback settings", []string{locales.PlaybackQuality(), locales.PlaybackAutoSourceDesc(), locales.AudioAsAccountSignIn()},
-		[]string{locales.PlaybackQualityDesc()})
+		[]string{locales.PlaybackQualityDesc(), locales.SpeedHint()})
 	show(s, tt, settingsPath("", "ten bands"))
 	showsOnly(t, tt, "search by explanation", []string{locales.EqualizerTitle()}, []string{locales.EqualizerDesc()})
+}
+
+// Help is optional across sections, even for custom controls and forms.
+// Expanding and collapsing it leaves each setting in place.
+func TestSettingsHelp(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 4200)
+	defer tt.Close()
+	for _, c := range []struct{ tab, label, note string }{
+		{"accounts", locales.AccountsClientID(), locales.AccountSettingsSpotifyDashboard()},
+		{"appearance", locales.AppearanceFollowComputer(), locales.AppearanceLayoutBlendDescription()},
+		{"playback", locales.SpeedSongs(), locales.SpeedHint()},
+		{"audio", locales.ReplayGain(), locales.ReplayGainDesc()},
+		{"lyrics", locales.LyricsSourcesTitle(), lyricsSourcesAbout()},
+		{"content", locales.SkipAITitle(), locales.SkipAIDesc()},
+		{"sync", locales.BackupExportTitle(), locales.BackupExportAbout()},
+		{"storage", locales.CacheSettingsSize(), locales.CacheSettingsLimit("1 GB")},
+		{"desktop", keepOnTopTitle(), keepOnTopDescription()},
+		{"shortcuts", locales.ShortcutsCommandPalette(), globalHint(runtime.GOOS)},
+		{"plugins", locales.MarketplaceSource(), locales.MarketplaceRemoteAbout()},
+		{"assistants", locales.AgentSetupSkill(), locales.AgentSetupAbout()},
+		{"about", locales.AboutVersion(), locales.AboutDescription(s.svc.System.Info().DataDir)},
+	} {
+		show(s, tt, settingsPath(c.tab, ""))
+		showsOnly(t, tt, c.tab, []string{c.label}, []string{c.note})
+		click(t, s, tt, locales.SettingsShowHelp())
+		showsOnly(t, tt, c.tab, []string{c.label, c.note}, nil)
+		click(t, s, tt, locales.SettingsShowHelp())
+		showsOnly(t, tt, c.tab, []string{c.label}, []string{c.note})
+	}
+}
+
+func TestCompactSettingsWarnings(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 3600)
+	defer tt.Close()
+	show(s, tt, "/settings/accounts")
+	showsAll(t, tt, "credentials", locales.AccountSettingsYouTubePasteHint(), locales.AccountSettingsYouTubeImportHint())
+	show(s, tt, "/settings/assistants")
+	showsAll(t, tt, "permissions", locales.AssistantsAbout())
+	show(s, tt, "/settings/sync")
+	click(t, s, tt, s.lk.words("WebDAV"))
+	showsAll(t, tt, "server storage", locales.SyncDavHint())
 }
 
 // TestPhoneSettingsNothingSqueezed lays every section of the settings

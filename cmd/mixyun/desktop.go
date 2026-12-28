@@ -45,7 +45,7 @@ func (s *shell) desktopSettings() {
 				s.linkOf(locales.DesktopSettingsDiscordPortal(), "https://discord.com/developers/applications")
 				ui.Text(locales.DesktopSettingsDiscordAfter())
 			}
-			s.rowWith(locales.DesktopSettingsDiscordAppID(), describe, func() {
+			s.helpRowWith(locales.DesktopSettingsDiscordAppID(), describe, func() {
 				in, _ := s.settingInput("discord-app", s.set.DiscordAppID, func(id string) {
 					s.set.DiscordAppID = id
 					s.save()
@@ -112,7 +112,7 @@ func (s *shell) settingsFileSettings() {
 	s.group(locales.DesktopSettingsSettingsFile(), func() {
 		// A phone has no editor nor file manager to open it in (#63).
 		if opensFolders() {
-			s.row(locales.DesktopSettingsSettingsFile(), locales.DesktopSettingsSettingsFileAbout(), func() {
+			s.helpRow(locales.DesktopSettingsSettingsFile(), locales.DesktopSettingsSettingsFileAbout(), func() {
 				s.button("settings-file-open", locales.DesktopSettingsOpen(), false).OnClick(func() {
 					s.openSettingsFile()
 				})
@@ -159,9 +159,12 @@ func (s *shell) shortcutSettings() {
 	// The search of the settings shows the commands it finds without the
 	// section's introduction.
 	if pg := s.find.building; pg != nil {
-		ui.Show(func() bool { return !pg.searchingQ(pg.query.Get()) }, func() {
+		ui.Show(func() bool {
+			rev.Get()
+			return !pg.searchingQ(pg.query.Get()) && (!s.helpHidden() || len(s.set.Shortcuts) != 0 || len(s.set.GlobalShortcuts) != 0)
+		}, func() {
 			ui.Row().Style(style.Gap(24), style.Align(style.Center), style.Margin(0, 0, 32)).Children(func() {
-				ui.Text(locales.ShortcutsHint(palette)).
+				ui.Text(locales.ShortcutsHint(palette)).Hidden(s.helpHidden).
 					Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0), style.MaxWidth(640))
 				resetAll := s.settingsLink("shortcuts-reset", locales.ShortcutsResetAll(), func() {
 					s.set.Shortcuts, s.set.GlobalShortcuts = nil, nil

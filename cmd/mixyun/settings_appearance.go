@@ -72,7 +72,7 @@ func (s *shell) themeSettings() {
 			follow = locales.AppearanceFollowComputerOneModeDescription()
 		}
 		followSig := ui.NewSignal(s.set.FollowSystem)
-		s.row(locales.AppearanceFollowComputer(), follow, func() {
+		s.helpRow(locales.AppearanceFollowComputer(), follow, func() {
 			el := s.pointerKeys(ui.Switch(followSig, "").Label(locales.AppearanceFollowComputer()))
 			el.OnChange(func() {
 				s.set.FollowSystem = followSig.Peek()
@@ -209,10 +209,10 @@ func (s *shell) accentRows() {
 		artwork = locales.AppearanceArtworkAccentOverFile()
 		accent = locales.AppearanceAccentFallbackOverFile()
 	}
-	s.row(locales.AppearanceFollowArtwork(), artwork, func() {
+	s.helpRow(locales.AppearanceFollowArtwork(), artwork, func() {
 		s.settingsSwitch(&s.set.DynamicAccent, locales.AppearanceFollowArtwork(), s.save)
 	}, locales.AppearanceArtworkAccent())
-	s.row(locales.AppearanceAccentColour(), accent, func() { s.accentControl() })
+	s.helpRow(locales.AppearanceAccentColour(), accent, func() { s.accentControl() })
 }
 
 func init() { addSettings(colorTypeRows, 40, (*shell).textSizeRow) }
@@ -354,7 +354,7 @@ func (s *shell) themeCard(t addons.Theme, current bool) ui.Element {
 				ui.Box().Style(attrs...)
 			}
 		})
-		ui.Text(themeBy(t)).Style(style.FontSize(k.captionSize()), style.TextColor(tk.muted), style.MinWidth(0), style.SingleLine(true))
+		ui.Text(themeBy(t)).Style(style.FontSize(k.captionSize()), style.TextColor(tk.muted), style.MinWidth(0), style.SingleLine(true)).Hidden(func() bool { return t.Builtin && s.helpHidden() })
 	})
 	return card
 }
@@ -481,7 +481,7 @@ func (s *shell) themeOption(th addons.Theme, o addons.Option) {
 	if o.Type == addons.OptionRange {
 		desc = value + o.Unit
 	}
-	s.row(label, desc, func() {
+	s.helpRow(label, desc, func() {
 		switch o.Type {
 		case addons.OptionToggle:
 			sig := ui.NewSignal(value == "true")

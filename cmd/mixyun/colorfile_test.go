@@ -326,6 +326,7 @@ func setColors(t *testing.T, s *shell, source settings.ColorSource, file string)
 func TestColorFileSettings(t *testing.T) {
 	t.Setenv("PYWAL_CACHE_DIR", t.TempDir())
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3000)
 	show(s, tt, "/settings/appearance")
 	if !tt.HasText("Colours from a file") || tt.HasText("Colour file") {

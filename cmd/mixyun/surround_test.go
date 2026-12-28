@@ -48,6 +48,7 @@ func TestSurroundButton(t *testing.T) {
 // it tells what it does.
 func TestSurroundSetting(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/audio")
 	if !tt.HasText("Play 5.1 surround when a track has it") || !tt.HasText(surroundDescription()) {

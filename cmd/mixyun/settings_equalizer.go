@@ -130,7 +130,7 @@ func (s *shell) equalizerSettings() {
 		s.headphoneEQRows()
 		// Spotify's audio plays in Spotify's own player, which no app may
 		// change: only the system's equalizer reaches it.
-		s.found("", locales.EqualizerSpotifyNote(), func() {
+		s.helpBlock(locales.EqualizerSpotifyNote(), func() {
 			ui.RichText(func() {
 				ui.Text(locales.EqualizerSpotifyLead())
 				s.linkOf(locales.EqualizerSpotifyNotes(), spotifyEqualizer)

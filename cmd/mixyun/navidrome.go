@@ -60,7 +60,7 @@ func (s *shell) navidromeAccount(nd app.NavidromeAccount) {
 					})
 				})
 			})
-			s.hint(locales.AccountSettingsNavidromeHint())
+			s.helpHint(locales.AccountSettingsNavidromeHint())
 		})
 	})
 }

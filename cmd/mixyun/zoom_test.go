@@ -172,6 +172,7 @@ func TestPlusKeys(t *testing.T) {
 // names the keys.
 func TestZoomSetting(t *testing.T) {
 	s := newZoomShell(t)
+	s.settingsHelp().Set(true)
 	tt := tester(t, s)
 	show(s, tt, "/settings/appearance")
 	keys := strings.ReplaceAll(s.zoomKeys(), wordJoiner, "")

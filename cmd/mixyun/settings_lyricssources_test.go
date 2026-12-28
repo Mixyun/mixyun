@@ -90,6 +90,8 @@ func clickSwitch(t *testing.T, s *shell, tt *ui.Tester, name string) {
 // keeps the order in settings.json; reset to default puts it back.
 func TestLyricsSourcesRows(t *testing.T) {
 	s, tt := lyricsSourcesShell(t)
+	s.settingsHelp().Set(true)
+	tt.Frame()
 	want := []string{"Better Lyrics, on", "Unison, on", "LRCLIB, on", "YouTube Music, on", "YouTube captions, on"}
 	if got := sourceRowOrder(tt); !slices.Equal(got, want) {
 		t.Fatalf("rows %q, want %q", got, want)

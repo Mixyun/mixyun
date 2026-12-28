@@ -73,6 +73,7 @@ func TestAssistantRows(t *testing.T) {
 	})
 	t.Cleanup(s.p.Notices(func(n player.Notice) { s.update(func() { s.pushNote(n) }) }))
 	tt := testerOf(t, s, 1280, 4000)
+	s.settingsHelp().Set(true)
 	show(s, tt, "/settings/assistants")
 	if !tt.HasText(locales.AssistantsTitle()) || !tt.HasText(locales.AssistantsSwitch()) {
 		t.Fatalf("Settings › AI assistants doesn't show its controls: %q", tt.Texts())

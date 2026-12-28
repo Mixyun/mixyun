@@ -281,6 +281,7 @@ func TestLyricsTimingNotch(t *testing.T) {
 func TestLyricsTimingEverySong(t *testing.T) {
 	s, tt := sungIn(t, "en", lanternLines, 59*time.Second)
 	tt.Resize(1280, 2400)
+	s.settingsHelp().Set(true)
 	show(s, tt, "/settings/lyrics")
 	showsAll(t, tt, "Settings › Lyrics", "Lyrics timing", locales.LyricsTimingDescription())
 	if got := s.drafts["lyrics-offset-ms"].text; got != "as timed" {

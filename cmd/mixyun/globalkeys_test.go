@@ -92,6 +92,8 @@ func newGlobalShell(t *testing.T, h *testHotkeys) (*shell, *ui.Tester) {
 func TestGlobalShortcutRecorder(t *testing.T) {
 	h := newTestHotkeys()
 	s, tt := newGlobalShell(t, h)
+	s.settingsHelp().Set(true)
+	tt.Frame()
 	if !tt.HasText("from any app") || !tt.HasText(globalHint(runtime.GOOS)) {
 		t.Fatalf("no group of global shortcuts: %q", tt.Texts())
 	}

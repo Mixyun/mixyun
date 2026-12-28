@@ -194,6 +194,7 @@ func TestDislikedPivot(t *testing.T) {
 // Playback, which says where dislikes go, and links to them.
 func TestSkipSwitch(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	if err := s.svc.Collection.SetDisliked(context.Background(), testTracks[0], true); err != nil {
 		t.Fatal(err)
 	}

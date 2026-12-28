@@ -216,7 +216,10 @@ func (s *shell) settingsChoicesWith(sig *ui.Signal[int], key, label string, opti
 					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 						ui.Text(o.title).Style(style.FontSize(k.bodySize()))
 						if !k.phone {
-							ui.Text(o.description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+							note := ui.Text(o.description).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+							if !o.disabled {
+								note.Hidden(s.helpHidden)
+							}
 						}
 					})
 				})
@@ -237,16 +240,16 @@ func (s *shell) settingsChoicesWith(sig *ui.Signal[int], key, label string, opti
 // rowLive is a setting whose description follows a signal, as a slider's
 // value does: initial describes it for the search, desc builds it.
 func (s *shell) rowLive(title, initial string, desc func() string, control func(), words ...string) {
-	s.liveSetting(title, initial, desc, false, control, words...)
+	s.liveSetting(title, initial, desc, false, nil, control, words...)
 }
 
 // valueRow puts a short value (1×, 3 s) beside its label. Longer notes
 // still get the full width of a second line in rowLive.
 func (s *shell) valueRow(title, initial string, value func() string, control func(), words ...string) {
-	s.liveSetting(title, initial, value, true, control, words...)
+	s.liveSetting(title, initial, value, true, nil, control, words...)
 }
 
-func (s *shell) liveSetting(title, initial string, desc func() string, inline bool, control func(), words ...string) {
+func (s *shell) liveSetting(title, initial string, desc func() string, inline bool, hide func() bool, control func(), words ...string) {
 	k := &s.lk
 	row := s.settingRow(func(text ui.Element) {
 		if inline {
@@ -257,7 +260,10 @@ func (s *shell) liveSetting(title, initial string, desc func() string, inline bo
 			if !k.phone {
 				k.labelWeight(label)
 			}
-			ui.Text(func() string { return desc() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			note := ui.Text(func() string { return desc() }).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			if hide != nil {
+				note.Hidden(hide)
+			}
 		})
 	}, control)
 	if pg := s.find.building; pg != nil && pg.inside == 0 {

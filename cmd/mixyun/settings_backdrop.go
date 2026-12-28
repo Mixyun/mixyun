@@ -56,7 +56,7 @@ func (s *shell) spectrumSettings() {
 			})
 		}, "spectrum", "visualizer", "频谱")
 		ui.Show(sig, func() {
-			s.row(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
+			s.helpRow(locales.NowPlayingVisualizerPosition(), locales.NowPlayingVisualizerWhere(), func() {
 				positions := []settings.SpectrumPosition{settings.SpectrumCoverBottom, settings.SpectrumCoverTop, settings.SpectrumPlayerBar}
 				labels := []string{locales.NowPlayingVisualizerBottom(), locales.NowPlayingVisualizerCoverTop(), locales.NowPlayingVisualizerPlayerBar()}
 				chosen := labels[max(0, slices.Index(positions, s.set.SpectrumPosition))]

@@ -259,10 +259,12 @@ func (s *shell) computerSettings() {
 	st := s.svc.LocalFiles.Status()
 	s.group(locales.ComputerSettingsGroup(), func() {
 		about := locales.ComputerSettingsAbout()
+		row := s.helpRow
 		if st.Scanning {
 			about = scanLine(st)
+			row = s.row
 		}
-		s.row(locales.ComputerSettingsFolders(), about, func() {
+		row(locales.ComputerSettingsFolders(), about, func() {
 			s.button("computer-folder-add", locales.ComputerSettingsAddFolder(), false).Label(locales.ComputerSettingsAddFolderLabel()).OnClick(func() {
 				s.addMusicFolder()
 			})

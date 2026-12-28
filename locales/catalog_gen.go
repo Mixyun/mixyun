@@ -23468,6 +23468,18 @@ func (msgs Messages) SettingsAdvanced() string {
 	return Catalog.Format(msgs.locale, "settingsAdvanced", nil)
 }
 
+// SettingsShowHelp says "Show help"
+// in the language the app shows.
+func SettingsShowHelp() string {
+	return Catalog.Say("settingsShowHelp", nil)
+}
+
+// SettingsShowHelp says "Show help"
+// in the language of msgs.
+func (msgs Messages) SettingsShowHelp() string {
+	return Catalog.Format(msgs.locale, "settingsShowHelp", nil)
+}
+
 // SettingsFileAdjusted says "Put {names} back in range."
 // in the language the app shows.
 func SettingsFileAdjusted(names string) string {

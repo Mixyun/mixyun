@@ -11,11 +11,13 @@ func init() { addSettings("content", 40, (*shell).musicVideoSettings) }
 func (s *shell) musicVideoSettings() {
 	s.group(locales.VideosGroup(), func() {
 		desc := locales.VideosDesc()
+		row := s.helpRow
 		problem := s.videoProblem()
 		if problem != "" {
 			desc = problem
+			row = s.row
 		}
-		s.row(locales.VideosShow(), desc, func() {
+		row(locales.VideosShow(), desc, func() {
 			sw := s.settingsSwitch(&s.set.MusicVideos, locales.VideosShow(), s.save)
 			if problem != "" {
 				sw.Disabled(true)

@@ -10,6 +10,7 @@ import (
 // songs', apart from theirs, and puts back their own with normal.
 func TestPodcastSpeedSettings(t *testing.T) {
 	s := newTestShell(t)
+	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/playback")
 	songs, ok := tt.Find("Speed of songs")
