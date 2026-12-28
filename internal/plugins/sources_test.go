@@ -492,7 +492,7 @@ export default function activate(api) {
 		t.Fatalf("resolve best = %+v, %v", audio, err)
 	}
 	l, err := h.a.Services().Catalog.Lyrics(t.Context(), track)
-	if err != nil || !l.Synced || l.Source != "Kugou Lyrics" || len(l.Lines) != 2 || l.Lines[0].Text != "第一句 晴天" {
+	if err != nil || !l.Synced || l.Source != "Kugou Lyrics" || l.Language != "zh" || len(l.Lines) != 2 || l.Lines[0].Text != "第一句 晴天" {
 		t.Fatalf("lyrics = %+v, %v", l, err)
 	}
 }
