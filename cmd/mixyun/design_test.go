@@ -52,11 +52,11 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 		row, tile           float32
 		floating            bool
 	}{
-		{settings.LayoutTiles, "mix", "home", "everything", 52, 172, false},
-		{settings.LayoutExpressive, "material", "Home", "Everything", 64, 176 + 2*12, true},
-		{settings.LayoutCrate, "walnut", "Home", "Everything", 48, 196 + 2*9, false},
-		{settings.LayoutBlend, "mix", "Home", "Everything", 56, 188 + 2*10.5, true},
-		{settings.LayoutCrate, "sakura", "Home", "Everything", 48, 196 + 2*9, false},
+		{settings.LayoutTiles, "mix", "home", "mixed", 52, 172, false},
+		{settings.LayoutExpressive, "material", "Home", "Mixed", 64, 176 + 2*12, true},
+		{settings.LayoutCrate, "walnut", "Home", "Mixed", 48, 196 + 2*9, false},
+		{settings.LayoutBlend, "mix", "Home", "Mixed", 56, 188 + 2*10.5, true},
+		{settings.LayoutCrate, "sakura", "Home", "Mixed", 48, 196 + 2*9, false},
 	} {
 		t.Run(string(c.layout)+"-"+c.theme, func(t *testing.T) {
 			s, tt := themed(t, c.theme, c.layout)

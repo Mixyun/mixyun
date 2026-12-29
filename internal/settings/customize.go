@@ -49,7 +49,7 @@ type Customize struct {
 	// inventory supplies this snapshot, independently of saved preferences.
 	SourcesOff []string `json:"sourcesOff"`
 	// HomePivot is the pivot Home shows, as the user chose it last: ""
-	// for Everything, or the source it keeps, as "local" or "spotify".
+	// for Mixed, or the source it keeps, as "local" or "spotify".
 	HomePivot string `json:"homePivot"`
 	// SidebarHidden are the pages of SidebarPages the user took off the
 	// sidebar.
