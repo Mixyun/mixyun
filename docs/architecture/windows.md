@@ -235,9 +235,8 @@ belongs to its main thread: what finishes elsewhere comes back through
   and plain text, without a label, so that the choices above the lyrics
   keep to one line on the now playing page; its field shows words
   without the focus and milliseconds with it (`timingField`).
-- **The full-screen lyrics** (`lyricsstage.go`) are a `DialogBase` whose
-  panel fills the window, so that no click falls on its backdrop, and
-  that shows the lyrics of the now playing page, which
+- **Full-screen lyrics** (`lyricsstage.go`) use a `DialogBase` in wide
+  mobile layouts. Its panel fills the window with the Now Playing lyrics, which
   `lyricsWith` builds for `lyricsOptions{stage: &style}`: the same fetch,
   states, translation and romanization (`lyricsChoicesWith` with `quiet`,
   which draws no switches) and scroll (`lyricsState.stage`), each line
@@ -253,12 +252,11 @@ belongs to its main thread: what finishes elsewhere comes back through
   four of the one before, the line sung asks the list to glide to the
   middle (`ScrollIntoView`, `stageGlide`); from further, at first, and
   when a style or a size changes the height of the lines (`stageLook`),
-  the list jumps (`ScrollTo`), as the panel's does. A line is built by
-  `stageLineView` (`lyricsstageline.go`), which takes a scale, so that
-  the preview in Settings (`lyricspreview.go`) draws the same lines, small,
-  on a made-up song's clock (`sungOptions.state`, rebuilt every 250 ms
-  while it shows). The style, the size of the text (`Lyrics.LyricsSize`)
-  and the ball (`Lyrics.LyricsBall`) are Settings' alone: the stage has no
+  the list jumps (`ScrollTo`), as the panel's does. The stage and the
+  settings preview (`lyricspreview.go`) share a style. The preview uses
+  the theme's colours and follows its own clock while visible. Settings
+  controls the style, text size (`Lyrics.LyricsSize`) and bouncing ball
+  (`Lyrics.LyricsBall`). The stage has no
   keys of its own. Its glow is a blurred copy of its lit part under it, as
   the Terminal theme's: `Blur` includes what a `Draw` paints, so the copy
   follows the words as they light. The ball is not painted by the line it

@@ -106,7 +106,9 @@ func (s *shell) view() {
 		style.Position(style.Absolute), style.Top(0), style.Left(0),
 		style.Width(1), style.Height(1), style.Invisible(true),
 	).Children(func() { s.hookFrame() })
-	if s.stageAvailable() {
+	// A foldable can start narrow. Install the listeners once and let
+	// toggleStage check the current width when the user opens the stage.
+	if onPhone {
 		s.lyricStage(root)
 	}
 	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })

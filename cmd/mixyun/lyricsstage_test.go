@@ -699,10 +699,8 @@ func TestStageFollowsTheWindow(t *testing.T) {
 	}
 }
 
-// TestStageOnlyOnLargeScreen offers the full-screen lyrics only on large-
-// screen devices, tablets, unfolded foldables and TVs: a desktop window and
-// a phone-sized layout leave out its button, command, settings group and
-// opening, while a wide mobile window keeps them.
+// TestStageOnlyOnLargeScreen checks that only wide mobile windows offer
+// the full-screen button, command and settings group.
 func TestStageOnlyOnLargeScreen(t *testing.T) {
 	hasStageCommand := func(s *shell) bool {
 		for _, c := range s.commands() {
@@ -759,6 +757,29 @@ func TestStageOnlyOnLargeScreen(t *testing.T) {
 			t.Errorf("a large screen's lyrics settings lack the stage's group: %q", tt.Texts())
 		}
 	})
+}
+
+func TestStageAfterUnfolding(t *testing.T) {
+	asDevice(t, "android", 390, 844)
+	s := newTestShell(t)
+	s.p.PlayTracks(testTracks[:1], 0)
+	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+	tt := testerOf(t, s, 390, 844)
+	tt.Frame()
+	tt.Resize(960, 844)
+	tt.Frame()
+	s.toggleStage()
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !s.stage.shown || !s.stage.modal {
+		t.Fatal("full-screen lyrics did not appear after unfolding")
+	}
+	tt.Resize(390, 844)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if s.stageOpenSignal().Peek() || s.stage.shown || s.stage.modal {
+		t.Fatal("full-screen lyrics stayed open after folding")
+	}
 }
 
 // TestStageWithoutATrack shows nothing, and says why.
