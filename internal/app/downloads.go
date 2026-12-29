@@ -30,6 +30,7 @@ func (a *App) openDownloads(folder string) {
 	}
 	o := downloads.Options{Fetcher: a.proxy, Matcher: a.matcher, Cache: a.cache, Network: a.online, Art: a.artStore.Bytes,
 		Avoid: []string{filepath.Join(a.opts.CacheDir, "audio"), filepath.Join(a.opts.CacheDir, "artwork")}, Exists: chosen}
+	o.PreferAccount = a.resolver.PreferAccount
 	o.SourceEnabled = func(t media.Track) bool {
 		st := a.PluginSources().WithProviders(settings.Settings{})
 		return st.TrackOn(t) && (t.RecordingSource() != media.SourceSpotify || st.SourceOn(settings.SourceYouTubeMusic))
@@ -47,8 +48,8 @@ func (a *App) defaultDownloads() string {
 	return filepath.Join(a.opts.DataDir, "downloads")
 }
 
-// quality is the quality downloads take: the settings'.
-func (a *App) quality() string { return string(a.settings.Get().Clean().Quality) }
+// quality is fixed when a track joins the queue, independently of playback.
+func (d *Downloads) quality() string { return string(d.a.settings.Get().Clean().DownloadQuality) }
 
 // Snapshot returns what the downloads hold and do now: the windows read it
 // in each frame.
@@ -69,18 +70,18 @@ func (d *Downloads) OnNetwork(fn func(online bool)) (cancel func()) {
 
 // Add downloads tracks, in the quality of the settings, and returns how
 // many it added.
-func (d *Downloads) Add(tracks []media.Track) int { return d.a.downloads.Add(tracks, d.a.quality()) }
+func (d *Downloads) Add(tracks []media.Track) int { return d.a.downloads.Add(tracks, d.quality()) }
 
 // AddCollection downloads the tracks of an album, a playlist, a mix or the
 // liked songs, and returns how many it added.
 func (d *Downloads) AddCollection(c downloads.Collection, tracks []media.Track) int {
-	return d.a.downloads.AddCollection(c, tracks, d.a.quality())
+	return d.a.downloads.AddCollection(c, tracks, d.quality())
 }
 
 // SyncCollection downloads the tracks added to a collection downloaded
 // before, of tracks, those it holds now, and returns how many it added.
 func (d *Downloads) SyncCollection(c downloads.Collection, tracks []media.Track) int {
-	return d.a.downloads.SyncCollection(c, tracks, d.a.quality())
+	return d.a.downloads.SyncCollection(c, tracks, d.quality())
 }
 
 // Remove removes the downloads of tracks.
@@ -109,7 +110,7 @@ func (d *Downloads) SetPaused(paused bool) { d.a.downloads.SetPaused(paused) }
 // Estimate is about how many bytes tracks take, downloaded in the quality
 // of the settings.
 func (d *Downloads) Estimate(tracks []media.Track) int64 {
-	return downloads.Estimate(tracks, d.a.quality())
+	return downloads.Estimate(tracks, d.quality())
 }
 
 // Folder returns the folder the downloads are in, and Default the one they

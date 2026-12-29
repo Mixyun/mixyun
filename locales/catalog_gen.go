@@ -7842,13 +7842,13 @@ func (msgs Messages) DownloadSettingsFolder() string {
 	return Catalog.Format(msgs.locale, "downloadSettingsFolder", nil)
 }
 
-// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and…"
+// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them."
 // in the language the app shows.
 func DownloadSettingsLine(count int, size string) string {
 	return Catalog.Say("downloadSettingsLine", map[string]any{"count": count, "size": size})
 }
 
-// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and…"
+// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them."
 // in the language of msgs.
 func (msgs Messages) DownloadSettingsLine(count int, size string) string {
 	return Catalog.Format(msgs.locale, "downloadSettingsLine", map[string]any{"count": count, "size": size})
@@ -7974,6 +7974,30 @@ func DownloadSettingsProblem(problem string) string {
 // in the language of msgs.
 func (msgs Messages) DownloadSettingsProblem(problem string) string {
 	return Catalog.Format(msgs.locale, "downloadSettingsProblem", map[string]any{"problem": problem})
+}
+
+// DownloadSettingsQuality says "Download quality"
+// in the language the app shows.
+func DownloadSettingsQuality() string {
+	return Catalog.Say("downloadSettingsQuality", nil)
+}
+
+// DownloadSettingsQuality says "Download quality"
+// in the language of msgs.
+func (msgs Messages) DownloadSettingsQuality() string {
+	return Catalog.Format(msgs.locale, "downloadSettingsQuality", nil)
+}
+
+// DownloadSettingsQualityDesc says "New downloads use the best audio available for the track and your account by default, even when you stream with data …"
+// in the language the app shows.
+func DownloadSettingsQualityDesc() string {
+	return Catalog.Say("downloadSettingsQualityDesc", nil)
+}
+
+// DownloadSettingsQualityDesc says "New downloads use the best audio available for the track and your account by default, even when you stream with data …"
+// in the language of msgs.
+func (msgs Messages) DownloadSettingsQualityDesc() string {
+	return Catalog.Format(msgs.locale, "downloadSettingsQualityDesc", nil)
 }
 
 // DownloadSettingsShow says "show"

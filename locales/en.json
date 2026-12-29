@@ -1542,7 +1542,7 @@
   "downloadSettingsChange": "change",
   "downloadSettingsChangeLabel": "Change the folder of the downloads",
   "downloadSettingsFolder": "Folder",
-  "downloadSettingsLine": "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and stay until you remove them.",
+  "downloadSettingsLine": "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them.",
   "@downloadSettingsLine": {
     "placeholders": {
       "count": {
@@ -1575,6 +1575,8 @@
       }
     }
   },
+  "downloadSettingsQuality": "Download quality",
+  "downloadSettingsQualityDesc": "New downloads use the best audio available for the track and your account by default, even when you stream with data saver.",
   "downloadSettingsShow": "show",
   "downloadSettingsShowLabel": "Show downloads",
   "downloadSettingsTitle": "Downloads",

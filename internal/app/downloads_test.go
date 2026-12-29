@@ -24,7 +24,7 @@ import (
 // webmFetcher downloads the audio of every video as a short WebM file.
 type webmFetcher struct{ audio []byte }
 
-func (f webmFetcher) Download(ctx context.Context, video string, resume func(stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error) {
+func (f webmFetcher) Download(ctx context.Context, video string, quality stream.Quality, resume func(stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error) {
 	s := stream.Stream{URL: "https://example.com/a?itag=251&lmt=1", MimeType: "audio/webm", Size: int64(len(f.audio))}
 	from, err := resume(s)
 	if err != nil {
@@ -230,6 +230,20 @@ func TestDownloadsMoveToDefault(t *testing.T) {
 	// The cache's folders can't hold them.
 	if _, err := d.Move(context.Background(), filepath.Join(dir, "cache", "audio"), nil); err == nil {
 		t.Error("moved into the cache")
+	}
+}
+
+func TestDownloadQualityIndependentOfPlayback(t *testing.T) {
+	a := fileApp(t, `{"quality":"saver"}`)
+	d := &Downloads{a}
+	tracks := []media.Track{ytTrack("eeeeeeeeeee")}
+	if d.quality() != "best" || d.Estimate(tracks) != downloads.Estimate(tracks, "best") {
+		t.Error("an existing data-saver playback setting lowered download quality")
+	}
+	writeSettings(t, a.settings.Path(), `{"downloadQuality":"saver"}`)
+	a.ReloadSettings()
+	if d.quality() != "saver" || d.Estimate(tracks) != downloads.Estimate(tracks, "saver") || a.resolver.Quality() != stream.QualityBest {
+		t.Error("download data saver should change only downloads and their estimates")
 	}
 }
 

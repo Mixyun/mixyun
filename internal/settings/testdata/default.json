@@ -109,6 +109,7 @@
   "lyricsLlmUrl": "",
   "lyricsLlmModel": "",
   "downloadsFolder": "",
+  "downloadQuality": "best",
   "downloadOnMetered": false,
   "downloadAdded": true,
   "musicFolders": [],

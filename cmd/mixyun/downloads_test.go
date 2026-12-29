@@ -15,6 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/downloads"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
 
@@ -209,14 +210,14 @@ func TestCollectionDownloadButton(t *testing.T) {
 	}
 }
 
-// TestDownloadSettings shows the downloads in Settings › Playback, their
+// TestDownloadSettings shows the downloads in Settings › Storage, their
 // folder, and keeps whether they go on over a metered connection.
 func TestDownloadSettings(t *testing.T) {
 	s, dir := newKeptShell(t, keptTracks...)
 	// The downloads are far down the page.
 	tt := testerOf(t, s, 1280, 3000)
 	show(s, tt, "/settings/storage")
-	for _, want := range []string{"downloads", "Folder", dir, "Download on metered connections", "2 tracks in "} {
+	for _, want := range []string{"downloads", "Download quality", "Folder", dir, "Download on metered connections", "2 tracks in "} {
 		if !tt.HasText(want) {
 			t.Errorf("the settings don't show %q", want)
 		}
@@ -241,6 +242,20 @@ func TestDownloadSettings(t *testing.T) {
 	tt.Frame()
 	if !s.svc.Preferences.Get().DownloadOnMetered {
 		t.Error("the switch wasn't kept")
+	}
+}
+
+func TestDownloadQualitySetting(t *testing.T) {
+	s, _ := newKeptShell(t, keptTracks...)
+	tt := testerOf(t, s, 1280, 3000)
+	show(s, tt, "/settings/storage")
+	if err := tt.Click(s.lk.words(locales.PlaybackQualitySaver())); err != nil {
+		t.Fatal(err)
+	}
+	s.drain()
+	tt.Frame()
+	if got := s.svc.Preferences.Get(); got.DownloadQuality != settings.QualitySaver || got.Quality != settings.QualityBest {
+		t.Errorf("download quality %q, playback quality %q", got.DownloadQuality, got.Quality)
 	}
 }
 
