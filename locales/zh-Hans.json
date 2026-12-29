@@ -527,7 +527,7 @@
   "copySongMenu": "复制",
   "copySongTitle": "复制标题",
   "copySongTitleCopied": "已复制标题",
-  "coverBackdropDescription": "在正在播放页面，用当前歌曲的封面模糊后铺满整个窗口。",
+  "coverBackdropDescription": "在正在播放页面，让封面色彩随节拍缓缓流动，暂停后逐渐静止。",
   "coverBackdropTitle": "封面背景",
   "coverBackdropVeilDescription": "越高，封面越淡",
   "coverBackdropVeilTitle": "背景遮罩",

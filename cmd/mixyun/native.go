@@ -182,8 +182,7 @@ type shell struct {
 	artPaletteOK  bool
 	artPaletteKey string
 	artPaletteAsk string
-	// backdrop is the cover backdrop shown and the one fading out as the
-	// track changes.
+	// The player and lyrics share one cover animation and audio sample per frame.
 	backdrop backdropState
 	// tint is the colour of the cover the ground takes, as it changes;
 	// impact is the track that last burst Anime's speed lines as it

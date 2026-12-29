@@ -6522,13 +6522,13 @@ func (msgs Messages) CopySongTitleCopied() string {
 	return Catalog.Format(msgs.locale, "copySongTitleCopied", nil)
 }
 
-// CoverBackdropDescription says "On the now playing page, the cover of what plays fills the whole window, blurred to a wash of its colours."
+// CoverBackdropDescription says "On the now playing page, colours from the cover drift with the beat and come to rest when you pause."
 // in the language the app shows.
 func CoverBackdropDescription() string {
 	return Catalog.Say("coverBackdropDescription", nil)
 }
 
-// CoverBackdropDescription says "On the now playing page, the cover of what plays fills the whole window, blurred to a wash of its colours."
+// CoverBackdropDescription says "On the now playing page, colours from the cover drift with the beat and come to rest when you pause."
 // in the language of msgs.
 func (msgs Messages) CoverBackdropDescription() string {
 	return Catalog.Format(msgs.locale, "coverBackdropDescription", nil)

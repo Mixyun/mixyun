@@ -12,8 +12,8 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-// The full-screen lyrics, the stage, cover the window: the cover blurred
-// and darkened for a ground; at the left, the buttons of the player, the
+// The full-screen lyrics, the stage, cover the window: colours from the cover
+// flow behind the lyrics; at the left, the buttons of the player, the
 // track's cover, title and artist; in the middle its lyrics, in one of the
 // styles of lyricsstyles.go; and at the right the covers of the tracks next
 // in the queue (lyricsstageside.go). The lines are those of Now Playing's
@@ -445,17 +445,13 @@ func (s *shell) stageDrag() {
 	).DragWindow()
 }
 
-// stageGround paints the softened cover and its scrim under the lyrics.
+// Keep the moving colours and the contrast veil below all lyrics and controls.
 func (s *shell) stageGround(panel ui.Element, t media.Track, st lyricStyle) {
-	b := s.art.backdrop(t.Artwork)
 	panel.Style(mygostyle.Background(mygostyle.RGB(0, 0, 0)))
-	if b == nil {
+	if !s.flowBackdrop(t.Artwork, stageBackdrop, st.scrim) {
 		accent := s.lk.accent
 		panel.Draw(func(p *ui.Painter, r ui.Rect) { paintStageGround(p, r, nil, accent, st.scrim) })
-		return
 	}
-	backdropImage(b).Style(mygostyle.ZIndex(-1))
-	ui.Box().Key("stage-veil").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Left(0), mygostyle.ZIndex(-1)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { paintStageVeil(p, r, st.scrim) })
 }
 
 // paintStageGround paints the ground of the stage on r: the cover b,

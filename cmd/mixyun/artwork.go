@@ -40,7 +40,7 @@ type artEntry struct {
 	refs     int
 	rev      *ui.Signal[uint64]
 	retry    *time.Timer
-	tones    backdropTones
+	palette  *flowPalette
 	bmp      *ui.Bitmap
 	size     int
 	original bool // unscaled pixels can serve other buckets without resampling
@@ -228,15 +228,6 @@ func bucket(px int) int {
 	return artBuckets[len(artBuckets)-1]
 }
 
-// backdropURL returns the softened backdrop of the artwork at rawURL,
-// reusing the cache the page already loaded.
-func (a *artworks) backdropURL(rawURL string) *ui.Bitmap {
-	if rawURL == "" {
-		return nil
-	}
-	return a.bitmap(artKey{url: rawURL, px: backdropPixels, phosphor: a.phosphor, backdrop: true})
-}
-
 func (a *artworks) fetch(k artKey, e *artEntry) {
 	img, original, err := a.load(k)
 	if err != nil {
@@ -260,9 +251,9 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 		})
 		return
 	}
-	var tones backdropTones
+	var palette *flowPalette
 	if blurred, ok := img.(*image.RGBA); k.backdrop && ok {
-		tones = measureBackdrop(blurred)
+		palette = extractFlowPalette(blurred)
 	}
 	bmp := ui.NewBitmap(img)
 	w, h := bmp.Size()
@@ -280,7 +271,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 			}
 			e.original = true
 		}
-		e.tones = tones
+		e.palette = palette
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
 		a.bytes += e.size
 		a.evict()

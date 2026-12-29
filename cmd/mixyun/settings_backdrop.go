@@ -23,7 +23,7 @@ func (s *shell) coverBackdropRows() {
 			s.set.CoverBackdrop = sig.Peek()
 			s.save()
 		})
-	}, "blur", "background", "apple music")
+	}, "blur", "background", "apple music", "beat", "节拍", "流动")
 	ui.Show(sig, func() {
 		veil := ui.NewSignal(s.set.CoverBackdropVeil)
 		s.rowLive(locales.CoverBackdropVeilTitle(),
