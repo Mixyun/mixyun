@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -261,6 +262,21 @@ func (s *shell) outputButton(room *outputSlot) {
 	}
 	slot.Children(func() {
 		b := s.iconButton("output", "speaker", s.outputLabel(), s.set.OutputDevice.ID != "", 18)
+		if runtime.GOOS == "linux" {
+			// GTK can flip a native menu over the button at the bottom of
+			// the window. Releasing the opening press then selects its last row.
+			open := ui.NewSignal(false)
+			b.PopoverMenuButton(s.outputMenu, ui.PopoverMenuButtonOptions{
+				Open:      open,
+				Placement: ui.Placement{Side: ui.SideTop, Align: style.End, Offset: 8},
+			})
+			ui.Watch(open.Get, func(shown, _ bool) {
+				if shown {
+					s.refetch(outputDevicesKey)
+				}
+			})
+			return
+		}
 		b.Menu(s.outputMenu)
 		b.OnClick(func() {
 			s.refetch(outputDevicesKey)

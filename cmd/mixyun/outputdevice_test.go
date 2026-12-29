@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -181,10 +182,10 @@ func TestOutputButton(t *testing.T) {
 	if err := tt.Click("Output device: System default"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := tt.Menu(), []string{"System default", "Headphones (USB DAC)", "Speakers"}; !slices.Equal(got, want) {
+	if got, want := menuLabels(tt), []string{"System default", "Headphones (USB DAC)", "Speakers"}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem("Headphones (USB DAC)"); err != nil {
+	if err := chooseMenu(tt, "Headphones (USB DAC)"); err != nil {
 		t.Fatal(err)
 	}
 	settleOutput(t, s, tt)
@@ -205,15 +206,50 @@ func TestOutputButton(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleOutput(t, s, tt)
-	if got, want := tt.Menu(), []string{"System default", "Speakers", "Headphones (USB DAC)"}; !slices.Equal(got, want) {
+	if got, want := menuLabels(tt), []string{"System default", "Speakers", "Headphones (USB DAC)"}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem("System default"); err != nil {
+	if err := chooseMenu(tt, "System default"); err != nil {
 		t.Fatal(err)
 	}
 	settleOutput(t, s, tt)
 	if got := s.svc.Preferences.Get().OutputDevice; got != (settings.OutputDevice{}) {
 		t.Errorf("the settings keep %+v", got)
+	}
+}
+
+func TestOutputMenuAbovePlayerBar(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("GTK positions its menu over the opening click")
+	}
+	s := outputShell(t, func() []app.OutputDevice {
+		return []app.OutputDevice{{ID: "hp", Name: "Headphones"}, {ID: "sp", Name: "Speakers", Default: true}}
+	})
+	s.set.Layout = settings.LayoutBlend
+	wear(s, "material", nil)
+	tt := tester(t, s)
+	settleOutput(t, s, tt)
+	button, ok := tt.Find("Output device: System default")
+	if !ok {
+		t.Fatal("missing output button")
+	}
+	tt.Press(button.Center(), 0)
+	last, ok := tt.AccessByRole(ui.RoleMenuItemRadio, "Speakers")
+	if !ok || last.Bounds.Y+last.Bounds.H > button.Y {
+		t.Fatalf("last menu item must sit above the button %v, got %v (found=%v)", button, last.Bounds, ok)
+	}
+	tt.Release(button.Center())
+	settleOutput(t, s, tt)
+	tt.MoveTo(ui.Point{X: button.Center().X, Y: button.Y - 2})
+	tt.Advance(2 * time.Second)
+	if s.svc.Preferences.Get().OutputDevice.ID != "" {
+		t.Fatal("opening the menu changed the output")
+	}
+	if err := chooseMenu(tt, "Headphones"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.svc.Preferences.Get().OutputDevice.ID; got != "hp" {
+		t.Fatalf("selected output %q, want headphones", got)
 	}
 }
 
