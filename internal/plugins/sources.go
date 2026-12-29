@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -43,7 +44,7 @@ func (t *sourceContextTracker) Resumed(context interface{}) {
 
 func (t *sourceContextTracker) Exited() { t.pl.currentSourceCall = nil }
 
-// sourceCall is one running source callback of a plugin. The fetches it
+// sourceCall is one running source callback of a plugin. Network tasks it
 // starts register their cancel function here, so canceling the caller (a
 // new search, leaving the page or closing the window) cancels the request
 // instead of letting it run on in the background.
@@ -55,7 +56,7 @@ type sourceCall struct {
 	cancels     map[*cancelEntry]struct{}
 }
 
-// cancelEntry ties one fetch to the source callback that started it.
+// cancelEntry ties one network task to the source callback that started it.
 type cancelEntry struct {
 	call   *sourceCall
 	cancel context.CancelFunc
@@ -132,8 +133,8 @@ func (pl *plugin) inSourceCallback() bool {
 func (pl *plugin) withSourceCall(call *sourceCall, run func()) {
 	previous := pl.currentSourceCall
 	pl.currentSourceCall = call
+	defer func() { pl.currentSourceCall = previous }()
 	run()
-	pl.currentSourceCall = previous
 }
 
 // trimSourceCall drops a callback that settled and whose fetches are done.
@@ -151,7 +152,7 @@ func (pl *plugin) pushSourceCall(call *sourceCall) {
 func (pl *plugin) removeSourceCall(call *sourceCall) {
 	for i, c := range pl.sourceCalls {
 		if c == call {
-			pl.sourceCalls = append(pl.sourceCalls[:i], pl.sourceCalls[i+1:]...)
+			pl.sourceCalls = slices.Delete(pl.sourceCalls, i, i+1)
 			return
 		}
 	}
@@ -403,6 +404,15 @@ func tracksToSuggestions(tracks []media.Track, searches ...string) media.Suggest
 // must not hold the loop while waiting: a callback's fetch posts its result
 // back to the same loop.
 func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	select {
+	case pl.calls <- struct{}{}:
+		defer func() { <-pl.calls }()
+	default:
+		return "", errSourceLimit
+	}
 	type outcome struct {
 		text string
 		err  error
@@ -454,22 +464,16 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 			return
 		}
 		serialize := func(v sobek.Value) {
-			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
-				finish(outcome{text: "null"})
+			if finished || call.done() {
 				return
 			}
-			out, err := pl.stringify(sobek.Undefined(), v)
-			if err != nil {
-				finish(outcome{err: pl.sourceException(err)})
-				return
+			text, err := pl.resultJSON(v)
+			if err != nil && err != errResultLimit {
+				err = pl.sourceException(err)
 			}
-			if out == nil || sobek.IsUndefined(out) {
-				finish(outcome{text: "null"})
-				return
-			}
-			finish(outcome{text: out.String()})
+			finish(outcome{text: text, err: err})
 		}
-		if _, ok := result.Export().(*sobek.Promise); !ok {
+		if !isPromise(result) {
 			serialize(result)
 			return
 		}

@@ -42,7 +42,7 @@ func transportCode(err error) string {
 
 func sourceCode(s string) string {
 	switch s {
-	case "AUTH_REQUIRED", "AUTH_EXPIRED", "NETWORK_ERROR", "TIMEOUT", "RATE_LIMITED", "NOT_FOUND", "UNAVAILABLE", "PERMISSION_DENIED", "UNSUPPORTED", "INVALID_RESPONSE":
+	case "AUTH_REQUIRED", "AUTH_EXPIRED", "NETWORK_ERROR", "TIMEOUT", "RATE_LIMITED", "NOT_FOUND", "UNAVAILABLE", "PERMISSION_DENIED", "UNSUPPORTED", "INVALID_RESPONSE", "RESOURCE_LIMIT", "RESPONSE_TOO_LARGE":
 		return s
 	}
 	return "PLUGIN_ERROR"
@@ -58,12 +58,12 @@ func (pl *plugin) sourceRejection(v sobek.Value) error {
 			if text, ok := obj.Get("code").(sobek.String); ok && text.Length() <= 32 {
 				code = sourceCode(text.String())
 			}
-			if msg, ok := obj.Get("message").(sobek.String); ok {
+			if msg, ok := obj.Get("message").(sobek.String); ok && msg.Length() <= 4096 {
 				cause = errors.New(msg.String())
 				return
 			}
 		}
-		if msg, ok := v.(sobek.String); ok {
+		if msg, ok := v.(sobek.String); ok && msg.Length() <= 4096 {
 			cause = errors.New(msg.String())
 		}
 	}); exc != nil {
@@ -122,6 +122,8 @@ func (pl *plugin) measure(name string) func(*error) {
 			switch {
 			case errors.As(err, &source):
 				code = sourceCode(source.Code)
+			case limitCode(err) != "":
+				code = limitCode(err)
 			case transport != "":
 				code = transport
 			case errors.Is(err, lyrics.ErrUnavailable):

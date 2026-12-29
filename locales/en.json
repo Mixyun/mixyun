@@ -4982,7 +4982,7 @@
     }
   },
   "pluginDiagnosticsQueue": "Queued callbacks",
-  "pluginDiagnosticsReason": "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Timed out} RATE_LIMITED {Too many requests} NOT_FOUND {Content missing} UNAVAILABLE {Unavailable} PERMISSION_DENIED {Permission denied} UNSUPPORTED {Unsupported} INVALID_RESPONSE {Invalid response} other {Plugin error}}",
+  "pluginDiagnosticsReason": "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Timed out} RATE_LIMITED {Too many requests} NOT_FOUND {Content missing} UNAVAILABLE {Unavailable} PERMISSION_DENIED {Permission denied} UNSUPPORTED {Unsupported} INVALID_RESPONSE {Invalid response} RESOURCE_LIMIT {Plugin resource limit reached} RESPONSE_TOO_LARGE {Response too large} other {Plugin error}}",
   "@pluginDiagnosticsReason": {
     "placeholders": {
       "code": {

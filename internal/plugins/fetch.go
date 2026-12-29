@@ -3,7 +3,6 @@ package plugins
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -126,23 +125,7 @@ func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
 	if err == nil && redirect != "follow" && redirect != "manual" && redirect != "error" {
 		err = errors.New("fetch: redirect must be follow, manual or error")
 	}
-	// A fetch belongs to the source callback running on the loop now,
-	// including when it starts from a promise continuation after an await.
-	// A fetch started outside a source callback stays independent.
-	owner := pl.currentSourceCall
-	return pl.async(func(ctx context.Context) (any, error) {
-		ctx, cancel := context.WithCancel(ctx)
-		defer cancel()
-		var entry *cancelEntry
-		if owner != nil {
-			entry = owner.addCancel(cancel)
-		}
-		defer func() {
-			entry.release()
-			if owner != nil {
-				pl.loop.post(func() { pl.trimSourceCall(owner) })
-			}
-		}()
+	return pl.network(func(ctx context.Context) (any, error) {
 		if err != nil {
 			return nil, err
 		}
@@ -172,7 +155,7 @@ func (pl *plugin) fetch(call sobek.FunctionCall) sobek.Value {
 			return nil, err
 		}
 		if len(data) > fetchLimit {
-			return nil, fmt.Errorf("the response is larger than %d MB", fetchLimit>>20)
+			return nil, errResultLimit
 		}
 		setCookies := append([]string(nil), redirectCookies...)
 		setCookies = append(setCookies, res.Header.Values("Set-Cookie")...)

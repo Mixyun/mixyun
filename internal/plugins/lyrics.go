@@ -120,6 +120,16 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 	if err := ctx.Err(); err != nil {
 		return lyrics.Lyrics{}, err
 	}
+	select {
+	case pl.calls <- struct{}{}:
+		defer func() { <-pl.calls }()
+	default:
+		return lyrics.Lyrics{}, errSourceLimit
+	}
+	ctx, cancel := context.WithTimeout(ctx, sourceCallTimeout)
+	defer cancel()
+	owner := &sourceCall{}
+	defer owner.cancelAll()
 	ch := make(chan lyricsProviderResult, 1)
 	var once sync.Once
 	deliver := func(r lyricsProviderResult) {
@@ -152,7 +162,9 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 				return
 			}
 		}
-		v, err := fn(sobek.Undefined(), trackArg, queryArg)
+		var v sobek.Value
+		var err error
+		pl.withSourceCall(owner, func() { v, err = fn(sobek.Undefined(), trackArg, queryArg) })
 		if err != nil {
 			deliver(lyricsProviderResult{err: pl.lyricsFailure(err)})
 			return
@@ -203,11 +215,14 @@ func (pl *plugin) lyricsResult(v sobek.Value) (lyrics.Lyrics, error) {
 	if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
 		return lyrics.Lyrics{}, lyrics.ErrNotFound
 	}
-	s, err := pl.stringify(sobek.Undefined(), v)
-	if err != nil || s == nil || sobek.IsUndefined(s) || sobek.IsNull(s) {
+	s, err := pl.resultJSON(v)
+	if err == errResultLimit {
+		return lyrics.Lyrics{}, err
+	}
+	if err != nil {
 		return lyrics.Lyrics{}, fmt.Errorf("%w: the lyrics provider returned an unusable value", lyrics.ErrUnavailable)
 	}
-	return pl.lyricsFromJSON(s.String())
+	return pl.lyricsFromJSON(s)
 }
 
 // lyricsFromJSON turns the JSON of a source's lyrics callback into lyrics.
@@ -258,6 +273,8 @@ func (pl *plugin) lyricsFailure(v any) error {
 	if obj, ok := value.(*sobek.Object); ok {
 		if code := obj.Get("code"); code != nil && !sobek.IsUndefined(code) && !sobek.IsNull(code) {
 			switch code.String() {
+			case "RESOURCE_LIMIT", "RESPONSE_TOO_LARGE":
+				return &SourceError{code.String(), lyrics.ErrUnavailable}
 			case "not-found":
 				return lyrics.ErrNotFound
 			case "not-found-yet":

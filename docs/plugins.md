@@ -104,6 +104,22 @@ doesn't use this budget. Music source requests have a separate 30-second
 limit, and callers can cancel them earlier. Cancelling a request doesn't
 mark the plugin as failed.
 
+Each running plugin has its own limits. Use small batches and await them
+before starting more work:
+
+- 16 outstanding network operations (including fetch and catalog requests),
+  within 64 asynchronous host tasks. Slots include results awaiting delivery.
+- 32 concurrent source and lyrics provider calls from the host.
+- 128 active timeouts and intervals combined. Clear timers you no longer use.
+- 16 MiB of UTF-8 JSON and 262,144 visited values per bridge response,
+  including the root. A fetch body is limited to 10 MiB.
+
+Excess requests reject with `RESOURCE_LIMIT`, and creating an excess timer
+throws it synchronously. Oversized results fail with `RESPONSE_TOO_LARGE`.
+Handle these errors by reducing concurrency or page size. The instance stays
+available after these operation failures. The limits apply at the host
+boundary; JavaScript allocations inside a plugin still use process memory.
+
 A plugin can have up to 1,024 callbacks waiting in its queue. If another
 callback would overflow the queue, or a turn times out, Mixyun stops that
 instance and removes its sources and interface entries. Other plugins keep
