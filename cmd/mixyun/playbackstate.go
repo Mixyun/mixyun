@@ -92,10 +92,10 @@ func (s *shell) barOptions() playbackui.BarOptions {
 // The desktop player bar and deck own the state of their controls. The
 // toggle already binds playing and buffering directly to its icon and label.
 type controlsKey struct {
-	entry                   playbackui.Entry
-	source, live            bool
-	loading, shuffle, muted bool
-	repeat                  player.Repeat
+	entry            playbackui.Entry
+	source, live     bool
+	loading, shuffle bool
+	repeat           player.Repeat
 }
 
 func (s *shell) controlsKey() controlsKey {
@@ -106,7 +106,7 @@ func (s *shell) controlsKey() controlsKey {
 	src := m.Source.Get()
 	return controlsKey{
 		entry: m.Current.Get(), source: src.HasSource, live: src.Live, loading: m.Loading.Get(),
-		shuffle: q.Shuffle, repeat: q.Repeat, muted: m.Volume.Get().Muted,
+		shuffle: q.Shuffle, repeat: q.Repeat,
 	}
 }
 
