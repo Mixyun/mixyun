@@ -298,23 +298,46 @@ func (s *shell) accounts() app.AccountsStatus {
 func (s *shell) likedSongs(entries []librarySource) {
 	k := &s.lk
 	lists := [][]media.Track{s.svc.Collection.Liked()}
-	incomplete := false
+	var pages []likedPageSource
+	var failure error
+	// Keep the controls and the working sources in place while a source
+	// signs in, loads its first page or offers a retry below the tracks.
+	var notices []func()
 	for _, entry := range entries {
-		if entry.waiting(s) {
-			incomplete = true
+		if entry.account != nil {
+			if entry.account.err != nil {
+				failure = entry.account.err
+			}
+			notices = append(notices, func() { entry.waiting(s) })
 			continue
 		}
 		key, l := s.pluginLiked(entry.Source)
-		if showLibraryLoad(s, key, entry.Name, l) {
-			incomplete = true
+		if !l.done || l.err != nil {
+			if l.err != nil {
+				failure = l.err
+			}
+			notices = append(notices, func() { showLibraryLoad(s, key, entry.Name, l) })
 			continue
 		}
-		s.moreLiked(key, entry.Entry, l)
+		if l.value.Next != nil || l.pending {
+			pages = append(pages, likedPageSource{key, entry.Name, entry.Source, l})
+			if l.value.failure != nil {
+				failure = l.value.failure
+			}
+		}
 		if len(l.value.Tracks) > 0 {
 			lists = append(lists, l.value.Tracks)
 		}
 	}
+	defer func() {
+		for _, show := range notices {
+			show()
+		}
+		s.likedFooter("liked", pages)
+	}()
+	incomplete := len(notices)+len(pages) > 0
 	liked := s.libraryLikes.merge(lists)
+	s.finishLiked(liked, incomplete, failure)
 	if len(liked) == 0 {
 		if incomplete {
 			return
@@ -326,8 +349,11 @@ func (s *shell) likedSongs(entries []librarySource) {
 		})
 		return
 	}
-	s.likedHead(liked)
+	s.likedHead(liked, incomplete)
 	view := s.trackTools("liked", "list", liked)
+	if len(view.tracks) == 0 && incomplete {
+		return
+	}
 	s.trackList("liked", view.tracks, trackListOptions{art: true, album: true,
 		empty: locales.LibraryNoLikedMatch(s.searching("liked")),
 		sourceSlot: func(_ int, t media.Track, current bool) {
@@ -348,11 +374,16 @@ func (s *shell) likedSongs(entries []librarySource) {
 
 // likedHead plays, shuffles and downloads the liked songs, as a
 // collection's head does, and tells the top bar of it (headed).
-func (s *shell) likedHead(liked []media.Track) {
+func (s *shell) likedHead(liked []media.Track, incomplete bool) {
 	d := likedDownload(liked)
 	h := barHead{title: locales.RailLikedSongs(), glyph: solidIcons["heart"], download: d,
 		play:    func() { s.playAll(liked, false) },
 		shuffle: func() { s.shuffled(liked) },
+	}
+	if incomplete {
+		h.play = func() { s.whenLiked(playLikes) }
+		h.shuffle = func() { s.whenLiked(shuffleLikes) }
+		d.loadAll = func() { s.whenLiked(downloadLikes) }
 	}
 	row := ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16))
 	if s.phone.on {
