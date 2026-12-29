@@ -32,9 +32,6 @@ const (
 	MaxLinks = 160
 	// MaxRounds is how many rounds the constellations take at most.
 	MaxRounds = 12
-	// MinGroupsListed is how many constellations of two or more artists
-	// the list beside the map shows, where the map has so many.
-	MinGroupsListed = 6
 
 	// FieldW and FieldH are the points of the field the stars lie on.
 	FieldW, FieldH = 640, 400
@@ -42,7 +39,7 @@ const (
 	MinGap = 8
 
 	// creditWeight is what a play of a track adds to the bond of two
-	// artists credited on it, and sittingWeight what one sitting adds:
+	// artists credited on it, and sittingWeight what a consecutive play adds:
 	// credits weigh most.
 	creditWeight  = 4
 	sittingWeight = 1
@@ -63,6 +60,7 @@ type Artist struct {
 	Cover          []media.Image
 }
 
+// Bond counts connections between two artists in rank order (A < B).
 type Bond struct {
 	A, B                  int
 	Together, Consecutive int
@@ -112,7 +110,7 @@ func Build(in Input) Map {
 	weights := make(map[pair]float64, len(in.Bonds))
 	counts := make(map[pair]Bond, len(in.Bonds))
 	for _, b := range in.Bonds {
-		if b.A >= len(m.Stars) || b.B >= len(m.Stars) || b.A == b.B {
+		if b.A < 0 || b.B <= b.A || b.B >= len(m.Stars) || b.Weight() <= 0 {
 			continue
 		}
 		p := pair{b.A, b.B}
@@ -363,6 +361,18 @@ func layout(m *Map, weights map[pair]float64) {
 			py[i] += fy[i]
 		}
 	}
+	// A handful of artists otherwise pile up in the middle of a large
+	// empty field. Scale their offsets together to preserve the directions.
+	if n >= 3 {
+		cx, cy := (slices.Min(px)+slices.Max(px))/2, (slices.Min(py)+slices.Max(py))/2
+		zoom := min(3.0, (FieldW-112)/max(1, slices.Max(px)-slices.Min(px)), (FieldH-86)/max(1, slices.Max(py)-slices.Min(py)))
+		if zoom > 1 {
+			for i := range px {
+				px[i] = FieldW/2 + (px[i]-cx)*zoom
+				py[i] = FieldH/2 + (py[i]-cy)*zoom
+			}
+		}
+	}
 	apart(m, px, py)
 	for i := range m.Stars {
 		m.Stars[i].X, m.Stars[i].Y = float32(px[i]), float32(py[i])
@@ -436,29 +446,66 @@ func (m Map) Near(i int, dx, dy float32) int {
 	return best
 }
 
-// Labelled returns which stars get their names written, the most played
-// first: the top three always, then as many as fit up to max, a name
-// being left out where it would cover another's. The field shows at sx
-// and sy times its points, where the stars' radii keep their size; width
-// measures a name's width and height is its line's; a name is written to
-// the right of its star.
-func (m Map) Labelled(max int, sx, sy float32, width func(string) float32, height float32) []int {
+// Label places the name of Star in display coordinates.
+type Label struct {
+	Star int
+	X, Y float32
+}
+
+// Labelled tries both sides, then below and above. Prioritize the top
+// three names, keeping them inside the plot even on a small display.
+func (m Map) Labelled(limit int, sx, sy float32, width func(string) float32, height float32) []Label {
 	type box struct{ x0, y0, x1, y1 float32 }
 	var placed []box
-	var out []int
+	var out []Label
 	for i, s := range m.Stars {
-		if len(out) == max {
+		if len(out) >= limit {
 			break
 		}
-		x, y := s.X*sx+s.Radius()+3, s.Y*sy
-		b := box{x, y - height/2, x + width(s.Artist.Name), y + height/2}
-		clash := slices.ContainsFunc(placed, func(o box) bool {
-			return b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1
-		})
-		if i < 3 || !clash {
-			placed = append(placed, b)
-			out = append(out, i)
+		x, y := s.X*sx, s.Y*sy
+		pad := s.Pixels(sx, sy) + 4
+		w := width(s.Artist.Name)
+		var best box
+		score := math.MaxInt
+		for _, pos := range [][2]float32{{x + pad, y - height/2}, {x - pad - w, y - height/2}, {x - w/2, y + pad}, {x - w/2, y - pad - height}} {
+			left, top := max(3, min(pos[0], FieldW*sx-w-3)), max(2, min(pos[1], FieldH*sy-height-2))
+			b := box{left, top, left + w, top + height}
+			cost := 0
+			for _, o := range placed {
+				if b.x0 < o.x1+3 && o.x0 < b.x1+3 && b.y0 < o.y1+2 && o.y0 < b.y1+2 {
+					cost += 10
+				}
+			}
+			for j, other := range m.Stars {
+				ox, oy := other.X*sx, other.Y*sy
+				r := other.Pixels(sx, sy) + 2
+				if b.x0 < ox+r && ox-r < b.x1 && b.y0 < oy+r && oy-r < b.y1 {
+					cost++
+					if i == j {
+						cost += 20
+					}
+				}
+			}
+			if cost < score {
+				score, best = cost, b
+			}
+			if score == 0 {
+				break
+			}
+		}
+		if i < 3 || score == 0 {
+			placed = append(placed, best)
+			out = append(out, Label{i, best.x0, best.y0})
 		}
 	}
 	return out
+}
+
+// Pixels keeps the geometry used for drawing, labels and hit testing in sync.
+func (s Star) Pixels(sx, sy float32) float32 {
+	r := s.Radius() * min(sx, sy)
+	if len(s.Cover) > 0 {
+		return max(r, 8)
+	}
+	return max(r, 3)
 }

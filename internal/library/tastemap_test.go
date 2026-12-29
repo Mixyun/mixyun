@@ -2,6 +2,7 @@ package library
 
 import (
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -126,4 +127,24 @@ func TestTasteMapBoundedAndStable(t *testing.T) {
 			t.Fatal("unstable ranking, groups or links")
 		}
 	}
+}
+
+func BenchmarkTasteMap(b *testing.B) {
+	dir := logOfYears(b, 5, 55, 10000)
+	l, err := Open(filepath.Join(dir, "library.json"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("Build", func(b *testing.B) {
+		for b.Loop() {
+			l.memo.taste = nil
+			l.TasteMap(TasteRange{})
+		}
+	})
+	b.Run("Cached", func(b *testing.B) {
+		l.TasteMap(TasteRange{})
+		for b.Loop() {
+			l.TasteMap(TasteRange{})
+		}
+	})
 }

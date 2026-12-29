@@ -177,7 +177,7 @@ func TestLabelled(t *testing.T) {
 	// The first three lie on one spot, so their names clash and show.
 	m.Stars[1].X, m.Stars[1].Y, m.Stars[2].X, m.Stars[2].Y = m.Stars[0].X, m.Stars[0].Y, m.Stars[0].X, m.Stars[0].Y
 	got := m.Labelled(24, 1, 1, func(string) float32 { return 60 }, 12)
-	if len(got) > 24 || len(got) < 3 || got[0] != 0 || got[1] != 1 || got[2] != 2 {
+	if len(got) > 24 || len(got) < 3 || got[0].Star != 0 || got[1].Star != 1 || got[2].Star != 2 {
 		t.Errorf("labelled = %v", got)
 	}
 }
