@@ -95,6 +95,25 @@ are `console`, `setTimeout`, `setInterval`, `queueMicrotask`,
 `import { helper } from "./helper.js"`, and nothing else. `console.log`
 writes to Mixyun's log, `mixmusic.log` in its logs folder.
 
+### Execution limits and recovery
+
+Keep activation and callbacks short. Mixyun gives a plugin 10 seconds per
+turn of its event loop, including the microtasks that run before control
+returns to the host. Waiting for a network request or a timer between turns
+doesn't use this budget. Music source requests have a separate 30-second
+limit, and callers can cancel them earlier. Cancelling a request doesn't
+mark the plugin as failed.
+
+A plugin can have up to 1,024 callbacks waiting in its queue. If another
+callback would overflow the queue, or a turn times out, Mixyun stops that
+instance and removes its sources and interface entries. Other plugins keep
+running. A stopped instance discards pending callbacks. Save important
+state as it changes: an interrupted script may never run its cleanup.
+
+Check the failure in **Settings → Plugins**. After fixing the problem,
+reload the plugins, turn the plugin off and on, or install an updated
+version. Mixyun leaves a failed version stopped until a retry or update.
+
 ### From TypeScript to JavaScript
 
 Mixyun runs JavaScript, so a plugin ships what its TypeScript compiles

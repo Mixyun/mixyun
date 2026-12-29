@@ -205,32 +205,32 @@ func (pl *plugin) natives() *sobek.Object {
 	set("addSidebarItem", func(id, label, icon, page string) sobek.Value {
 		name(id, "the item's id")
 		name(page, "the page")
-		return remover(add(h, &h.items, &SidebarItem{Plugin: pl.id, ID: pl.id + "." + id, Label: label, Icon: icon,
+		return remover(add(pl, &h.items, &SidebarItem{Plugin: pl.id, ID: pl.id + "." + id, Label: label, Icon: icon,
 			Path: "/plugin/" + pl.id + "/" + page}))
 	})
 	set("addPage", func(call sobek.FunctionCall) sobek.Value {
 		page := call.Argument(0).String()
 		name(page, "the page")
 		v := pl.newView(function(call.Argument(2), "the page's render"))
-		return remover(add(h, &h.pages, &Page{Plugin: pl.id, Name: page, Title: call.Argument(1).String(),
+		return remover(add(pl, &h.pages, &Page{Plugin: pl.id, Name: page, Title: call.Argument(1).String(),
 			Path: "/plugin/" + pl.id + "/" + page, View: v}))
 	})
 	set("addWidget", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the widget's id")
 		v := pl.newView(function(call.Argument(2), "the widget's render"))
-		return remover(add(h, &h.widgets, &Widget{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(), View: v}))
+		return remover(add(pl, &h.widgets, &Widget{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(), View: v}))
 	})
 	set("addTrackAction", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the action's id")
-		return remover(add(h, &h.actions, &TrackAction{Plugin: pl.id, ID: pl.id + "." + id, Label: call.Argument(1).String(),
+		return remover(add(pl, &h.actions, &TrackAction{Plugin: pl.id, ID: pl.id + "." + id, Label: call.Argument(1).String(),
 			pl: pl, run: function(call.Argument(2), "the action's run")}))
 	})
 	set("registerCommand", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the command's id")
-		return remover(add(h, &h.commands, &Command{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(),
+		return remover(add(pl, &h.commands, &Command{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(),
 			Shortcut: call.Argument(2).String(), pl: pl, run: function(call.Argument(3), "the command's run")}))
 	})
 
