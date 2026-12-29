@@ -17,7 +17,9 @@
 // MixMusic runs the JavaScript a plugin's TypeScript compiles to.
 // Everything a plugin adds through the API (sidebar items, pages, track
 // actions, widgets, commands and listeners) is removed for it when it
-// stops, and its timers stop. See docs/plugins.md.
+// stops, and its timers stop. Keep each synchronous turn under 10 seconds.
+// An interrupted plugin may skip cleanup. See docs/plugins.md for limits
+// and recovery.
 
 /** A service tracks come from; "local" is a mix made in MixMusic. Plugin sources use "plugin:<plugin id>/<source id>". */
 export type Source =
