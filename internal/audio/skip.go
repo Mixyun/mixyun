@@ -286,3 +286,23 @@ func (d *deck) replay() {
 // fresh reports whether the deck holds its track as it was made to: not
 // sought, and nothing of it played, as Preload leaves it.
 func (d *deck) fresh() bool { return !d.sought.Load() && d.ring.Load().read.Load() == 0 }
+
+// inheritSkips continues the same play, including parts already passed.
+// The new decoder may use a different native sample rate.
+func (d *deck) inheritSkips(old *deck) {
+	plan := old.plan.Load()
+	if plan != nil && d.hz.Load() != old.hz.Load() {
+		scaled := &skipPlan{spans: make([]skipSpan, len(plan.spans))}
+		for i := range plan.spans {
+			src, dst := &plan.spans[i], &scaled.spans[i]
+			dst.from, dst.to = d.frames(old.timeOf(src.from)), d.frames(old.timeOf(src.to))
+			dst.ends = src.ends
+			dst.passed.Store(src.passed.Load())
+		}
+		plan = scaled
+	}
+	d.plan.Store(plan)
+	d.mu.Lock()
+	d.passes = old.passed()
+	d.mu.Unlock()
+}

@@ -883,6 +883,7 @@ func (b *StandaloneBackend) initStream() {
 			dlDir = b.dirs.Downloads
 		}
 		b.downloads = downloads.Open(dlDir, downloads.Options{})
+		b.proxy.Kept = b.downloads
 	})
 }
 
@@ -1172,6 +1173,13 @@ func (l lazyAudioStream) Load(u string, cue audio.Cue) error {
 		return errors.New("native audio engine unavailable")
 	}
 	return e.Load(u, cue)
+}
+
+func (l lazyAudioStream) StageQuality(ctx context.Context, src player.Source, q settings.Quality) audio.Replacement {
+	if e := l.b.getEngine(); e != nil {
+		return engine.StageQuality(ctx, e, l.b.proxy, src.Track, src.URL, q)
+	}
+	return nil
 }
 
 func (l lazyAudioStream) Preload(u string) {

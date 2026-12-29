@@ -282,6 +282,8 @@ While Spotify plays a track, in Mixyun or on Spotify Connect, its sound is Spoti
 
 Quality, in Settings › Playback › Sound, chooses between best and data saver.
 
+For YouTube Music and plugins that support quality selection, you can change this while listening. Mixyun keeps playing the original stream until the new audio is ready, then switches at the current position. A paused track stays paused. If the new stream fails to open, the original keeps playing. Offline, switching requires a cached copy at the requested quality. Downloads, live broadcasts, active 5.1 audio and cast playback keep their current stream.
+
 - **Data saver** plays the smallest audio YouTube offers for each track, and a live stream's 22 kHz stream. For the few videos that also come in YouTube's stable-volume version, which is no smaller and squeezes the sound, it plays the original.
 - The picture of music videos takes its lowest quality.
 - [Downloads](library.md#how-they-download) take the quality chosen here.

@@ -47,6 +47,7 @@ func (p *Player) setOutput(o Output) {
 		p.home = homeVolume{volume: p.s.Volume, muted: p.s.Muted}
 		p.engine = p.stream
 	}
+	p.cancelQuality()
 	left := p.stream
 	p.discardPreload()
 	p.out = o

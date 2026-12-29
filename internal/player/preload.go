@@ -40,8 +40,8 @@ func (p *Player) discardPreload() {
 	p.prefetched, p.prepared = "", ""
 }
 
-// CheckPreload handles an effective quality change without a settings edit.
-func (p *Player) CheckPreload() { p.do(p.checkPreload) }
+// CheckPreload also refreshes the active stream on a metered network change.
+func (p *Player) CheckPreload() { p.do(p.checkQuality) }
 
 func (p *Player) checkPreload() {
 	if p.preloadReady == nil {
