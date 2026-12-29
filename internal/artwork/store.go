@@ -163,6 +163,17 @@ func (s *Store) Image(ctx context.Context, rawURL string) (image.Image, error) {
 	return img, nil
 }
 
+// CachedImage decodes an existing cover without a request, even for a
+// stale entry. Browsing past plays must not refresh a batch of old URLs.
+func (s *Store) CachedImage(rawURL string) (image.Image, error) {
+	f, ok := s.read(rawURL)
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	img, _, err := image.Decode(bytes.NewReader(f.data))
+	return img, err
+}
+
 // Bytes returns the image at rawURL as its host sent it.
 func (s *Store) Bytes(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := url.Parse(rawURL)
