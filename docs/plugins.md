@@ -265,6 +265,7 @@ it. A source that supplies `lyrics` answers lyrics for its own tracks before
 the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
 callback does not re-enter plugin sources. Search results may also be read
 with `await api.sources.search("example", "query")`.
+
 #### More songs in search
 
 `search(query, { limit, cursor })` gets the same query for each page. The
@@ -297,6 +298,38 @@ An empty page, a repeated cursor or a page without new track IDs ends
 pagination. Leaving the search cancels outstanding requests. Other clients
 and one-shot searches still get the first page.
 
+### Song comments
+
+Register `comments(id, { limit, cursor })` to add **Song comments** to the
+song menu. `id` is the track ID local to this source. The host only requests
+comments when the user opens the dialog or requests another page. Return
+newest first, using a stable string ID for each comment on this recording:
+
+```ts
+async function comments(id: string, { limit, cursor }: SourcePageOptions): Promise<SourceCommentPage> {
+  const { rows, next } = await readPublicComments(id, limit, cursor);
+  return {
+    items: rows.map(row => ({
+      id: row.commentId, author: row.displayName, text: row.body,
+      timeMs: row.createdAtMs, likes: row.likeCount,
+    })),
+    nextCursor: next,
+  };
+}
+```
+
+Use plain text. `timeMs` (Unix milliseconds) and `likes` are optional.
+Return `{ items: [] }` for an empty result. Omit `nextCursor` at the end.
+The search cursor rules apply here too, scoped to this track and account.
+The host accepts up to 20 comments per page and 20 pages, removes duplicate
+IDs across pages and stops on a repeated cursor or a page with no new items.
+It skips empty IDs or text and rows over the UTF-8 byte limits (256 for ID,
+512 for author, 8192 for text). Do not send profile IDs, links or attachments.
+
+The dialog retains previous pages in memory for back navigation. A failed
+page can be retried. Closing the dialog cancels the request and drops the
+pages. This callback grants no additional permissions or write actions.
+
 ### Source errors and diagnostics
 
 A music source can throw or reject with an `Error` carrying a `code`:
@@ -313,7 +346,8 @@ credentials, account details and signed URLs. Codes are diagnostic hints;
 they never trigger a write, an automatic retry, or a change of account.
 
 In **Settings → Plugins**, select the information icon beside a plugin.
-The snapshot shows its status, uptime and queued work. Each source callback
+The snapshot shows its status, uptime, queued work and each registered
+source’s capabilities, including those never used. Each source callback
 used by this instance has counts of completed, failed and pending calls and
 mean elapsed time including queueing and response decoding. A failure shows
 its category until the next successful call to that capability. Cancellation

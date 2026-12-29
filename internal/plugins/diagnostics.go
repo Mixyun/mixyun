@@ -146,9 +146,16 @@ func (pl *plugin) measure(name string) func(*error) {
 	}
 }
 
+// SourceCapabilities lists the effective operations before any are invoked.
+type SourceCapabilities struct {
+	ID         string
+	Operations []string
+}
+
 // Diagnostics is an on-demand snapshot. No per-request history or
 // plugin-supplied messages are retained in it.
 type Diagnostics struct {
+	Sources      []SourceCapabilities
 	State        string
 	Uptime       time.Duration
 	Queued       int
@@ -168,6 +175,11 @@ func (h *Host) Diagnostics(id string) Diagnostics {
 	h.mu.Unlock()
 	if pl == nil {
 		return d
+	}
+	for _, e := range h.env.PluginSources().List() {
+		if e.Plugin == id {
+			d.Sources = append(d.Sources, SourceCapabilities{ID: e.ID, Operations: e.Capabilities()})
+		}
 	}
 	d.Uptime = time.Since(pl.start)
 	select {

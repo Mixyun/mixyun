@@ -53,6 +53,9 @@ func pluginDiagnosticRows(p addons.Plugin, d plugins.Diagnostics) []infoRow {
 		return rows
 	}
 	rows = append(rows, infoRow{locales.PluginDiagnosticsUptime(), d.Uptime.Truncate(time.Second).String(), false}, infoRow{locales.PluginDiagnosticsQueue(), count(d.Queued), false})
+	for _, source := range d.Sources {
+		rows = append(rows, infoRow{locales.PluginDiagnosticsSource(source.ID), strings.Join(source.Operations, ", "), false})
+	}
 	for _, r := range d.Capabilities {
 		average := "—"
 		if r.Calls > 0 {

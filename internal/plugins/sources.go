@@ -198,6 +198,14 @@ func (pl *plugin) closeSources() {
 	}
 }
 
+func pageOptions(limit int, cursor string) map[string]any {
+	options := map[string]any{"limit": limit}
+	if cursor != "" {
+		options["cursor"] = cursor
+	}
+	return options
+}
+
 func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsources.Options, searchFn, resolveFn, lyricsFn, albumFn, artistFn, playlistFn, radioFn, suggestionsFn jsFunc) (func(), error) {
 	if pl.stopping {
 		return nil, errStopped
@@ -210,11 +218,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	search := func(ctx context.Context, query, cursor string) (_ pluginsources.SearchPage, err error) {
 		defer pl.measure("search")(&err)
-		options := map[string]any{"limit": pluginsources.MaxSearchTracks}
-		if cursor != "" {
-			options["cursor"] = cursor
-		}
-		out, err := pl.callJSON(ctx, searchFn, query, options)
+		out, err := pl.callJSON(ctx, searchFn, query, pageOptions(pluginsources.MaxSearchTracks, cursor))
 		if err != nil {
 			return pluginsources.SearchPage{}, err
 		}
@@ -224,10 +228,7 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 				return pluginsources.SearchPage{}, fmt.Errorf("invalid source search results: %w", err)
 			}
 		}
-		if len(page.NextCursor) > 512 || strings.ContainsAny(page.NextCursor, "\x00\r\n") {
-			return pluginsources.SearchPage{}, errors.New("invalid search cursor")
-		}
-		return page, nil
+		return page, pluginsources.CheckCursor(page.NextCursor)
 	}
 	resolve := func(ctx context.Context, track media.Track) (_ pluginsources.Audio, err error) {
 		defer pl.measure("resolve")(&err)

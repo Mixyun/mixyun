@@ -1426,6 +1426,7 @@ func (s *shell) trackMenuForEntry(m *ui.Menu, t media.Track, uid string) {
 	s.copyItems(m, t)
 	s.exportItem(m, t)
 	s.exportCoverItem(m, t)
+	s.commentMenu(m, t)
 	s.trackInfoItem(m, t)
 	m.Separator()
 	for _, a := range t.Artists {

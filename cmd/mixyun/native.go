@@ -470,6 +470,7 @@ type shell struct {
 	licensesShown bool
 	// trackInfo is the dialog of a track's Track info (trackinfo.go).
 	trackInfo trackInfoView
+	comments  *commentView
 	inspector audioInspector
 	// nowQuality is when the now playing page started, and last asked
 	// for, what the track playing's audio is (nowquality.go).
@@ -654,6 +655,7 @@ func (s *shell) follow(stop ...func()) {
 		s.moving.closed = true
 		s.inspector.stop()
 		s.cancelPluginQR()
+		s.closeComments()
 		s.closePlayback()
 		if s.move.leaveCancel != nil {
 			s.move.leaveCancel()

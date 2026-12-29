@@ -56,6 +56,24 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 			fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"meta":{"sum":26},"body":{"item_song":[{"mid":%q,"name":"晴天","singer":[{"name":"周杰伦"}],"album":{"name":"叶惠美","pmid":"000MkMni19ClKG"},"interval":269}]}}}}`, mid)
 			return
 		}
+		if req, ok := body["req"].(map[string]any); ok {
+			param, _ := req["param"].(map[string]any)
+			switch req["method"] {
+			case "get_song_detail_yqq":
+				fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"track_info":{"mid":%q,"id":123}}}}`, mid)
+				return
+			case "GetNewCommentList":
+				if param["BizId"] != "123" || r.Header.Get("Cookie") != "" {
+					t.Error("wrong song or sent private cookie")
+				}
+				if param["LastCommentSeqNo"] == "seq" && param["PageNum"] == float64(1) {
+					fmt.Fprint(w, `{"code":0,"req":{"code":0,"data":{"CommentList":{"Comments":[{"CmId":"2","Content":"Second"}]}}}}`)
+				} else {
+					fmt.Fprint(w, `{"code":0,"req":{"code":0,"data":{"CommentList":{"HasMore":1,"Comments":[{"CmId":"1","Content":"First","SeqNo":"seq"}]}}}}`)
+				}
+				return
+			}
+		}
 		if req1, ok := body["req_1"].(map[string]any); ok && req1["method"] == "CgiGetVkey" {
 			resolved.Store(true)
 			fmt.Fprintf(w, `{"code":0,"req_0":{"data":{"track_info":{"name":"晴天","interval":269}}},"req_1":{"data":{"sip":["https://ws.stream.qqmusic.qq.com/"],"midurlinfo":[{"purl":"M800%s.mp3?vkey=test"}]}}}`, mid)
@@ -99,6 +117,15 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("next page: %+v, %v", next, err)
 	}
 	track := tracks[0]
+	comments, err := h.a.PluginSources().TrackComments(t.Context(), track)
+	if err != nil || len(comments.Items) != 1 || comments.Items[0].Text != "First" || comments.Next == nil {
+		t.Fatalf("comments: %+v %v", comments, err)
+	}
+	more, err := comments.Next(t.Context())
+	if err != nil || len(more.Items) != 1 || more.Items[0].Text != "Second" || more.Next != nil {
+		t.Fatalf("more comments: %+v %v", more, err)
+	}
+
 	if track.ID != "pl:qqmusic/qqmusic:"+mid || track.Title != "晴天" || track.DurationMs != 269000 ||
 		len(track.Artwork) != 1 || track.Artwork[0].URL != "https://y.gtimg.cn/music/photo_new/T002R300x300M000000MkMni19ClKG.jpg" {
 		t.Fatalf("track = %+v", track)

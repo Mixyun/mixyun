@@ -278,6 +278,19 @@ func (pl *plugin) natives() *sobek.Object {
 		radio := optional(10, "the source's radio")
 		suggestions := optional(11, "the source's suggestions")
 		opts := pluginsources.Options{SelectQuality: selectQuality}
+		if comments := optional(25, "comments"); comments != nil {
+			opts.Comments = func(ctx context.Context, id, cursor string) (_ pluginsources.CommentPage, err error) {
+				defer pl.measure("comments")(&err)
+				page, err := sourceJSON[pluginsources.CommentPage](pl, ctx, comments, id, pageOptions(pluginsources.MaxComments, cursor))
+				if err == nil && page.Items == nil {
+					err = fmt.Errorf("missing comment items")
+				}
+				if err == nil {
+					err = pluginsources.CheckCursor(page.NextCursor)
+				}
+				return page, err
+			}
+		}
 		if status := optional(12, "auth.status"); status != nil {
 			opts.Auth.Status = func(ctx context.Context) (_ pluginsources.AccountStatus, err error) {
 				defer pl.measure("auth.status")(&err)
