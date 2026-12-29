@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 )
 
 // PlaylistStart returns a playlist with its first page of tracks, of any
@@ -20,13 +21,19 @@ func (c *Catalog) PlaylistStart(ctx context.Context, id string) (media.Playlist,
 // ReadOn reads the tracks of p, a playlist PlaylistStart gave, past those
 // it holds, from its service, as media.Playlist.ReadOn does: onPage, if
 // set, is given p after each page. When a page still fails after a few
-// tries, p holds the tracks read before it, with the error, and ReadOn of
+// tries (one attempt for plugin pages), p holds the tracks read before it, with the error, and ReadOn of
 // that p reads on from the page that failed.
 func (c *Catalog) ReadOn(ctx context.Context, p media.Playlist, onPage func(media.Playlist)) (media.Playlist, error) {
 	return c.a.readOn(ctx, p, onPage)
 }
 
 func (a *App) readOn(ctx context.Context, p media.Playlist, onPage func(media.Playlist)) (media.Playlist, error) {
+	if p.NextPage != nil {
+		if !a.mediaOn(p.Source) {
+			return p, errSourceUnavailable
+		}
+		return pluginsources.ReadPlaylist(ctx, p, onPage)
+	}
 	var read media.CountedPageFunc
 	switch p.Source {
 	case media.SourceYouTube:

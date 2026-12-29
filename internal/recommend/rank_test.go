@@ -499,3 +499,34 @@ func TestRankPersonalGroupedArtists(t *testing.T) {
 		}
 	}
 }
+
+func TestPreferredRecordingWithinAccessTier(t *testing.T) {
+	tracks := []media.Track{{ID: "one", Title: "Song"}, {ID: "two", Title: "Song"}}
+	opts := RankOptions{Key: func(media.Track) string { return "same" }, Preferred: func(id string) bool { return id == "two" }}
+	for state, want := range map[string]string{"playable": "two", "unknown": "one", "preview": "one", "restricted": "one"} {
+		opts.Access = map[string]string{"one": "playable", "two": state}
+		if got := ids(Rank(tracks, opts)); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s: %v", state, got)
+		}
+	}
+}
+
+func TestRecentQualityWithinRecording(t *testing.T) {
+	tracks := []media.Track{{ID: "one", Title: "Song"}, {ID: "two", Title: "Song"}}
+	opts := RankOptions{Key: func(media.Track) string { return "same" }, Quality: map[string]int{"one": 1, "two": 3}}
+	check := func(want string) {
+		t.Helper()
+		if got := ids(Rank(tracks, opts)); !slices.Equal(got, []string{want}) {
+			t.Fatalf("got %v, want %s", got, want)
+		}
+	}
+	check("two")
+	opts.Preferred = func(id string) bool { return id == "one" }
+	check("one")
+	opts.Preferred = nil
+	opts.Access = map[string]string{"two": "unknown"}
+	check("one")
+	opts.Access = nil
+	delete(opts.Quality, "one")
+	check("one")
+}

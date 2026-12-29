@@ -63,6 +63,7 @@ func (s *shell) refreshPage() {
 		asked = true
 	}
 	if asked {
+		s.pruneLikedRequests(false)
 		s.refreshAt, s.refreshTold = s.router.Location(), false
 		s.syncRefreshState()
 	}
@@ -121,6 +122,7 @@ func (s *shell) keepShown() {
 		clear(s.showing)
 		s.shownGen = s.collectGen
 	}
+	s.pruneLikedRequests(false)
 	s.playbackMemory(c)
 	s.syncRefreshState()
 	if s.refreshAt == "" || s.refreshing() {

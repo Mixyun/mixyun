@@ -69,14 +69,14 @@ func (r *Registry) ReleaseLikes(g *LikeGrant) {
 	}
 }
 
-func (r *Registry) likeWriter(g *LikeGrant) (LikeWriter, error) {
+func (r *Registry) likeWriter(g *LikeGrant) (*Entry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	e := r.bySource[g.source]
 	if e == nil || e.grant != g || e.accountRevision != g.revision || e.accountID != g.account {
 		return nil, ErrLikeConsent
 	}
-	return e.setLiked, nil
+	return e, nil
 }
 
 // LikeWriter sets an absolute state, never a toggle. The plugin must check
@@ -85,7 +85,7 @@ type LikeWriter func(ctx context.Context, nativeID string, liked bool, expectedA
 
 // SetLiked dispatches only a host-authorized action. Local library changes,
 // plugin API calls and assistant commands do not implicitly use a grant.
-func (r *Registry) SetLiked(ctx context.Context, g *LikeGrant, track media.Track, liked bool) error {
+func (r *Registry) SetLiked(ctx context.Context, g *LikeGrant, track media.Track, liked bool) (err error) {
 	if g == nil {
 		return ErrLikeConsent
 	}
@@ -110,14 +110,15 @@ func (r *Registry) SetLiked(ctx context.Context, g *LikeGrant, track media.Track
 	if !status.SignedIn || status.ID != g.account || status.session != g.revision {
 		return ErrAccountChanged
 	}
-	write, err := r.likeWriter(g)
+	e, err := r.likeWriter(g)
 	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := write(ctx, id, liked, g.account); err != nil {
+	defer e.measure.start(OpLibrarySetLiked)(&err)
+	if err := e.setLiked(ctx, id, liked, g.account); err != nil {
 		return err
 	}
 	_, err = r.likeWriter(g)

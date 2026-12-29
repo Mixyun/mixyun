@@ -154,6 +154,16 @@ func (d *deck) format() (Format, bool) {
 	return d.holds, d.ready
 }
 
+func (d *deck) cacheKey() string {
+	d.mu.Lock()
+	src := d.src
+	d.mu.Unlock()
+	if keyed, ok := src.(interface{ CacheKey() string }); ok {
+		return keyed.CacheKey()
+	}
+	return ""
+}
+
 // Loaded is what the engine's active deck plays: the track it loaded,
 // what its file holds, and how loud it plays it.
 type Loaded struct {
@@ -204,12 +214,7 @@ func (e *Engine) Loaded() (Loaded, bool) {
 	}
 	l.URL = d.url
 	l.Format, l.Ready = d.format()
-	d.mu.Lock()
-	src := d.src
-	d.mu.Unlock()
-	if keyed, ok := src.(interface{ CacheKey() string }); ok {
-		l.CacheKey = keyed.CacheKey()
-	}
+	l.CacheKey = d.cacheKey()
 	if lkfs := math.Float64frombits(d.lkfs.Load()); !math.IsNaN(lkfs) {
 		l.LKFS, l.Measured = lkfs, true
 		if l.EvenLoudness {

@@ -133,6 +133,16 @@ type SearchUpdate struct {
 	Err     error
 }
 
+// NextPage gives an explicit continuation the same deadline and cancellation
+// checks as the initial request. It does not repeat the multi-source search.
+func NextPage(ctx context.Context, previous media.SearchResults) (media.SearchResults, error) {
+	if previous.NextTracks == nil {
+		return EmptyResults(), nil
+	}
+	read := SearchFunc(func(ctx context.Context, _ string) (media.SearchResults, error) { return previous.NextTracks(ctx) })
+	return read.run(ctx, "")
+}
+
 // Search queries enabled services concurrently and merges errors so partial
 // results still return when at least one service succeeds.
 func Search(ctx context.Context, query string, fn SearchFuncs) (SearchResponse, error) {

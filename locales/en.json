@@ -16,6 +16,7 @@
   "aboutNoticeKagome": "kagome, which reads the kanji of Japanese lyrics for their romaji",
   "aboutNoticeMaterialColor": "Material Color Utilities, which make the Material themes' colours",
   "aboutNoticeMp3": "go-mp3, which decodes the MP3 files on this computer",
+  "aboutNoticeMp3Scan": "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis",
   "aboutNoticeOpus": "libopus, which decodes Opus audio",
   "aboutNoticePinyin": "pinyin-data and phrase-pinyin-data, the readings of Chinese characters and words in pinyin",
   "aboutNoticeSponsorBlock": "SponsorBlock's data, the parts of videos Mixyun skips",
@@ -453,6 +454,27 @@
   "audioAsAccountDesc": "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account.",
   "audioAsAccountSignIn": "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account. Sign in to YouTube Music in accounts first.",
   "audioAsAccountTitle": "Play audio as your account",
+  "audioInspectorAction": "Audio analysis",
+  "audioInspectorAnalyzing": "Decoding the file at its original sample rate…",
+  "audioInspectorCaution": "A sharp cutoff can come from recording equipment, mastering or lossy encoding. It cannot establish the source history on its own.",
+  "audioInspectorCorrelation": "L/R correlation",
+  "audioInspectorCrest": "Crest factor",
+  "audioInspectorCutoff": "High-frequency cutoff",
+  "audioInspectorFailed": "Couldn’t decode this file. Check that it is complete and still available.",
+  "audioInspectorLive": "Live output spectrum",
+  "audioInspectorLiveNote": "Shows playback after effects and volume changes. This is not a measurement of the original file.",
+  "audioInspectorLoudness": "Integrated loudness",
+  "audioInspectorLowByte": "The lowest 8 bits are zero in every 24-bit sample. The source may have been expanded from 16 bits.",
+  "audioInspectorNext": "Next section",
+  "audioInspectorNoCutoff": "No clear edge detected",
+  "audioInspectorNoFile": "Full analysis needs a local file, a download or a complete offline copy. This stream has no complete file available.",
+  "audioInspectorPeak": "Sample peak",
+  "audioInspectorPrevious": "Previous section",
+  "audioInspectorRetry": "Check again",
+  "audioInspectorSpectrum": "Spectrogram",
+  "audioInspectorTitle": "audio analysis",
+  "audioInspectorWave": "Waveform",
+  "audioInspectorZoom": "Time zoom",
   "audioOutputGroup": "Output",
   "@audioOutputGroup": {
     "description": "Settings › Audio: the group of the output device, loudness and surround."
@@ -1333,7 +1355,11 @@
   "copySongMenu": "Copy",
   "copySongTitle": "Copy title",
   "copySongTitleCopied": "Copied the title",
-  "coverBackdropDescription": "On the now playing page, the cover of what plays fills the whole window, blurred to a wash of its colours.",
+  "coverBackdropDescription": "On the now playing page, colours from the cover drift with the beat and come to rest when you pause.",
+  "coverBackdropRateAuto": "Display maximum",
+  "coverBackdropRateDescription": "Leave blank to use the display’s maximum refresh rate. Enter an FPS limit for the background only.",
+  "coverBackdropRateRange": "Enter a whole number from 1 to 1000, or clear the field to use the display’s maximum refresh rate.",
+  "coverBackdropRateTitle": "Background frame rate (FPS)",
   "coverBackdropTitle": "Cover backdrop",
   "coverBackdropVeilDescription": "How much of the ground lies over the cover's backdrop: more keeps the text clearer, less makes the cover's colours stronger.",
   "coverBackdropVeilTitle": "Backdrop veil",
@@ -1520,7 +1546,7 @@
   "downloadSettingsChange": "change",
   "downloadSettingsChangeLabel": "Change the folder of the downloads",
   "downloadSettingsFolder": "Folder",
-  "downloadSettingsLine": "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and stay until you remove them.",
+  "downloadSettingsLine": "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them.",
   "@downloadSettingsLine": {
     "placeholders": {
       "count": {
@@ -1553,6 +1579,8 @@
       }
     }
   },
+  "downloadSettingsQuality": "Download quality",
+  "downloadSettingsQualityDesc": "New downloads use the best audio available for the track and your account by default, even when you stream with data saver.",
   "downloadSettingsShow": "show",
   "downloadSettingsShowLabel": "Show downloads",
   "downloadSettingsTitle": "Downloads",
@@ -2840,6 +2868,7 @@
   "homeEditSpotifyHidden": "Spotify shows apps the tracks of your own and shared playlists only",
   "homeEditSpotifyPlaylist": "A Spotify playlist",
   "homeEditYouTubePlaylist": "A YouTube Music playlist",
+  "homeFeaturedTracks": "For you",
   "homeFilterEverything": "Everything",
   "homeFilterYours": "Yours",
   "homeJumpBack": "Jump back in",
@@ -3002,6 +3031,17 @@
   "libraryMixes": "Mixes",
   "@libraryMixes": {
     "description": "Library pivot: the user's mixes."
+  },
+  "libraryMoreLiked": "More likes from {source} · {n} loaded",
+  "@libraryMoreLiked": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
   },
   "libraryNewMixAbout": "tracks of every service, together",
   "@libraryNewMixAbout": {
@@ -4924,6 +4964,79 @@
       }
     }
   },
+  "pluginCommentsAnonymous": "Anonymous",
+  "pluginCommentsEmpty": "No comments yet.",
+  "pluginCommentsFailed": "Couldn’t load comments.",
+  "pluginCommentsLikes": "Likes: {n}",
+  "@pluginCommentsLikes": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginCommentsMenu": "Song comments",
+  "pluginCommentsTitle": "Latest comments · {source}",
+  "@pluginCommentsTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsCopied": "Plugin diagnostics copied.",
+  "pluginDiagnosticsCounts": "{calls} calls · {failures} failed · {pending} pending · avg {average}",
+  "@pluginDiagnosticsCounts": {
+    "placeholders": {
+      "calls": {
+        "type": "String"
+      },
+      "failures": {
+        "type": "String"
+      },
+      "pending": {
+        "type": "String"
+      },
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsQueue": "Queued callbacks",
+  "pluginDiagnosticsReason": "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Timed out} RATE_LIMITED {Too many requests} NOT_FOUND {Content missing} UNAVAILABLE {Unavailable} PERMISSION_DENIED {Permission denied} UNSUPPORTED {Unsupported} INVALID_RESPONSE {Invalid response} RESOURCE_LIMIT {Plugin resource limit reached} RESPONSE_TOO_LARGE {Response too large} other {Plugin error}}",
+  "@pluginDiagnosticsReason": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsSource": "Source {id}",
+  "@pluginDiagnosticsSource": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsState": "{state, select, running {Running} starting {Starting} failed {Failed} other {Stopped}}",
+  "@pluginDiagnosticsState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsStatus": "Status",
+  "pluginDiagnosticsTitle": "Diagnostics for {name}",
+  "@pluginDiagnosticsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsUptime": "Uptime",
   "pluginLikeAdd": "Add to favorites on {service}",
   "@pluginLikeAdd": {
     "placeholders": {
@@ -5753,6 +5866,30 @@
   },
   "searchGroupVideo": "Video",
   "searchIntro": "Search across your enabled music sources.",
+  "searchMoreRefresh": "{source} changed · Refresh search",
+  "@searchMoreRefresh": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMoreRetry": "Retry loading more from {source}",
+  "@searchMoreRetry": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMoreSongs": "More songs from {source}",
+  "@searchMoreSongs": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "searchNoSongs": "No songs match.",
   "searchNoVideos": "No videos match.",
   "searchOnlyYouTubeVideos": "Only YouTube Music has videos.",
@@ -6249,6 +6386,96 @@
   "statsNothingCounted": "Nothing counted yet",
   "statsOtherLanguage": "Other",
   "statsShowTable": "Show as a table",
+  "statsTasteAdjacent": "Back to back",
+  "statsTasteClear": "Show all",
+  "statsTasteConsecutive": "{count, plural, one {# consecutive play} other {# consecutive plays}}",
+  "@statsTasteConsecutive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteConstellations": "Constellations",
+  "statsTasteFew": "Play a few more artists to see your taste map.",
+  "statsTasteGroup": "Around {artist}",
+  "@statsTasteGroup": {
+    "description": "Stats, Taste map: the name of a constellation, a group of artists played together, after its most played artist, in the list beside the map and in the list of every group.",
+    "placeholders": {
+      "artist": {
+        "type": "String",
+        "example": "Mitski"
+      }
+    }
+  },
+  "statsTasteHint": "Choose an artist or a line to see what connects them.",
+  "statsTasteKeys": "The arrow keys go to the nearest artist, Enter opens its page, Escape clears the focus.",
+  "statsTasteLabel": "Taste map of {count, plural, one {# artist} other {# artists}}",
+  "@statsTasteLabel": {
+    "description": "Stats, Taste map: the name of the map for a screen reader.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteLegend": "Larger circles mean more plays",
+  "statsTasteLinked": "{count, plural, one {Most linked with {first}} other {Most linked with {first} and {second}}}",
+  "@statsTasteLinked": {
+    "description": "Stats, Taste map: under an artist's plays in its tip, the one or two artists it is most linked with. {first} is the more linked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String",
+        "example": "Phoebe Bridgers"
+      },
+      "second": {
+        "type": "String",
+        "example": "Lucy Dacus"
+      }
+    }
+  },
+  "statsTasteMap": "Show map",
+  "statsTasteMembers": "{count, plural, one {# artist} other {# artists}}",
+  "@statsTasteMembers": {
+    "description": "Stats, Taste map: how many artists a constellation holds, in the list beside the map.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteOpen": "View artist",
+  "statsTasteShared": "Shared credits",
+  "statsTasteShowList": "Show as a list",
+  "statsTasteTip": "{artist}: {plays, plural, one {# play} other {# plays}}, about {minutes} min",
+  "@statsTasteTip": {
+    "description": "Stats, Taste map: the tip of an artist's star, which a screen reader reads out as the arrow keys go to it.",
+    "placeholders": {
+      "artist": {
+        "type": "String",
+        "example": "Mitski"
+      },
+      "plays": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "212"
+      }
+    }
+  },
+  "statsTasteTitle": "Taste map",
+  "statsTasteTogether": "{count, plural, one {# shared track play} other {# shared track plays}}",
+  "@statsTasteTogether": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsTheMix": "Listening sources",
   "statsThisMonth": "This month",
   "statsThisWeek": "This week",
@@ -6972,6 +7199,43 @@
   "trackSelectDownload": "download",
   "trackSelectDownloadLabel": "Download the selected tracks",
   "trackSelectItem": "Select",
+  "trackSelectLocal": "local likes",
+  "trackSelectLocalAdd": "Add to Mixyun likes",
+  "trackSelectLocalAddConfirm": "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. This clears dislikes for these tracks and leaves your music services unchanged.",
+  "@trackSelectLocalAddConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalAdded": "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes",
+  "@trackSelectLocalAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalExpired": "The source or page changed. Select the tracks again.",
+  "trackSelectLocalRemove": "Remove from Mixyun likes",
+  "trackSelectLocalRemoveConfirm": "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other services will still appear in Library.",
+  "@trackSelectLocalRemoveConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalRemoved": "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes",
+  "@trackSelectLocalRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalSave": "save locally",
   "trackSelectQueued": "Added {count, plural, one {# track} other {# tracks}} to the queue",
   "@trackSelectQueued": {
     "placeholders": {

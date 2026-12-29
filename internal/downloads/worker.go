@@ -188,10 +188,11 @@ func (m *Manager) fetch(j *job) error {
 		m.busy[video] = true
 		j.video = video
 	}
-	shared := m.idx.Files[video] != nil
+	shared := m.idx.Files[video]
 	dir := m.dir
 	m.mu.Unlock()
-	if shared || m.fromCache(j, dir, video) {
+	// Leave a shared saver copy in place until a replacement passes inspect.
+	if shared.satisfies(j.quality) || (shared == nil && m.fromCache(j, dir, video)) {
 		return nil
 	}
 	return m.download(j, dir, video)
@@ -210,7 +211,7 @@ func (m *Manager) fromCache(j *job, dir, video string) bool {
 		key = video
 		path, _, ok = m.opts.Cache.Find(key)
 	}
-	if !ok {
+	if !ok || (j.quality != "saver" && m.opts.PreferAccount != nil && m.opts.PreferAccount(video)) {
 		return false
 	}
 	a, err := inspect(path, -1)
@@ -271,7 +272,7 @@ func (m *Manager) download(j *job, dir, video string) error {
 		m.mu.Unlock()
 		return 0, nil
 	}
-	s, err := m.opts.Fetcher.Download(j.ctx, video, resume, f, func(done, size int64) {
+	s, err := m.opts.Fetcher.Download(j.ctx, video, stream.Quality(j.quality), resume, f, func(done, size int64) {
 		j.done.Store(done)
 		j.size.Store(size)
 		m.tellSoon()
@@ -333,6 +334,9 @@ func (m *Manager) waitTurn(ctx context.Context) error {
 func (m *Manager) keep(video string, f *file) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old := m.idx.Files[video]; old != nil && old.Path != f.Path {
+		m.remove(old.Path)
+	}
 	m.idx.Files[video] = f
 	delete(m.idx.Parts, video)
 	m.changed()

@@ -89,6 +89,11 @@ func openTrackAt(src io.ReadSeeker, native []int) (track, timing, error) {
 	if err != nil {
 		return nil, timing{}, readError(err)
 	}
+	return openTrackKind(src, kind, native)
+}
+
+// openTrackKind opens a file whose container the caller already identified.
+func openTrackKind(src io.ReadSeeker, kind container, native []int) (track, timing, error) {
 	switch kind {
 	case mp4File:
 		return openMP4(src)

@@ -23,11 +23,10 @@ func (r *Resolver) KnownSurround(videoID string) (Stream, bool) {
 // that isn't about to expire.
 func (r *Resolver) known(videoID string, surround bool) (Stream, bool) {
 	r.mu.Lock()
-	calls := r.calls
+	res := r.calls[StereoKey(videoID, r.quality)]
 	if surround {
-		calls = r.surrounds
+		res = r.surrounds[videoID]
 	}
-	res := calls[videoID]
 	r.mu.Unlock()
 	if res == nil {
 		return Stream{}, false

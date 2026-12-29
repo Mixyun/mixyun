@@ -182,8 +182,7 @@ type shell struct {
 	artPaletteOK  bool
 	artPaletteKey string
 	artPaletteAsk string
-	// backdrop is the cover backdrop shown and the one fading out as the
-	// track changes.
+	// The player and lyrics share one cover animation and audio sample per frame.
 	backdrop backdropState
 	// tint is the colour of the cover the ground takes, as it changes;
 	// impact is the track that last burst Anime's speed lines as it
@@ -309,6 +308,7 @@ type shell struct {
 	libraryTab        int
 	settingsTab       int
 	statsRange        int
+	taste             *tasteState
 	// statsDay is the day the stats' chart tells of, and statsTable
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay   dayTip
@@ -409,8 +409,10 @@ type shell struct {
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
 	libraryLikes                  libraryLikes
+	likedRequests                 map[string]*likedRequest
 	pluginSourceRevision          uint64
 	pluginLikeBusy                bool
+	localLikesBusy                bool
 	pluginQR                      *pluginQRDialog
 	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
@@ -471,6 +473,8 @@ type shell struct {
 	licensesShown bool
 	// trackInfo is the dialog of a track's Track info (trackinfo.go).
 	trackInfo trackInfoView
+	comments  *commentView
+	inspector audioInspector
 	// nowQuality is when the now playing page started, and last asked
 	// for, what the track playing's audio is (nowquality.go).
 	nowQuality nowQualityView
@@ -652,7 +656,15 @@ func (s *shell) follow(stop ...func()) {
 			s.moving.sweep.Stop()
 		}
 		s.moving.closed = true
+		s.inspector.stop()
 		s.cancelPluginQR()
+		s.closeComments()
+		s.pruneLikedRequests(true)
+		for _, load := range s.loads {
+			if read, ok := load.(*playlistRead); ok && read.cancel != nil {
+				read.cancel()
+			}
+		}
 		s.closePlayback()
 		if s.move.leaveCancel != nil {
 			s.move.leaveCancel()

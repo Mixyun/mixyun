@@ -14,6 +14,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/recommend"
+	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 )
 
@@ -476,6 +477,7 @@ func (a *App) orderRoamChoices(ctx context.Context, tag string, candidates []med
 }
 
 func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked, queued []media.Track, limit int, remember bool) ([]recommend.Choice, error) {
+	stale := a.roamSessionGuard()
 	var recordings match.Recordings
 	recordingKey := func(t media.Track) string {
 		if a.RecordingChoice(t.ID).Separate {
@@ -511,7 +513,8 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked, queue
 	if tag == RoamPersonal {
 		candidates = slices.Clone(candidates)
 		a.enrichPersonal(ctx, candidates, liked, remember)
-		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.trackSourceEnabled(t) })
+		candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return stale(t) || !a.trackSourceEnabled(t) })
+		liked = slices.DeleteFunc(liked, stale)
 	}
 	a.roamMu.Lock()
 	previous := slices.Clone(a.roamPushed[tag])
@@ -534,12 +537,16 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked, queue
 		LibraryLikes: liked,
 		PlayCounts:   repeats,
 		Playlists:    playlists, Listening: listening, Disliked: disliked,
-		Limit:   limit,
-		Profile: a.taste,
-		Key:     recordingKey,
+		Limit:     limit,
+		Profile:   a.taste,
+		Key:       recordingKey,
+		Preferred: func(id string) bool { return a.RecordingChoice(id).Preferred },
 	}
 	candidates = roamSongCandidates(candidates)
 	if opts.Personal {
+		if a.settings != nil && a.streamQuality(a.currentSettings()) == settings.QualityBest {
+			opts.Quality = a.PluginSources().RecentQuality(candidates)
+		}
 		if len(queued) > 0 {
 			opts.QueueTail = &queued[len(queued)-1]
 		}
@@ -554,7 +561,8 @@ func (a *App) rankRoam(ctx context.Context, tag string, candidates, liked, queue
 			preliminary = recommend.Rank(candidates, probe)
 		}
 		opts.Access = a.roamAccess(ctx, candidates, preliminary, opts.Key, remember)
-		candidates = slices.DeleteFunc(candidates, func(track media.Track) bool { return !a.trackSourceEnabled(track) })
+		candidates = slices.DeleteFunc(candidates, func(track media.Track) bool { return stale(track) || !a.trackSourceEnabled(track) })
+		opts.LibraryLikes = slices.DeleteFunc(opts.LibraryLikes, stale)
 	}
 	a.roamMu.Lock()
 	defer a.roamMu.Unlock()

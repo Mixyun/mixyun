@@ -182,6 +182,31 @@ func (l *Library) LikeAll(tracks []media.Track) (added int, err error) {
 	return added, err
 }
 
+// UnlikeAll removes local likes in a single update. Keep the relative order
+// of the remaining songs, regardless of the order of the selection.
+func (l *Library) UnlikeAll(tracks []media.Track) (int, error) {
+	ids := make(map[string]bool, len(tracks))
+	for _, t := range tracks {
+		if t.ID != "" {
+			ids[t.ID] = true
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	removed := 0
+	err := l.file.Update(func(d *Data) error {
+		before := len(d.Liked)
+		d.Liked = slices.DeleteFunc(d.Liked, func(t media.Track) bool { return ids[t.ID] })
+		removed = before - len(d.Liked)
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 // Disliked returns the disliked tracks, the last disliked first.
 func (l *Library) Disliked() []media.Track {
 	return orEmpty(l.file.Get().Disliked)

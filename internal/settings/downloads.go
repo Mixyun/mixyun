@@ -5,11 +5,13 @@ import (
 	"strings"
 )
 
-// Downloads is where the downloads are kept, and when they download.
+// Downloads controls where, when and at what quality tracks download.
 type Downloads struct {
 	// DownloadsFolder is where the downloads are kept, an absolute path;
 	// "" is the default folder of the system.
 	DownloadsFolder string `json:"downloadsFolder"`
+	// DownloadQuality applies to new downloads independently of playback.
+	DownloadQuality Quality `json:"downloadQuality"`
 	// DownloadOnMetered lets downloads go on over a metered connection, as
 	// a phone's hotspot: they wait without it.
 	DownloadOnMetered bool `json:"downloadOnMetered"`
@@ -22,6 +24,7 @@ type Downloads struct {
 // defaultDownloads is when a new install downloads.
 func defaultDownloads() Downloads {
 	var d Downloads
+	d.DownloadQuality = QualityBest
 	d.DownloadAdded = true
 	return d
 }
@@ -29,6 +32,9 @@ func defaultDownloads() Downloads {
 // clean is d with its folder cleaned, or the default one in place of a
 // relative one, which would follow the working directory.
 func (d Downloads) clean() Downloads {
+	if d.DownloadQuality != QualitySaver {
+		d.DownloadQuality = QualityBest
+	}
 	if d.DownloadsFolder = strings.TrimSpace(d.DownloadsFolder); d.DownloadsFolder != "" {
 		if filepath.IsAbs(d.DownloadsFolder) {
 			d.DownloadsFolder = filepath.Clean(d.DownloadsFolder)

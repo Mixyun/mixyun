@@ -95,6 +95,41 @@ are `console`, `setTimeout`, `setInterval`, `queueMicrotask`,
 `import { helper } from "./helper.js"`, and nothing else. `console.log`
 writes to Mixyun's log, `mixmusic.log` in its logs folder.
 
+### Execution limits and recovery
+
+Keep activation and callbacks short. Mixyun gives a plugin 10 seconds per
+turn of its event loop, including the microtasks that run before control
+returns to the host. Waiting for a network request or a timer between turns
+doesn't use this budget. Music source requests have a separate 30-second
+limit, and callers can cancel them earlier. Cancelling a request doesn't
+mark the plugin as failed.
+
+Each running plugin has its own limits. Use small batches and await them
+before starting more work:
+
+- 16 outstanding network operations (including fetch and catalog requests),
+  within 64 asynchronous host tasks. Slots include results awaiting delivery.
+- 32 concurrent source and lyrics provider calls from the host.
+- 128 active timeouts and intervals combined. Clear timers you no longer use.
+- 16 MiB of UTF-8 JSON and 262,144 visited values per bridge response,
+  including the root. A fetch body is limited to 10 MiB.
+
+Excess requests reject with `RESOURCE_LIMIT`, and creating an excess timer
+throws it synchronously. Oversized results fail with `RESPONSE_TOO_LARGE`.
+Handle these errors by reducing concurrency or page size. The instance stays
+available after these operation failures. The limits apply at the host
+boundary; JavaScript allocations inside a plugin still use process memory.
+
+A plugin can have up to 1,024 callbacks waiting in its queue. If another
+callback would overflow the queue, or a turn times out, Mixyun stops that
+instance and removes its sources and interface entries. Other plugins keep
+running. A stopped instance discards pending callbacks. Save important
+state as it changes: an interrupted script may never run its cleanup.
+
+Check the failure in **Settings → Plugins**. After fixing the problem,
+reload the plugins, turn the plugin off and on, or install an updated
+version. Mixyun leaves a failed version stopped until a retry or update.
+
 ### From TypeScript to JavaScript
 
 Mixyun runs JavaScript, so a plugin ships what its TypeScript compiles
@@ -143,6 +178,13 @@ program owns track IDs (`pl:<plugin>/<source>:<native>`), validates the
 declared public https hosts and audio URLs, and streams the audio through its
 own range opener. Nothing of the source reaches the engine directly, and
 disabling the plugin unregisters it and drops prepared audio handles.
+
+Pass one `SourceRegistration` object to `api.sources.register`. Field order
+is immaterial. Omit unsupported callbacks. Group account operations under
+`auth`, QR operations under `auth.qr` and personal collections under `library`.
+Mixyun checks types, permissions and callback dependencies before publishing
+the source. Diagnostics list effective operations (for example, when both
+metadata readers exist, only `metadataBatch` is used).
 
 ```js
 const off = api.sources.register({
@@ -213,10 +255,28 @@ surfaces on hosts that expose `api.sources.nativeSlots`:
   both the host's built-in and contributed tags. `liked` is the special tag for
   personal favorites. Return an empty list for tags the source cannot serve.
   Mixyun ranks the shared pool and applies its recommendation preferences.
+  The personal mix never sends the tag `personal` or the listener's profile
+  to a plugin. It picks a seed from that source's local likes and recent
+  plays, falling back to a saved track from the same service. It calls
+  `radio(track)` or, if absent, searches that source for the artist. Empty
+  radio results are respected; failed radio calls leave likes available.
+  For sources with authentication, the host checks the account before
+  reading personal likes. Switching accounts invalidates in-flight results.
 - `home()` can supply native Home shelves with a stable `key`, a `title`,
   and `tracks` or `playlists` using source-local IDs. Playlist summaries
   require `playlist(id)`. The host displays personal playlists from `library`
   separately on Home, so `home()` can focus on recommendations and charts.
+  Use a track-only shelf with `key: "for-you"` for up to 40 personal picks.
+  Omit it when the account or service has no recommendations. Each source
+  has an eight-second budget, including up to 1.5 seconds for optional
+  `availabilityBatch` checks. The unified Home interleaves up to 60 candidates
+  and shows up to 20 ranked songs. The service filter retains the provider's
+  order. Keep daily playlist cards on a separate shelf so they remain visible.
+  Matching recordings share feedback. Known previews, blocked and unavailable
+  tracks are excluded. Among equally accessible copies a saved version choice
+  wins, followed in best-quality mode by the higher reported tier when both
+  were resolved recently. The host caches tiers in memory for 30 minutes per
+  account. Opening Home never asks `resolve` for an audio address.
 
 Sources using these surfaces can use the native navigation without registering
 plugin pages or sidebar items.
@@ -246,6 +306,140 @@ it. A source that supplies `lyrics` answers lyrics for its own tracks before
 the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
 callback does not re-enter plugin sources. Search results may also be read
 with `await api.sources.search("example", "query")`.
+
+#### More songs in search
+
+`search(query, { limit, cursor })` gets the same query for each page. The
+first call omits `cursor`. A source can return an array for a single page,
+or an object with `tracks` and an optional `nextCursor`. For example, a
+source with numeric offsets can implement the callback like this:
+
+```js
+async function search(query, { limit, cursor = "0" }) {
+  const offset = Number(cursor);
+  const { rows, total } = await findSongs(query, offset, Math.min(limit, 25));
+  const next = offset + rows.length;
+  return {
+    tracks: rows.map(toTrack),
+    nextCursor: rows.length && next < total ? String(next) : undefined,
+  };
+}
+```
+
+Advance by the service's raw rows or page number, before filtering or
+merging recordings. Keep the cursor opaque, free of credentials and at most
+512 UTF-8 bytes, without NUL, CR or LF. Omit it on the final page. The
+host keeps it in memory for that source, query and account session. It
+accepts up to 50 songs per page and 20 pages per source. Only the first
+page contributes playlist summaries.
+
+The desktop **Songs** tab lets the user request another page from one
+source. Failed requests leave existing rows visible and can be retried.
+An empty page, a repeated cursor or a page without new track IDs ends
+pagination. Leaving the search cancels outstanding requests. Other clients
+and one-shot searches still get the first page.
+
+### Paged likes in Library
+
+For large collections, add `library.likedPage({ limit, cursor })` alongside
+`library.liked()`. The unified and per-source Library views share one load
+per source. Roam and other one-shot readers still call `liked()`.
+
+Return `{ tracks, nextCursor? }` in library order, with source-local IDs.
+The first call omits `cursor`; later calls pass your previous `nextCursor`.
+The host requests up to 100 tracks per page and stops after 50 pages, a
+repeated or missing cursor, or a page with no new valid tracks. An empty
+collection returns `{ tracks: [] }`. Throw on a failed or malformed response
+so the user can retry that page without losing earlier results.
+
+Use the provider's raw offset or continuation, even when rows are filtered.
+Keep cursors opaque, at most 512 UTF-8 bytes, without NUL, CR, LF or secrets.
+Keep any snapshot in memory, tied to the signed-in account. Preserve it on
+failed refresh and discard it on sign-out or account change. Loading another
+page never writes to the local library or a remote account.
+
+### Progressive playlist loading
+
+Add `playlistPage(id, { limit, cursor })` alongside `playlist(id)` to show
+tracks as soon as the first page is ready. The first response contains the
+playlist header, the exact source-local `id`, `tracks` and an optional
+`nextCursor`. Supply `trackCount` if known. Later responses only need
+`tracks` and `nextCursor`. The header comes from the first response.
+Standalone one-shot callers still use `playlist(id)`.
+
+The playlist view reads the remaining pages in order, up to 50 pages of
+100 tracks. Unlike likes, a playlist can intentionally repeat a track.
+Advance by raw provider rows; keep the order and repeated tracks. Use the
+same cursor constraints as for likes, bind each snapshot to its playlist
+and account, and support multiple open playlists. Omit `nextCursor` on the
+last page. A repeated cursor or an empty page with a continuation is an
+error. Throw on failure: the view keeps earlier tracks and lets the user
+retry the same page. A full catalog read reports the failure to its caller.
+
+### Song comments
+
+Register `comments(id, { limit, cursor })` to add **Song comments** to the
+song menu. `id` is the track ID local to this source. The host only requests
+comments when the user opens the dialog or requests another page. Return
+newest first, using a stable string ID for each comment on this recording:
+
+```ts
+async function comments(id: string, { limit, cursor }: SourcePageOptions): Promise<SourceCommentPage> {
+  const { rows, next } = await readPublicComments(id, limit, cursor);
+  return {
+    items: rows.map(row => ({
+      id: row.commentId, author: row.displayName, text: row.body,
+      timeMs: row.createdAtMs, likes: row.likeCount,
+    })),
+    nextCursor: next,
+  };
+}
+```
+
+Use plain text. `timeMs` (Unix milliseconds) and `likes` are optional.
+Return `{ items: [] }` for an empty result. Omit `nextCursor` at the end.
+The search cursor rules apply here too, scoped to this track and account.
+The host accepts up to 20 comments per page and 20 pages, removes duplicate
+IDs across pages and stops on a repeated cursor or a page with no new items.
+It skips empty IDs or text and rows over the UTF-8 byte limits (256 for ID,
+512 for author, 8192 for text). Do not send profile IDs, links or attachments.
+
+The dialog retains previous pages in memory for back navigation. A failed
+page can be retried. Closing the dialog cancels the request and drops the
+pages. This callback grants no additional permissions or write actions.
+
+### Source errors and diagnostics
+
+A music source can throw or reject with an `Error` carrying a `code`:
+
+```ts
+throw Object.assign(new Error("Sign in again"), { code: "AUTH_EXPIRED" });
+```
+
+Choose a code from `SourceErrorCode` in the SDK. Use `AUTH_REQUIRED` for a
+missing login and `AUTH_EXPIRED` for a session that needs renewal. Use
+`RATE_LIMITED` when the service asks you to slow down. Omitted and unknown
+codes appear as `PLUGIN_ERROR`. Keep messages safe to display. Leave out
+credentials, account details and signed URLs. Codes are diagnostic hints;
+they never trigger a write, an automatic retry, or a change of account.
+
+In **Settings → Plugins**, select the information icon beside a plugin.
+The snapshot shows its status, uptime, queued work and each registered
+source’s capabilities, including those never used. Each source callback
+used by this instance has counts of completed, failed and pending calls and
+mean elapsed time including queueing, decoding and host validation. A failure shows
+its category until the next successful call to that capability. Cancellation
+is excluded. Calls across a plugin's sources are grouped by callback name.
+A missing lyric is a normal result. Rejected responses (including invalid audio addresses,
+recording mismatches and malformed pages) count once as INVALID_RESPONSE.
+Results discarded after an account change do not affect health. Playing the
+validated stream is a separate operation.
+
+Refresh reads the counters locally. Copy copies the displayed snapshot,
+including the plugin ID and version, without request arguments, responses,
+or raw error messages. Counters reset with the instance. Retry is available
+for a failed plugin and leaves other failed plugins stopped.
+
 ### Cryptography
 
 `api.crypto` provides generic primitives for a plugin's own request signing;

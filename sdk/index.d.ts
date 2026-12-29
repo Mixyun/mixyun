@@ -17,7 +17,9 @@
 // MixMusic runs the JavaScript a plugin's TypeScript compiles to.
 // Everything a plugin adds through the API (sidebar items, pages, track
 // actions, widgets, commands and listeners) is removed for it when it
-// stops, and its timers stop. See docs/plugins.md.
+// stops, and its timers stop. Keep each synchronous turn under 10 seconds.
+// An interrupted plugin may skip cleanup. See docs/plugins.md for limits
+// and recovery.
 
 /** A service tracks come from; "local" is a mix made in MixMusic. Plugin sources use "plugin:<plugin id>/<source id>". */
 export type Source =
@@ -306,6 +308,53 @@ export interface Theme {
   dark: boolean;
 }
 
+/** Optional Error.code for a thrown or rejected music source operation.
+ * Unknown codes are shown as PLUGIN_ERROR. Never include secrets in messages.
+ * See Source errors and diagnostics in docs/plugins.md. */
+export type SourceErrorCode =
+  | "AUTH_REQUIRED" | "AUTH_EXPIRED" | "NETWORK_ERROR" | "TIMEOUT"
+  | "RATE_LIMITED" | "NOT_FOUND" | "UNAVAILABLE" | "PERMISSION_DENIED"
+  | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR"
+  | "RESOURCE_LIMIT" | "RESPONSE_TOO_LARGE";
+
+/** Each continuation requests another page from the same source. */
+export interface SourcePageOptions {
+  limit: number;
+  /** Absent on the first page. Pass opaque cursors through unchanged. */
+  cursor?: string;
+}
+export type SourceSearchOptions = SourcePageOptions;
+
+/** Read-only, plain-text comments for a single recording. */
+export interface SourceCommentPage {
+  items: {
+    /** Stable within this recording. Use a string to preserve large IDs. */
+    id: string;
+    author: string;
+    text: string;
+    /** Unix milliseconds. */
+    timeMs?: number;
+    likes?: number;
+  }[];
+  nextCursor?: string;
+}
+
+/** A page of personal likes. Return source-local IDs in library order. */
+export interface SourceLikedPage {
+  tracks: Track[];
+  nextCursor?: string;
+}
+
+/** First page: include the playlist header and local id. Later pages only need tracks. */
+export type SourcePlaylistPage = Partial<Playlist> & { tracks: Track[]; nextCursor?: string };
+
+export type SourceSearchResult = Track[] | {
+  tracks: Track[];
+  playlists?: Playlist[];
+  /** Omit at the end. At most 512 UTF-8 bytes. Never include credentials. */
+  nextCursor?: string;
+};
+
 /** The current account's access to one recording. `playable` means full
  * access is confirmed but its billing category is not disclosed. */
 export interface SourceAvailability {
@@ -337,12 +386,92 @@ export interface SourceQRResult {
 }
 
 export interface SourceHomeShelf {
-  /** Stable shelf key for Home arrangements. */
+  /** Stable shelf key for Home arrangements. Use "for-you" for a track-only
+   * recommendation shelf (up to 40 tracks) to join the unified Home mix.
+   * Keep charts, playlists and other shelves under their own keys. */
   key: string;
   title: string;
   tracks?: Track[];
   /** Requires playlist(id). */
   playlists?: Playlist[];
+}
+
+/** Named callbacks for one source. Omit unsupported capabilities. Registration
+ * validates the full declaration, including auth.qr and library dependencies. */
+export interface SourceRegistration {
+  id: string;
+  name: string;
+  hosts: string[];
+  selectQuality?: boolean;
+  search(query: string, options?: SourceSearchOptions): SourceSearchResult | Promise<SourceSearchResult>;
+  resolve(track: Track, options?: { quality: "best" | "saver" }): {
+    qualityReport?: QualityReport;
+    url: string;
+    mimeType: string;
+    /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
+    headers?: Record<string, string>;
+    trackId?: string;
+    title?: string;
+    durationMs?: number;
+  } | Promise<{
+    qualityReport?: QualityReport;
+    url: string;
+    mimeType: string;
+    /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
+    headers?: Record<string, string>;
+    trackId?: string;
+    title?: string;
+    durationMs?: number;
+  }>;
+  lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
+  /** Read newest comments by source-local track ID. No profile or media URLs. */
+  comments?(id: string, options: SourcePageOptions): SourceCommentPage | Promise<SourceCommentPage>;
+  /** Optional: open an album of this source. Tracks use source-local ids. */
+  album?(id: string): Album | Promise<Album>;
+  /** Optional: open an artist of this source. Tracks use source-local ids. */
+  artist?(id: string): Artist | Promise<Artist>;
+  /** Optional: open a playlist of this source. Tracks use source-local ids. */
+  playlist?(id: string): Playlist | Promise<Playlist>;
+  /** Optional progressive reader. Requires playlist(). Preserve repeats and playlist order. */
+  playlistPage?(id: string, options: SourcePageOptions): SourcePlaylistPage | Promise<SourcePlaylistPage>;
+  /** Optional: tracks like the one given, from this source. */
+  radio?(track: Track): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+  /** Optional: what this source suggests for the typed query. */
+  suggestions?(query: string): Track[] | { searches?: string[]; tracks?: Track[] } | Promise<Track[] | { searches?: string[]; tracks?: Track[] }>;
+  /** Optional: the host renders this account in Settings › Accounts. */
+  auth?: {
+    status(): SourceAccount | Promise<SourceAccount>;
+    signOut(): void | Promise<void>;
+    qr?: {
+      start(): SourceQRChallenge | Promise<SourceQRChallenge>;
+      poll(key: string): SourceQRResult | Promise<SourceQRResult>;
+    };
+  };
+  /** Optional: personal collections in the host's Library. */
+  library?: {
+    /** Requires playlist(id). Summaries use the same source-local IDs. */
+    playlists?(): Playlist[] | Promise<Playlist[]>;
+    liked?(): Track[] | Promise<Track[]>;
+    /** On-demand Library reader (100 tracks per page, up to 50 pages). Requires liked() for one-shot callers. */
+    likedPage?(options: SourcePageOptions): SourceLikedPage | Promise<SourceLikedPage>;
+    /** Host-only request after explicit account consent. Requires the
+     * library.likes.write permission, auth.status with a stable id and
+     * library.liked. Check expectedAccount against the credentials used
+     * for this request. Set the desired state; never toggle. Reject on error. */
+    setLiked?(nativeId: string, liked: boolean, expectedAccount: string): void | Promise<void>;
+  };
+  /** Optional recording details. Only IDs native to this source are sent. */
+  metadata?(id: string): TrackMetadata | Promise<TrackMetadata>;
+  /** Up to 60 source-local IDs. Omit uncertain results. Never return stream URLs. */
+  availabilityBatch?(ids: string[]): SourceAvailability[] | Promise<SourceAvailability[]>;
+  /** Preferred over metadata. Up to five IDs. Omit missing rows, order is arbitrary. */
+  metadataBatch?(ids: string[]): (TrackMetadata & { id: string })[] | Promise<(TrackMetadata & { id: string })[]>;
+  /** Optional: additional labels for the host's Roam page. Requires roam. */
+  roamTags?(): string[] | Promise<string[]>;
+  /** Optional: candidates for a tag. Unknown tags may return an empty list. */
+  roam?(tag: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
+  /** Optional: recommendations or charts for the host's Home, with source-local IDs. */
+  home?(): SourceHomeShelf[] | Promise<SourceHomeShelf[]>;
 }
 
 export interface MixMusicAPI {
@@ -411,75 +540,7 @@ export interface MixMusicAPI {
      * answers lyrics for its own tracks before the lyrics sources.
      * Returns the function that unregisters it.
      */
-    register(source: {
-      id: string;
-      name: string;
-      hosts: string[];
-      selectQuality?: boolean;
-      search(query: string): Track[] | { tracks: Track[]; playlists?: Playlist[] } | Promise<Track[] | { tracks: Track[]; playlists?: Playlist[] }>;
-      resolve(track: Track, options?: { quality: "best" | "saver" }): {
-        qualityReport?: QualityReport;
-        url: string;
-        mimeType: string;
-        /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
-        headers?: Record<string, string>;
-        trackId?: string;
-        title?: string;
-        durationMs?: number;
-      } | Promise<{
-        qualityReport?: QualityReport;
-        url: string;
-        mimeType: string;
-        /** Optional audio stream headers; only Referer, User-Agent and Origin are accepted. */
-        headers?: Record<string, string>;
-        trackId?: string;
-        title?: string;
-        durationMs?: number;
-      }>;
-      lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
-      /** Optional: open an album of this source. Tracks use source-local ids. */
-      album?(id: string): Album | Promise<Album>;
-      /** Optional: open an artist of this source. Tracks use source-local ids. */
-      artist?(id: string): Artist | Promise<Artist>;
-      /** Optional: open a playlist of this source. Tracks use source-local ids. */
-      playlist?(id: string): Playlist | Promise<Playlist>;
-      /** Optional: tracks like the one given, from this source. */
-      radio?(track: Track): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
-      /** Optional: what this source suggests for the typed query. */
-      suggestions?(query: string): Track[] | { searches?: string[]; tracks?: Track[] } | Promise<Track[] | { searches?: string[]; tracks?: Track[] }>;
-      /** Optional: the host renders this account in Settings › Accounts. */
-      auth?: {
-        status(): SourceAccount | Promise<SourceAccount>;
-        signOut(): void | Promise<void>;
-        qr?: {
-          start(): SourceQRChallenge | Promise<SourceQRChallenge>;
-          poll(key: string): SourceQRResult | Promise<SourceQRResult>;
-        };
-      };
-      /** Optional: personal collections in the host's Library. */
-      library?: {
-        /** Requires playlist(id). Summaries use the same source-local IDs. */
-        playlists?(): Playlist[] | Promise<Playlist[]>;
-        liked?(): Track[] | Promise<Track[]>;
-        /** Host-only request after explicit account consent. Requires the
-         * library.likes.write permission, auth.status with a stable id and
-         * library.liked. Check expectedAccount against the credentials used
-         * for this request. Set the desired state; never toggle. Reject on error. */
-        setLiked?(nativeId: string, liked: boolean, expectedAccount: string): void | Promise<void>;
-      };
-      /** Optional recording details. Only IDs native to this source are sent. */
-      metadata?(id: string): TrackMetadata | Promise<TrackMetadata>;
-      /** Up to 60 source-local IDs. Omit uncertain results. Never return stream URLs. */
-      availabilityBatch?(ids: string[]): SourceAvailability[] | Promise<SourceAvailability[]>;
-      /** Preferred over metadata. Up to five IDs. Omit missing rows, order is arbitrary. */
-      metadataBatch?(ids: string[]): (TrackMetadata & { id: string })[] | Promise<(TrackMetadata & { id: string })[]>;
-      /** Optional: additional labels for the host's Roam page. Requires roam. */
-      roamTags?(): string[] | Promise<string[]>;
-      /** Optional: candidates for a tag. Unknown tags may return an empty list. */
-      roam?(tag: string): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
-      /** Optional: recommendations or charts for the host's Home, with source-local IDs. */
-      home?(): SourceHomeShelf[] | Promise<SourceHomeShelf[]>;
-    }): () => void;
+    register(source: SourceRegistration): () => void;
     /** Searches one of this plugin's registered sources through the bridge. */
     search(id: string, query: string): Promise<Track[]>;
   };

@@ -29,7 +29,7 @@ func (r *Registry) Availability(ctx context.Context, source media.Source, ids []
 		r.mu.RUnlock()
 		return out
 	}
-	revision := entry.accountRevision
+	snapshot := pageTrail{revision: entry.accountRevision}
 	now := time.Now()
 	var missing []string
 	for _, id := range ids {
@@ -45,13 +45,16 @@ func (r *Registry) Availability(ctx context.Context, source media.Source, ids []
 	if len(missing) == 0 || ctx.Err() != nil {
 		return out
 	}
+	var err error
+	defer entry.measure.start(OpAvailabilityBatch)(&err)
 	rows, err := entry.availabilityBatch(ctx, slices.Clone(missing))
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if entry != r.bySource[source] || revision != entry.accountRevision {
+	if stale := snapshot.checkLocked(ctx, r, entry); stale != nil {
+		err = stale
 		return nil
 	}
-	if err != nil || ctx.Err() != nil {
+	if err != nil {
 		return out
 	}
 	if entry.access == nil {

@@ -493,3 +493,44 @@ func TestOpenAudioRevalidatesHeldHeaders(t *testing.T) {
 		t.Fatalf("open audio err = %v, want ErrBadAudio", err)
 	}
 }
+
+func TestRecentQualityIsBoundToAccountAndRequest(t *testing.T) {
+	r := New()
+	src := media.PluginSource("report", "test")
+	track := media.Track{ID: media.PluginSourceID("report", "test", "song"), Source: src}
+	tier := "lossless"
+	remove, err := r.Register("report", "Report", "test", "Test", []string{"example.org"}, func(context.Context, string) ([]media.Track, error) { return nil, nil }, func(context.Context, media.Track) (Audio, error) {
+		return Audio{URL: "https://example.org/song.mp3", MimeType: "audio/mpeg", Quality: QualityReport{Tier: tier}}, nil
+	}, Options{SelectQuality: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	read := func() int { return r.RecentQuality([]media.Track{track})[track.ID] }
+	resolve := func(q string) {
+		t.Helper()
+		if _, err := r.ResolveQuality(t.Context(), track, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resolve(QualityBest)
+	tier = "standard"
+	resolve(QualitySaver)
+	if read() != 3 {
+		t.Fatal("saver changed the best-quality observation")
+	}
+	e, _ := r.entry(src)
+	r.accountChanged(e)
+	if read() != 0 {
+		t.Fatal("quality crossed accounts")
+	}
+	resolve(QualityBest)
+	if read() != 1 {
+		t.Fatal("missing new observation")
+	}
+	tier = "invalid"
+	resolve(QualityBest)
+	if read() != 0 {
+		t.Fatal("unrecognized tier retained")
+	}
+}

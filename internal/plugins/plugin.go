@@ -43,14 +43,20 @@ type plugin struct {
 	loop                      *loop
 	// runtime is the plugin's runtime, for stopping it from another
 	// goroutine; ctx ends the work of its calls when it stops.
-	runtime   atomic.Pointer[sobek.Runtime]
-	ctx       context.Context
-	cancel    context.CancelFunc
-	ready     chan struct{}
-	readyOnce sync.Once
+	runtime     atomic.Pointer[sobek.Runtime]
+	interrupted atomic.Bool
+	ctx         context.Context
+	cancel      context.CancelCauseFunc
+	ready       chan struct{}
+	readyOnce   sync.Once
 	// work counts the calls of the API at work beside the loop, which only
 	// the loop starts.
-	work sync.WaitGroup
+	work  sync.WaitGroup
+	stats callStats
+	// Loop-owned counters include completed work awaiting delivery. Calls
+	// originate on arbitrary host goroutines and use a nonblocking semaphore.
+	asyncCount, networkCount int
+	calls                    chan struct{}
 
 	vm               *sobek.Runtime
 	parse, stringify jsFunc
@@ -84,13 +90,20 @@ type plugin struct {
 type listener struct{ fn jsFunc }
 
 func newPlugin(h *Host, p addons.Plugin) *plugin {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancelCause(context.Background())
 	perms := make(map[string]bool, len(p.Permissions))
 	for _, perm := range p.Permissions {
 		perms[perm] = true
 	}
 	return &plugin{h: h, id: p.ID, name: p.Name, source: p.Source, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
-		ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+		calls: make(chan struct{}, maxSourceCalls), ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+}
+
+func (pl *plugin) interrupt() {
+	pl.interrupted.Store(true)
+	if vm := pl.runtime.Load(); vm != nil {
+		vm.Interrupt("Mixyun stopped the plugin")
+	}
 }
 
 func (pl *plugin) markReady() {
@@ -113,6 +126,9 @@ func (pl *plugin) activate(p addons.Plugin) error {
 	vm := sobek.New()
 	pl.vm = vm
 	pl.runtime.Store(vm)
+	if pl.interrupted.Load() {
+		return errStopped
+	}
 	pl.globals()
 	mod, err := pl.load(files, p.Main)
 	if err != nil {
@@ -144,8 +160,7 @@ func (pl *plugin) settle(result sobek.Value) {
 		pl.cleanups = append(pl.cleanups, func() { pl.call(fn) })
 		return
 	}
-	promise, ok := result.Export().(*sobek.Promise)
-	if !ok {
+	if !isPromise(result) {
 		return
 	}
 	then, _ := sobek.AssertFunction(result.ToObject(pl.vm).Get("then"))
@@ -157,7 +172,7 @@ func (pl *plugin) settle(result sobek.Value) {
 		pl.h.fail(pl, jsValueError(call.Argument(0)))
 		return sobek.Undefined()
 	})
-	if then != nil && promise != nil {
+	if then != nil {
 		then(result, fulfilled, rejected)
 	}
 }
@@ -348,6 +363,9 @@ func (pl *plugin) timer(call sobek.FunctionCall, repeat bool) sobek.Value {
 	if len(call.Arguments) > 2 {
 		args = append(args, call.Arguments[2:]...)
 	}
+	if len(pl.timers) >= maxTimers {
+		panic(pl.jsFailure(errTimerLimit))
+	}
 	pl.nextID++
 	id := pl.nextID
 	var fire func()
@@ -380,7 +398,7 @@ func (pl *plugin) clearTimer(call sobek.FunctionCall) sobek.Value {
 // call calls a function of the plugin's and returns what it gives, but
 // for what it throws, which it logs.
 func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
-	if fn == nil || pl.stopping {
+	if fn == nil || pl.stopping || pl.interrupted.Load() {
 		return sobek.Undefined()
 	}
 	v, err := fn(sobek.Undefined(), args...)
@@ -391,33 +409,38 @@ func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
 	return v
 }
 
-// shutdown runs on the loop as the plugin stops: its views and listeners
-// go, then its cleanups run, the last first.
+// shutdown runs on the loop as the plugin stops. Unmount views and run
+// cleanups in reverse order before releasing any remaining listeners.
 func (pl *plugin) shutdown() {
-	// A plugin's sources go as it stops, even if its own cleanup misses
-	// them: the main program must not keep bridging a disabled plugin.
-	pl.closeSources()
-	pl.h.releaseLyrics(pl)
+	defer func() {
+		// Always release native resources, even if a cleanup failed or itself
+		// installed a listener or timer.
+		pl.stopping = true
+		if pl.unsubscribe != nil {
+			pl.unsubscribe()
+		}
+		for _, timer := range pl.timers {
+			timer.Stop()
+		}
+		clear(pl.timers)
+		for _, call := range pl.sourceCalls {
+			call.cancelAll()
+		}
+		pl.sourceCalls = nil
+		pl.currentSourceCall = nil
+		pl.asyncCount, pl.networkCount = 0, 0
+		if recover() != nil {
+			log.Printf("mixmusic: plugin %s cleanup failed", pl.id)
+		}
+	}()
 	for _, v := range pl.views {
 		v.unmount()
 	}
 	pl.views = nil
-	if pl.unsubscribe != nil {
-		pl.unsubscribe()
-		pl.unsubscribe = nil
-	}
 	for i := len(pl.cleanups) - 1; i >= 0; i-- {
 		pl.cleanups[i]()
 	}
 	pl.cleanups = nil
-	for id, t := range pl.timers {
-		t.Stop()
-		delete(pl.timers, id)
-	}
-	// A cleanup may have registered something or failed to unregister; the
-	// source bridge goes before the loop ends.
-	pl.closeSources()
-	pl.stopping = true
 }
 
 // ended is closed once the plugin's loop ran its last job, and the work
@@ -451,14 +474,14 @@ func (pl *plugin) fromGo(v any) sobek.Value {
 
 // toGo turns a value of JavaScript into Go's, through JSON.
 func (pl *plugin) toGo(v sobek.Value, out any) {
-	s, err := pl.stringify(sobek.Undefined(), v)
+	s, err := pl.resultJSON(v)
+	if err == errResultLimit {
+		panic(pl.jsFailure(err))
+	}
 	if err != nil {
 		panic(err)
 	}
-	if s == nil || sobek.IsUndefined(s) {
-		return
-	}
-	if err := json.Unmarshal([]byte(s.String()), out); err != nil {
+	if err := json.Unmarshal([]byte(s), out); err != nil {
 		panic(pl.vm.NewTypeError(fmt.Sprintf("not what Mixyun takes: %v", err)))
 	}
 }
@@ -467,19 +490,58 @@ func (pl *plugin) toGo(v sobek.Value, out any) {
 // the loop with what it gives, turned into JavaScript by fromGo, or by
 // convert when given.
 func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
+	return pl.startAsync(false, work, convert...)
+}
+
+func (pl *plugin) network(work func(context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
+	return pl.startAsync(true, work, convert...)
+}
+
+func (pl *plugin) startAsync(network bool, work func(context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
 	promise, resolve, reject := pl.vm.NewPromise()
+	if pl.asyncCount >= maxAsync || network && pl.networkCount >= maxNetwork {
+		limit := errAsyncLimit
+		if network && pl.networkCount >= maxNetwork {
+			limit = errNetworkLimit
+		}
+		reject(pl.jsFailure(limit))
+		return pl.vm.ToValue(promise)
+	}
+	pl.asyncCount++
+	if network {
+		pl.networkCount++
+	}
+	owner := pl.currentSourceCall
 	pl.work.Add(1)
 	go func() {
+		defer pl.work.Done()
+		defer func() {
+			if recover() != nil {
+				pl.h.fail(pl, errCallback)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(pl.ctx, asyncTimeout)
+		defer cancel()
+		if network && owner != nil {
+			entry := owner.addCancel(cancel)
+			defer func() {
+				entry.release()
+				if owner.done() {
+					pl.loop.post(func() { pl.trimSourceCall(owner) })
+				}
+			}()
+		}
 		v, err := work(ctx)
-		cancel()
-		pl.work.Done()
 		pl.loop.post(func() {
+			pl.asyncCount--
+			if network {
+				pl.networkCount--
+			}
 			if pl.stopping {
 				return
 			}
 			if err != nil {
-				reject(pl.vm.NewGoError(err))
+				reject(pl.jsFailure(err))
 				return
 			}
 			if len(convert) > 0 {

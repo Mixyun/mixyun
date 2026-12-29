@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -34,8 +35,12 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const songID = "186016"
+	var injectFailure, nextPage atomic.Bool
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
+	var commentsRead atomic.Int32
+	var pagedLikes atomic.Bool
+	var likeLists, likeDetails atomic.Int32
 	var changes atomic.Int32
 	var confirmations atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -84,22 +89,74 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 			} else {
 				fmt.Fprintf(w, `{"code":200,"ids":[%s]}`, songID)
 			}
+		case "/weapi/v1/resource/comments/R_SO_4_" + songID:
+			if _, err := r.Cookie("MUSIC_U"); err == nil {
+				t.Error("sent private cookie")
+			}
+			if commentsRead.Add(1) == 1 {
+				fmt.Fprint(w, `{"code":200,"more":true,"comments":[{"commentId":1,"content":"First"}]}`)
+			} else {
+				fmt.Fprint(w, `{"code":200,"comments":[{"commentId":2,"content":"Second"}]}`)
+			}
+		case "/weapi/v3/discovery/recommend/songs":
+			fmt.Fprintf(w, `{"code":200,"data":{"dailySongs":[{"id":%s,"name":"Daily","ar":[{"name":"Artist"}],"dt":269000}]}}`, songID)
+		case "/weapi/v1/discovery/recommend/resource":
+			fmt.Fprint(w, `{"code":200,"recommend":[]}`)
+		case "/weapi/toplist":
+			fmt.Fprint(w, `{"code":200,"list":[]}`)
 		case "/weapi/user/playlist":
 			fmt.Fprint(w, `{"code":200,"playlist":[{"id":100,"name":"Favorites","trackCount":1,"creator":{"userId":7,"nickname":"Listener"}}]}`)
 		case "/weapi/playlist/list":
 			fmt.Fprint(w, `{"code":200,"playlists":[{"id":100}]}`)
 		case "/weapi/v6/playlist/detail":
+			if pagedLikes.Load() {
+				if _, err := r.Cookie("MUSIC_U"); err != nil {
+					t.Error("missing session")
+				}
+				if likeLists.Add(1) != 1 {
+					t.Error("re-read the ID list on continuation")
+				}
+				var ids []string
+				for i := 1; i <= 101; i++ {
+					ids = append(ids, fmt.Sprintf(`{"id":%d}`, i))
+				}
+				fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"trackIds":[%s]}}`, strings.Join(ids, ","))
+				return
+			}
+
 			if changes.Load() == 1 {
 				fmt.Fprint(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":0,"trackIds":[]}}`)
 				return
 			}
 			fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":1,"trackIds":[{"id":%s}]}}`, songID)
 		case "/weapi/v3/song/detail":
+			if pagedLikes.Load() {
+				n := likeDetails.Add(1)
+				lo, hi := 1, 100
+				if n == 2 {
+					lo, hi = 101, 101
+				}
+				var rows []string
+				for i := hi; i >= lo; i-- {
+					rows = append(rows, fmt.Sprintf(`{"id":%d,"name":"Row %d"}`, i, i))
+				}
+				fmt.Fprintf(w, `{"code":200,"songs":[%s]}`, strings.Join(rows, ","))
+				return
+			}
+
 			fmt.Fprintf(w, `{"code":200,"songs":[{"id":%s,"name":"晴天","ar":[{"name":"周杰伦"}],"dt":269000}],"privileges":[{"id":%s,"pl":320000}]}`, songID, songID)
 		case "/weapi/cloudsearch/get/web":
+			if injectFailure.Load() {
+				fmt.Fprint(w, `{"code":301}`)
+				return
+			}
+			if nextPage.Load() {
+				fmt.Fprint(w, `{"code":200,"result":{"songCount":2,"songs":[{"id":999,"name":"Next","al":{"id":1}}]}}`)
+				return
+			}
 			searched.Store(true)
 			weapiOK.Store(formErr == nil && values.Get("params") != "" && len(values.Get("encSecKey")) == 256)
-			fmt.Fprintf(w, `{"code":200,"result":{"songs":[{"id":%s,"name":"晴天","ar":[{"id":6452,"name":"周杰伦"}],"al":{"id":18900,"name":"叶惠美","picUrl":"https://p1.music.126.net/cover.jpg"},"dt":269000}]}}`, songID)
+			fmt.Fprintf(w, `{"code":200,"result":{"songCount":2,"songs":[{"id":%s,"name":"晴天","ar":[{"id":6452,"name":"周杰伦"}],"al":{"id":18900,"name":"叶惠美","picUrl":"https://p1.music.126.net/cover.jpg"},"dt":269000}]}}`, songID)
 		case "/eapi/song/enhance/player/url/v1":
 			resolved.Store(true)
 			eapiOK.Store(formErr == nil && strings.HasPrefix(form, "params=") && !strings.Contains(form, " "))
@@ -152,6 +209,10 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	if account, err := reg.Account(ctx, source); err != nil || !account.SignedIn || account.Name != "Listener" || account.Benefit != "VIP" || account.Avatar == "" {
 		t.Fatalf("signed-in account = %+v, %v", account, err)
 	}
+	shelves, err := reg.Home(ctx, source)
+	if err != nil || len(shelves) != 2 || shelves[0].Key != "recommend" || shelves[1].Key != "for-you" || len(shelves[1].Items) != 1 || shelves[1].Items[0].Track.ID != media.ID(source, songID) {
+		t.Fatalf("daily: %+v, %v", shelves, err)
+	}
 	lists, err := reg.PersonalPlaylists(ctx, source)
 	if err != nil || len(lists) != 1 || lists[0].ID != media.ID(source, "100") || !lists[0].Mine {
 		t.Fatalf("personal playlists = %+v, %v", lists, err)
@@ -164,17 +225,64 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	if tracks, err := reg.Liked(ctx, source); err != nil || len(tracks) != 1 || tracks[0].ID != id {
 		t.Fatalf("liked = %+v, %v", tracks, err)
 	}
+	pagedLikes.Store(true)
+	likes, err := reg.LikedFirst(ctx, source)
+	if err != nil || len(likes.Tracks) != 100 || likes.Tracks[0].ID != media.ID(source, "1") || likes.Next == nil || likeDetails.Load() != 1 {
+		t.Fatalf("first likes: %d tracks, %v", len(likes.Tracks), err)
+	}
+	rest, err := likes.Next(ctx)
+	if err != nil || len(rest.Tracks) != 1 || rest.Tracks[0].ID != media.ID(source, "101") || rest.Next != nil || likeDetails.Load() != 2 {
+		t.Fatalf("next likes: %d tracks, %v", len(rest.Tracks), err)
+	}
+	likeLists.Store(0)
+	likeDetails.Store(0)
+	catalog := h.a.Services().Catalog
+	head, err := catalog.PlaylistStart(ctx, media.ID(source, "100"))
+	if err != nil || head.NextPage == nil || len(head.Tracks) != 100 || head.TrackCount != 101 || likeDetails.Load() != 1 {
+		t.Fatalf("playlist start: %d, %v", len(head.Tracks), err)
+	}
+	done, err := catalog.ReadOn(ctx, head, nil)
+	if err != nil || done.NextPage != nil || len(done.Tracks) != 101 || done.Tracks[100].ID != media.ID(source, "101") || likeDetails.Load() != 2 {
+		t.Fatalf("playlist read: %d, %v", len(done.Tracks), err)
+	}
+	pagedLikes.Store(false)
 	if tags, err := reg.Tags(ctx, source); err != nil || !slices.Contains(tags, "摇滚") {
 		t.Fatalf("tags = %+v, %v", tags, err)
 	}
 	if tracks, err := reg.Roam(ctx, source, "摇滚"); err != nil || len(tracks) != 1 || tracks[0].ID != id {
 		t.Fatalf("roam = %+v, %v", tracks, err)
 	}
-	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
+	injectFailure.Store(true)
+	_, err = h.a.PluginSources().Search(t.Context(), source, "probe")
+	injectFailure.Store(false)
+	var failure *SourceError
+	if !errors.As(err, &failure) || failure.Code != "AUTH_EXPIRED" {
+		t.Fatalf("source error: %v", err)
+	}
+	first, err := h.a.PluginSources().SearchCatalog(t.Context(), source, "晴天")
+	tracks := first.Tracks
 	if err != nil || len(tracks) != 1 || !searched.Load() || !weapiOK.Load() {
 		t.Fatalf("search = %+v, %v, searched=%v weapi=%v", tracks, err, searched.Load(), weapiOK.Load())
 	}
+	if first.NextTracks == nil {
+		t.Fatal("missing next page")
+	}
+	nextPage.Store(true)
+	next, err := first.NextTracks(t.Context())
+	nextPage.Store(false)
+	if err != nil || len(next.Tracks) != 1 || next.Tracks[0].ID != media.ID(source, "999") || next.NextTracks != nil {
+		t.Fatalf("next page: %+v, %v", next, err)
+	}
 	track := tracks[0]
+	comments, err := h.a.PluginSources().TrackComments(t.Context(), track)
+	if err != nil || len(comments.Items) != 1 || comments.Items[0].Text != "First" || comments.Next == nil {
+		t.Fatalf("comments: %+v %v", comments, err)
+	}
+	more, err := comments.Next(t.Context())
+	if err != nil || len(more.Items) != 1 || more.Items[0].Text != "Second" || more.Next != nil {
+		t.Fatalf("more comments: %+v %v", more, err)
+	}
+
 	if track.ID != "pl:netease/netease:"+songID || track.Source != source || track.Title != "晴天" ||
 		track.DurationMs != 269000 || len(track.Artwork) != 2 || track.Artwork[0].URL != "https://p1.music.126.net/cover.jpg?param=120y120" {
 		t.Fatalf("track = %+v", track)

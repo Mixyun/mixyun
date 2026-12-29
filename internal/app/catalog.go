@@ -106,7 +106,7 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
 			results, err := c.a.PluginSources().SearchCatalog(ctx, source, q)
 			out := emptyResults()
-			out.Tracks, out.Playlists = results.Tracks, results.Playlists
+			out.Tracks, out.Playlists, out.NextTracks = results.Tracks, results.Playlists, results.NextTracks
 			return out, err
 		})
 	}
@@ -374,7 +374,7 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 		return media.Playlist{}, fmt.Errorf("no playlist %s", id)
 	}
 	if _, _, ok := media.ParsePluginSource(source); ok {
-		return a.PluginSources().Playlist(ctx, source, native)
+		return a.PluginSources().PlaylistStart(ctx, source, native)
 	}
 	switch source {
 	case media.SourceYouTube:

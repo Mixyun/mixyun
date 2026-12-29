@@ -156,12 +156,23 @@ The Stats page, in the sidebar, shows what you listened to, This week, This mont
 
 Tracks count as in the history, every play: Mixyun keeps each in `plays.jsonl` in your [data folder](data-and-privacy.md#the-data-folder), which grows by about 1 MB a year at 10 plays a day. Of the plays before Mixyun kept them all, the stats count the last 1,000, which the history held. Podcast episodes stay out of the stats, and clearing the history starts them over.
 
+### Taste map
+
+Once you have played at least three artists, **Taste map** shows up to 60 of your most played artists for the selected range or year. Larger circles mean more plays. Artists with the same name count together across sources. The map uses the play log on this device and covers already available locally or in the cache.
+
+A solid line connects artists credited on the same track. A dashed line connects artists you played back to back. A pair can have both kinds of connection: select the solid line to see both counts. Mixyun compares the first artist on each track. Two plays count as consecutive when the time between their log entries is at most the previous track's duration plus 15 minutes. The map draws up to 160 of the strongest connections. When grouping artists into coloured constellations, a shared credit counts four times as much as a consecutive play.
+
+Select a star to see plays, estimated minutes and its closest connections. Choose **View artist** when available to open the artist page. Select a constellation to highlight its members, or choose **Show as a list** to find an artist by name. With the map focused, use the arrow keys to move between stars, Enter to open an artist page and Escape to clear the selection.
+
+[Desktop example](mixyun/taste-map/desktop.webp) · [Phone example](mixyun/taste-map/phone.webp) (sample listening history)
+
 ### Your year
 
 Next to Stats' ranges, Your year looks back at one calendar year of your history. It shows for past years that have plays, and for the current year from December; with several years, a row of years above it chooses one. It tells:
 
 - how many tracks you played and the minutes you listened;
 - your top five songs, artists and albums;
+- a [taste map](#taste-map) for the selected year;
 - the month you listened most, the song the year began with, the song you played most often in one day, and how many new artists you found, which are those you hadn't played before the year, when your plays reach back that far.
 
 **Save image** saves a card of the year as a PNG, a square for a chat or a feed, and **Save image for a story** a tall one, with your top artists and albums too. Both are in your theme's colours. Your year counts every play of the year, as the stats do; a year before Mixyun kept every play shows what the last 1,000 plays of the history held of it.
@@ -188,7 +199,7 @@ Download tracks, albums, playlists, mixes and your liked songs, and they play wi
 
 ### How they download
 
-- Two tracks download at a time, in the quality of Settings › Playback › Sound › Quality: best or [data saver](playing-music.md#data-saver).
+- Two tracks download at a time. New downloads default to the best available stereo audio, even when playback uses [data saver](playing-music.md#data-saver). Premium audio still requires [Play audio as your account](playing-music.md#play-audio-as-your-account) and a qualifying YouTube Music account.
 - They wait while you're offline, on a metered connection unless you allow it, and when YouTube turns requests down, then go on where they stopped, after a restart too.
 - Downloads keep the stereo audio of a track. A 5.1 surround mix plays from the offline cache or YouTube, and offline the stereo audio plays.
 
@@ -215,6 +226,7 @@ Take your downloads, and the music on this computer, to a phone or another playe
 
 Settings › Storage › Downloads shows how many tracks the downloads hold and their size, with Show, which opens Library › Downloads, and:
 
+- **Download quality:** best by default, or data saver for smaller files. This applies when tracks join the queue, including songs added to a downloaded playlist. To replace an existing download, remove it and download it again.
 - **Folder:** where they are, with open, change and, once you moved it, use the default. Moving the downloads asks first, and they wait meanwhile. By default, the folder is `%LocalAppData%\Mixyun\downloads` on Windows, `~/Library/Application Support/Mixyun/downloads` on macOS and `~/.local/share/Mixyun/downloads` on Linux: never a folder the system treats as a cache, whose files cleaning tools delete. A phone or a tablet keeps them in Mixyun's own storage, with no folder to change.
 - **Download on metered connections:** off by default, so that downloads wait on a phone's hotspot and the like. On a phone or a tablet it's **Download on mobile data**: off at first, the downloads wait for Wi-Fi, and use none of your mobile data.
 - **Download songs added later:** on by default.

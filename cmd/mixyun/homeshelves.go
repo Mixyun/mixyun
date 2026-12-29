@@ -7,10 +7,12 @@ package main
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
@@ -54,8 +56,9 @@ type homeShelf struct {
 	key, ui, title string
 	// source is the pivot that keeps it, or "" for every pivot: the new
 	// releases keep each pivot's own.
-	source media.Source
-	shelf  media.Shelf
+	source  media.Source
+	shelf   media.Shelf
+	pending bool
 	// build, if set, shows it, of the pivot's source, and returns how
 	// many items it shows.
 	build func(key string, source media.Source) int
@@ -64,6 +67,8 @@ type homeShelf struct {
 // Resolve titles after reading the library cache or a saved layout.
 func localShelfTitle(key, fallback string) string {
 	switch key {
+	case homeFeatured:
+		return locales.HomeFeaturedTracks()
 	case homeRecent:
 		return locales.HomeEditRecent()
 	case homeMixes:
@@ -113,6 +118,8 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 		}
 		groups = append(groups, g)
 	}
+	var feeds [][]media.Track
+	var version strings.Builder
 	for _, entry := range s.a.PluginSources().List() {
 		if !entry.Home || !s.sourceOn(entry.Source) {
 			continue
@@ -120,14 +127,44 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 		key := "plugin-home:" + string(entry.Source)
 		s.keepFresh(key, homeFresh)
 		l := fetch(s, key, func(ctx context.Context) ([]media.Shelf, error) {
-			return s.a.PluginSources().Home(ctx, entry.Source)
+			return libraryRead(s.svc.Catalog.PluginHome(ctx, entry))
 		})
 		g := &homeGroup{key: key, source: entry.Source, done: l.done, err: l.err}
 		for i, shelfKey := range shelfKeys(l.value) {
 			sh := l.value[i]
+			if sh.Key == app.HomeForYou {
+				var tracks []media.Track
+				for _, it := range sh.Items {
+					if it.Track != nil {
+						tracks = append(tracks, *it.Track)
+					}
+				}
+				if len(tracks) > 0 {
+					feeds = append(feeds, tracks)
+					fmt.Fprintf(&version, "%s:%d;", entry.Source, l.at.UnixNano())
+				}
+			}
 			g.shelves = append(g.shelves, homeShelf{key: shelfKey, ui: "home-" + shelfKey, title: sh.Title, source: sh.Source, shelf: sh})
 		}
 		groups = append(groups, g)
+	}
+	if len(feeds) > 0 {
+		// Re-rank off the UI thread. Keep an explicit pending state until
+		// ranking finishes so Home never briefly reports an empty library.
+		fmt.Fprint(&version, s.svc.Collection.Version(), "/", s.svc.Roam.Version(), "/", s.svc.Roam.Mode(), "/", s.set.Quality, "/", s.a.RecordingRevision(), "/", s.a.PluginSources().Revision(), s.set.HideExplicit, s.set.SkipDisliked)
+		const key = "plugin-home-recommendations"
+		if v := version.String(); v != s.home.featuredVersion {
+			s.home.featuredVersion = v
+			delete(s.loads, key)
+		}
+		l := fetch(s, key, func(ctx context.Context) ([]media.Track, error) { return s.svc.Catalog.HomeRecommendations(ctx, feeds) })
+		if len(l.value) > 0 || !l.done {
+			sh := media.Shelf{Title: locales.HomeFeaturedTracks(), Key: app.HomeForYou}
+			for i := range l.value {
+				sh.Items = append(sh.Items, media.Item{Kind: media.ItemTrack, Track: &l.value[i]})
+			}
+			yours.shelves = append(yours.shelves, homeShelf{key: homeFeatured, ui: key, title: sh.Title, shelf: sh, pending: !l.done})
+		}
 	}
 	for _, entry := range playlistSources {
 		key, l := s.pluginPlaylists(entry.Source)
@@ -166,6 +203,17 @@ type homePlace struct {
 // is told of once, at its first place; one that still loads ends them.
 func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.Source) []homePlace {
 	keeps := func(of media.Source) bool { return source == "" || of == "" || of == source }
+	// A source pivot keeps its original feed. Everything shows the mixed
+	// shelf once, and Yours shows neither.
+	visible := func(sh *homeShelf) bool {
+		if sh.key == homeFeatured {
+			return source == ""
+		}
+		if _, _, plugin := media.ParsePluginSource(sh.source); plugin && sh.shelf.Key == app.HomeForYou {
+			return source == sh.source
+		}
+		return keeps(sh.source)
+	}
 	byKey := map[string]*homeShelf{}
 	for _, g := range groups {
 		for i := range g.shelves {
@@ -202,7 +250,7 @@ func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.S
 		if !reach(g) {
 			return out
 		}
-		if sh := byKey[e.Key]; sh != nil && keeps(sh.source) {
+		if sh := byKey[e.Key]; sh != nil && visible(sh) {
 			out = append(out, homePlace{shelf: sh})
 		}
 	}
@@ -214,7 +262,7 @@ func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.S
 			return out
 		}
 		for i := range g.shelves {
-			if sh := &g.shelves[i]; !placed[sh.key] && keeps(sh.source) {
+			if sh := &g.shelves[i]; !placed[sh.key] && visible(sh) {
 				out = append(out, homePlace{shelf: sh})
 			}
 		}

@@ -552,3 +552,129 @@ func TestRoamPersonalEmptyRadioDoesNotSearchUploader(t *testing.T) {
 		t.Fatalf("expected the liked song, got %v, %v", tracks, err)
 	}
 }
+
+func TestRoamPersonalRemoteSeed(t *testing.T) {
+	for _, mode := range []string{"radio", "search", "offline", "signed-out", "switch", "empty", "disliked"} {
+		t.Run(mode, func(t *testing.T) {
+			a := openTestRoamApp(t, t.TempDir())
+			reg := a.PluginSources()
+			src := media.PluginSource("starter", "src")
+			seed := media.Track{ID: "seed", Title: "Saved song", Artists: []media.Ref{{Name: "Artist"}}, DurationMs: 198000}
+			fresh := media.Track{ID: "new", Title: "New song", Artists: seed.Artists, DurationMs: 178000}
+			var reads, calls int
+			opts := pluginsources.Options{
+				Auth: pluginsources.AuthHooks{Status: func(context.Context) (pluginsources.AccountStatus, error) {
+					return pluginsources.AccountStatus{SignedIn: mode != "signed-out", ID: "me"}, nil
+				}, SignOut: func(context.Context) error { return nil }},
+				Liked: func(context.Context) ([]media.Track, error) {
+					reads++
+					if mode == "empty" {
+						return nil, nil
+					}
+					return []media.Track{seed}, nil
+				},
+				Radio: func(ctx context.Context, track media.Track) ([]media.Track, error) {
+					calls++
+					if track.ID != media.ID(src, "seed") {
+						t.Errorf("foreign seed %q", track.ID)
+					}
+					switch mode {
+					case "offline":
+						return nil, context.DeadlineExceeded
+					case "switch":
+						if err := reg.SignOut(ctx, src); err != nil {
+							t.Error(err)
+						}
+					}
+					return []media.Track{fresh}, nil
+				},
+			}
+			if mode == "search" {
+				opts.Radio = nil
+			}
+			remove, err := reg.Register("starter", "Demo", "src", "Service", []string{"example.org"}, func(_ context.Context, q string) ([]media.Track, error) {
+				calls++
+				if mode != "search" || q != "Artist" {
+					t.Errorf("unexpected query %q", q)
+				}
+				return []media.Track{fresh}, nil
+			}, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer remove()
+			if mode == "signed-out" {
+				if got, err := a.Services().Catalog.Roam(t.Context(), RoamLiked); err != nil || len(got) != 0 || reads != 0 {
+					t.Fatalf("signed-out liked roam: %v %v reads=%d", got, err, reads)
+				}
+			}
+			if mode == "disliked" {
+				blocked := seed
+				blocked.Source, blocked.ID = src, media.ID(src, "seed")
+				if _, err := a.library.SetDisliked(blocked, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := a.Services().Roam.SetMode(recommend.RoamExplore); err != nil {
+				t.Fatal(err)
+			}
+			got, err := a.Services().Catalog.RoamChoices(t.Context(), RoamPersonal)
+			if err != nil && !errors.Is(err, pluginsources.ErrAccountChanged) {
+				t.Fatal(err)
+			}
+			switch mode {
+			case "radio", "search":
+				if calls != 1 || reads != 1 || len(got) != 2 || !got[0].Discovery || got[0].Track.Title != "New song" || !got[1].Replay {
+					t.Fatalf("reads=%d calls=%d choices=%+v", reads, calls, got)
+				}
+			case "offline":
+				if calls != 1 || len(got) != 1 || !got[0].Replay {
+					t.Fatalf("lost saved track: %+v", got)
+				}
+			case "switch":
+				if calls != 1 || len(got) != 0 {
+					t.Fatalf("stale recommendations: %+v", got)
+				}
+			default:
+				if calls != 0 || mode == "signed-out" && reads != 0 || len(got) != 0 {
+					t.Fatalf("reads=%d calls=%d choices=%+v", reads, calls, got)
+				}
+			}
+		})
+	}
+}
+
+func TestRoamDropsAccountChangedDuringAccess(t *testing.T) {
+	a := openTestRoamApp(t, t.TempDir())
+	reg := a.PluginSources()
+	var tracks []media.Track
+	for _, name := range []string{"stale", "available"} {
+		src := media.PluginSource(name, "src")
+		opts := pluginsources.Options{
+			Auth: pluginsources.AuthHooks{Status: func(context.Context) (pluginsources.AccountStatus, error) {
+				return pluginsources.AccountStatus{SignedIn: true, ID: "first"}, nil
+			}, SignOut: func(context.Context) error { return nil }},
+			AvailabilityBatch: func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
+				if name == "stale" {
+					if err := reg.SignOut(ctx, src); err != nil {
+						t.Error(err)
+					}
+				}
+				return []pluginsources.Availability{{ID: "song", State: "playable"}}, nil
+			},
+		}
+		remove, err := reg.Register(name, name, "src", name, []string{"example.org"}, func(context.Context, string) ([]media.Track, error) { return nil, nil }, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer remove()
+		tracks = append(tracks, media.Track{ID: media.ID(src, "song"), Source: src, Title: name, Artists: []media.Ref{{Name: name}}})
+	}
+	choices, err := a.rankRoam(t.Context(), RoamPersonal, tracks, nil, nil, 20, true)
+	if err != nil || len(choices) != 1 || choices[0].Track.Title != "available" {
+		t.Fatalf("stale access: %+v, %v", choices, err)
+	}
+	if len(a.roamPushed[RoamPersonal]) != 1 {
+		t.Fatal("remembered stale upload")
+	}
+}

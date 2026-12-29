@@ -116,7 +116,15 @@ func (s Stream) Container() string {
 	return ""
 }
 
-// Download fetches the whole audio of a video into w, to keep on disk: in
+// A refused download URL only invalidates its own quality. Playback may
+// still be using a different stream of the same video.
+func (r *Resolver) forgetDownload(videoID string, quality Quality) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.forget(r.calls, StereoKey(videoID, quality), videoID)
+}
+
+// Download fetches the audio of a video at the requested quality into w in
 // chunks, as the proxy serves it, once YouTube serves a stream yt-dlp just
 // found. It finds the stream again when YouTube refuses its URL, and
 // connects again from the byte it reached when the connection drops or
@@ -130,8 +138,11 @@ func (s Stream) Container() string {
 // Its errors never quote the stream's URL, which carries the user's IP
 // address. A writer that fails ends it with the writer's error, as of a
 // full disk.
-func (p *Proxy) Download(ctx context.Context, videoID string, resume func(s Stream) (int64, error), w io.Writer, progress func(done, size int64)) (Stream, error) {
-	s, err := p.resolve(ctx, videoID)
+func (p *Proxy) Download(ctx context.Context, videoID string, quality Quality, resume func(s Stream) (int64, error), w io.Writer, progress func(done, size int64)) (Stream, error) {
+	if quality != QualitySaver {
+		quality = QualityBest
+	}
+	s, err := p.resolveQuality(ctx, videoID, quality)
 	if err != nil {
 		return s, err
 	}
@@ -194,8 +205,8 @@ func (p *Proxy) Download(ctx context.Context, videoID string, resume func(s Stre
 			// YouTube refuses the URL: the stream is found again, once for
 			// each chunk, and must be of the same version to go on.
 			again = true
-			p.Resolver.Forget(videoID)
-			found, err := p.resolve(ctx, videoID)
+			p.Resolver.forgetDownload(videoID, quality)
+			found, err := p.resolveQuality(ctx, videoID, quality)
 			if err != nil {
 				return s, err
 			}

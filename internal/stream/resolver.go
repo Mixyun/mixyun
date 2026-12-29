@@ -274,20 +274,18 @@ func NewResolver(t *tools.Manager, cacheDir string) *Resolver {
 	return r
 }
 
-// SetQuality changes the quality of the streams resolved from now on.
+// SetQuality changes the default quality for playback. Downloads supply
+// their own quality, and callers share only streams of the same quality.
 func (r *Resolver) SetQuality(q Quality) {
 	if _, ok := formats[q]; !ok {
 		q = QualityBest
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.quality != q {
-		r.quality = q
-		r.calls = map[string]*resolution{}
-	}
+	r.quality = q
 }
 
-// Quality returns the quality of the streams resolved from now on.
+// Quality returns the playback quality.
 func (r *Resolver) Quality() Quality {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -296,10 +294,14 @@ func (r *Resolver) Quality() Quality {
 
 // Resolve returns the audio stream of a video.
 func (r *Resolver) Resolve(ctx context.Context, videoID string) (Stream, error) {
+	return r.resolveQuality(ctx, videoID, r.Quality())
+}
+
+func (r *Resolver) resolveQuality(ctx context.Context, videoID string, quality Quality) (Stream, error) {
 	if !ValidVideoID(videoID) {
 		return Stream{}, ErrBadVideoID
 	}
-	return r.share(ctx, videoID, false, r.resolve)
+	return r.share(ctx, videoID, quality, false, r.resolve)
 }
 
 // Surround returns the 5.1 surround audio of a video, which the stream
@@ -317,20 +319,20 @@ func (r *Resolver) Surround(ctx context.Context, videoID string) (Stream, error)
 	case s.Surround.URL != "":
 		return *s.Surround, nil
 	}
-	return r.share(ctx, videoID, true, r.findSurround)
+	return r.share(ctx, videoID, s.quality, true, r.findSurround)
 }
 
 // share returns what find finds of a video, shared by every caller asking
 // for it while it runs, and kept until it fails or is about to expire: in
 // calls, or surrounds for the 5.1 surround audio.
-func (r *Resolver) share(ctx context.Context, videoID string, surround bool,
+func (r *Resolver) share(ctx context.Context, videoID string, quality Quality, surround bool,
 	find func(ctx context.Context, videoID string, quality Quality) (Stream, error)) (Stream, error) {
 	r.mu.Lock()
-	calls := r.calls
+	calls, key := r.calls, StereoKey(videoID, quality)
 	if surround {
-		calls = r.surrounds
+		calls, key = r.surrounds, videoID
 	}
-	res := calls[videoID]
+	res := calls[key]
 	if res != nil {
 		select {
 		case <-res.done:
@@ -342,8 +344,7 @@ func (r *Resolver) share(ctx context.Context, videoID string, surround bool,
 	}
 	if res == nil {
 		res = &resolution{done: make(chan struct{})}
-		calls[videoID] = res
-		quality := r.quality
+		calls[key] = res
 		go func() {
 			// Not the caller's context: other callers may wait for this.
 			ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
@@ -375,7 +376,7 @@ func (r *Resolver) share(ctx context.Context, videoID string, surround bool,
 func (r *Resolver) Fresh(videoID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res := r.calls[videoID]
+	res := r.calls[StereoKey(videoID, r.quality)]
 	if res == nil {
 		return false
 	}
@@ -392,7 +393,7 @@ func (r *Resolver) Fresh(videoID string) bool {
 func (r *Resolver) Live(videoID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res := r.calls[videoID]
+	res := r.calls[StereoKey(videoID, r.quality)]
 	if res == nil {
 		return false
 	}
@@ -404,20 +405,20 @@ func (r *Resolver) Live(videoID string) bool {
 	}
 }
 
-// Forget drops what the resolver remembers of a video, its 5.1 surround
-// audio too, for example after its stream URL was refused.
+// Forget drops the playback stream and its 5.1 surround audio, for
+// example after its stream URL was refused.
 func (r *Resolver) Forget(videoID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, calls := range []map[string]*resolution{r.calls, r.surrounds} {
-		if res := calls[videoID]; res != nil {
-			select {
-			case <-res.done:
-				r.refused(videoID, res)
-				delete(calls, videoID)
-			default:
-			}
-		}
+	r.forget(r.calls, StereoKey(videoID, r.quality), videoID)
+	r.forget(r.surrounds, videoID, videoID)
+}
+
+// forget drops only a completed resolution. Its caller holds mu.
+func (r *Resolver) forget(calls map[string]*resolution, key, videoID string) {
+	if res := calls[key]; res != nil && res.ended() {
+		r.refused(videoID, res)
+		delete(calls, key)
 	}
 }
 

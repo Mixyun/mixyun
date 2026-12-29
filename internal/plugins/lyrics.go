@@ -39,9 +39,13 @@ type pluginLyricsQuery struct {
 // key from the same plugin if it is still registered, and returns what
 // removes it. It runs on the plugin's loop.
 func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
+	if pl.ctx.Err() != nil {
+		return func() {}
+	}
 	h := pl.h
 	reg := &lyricsRegistration{key: key, name: name, plugin: pl.id, pl: pl, fn: fn}
-	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (_ lyrics.Lyrics, err error) {
+		defer pl.measure("lyrics.provider")(&err)
 		return pl.callLyricsProvider(ctx, fn, track, q)
 	})
 	h.mu.Lock()
@@ -70,10 +74,6 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 	}
 }
 
-// releaseLyricsLocked unregisters every lyrics provider of pl. It is
-// called with h.mu held, as removeLocked is.
-// releaseLyrics unregisters every lyrics provider of pl, as its loop's
-// shutdown runs; it is harmless when removeLocked released them already.
 // ownsLyricsProvider reports whether the plugin registered a lyrics
 // provider. Only such a plugin's catalog.lyrics call is a provider fallback
 // and gets the native-only lookup; a plugin that only shows lyrics keeps
@@ -89,12 +89,7 @@ func (h *Host) ownsLyricsProvider(pluginID string) bool {
 	return false
 }
 
-func (h *Host) releaseLyrics(pl *plugin) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.releaseLyricsLocked(pl)
-}
-
+// releaseLyricsLocked unregisters this instance's providers under h.mu.
 func (h *Host) releaseLyricsLocked(pl *plugin) {
 	var release []func()
 	h.providers = slices.DeleteFunc(h.providers, func(r *lyricsRegistration) bool {
@@ -125,6 +120,16 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 	if err := ctx.Err(); err != nil {
 		return lyrics.Lyrics{}, err
 	}
+	select {
+	case pl.calls <- struct{}{}:
+		defer func() { <-pl.calls }()
+	default:
+		return lyrics.Lyrics{}, errSourceLimit
+	}
+	ctx, cancel := context.WithTimeout(ctx, sourceCallTimeout)
+	defer cancel()
+	owner := &sourceCall{}
+	defer owner.cancelAll()
 	ch := make(chan lyricsProviderResult, 1)
 	var once sync.Once
 	deliver := func(r lyricsProviderResult) {
@@ -136,7 +141,7 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 			return
 		}
 		if pl.stopping || fn == nil {
-			deliver(lyricsProviderResult{err: errors.New("lyrics provider stopped")})
+			deliver(lyricsProviderResult{err: errStopped})
 			return
 		}
 		trackArg := pl.fromGo(track)
@@ -157,7 +162,9 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 				return
 			}
 		}
-		v, err := fn(sobek.Undefined(), trackArg, queryArg)
+		var v sobek.Value
+		var err error
+		pl.withSourceCall(owner, func() { v, err = fn(sobek.Undefined(), trackArg, queryArg) })
 		if err != nil {
 			deliver(lyricsProviderResult{err: pl.lyricsFailure(err)})
 			return
@@ -187,15 +194,18 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 		l, err := pl.lyricsResult(v)
 		deliver(lyricsProviderResult{lyrics: l, err: err})
 	}) {
-		return lyrics.Lyrics{}, errors.New("lyrics provider stopped")
+		return lyrics.Lyrics{}, errStopped
 	}
 	select {
 	case r := <-ch:
+		if cause := context.Cause(pl.ctx); cause != nil {
+			return lyrics.Lyrics{}, cause
+		}
 		return r.lyrics, r.err
 	case <-ctx.Done():
 		return lyrics.Lyrics{}, ctx.Err()
 	case <-pl.ctx.Done():
-		return lyrics.Lyrics{}, errors.New("lyrics provider stopped")
+		return lyrics.Lyrics{}, context.Cause(pl.ctx)
 	}
 }
 
@@ -205,11 +215,14 @@ func (pl *plugin) lyricsResult(v sobek.Value) (lyrics.Lyrics, error) {
 	if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
 		return lyrics.Lyrics{}, lyrics.ErrNotFound
 	}
-	s, err := pl.stringify(sobek.Undefined(), v)
-	if err != nil || s == nil || sobek.IsUndefined(s) || sobek.IsNull(s) {
+	s, err := pl.resultJSON(v)
+	if err == errResultLimit {
+		return lyrics.Lyrics{}, err
+	}
+	if err != nil {
 		return lyrics.Lyrics{}, fmt.Errorf("%w: the lyrics provider returned an unusable value", lyrics.ErrUnavailable)
 	}
-	return pl.lyricsFromJSON(s.String())
+	return pl.lyricsFromJSON(s)
 }
 
 // lyricsFromJSON turns the JSON of a source's lyrics callback into lyrics.
@@ -260,6 +273,8 @@ func (pl *plugin) lyricsFailure(v any) error {
 	if obj, ok := value.(*sobek.Object); ok {
 		if code := obj.Get("code"); code != nil && !sobek.IsUndefined(code) && !sobek.IsNull(code) {
 			switch code.String() {
+			case "RESOURCE_LIMIT", "RESPONSE_TOO_LARGE":
+				return &SourceError{code.String(), lyrics.ErrUnavailable}
 			case "not-found":
 				return lyrics.ErrNotFound
 			case "not-found-yet":

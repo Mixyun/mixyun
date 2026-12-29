@@ -61,6 +61,28 @@ func StreamKey(t media.Track) (string, error) {
 	return "", media.ErrBadID
 }
 
+// StageQuality verifies the actual stereo representation. A download has
+// no cache key and always plays as kept. Offline playback may normally use
+// the other cached quality, but a switch needs exactly the requested one.
+func StageQuality(ctx context.Context, e *audio.Engine, proxy *stream.Proxy, track media.Track, url string, q settings.Quality) audio.Replacement {
+	var key string
+	if track.RecordingSource() == media.SourceYouTube {
+		id, err := StreamKey(track)
+		if err != nil {
+			return nil
+		}
+		key = stream.StereoKey(id, stream.Quality(q))
+		loaded, ok := e.Loaded()
+		if !ok || loaded.CacheKey == key || (loaded.Ready && loaded.CacheKey == "") {
+			return nil
+		}
+		if proxy.Offline != nil && proxy.Offline() && !proxy.Cache.HasAny(key) {
+			return nil
+		}
+	}
+	return e.Stage(ctx, url, key)
+}
+
 // ResolveNavidromeStream builds a stream.Stream for a Navidrome song ID.
 func ResolveNavidromeStream(ctx context.Context, client *subsonic.Client, songID string) (stream.Stream, error) {
 	song, err := client.Song(ctx, songID)

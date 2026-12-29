@@ -250,14 +250,17 @@ func (s *shell) onBackdrop() bool {
 
 // spectrumVisible gates both the analyser and the painter's frame requests.
 func (s *shell) spectrumVisible() bool {
-	c := ui.Current()
+	return s.set.ShowSpectrum && s.audioPlaying() && !ui.Current().Preferences().ReduceMotion
+}
+
+func (s *shell) audioPlaying() bool {
 	playing, buffering, waiting := s.st.Playing, s.st.Buffering, s.st.Waiting
 	if s.playback != nil {
 		playing = s.playback.Playing.Get()
 		buffering = s.playback.Buffering.Get()
 		waiting = s.playback.Waiting.Get()
 	}
-	return s.set.ShowSpectrum && playing && !buffering && !waiting && !c.Preferences().ReduceMotion
+	return playing && !buffering && !waiting
 }
 
 // visualizer anchors the bars to the selected edge of the artwork or player bar.

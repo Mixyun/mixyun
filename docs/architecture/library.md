@@ -91,9 +91,11 @@
   `Proxy.Download`: the stream's chunks, its URL found again when YouTube
   refuses it, connecting again from the byte it reached, into a `.part`
   file that a later run goes on from when YouTube sends the same file
-  (its itag, length and last change). A track the offline cache holds
-  comes from the cache. Each file is read as the engine reads it, Opus in
-  WebM or AAC-LC in MP4, before it's kept. Downloads wait while paused,
+  (its itag, length and last change). The job keeps its download quality
+  across retries. Stereo stream lookups are shared by video ID and quality.
+  A suitable copy can come from the offline cache. Each file is read as the
+  engine reads it, Opus in WebM or AAC-LC in MP4, before it's kept.
+  Downloads wait while paused,
   while the network is gone, on a metered connection unless the settings
   allow it, for 15 minutes once YouTube turns one down, and on a full
   disk; a track YouTube won't send fails with why, and others try again

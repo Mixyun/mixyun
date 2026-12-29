@@ -140,3 +140,20 @@ func TestSearches(t *testing.T) {
 		t.Errorf("searches = %q", got)
 	}
 }
+
+func TestUnlikeAll(t *testing.T) {
+	l := open(t)
+	a, b, c := tr("yt:1", media.SourceYouTube, "A"), tr("sp:1", media.SourceSpotify, "B"), tr("yt:2", media.SourceYouTube, "C")
+	if _, err := l.LikeAll([]media.Track{a, b, c}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.UnlikeAll([]media.Track{b, b, {}, {ID: "missing"}}); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	if got := l.Liked(); len(got) != 2 || got[0].ID != a.ID || got[1].ID != c.ID || l.IsDisliked(b.ID) {
+		t.Fatal(got)
+	}
+	if n, err := l.UnlikeAll([]media.Track{b}); n != 0 || err != nil {
+		t.Fatal(n, err)
+	}
+}

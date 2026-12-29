@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/grafana/sobek"
 
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
 
@@ -115,11 +113,11 @@ func (pl *plugin) natives() *sobek.Object {
 				}
 			}
 		}
-		return pl.async(work)
+		return pl.network(work)
 	}
 	set("search", func(q string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
+		return pl.network(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
 		pl.requirePermission("network")
@@ -145,13 +143,13 @@ func (pl *plugin) natives() *sobek.Object {
 			// A provider asking catalog.lyrics for its fallback gets only
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
-			return pl.async(func(ctx context.Context) (any, error) {
+			return pl.network(func(ctx context.Context) (any, error) {
 				return env.Lyrics(ctx, t, true)
 			})
 		}
 		// A plugin that only shows lyrics reads them as the app does,
 		// including the memo the windows share.
-		return pl.async(func(ctx context.Context) (any, error) { return env.Lyrics(ctx, t, false) })
+		return pl.network(func(ctx context.Context) (any, error) { return env.Lyrics(ctx, t, false) })
 	})
 
 	// The lyrics providers the plugin contributes to the lyrics source
@@ -173,17 +171,19 @@ func (pl *plugin) natives() *sobek.Object {
 	set("setLiked", func(v sobek.Value, liked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
-		if liked && env.IsDisliked(t.ID) {
-			h.p.Disliked(t.ID, false)
-		}
-		return pl.async(func(ctx context.Context) (any, error) { return none{}, env.SetLiked(ctx, t, liked) })
+		return pl.async(func(ctx context.Context) (any, error) {
+			if liked && env.IsDisliked(t.ID) {
+				h.p.Disliked(t.ID, false)
+			}
+			return none{}, env.SetLiked(ctx, t, liked)
+		})
 	})
 	set("isDisliked", func(id string) bool { return env.IsDisliked(id) })
 	set("setDisliked", func(v sobek.Value, disliked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
-		h.p.Disliked(t.ID, disliked)
 		return pl.async(func(ctx context.Context) (any, error) {
+			h.p.Disliked(t.ID, disliked)
 			err := env.SetDisliked(ctx, t, disliked)
 			if err != nil {
 				// The library keeps what it had: the player too.
@@ -205,32 +205,32 @@ func (pl *plugin) natives() *sobek.Object {
 	set("addSidebarItem", func(id, label, icon, page string) sobek.Value {
 		name(id, "the item's id")
 		name(page, "the page")
-		return remover(add(h, &h.items, &SidebarItem{Plugin: pl.id, ID: pl.id + "." + id, Label: label, Icon: icon,
+		return remover(add(pl, &h.items, &SidebarItem{Plugin: pl.id, ID: pl.id + "." + id, Label: label, Icon: icon,
 			Path: "/plugin/" + pl.id + "/" + page}))
 	})
 	set("addPage", func(call sobek.FunctionCall) sobek.Value {
 		page := call.Argument(0).String()
 		name(page, "the page")
 		v := pl.newView(function(call.Argument(2), "the page's render"))
-		return remover(add(h, &h.pages, &Page{Plugin: pl.id, Name: page, Title: call.Argument(1).String(),
+		return remover(add(pl, &h.pages, &Page{Plugin: pl.id, Name: page, Title: call.Argument(1).String(),
 			Path: "/plugin/" + pl.id + "/" + page, View: v}))
 	})
 	set("addWidget", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the widget's id")
 		v := pl.newView(function(call.Argument(2), "the widget's render"))
-		return remover(add(h, &h.widgets, &Widget{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(), View: v}))
+		return remover(add(pl, &h.widgets, &Widget{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(), View: v}))
 	})
 	set("addTrackAction", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the action's id")
-		return remover(add(h, &h.actions, &TrackAction{Plugin: pl.id, ID: pl.id + "." + id, Label: call.Argument(1).String(),
+		return remover(add(pl, &h.actions, &TrackAction{Plugin: pl.id, ID: pl.id + "." + id, Label: call.Argument(1).String(),
 			pl: pl, run: function(call.Argument(2), "the action's run")}))
 	})
 	set("registerCommand", func(call sobek.FunctionCall) sobek.Value {
 		id := call.Argument(0).String()
 		name(id, "the command's id")
-		return remover(add(h, &h.commands, &Command{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(),
+		return remover(add(pl, &h.commands, &Command{Plugin: pl.id, ID: pl.id + "." + id, Title: call.Argument(1).String(),
 			Shortcut: call.Argument(2).String(), pl: pl, run: function(call.Argument(3), "the command's run")}))
 	})
 
@@ -254,109 +254,7 @@ func (pl *plugin) natives() *sobek.Object {
 	// Plugin music sources: registered only with the plugin's declared
 	// network and playback permissions, through the main program's bridge.
 	set("registerSource", func(call sobek.FunctionCall) sobek.Value {
-		id := call.Argument(0).String()
-		name := call.Argument(1).String()
-		var hosts []string
-		pl.toGo(call.Argument(2), &hosts)
-		selectQuality := call.Argument(3).ToBoolean()
-		search := function(call.Argument(4), "the source's search")
-		resolve := function(call.Argument(5), "the source's resolve")
-		var lyrics jsFunc
-		if v := call.Argument(6); v != nil && !sobek.IsUndefined(v) && !sobek.IsNull(v) {
-			lyrics = function(v, "the source's lyrics")
-		}
-		optional := func(index int, what string) jsFunc {
-			v := call.Argument(index)
-			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
-				return nil
-			}
-			return function(v, what)
-		}
-		album := optional(7, "the source's album")
-		artist := optional(8, "the source's artist")
-		playlist := optional(9, "the source's playlist")
-		radio := optional(10, "the source's radio")
-		suggestions := optional(11, "the source's suggestions")
-		opts := pluginsources.Options{SelectQuality: selectQuality}
-		if status := optional(12, "auth.status"); status != nil {
-			opts.Auth.Status = func(ctx context.Context) (pluginsources.AccountStatus, error) {
-				// Older sources may return non-string IDs. Keep their profile usable
-				// without treating a rounded number as a stable identity.
-				result, err := sourceJSON[struct {
-					pluginsources.AccountStatus
-					ID json.RawMessage `json:"id"`
-				}](pl, ctx, status)
-				_ = json.Unmarshal(result.ID, &result.AccountStatus.ID)
-				return result.AccountStatus, err
-			}
-		}
-		if signOut := optional(13, "auth.signOut"); signOut != nil {
-			opts.Auth.SignOut = func(ctx context.Context) error {
-				_, err := pl.callJSON(ctx, signOut)
-				return err
-			}
-		}
-		if start := optional(14, "auth.qr.start"); start != nil {
-			opts.Auth.Start = func(ctx context.Context) (pluginsources.QRChallenge, error) {
-				return sourceJSON[pluginsources.QRChallenge](pl, ctx, start)
-			}
-		}
-		if poll := optional(15, "auth.qr.poll"); poll != nil {
-			opts.Auth.Poll = func(ctx context.Context, key string) (pluginsources.QRResult, error) {
-				return sourceJSON[pluginsources.QRResult](pl, ctx, poll, key)
-			}
-		}
-		if lists := optional(16, "library.playlists"); lists != nil {
-			opts.Playlists = func(ctx context.Context) ([]media.Playlist, error) {
-				return sourceJSON[[]media.Playlist](pl, ctx, lists)
-			}
-		}
-		if liked := optional(17, "library.liked"); liked != nil {
-			opts.Liked = func(ctx context.Context) ([]media.Track, error) {
-				return sourceJSON[[]media.Track](pl, ctx, liked)
-			}
-		}
-		if write := optional(24, "library.setLiked"); write != nil {
-			pl.requirePermission("library.likes.write")
-			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) error {
-				_, err := pl.callJSON(ctx, write, id, liked, account)
-				return err
-			}
-		}
-		if tags := optional(18, "roamTags"); tags != nil {
-			opts.RoamTags = func(ctx context.Context) ([]string, error) {
-				return sourceJSON[[]string](pl, ctx, tags)
-			}
-		}
-		if roam := optional(19, "roam"); roam != nil {
-			opts.Roam = func(ctx context.Context, tag string) ([]media.Track, error) {
-				out, err := pl.callJSON(ctx, roam, tag)
-				if err != nil {
-					return nil, err
-				}
-				return decodeTracks("roam", out)
-			}
-		}
-		if home := optional(20, "home"); home != nil {
-			opts.Home = func(ctx context.Context) ([]pluginsources.HomeShelf, error) {
-				return sourceJSON[[]pluginsources.HomeShelf](pl, ctx, home)
-			}
-		}
-		if check := optional(23, "availabilityBatch"); check != nil {
-			opts.AvailabilityBatch = func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
-				return sourceJSON[[]pluginsources.Availability](pl, ctx, check, ids)
-			}
-		}
-		if batch := optional(22, "metadataBatch"); batch != nil {
-			opts.MetadataBatch = func(ctx context.Context, ids []string) ([]pluginsources.Metadata, error) {
-				return sourceJSON[[]pluginsources.Metadata](pl, ctx, batch, ids)
-			}
-		} else if single := optional(21, "metadata"); single != nil {
-			opts.Metadata = func(ctx context.Context, id string) (pluginsources.Metadata, error) {
-				return sourceJSON[pluginsources.Metadata](pl, ctx, single, id)
-			}
-		}
-		remove, err := pl.registerSource(id, name, hosts, opts, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
+		remove, err := pl.registerSource(call.Argument(0))
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}
@@ -367,7 +265,7 @@ func (pl *plugin) natives() *sobek.Object {
 			err := fmt.Errorf("api.sources.search: a plugin source callback cannot search plugin sources")
 			return pl.async(func(context.Context) (any, error) { return nil, err })
 		}
-		return pl.async(func(ctx context.Context) (any, error) {
+		return pl.network(func(ctx context.Context) (any, error) {
 			return env.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
 		})
 	})

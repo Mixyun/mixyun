@@ -80,6 +80,12 @@ func (r *Resolver) accountStream(ctx context.Context, videoID string, quality Qu
 	return s, true
 }
 
+// PreferAccount reports whether a best-quality download should ask as
+// the account before accepting a potentially signed-out playback cache.
+func (r *Resolver) PreferAccount(videoID string) bool {
+	return r.accountSession(videoID, QualityBest) != nil
+}
+
 // accountSession returns the session to ask for the stream of a video as,
 // or nil to ask signed out: while the user asks for it (SetAsAccount) and
 // Session gives one yt-dlp takes for a signed-in one, of the best quality,

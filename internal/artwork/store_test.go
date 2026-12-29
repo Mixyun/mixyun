@@ -129,6 +129,24 @@ func (h *host) last() http.Header {
 	return h.asked[len(h.asked)-1]
 }
 
+func TestCachedImageNeverContactsHost(t *testing.T) {
+	h := newHost(t)
+	s, _, _ := testStore(t, t.TempDir(), 1<<20, h.srv)
+	url := h.srv.URL + "/old"
+	if _, err := s.CachedImage(url); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing cover: %v", err)
+	}
+	s.write(url, header{URL: url, Fresh: time.Unix(1, 0)}, blue)
+	img, err := s.CachedImage(url)
+	if err != nil || img.Bounds().Dx() != 8 {
+		t.Fatalf("cached cover: %v, %v", img, err)
+	}
+	s.Close()
+	if n := h.hits.Load(); n != 0 {
+		t.Fatalf("cache lookup made %d requests", n)
+	}
+}
+
 func mustBytes(t *testing.T, s *Store, rawURL string) []byte {
 	t.Helper()
 	data, err := s.Bytes(context.Background(), rawURL)

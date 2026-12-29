@@ -17,7 +17,10 @@ import (
 // belong to the host. Only the plugin's own namespace is addressable.
 type Provider func(context.Context, string, any) (json.RawMessage, error)
 
-type providerEntry struct{ call Provider }
+type providerEntry struct {
+	call    Provider
+	measure Measure
+}
 
 var ErrProviderMissing = errors.New("source disabled")
 
@@ -33,7 +36,7 @@ func (r *Registry) StartProviders(changed func()) {
 	r.providersChanged = changed
 }
 
-func (r *Registry) RegisterProvider(id string, call Provider) (func(), error) {
+func (r *Registry) RegisterProvider(id string, call Provider, observer ...Measure) (func(), error) {
 	key := id
 	if id == "youtube-music" {
 		key = settings.SourceYouTubeMusic
@@ -47,6 +50,9 @@ func (r *Registry) RegisterProvider(id string, call Provider) (func(), error) {
 		return nil, errors.New("source namespace unavailable")
 	}
 	entry := &providerEntry{call: call}
+	if len(observer) > 0 {
+		entry.measure = observer[0]
+	}
 	r.providers[key] = entry
 	r.revision++
 	changed := r.providersChanged
@@ -68,6 +74,10 @@ func (r *Registry) RegisterProvider(id string, call Provider) (func(), error) {
 // CallProvider runs the plugin without holding the registry lock. An
 // in-flight answer from a removed or replaced plugin must be discarded.
 func (r *Registry) CallProvider(ctx context.Context, key, method string, input, output any) error {
+	return r.callProvider(ctx, key, method, input, output, nil)
+}
+
+func (r *Registry) callProvider(ctx context.Context, key, method string, input, output any, validate func() error) (err error) {
 	r.mu.RLock()
 	entry := r.providers[key]
 	r.mu.RUnlock()
@@ -76,6 +86,10 @@ func (r *Registry) CallProvider(ctx context.Context, key, method string, input, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	defer entry.measure.start("provider")(&err)
 	data, err := entry.call(ctx, method, input)
 	if err != nil {
 		return err
@@ -92,7 +106,13 @@ func (r *Registry) CallProvider(ctx context.Context, key, method string, input, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return json.Unmarshal(data, output)
+	if err := json.Unmarshal(data, output); err != nil {
+		return err
+	}
+	if validate != nil {
+		return validate()
+	}
+	return nil
 }
 
 func (r *Registry) Managed() bool {
@@ -128,32 +148,38 @@ func (r *Registry) Playback(ctx context.Context, track media.Track, st settings.
 	input := map[string]any{"id": track.ID, "video": track.Video, "episode": track.IsEpisode(), "mode": st.SpotifyPlayback, "streamOnly": streamOnly, "matching": st.SourceOn(settings.SourceYouTubeMusic)}
 	var route string
 	if track.IsEpisode() {
-		if err := r.CallProvider(ctx, settings.SourcePodcasts, "resolve", input, &route); err != nil {
+		err := r.callProvider(ctx, settings.SourcePodcasts, "resolve", input, &route, func() error {
+			if route == "youtube-music" {
+				route = settings.SourceYouTubeMusic
+			}
+			if route != key {
+				return errors.New("invalid episode source")
+			}
+			return nil
+		})
+		if err != nil {
 			return "", err
 		}
-		if route == "youtube-music" {
-			route = settings.SourceYouTubeMusic
-		}
-		if route != key {
-			return "", errors.New("invalid episode source")
-		}
 	}
-	if err := r.CallProvider(ctx, key, "resolve", input, &route); err != nil {
+	err := r.callProvider(ctx, key, "resolve", input, &route, func() error {
+		if src == media.SourceSpotify {
+			switch route {
+			case "connect", "here":
+				if !streamOnly && string(st.SpotifyPlayback) == route {
+					return nil
+				}
+			case "match":
+				if (streamOnly || st.SpotifyPlayback == settings.SpotifyPlaybackMatch) && !track.IsEpisode() && st.SourceOn(settings.SourceYouTubeMusic) {
+					return nil
+				}
+			}
+		} else if route == src.Info().Prefix {
+			return nil
+		}
+		return errors.New("invalid playback route for source")
+	})
+	if err != nil {
 		return "", err
 	}
-	if src == media.SourceSpotify {
-		switch route {
-		case "connect", "here":
-			if !streamOnly && string(st.SpotifyPlayback) == route {
-				return route, nil
-			}
-		case "match":
-			if (streamOnly || st.SpotifyPlayback == settings.SpotifyPlaybackMatch) && !track.IsEpisode() && st.SourceOn(settings.SourceYouTubeMusic) {
-				return route, nil
-			}
-		}
-	} else if route == src.Info().Prefix {
-		return route, nil
-	}
-	return "", errors.New("invalid playback route for source")
+	return route, nil
 }

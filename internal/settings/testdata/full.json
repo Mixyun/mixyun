@@ -25,6 +25,7 @@
   "spectrumPosition": "player-bar",
   "coverBackdrop": false,
   "coverBackdropVeil": 0.7,
+  "coverBackdropFPS": 144,
   "frostedGlass": false,
   "haptics": false,
   "performanceLog": true,
@@ -162,6 +163,7 @@
   "lyricsLlmUrl": "https://api.deepseek.com/v1",
   "lyricsLlmModel": "deepseek-chat",
   "downloadsFolder": "/home/me/Music",
+  "downloadQuality": "saver",
   "downloadOnMetered": true,
   "downloadAdded": false,
   "musicFolders": [

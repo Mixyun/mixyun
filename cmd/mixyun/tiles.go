@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -11,149 +12,6 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/locales"
 )
-
-// tileSpan is how many columns and rows of the tile grid a tile takes.
-type tileSpan struct{ cols, rows int }
-
-var (
-	tileSmall = tileSpan{1, 1}
-	tileWide  = tileSpan{2, 1}
-	tileTall  = tileSpan{1, 2}
-	tileLarge = tileSpan{2, 2}
-)
-
-// Reserve enough room for each shortcut's label at the chosen text size.
-func (s *shell) tileGrid(tiles func(columns int)) {
-	if s.phone.on {
-		s.listGroup(func() { tiles(1) })
-		return
-	}
-	k := &s.lk
-	tok := k.tokens()
-	width := min(s.discoveryWidth(), tileGridMax)
-	columns := 4
-	if width < 4*k.size(11)+3*tok.Space3 {
-		columns = 2
-	}
-	if width < 2*k.size(9)+tok.Space3 {
-		columns = 1
-	}
-	ui.Box().Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(tok.Space3), style.GapY(tok.Space3), style.MaxWidth(tileGridMax), style.Margin(0, 0, tok.Space6)).Children(func() { tiles(columns) })
-}
-
-// tileGridMax is the widest the tile grid grows.
-const tileGridMax = 1600
-
-// tileRow is the height of a row of tiles: 150px in a grid 1040px wide or
-// narrower, and as much taller as the grid is wider, so tiles keep their
-// shape in a big window.
-func (s *shell) tileRow() float32 {
-	w := min(s.paneWidth()-2*s.lk.gutter, tileGridMax)
-	return max(150, w*150/1040)
-}
-
-// flatTile is a tile of the user's own, as "Liked songs". In the Tiles
-// layout it is a flat field of one tile colour with a lowercase light
-// title at its top left and a small caption at its foot; art, when given,
-// prints faintly under the words. In the layouts of cards it is a card
-// (cardTile).
-func (s *shell) flatTile(key string, tone int, span tileSpan, columns int, title, caption, label string, glyph *ui.SVG, art []media.Image, onClick func()) ui.Element {
-	if s.phone.on {
-		return s.phoneHomeShortcut(key, title, caption, label, glyph, art, onClick)
-	}
-	k := &s.lk
-	if columns < 4 {
-		span.cols, span.rows = min(span.cols, columns), 1
-	}
-	attrs := []style.Attr{
-		style.ColumnSpan(int16(span.cols)), style.RowSpan(int16(span.rows)),
-		style.Radius(k.radius), style.Cursor(style.CursorPointer), style.Overflow(style.Clip),
-	}
-	if k.fx.litomore {
-		attrs = append(attrs, k.inkFrame(4, false))
-	} else if k.moves() {
-		attrs = append(attrs, style.Pressed(style.Scale(0.97)), ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
-	} else {
-		attrs = append(attrs, style.Pressed(style.Scale(0.97)))
-	}
-	if columns < 4 && k.cards {
-		tok := k.tokens()
-		attrs = append(attrs,
-			style.MinHeight(88), style.Padding(tok.Space4), style.Gap(tok.Space3),
-			style.Align(style.Center), style.Justify(style.Start),
-			style.Background(k.surface), style.Hover(style.Background(k.surface2)),
-		)
-		t := s.buttonBase().Key(key).Style(attrs...).Label(label)
-		if onClick != nil {
-			t.OnClick(onClick)
-		}
-		t.Children(func() {
-			if len(art) > 0 {
-				s.cover(key+"-cover", art, 56, false)
-			} else {
-				ui.Box().Style(style.Width(40), style.Height(40), style.NoShrink(true), style.Radius(k.round(40)), style.Background(k.tile(tone)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					ui.Icon(glyph).Style(style.FontSize(20), style.TextColor(k.tileText))
-				})
-			}
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(tok.Space1)).Children(func() {
-				ui.Text(k.words(title)).Style(style.FontSize(tok.TypeBody), style.FontWeight(600), style.TextColor(k.text))
-				if caption != "" {
-					ui.Text(caption).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MaxLines(2)).Tooltip(caption)
-				}
-			})
-		})
-		return t
-	}
-	attrs = append(attrs, style.MinHeight(s.tileRow()), style.Justify(style.SpaceBetween))
-	large := span.cols > 1 && span.rows > 1
-	pane := s.paneWidth()
-	size := min(max(24, 0.034*pane), 38) * k.scale
-	if large {
-		size = min(max(32, 0.056*pane), 60) * k.scale
-	}
-	leading := float32(0.95)
-	if k.headings != headingsLight {
-		size, leading = min(max(20, 0.022*pane), 28)*k.scale, 1.1
-		if large {
-			size = min(max(28, 0.036*pane), 44) * k.scale
-		}
-	}
-	if k.cards {
-		t := s.buttonBase().Key(key).Style(append(attrs, style.Align(style.Start))...).Label(label)
-		if onClick != nil {
-			t.OnClick(onClick)
-		}
-		s.cardTile(t, tone, large, k.words(title), caption, glyph, art, size)
-		return t
-	}
-	attrs = append(attrs,
-		style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween),
-		style.Padding(16), style.Background(k.tile(tone)),
-	)
-	t := s.buttonBase().Key(key).Style(attrs...).Label(label)
-	if onClick != nil {
-		t.OnClick(onClick)
-	}
-	shows := t.InView(ui.InViewOptions{})
-	t.Children(func() {
-		ui.Dynamic(func() {
-			if len(art) > 0 && shows.Get() {
-				if b := s.art.watch(artworkURL(art, 600), 600); b != nil {
-					ui.Image(b).Fit(ui.Cover).Grayscale(true).Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Opacity(0.22))
-				}
-			}
-		})
-		if texture, ink := k.fx.texture, k.tileText; texture != "" {
-			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0)).PassThrough(true).
-				Draw(func(p *ui.Painter, r ui.Rect) { paintTexture(p, r, texture, ink) })
-		}
-		ui.Text(k.words(title)).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LineHeight(leading), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.tileText))
-		if caption != "" {
-			ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(k.tileText), style.MaxWidth(style.Percent(66)), style.MaxLines(4))
-		}
-	})
-	return t
-}
 
 func (s *shell) phoneHomeShortcut(key string, title, caption, label string, glyph *ui.SVG, art []media.Image, onClick func()) ui.Element {
 	k := &s.lk
@@ -179,66 +37,6 @@ func (s *shell) phoneHomeShortcut(key string, title, caption, label string, glyp
 	return row
 }
 
-// cardTile fills t, a tile of the user's own, as the layouts of cards
-// show one: a card as the covers' are, a step lighter while hovered. Art
-// fills its right side as it is, beside the title and a play button over
-// the caption; without art, glyph shows in a shape of tile colour tone,
-// over the title of size and the caption.
-func (s *shell) cardTile(t ui.Element, tone int, large bool, title, caption string, glyph *ui.SVG, art []media.Image, size float32) {
-	k := &s.lk
-	tok := k.tokens()
-	pad := tok.Space4
-	t.Style(
-		style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween),
-		style.Padding(pad), style.Gap(tok.Space3),
-		style.Background(k.surface), style.Hover(style.Background(k.surface2)),
-	)
-	heading := func() {
-		ui.Text(title).Style(style.FontSize(size), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.LineHeight(1.1), style.LetterSpacing(k.tracking(-0.02, size)), style.TextColor(k.text))
-	}
-	if len(art) > 0 {
-		shows := t.InView(ui.InViewOptions{})
-		t.Children(func() {
-			heading()
-			ui.Row().Style(style.Gap(tok.Space4), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				side := min(float32(136), s.discoveryWidth()*0.23)
-				frame := ui.Box().Style(style.Width(side), style.Height(side), style.NoShrink(true), style.Radius(k.radiusSm), style.Background(k.surface3), style.Overflow(style.Clip))
-				frame.Children(func() {
-					ui.Dynamic(func() {
-						if len(art) > 0 && shows.Get() {
-							if b := s.art.watch(artworkURL(art, 300), 300); b != nil {
-								ui.Image(b).Fit(ui.Cover).Style(style.Width(side), style.Height(side))
-							}
-						}
-					})
-				})
-				ui.Column().Style(style.Gap(tok.Space3), style.MinWidth(0), style.Align(style.Start)).Children(func() {
-					k.labelWeight(ui.Text(caption).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.MaxLines(3)))
-					ui.Box().Style(style.Width(44), style.Height(44), style.Radius(k.round(44)), style.Background(k.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						ui.Icon(icon("play")).Style(style.FontSize(18), style.TextColor(k.accentText))
-					})
-				})
-			})
-		})
-		return
-	}
-	badge := float32(40)
-	if large {
-		badge = 56
-	}
-	t.Children(func() {
-		ui.Box().Style(style.Width(badge), style.Height(badge), style.Radius(k.round(badge)), style.Background(k.tile(tone)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(glyph).Style(style.FontSize(badge/2), style.TextColor(k.tileText))
-		})
-		ui.Column().Style(style.Gap(tok.Space1)).Children(func() {
-			heading()
-			if caption != "" {
-				ui.Text(caption).Style(style.FontSize(tok.TypeSmall), style.TextColor(k.muted), style.MaxLines(2)).Tooltip(caption)
-			}
-		})
-	})
-}
-
 // cardPad is the room a filled card leaves around its artwork, and
 // tileWidth the width of an art tile: its artwork's, or its card's.
 func (k *look) cardPad() float32 {
@@ -249,6 +47,23 @@ func (k *look) cardPad() float32 {
 }
 
 func (k *look) tileWidth() float32 { return k.cover + 2*k.cardPad() }
+
+func (s *shell) desktopHome() bool { return !s.phone.on && s.pagePath == "/" }
+
+// Align the artwork with its lazy slot even when the window is resized.
+func (s *shell) shelfTileSize() (width, pad float32) {
+	k := &s.lk
+	if !s.desktopHome() {
+		return k.tileWidth(), k.cardPad()
+	}
+	if k.cards {
+		pad = k.tokens().Space2
+	}
+	width = s.catalogWidth()
+	target := max(144, k.size(9.5))
+	columns := max(1, math.Round(float64((width+k.gap)/(target+k.gap))))
+	return (width+k.gap)/float32(columns) - k.gap, pad
+}
 
 // sections is the room between the sections of a page: three gaps, 48px
 // at Mix's.
@@ -267,18 +82,23 @@ func (s *shell) artTile(key string, art []media.Image, title, subtitle string, s
 // label, with the title after it, is what screen readers hear.
 func (s *shell) artTileWith(key string, art []media.Image, title, subtitle string, source media.Source, round bool, active func() bool, playable bool, circle, circleLabel string, menu func(m *ui.Menu), onOpen, onPlay func()) ui.Element {
 	k := &s.lk
-	size := k.cover
+	width, pad := s.shelfTileSize()
+	home := s.desktopHome()
+	size := width - 2*pad
 	attrs := []style.Attr{
-		style.Width(k.tileWidth()), style.NoShrink(true), style.Direction(style.Vertical),
+		style.Width(width), style.NoShrink(true), style.Direction(style.Vertical),
 		style.Align(style.Start), style.Gap(8), style.Cursor(style.CursorPointer),
 	}
-	if pad := k.cardPad(); pad > 0 {
+	if pad > 0 {
 		attrs = append(attrs,
 			style.Padding(pad, pad, pad+4), style.Radius(k.radiusSm+pad),
 			style.Background(k.surface), style.Hover(style.Background(k.surface2)),
 		)
 	}
 	tile := s.buttonBase().Key(key).Style(attrs...).Label(title)
+	if home {
+		k.homeCardMotion(tile)
+	}
 	if menu != nil {
 		tile.ContextMenu(menu)
 	}
@@ -296,7 +116,17 @@ func (s *shell) artTileWith(key string, art []media.Image, title, subtitle strin
 	tile.Children(func() {
 		frame := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
 		frame.Children(func() {
-			s.cover(key+"-cover", art, size, round)
+			cover := s.cover(key+"-cover", art, size, round)
+			if home && k.moves() && !k.fx.litomore && !ui.Current().Preferences().ReduceMotion {
+				radius := k.radiusSm
+				if round {
+					radius = size / 2
+				}
+				frame.Style(style.Overflow(style.Clip), style.Radius(radius))
+				cover.Style(style.Origin(0.5, 0.5), ui.LivePose(func() style.Transform {
+					return style.Transform{Scale: 1 + 0.035*rise.Get()}
+				}))
+			}
 			if active != nil {
 				ui.Show(active, func() {
 					ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(size), style.Height(size), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 3, Color: k.accent, Inset: true}), style.Radius(k.radiusSm))
@@ -321,6 +151,9 @@ func (s *shell) artTileWith(key string, art []media.Image, title, subtitle strin
 							return style.Of(style.X(0), style.Y(12*(1-r)))
 						}),
 					).Label(circleLabel)
+					if home {
+						p.Style(style.Shadow(style.BoxShadow{Y: 3, Blur: 10, Spread: -2, Color: style.RGBA(0, 0, 0, 0.32)}))
+					}
 					p.OnClick(func() {
 						if onPlay != nil {
 							onPlay()
@@ -333,7 +166,11 @@ func (s *shell) artTileWith(key string, art []media.Image, title, subtitle strin
 			}
 		})
 		ui.Column().Style(style.Width(size), style.Gap(2)).Children(func() {
-			k.labelWeight(ui.Text(title).Style(style.FontSize(k.bodySize()), style.SingleLine(true)))
+			name := ui.Text(title).Style(style.FontSize(k.bodySize()), style.SingleLine(true))
+			k.labelWeight(name)
+			if home {
+				name.Tooltip(title)
+			}
 			ui.Row().Style(style.Gap(6), style.MinWidth(0)).Children(func() {
 				s.sourceMark(source, false)
 				ui.Text(subtitle).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
@@ -349,7 +186,7 @@ func (s *shell) shelf(key, title string, tiles func()) {
 }
 
 // shelfWith is a shelf with links in its title's row, as to make what it
-// shows. Its arrows scroll it by most of its width.
+// shows. On desktop Home each step advances a full set of columns.
 func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	k := &s.lk
 	// A shelf of each page keeps its own place: two pages of a kind show
@@ -360,8 +197,15 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 		st = ui.NewScrollState()
 		s.shelfScroll[at] = st
 	}
-	step := 0.8 * (s.paneWidth() - 2*k.gutter)
-	col := ui.Column().Key(key).Style(style.Margin(0, 0, k.sections()))
+	width := s.catalogWidth()
+	step := 0.8 * width
+	bottom, top := k.sections(), float32(0)
+	home := s.desktopHome()
+	if home {
+		step = width + k.gap
+		bottom, top = k.tokens().Space3, 4
+	}
+	col := ui.Column().Key(key).Style(style.Margin(0, 0, bottom))
 	size := col.Size()
 	near := col.InView(ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, 0)})
 	col.Children(func() {
@@ -373,14 +217,19 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 				if s.phone.on {
 					return
 				}
-				s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
+				back := s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
 					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
 				})
-				s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
+				next := s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
 					st.ScrollTo(min(st.X()+step, st.MaxX()), 0, ui.Smooth)
 				})
+				if home {
+					dim := style.Disabled(style.Opacity(0.35))
+					back.Style(dim).Disabled(func() bool { return st.X() < 0.5 })
+					next.Style(dim).Disabled(func() bool { return st.MaxX()-st.X() < 0.5 })
+				}
 			})
-			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(0, 0, 12)).TrackScroll(st).Children(tiles)
+			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(top, 0, 12)).TrackScroll(st).Children(tiles)
 		}, func() { ui.Box().Style(style.Height(size.Peek().Height)) })
 	})
 }
@@ -499,13 +348,15 @@ func (s *shell) artistTile(key string, a media.Artist) {
 
 func (s *shell) trackTile(key string, t media.Track, queue []media.Track) {
 	active := func() bool { cur, ok := s.currentTrack(); return ok && cur.ID == t.ID }
-	s.artTile(key, t.Artwork, t.Title, names(t.Artists), t.Source, false, active, true, func(m *ui.Menu) { s.trackMenu(m, t) }, func() {
-		if t.Album != nil && t.Album.ID != "" {
-			s.navigate(albumPath(t.Album.ID))
-		} else {
-			s.playFrom(queue, t)
-		}
-	}, func() { s.playFrom(queue, t) })
+	s.artTile(key, t.Artwork, t.Title, names(t.Artists), t.Source, false, active, true, func(m *ui.Menu) { s.trackMenu(m, t) }, func() { s.openShelfTrack(t, queue) }, func() { s.playFrom(queue, t) })
+}
+
+func (s *shell) openShelfTrack(t media.Track, queue []media.Track) {
+	if t.Album != nil && t.Album.ID != "" {
+		s.navigate(albumPath(t.Album.ID))
+		return
+	}
+	s.playFrom(queue, t)
 }
 
 // playFrom plays tracks from t.
@@ -587,6 +438,10 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 			}
 		}
 	}
+	if s.desktopHome() && sh.Source == media.SourceLocal && sh.Key == "recent" && len(tracks) == len(sh.Items) && len(tracks) > 0 {
+		s.homeRecentTracks(key, sh.Title, tracks, links)
+		return
+	}
 	s.shelfWith(key, sh.Title, links, func() {
 		s.nearShelfTiles(key, len(sh.Items), func(j int) { s.itemTile(key+"-"+count(j), sh.Items[j], tracks) })
 	})
@@ -595,7 +450,7 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 // nearShelfTiles keeps each card's width in the horizontal scroller and
 // mounts its artwork and controls as it comes within one pane of the view.
 func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
-	w := s.lk.tileWidth()
+	w, pad := s.shelfTileSize()
 	pane := s.paneWidth()
 	margin := ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, pane)}
 	// InView reports after layout. Seed only the visible span from the
@@ -615,6 +470,8 @@ func (s *shell) nearShelfTiles(key string, n int, tile func(i int)) {
 			size := slot.Size()
 			shown = func() bool { return near.Get() || size.Get().Width == 0 }
 		}
-		slot.Children(func() { ui.Show(shown, func() { tile(i) }, func() { ui.Box().Style(style.Height(s.lk.cover)) }) })
+		slot.Children(func() {
+			ui.Show(shown, func() { tile(i) }, func() { ui.Box().Style(style.Height(w - 2*pad)) })
+		})
 	}
 }
