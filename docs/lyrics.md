@@ -7,8 +7,8 @@ Lyrics come from Better Lyrics, Unison, LRCLIB, YouTube Music, YouTube captions,
 
 ## Where lyrics show
 
-- **Now Playing** shows lyrics beside the cover. Open it from the cover in the player bar, the card at the foot of the sidebar, or Alt+4 (⌥4). On desktop, move the pointer over the right side of the lyrics or use Tab to reveal the lyrics tools. Hover over the cover or playback controls for the full-screen button.
-- **The [full-screen lyrics](#full-screen-lyrics)** cover the window with the lyrics over colours from the cover, in a style you choose: from the full-screen button on Now Playing, or with Ctrl+Shift+F (⇧⌘F on macOS).
+- **Now Playing** shows lyrics beside the cover. Open it from the cover in the player bar, the card at the foot of the sidebar, or Alt+4 (⌥4). On desktop, move the pointer over the right side of the lyrics or use Tab to reveal the lyrics tools. Choose a [lyrics style](#lyrics-style) to change the text.
+- **[Full-screen lyrics](#full-screen-lyrics)** are available in wide mobile layouts, including tablets and unfolded foldables.
 - **Floating lyrics** (macOS and Windows): a frameless, transparent, always-on-top window with optional click-through lock (`FloatLocked`) and hover transport/unlock controls.
 - **The [notch player](desktop.md#the-player-around-the-notch)** (macOS MacBooks with a notch): shows the active lyric line around the camera housing.
 - **Menu bar & taskbar lyrics:** optionally display the active lyric line in the macOS menu bar or over the Windows taskbar (Settings › Desktop).
@@ -114,16 +114,21 @@ Some lyrics are timed a little early or late for the song that plays, and some h
 - **Under the timing:** an LRC file's own `[offset:]` still applies, and the timing adds to how far Mixyun times a [music video's lyrics](#music-videos) to it. Lyrics that show without their times, as plain lyrics, have no timing.
 - **Plugins** get the timing with the lyrics, as `offsetMs`.
 
+## Lyrics style
+
+Open **Settings › Lyrics › Lyrics style** to change the lyrics on Now Playing and the phone lyrics sheet. Select a preset or choose **Custom** to adjust the font, weight, line height, fading, blur, glow and cover corners. The preview follows your changes. **Reset custom style** restores the custom controls and leaves the separate **Lyrics text size** setting alone.
+
+The lyrics page uses your theme’s colours. The same style and text size apply to full-screen lyrics on supported devices. You can also switch styles with **Lyrics style: …** in the [command palette](settings.md#the-command-palette).
+
 ## Full-screen lyrics
 
 The full-screen lyrics cover the window with the lyrics of the track playing. [Colours from the cover](look-and-feel.md#cover-backdrop) flow with the beat behind the lyrics. At the left are the buttons of the player (the previous track, play or pause, and the next track), the cover, and under it the title and the artist. In the middle are the lyrics: the line sung now large and white, lit word by word where its words have times, with a ball hopping over its words, and the lines away from it dimmer and, in most styles, blurrier the farther they lie. At the right, beside the lyrics' scroll bar, are the covers of the tracks next in the queue. The ink is white whatever your theme, as the ground is dark.
 
-- **Open them** with the full-screen button on Now Playing, with Ctrl+Shift+F (⇧⌘F on macOS), with "Show or hide the full-screen lyrics" in the [command palette](settings.md#the-command-palette), or with **show** in Settings › Lyrics › Lyrics style. Some input methods take Ctrl+Shift+F (Microsoft Pinyin on Windows, for one): [Settings › Shortcuts](settings.md#change-a-shortcut) gives the command other keys, as it does any command. Escape, the close button at the top right, or the same shortcut closes them. A podcast episode has no lyrics, so they don't open for one, and close when one starts.
-- **On a phone**, the full-screen button of the now playing sheet, and of its lyrics, opens them. While they show, the phone turns on its side as you hold it, for longer lines across the screen; closed, Mixyun is upright again.
+- **Open them** in a wide mobile window using the full-screen button on Now Playing or **Settings › Lyrics › Full-screen lyrics › show**. Close them with the close button or Escape. Switching to a narrow layout or starting a podcast closes them too. Desktop and narrow phone layouts use the regular lyrics page.
 - **The queue.** The covers at the right are those of the tracks after the one playing, as the queue panel lists them: click one to play it. In a window narrower than 760 pixels they give way to the lyrics, and, narrower than 600, so do the buttons.
-- **The style, the size and the ball** are Settings', and the full-screen lyrics have no controls for them. Settings › Lyrics › Lyrics style has the styles (Spotlight, the default, and five others, below), **Lyrics text size**, from 60% to 180% in steps of 10%, the **Bouncing ball** switch, **Ball between lines** (below), and a small preview that moves as you change them, so that you see what each does. "Lyrics style: …" in the [command palette](settings.md#the-command-palette) chooses a style too.
+- **Ball controls** are in **Settings › Lyrics › Full-screen lyrics** on supported devices.
 - **The bouncing ball.** For lyrics timed word by word, a ball hops from word to word over the line sung. It waits on a word until the last moments before the next one starts, hops, and lands as it starts, with a squash and a ring that spreads over the word: it touches the tops of the letters, as high as the tall ones or as low as the small ones of the word. Lines timed only line by line have no ball. The switch is on at first. While your system asks for [less motion](look-and-feel.md#reduced-motion) the ball doesn't hop: it sits on the word being sung.
-- **Ball between lines.** From the last word of a line the ball goes to the first word of the next, landing on it as it starts, in a motion Settings › Lyrics › Lyrics style chooses while the ball is on: **Mix** (the default), a different one for each line, in turn, and the next that fits where the pause is short; **Hop**, one arc; **Boomerang**, thrown out past the end of the line and curved back to the next; **Loop**, a loop over the last word and a swoop down; **Dive**, a small rise and a drop; or **Ricochet**, off the right edge of the lyrics and their floor and up to the next line. A motion needs time, which the pause between two lines gives: where it is too short for the one chosen, the ball hops, and where there is no time for a hop it waits for the next line. The fast motions leave a short trail. The ball flies over the lyrics, past their edges, and is the same in the preview.
+- **Ball between lines.** From the last word of a line the ball goes to the first word of the next, landing on it as it starts, using the motion you choose in Settings › Lyrics › Full-screen lyrics: **Mix** (the default), a different one for each line, in turn, and the next that fits where the pause is short; **Hop**, one arc; **Boomerang**, thrown out past the end of the line and curved back to the next; **Loop**, a loop over the last word and a swoop down; **Dive**, a small rise and a drop; or **Ricochet**, off the right edge of the lyrics and their floor and up to the next line. A motion needs time, which the pause between two lines gives: where it is too short for the one chosen, the ball hops, and where there is no time for a hop it waits for the next line. The fast motions leave a short trail. The ball flies past the edges of the lyrics.
 - **The motion.** As the song goes on to the next line, the lyrics glide up to it slowly, and the lines fade and blur to where their distance puts them, rather than jump. A new style or size centers the line sung again at once. While your system asks for [less motion](look-and-feel.md#reduced-motion), they jump.
 - **What they show** is what you chose on Now Playing: synced or plain, translated, in Latin letters. A click on a line of synced lyrics plays the song from there. Scroll them to read back, and they stay where you put them for a few seconds, with nothing blurred, before they follow again.
 - **The keys.** The full-screen lyrics have none of their own: Space, the arrows, the volume, <kbd>Ctrl</kbd> <kbd>K</kbd> and the other shortcuts work as they do elsewhere. Reduce Motion lights each word whole, as it does on Now Playing.
@@ -137,7 +142,7 @@ The full-screen lyrics cover the window with the lyrics of the track playing. [C
 | **Bold** | Archivo SemiCondensed ExtraBold | Big, heavy, tight letters, like a poster. |
 | **Calm** | Roboto Flex Medium | Small, quiet letters, with a light fade and almost no blur, for a relaxed mood. |
 
-The styles use the faces Mixyun brings, so they look the same on every computer. They set the type and the blur; the theme and the [layout](look-and-feel.md#layouts) don't change them.
+All six presets use fonts bundled with Mixyun. Choose [Custom](#lyrics-style) to set your own values.
 
 ## Translate
 

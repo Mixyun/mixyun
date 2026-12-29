@@ -16,6 +16,16 @@ func asDevice(t *testing.T, _ string, _, _ int) {
 	t.Cleanup(func() { onPhone = was })
 }
 
+// asLargeScreen makes the test run on a large-screen mobile device, such as a
+// tablet, an unfolded foldable or a TV: the only devices that offer the
+// full-screen lyrics.
+func asLargeScreen(t testing.TB) {
+	t.Helper()
+	was := onPhone
+	onPhone = true
+	t.Cleanup(func() { onPhone = was })
+}
+
 // TestOutputDeviceOnPhone shows no choice of output device on a phone,
 // whose system routes its audio: no button beside the volume, though there
 // are two devices, no row in Settings › Playback, and no row a search

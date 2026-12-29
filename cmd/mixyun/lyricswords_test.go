@@ -30,6 +30,57 @@ func word(text string, start, end int) lyrics.Word {
 	return lyrics.Word{Text: text, StartMs: start, EndMs: end}
 }
 
+// TestNowPlayingUsesLyricStyle checks that the lyric style shapes the now
+// playing page, built-in presets and custom alike: its face, weight, size
+// and the text size setting, in the theme's ink.
+func TestNowPlayingUsesLyricStyle(t *testing.T) {
+	s, tt := sungIn(t, "en", stageSong, 15200*time.Millisecond)
+	if s.set.LyricsStyle != settings.LyricStyleSpotlight {
+		t.Fatalf("a new install's style is %q, not Spotlight", s.set.LyricsStyle)
+	}
+	// The width-fitted size before the style's own scale.
+	base := s.lyricsView.pageLayout.size / lyricStyleOf(settings.LyricStyleSpotlight).pageScale()
+	s.set.LyricsStyle = settings.LyricStyleCustom
+	c := settings.DefaultLyricCustom()
+	c.Face, c.Weight, c.Leading = settings.LyricFaceQuicksand, 500, 1.5
+	c.Dim, c.Fade, c.Floor = 0.6, 0.02, 0.4
+	c.Blur, c.MaxBlur, c.Glow, c.Cover = 0, 0, 8, 24
+	s.set.LyricsCustom = c
+	s.set.LyricsSize = 1.25
+	s.refreshPageView()
+	s.refreshChrome()
+	s.drain()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	size := s.lyricsView.pageLayout.size
+	if want := base * 1.25; stageAbs(size-want) > 0.5 {
+		t.Errorf("the custom style sets the page's lyrics at %v, not %v", size, want)
+	}
+	text := stageSong[2].Text
+	r, ok := tt.Find(text)
+	if !ok {
+		t.Fatalf("the page doesn't show %q: %q", text, tt.Texts())
+	}
+	// Lines aside the one sung rest a little smaller (lyricsAside).
+	wantW := ui.ShapeText(text, style.Of(style.Font(faceRound), style.FontSize(size), style.FontWeight(style.Weight(500))), 0).Width * lyricsAside
+	if stageAbs(r.W-wantW) > 2 {
+		t.Errorf("the page sets %q %v wide, not Quicksand at weight 500, %v wide", text, r.W, wantW)
+	}
+	// A built-in style shapes the page too.
+	s.set.LyricsStyle = settings.LyricStyleBold
+	s.set.LyricsSize = 1
+	s.refreshPageView()
+	s.refreshChrome()
+	s.drain()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if got, want := s.lyricsView.pageLayout.size, base*lyricStyleOf(settings.LyricStyleBold).pageScale(); stageAbs(got-want) > 0.5 {
+		t.Errorf("Bold sets the page's lyrics at %v, not %v", got, want)
+	}
+}
+
 // sungIn shows made-up lyrics in the language lang on Now Playing,
 // the track playing at pos.
 func sungIn(t *testing.T, lang string, lines []lyrics.Line, pos time.Duration) (*shell, *ui.Tester) {

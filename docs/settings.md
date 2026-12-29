@@ -71,7 +71,8 @@ How Mixyun plays; [Playing music](playing-music.md) tells all of it.
 | Group | What's there |
 |---|---|
 | [Lyrics](lyrics.md#translate) | **Translate lyrics to**: the language the translate switch beside the lyrics shows them in. **[Lyrics sources](lyrics.md#choose-and-order-the-sources)**: Better Lyrics, Unison, LRCLIB, YouTube Music and YouTube captions, each with a switch, in the order Mixyun asks them, which dragging a row or Alt+Up and Alt+Down changes, with **reset to default**. **Prefer word-by-word lyrics**, **[Time lyrics to music videos](lyrics.md#music-videos)**, **[Lyrics timing](lyrics.md#timing)**: every song's lyrics earlier or later, 10 s either way on its slider and up to 120 s typed, and **Caption language**: Original, or one of the languages lyrics translate to. |
-| [Lyrics style](lyrics.md#full-screen-lyrics) | The style of the full-screen lyrics: Spotlight (the default), Glow, Focus, Simple, Bold or Calm; the size of their text; the bouncing ball and how it goes from a line to the next; a small preview of them; and a button that shows the lyrics. |
+| [Lyrics style](lyrics.md#lyrics-style) | Choose Spotlight (default), Glow, Focus, Simple, Bold, Calm or Custom. Preview the lyrics page, change text size or reset the custom style. |
+| [Full-screen lyrics](lyrics.md#full-screen-lyrics) | In wide mobile layouts, open full-screen lyrics and choose whether and how the ball moves between words and lines. |
 
 ### Content
 
@@ -374,7 +375,6 @@ while you're not typing in a text field. The ID is the command's name in
 |---|---|---|---|
 | Command palette | <kbd>Ctrl</kbd> <kbd>K</kbd> | <kbd>⌘</kbd> <kbd>K</kbd> | `view.palette` |
 | Show or hide the queue | <kbd>Ctrl</kbd> <kbd>J</kbd> | <kbd>⌘</kbd> <kbd>J</kbd> | `view.queue` |
-| Show or hide the [full-screen lyrics](lyrics.md#full-screen-lyrics) | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F</kbd> | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>F</kbd> | `view.lyricsStage` |
 | Mini player | <kbd>Ctrl</kbd> <kbd>M</kbd> | <kbd>⌘</kbd> <kbd>M</kbd> | `view.mini` |
 | [Keep the window on top, or not](desktop.md#keep-the-window-on-top) | none | none | `view.keepOnTop` |
 | Collapse or expand the sidebar | <kbd>Ctrl</kbd> <kbd>B</kbd> | <kbd>⌘</kbd> <kbd>B</kbd> | `view.sidebar` |
@@ -392,7 +392,7 @@ while you're not typing in a text field. The ID is the command's name in
 | Reload add-ons | none | none | `addons.reload` |
 | Open the settings file | none | none | `settings.openFile` |
 | Theme: *name*, one for each theme | none | none | `theme.<theme id>` |
-| Lyrics style: *name*, one for each [style of the full-screen lyrics](lyrics.md#full-screen-lyrics) | none | none | `lyrics.style.<style id>` |
+| Lyrics style: *name*, one for each [lyrics style](lyrics.md#lyrics-style) | none | none | `lyrics.style.<style id>` |
 
 Plugins' commands follow, with the keys their plugin gives them, if any.
 

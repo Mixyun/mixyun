@@ -331,13 +331,13 @@ phone's, as every iPhone and Android phone, and a foldable closed. The main
 window asks MyGo's `SetOrientations` for portrait there, on Android and on
 iPhones alike, as its size first shows and again as it changes, so a
 foldable opened turns, and closed stays upright again. A tablet's screen is
-left to the system. iPhones' Info.plist keeps both ways (`ios.orientations`),
-as iOS never turns to a way it leaves out, for the lyrics stage on its side
-(#916): while the stage shows, a phone may turn every way, for its lines
-to run across the screen held on its side, and the window asks again as
-it opens and closes (`orientationState.stage`). The stage shows over
-either layout, so the phone on its side lays out two panes beneath it;
-closed, the phone is held upright again, which turns its screen back.
+left to the system.
+
+The mobile app offers full-screen lyrics in windows at least 600 DIPs
+wide. A window can start narrow and expand,
+so the mobile shell installs the stage listeners on startup and checks
+its current layout when opening the stage. Folding back to a narrow
+layout closes the stage.
 Android 16 may turn a large screen whatever an app asks, which
 tablets need not mind: their window is laid out by its width.
 `orientation_test.go` stands in for the screen and the system.

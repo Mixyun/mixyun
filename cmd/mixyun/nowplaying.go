@@ -175,7 +175,7 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 								})
 								s.videoToggle()
 								s.highlightButton()
-								if !t.IsEpisode() {
+								if !t.IsEpisode() && s.stageAvailable() {
 									stage := s.iconButton("now-stage", "expand", locales.LyricsFullScreen(), false, 18)
 									stage.Style(style.Opacity(func() float32 {
 										if s.nowControls.active && !s.nowControls.vis.Get() && !stage.FocusVisible() {

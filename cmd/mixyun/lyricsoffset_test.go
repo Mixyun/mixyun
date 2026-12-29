@@ -15,6 +15,7 @@ import (
 )
 
 func TestLyricLineKeys(t *testing.T) {
+	asLargeScreen(t)
 	s, tt := sungOn(t, "/now-playing", "en", stageSong, 15200*time.Millisecond)
 	s.set.LyricsOffset = 500
 	press := func(key ui.Key, want time.Duration) {

@@ -558,7 +558,10 @@ func TestPaletteSearchesSettings(t *testing.T) {
 	if slices.Contains(texts, "Show or hide the lyrics") {
 		t.Error("the palette still offers the lyrics sidebar")
 	}
-	if a, b := slices.Index(texts, "Show or hide the full-screen lyrics"), slices.Index(texts, "Search the settings for “lyrics”"); a < 0 || b < a {
+	if slices.Contains(texts, "Show or hide the full-screen lyrics") {
+		t.Error("the desktop palette offers full-screen lyrics")
+	}
+	if a, b := slices.Index(texts, "Lyrics style: Custom"), slices.Index(texts, "Search the settings for “lyrics”"); a < 0 || b < a {
 		t.Errorf("the palette shows %q", texts)
 	}
 }
