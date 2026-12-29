@@ -79,6 +79,7 @@ func (e *Engine) Stage(ctx context.Context, url, cacheKey string) Replacement {
 		case r.space <- struct{}{}:
 		default:
 		}
+		e.clearMix()
 		next.speed = old.speed
 		next.inheritSkips(old)
 		e.decks[e.active] = next

@@ -142,7 +142,10 @@ A radio plays tracks like one you choose, from YouTube Music.
 ## Crossfade and gapless playback
 
 - **Crossfade,** in Settings › Playback › Sound: tracks overlap by 0 to 12 seconds, the next fading in as the one before fades out. It's off by default.
-- **With Crossfade off,** the next track starts as the one before ends: Mixyun finds the next track a second into the one playing and loads it ahead, so skipping ahead is quick too.
+- **Automix**, in the same group, aligns the incoming song to the beat. It is off by default. Choose a maximum of 4, 8, 16 or 32 bars for a beat-matched blend. The next song eases back to your playback speed. **Match keys** optionally shifts the outgoing pitch by up to two semitones.
+- When the tempos are far apart, Automix can loop instrumental bars as the tempo changes. It uses synced lyrics or an instrumental tag to find these passages. The seek marker, countdown and Track info show the upcoming transition. Seeking or skipping ends it.
+- Crossfades skip measured leading and trailing silence. If a song is short, the beat is uncertain or analysis is unavailable, Automix uses your crossfade length (6 seconds at zero). Analysis uses local files and buffered audio. For range-based sources such as plugins, Automix can request additional audio and lyrics. The desktop and phone skip extra audio requests on metered connections.
+- **With Crossfade and Automix off,** the next track starts as the one before ends: Mixyun finds the next track a second into the one playing and loads it ahead, so skipping ahead is quick too.
 - **A pause in a song's last seconds** holds, with Crossfade on: the next song doesn't fade in a moment later.
 - **A next song that loads late** holds the fade: the song playing keeps its volume until the next one's audio comes, and the next fades in from silence then, or starts at full volume with under half a second of the one before left. A pause during the fade holds it too, however long.
 - **Spotify songs that play in Mixyun itself** follow one another without a gap, as Spotify goes on to the next by itself, and a YouTube Music song after them starts without a wait.

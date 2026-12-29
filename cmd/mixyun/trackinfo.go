@@ -217,13 +217,39 @@ func (s *shell) trackInfoBody(t media.Track, l *loaded[app.TrackInfo]) {
 		ui.Text(l.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
 		return
 	}
-	s.infoRows(trackFacts(t, l.value))
+	rows := trackFacts(t, l.value)
+	if st := s.p.State(); st.Mix.At > 0 {
+		if cur, ok := st.Current(); ok && cur.Track.ID == t.ID {
+			rows = append(rows, infoRow{label: locales.AutomixTitle(), value: mixDescription(st.Mix)})
+		}
+	}
+	s.infoRows(rows)
 	s.streamCopy(l.value.Stream)
 	if rows := tagRows(l.value); len(rows) > 0 {
 		ui.Text(k.sentence(locales.TrackInfoTags())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
 		s.infoRows(rows)
 	}
 	s.trackCopies(t, l.value)
+}
+
+func mixDescription(p audio.MixPlan) string {
+	mode := locales.AutomixOnBeat()
+	switch p.Mode {
+	case audio.Fade:
+		return locales.AutomixFade()
+	case audio.Matched:
+		mode = locales.AutomixMatched()
+	case audio.LoopMix:
+		mode = locales.AutomixLoop()
+	}
+	if p.Bars == 0 {
+		return mode
+	}
+	text := locales.AutomixPlan(mode, strconv.FormatFloat(p.BPM, 'f', 1, 64), p.Bars)
+	if p.Shift != 0 {
+		text = locales.AutomixShift(text, strconv.Itoa(p.Shift))
+	}
+	return text
 }
 
 // trackByline is the artists and the album of t, as "M83 · Hurry Up,

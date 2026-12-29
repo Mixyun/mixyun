@@ -130,6 +130,7 @@ type Model struct {
 	Buffering    *ui.Signal[bool]
 	Waiting      *ui.Signal[bool]
 	Error        *ui.Signal[string]
+	MixAt        *ui.Signal[time.Duration]
 	Position     *ui.Signal[time.Duration]
 	SeekRevision *ui.Signal[uint64]
 	Duration     *ui.Signal[time.Duration]
@@ -163,6 +164,7 @@ func New(p *player.Player, dispatch Dispatch) *Model {
 	m := &Model{
 		player:       p,
 		dispatch:     dispatch,
+		MixAt:        ui.NewSignal(time.Duration(0)),
 		Current:      ui.NewSignal(Entry{}),
 		Track:        ui.NewSignalFunc(TrackSnapshot{}, equalTrack),
 		Queue:        ui.NewSignalFunc(QueueSnapshot{}, equalQueue),
@@ -279,6 +281,7 @@ func (m *Model) publish(bits uint8, st player.State, initial bool) {
 				Repeat:  st.Repeat,
 			})
 		}
+		m.MixAt.Set(st.Mix.At)
 		m.Playing.Set(st.Playing)
 		m.Loading.Set(st.Loading)
 		m.Buffering.Set(st.Buffering)

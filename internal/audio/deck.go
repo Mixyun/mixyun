@@ -298,7 +298,7 @@ func (d *deck) rate() float64 {
 // stretch may hold back from what it read: on the audio thread.
 func (d *deck) heard() int64 {
 	r := d.ring.Load()
-	return r.start + d.stretch.position(r)
+	return r.start + r.trackFrame(d.stretch.position(r))
 }
 
 // pending reports whether the deck has more of r to play than r holds: on
@@ -330,7 +330,7 @@ func (d *deck) faded() bool {
 		return true
 	}
 	r := d.ring.Load()
-	return d.gain.value == 0 && d.gain.target == 0 || r.done.Load() && r.readable() == 0 && !d.pending(r)
+	return d.gain.value == 0 && d.gain.target == 0 || r.ended() && r.readable() == 0 && !d.pending(r)
 }
 
 // failure returns why the deck failed, or nil.
