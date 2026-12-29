@@ -415,3 +415,58 @@ func TestTasteTouchAndRange(t *testing.T) {
 		t.Fatal("cleared history still on screen")
 	}
 }
+
+// A finger starting inside the chart can still scroll to the rest of Stats.
+func TestTastePhoneScroll(t *testing.T) {
+	s := tasteShell(t, tastePlays())
+	tt := testerOf(t, s, 390, 844)
+	t.Cleanup(tt.Close)
+	showTaste(s, tt)
+	m := tasteMap(t, s, tt)
+	bounds := func() ui.Rect {
+		r, ok := tt.Find(locales.StatsTasteLabel(len(m.Stars)))
+		if !ok {
+			t.Fatal("missing plot")
+		}
+		return r
+	}
+	tt.Scroll(tastePoint(195, 320), 0, bounds().Y-200)
+	tt.Advance(time.Second)
+	before := bounds()
+	if before.Y < 0 || before.Y+before.H > 780 {
+		t.Fatalf("map not in view: %+v", before)
+	}
+	start := tastePoint(before.X+before.W/2, before.Y+before.H/2)
+	tt.FingerDown(start)
+	for i := 1; i <= 6; i++ {
+		start.Y -= 14
+		tt.FingerMove(start)
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.FingerUp(start)
+	tt.Frame()
+	if after := bounds(); after.Y >= before.Y-20 || s.taste.focus.Peek() != 0 || s.taste.edge.Peek() != 0 {
+		t.Errorf("drag moved the plot from %v to %v, selected %d/%d", before, after, s.taste.focus.Peek(), s.taste.edge.Peek())
+	}
+}
+
+func TestTasteChangeYear(t *testing.T) {
+	plays := tastePlays()
+	plays = append(plays, library.Play{Track: tasteTrack("old", "One", "Two", "Three"), PlayedAt: tasteNow.AddDate(-1, 0, 0)})
+	s := tasteShell(t, plays)
+	tt := testerOf(t, s, 1280, 2400)
+	t.Cleanup(tt.Close)
+	s.statsRange = len(statsRanges)
+	show(s, tt, "/stats")
+	if got := len(tasteMap(t, s, tt).Stars); got != 4 {
+		t.Fatalf("2026 has %d stars", got)
+	}
+	click(t, s, tt, "2025")
+	if got := tasteMap(t, s, tt); len(got.Stars) != 3 || got.Stars[0].Artist.Name != "One" {
+		t.Fatalf("wrong 2025 stars: %+v", got.Stars)
+	}
+	click(t, s, tt, "2026")
+	if got := len(tasteMap(t, s, tt).Stars); got != 4 {
+		t.Fatalf("2026 has %d stars on return", got)
+	}
+}
