@@ -253,6 +253,9 @@ func (c *Collection) ClearHistory() error { return c.a.library.ClearHistory() }
 // Stats sums up the plays of the last days, or of all time when days is 0.
 func (c *Collection) Stats(days int) library.Stats { return c.a.library.Stats(days) }
 
+// TasteMap groups artists from the counted plays in a stats window or year.
+func (c *Collection) TasteMap(r library.TasteRange) library.TasteMap { return c.a.library.TasteMap(r) }
+
 // Daily returns the plays and minutes of each of the last n days.
 func (c *Collection) Daily(n int) []library.DayPlays { return c.a.library.Daily(n) }
 

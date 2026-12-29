@@ -18,6 +18,7 @@ type statsMemo struct {
 	mu     sync.Mutex
 	stamp  memoStamp
 	stats  map[statsKey]Stats
+	taste  map[tasteKey]TasteMap
 	daily  map[statsKey][]DayPlays
 	recaps map[recapKey]Recap
 	years  map[*time.Location][]int
@@ -56,7 +57,7 @@ func (l *Library) stampOf(v playsView) memoStamp {
 func memoized[K comparable, V any](m *statsMemo, stamp memoStamp, memos *map[K]V, key K, build func() V) V {
 	m.mu.Lock()
 	if m.stamp != stamp {
-		m.daily = nil
+		m.daily, m.taste = nil, nil
 		m.stamp, m.stats, m.recaps, m.years, m.counts = stamp, nil, nil, nil, nil
 	}
 	if v, ok := (*memos)[key]; ok {
