@@ -62,11 +62,12 @@ func (c *Collection) SetLiked(ctx context.Context, track media.Track, liked bool
 // LikeTracks adds tracks that are not yet liked to Mixyun's Liked songs in
 // one update, keeping their order, and returns how many were added.
 func (c *Collection) LikeTracks(tracks []media.Track) (int, error) {
-	songs := make([]media.Track, len(tracks))
-	for i, t := range tracks {
-		songs[i] = c.a.asSong(t)
-	}
-	return c.a.library.LikeAll(songs)
+	return c.a.library.LikeAll(c.a.asSongs(tracks))
+}
+
+// UnlikeTracks only changes Mixyun's local collection, like LikeTracks.
+func (c *Collection) UnlikeTracks(tracks []media.Track) (int, error) {
+	return c.a.library.UnlikeAll(c.a.asSongs(tracks))
 }
 
 // syncSpotifyLike saves a Spotify track to the user's Spotify library, or

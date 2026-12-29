@@ -411,6 +411,7 @@ type shell struct {
 	likedRequests                 map[string]*likedRequest
 	pluginSourceRevision          uint64
 	pluginLikeBusy                bool
+	localLikesBusy                bool
 	pluginQR                      *pluginQRDialog
 	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
