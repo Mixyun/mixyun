@@ -23,6 +23,7 @@ type interactiveSearch struct {
 	retrying        map[media.Source]bool
 	result          *loaded[app.SearchResponse]
 	activePlay      searchPlayTarget
+	pages           map[media.Source]searchPageState
 	// rev wakes the search page's retained results subtree as progressive
 	// updates arrive directly on the run.
 	rev ui.Signal[uint64]
@@ -86,6 +87,17 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 		s.showing[key] = true
 		if s.searchRun != nil && s.searchRun.result == cached {
 			return cached, s.searchRun
+		}
+		// A cached first page can be continued without repeating the search.
+		for _, results := range cached.value.Additional {
+			if results.NextTracks != nil {
+				s.stopSearch()
+				ctx, cancel := context.WithCancel(context.Background())
+				s.searchRun = &interactiveSearch{
+					query: query, location: ui.Untrack(s.router.Location), ctx: ctx, cancel: cancel, result: cached,
+				}
+				return cached, s.searchRun
+			}
 		}
 		return cached, nil
 	}

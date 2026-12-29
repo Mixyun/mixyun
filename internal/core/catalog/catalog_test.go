@@ -182,3 +182,16 @@ func TestSearchTimeoutReleasesQueuedSource(t *testing.T) {
 		}
 	})
 }
+
+func TestNextPageTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		page, err := NextPage(t.Context(), media.SearchResults{NextTracks: func(ctx context.Context) (media.SearchResults, error) {
+			<-ctx.Done()
+			return media.SearchResults{Tracks: []media.Track{{ID: "late"}}}, nil
+		}})
+		if !errors.Is(err, context.DeadlineExceeded) || len(page.Tracks) != 0 || time.Since(start) != sourceTimeout {
+			t.Fatalf("late page: %+v, %v", page, err)
+		}
+	})
+}

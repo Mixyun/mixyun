@@ -366,7 +366,8 @@ func (s *shell) searchPage(q string) {
 						s.trackList("results", tracks, o)
 					}
 				})
-				if activePlay != nil && target.trackID != "" && target != *activePlay {
+				if pivot == "songs" {
+					s.moreSearchSongs(runSig)
 				}
 			}
 			// Videos are YouTube's own, as DJ sets and live recordings, which

@@ -5777,6 +5777,30 @@
   },
   "searchGroupVideo": "Video",
   "searchIntro": "Search across your enabled music sources.",
+  "searchMoreRefresh": "{source} changed · Refresh search",
+  "@searchMoreRefresh": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMoreRetry": "Retry loading more from {source}",
+  "@searchMoreRetry": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMoreSongs": "More songs from {source}",
+  "@searchMoreSongs": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "searchNoSongs": "No songs match.",
   "searchNoVideos": "No videos match.",
   "searchOnlyYouTubeVideos": "Only YouTube Music has videos.",

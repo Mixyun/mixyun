@@ -314,6 +314,19 @@ export type SourceErrorCode =
   | "RATE_LIMITED" | "NOT_FOUND" | "UNAVAILABLE" | "PERMISSION_DENIED"
   | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR";
 
+/** Each continuation asks the same source for more songs, with the same query. */
+export interface SourceSearchOptions {
+  limit: number;
+  /** Absent on the first page. Pass opaque cursors through unchanged. */
+  cursor?: string;
+}
+export type SourceSearchResult = Track[] | {
+  tracks: Track[];
+  playlists?: Playlist[];
+  /** Omit at the end. At most 512 UTF-8 bytes. Never include credentials. */
+  nextCursor?: string;
+};
+
 /** The current account's access to one recording. `playable` means full
  * access is confirmed but its billing category is not disclosed. */
 export interface SourceAvailability {
@@ -424,7 +437,7 @@ export interface MixMusicAPI {
       name: string;
       hosts: string[];
       selectQuality?: boolean;
-      search(query: string): Track[] | { tracks: Track[]; playlists?: Playlist[] } | Promise<Track[] | { tracks: Track[]; playlists?: Playlist[] }>;
+      search(query: string, options?: SourceSearchOptions): SourceSearchResult | Promise<SourceSearchResult>;
       resolve(track: Track, options?: { quality: "best" | "saver" }): {
         qualityReport?: QualityReport;
         url: string;

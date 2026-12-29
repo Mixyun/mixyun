@@ -246,6 +246,38 @@ it. A source that supplies `lyrics` answers lyrics for its own tracks before
 the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
 callback does not re-enter plugin sources. Search results may also be read
 with `await api.sources.search("example", "query")`.
+#### More songs in search
+
+`search(query, { limit, cursor })` gets the same query for each page. The
+first call omits `cursor`. A source can return an array for a single page,
+or an object with `tracks` and an optional `nextCursor`. For example, a
+source with numeric offsets can implement the callback like this:
+
+```js
+async function search(query, { limit, cursor = "0" }) {
+  const offset = Number(cursor);
+  const { rows, total } = await findSongs(query, offset, Math.min(limit, 25));
+  const next = offset + rows.length;
+  return {
+    tracks: rows.map(toTrack),
+    nextCursor: rows.length && next < total ? String(next) : undefined,
+  };
+}
+```
+
+Advance by the service's raw rows or page number, before filtering or
+merging recordings. Keep the cursor opaque, free of credentials and at most
+512 UTF-8 bytes, without NUL, CR or LF. Omit it on the final page. The
+host keeps it in memory for that source, query and account session. It
+accepts up to 50 songs per page and 20 pages per source. Only the first
+page contributes playlist summaries.
+
+The desktop **Songs** tab lets the user request another page from one
+source. Failed requests leave existing rows visible and can be retried.
+An empty page, a repeated cursor or a page without new track IDs ends
+pagination. Leaving the search cancels outstanding requests. Other clients
+and one-shot searches still get the first page.
+
 ### Source errors and diagnostics
 
 A music source can throw or reject with an `Error` carrying a `code`:

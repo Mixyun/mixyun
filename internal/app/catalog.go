@@ -106,7 +106,7 @@ func (c *Catalog) searchFuncs() catalog.SearchFuncs {
 		fn.Register(source, func(ctx context.Context, q string) (media.SearchResults, error) {
 			results, err := c.a.PluginSources().SearchCatalog(ctx, source, q)
 			out := emptyResults()
-			out.Tracks, out.Playlists = results.Tracks, results.Playlists
+			out.Tracks, out.Playlists, out.NextTracks = results.Tracks, results.Playlists, results.NextTracks
 			return out, err
 		})
 	}

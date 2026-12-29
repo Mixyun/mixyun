@@ -35,7 +35,7 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const songID = "186016"
-	var injectFailure atomic.Bool
+	var injectFailure, nextPage atomic.Bool
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
 	var changes atomic.Int32
@@ -103,9 +103,13 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 				fmt.Fprint(w, `{"code":301}`)
 				return
 			}
+			if nextPage.Load() {
+				fmt.Fprint(w, `{"code":200,"result":{"songCount":2,"songs":[{"id":999,"name":"Next","al":{"id":1}}]}}`)
+				return
+			}
 			searched.Store(true)
 			weapiOK.Store(formErr == nil && values.Get("params") != "" && len(values.Get("encSecKey")) == 256)
-			fmt.Fprintf(w, `{"code":200,"result":{"songs":[{"id":%s,"name":"晴天","ar":[{"id":6452,"name":"周杰伦"}],"al":{"id":18900,"name":"叶惠美","picUrl":"https://p1.music.126.net/cover.jpg"},"dt":269000}]}}`, songID)
+			fmt.Fprintf(w, `{"code":200,"result":{"songCount":2,"songs":[{"id":%s,"name":"晴天","ar":[{"id":6452,"name":"周杰伦"}],"al":{"id":18900,"name":"叶惠美","picUrl":"https://p1.music.126.net/cover.jpg"},"dt":269000}]}}`, songID)
 		case "/eapi/song/enhance/player/url/v1":
 			resolved.Store(true)
 			eapiOK.Store(formErr == nil && strings.HasPrefix(form, "params=") && !strings.Contains(form, " "))
@@ -183,9 +187,19 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Code != "AUTH_EXPIRED" {
 		t.Fatalf("source error: %v", err)
 	}
-	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
+	first, err := h.a.PluginSources().SearchCatalog(t.Context(), source, "晴天")
+	tracks := first.Tracks
 	if err != nil || len(tracks) != 1 || !searched.Load() || !weapiOK.Load() {
 		t.Fatalf("search = %+v, %v, searched=%v weapi=%v", tracks, err, searched.Load(), weapiOK.Load())
+	}
+	if first.NextTracks == nil {
+		t.Fatal("missing next page")
+	}
+	nextPage.Store(true)
+	next, err := first.NextTracks(t.Context())
+	nextPage.Store(false)
+	if err != nil || len(next.Tracks) != 1 || next.Tracks[0].ID != media.ID(source, "999") || next.NextTracks != nil {
+		t.Fatalf("next page: %+v, %v", next, err)
 	}
 	track := tracks[0]
 	if track.ID != "pl:netease/netease:"+songID || track.Source != source || track.Title != "晴天" ||
