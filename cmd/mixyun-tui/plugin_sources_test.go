@@ -493,8 +493,8 @@ func TestRemoteTUIAndDesktopIPCPluginSources(t *testing.T) {
 	badFail.Store(true)
 
 	removeGood, err := a.PluginSources().RegisterCatalog("remote", "Remote", "good", "Remote Good", []string{"*.example.com"},
-		func(_ context.Context, q string) (media.SearchResults, error) {
-			return media.SearchResults{Playlists: []media.Playlist{{ID: "mix", Title: "Plugin mix"}}, Tracks: []media.Track{{
+		func(_ context.Context, q, _ string) (pluginsources.SearchPage, error) {
+			return pluginsources.SearchPage{Playlists: []media.Playlist{{ID: "mix", Title: "Plugin mix"}}, Tracks: []media.Track{{
 				ID: media.PluginSourceID("remote", "good", "r1"), Source: goodSrc,
 				Title: "Remote Plugin " + q, Artists: []media.Ref{{Name: "Remote Band"}}, DurationMs: 180000,
 			}}}, nil

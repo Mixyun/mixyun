@@ -23582,6 +23582,42 @@ func (msgs Messages) SearchIntro() string {
 	return Catalog.Format(msgs.locale, "searchIntro", nil)
 }
 
+// SearchMoreRefresh says "{source} changed · Refresh search"
+// in the language the app shows.
+func SearchMoreRefresh(source string) string {
+	return Catalog.Say("searchMoreRefresh", map[string]any{"source": source})
+}
+
+// SearchMoreRefresh says "{source} changed · Refresh search"
+// in the language of msgs.
+func (msgs Messages) SearchMoreRefresh(source string) string {
+	return Catalog.Format(msgs.locale, "searchMoreRefresh", map[string]any{"source": source})
+}
+
+// SearchMoreRetry says "Retry loading more from {source}"
+// in the language the app shows.
+func SearchMoreRetry(source string) string {
+	return Catalog.Say("searchMoreRetry", map[string]any{"source": source})
+}
+
+// SearchMoreRetry says "Retry loading more from {source}"
+// in the language of msgs.
+func (msgs Messages) SearchMoreRetry(source string) string {
+	return Catalog.Format(msgs.locale, "searchMoreRetry", map[string]any{"source": source})
+}
+
+// SearchMoreSongs says "More songs from {source}"
+// in the language the app shows.
+func SearchMoreSongs(source string) string {
+	return Catalog.Say("searchMoreSongs", map[string]any{"source": source})
+}
+
+// SearchMoreSongs says "More songs from {source}"
+// in the language of msgs.
+func (msgs Messages) SearchMoreSongs(source string) string {
+	return Catalog.Format(msgs.locale, "searchMoreSongs", map[string]any{"source": source})
+}
+
 // SearchNoSongs says "No songs match."
 // in the language the app shows.
 func SearchNoSongs() string {

@@ -26,7 +26,8 @@ import (
 )
 
 const (
-	maxSearchTracks = 50
+	// MaxSearchTracks bounds each page supplied by a plugin.
+	MaxSearchTracks = 50
 	maxCachedTracks = 1024
 	maxHosts        = 16
 	heldLifetime    = 30 * time.Minute
@@ -130,7 +131,13 @@ type Audio struct {
 // the bridge namespaces and validates the tracks.
 type SearchFunc func(ctx context.Context, query string) ([]media.Track, error)
 
-type CatalogSearchFunc func(context.Context, string) (media.SearchResults, error)
+type SearchPage struct {
+	Tracks     []media.Track    `json:"tracks"`
+	Playlists  []media.Playlist `json:"playlists"`
+	NextCursor string           `json:"nextCursor"`
+}
+
+type CatalogSearchFunc func(ctx context.Context, query, cursor string) (SearchPage, error)
 
 // ResolveFunc resolves one canonical track to its temporary audio address.
 // The requested stream quality is on ctx, as Quality(ctx).
@@ -276,9 +283,9 @@ func (r *Registry) Register(plugin, pluginName, id, name string, hosts []string,
 	if search == nil {
 		return nil, errors.New("a source needs search and resolve functions")
 	}
-	return r.RegisterCatalog(plugin, pluginName, id, name, hosts, func(ctx context.Context, q string) (media.SearchResults, error) {
+	return r.RegisterCatalog(plugin, pluginName, id, name, hosts, func(ctx context.Context, q, _ string) (SearchPage, error) {
 		tracks, err := search(ctx, q)
-		return media.SearchResults{Tracks: tracks}, err
+		return SearchPage{Tracks: tracks}, err
 	}, resolve, options...)
 }
 
@@ -409,31 +416,63 @@ func (r *Registry) Search(ctx context.Context, source media.Source, query string
 	return results.Tracks, err
 }
 
+// SearchCatalog loads one page. Continuations keep the original query and
+// account revision, never an Entry or a plugin runtime, in the search cache.
 func (r *Registry) SearchCatalog(ctx context.Context, source media.Source, query string) (media.SearchResults, error) {
-	query = strings.TrimSpace(query)
-	out := media.SearchResults{Tracks: []media.Track{}, Playlists: []media.Playlist{}}
+	query = truncateUTF8(strings.TrimSpace(query), 200)
 	if query == "" {
-		return out, nil
+		return emptySearch(), nil
 	}
-	if len(query) > 200 {
-		query = truncateUTF8(query, 200)
+	return r.searchPage(ctx, source, query, 0, nil)
+}
+
+func emptySearch() media.SearchResults {
+	return media.SearchResults{Tracks: []media.Track{}, Playlists: []media.Playlist{}}
+}
+
+const maxSearchPages = 20
+
+func (r *Registry) searchPage(ctx context.Context, source media.Source, query string, revision uint64, cursors []string) (media.SearchResults, error) {
+	if err := ctx.Err(); err != nil {
+		return emptySearch(), err
 	}
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return out, ErrDisabled
-	}
-	results, err := entry.search(ctx, query)
+	entry, rev, err := r.accountEntry(source)
 	if err != nil {
-		return out, err
+		return emptySearch(), err
 	}
-	out.Tracks = sanitizeTracks(entry, results.Tracks, maxSearchTracks)
-	if entry.Playlist {
-		out.Playlists = playlistSummaries(entry, results.Playlists, maxSearchTracks)
+	if len(cursors) > 0 && revision != rev {
+		return emptySearch(), ErrAccountChanged
+	}
+	cursor := ""
+	if len(cursors) > 0 {
+		cursor = cursors[len(cursors)-1]
+	}
+	page, err := entry.search(ctx, query, cursor)
+	if err != nil {
+		return emptySearch(), err
+	}
+	out := emptySearch()
+	out.Tracks = sanitizeTracks(entry, page.Tracks, MaxSearchTracks)
+	if entry.Playlist && len(cursors) == 0 {
+		out.Playlists = playlistSummaries(entry, page.Playlists, MaxSearchTracks)
+	}
+	next := page.NextCursor
+	if len(out.Tracks) > 0 && len(cursors)+1 < maxSearchPages && next != "" && !slices.Contains(cursors, next) {
+		history := append(slices.Clip(cursors), next)
+		out.NextTracks = func(ctx context.Context) (media.SearchResults, error) {
+			return r.searchPage(ctx, source, query, rev, history)
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return emptySearch(), err
+	}
+	if r.bySource[source] != entry || entry.accountRevision != rev {
+		return emptySearch(), ErrAccountChanged
 	}
 	if len(out.Tracks) > 0 {
-		r.rememberTracks(entry, out.Tracks)
+		r.rememberTracksLocked(out.Tracks)
 	}
 	return out, nil
 }
@@ -1014,7 +1053,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 	if err != nil {
 		return nil, err
 	}
-	out := sanitizeTracks(entry, tracks, maxSearchTracks)
+	out := sanitizeTracks(entry, tracks, MaxSearchTracks)
 	if len(out) > 0 {
 		r.rememberTracks(entry, out)
 	}
@@ -1045,7 +1084,7 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 	if err != nil {
 		return out, err
 	}
-	out = sanitizeTracks(entry, tracks, maxSearchTracks)
+	out = sanitizeTracks(entry, tracks, MaxSearchTracks)
 	if len(out) > 0 {
 		r.rememberTracks(entry, out)
 	}

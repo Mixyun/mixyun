@@ -7,6 +7,7 @@
 package media
 
 import (
+	"context"
 	"errors"
 	"strings"
 )
@@ -320,4 +321,7 @@ type SearchResults struct {
 	Albums    []Album    `json:"albums"`
 	Artists   []Artist   `json:"artists"`
 	Playlists []Playlist `json:"playlists"`
+
+	// NextTracks loads one more page for the same query and source. It is local to this process.
+	NextTracks func(context.Context) (SearchResults, error) `json:"-"`
 }
