@@ -42,9 +42,18 @@ func TestProvidersReplaceLegacySettingsAndDiscardRemovedCalls(t *testing.T) {
 func TestProviderCannotChangeRecordingSource(t *testing.T) {
 	r := New()
 	r.StartProviders(nil)
+	var completed, failed int
+	observe := func(name string) func(*error) {
+		return func(err *error) {
+			completed++
+			if *err != nil {
+				failed++
+			}
+		}
+	}
 	remove, err := r.RegisterProvider("youtube-music", func(context.Context, string, any) (json.RawMessage, error) {
 		return json.Marshal("file")
-	})
+	}, observe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,5 +61,8 @@ func TestProviderCannotChangeRecordingSource(t *testing.T) {
 	st := r.WithProviders(settings.Settings{})
 	if _, err := r.Playback(t.Context(), media.Track{ID: "yt:song"}, st, true); err == nil || errors.Is(err, ErrProviderMissing) {
 		t.Fatalf("expected rejection of a cross-source route, got %v", err)
+	}
+	if completed != 1 || failed != 1 {
+		t.Fatalf("completed=%d failed=%d", completed, failed)
 	}
 }

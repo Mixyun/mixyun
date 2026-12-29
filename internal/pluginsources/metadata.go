@@ -110,18 +110,25 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 		return
 	}
 	var rows []Metadata
+	var batchErr error
 	if entry.metadataBatch != nil {
-		result, err := entry.metadataBatch(ctx, slices.Clone(ids))
-		if err != nil {
+		defer entry.measure.start("metadataBatch")(&batchErr)
+		rows, batchErr = entry.metadataBatch(ctx, slices.Clone(ids))
+		if batchErr != nil {
 			return
 		}
-		rows = result
 	} else {
 		for _, id := range ids {
 			if snapshot.check(ctx, r, entry) != nil {
 				return
 			}
+			finish := entry.measure.start("metadata")
 			m, err := entry.metadata(ctx, id)
+			if stale := snapshot.check(ctx, r, entry); stale != nil {
+				finish(&stale)
+				return
+			}
+			finish(&err)
 			if err == nil {
 				m.ID = id
 				rows = append(rows, m)
@@ -130,7 +137,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if snapshot.checkLocked(ctx, r, entry) != nil {
+	if batchErr = snapshot.checkLocked(ctx, r, entry); batchErr != nil {
 		return
 	}
 	if entry.details == nil {

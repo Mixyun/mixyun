@@ -404,11 +404,13 @@ In **Settings → Plugins**, select the information icon beside a plugin.
 The snapshot shows its status, uptime, queued work and each registered
 source’s capabilities, including those never used. Each source callback
 used by this instance has counts of completed, failed and pending calls and
-mean elapsed time including queueing and response decoding. A failure shows
+mean elapsed time including queueing, decoding and host validation. A failure shows
 its category until the next successful call to that capability. Cancellation
 is excluded. Calls across a plugin's sources are grouped by callback name.
-A missing lyric is a normal result. The report covers the bridge through
-response decoding; later playback and catalog validation are separate.
+A missing lyric is a normal result. Rejected responses (including invalid audio addresses,
+recording mismatches and malformed pages) count once as INVALID_RESPONSE.
+Results discarded after an account change do not affect health. Playing the
+validated stream is a separate operation.
 
 Refresh reads the counters locally. Copy copies the displayed snapshot,
 including the plugin ID and version, without request arguments, responses,

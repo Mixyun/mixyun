@@ -37,7 +37,7 @@ func (r *Registry) PlaylistStart(ctx context.Context, source media.Source, id st
 	return r.playlistPage(ctx, source, id, pageTrail{})
 }
 
-func (r *Registry) playlistPage(ctx context.Context, source media.Source, id string, p pageTrail) (media.Playlist, error) {
+func (r *Registry) playlistPage(ctx context.Context, source media.Source, id string, p pageTrail) (_ media.Playlist, err error) {
 	e, p, err := p.begin(ctx, r, source)
 	if err != nil {
 		return media.Playlist{}, err
@@ -48,6 +48,7 @@ func (r *Registry) playlistPage(ctx context.Context, source media.Source, id str
 	if !media.ValidPluginNative(id) {
 		return media.Playlist{}, media.ErrBadID
 	}
+	defer e.measure.start("playlistPage")(&err)
 	raw, err := e.playlistPage(ctx, id, p.cursor())
 	if err != nil {
 		return media.Playlist{}, err
