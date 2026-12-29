@@ -232,10 +232,28 @@ surfaces on hosts that expose `api.sources.nativeSlots`:
   both the host's built-in and contributed tags. `liked` is the special tag for
   personal favorites. Return an empty list for tags the source cannot serve.
   Mixyun ranks the shared pool and applies its recommendation preferences.
+  The personal mix never sends the tag `personal` or the listener's profile
+  to a plugin. It picks a seed from that source's local likes and recent
+  plays, falling back to a saved track from the same service. It calls
+  `radio(track)` or, if absent, searches that source for the artist. Empty
+  radio results are respected; failed radio calls leave likes available.
+  For sources with authentication, the host checks the account before
+  reading personal likes. Switching accounts invalidates in-flight results.
 - `home()` can supply native Home shelves with a stable `key`, a `title`,
   and `tracks` or `playlists` using source-local IDs. Playlist summaries
   require `playlist(id)`. The host displays personal playlists from `library`
   separately on Home, so `home()` can focus on recommendations and charts.
+  Use a track-only shelf with `key: "for-you"` for up to 40 personal picks.
+  Omit it when the account or service has no recommendations. Each source
+  has an eight-second budget, including up to 1.5 seconds for optional
+  `availabilityBatch` checks. The unified Home interleaves up to 60 candidates
+  and shows up to 20 ranked songs. The service filter retains the provider's
+  order. Keep daily playlist cards on a separate shelf so they remain visible.
+  Matching recordings share feedback. Known previews, blocked and unavailable
+  tracks are excluded. Among equally accessible copies a saved version choice
+  wins, followed in best-quality mode by the higher reported tier when both
+  were resolved recently. The host caches tiers in memory for 30 minutes per
+  account. Opening Home never asks `resolve` for an audio address.
 
 Sources using these surfaces can use the native navigation without registering
 plugin pages or sidebar items.

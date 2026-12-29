@@ -11686,6 +11686,18 @@ func (msgs Messages) HomeEditYouTubePlaylist() string {
 	return Catalog.Format(msgs.locale, "homeEditYouTubePlaylist", nil)
 }
 
+// HomeFeaturedTracks says "For you"
+// in the language the app shows.
+func HomeFeaturedTracks() string {
+	return Catalog.Say("homeFeaturedTracks", nil)
+}
+
+// HomeFeaturedTracks says "For you"
+// in the language of msgs.
+func (msgs Messages) HomeFeaturedTracks() string {
+	return Catalog.Format(msgs.locale, "homeFeaturedTracks", nil)
+}
+
 // HomeFilterEverything says "Everything"
 // in the language the app shows.
 func HomeFilterEverything() string {

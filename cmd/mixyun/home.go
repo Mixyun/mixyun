@@ -137,9 +137,9 @@ func (s *shell) homePage() {
 			for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
 				g := p.group
 				switch {
-				case p.shelf != nil:
+				case p.shelf != nil && !p.shelf.pending:
 					shown += s.showHomeShelf(p.shelf, source)
-				case !g.done:
+				case p.shelf != nil || !g.done:
 					if !pending {
 						s.loading()
 						pending = true

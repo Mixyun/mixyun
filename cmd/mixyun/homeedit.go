@@ -25,6 +25,7 @@ type homeArrange struct {
 	editing, resetting ui.Signal[bool]
 	focus              string
 	memos              map[string]*homeMemo
+	featuredVersion    string
 }
 
 // homeShelfDrag is a shelf of the list of Edit home dragged, by its key.

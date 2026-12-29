@@ -243,6 +243,7 @@ func (r *Registry) resetAccountLocked(entry *Entry) {
 	entry.accountRevision = r.revision
 	entry.details = nil
 	entry.access = nil
+	entry.quality = nil
 	for token, held := range r.held {
 		if held.Source == entry.Source {
 			delete(r.held, token)
@@ -337,8 +338,8 @@ func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.bySource[source] != entry || entry.accountRevision != rev {
-		return nil, ErrAccountChanged
+	if err := (pageTrail{revision: rev}).checkLocked(ctx, r, entry); err != nil {
+		return nil, err
 	}
 	r.rememberTracksLocked(cache)
 	return out, nil

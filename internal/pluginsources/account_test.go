@@ -140,6 +140,23 @@ func TestAccountReadsAfterSignOut(t *testing.T) {
 	if p, err := r.PersonalPlaylists(t.Context(), source); !errors.Is(err, ErrAccountChanged) || p != nil {
 		t.Fatalf("playlists: %+v, %v", p, err)
 	}
+	e.radio = func(context.Context, media.Track) ([]media.Track, error) {
+		logout()
+		return []media.Track{{ID: "song", Title: "Old"}}, nil
+	}
+	e.roam = func(context.Context, string) ([]media.Track, error) {
+		logout()
+		return []media.Track{{ID: "song", Title: "Old"}}, nil
+	}
+	if tracks, err := r.Radio(t.Context(), source, media.Track{}); !errors.Is(err, ErrAccountChanged) || tracks != nil {
+		t.Fatalf("radio: %+v, %v", tracks, err)
+	}
+	if tracks, err := r.Roam(t.Context(), source, "liked"); !errors.Is(err, ErrAccountChanged) || tracks != nil {
+		t.Fatalf("roam: %+v, %v", tracks, err)
+	}
+	if _, ok := r.LookupTrack(media.ID(source, "song")); ok {
+		t.Error("cached stale radio or roam result")
+	}
 	if h, err := r.Home(t.Context(), source); !errors.Is(err, ErrAccountChanged) || h != nil {
 		t.Fatalf("home: %+v, %v", h, err)
 	}
