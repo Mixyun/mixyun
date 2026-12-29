@@ -80,6 +80,7 @@ type Engine struct {
 	levels    [2]ramp // fade the decks in and out as they play and pause
 	active    int
 	fading    bool
+	mix       *transition
 	fadeFor   time.Duration // how long a crossfade lasts
 	fadeHeld  bool          // whether it holds, as the track fading in has no audio
 	paused    bool
@@ -184,6 +185,7 @@ func (e *Engine) wake() {
 // Preload loaded starts at once.
 func (e *Engine) Load(url string, cue Cue) error {
 	e.mu.Lock()
+	e.clearMix()
 	var stale []*deck
 	e.fading = false
 	e.follow = ""
@@ -242,6 +244,9 @@ func (e *Engine) Preload(url string) {
 	if e.fading || (e.decks[other] != nil && e.decks[other].url == url && e.decks[other].failure() == nil) {
 		e.mu.Unlock()
 		return
+	}
+	if e.mix != nil && !e.mix.started {
+		e.clearMix()
 	}
 	stale := e.decks[other]
 	if url == "" {
@@ -302,6 +307,7 @@ func (e *Engine) chain(nd *deck) {
 // ends as the track fading out faded out or ended.
 func (e *Engine) Crossfade(url string, d time.Duration, cue Cue) error {
 	e.mu.Lock()
+	e.clearMix()
 	e.follow, e.chained = "", false
 	from, to := e.active, 1-e.active
 	var stale []*deck
@@ -359,12 +365,12 @@ func (e *Engine) followFade(in *deck, r *ring, n int) {
 		e.fadeHeld = false
 		span := frames(e.fadeFor)
 		left, known := out.left()
-		if known {
+		if known && r.loop == nil {
 			span = min(span, left)
 		}
 		out.gain.over(0, span)
 		in.gain = ramp{}
-		if known && left < frames(lateFade) {
+		if known && r.loop == nil && left < frames(lateFade) {
 			in.gain = ramp{value: 1, target: 1}
 		} else {
 			in.gain.over(1, span)
@@ -437,6 +443,7 @@ func (e *Engine) Pause() {
 // Stop silences both decks and forgets their tracks.
 func (e *Engine) Stop() {
 	e.mu.Lock()
+	e.clearMix()
 	stale := []*deck{e.decks[0], e.decks[1]}
 	e.decks = [2]*deck{}
 	e.levels = [2]ramp{}
@@ -458,6 +465,7 @@ func (e *Engine) Stop() {
 // track that Preload loaded stays, for Load to take.
 func (e *Engine) Unload() {
 	e.mu.Lock()
+	e.clearMix()
 	stale := []*deck{e.decks[e.active]}
 	e.decks[e.active] = nil
 	if e.fading {
@@ -475,6 +483,16 @@ func (e *Engine) Unload() {
 // Seek moves the active deck to t. A live stream plays on where it is.
 func (e *Engine) Seek(t time.Duration) {
 	e.mu.Lock()
+	e.clearMix()
+	if e.fading {
+		other := 1 - e.active
+		stale := e.decks[other]
+		e.decks[other] = nil
+		e.levels[other] = ramp{}
+		e.fading, e.fadeHeld = false, false
+		e.decks[e.active].gain = ramp{value: 1, target: 1}
+		closeDecks([]*deck{stale})
+	}
 	d := e.decks[e.active]
 	if d != nil && d.live.Load() {
 		d = nil
@@ -496,7 +514,22 @@ func (e *Engine) Seek(t time.Duration) {
 func (e *Engine) SetSpeed(speed float64) {
 	e.mu.Lock()
 	if d := e.decks[e.active]; d != nil {
-		d.speed = clampSpeed(speed)
+		speed = clampSpeed(speed)
+		if m := e.mix; m != nil && m.started && m.plan.Speed != speed {
+			// Keep the same beat in the glide and scale the remaining fade.
+			scale := m.plan.Speed / speed
+			if m.elapsed < m.total {
+				m.elapsed = int64(float64(m.elapsed) * scale)
+				m.total = int64(float64(m.total) * scale)
+				e.fadeFor = duration(m.total - m.elapsed)
+				if e.fading && !e.fadeHeld {
+					d.gain.over(1, m.total-m.elapsed)
+					e.decks[1-e.active].gain.over(0, m.total-m.elapsed)
+				}
+			}
+			m.plan.Speed = speed
+		}
+		d.speed = speed
 	}
 	e.mu.Unlock()
 }
@@ -868,6 +901,9 @@ func (e *Engine) render(out []float32, channels int) {
 // the front left and right of six channels; a surround deck is mixed down
 // to two as its stream asks.
 func (e *Engine) renderQuantum() {
+	if e.mix != nil {
+		e.mixQuantum()
+	}
 	ch := e.bus
 	buf := e.quantumBuf[:ch*quantum]
 	clear(buf)
@@ -899,7 +935,7 @@ func (e *Engine) renderQuantum() {
 		// At the deck's speed, of its ring's channels: what follows, the
 		// equalizer and the analyser too, takes what is heard.
 		r := d.ring.Load()
-		rings[i], read[i] = r, d.read(r, e.deckBuf[i][:r.channels*quantum])
+		rings[i], read[i] = r, e.readMix(i, d, r, e.deckBuf[i][:r.channels*quantum])
 		if i == e.active && e.fading {
 			e.followFade(d, r, read[i])
 		}
@@ -1064,7 +1100,7 @@ func (e *Engine) report() {
 		r := d.ring.Load()
 		// A stretch plays what it holds after the ring ran out; a deck cut
 		// at a part that ends its track ends there.
-		if cut := d.cut.Load(); cut || r.done.Load() && r.readable() == 0 && !d.pending(r) {
+		if cut := d.cut.Load(); cut || r.ended() && r.readable() == 0 && !d.pending(r) {
 			if failure = d.failure(); failure != nil && !cut {
 				failed = e.reported.failed != r
 				e.reported.failed = r
@@ -1082,8 +1118,15 @@ func (e *Engine) report() {
 		e.paused = true
 		e.levels = [2]ramp{}
 	}
+	var mixed func()
+	if m := e.mix; m != nil && m.started {
+		mixed, m.notify = m.notify, nil
+	}
 	e.mu.Unlock()
 	closeDecks([]*deck{stale})
+	if mixed != nil {
+		mixed()
+	}
 
 	if outFailure != nil {
 		e.stopOutput()

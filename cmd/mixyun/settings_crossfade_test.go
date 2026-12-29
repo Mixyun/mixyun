@@ -32,3 +32,21 @@ func TestCrossfadeDescriptionFollowsSlider(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomixControls(t *testing.T) {
+	s := newTestShell(t)
+	tt := testerOf(t, s, 1280, 3200)
+	show(s, tt, "/settings/playback")
+	for _, label := range []string{locales.AutomixTitle(), locales.AutomixKeys()} {
+		sw, ok := tt.AccessByRole(ui.RoleSwitch, label)
+		if !ok || sw.Checked {
+			t.Fatalf("expected %q off", label)
+		}
+		tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
+		s.drain()
+		tt.Frame()
+	}
+	if got := s.svc.Preferences.Get(); !got.Automix || !got.MatchKeys || got.MixBars != 8 || got.Crossfade != 0 {
+		t.Fatal("mix settings did not persist independently")
+	}
+}

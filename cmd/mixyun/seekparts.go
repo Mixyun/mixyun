@@ -30,7 +30,7 @@ func (s *shell) playbackMarks() ([]player.Part, time.Duration) {
 // plays.
 func (s *shell) hasMarks() bool {
 	parts, highlight := s.playbackMarks()
-	return len(parts) > 0 || highlight > 0
+	return len(parts) > 0 || highlight > 0 || s.p.State().Mix.At > 0
 }
 
 // partColor is the colour of the theme a part of kind is marked in.
@@ -67,6 +67,9 @@ func (s *shell) paintMarks(p *ui.Painter, line ui.Rect, dur time.Duration, rtl b
 		}
 		return line.X + line.W*f
 	}
+	if mix := s.p.State().Mix; mix.At > 0 && mix.At < dur {
+		p.Fill(ui.Rect{X: at(mix.At) - 1.5, Y: line.Y - 3, W: 3, H: line.H + 6}, k.accent, 1.5)
+	}
 	for _, part := range parts {
 		x0, x1 := at(part.From), at(part.To)
 		if x1 < x0 {
@@ -90,6 +93,9 @@ func (s *shell) markAt(f float64, dur time.Duration, near float64) (string, bool
 	}
 	parts, highlight := s.playbackMarks()
 	t := time.Duration(f * float64(dur))
+	if mix := s.p.State().Mix; mix.At > 0 && (t-mix.At).Abs() <= time.Duration(near*float64(dur)) {
+		return mixDescription(mix), true
+	}
 	if h := highlight; h > 0 && (t-h).Abs() <= time.Duration(near*float64(dur)) {
 		return locales.SeekHighlightTip(partKindName(sponsorblock.Highlight), clock(h)), true
 	}

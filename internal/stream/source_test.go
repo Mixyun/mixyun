@@ -454,3 +454,19 @@ func TestSourceFallsBackAfterPlaybackBufferWriteFails(t *testing.T) {
 		t.Fatalf("could not fall back to memory: %v", s.bufferErr)
 	}
 }
+
+func TestBufferedAnalysisHasIndependentCursor(t *testing.T) {
+	s := &Source{size: 12, pos: 2, spans: []span{{off: 0, data: []byte("head")}, {off: 8, data: []byte("tail")}}}
+	cursor := s.Buffered()
+	if _, err := cursor.Seek(-4, io.SeekEnd); err != nil {
+		t.Fatal(err)
+	}
+	tail, err := io.ReadAll(cursor)
+	if err != nil || string(tail) != "tail" {
+		t.Fatalf("tail %q: %v", tail, err)
+	}
+	cursor.Seek(4, io.SeekStart)
+	if _, err := cursor.Read(make([]byte, 1)); err == nil || s.pos != 2 || s.dl != nil {
+		t.Fatal("analysis read across a hole or perturbed playback")
+	}
+}

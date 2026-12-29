@@ -308,6 +308,42 @@ func (s *Source) reach(off int64) int64 {
 	return off
 }
 
+// Buffered returns an independent cursor. Its reads never seek the
+// decoder, wait for a download, or issue a range request.
+func (s *Source) Buffered() io.ReadSeeker {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.size <= 0 || s.closed {
+		return nil
+	}
+	return io.NewSectionReader(bufferedAudio{s}, 0, s.size)
+}
+
+type bufferedAudio struct{ s *Source }
+
+func (b bufferedAudio) ReadAt(p []byte, off int64) (int, error) {
+	s := b.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := sort.Search(len(s.spans), func(i int) bool { return s.spans[i].end() > off })
+	if i == len(s.spans) || s.spans[i].off > off {
+		return 0, io.ErrUnexpectedEOF
+	}
+	sp := s.spans[i]
+	n := min(int64(len(p)), sp.end()-off)
+	if s.file != nil {
+		if got, err := s.file.ReadAt(p[:n], off); err != nil {
+			return got, err
+		}
+	} else {
+		copy(p[:n], sp.data[off-sp.off:])
+	}
+	if n < int64(len(p)) {
+		return int(n), io.ErrUnexpectedEOF
+	}
+	return int(n), nil
+}
+
 // Read reads the audio, waiting for bytes that haven't come yet.
 func (s *Source) Read(b []byte) (int, error) {
 	s.mu.Lock()

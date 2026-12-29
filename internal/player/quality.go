@@ -90,6 +90,7 @@ func (p *Player) commitQuality(ctx context.Context, candidate Source, swap audio
 	}
 	p.cancelQuality()
 	if switched {
+		p.cancelMix()
 		// Keep any 5.1 discovery that arrived during stereo preparation.
 		candidate.SurroundURL = src.SurroundURL
 		candidate.LoadedURL, candidate.LoadedSurround = candidate.URL, false

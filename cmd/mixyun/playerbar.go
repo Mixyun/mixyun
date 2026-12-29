@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"runtime"
 	"time"
 
@@ -562,6 +563,20 @@ func (s *shell) progressRow(deck bool) {
 	if s.seekTo != nil {
 		pos = time.Duration(s.seekTo.Peek() * float64(time.Second))
 	}
+	countdown := func() {
+		if s.playback == nil || s.playback.MixAt.Peek() == 0 {
+			return
+		}
+		model := s.playback
+		ui.Text(func() string {
+			mix := s.p.State().Mix
+			beats := int(math.Ceil((mix.At - model.Position.Get()).Minutes() * mix.BPM))
+			if beats < 1 || beats > 16 {
+				return ""
+			}
+			return locales.AutomixCountdown(beats)
+		}).Style(style.FontSize(k.captionSize()), style.TextColor(k.accent), style.SingleLine(true), style.FontFeatures("tnum"))
+	}
 	elapsed := clock(pos)
 	length := clockLength(dur)
 	if deck {
@@ -570,6 +585,7 @@ func (s *shell) progressRow(deck bool) {
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), s.deckFade()).Children(func() {
 			if s.playback != nil {
 				playbackui.Elapsed(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				countdown()
 				playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			} else {
 				ui.Text(elapsed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.SingleLine(true))
@@ -598,6 +614,7 @@ func (s *shell) progressRow(deck bool) {
 		seek := s.seekSlider(s.seekTo, max(dur.Seconds(), 1), false).Style(style.Grow(1), style.MinWidth(0)).KeepFocus().
 			Label(locales.PlayerSeek()).Disabled(!ok || s.st.Loading)
 		s.seekRelease(seek.Style(s.playerFlight("seek", deck)), ok)
+		countdown()
 		if s.playback != nil {
 			playbackui.Length(s.playback).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.Width(width), style.SingleLine(true))
 		} else {
