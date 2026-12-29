@@ -26,7 +26,7 @@ func TestLocalShelfKeys(t *testing.T) {
 	for _, sh := range svc.Catalog.LocalShelves() {
 		keys = append(keys, sh.Key)
 	}
-	if want := []string{"recent", "mixes"}; !slices.Equal(keys, want) {
+	if want := []string{"recommendations", "recent", "mixes"}; !slices.Equal(keys, want) {
 		t.Errorf("keys %q, want %q", keys, want)
 	}
 }

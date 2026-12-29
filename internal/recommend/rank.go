@@ -16,7 +16,7 @@ type RoamMode uint8
 
 const (
 	// RoamBalanced mixes discoveries with familiar songs, two discoveries
-	// for each familiar one once the profile has something to know.
+	// per familiar song by default, adjusted for recent feedback.
 	RoamBalanced RoamMode = iota
 	// RoamFamiliar leads with songs the listener replays, saved or played.
 	RoamFamiliar
@@ -166,6 +166,20 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		}
 	}
 	links := relatedArtists(opts, snap)
+	// Recent listening is a cooldown signal as well as a taste signal. It
+	// prevents a strong favourite from taking over a short personal batch.
+	lastTrack := make(map[string]time.Time)
+	lastArtist := make(map[string]time.Time)
+	for _, play := range opts.Listening {
+		key := keyFn(play.Track)
+		if play.At.After(lastTrack[key]) {
+			lastTrack[key] = play.At
+		}
+		artist := normalizeName(primaryArtist(play.Track))
+		if artist != "" && play.At.After(lastArtist[artist]) {
+			lastArtist[artist] = play.At
+		}
+	}
 	pushedAt := make(map[string]int, len(opts.Recent))
 	for index, key := range opts.Recent {
 		pushedAt[key] = index + 1
@@ -241,6 +255,14 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 		recentAt := pushedAt[key]
 		if quickSkipped {
 			score -= 5
+		}
+		if playedAt := lastTrack[key]; !playedAt.IsZero() && now.Sub(playedAt) < 30*time.Minute {
+			score -= 4
+		}
+		if knownArtist {
+			if playedAt := lastArtist[normalizeName(artistName)]; !playedAt.IsZero() && now.Sub(playedAt) < 6*time.Hour {
+				score -= 1.5
+			}
 		}
 		tier := TierDiscovery
 		switch {
@@ -457,7 +479,7 @@ func orderRanked(items []rankedItem, opts RankOptions, snap Snapshot) []rankedIt
 			ordered = append(ordered, discoveries...)
 			ordered = append(ordered, familiar...)
 		} else {
-			ordered = append(ordered, balanceRanked(discoveries, familiar)...)
+			ordered = append(ordered, balanceRanked(discoveries, familiar, dynamicDiscoverySlots(opts, snap))...)
 		}
 	} else {
 		ordered = append(ordered, normal...)
@@ -467,12 +489,13 @@ func orderRanked(items []rankedItem, opts RankOptions, snap Snapshot) []rankedIt
 	return ordered
 }
 
-// balanceRanked takes two discoveries, then one familiar song, and so on.
-func balanceRanked(discoveries, familiar []rankedItem) []rankedItem {
+// balanceRanked alternates groups of discoveries with one familiar song.
+func balanceRanked(discoveries, familiar []rankedItem, discoverySlots int) []rankedItem {
+	discoverySlots = max(1, discoverySlots)
 	out := make([]rankedItem, 0, len(discoveries)+len(familiar))
 	next, known := 0, 0
 	for next < len(discoveries) || known < len(familiar) {
-		for range 2 {
+		for range discoverySlots {
 			if next < len(discoveries) {
 				out = append(out, discoveries[next])
 				next++
@@ -484,6 +507,35 @@ func balanceRanked(discoveries, familiar []rankedItem) []rankedItem {
 		}
 	}
 	return out
+}
+
+// dynamicDiscoverySlots keeps Balanced useful for both a settled listener and
+// a listener actively looking for something new. Positive recent feedback
+// narrows discovery; repeated quick skips widen it only modestly.
+func dynamicDiscoverySlots(opts RankOptions, snap Snapshot) int {
+	if len(opts.Listening) == 0 {
+		return 2
+	}
+	positive, negative := 0, 0
+	cutoff := snap.now.Add(-90 * time.Minute)
+	for _, play := range opts.Listening {
+		if play.At.Before(cutoff) {
+			continue
+		}
+		pref := snap.Track(play.Track)
+		if pref.Skips > pref.Plays {
+			negative++
+		} else if pref.Plays > 0 || snap.Artist(primaryArtist(play.Track)) > 0 {
+			positive++
+		}
+	}
+	if negative >= positive+2 {
+		return 3
+	}
+	if positive >= negative+3 {
+		return 1
+	}
+	return 2
 }
 
 // Rerank a bounded window of similarly scored songs. Keep the first pick

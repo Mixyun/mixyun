@@ -16,6 +16,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -247,9 +248,15 @@ func (c *Catalog) YouTubeHome(ctx context.Context) ([]media.Shelf, error) {
 
 // LocalShelves returns the shelves of what the user played and made, as
 // the library has them now: the home page shows them first. Their keys
-// are "recent" and "mixes".
+// are "recommendations", "recent" and "mixes".
 func (c *Catalog) LocalShelves() []media.Shelf {
 	var shelves []media.Shelf
+	if recommended := c.a.dailyRecommendations(); len(recommended) > 0 {
+		shelves = append(shelves, media.Shelf{
+			Title: "Picked for you", Subtitle: "Based on your listening", Source: media.SourceLocal,
+			Key: "recommendations", Items: recommendationItems(recommended),
+		})
+	}
 	if recent := c.a.library.RecentTracks(16); len(recent) > 0 {
 		items := make([]media.Item, len(recent))
 		for i := range recent {
@@ -265,6 +272,63 @@ func (c *Catalog) LocalShelves() []media.Shelf {
 		shelves = append(shelves, media.Shelf{Title: "Your mixes", Source: media.SourceLocal, Items: items, Key: "mixes"})
 	}
 	return shelves
+}
+
+func recommendationItems(tracks []media.Track) []media.Item {
+	items := make([]media.Item, len(tracks))
+	for i := range tracks {
+		items[i] = media.Item{Kind: media.ItemTrack, Track: &tracks[i]}
+	}
+	return items
+}
+
+// dailyRecommendations builds a private, local shelf from the library's
+// likes and listening history. It deliberately uses the same ranker as Roam
+// so Home and autoplay learn the same taste, while remaining useful when the
+// optional learning switch is off.
+func (a *App) dailyRecommendations() []media.Track {
+	if a == nil || a.library == nil {
+		return nil
+	}
+	liked := a.library.Liked()
+	history := a.library.History(1000)
+	playlists := a.library.Playlists()
+	candidates := make([]media.Track, 0, len(liked)+len(history))
+	candidates = append(candidates, liked...)
+	listening := make([]recommend.Listening, 0, len(history))
+	played := make(map[string]bool, len(history))
+	for _, play := range history {
+		candidates = append(candidates, play.Track)
+		listening = append(listening, recommend.Listening{Track: play.Track, At: play.PlayedAt})
+		played[play.Track.ID] = true
+	}
+	for _, playlist := range playlists {
+		if full, err := a.library.Playlist(playlist.ID); err == nil {
+			candidates = append(candidates, full.Tracks...)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	choices := recommend.Rank(candidates, recommend.RankOptions{
+		Mode:         a.RoamMode(),
+		Now:          a.nowTime(),
+		Personal:     true,
+		Profile:      a.taste,
+		LibraryLikes: liked,
+		Played:       played,
+		Listening:    listening,
+		Disliked:     a.library.Disliked(),
+		Limit:        40,
+	})
+	tracks := make([]media.Track, 0, min(40, len(choices)))
+	for _, choice := range choices {
+		tracks = append(tracks, choice.Track)
+		if len(tracks) == 40 {
+			break
+		}
+	}
+	return tracks
 }
 
 // Album returns an album with its tracks.
