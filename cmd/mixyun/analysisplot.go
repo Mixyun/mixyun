@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -26,7 +27,7 @@ func (s *shell) analysisPlot(r *inspection, v timeView) {
 	start := len(a.Columns) * v.page / v.zoom
 	end := len(a.Columns) * (v.page + 1) / v.zoom
 	if r.chart.view != v {
-		r.chart = drawAnalysis(a, v, start, end)
+		r.chart = drawAnalysis(a, v, start, end, s.pixelsOf())
 	}
 	chart := r.chart
 	label := func(text string) {
@@ -98,10 +99,17 @@ func (s *shell) analysisPlot(r *inspection, v timeView) {
 	})
 }
 
-func drawAnalysis(a *audio.FileAnalysis, v timeView, start, end int) analysisChart {
-	const h = audio.SpectrumBands
-	heat := image.NewRGBA(image.Rect(0, 0, end-start, h))
-	wave := image.NewRGBA(image.Rect(0, 0, end-start, 64*a.Format.Channels))
+// Keep all time columns and frequency bands in the analysis. Rasterize
+// only the pixels the dialog can show, taking peaks within each pixel
+// so a narrow line or transient survives. Zoom redraws from the source.
+func drawAnalysis(a *audio.FileAnalysis, v timeView, start, end int, pixels float32) analysisChart {
+	cols := a.Columns[start:end]
+	size := func(dip, limit int) int { return min(limit, int(math.Ceil(float64(dip)*float64(max(1, pixels))))) }
+	width := size(720, len(cols))
+	h := size(206, audio.SpectrumBands)
+	lane := size(32, 64)
+	heat := image.NewRGBA(image.Rect(0, 0, width, h))
+	wave := image.NewRGBA(image.Rect(0, 0, width, lane*a.Format.Channels))
 	scale := image.NewRGBA(image.Rect(0, 0, 256, 1))
 	stops := []color.RGBA{{11, 12, 28, 255}, {39, 26, 94, 255}, {92, 46, 166, 255}, {193, 54, 133, 255}, {250, 115, 73, 255}, {255, 217, 112, 255}, {255, 255, 224, 255}}
 	for i := range 256 {
@@ -111,26 +119,35 @@ func drawAnalysis(a *audio.FileAnalysis, v timeView, start, end int) analysisCha
 		p, q := stops[j], stops[j+1]
 		scale.SetRGBA(i, 0, color.RGBA{blend(p.R, q.R), blend(p.G, q.G), blend(p.B, q.B), 255})
 	}
-	for x, c := range a.Columns[start:end] {
-		for y, level := range c.Spectrum {
-			heat.SetRGBA(x, h-1-y, scale.RGBAAt(int(level), 0))
+	for x := range width {
+		group := cols[x*len(cols)/width : (x+1)*len(cols)/width]
+		c := group[0]
+		for i := 1; i < len(group); i++ {
+			c.Merge(&group[i])
+		}
+		for y := range h {
+			var peak byte
+			for _, level := range c.Spectrum[y*audio.SpectrumBands/h : (y+1)*audio.SpectrumBands/h] {
+				peak = max(peak, level)
+			}
+			heat.SetRGBA(x, h-1-y, scale.RGBAAt(int(peak), 0))
 		}
 		for ch, w := range c.Wave[:a.Format.Channels] {
 			ink := color.RGBA{108, 212, 209, 255}
 			if ch%2 == 1 {
 				ink = color.RGBA{158, 160, 255, 255}
 			}
-			level := func(v float32) int { return int(31.5 - 31*min(1, max(-1, v)) + 0.5) }
+			level := func(v float32) int { return int(float32(lane-1)*(1-min(1, max(-1, v)))/2 + 0.5) }
 			top, bottom := level(w.Max), level(w.Min)
-			for y := range 64 {
+			for y := range lane {
 				pixel := stops[0]
-				if y == 32 {
+				if y == lane/2 {
 					pixel = stops[1]
 				}
 				if y >= top && y <= bottom {
 					pixel = ink
 				}
-				wave.SetRGBA(x, 64*ch+y, pixel)
+				wave.SetRGBA(x, lane*ch+y, pixel)
 			}
 		}
 	}

@@ -168,3 +168,49 @@ func TestFileAnalysisFilteredPCM(t *testing.T) {
 		t.Errorf("band-limited WAV: %d", a.CutoffHz)
 	}
 }
+
+func TestFileAnalysisMP3Range(t *testing.T) {
+	b, err := os.ReadFile(mp3Tone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := AnalyseFile(t.Context(), bytes.NewReader(b), 100*time.Millisecond, 300*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Frames != 4410 || a.Format.Channels != 1 || a.Format.SampleRate != 22050 || a.HasCorrelation || math.IsInf(a.PeakDB, 0) {
+		t.Fatalf("%+v, %d frames, peak %.2f", a.Format, a.Frames, a.PeakDB)
+	}
+}
+
+// Check the packed stereo FFT against individual DFT bins, including
+// the first and last bins and both sides of every quarter turn.
+func TestFileAnalysisFFT(t *testing.T) {
+	var f spectrumFFT
+	f.init()
+	var l, r [analysisFFT]float32
+	for i := range l {
+		l[i] = float32((i*17)%29) / 29
+		r[i] = float32((i*13)%53) / 53
+	}
+	var got [analysisHop]float64
+	f.add(&got, &l, &r)
+	for _, k := range []int{0, 1, 39, 255, 256, 257, 511, 512, 513, 767, 768, 769, 1023} {
+		var want float64
+		for _, samples := range []*[analysisFFT]float32{&l, &r} {
+			var re, im float64
+			for i, v := range samples {
+				s, c := math.Sincos(2 * math.Pi * float64(i*k) / analysisFFT)
+				re += float64(v) * f.window[i] * c
+				im -= float64(v) * f.window[i] * s
+			}
+			want = max(want, re*re+im*im)
+		}
+		if k == 0 {
+			want /= 4
+		}
+		if math.Abs(got[k]-want) > 1e-12 {
+			t.Fatalf("bin %d: got %g want %g", k, got[k], want)
+		}
+	}
+}

@@ -147,3 +147,21 @@ func TestAudioInspectorCancelPending(t *testing.T) {
 		t.Fatal("retained scan after cancellation")
 	}
 }
+
+func TestAudioInspectorRaster(t *testing.T) {
+	a := &audio.FileAnalysis{Format: audio.Format{Channels: 2}, Columns: make([]audio.AnalysisColumn, 2048)}
+	a.Columns[1].Spectrum[99] = 255
+	a.Columns[1].Wave[0].Min = -1
+	for _, tc := range []struct {
+		pixels        float32
+		width, height int
+	}{{1, 720, 206}, {2, 1440, 412}, {3, 2048, 512}} {
+		chart := drawAnalysis(a, timeView{zoom: 1}, 0, len(a.Columns), tc.pixels)
+		if w, h := chart.spectrum.Size(); w != tc.width || h != tc.height {
+			t.Fatalf("scale %.1f: got %dx%d", tc.pixels, w, h)
+		}
+	}
+	if a.Columns[0].Spectrum[99] != 0 || a.Columns[0].Wave[0].Min != 0 {
+		t.Fatal("overview changed data for zoom")
+	}
+}

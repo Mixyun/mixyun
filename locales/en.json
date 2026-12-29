@@ -16,6 +16,7 @@
   "aboutNoticeKagome": "kagome, which reads the kanji of Japanese lyrics for their romaji",
   "aboutNoticeMaterialColor": "Material Color Utilities, which make the Material themes' colours",
   "aboutNoticeMp3": "go-mp3, which decodes the MP3 files on this computer",
+  "aboutNoticeMp3Scan": "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis",
   "aboutNoticeOpus": "libopus, which decodes Opus audio",
   "aboutNoticePinyin": "pinyin-data and phrase-pinyin-data, the readings of Chinese characters and words in pinyin",
   "aboutNoticeSponsorBlock": "SponsorBlock's data, the parts of videos Mixyun skips",

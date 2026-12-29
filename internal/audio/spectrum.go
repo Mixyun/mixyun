@@ -28,17 +28,30 @@ func (f *spectrumFFT) init() {
 
 func (f *spectrumFFT) add(power *[analysisHop]float64, l, r *[analysisFFT]float32) {
 	x := &f.data
-	for i, w := range f.window {
+	for i, w := range f.window[:] {
 		x[f.reverse[i]] = complex(float64(l[i])*w, float64(r[i])*w)
 	}
-	for half := 1; half < analysisFFT; half *= 2 {
-		step := analysisHop / half
-		for base := 0; base < analysisFFT; base += 2 * half {
+	// Fuse adjacent radix-2 stages. In the second butterfly the other
+	// twiddle is a quarter-turn from the first. The final stage is unpaired.
+	for half := 1; half < analysisHop; half *= 4 {
+		step := analysisHop / (2 * half)
+		for base := 0; base < analysisFFT; base += 4 * half {
 			for j := range half {
-				u, v := x[base+j], x[base+j+half]*f.twiddle[j*step]
-				x[base+j], x[base+j+half] = u+v, u-v
+				i := base + j
+				w := f.twiddle[j*step*2]
+				a, b := x[i], x[i+half]*w
+				c, d := x[i+2*half], x[i+3*half]*w
+				w = f.twiddle[j*step]
+				p, q := (c+d)*w, (c-d)*w
+				q = complex(imag(q), -real(q))
+				x[i], x[i+2*half] = a+b+p, a+b-p
+				x[i+half], x[i+3*half] = a-b+q, a-b-q
 			}
 		}
+	}
+	for i, w := range f.twiddle[:] {
+		a, b := x[i], x[i+analysisHop]*w
+		x[i], x[i+analysisHop] = a+b, a-b
 	}
 	// The two sides of the complex spectrum sum to twice the power of
 	// the two real signals. Take the stronger channel at each frequency.

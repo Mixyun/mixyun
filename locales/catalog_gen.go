@@ -142,6 +142,18 @@ func (msgs Messages) AboutNoticeMp3() string {
 	return Catalog.Format(msgs.locale, "aboutNoticeMp3", nil)
 }
 
+// AboutNoticeMp3Scan says "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis"
+// in the language the app shows.
+func AboutNoticeMp3Scan() string {
+	return Catalog.Say("aboutNoticeMp3Scan", nil)
+}
+
+// AboutNoticeMp3Scan says "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis"
+// in the language of msgs.
+func (msgs Messages) AboutNoticeMp3Scan() string {
+	return Catalog.Format(msgs.locale, "aboutNoticeMp3Scan", nil)
+}
+
 // AboutNoticeOpus says "libopus, which decodes Opus audio"
 // in the language the app shows.
 func AboutNoticeOpus() string {

@@ -139,6 +139,7 @@ var noticeNames = map[string]func() string{
 	"libopus, which decodes Opus audio":                                                          locales.AboutNoticeOpus,
 	"SharpJaad, which decodes AAC audio":                                                         locales.AboutNoticeAac,
 	"go-mp3, which decodes the MP3 files on this computer":                                       locales.AboutNoticeMp3,
+	"mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis":                    locales.AboutNoticeMp3Scan,
 	"jfreymuth/vorbis, which decodes the Vorbis files on this computer":                          locales.AboutNoticeVorbis,
 	"Chromium's Web Audio, which shapes the sound":                                               locales.AboutNoticeWebAudio,
 	"Material Color Utilities, which make the Material themes' colours":                          locales.AboutNoticeMaterialColor,

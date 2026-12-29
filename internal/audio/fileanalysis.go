@@ -39,20 +39,28 @@ func AnalyseFile(ctx context.Context, src io.ReadSeeker, start, end time.Duratio
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	tr, tm, err := openTrack(scanReader{src, ctx})
+	if start < 0 || end < 0 || end != 0 && end <= start {
+		return nil, errUnsupported
+	}
+	src = scanReader{src, ctx}
+	kind, err := sniff(src)
+	if err != nil {
+		return nil, err
+	}
+	if kind == mp3File {
+		return scanMP3(ctx, src, start, end)
+	}
+	tr, tm, err := openTrackKind(src, kind, nil)
 	if err != nil {
 		return nil, err
 	}
 	f := describe(tr)
-	if tm.live || f.SampleRate <= 0 || start < 0 || end < 0 || end != 0 && end <= start {
+	if tm.live || f.SampleRate <= 0 {
 		return nil, errUnsupported
 	}
 	stride := tr.channels()
 	if p, ok := tr.(*pcmTrack); ok {
 		stride = p.in
-	}
-	if f.Codec == "MP3" {
-		_, f.Channels = mp3Frame(src)
 	}
 	if f.Channels == 0 {
 		f.Channels = stride
@@ -145,6 +153,8 @@ type fileMeter struct {
 	sum         [8]float64
 	peak, cross float64
 	loud        *integratedMeter
+	// Smallest power that could raise each quantized display level.
+	nextLevel [256]float64
 }
 
 func newFileMeter(f Format) *fileMeter {
@@ -154,10 +164,24 @@ func newFileMeter(f Format) *fileMeter {
 		LowByteZero: f.BitDepth == 24 && !f.Float,
 	}}
 	a.fft.init()
+	for i := range a.nextLevel {
+		a.nextLevel[i] = math.Pow(10, (float64(i)+0.5-255)/25.5)
+	}
 	if f.Channels <= 2 && f.SampleRate >= 8000 {
 		a.loud = newIntegratedMeter(f.SampleRate, f.Channels)
 	}
 	return a
+}
+
+// Merge keeps the peaks across both intervals, for file compaction and display.
+func (c *AnalysisColumn) Merge(d *AnalysisColumn) {
+	for k, v := range d.Spectrum {
+		c.Spectrum[k] = max(c.Spectrum[k], v)
+	}
+	for k, v := range d.Wave {
+		c.Wave[k].Min = min(c.Wave[k].Min, v.Min)
+		c.Wave[k].Max = max(c.Wave[k].Max, v.Max)
+	}
 }
 
 // Compact adjacent time intervals in pairs as the file grows. This bounds
@@ -168,13 +192,7 @@ func (a *fileMeter) column() *AnalysisColumn {
 		for j := range analysisWidth / 2 {
 			c, d := &a.Columns[j], &a.Columns[2*j+1]
 			*c = a.Columns[2*j]
-			for k, v := range d.Spectrum {
-				c.Spectrum[k] = max(c.Spectrum[k], v)
-			}
-			for k, v := range d.Wave {
-				c.Wave[k].Min = min(c.Wave[k].Min, v.Min)
-				c.Wave[k].Max = max(c.Wave[k].Max, v.Max)
-			}
+			c.Merge(d)
 		}
 		a.Columns = a.Columns[:analysisWidth/2]
 		a.FramesPerColumn *= 2
@@ -240,8 +258,8 @@ func (a *fileMeter) spectrum(padded bool) {
 	col := &a.Columns[x]
 	for i := range SpectrumBands {
 		p := max(power[2*i], power[2*i+1])
-		if p > 1e-10 {
-			col.Spectrum[i] = max(col.Spectrum[i], byte(min(255, 255+25.5*math.Log10(p)+0.5)))
+		if p >= a.nextLevel[col.Spectrum[i]] {
+			col.Spectrum[i] = byte(min(255, 255+25.5*math.Log10(p)+0.5))
 		}
 	}
 	if !padded {
