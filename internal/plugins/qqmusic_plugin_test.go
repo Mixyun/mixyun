@@ -3,6 +3,7 @@ package plugins
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +34,7 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	}
 	const mid = "0039MnYb0qxYhV"
 	lrcB64 := base64.StdEncoding.EncodeToString([]byte("[00:01.50]故事的小黄花\n[00:05.00]从出生那年就飘着"))
+	var injectFailure atomic.Bool
 	var searched, resolved, gotLyrics atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -41,6 +43,10 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 			return
 		}
 		if req, ok := body["req"].(map[string]any); ok && req["method"] == "DoSearchForQQMusicMobile" {
+			if injectFailure.Load() {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
 			searched.Store(true)
 			fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"body":{"item_song":[{"mid":%q,"name":"晴天","singer":[{"name":"周杰伦"}],"album":{"name":"叶惠美","pmid":"000MkMni19ClKG"},"interval":269}]}}}}`, mid)
 			return
@@ -67,6 +73,13 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	h.wait("the qqmusic source", func() bool { return h.a.PluginSources().Has(source) })
 	if len(h.SidebarItems()) != 0 || h.Page("/plugin/qqmusic/search") != nil {
 		t.Fatal("the audio source added a standalone page")
+	}
+	injectFailure.Store(true)
+	_, err = h.a.PluginSources().Search(t.Context(), source, "probe")
+	injectFailure.Store(false)
+	var failure *SourceError
+	if !errors.As(err, &failure) || failure.Code != "RATE_LIMITED" {
+		t.Fatalf("source error: %v", err)
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 || !searched.Load() {

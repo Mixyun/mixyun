@@ -279,7 +279,8 @@ func (pl *plugin) natives() *sobek.Object {
 		suggestions := optional(11, "the source's suggestions")
 		opts := pluginsources.Options{SelectQuality: selectQuality}
 		if status := optional(12, "auth.status"); status != nil {
-			opts.Auth.Status = func(ctx context.Context) (pluginsources.AccountStatus, error) {
+			opts.Auth.Status = func(ctx context.Context) (_ pluginsources.AccountStatus, err error) {
+				defer pl.measure("auth.status")(&err)
 				// Older sources may return non-string IDs. Keep their profile usable
 				// without treating a rounded number as a stable identity.
 				result, err := sourceJSON[struct {
@@ -291,45 +292,53 @@ func (pl *plugin) natives() *sobek.Object {
 			}
 		}
 		if signOut := optional(13, "auth.signOut"); signOut != nil {
-			opts.Auth.SignOut = func(ctx context.Context) error {
-				_, err := pl.callJSON(ctx, signOut)
+			opts.Auth.SignOut = func(ctx context.Context) (err error) {
+				defer pl.measure("auth.signOut")(&err)
+				_, err = pl.callJSON(ctx, signOut)
 				return err
 			}
 		}
 		if start := optional(14, "auth.qr.start"); start != nil {
-			opts.Auth.Start = func(ctx context.Context) (pluginsources.QRChallenge, error) {
+			opts.Auth.Start = func(ctx context.Context) (_ pluginsources.QRChallenge, err error) {
+				defer pl.measure("auth.qr.start")(&err)
 				return sourceJSON[pluginsources.QRChallenge](pl, ctx, start)
 			}
 		}
 		if poll := optional(15, "auth.qr.poll"); poll != nil {
-			opts.Auth.Poll = func(ctx context.Context, key string) (pluginsources.QRResult, error) {
+			opts.Auth.Poll = func(ctx context.Context, key string) (_ pluginsources.QRResult, err error) {
+				defer pl.measure("auth.qr.poll")(&err)
 				return sourceJSON[pluginsources.QRResult](pl, ctx, poll, key)
 			}
 		}
 		if lists := optional(16, "library.playlists"); lists != nil {
-			opts.Playlists = func(ctx context.Context) ([]media.Playlist, error) {
+			opts.Playlists = func(ctx context.Context) (_ []media.Playlist, err error) {
+				defer pl.measure("library.playlists")(&err)
 				return sourceJSON[[]media.Playlist](pl, ctx, lists)
 			}
 		}
 		if liked := optional(17, "library.liked"); liked != nil {
-			opts.Liked = func(ctx context.Context) ([]media.Track, error) {
+			opts.Liked = func(ctx context.Context) (_ []media.Track, err error) {
+				defer pl.measure("library.liked")(&err)
 				return sourceJSON[[]media.Track](pl, ctx, liked)
 			}
 		}
 		if write := optional(24, "library.setLiked"); write != nil {
 			pl.requirePermission("library.likes.write")
-			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) error {
-				_, err := pl.callJSON(ctx, write, id, liked, account)
+			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) (err error) {
+				defer pl.measure("library.setLiked")(&err)
+				_, err = pl.callJSON(ctx, write, id, liked, account)
 				return err
 			}
 		}
 		if tags := optional(18, "roamTags"); tags != nil {
-			opts.RoamTags = func(ctx context.Context) ([]string, error) {
+			opts.RoamTags = func(ctx context.Context) (_ []string, err error) {
+				defer pl.measure("roamTags")(&err)
 				return sourceJSON[[]string](pl, ctx, tags)
 			}
 		}
 		if roam := optional(19, "roam"); roam != nil {
-			opts.Roam = func(ctx context.Context, tag string) ([]media.Track, error) {
+			opts.Roam = func(ctx context.Context, tag string) (_ []media.Track, err error) {
+				defer pl.measure("roam")(&err)
 				out, err := pl.callJSON(ctx, roam, tag)
 				if err != nil {
 					return nil, err
@@ -338,21 +347,25 @@ func (pl *plugin) natives() *sobek.Object {
 			}
 		}
 		if home := optional(20, "home"); home != nil {
-			opts.Home = func(ctx context.Context) ([]pluginsources.HomeShelf, error) {
+			opts.Home = func(ctx context.Context) (_ []pluginsources.HomeShelf, err error) {
+				defer pl.measure("home")(&err)
 				return sourceJSON[[]pluginsources.HomeShelf](pl, ctx, home)
 			}
 		}
 		if check := optional(23, "availabilityBatch"); check != nil {
-			opts.AvailabilityBatch = func(ctx context.Context, ids []string) ([]pluginsources.Availability, error) {
+			opts.AvailabilityBatch = func(ctx context.Context, ids []string) (_ []pluginsources.Availability, err error) {
+				defer pl.measure("availabilityBatch")(&err)
 				return sourceJSON[[]pluginsources.Availability](pl, ctx, check, ids)
 			}
 		}
 		if batch := optional(22, "metadataBatch"); batch != nil {
-			opts.MetadataBatch = func(ctx context.Context, ids []string) ([]pluginsources.Metadata, error) {
+			opts.MetadataBatch = func(ctx context.Context, ids []string) (_ []pluginsources.Metadata, err error) {
+				defer pl.measure("metadataBatch")(&err)
 				return sourceJSON[[]pluginsources.Metadata](pl, ctx, batch, ids)
 			}
 		} else if single := optional(21, "metadata"); single != nil {
-			opts.Metadata = func(ctx context.Context, id string) (pluginsources.Metadata, error) {
+			opts.Metadata = func(ctx context.Context, id string) (_ pluginsources.Metadata, err error) {
+				defer pl.measure("metadata")(&err)
 				return sourceJSON[pluginsources.Metadata](pl, ctx, single, id)
 			}
 		}

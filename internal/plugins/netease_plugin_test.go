@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +35,7 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const songID = "186016"
+	var injectFailure atomic.Bool
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
 	var changes atomic.Int32
@@ -97,6 +99,10 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		case "/weapi/v3/song/detail":
 			fmt.Fprintf(w, `{"code":200,"songs":[{"id":%s,"name":"晴天","ar":[{"name":"周杰伦"}],"dt":269000}],"privileges":[{"id":%s,"pl":320000}]}`, songID, songID)
 		case "/weapi/cloudsearch/get/web":
+			if injectFailure.Load() {
+				fmt.Fprint(w, `{"code":301}`)
+				return
+			}
 			searched.Store(true)
 			weapiOK.Store(formErr == nil && values.Get("params") != "" && len(values.Get("encSecKey")) == 256)
 			fmt.Fprintf(w, `{"code":200,"result":{"songs":[{"id":%s,"name":"晴天","ar":[{"id":6452,"name":"周杰伦"}],"al":{"id":18900,"name":"叶惠美","picUrl":"https://p1.music.126.net/cover.jpg"},"dt":269000}]}}`, songID)
@@ -169,6 +175,13 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	}
 	if tracks, err := reg.Roam(ctx, source, "摇滚"); err != nil || len(tracks) != 1 || tracks[0].ID != id {
 		t.Fatalf("roam = %+v, %v", tracks, err)
+	}
+	injectFailure.Store(true)
+	_, err = h.a.PluginSources().Search(t.Context(), source, "probe")
+	injectFailure.Store(false)
+	var failure *SourceError
+	if !errors.As(err, &failure) || failure.Code != "AUTH_EXPIRED" {
+		t.Fatalf("source error: %v", err)
 	}
 	tracks, err := h.a.PluginSources().Search(t.Context(), source, "晴天")
 	if err != nil || len(tracks) != 1 || !searched.Load() || !weapiOK.Load() {

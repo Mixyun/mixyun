@@ -20418,6 +20418,102 @@ func (msgs Messages) PlaylistReadWaitingThen(n string, does string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingThen", map[string]any{"n": n, "does": does})
 }
 
+// PluginDiagnosticsCopied says "Plugin diagnostics copied."
+// in the language the app shows.
+func PluginDiagnosticsCopied() string {
+	return Catalog.Say("pluginDiagnosticsCopied", nil)
+}
+
+// PluginDiagnosticsCopied says "Plugin diagnostics copied."
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsCopied() string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsCopied", nil)
+}
+
+// PluginDiagnosticsCounts says "{calls} calls · {failures} failed · {pending} pending · avg {average}"
+// in the language the app shows.
+func PluginDiagnosticsCounts(calls string, failures string, pending string, average string) string {
+	return Catalog.Say("pluginDiagnosticsCounts", map[string]any{"calls": calls, "failures": failures, "pending": pending, "average": average})
+}
+
+// PluginDiagnosticsCounts says "{calls} calls · {failures} failed · {pending} pending · avg {average}"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsCounts(calls string, failures string, pending string, average string) string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsCounts", map[string]any{"calls": calls, "failures": failures, "pending": pending, "average": average})
+}
+
+// PluginDiagnosticsQueue says "Queued callbacks"
+// in the language the app shows.
+func PluginDiagnosticsQueue() string {
+	return Catalog.Say("pluginDiagnosticsQueue", nil)
+}
+
+// PluginDiagnosticsQueue says "Queued callbacks"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsQueue() string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsQueue", nil)
+}
+
+// PluginDiagnosticsReason says "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Time…"
+// in the language the app shows.
+func PluginDiagnosticsReason(code string) string {
+	return Catalog.Say("pluginDiagnosticsReason", map[string]any{"code": code})
+}
+
+// PluginDiagnosticsReason says "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Time…"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsReason(code string) string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsReason", map[string]any{"code": code})
+}
+
+// PluginDiagnosticsState says "{state, select, running {Running} starting {Starting} failed {Failed} other {Stopped}}"
+// in the language the app shows.
+func PluginDiagnosticsState(state string) string {
+	return Catalog.Say("pluginDiagnosticsState", map[string]any{"state": state})
+}
+
+// PluginDiagnosticsState says "{state, select, running {Running} starting {Starting} failed {Failed} other {Stopped}}"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsState(state string) string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsState", map[string]any{"state": state})
+}
+
+// PluginDiagnosticsStatus says "Status"
+// in the language the app shows.
+func PluginDiagnosticsStatus() string {
+	return Catalog.Say("pluginDiagnosticsStatus", nil)
+}
+
+// PluginDiagnosticsStatus says "Status"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsStatus() string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsStatus", nil)
+}
+
+// PluginDiagnosticsTitle says "Diagnostics for {name}"
+// in the language the app shows.
+func PluginDiagnosticsTitle(name string) string {
+	return Catalog.Say("pluginDiagnosticsTitle", map[string]any{"name": name})
+}
+
+// PluginDiagnosticsTitle says "Diagnostics for {name}"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsTitle", map[string]any{"name": name})
+}
+
+// PluginDiagnosticsUptime says "Uptime"
+// in the language the app shows.
+func PluginDiagnosticsUptime() string {
+	return Catalog.Say("pluginDiagnosticsUptime", nil)
+}
+
+// PluginDiagnosticsUptime says "Uptime"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsUptime() string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsUptime", nil)
+}
+
 // PluginLikeAdd says "Add to favorites on {service}"
 // in the language the app shows.
 func PluginLikeAdd(service string) string {

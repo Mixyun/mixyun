@@ -306,6 +306,14 @@ export interface Theme {
   dark: boolean;
 }
 
+/** Optional Error.code for a thrown or rejected music source operation.
+ * Unknown codes are shown as PLUGIN_ERROR. Never include secrets in messages.
+ * See Source errors and diagnostics in docs/plugins.md. */
+export type SourceErrorCode =
+  | "AUTH_REQUIRED" | "AUTH_EXPIRED" | "NETWORK_ERROR" | "TIMEOUT"
+  | "RATE_LIMITED" | "NOT_FOUND" | "UNAVAILABLE" | "PERMISSION_DENIED"
+  | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR";
+
 /** The current account's access to one recording. `playable` means full
  * access is confirmed but its billing category is not disclosed. */
 export interface SourceAvailability {

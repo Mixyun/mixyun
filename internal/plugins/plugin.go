@@ -50,7 +50,8 @@ type plugin struct {
 	readyOnce sync.Once
 	// work counts the calls of the API at work beside the loop, which only
 	// the loop starts.
-	work sync.WaitGroup
+	work  sync.WaitGroup
+	stats callStats
 
 	vm               *sobek.Runtime
 	parse, stringify jsFunc
@@ -479,7 +480,11 @@ func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...
 				return
 			}
 			if err != nil {
-				reject(pl.vm.NewGoError(err))
+				failure := pl.vm.NewGoError(err)
+				if code := transportCode(err); code != "" {
+					_ = failure.Set("code", code)
+				}
+				reject(failure)
 				return
 			}
 			if len(convert) > 0 {

@@ -20,6 +20,8 @@ func (s *shell) pluginSettings() {
 	link := func(key, label string, fn func()) {
 		s.linkOf(k.sentence(label), "").Key(key).Style(style.FontSize(k.smallSize())).OnClick(fn)
 	}
+	diagnosing := ui.NewSignal(false)
+	var target addons.Plugin
 	plugins := ui.NewSignalFunc(slices.Clone(s.inv.Plugins), nil)
 	s.groupWith(locales.PluginSettingsGroup(), func() {
 		link("get-plugins", locales.PluginSettingsGetPlugins(), func() {
@@ -57,6 +59,7 @@ func (s *shell) pluginSettings() {
 				} else {
 					s.pluginAccountActions(p, false)
 				}
+				s.iconButton("diagnostics-"+p.ID, "details", locales.PluginDiagnosticsTitle(p.Name), false, 16).OnClick(func() { target = p; diagnosing.Set(true) })
 				if !p.Builtin {
 					s.iconButton("remove-plugin-"+p.ID, "trash", locales.PluginSettingsRemoveLabel(p.Name), false, 16).OnClick(func() {
 						s.ask(locales.PluginSettingsRemoveTitle(p.Name), locales.PluginSettingsRemoveBody(), locales.PluginSettingsRemove(), func() {
@@ -69,6 +72,7 @@ func (s *shell) pluginSettings() {
 		s.problems(addons.KindPlugin)
 	})
 
+	ui.Show(diagnosing, func() { s.pluginDiagnostics(diagnosing, target) })
 	s.marketplaceSourceSettings()
 }
 

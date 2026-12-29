@@ -246,6 +246,35 @@ it. A source that supplies `lyrics` answers lyrics for its own tracks before
 the lyrics sources are asked; a nested `api.catalog.lyrics` call from that
 callback does not re-enter plugin sources. Search results may also be read
 with `await api.sources.search("example", "query")`.
+### Source errors and diagnostics
+
+A music source can throw or reject with an `Error` carrying a `code`:
+
+```ts
+throw Object.assign(new Error("Sign in again"), { code: "AUTH_EXPIRED" });
+```
+
+Choose a code from `SourceErrorCode` in the SDK. Use `AUTH_REQUIRED` for a
+missing login and `AUTH_EXPIRED` for a session that needs renewal. Use
+`RATE_LIMITED` when the service asks you to slow down. Omitted and unknown
+codes appear as `PLUGIN_ERROR`. Keep messages safe to display. Leave out
+credentials, account details and signed URLs. Codes are diagnostic hints;
+they never trigger a write, an automatic retry, or a change of account.
+
+In **Settings → Plugins**, select the information icon beside a plugin.
+The snapshot shows its status, uptime and queued work. Each source callback
+used by this instance has counts of completed, failed and pending calls and
+mean elapsed time including queueing and response decoding. A failure shows
+its category until the next successful call to that capability. Cancellation
+is excluded. Calls across a plugin's sources are grouped by callback name.
+A missing lyric is a normal result. The report covers the bridge through
+response decoding; later playback and catalog validation are separate.
+
+Refresh reads the counters locally. Copy copies the displayed snapshot,
+including the plugin ID and version, without request arguments, responses,
+or raw error messages. Counters reset with the instance. Retry is available
+for a failed plugin and leaves other failed plugins stopped.
+
 ### Cryptography
 
 `api.crypto` provides generic primitives for a plugin's own request signing;
