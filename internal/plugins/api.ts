@@ -59,7 +59,7 @@ interface Natives {
     roamTags: Source["roamTags"] | null, roam: Source["roam"] | null, home: Source["home"] | null,
     metadata: Source["metadata"] | null, metadataBatch: Source["metadataBatch"] | null,
     availabilityBatch: Source["availabilityBatch"] | null, setLiked: SourceLibrary["setLiked"] | null,
-    comments: Source["comments"] | null, likedPage: SourceLibrary["likedPage"] | null): () => void;
+    comments: Source["comments"] | null, likedPage: SourceLibrary["likedPage"] | null, playlistPage: Source["playlistPage"] | null): () => void;
   sourcesSearch(id: string, query: string): Promise<Track[]>;
   registerLyricsProvider(id: string, name: string, query: (track: Track, query: LyricsProviderQuery) => ReturnType<LyricsProvider["query"]>): () => void;
   settings(): ReturnType<API["settings"]["get"]>;
@@ -134,11 +134,11 @@ interface Natives {
       registerProvider: (id: string, handle: Parameters<API["sources"]["registerProvider"]>[1]) => native.registerProvider(String(id), handle),
       nativeSlots: true as const,
       searchPlaylists: true as const,
-      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch, availabilityBatch, comments }: Source) =>
+      register: ({ id, name, hosts, selectQuality, search, resolve, lyrics, album, artist, playlist, radio, suggestions, auth, library, roamTags, roam, home, metadata, metadataBatch, availabilityBatch, comments, playlistPage }: Source) =>
         native.registerSource(String(id), String(name), hosts.map(String), Boolean(selectQuality), search, resolve, lyrics ?? null,
           album ?? null, artist ?? null, playlist ?? null, radio ?? null, suggestions ?? null,
           auth?.status ?? null, auth?.signOut ?? null, auth?.qr?.start ?? null, auth?.qr?.poll ?? null,
-          library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null, home ?? null, metadata ?? null, metadataBatch ?? null, availabilityBatch ?? null, library?.setLiked ?? null, comments ?? null, library?.likedPage ?? null),
+          library?.playlists ?? null, library?.liked ?? null, roamTags ?? null, roam ?? null, home ?? null, metadata ?? null, metadataBatch ?? null, availabilityBatch ?? null, library?.setLiked ?? null, comments ?? null, library?.likedPage ?? null, playlistPage ?? null),
       search: (id: string, query: string) => native.sourcesSearch(String(id), String(query)),
     }),
     catalog: Object.freeze({

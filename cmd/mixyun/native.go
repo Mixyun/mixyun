@@ -658,6 +658,11 @@ func (s *shell) follow(stop ...func()) {
 		s.cancelPluginQR()
 		s.closeComments()
 		s.pruneLikedRequests(true)
+		for _, load := range s.loads {
+			if read, ok := load.(*playlistRead); ok && read.cancel != nil {
+				read.cancel()
+			}
+		}
 		s.closePlayback()
 		if s.move.leaveCancel != nil {
 			s.move.leaveCancel()

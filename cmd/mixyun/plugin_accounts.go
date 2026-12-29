@@ -27,6 +27,9 @@ func (s *shell) syncPluginSourceLoads() bool {
 	s.pruneLikedRequests(true)
 	for key := range s.loads {
 		if strings.HasPrefix(key, "plugin-") || strings.HasPrefix(key, "playlist:pl:") {
+			if read, ok := s.loads[key].(*playlistRead); ok && read.cancel != nil {
+				read.cancel()
+			}
 			delete(s.loads, key)
 		}
 	}

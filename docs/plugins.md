@@ -317,6 +317,24 @@ Keep any snapshot in memory, tied to the signed-in account. Preserve it on
 failed refresh and discard it on sign-out or account change. Loading another
 page never writes to the local library or a remote account.
 
+### Progressive playlist loading
+
+Add `playlistPage(id, { limit, cursor })` alongside `playlist(id)` to show
+tracks as soon as the first page is ready. The first response contains the
+playlist header, the exact source-local `id`, `tracks` and an optional
+`nextCursor`. Supply `trackCount` if known. Later responses only need
+`tracks` and `nextCursor`. The header comes from the first response.
+Standalone one-shot callers still use `playlist(id)`.
+
+The playlist view reads the remaining pages in order, up to 50 pages of
+100 tracks. Unlike likes, a playlist can intentionally repeat a track.
+Advance by raw provider rows; keep the order and repeated tracks. Use the
+same cursor constraints as for likes, bind each snapshot to its playlist
+and account, and support multiple open playlists. Omit `nextCursor` on the
+last page. A repeated cursor or an empty page with a continuation is an
+error. Throw on failure: the view keeps earlier tracks and lets the user
+retry the same page. A full catalog read reports the failure to its caller.
+
 ### Song comments
 
 Register `comments(id, { limit, cursor })` to add **Song comments** to the
