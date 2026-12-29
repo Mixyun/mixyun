@@ -308,6 +308,7 @@ type shell struct {
 	libraryTab        int
 	settingsTab       int
 	statsRange        int
+	taste             *tasteState
 	// statsDay is the day the stats' chart tells of, and statsTable
 	// whether its days show as a table too, whose rows keep their place.
 	statsDay   dayTip

@@ -107,6 +107,7 @@ func (s *shell) statsBody(days int) {
 	k := &s.lk
 	st := s.svc.Collection.Stats(days)
 	if st.Plays == 0 {
+		s.taste = nil
 		if s.phone.on {
 			s.sectionTitle(k.words(locales.StatsNothingCounted()))
 			s.emptyLine(locales.StatsCountRule())
@@ -145,6 +146,7 @@ func (s *shell) statsBody(days int) {
 			s.artistRanking(st.TopArtists)
 		})
 	})
+	s.statsTaste(library.TasteRange{Days: days})
 	ui.Row().Style(style.Gap(48), style.Wrap(true), style.Align(style.Start), style.Margin(0, 0, 48)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(300), style.MinWidth(0)).Children(func() {
 			s.sectionTitle(locales.StatsByLanguage())
