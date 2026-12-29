@@ -152,8 +152,8 @@ func (s *shell) signOutOfYouTube() {
 func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 	s.accountGroup("YouTube Music", yt.SignedIn, func() {
 		if !yt.SignedIn {
-			// One sign-in at a time, of the three ways.
-			busy := strings.HasPrefix(s.signingIn, "youtube")
+			// Only one sign-in can be in progress.
+			busy := s.signingIn != ""
 			s.found(locales.AccountSettingsYouTubeSignInTitle(), locales.AccountSettingsYouTubeForm(), func() {
 				s.helpHint(locales.AccountSettingsYouTubeHint())
 				label := locales.AccountSettingsYouTubeSignInButton()
@@ -286,6 +286,7 @@ func (s *shell) youtubeCookieSignIn(busy bool) {
 // for the account and channel, when the session has more than one.
 func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
 	s.signingIn, s.youtubeCookies.problem = kind, ""
+	s.refreshDialogs()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -306,7 +307,7 @@ func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
 			}
 			s.youtubePick = true
 			s.pushNote(notice(locales.AccountSettingsYouTubeSignedIn()))
-			clear(s.loads)
+			s.invalidateAccountViews()
 		})
 	}()
 }
@@ -540,6 +541,9 @@ func (s *shell) stepList(steps []func()) {
 // they show, which the accounts change.
 func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 	s.signingIn = kind
+	if s.providerForm != "" {
+		s.refreshDialogs()
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
@@ -565,12 +569,16 @@ func (s *shell) account(kind, done string, do func(ctx context.Context) error) {
 			if kind == "jellyfin" {
 				s.jellyfinToken = ""
 			}
-			// The marketplace catalog is independent of music accounts.
-			for key := range s.loads {
-				if key != "registry" {
-					delete(s.loads, key)
-				}
-			}
+			s.invalidateAccountViews()
 		})
 	}()
+}
+
+// Keep the plugin card and its registry snapshot while refreshing account data.
+func (s *shell) invalidateAccountViews() {
+	for key := range s.loads {
+		if key != "registry" {
+			delete(s.loads, key)
+		}
+	}
 }

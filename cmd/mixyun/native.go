@@ -414,6 +414,7 @@ type shell struct {
 	pluginLikeBusy                bool
 	localLikesBusy                bool
 	pluginQR                      *pluginQRDialog
+	providerForm                  string
 	signingIn                     string
 	// llmCustom is Translate with's Custom, chosen while its server is
 	// yet to be typed.

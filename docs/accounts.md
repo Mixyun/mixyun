@@ -7,14 +7,19 @@ the sign-in window, your own browser, a browser's session, brand channels, self-
 Mixyun needs no account: YouTube Music's search, artists, albums,
 playlists and radios work signed out, as soon as you open it, and local
 music files play offline. Sign in for your own library and recommendations.
-Every account is in Settings › Accounts, and Mixyun keeps each sign-in in
+On an installed source's card in Marketplace › Plugins or Settings › Plugins,
+choose **accounts** to manage that source in place. For YouTube Music, choose
+**sign in to youtube music** when signed out. QR-based sources offer their
+own sign-in button. You can also manage accounts in Settings › Accounts.
+
+Mixyun keeps each sign-in in
 your system's [credential store](data-and-privacy.md#sign-ins) (the keyring
 on Linux): on Windows, one the Credential Manager can't keep goes in a file
 encrypted for your Windows account.
 
 ## YouTube Music
 
-Settings › Accounts › YouTube Music offers four ways to sign in. The
+The YouTube Music dialog offers four ways to sign in on desktop. The
 first is the simplest; the others are for when it can't open, or Google
 refuses it.
 

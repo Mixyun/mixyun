@@ -1,0 +1,1 @@
+- Sign in to YouTube Music and manage Spotify, Navidrome, Jellyfin and WebDAV accounts directly from their plugin cards without leaving the marketplace or installed plugins.

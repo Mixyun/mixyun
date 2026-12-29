@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/fzn0x/mixmusic/internal/addons"
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -113,6 +115,114 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 	}
 }
 
+func showProviderPlugin(s *shell, source string) {
+	p := addons.Plugin{ID: source, Source: source, Name: source, Version: "1.0.0", Permissions: []string{"sources.provider"}}
+	s.inv.Plugins = []addons.Plugin{p}
+	s.set.EnabledPlugins = []string{p.ID}
+	s.loads["registry"] = &loaded[addons.Registry]{done: true, value: addons.Registry{Plugins: []addons.Entry{{
+		ID: p.ID, Source: p.Source, Name: p.Name, Version: p.Version, Permissions: p.Permissions, API: 2,
+	}}}}
+}
+
+func TestYouTubeSignInFromPlugins(t *testing.T) {
+	for _, path := range []string{"/marketplace/plugins", "/settings/plugins"} {
+		t.Run(path, func(t *testing.T) {
+			s := browserShell(t, testBrowsers, func(ctx context.Context) error {
+				<-ctx.Done()
+				return ctx.Err()
+			})
+			showProviderPlugin(s, "youtube-music")
+			tt := testerOf(t, s, 1280, 1400)
+			show(s, tt, path)
+			click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+			for _, label := range []string{locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubePasteTitle(), locales.YoutubeBrowserSignInWith("Firefox")} {
+				if !tt.HasText(label) || s.router.Path() != path {
+					t.Fatalf("missing %q on %s: %q", label, s.router.Path(), tt.Texts())
+				}
+			}
+			click(t, s, tt, locales.YoutubeBrowserSignInWith("Firefox"))
+			if !tt.HasText(locales.YoutubeBrowserWaiting("Firefox")) || !tt.HasText(locales.LibraryCancel()) {
+				t.Fatalf("no live browser progress: %q", tt.Texts())
+			}
+			s.youtubeCookies.pasted = "discard this draft"
+			click(t, s, tt, locales.TrackInfoClose())
+			until(t, s, tt, "browser cancellation", func() bool { return s.signingIn == "" })
+			if s.router.Path() != path || s.youtubeCookies.pasted != "" || tt.HasText(locales.AccountSettingsYouTubePasteTitle()) {
+				t.Fatal("closing login left the page, kept a draft or left the form open")
+			}
+		})
+	}
+}
+
+// A rejected sign-in should be retryable on the same card. The browser is
+// simulated, so no webview, Google session or desktop profile is needed.
+func TestYouTubePluginRetry(t *testing.T) {
+	s := browserShell(t, testBrowsers, func(context.Context) error { return errors.New("fixture error") })
+	showProviderPlugin(s, "youtube-music")
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	click(t, s, tt, locales.YoutubeBrowserSignInWith("Firefox"))
+	waitText(t, s, tt, locales.YoutubeBrowserDidntSignIn())
+	if s.router.Path() != "/marketplace/plugins" || s.signingIn != "" {
+		t.Fatal("a failed browser login left the plugin or blocked retry")
+	}
+	click(t, s, tt, locales.TrackInfoClose())
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	registry := s.loads["registry"]
+	s.youtubeSignIn("youtube-import", func(context.Context) error { return nil })
+	until(t, s, tt, "the new account lookup", func() bool { return s.signingIn == "" && s.youtubePick })
+	if s.loads["registry"] != registry || s.router.Path() != "/marketplace/plugins" {
+		t.Fatal("sign-in discarded the plugin catalog")
+	}
+}
+
+func TestYouTubePluginAccountDialog(t *testing.T) {
+	s := newTestShell(t)
+	showProviderPlugin(s, "youtube-music")
+	s.loads["accounts"] = signedInTo(true, false)
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.SettingsTabAccounts())
+	waitText(t, s, tt, locales.AccountSettingsYouTubeHistoryTitle())
+	click(t, s, tt, locales.AccountSettingsSignOut())
+	if s.asking == nil || s.asking.title != locales.AccountSettingsYouTubeSignOutTitle() {
+		t.Fatal("the account dialog did not ask before signing out")
+	}
+	click(t, s, tt, locales.ShortcutsCancel())
+	if !s.accounts().YouTube.SignedIn || !tt.HasText(locales.AccountSettingsYouTubeHistoryTitle()) {
+		t.Fatal("canceling sign-out should keep the current account open")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if s.providerForm != "" || s.router.Path() != "/marketplace/plugins" {
+		t.Fatal("Escape did not return to the plugin card")
+	}
+}
+
+func TestProviderFormsStayOnPluginCard(t *testing.T) {
+	for _, tc := range []struct{ source, field string }{
+		{"spotify", locales.AccountsClientID()}, {"navidrome", locales.AccountSettingsNavidromePassword()},
+		{"jellyfin", locales.AccountSettingsJellyfinToken()}, {"nas", locales.SyncDavFolder()},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			s := newTestShell(t)
+			showProviderPlugin(s, tc.source)
+			s.loads["nas-account"] = &loaded[app.NASAccount]{done: true}
+			tt := testerOf(t, s, 1280, 1400)
+			show(s, tt, "/marketplace/plugins")
+			click(t, s, tt, locales.SettingsTabAccounts())
+			if s.router.Path() != "/marketplace/plugins" || !tt.HasText(tc.field) || tt.HasText(locales.AccountSettingsYouTubePasteTitle()) {
+				t.Fatalf("wrong form on %s: %q", s.router.Path(), tt.Texts())
+			}
+			click(t, s, tt, locales.TrackInfoClose())
+			if tt.HasText(tc.field) {
+				t.Fatal("form remained open")
+			}
+		})
+	}
+}
+
 func TestProviderSignOutFromPlugins(t *testing.T) {
 	for _, tc := range []struct{ source, path, title string }{
 		{"spotify", "/marketplace/plugins", locales.AccountSettingsSpotifySignOutTitle()},
@@ -123,17 +233,12 @@ func TestProviderSignOutFromPlugins(t *testing.T) {
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			s := newTestShell(t)
-			p := addons.Plugin{ID: tc.source, Source: tc.source, Name: tc.source, Version: "1.0.0", Permissions: []string{"sources.provider"}}
-			s.inv.Plugins = []addons.Plugin{p}
-			s.set.EnabledPlugins = []string{p.ID}
+			showProviderPlugin(s, tc.source)
 			accounts := signedInTo(true, true)
 			accounts.value.Navidrome.SignedIn = true
 			accounts.value.Jellyfin.SignedIn = true
 			s.loads["accounts"] = accounts
 			s.loads["nas-account"] = &loaded[app.NASAccount]{done: true, value: app.NASAccount{Folder: "https://nas.example/music/"}}
-			s.loads["registry"] = &loaded[addons.Registry]{done: true, value: addons.Registry{Plugins: []addons.Entry{{
-				ID: p.ID, Source: p.Source, Name: p.Name, Version: p.Version, Permissions: p.Permissions, API: 2,
-			}}}}
 			tt := tester(t, s)
 			show(s, tt, tc.path)
 			label := locales.AccountSettingsSignOut()
@@ -156,7 +261,7 @@ func TestProviderSignOutFromPlugins(t *testing.T) {
 			until(t, s, tt, "the provider signed out", func() bool {
 				return !tt.HasText(label) && tt.HasText(locales.SettingsTabAccounts())
 			})
-			if s.router.Path() != tc.path || !slices.Contains(s.set.EnabledPlugins, p.ID) {
+			if s.router.Path() != tc.path || !slices.Contains(s.set.EnabledPlugins, tc.source) {
 				t.Fatal("signing out left the plugin page or disabled the provider")
 			}
 		})

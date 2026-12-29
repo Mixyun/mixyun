@@ -468,9 +468,13 @@ func (s *shell) pluginAccountActions(p addons.Plugin, market bool) {
 
 // Provider sessions are managed by the host.
 func (s *shell) providerAccountActions(p addons.Plugin) {
-	s.link("source-account-"+p.ID, locales.SettingsTabAccounts()).OnClick(func() { s.navigate("/settings/accounts") })
-	key := "logout-" + p.ID
+	label := locales.SettingsTabAccounts()
+	if (p.Source == settings.SourceYouTubeMusic || p.Source == "youtube-music") && !s.accounts().YouTube.SignedIn {
+		label = locales.AccountSettingsYouTubeSignInButton()
+	}
 	busy := s.signingIn != ""
+	s.link("source-account-"+p.ID, label).Disabled(busy).OnClick(func() { s.openProviderAccount(p.Source) })
+	key := "logout-" + p.ID
 	var disconnect func()
 	switch p.Source {
 	case settings.SourceSpotify:
@@ -501,6 +505,64 @@ func (s *shell) providerAccountActions(p addons.Plugin) {
 			s.ask(p.Name, locales.AccountSettingsPluginSignOut(), locales.AccountSettingsDisconnect(), disconnect)
 		})
 	}
+}
+
+// Provider forms use host controls. Neither the marketplace entry nor the
+// plugin script receives the session or the contents of the fields.
+func (s *shell) openProviderAccount(source string) {
+	s.providerForm = source
+	if source == settings.SourceNAS {
+		s.nas.ensureSignals()
+		s.nas.expanded = true
+		s.nas.expandedSig.Set(true)
+	}
+	s.refreshDialogs()
+}
+
+func (s *shell) closeProviderAccount() {
+	switch s.providerForm {
+	case settings.SourceYouTubeMusic, "youtube-music":
+		s.youtubeCookies.pasted = ""
+		if cancel := s.youtubeBrowser.cancel; cancel != nil {
+			cancel()
+		}
+	case settings.SourceNavidrome:
+		s.navidromePassword = ""
+	case settings.SourceJellyfin:
+		s.jellyfinToken = ""
+	case settings.SourceNAS:
+		s.nas.password = ""
+	}
+	s.providerForm = ""
+}
+
+func (s *shell) providerAccountDialog() {
+	source := s.providerForm
+	if source == "" {
+		return
+	}
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && s.providerForm == source {
+			s.closeProviderAccount()
+		}
+	})
+	s.dialog(open, dialogOptions{key: "provider-account", title: locales.SettingsTabAccounts(), width: 760}, func() {
+		switch source {
+		case settings.SourceYouTubeMusic, "youtube-music":
+			s.youtubeAccount(s.accounts().YouTube)
+		case settings.SourceSpotify:
+			s.spotifyAccount(s.accounts().Spotify)
+		case settings.SourceNavidrome:
+			s.navidromeAccount(s.accounts().Navidrome)
+		case settings.SourceJellyfin:
+			s.jellyfinAccount(s.accounts().Jellyfin)
+		case settings.SourceNAS:
+			s.nasSettings()
+		}
+	}, func() {
+		s.dialogButton("provider-close", locales.TrackInfoClose(), false).OnClick(func() { open.Set(false) })
+	})
 }
 
 // marketPluginSignIn enables an installed login plugin and opens its QR
