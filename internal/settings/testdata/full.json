@@ -86,6 +86,7 @@
   "spotifyPlayback": "match",
   "spotifyDevice": "device-1",
   "quality": "saver",
+  "autoPause": false,
   "autoSourceFallback": true,
   "saverOnMetered": true,
   "audioAsAccount": true,

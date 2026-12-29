@@ -167,6 +167,9 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 	}
 	b.PluginSources().StartProviders(nil)
 	b.player = player.New(tuiPlayerServices{b}, lazyAudioStream{b}, tuiConnectDevice{b}, qf.Get())
+	if os.Getenv("MIXMUSIC_SILENT") == "" {
+		b.player.WatchAudio(output.ActivityMonitor{}.Watch)
+	}
 	b.syncPlugins()
 	return b, nil
 }
@@ -205,6 +208,8 @@ func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
 	if prev.Quality != next.Quality {
 		b.initStream()
 		b.resolver.SetQuality(stream.Quality(next.Quality))
+	}
+	if prev.Quality != next.Quality || prev.AutoPause != next.AutoPause {
 		b.player.SettingsChanged(next)
 	}
 	if prev.OutputDevice.ID != next.OutputDevice.ID {

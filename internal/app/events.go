@@ -19,8 +19,9 @@ const (
 // NowPlaying is what the player plays, as it reports it to the tray,
 // notifications, the system's media controls, Discord and Last.fm.
 type NowPlaying struct {
-	Track   *media.Track `json:"track"`
-	Playing bool         `json:"playing"`
+	Interrupted bool         `json:"-"`
+	Track       *media.Track `json:"track"`
+	Playing     bool         `json:"playing"`
 	// Loading is set while the track is asked to play and doesn't yet.
 	Loading    bool    `json:"loading"`
 	PositionMs int     `json:"positionMs"`

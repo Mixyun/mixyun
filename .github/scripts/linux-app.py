@@ -965,9 +965,10 @@ def main():
     until(lambda: has_owner(WATCHER), 10)
     # An idle null sink wakes every 2 seconds, and starts a new stream at
     # its next waking: silence played at a low latency keeps it awake, as
-    # in ci.yml's audio job.
+    # in ci.yml's audio job. Mark the stream silent in PulseAudio too, so
+    # auto-pause can distinguish the keepalive from another app playing.
     if monitor():
-        helpers.append(subprocess.Popen(["pacat", "--latency-msec=10", "--format=s16le", "--rate=48000",
+        helpers.append(subprocess.Popen(["pacat", "--volume=0", "--latency-msec=10", "--format=s16le", "--rate=48000",
                                          "--channels=2", "/dev/zero"]))
     s = Session(c, args, out, work, tone, cover)
     try:

@@ -242,6 +242,7 @@ func (p *Player) Woke() {
 // may wake somewhere quiet. A Spotify Connect device elsewhere plays on.
 func (p *Player) Sleeping() {
 	p.do(func() {
+		p.endInterruption(false)
 		switch {
 		case p.s.Waiting:
 			p.s.WillPlay = false

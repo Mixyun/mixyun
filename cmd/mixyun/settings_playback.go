@@ -205,6 +205,14 @@ func (s *shell) saverOnMobileRow() {
 	}, "cellular metered")
 }
 
+func init() { addSettings(soundRows, 55, (*shell).autoPauseRow) }
+
+func (s *shell) autoPauseRow() {
+	s.row(locales.PlaybackAutoPause(), locales.PlaybackAutoPauseDesc(), func() {
+		s.settingsSwitch(&s.set.AutoPause, locales.PlaybackAutoPause(), s.save)
+	})
+}
+
 func init() { addSettings(soundRows, 60, (*shell).autoplayRow) }
 
 // autoplayRow carries on with a radio as the queue runs out.

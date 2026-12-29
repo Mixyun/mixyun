@@ -76,12 +76,12 @@ func TestPhoneControls(t *testing.T) {
 	c := openPhone(f, func(r Request) { got = append(got, r) })
 	for _, cmd := range []phoneaudio.Command{
 		phoneaudio.CommandPlay, phoneaudio.CommandPause, phoneaudio.CommandToggle,
-		phoneaudio.CommandNext, phoneaudio.CommandPrevious, "rewind",
+		phoneaudio.CommandNext, phoneaudio.CommandPrevious, phoneaudio.CommandInterrupt, phoneaudio.CommandResume, phoneaudio.CommandCancelResume, "rewind",
 	} {
 		f.press(cmd, 0)
 	}
 	f.press(phoneaudio.CommandSeek, 83*time.Second)
-	want := []Request{{Command: Play}, {Command: Pause}, {Command: Toggle}, {Command: Next}, {Command: Previous},
+	want := []Request{{Command: Play}, {Command: Pause}, {Command: Toggle}, {Command: Next}, {Command: Previous}, {Command: Interrupt}, {Command: Resume}, {Command: CancelResume},
 		{Command: Seek, Position: 83 * time.Second}}
 	if !slices.Equal(got, want) {
 		t.Errorf("asked %+v, want %+v", got, want)
@@ -93,6 +93,20 @@ func TestPhoneControls(t *testing.T) {
 	f.press(phoneaudio.CommandPlay, 0)
 	if len(got) != len(want) {
 		t.Error("asked after the controls closed")
+	}
+}
+
+func TestPhoneControlsInterruption(t *testing.T) {
+	f := &fakeSession{}
+	c := openPhone(f, func(Request) {})
+	defer c.close()
+	for i, flags := range []struct{ enabled, interrupted bool }{{true, false}, {true, true}, {true, false}, {false, false}} {
+		info := &Info{ID: "a", AutoPause: flags.enabled, Interrupted: flags.interrupted}
+		c.show(info)
+		c.show(info)
+		if len(f.shown) != i+1 || f.shown[i].AutoPause != flags.enabled || f.shown[i].Interrupted != flags.interrupted {
+			t.Fatalf("phone missed a change while paused: %+v", f.shown)
+		}
 	}
 }
 

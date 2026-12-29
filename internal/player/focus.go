@@ -1,0 +1,143 @@
+package player
+
+import (
+	"context"
+	"time"
+)
+
+// All decisions run on the player goroutine, including a second Pause
+// while already paused. The right to resume never survives a new load.
+type audioFocus struct {
+	enabled bool
+	watch   func(context.Context, func(active, known bool))
+	parent  context.Context
+	ctx     context.Context
+	stop    context.CancelFunc
+	busy    bool
+	quiet   *time.Timer
+}
+
+// WatchAudio installs the desktop stream observer on the playback owner.
+// Remote clients send commands to that same owner. Phones use their session.
+func (p *Player) WatchAudio(watch func(context.Context, func(active, known bool))) context.CancelFunc {
+	parent, cancel := context.WithCancel(p.ctx)
+	p.do(func() { p.focus.parent = parent; p.focus.watch = watch })
+	return cancel
+}
+
+func (p *Player) localPlayback() bool {
+	if p.s.Remote || p.atEnd || p.s.Waiting || p.s.Error != "" || p.s.Source == nil {
+		return false
+	}
+	switch p.s.Source.Mode {
+	case ModeStream:
+		return p.loaded
+	case ModeSpotify:
+		return p.connect.active() && p.connect.own(p.connect.device) && !p.connect.lost
+	}
+	return false
+}
+
+func (p *Player) followAudio() {
+	f := &p.focus
+	if f.watch == nil {
+		return
+	}
+	want := f.enabled && p.localPlayback() && !p.s.Loading && (p.s.Interrupted || !p.paused && (p.s.Playing || f.stop != nil))
+	if want == (f.stop != nil) {
+		return
+	}
+	if !want {
+		f.stop()
+		f.stop, f.ctx = nil, nil
+		f.busy = false
+		f.cancelQuiet()
+		return
+	}
+	ctx, cancel := context.WithCancel(f.parent)
+	f.ctx, f.stop = ctx, cancel
+	go f.watch(ctx, func(active, known bool) {
+		p.do(func() {
+			if f.ctx == ctx && ctx.Err() == nil {
+				p.activity(active, known)
+			}
+		})
+	})
+}
+
+func (f *audioFocus) cancelQuiet() {
+	if f.quiet != nil {
+		f.quiet.Stop()
+		f.quiet = nil
+	}
+}
+
+// Count overlapping streams as one interruption. Allow a brief gap between
+// tracks or during a route change. A lost server never means silence.
+func (p *Player) activity(active, known bool) {
+	f := &p.focus
+	if !known || active {
+		f.cancelQuiet()
+	}
+	if !known {
+		return
+	}
+	if active {
+		if !f.busy {
+			f.busy = true
+			p.interrupt(false)
+		}
+		return
+	}
+	if !f.busy || f.quiet != nil {
+		return
+	}
+	var timer *time.Timer
+	timer = p.after(750*time.Millisecond, func() {
+		if f.quiet != timer || f.parent != nil && f.parent.Err() != nil {
+			return
+		}
+		f.quiet = nil
+		f.busy = false
+		p.endInterruption(true)
+	})
+	f.quiet = timer
+}
+
+// Interrupt reports a system audio interruption on a phone. The output
+// can report Playing(false) first on iOS; paused still records user intent.
+func (p *Player) Interrupt() { p.do(func() { p.interrupt(true) }) }
+
+func (p *Player) interrupt(system bool) {
+	if !p.localPlayback() || p.paused || p.s.Interrupted || (!system && (!p.s.Playing || !p.focus.enabled)) {
+		return
+	}
+	if p.s.Loading {
+		if !system {
+			return
+		}
+		p.s.Loading, p.s.Buffering = false, false
+	}
+	p.pause()
+	p.s.Interrupted = p.focus.enabled
+	p.emit(StateChange)
+	if !p.s.Playing {
+		p.report()
+	}
+}
+
+// EndInterruption accepts a resume hint only for our own pause.
+func (p *Player) EndInterruption(resume bool) { p.do(func() { p.endInterruption(resume) }) }
+
+func (p *Player) endInterruption(resume bool) {
+	if !p.s.Interrupted {
+		return
+	}
+	p.s.Interrupted = false
+	p.emit(StateChange)
+	if resume && p.focus.enabled && p.localPlayback() && p.paused && !p.s.Loading {
+		p.play()
+	} else {
+		p.report()
+	}
+}

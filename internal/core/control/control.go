@@ -132,6 +132,7 @@ type Response struct {
 	Event     string                 `json:"event,omitempty"`
 	Accounts  []Account              `json:"accounts,omitempty"`
 	Liked     *bool                  `json:"liked,omitempty"`
+	AutoPause *bool                  `json:"auto_pause,omitempty"`
 	Quality   settings.Quality       `json:"quality,omitempty"`
 	Output    *settings.OutputDevice `json:"output,omitempty"`
 	Devices   []Device               `json:"devices,omitempty"`
@@ -368,7 +369,7 @@ func (svc Service) execute(ctx context.Context, r Request) (Response, error) {
 			out.Tracks = append(out.Tracks, describe(t))
 		}
 		return out, nil
-	case "quality", "devices", "device":
+	case "auto-pause", "quality", "devices", "device":
 		return svc.audioSettings(ctx, r)
 	case "playlist-create":
 		return svc.editLocal(r, media.Track{})

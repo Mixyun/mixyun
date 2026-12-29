@@ -249,6 +249,10 @@ func (p *Player) ToggleMute() {
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
 		defer p.checkQuality()
+		p.focus.enabled = s.AutoPause
+		if !s.AutoPause {
+			p.endInterruption(false)
+		}
 		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
 			p.cancelFallback()
 			f.exhausted()
@@ -488,6 +492,7 @@ func (p *Player) playOnDevice(token int, entry Item, src Source, start time.Dura
 	p.stopStream()
 	p.s.Live = false
 	p.connect.use(d)
+	p.paused = !autoplay
 	// Spotify's players have no speed but the track's own.
 	p.s.Speed = 1
 	// The device may have gone on to it by itself, from the track before.
@@ -999,6 +1004,7 @@ func (p *Player) enterFade(next Item, src Source, i int, fade, start time.Durati
 }
 
 func (p *Player) play() {
+	p.s.Interrupted = false
 	if p.s.Waiting {
 		// It plays once the network answers, which is asked again now.
 		p.s.WillPlay = true
@@ -1018,6 +1024,7 @@ func (p *Player) play() {
 		return
 	}
 	if p.connect.active() {
+		p.paused = false
 		p.connect.resume()
 		return
 	}
@@ -1042,6 +1049,7 @@ func (p *Player) play() {
 }
 
 func (p *Player) pause() {
+	p.endInterruption(false)
 	p.listening.resetInterval()
 	if p.s.Waiting {
 		p.s.WillPlay = false
@@ -1052,6 +1060,7 @@ func (p *Player) pause() {
 		return // a track loading plays: only another track stops it
 	}
 	if p.connect.active() {
+		p.paused = true
 		p.connect.pause()
 		return
 	}
@@ -1133,6 +1142,7 @@ func (p *Player) stopAtEnd(ended bool) {
 	if !ended {
 		return
 	}
+	p.s.Interrupted = false
 	p.s.Playing = false
 	p.s.Position = 0
 	p.atEnd = true
@@ -1209,16 +1219,17 @@ func (p *Player) apply() {
 // now is what plays, for the app.
 func (p *Player) now() Now {
 	n := Now{
-		Playing:  p.s.Playing,
-		Loading:  p.s.Loading,
-		Position: p.s.Position,
-		Duration: p.s.Duration,
-		Skipped:  p.skippedLength(),
-		Live:     p.s.Live,
-		Volume:   p.s.Volume,
-		Shuffle:  p.s.Shuffle,
-		Repeat:   p.s.Repeat,
-		Speed:    p.s.Speed,
+		Playing:     p.s.Playing,
+		Interrupted: p.s.Interrupted,
+		Loading:     p.s.Loading,
+		Position:    p.s.Position,
+		Duration:    p.s.Duration,
+		Skipped:     p.skippedLength(),
+		Live:        p.s.Live,
+		Volume:      p.s.Volume,
+		Shuffle:     p.s.Shuffle,
+		Repeat:      p.s.Repeat,
+		Speed:       p.s.Speed,
 	}
 	if p.s.Muted {
 		n.Volume = 0
@@ -1413,6 +1424,10 @@ func (p *Player) onTime(position, duration time.Duration) {
 }
 
 func (p *Player) onPlaying(playing bool) {
+	if playing && p.connect.active() {
+		p.paused = false
+		p.s.Interrupted = false
+	}
 	if !playing {
 		p.listening.resetInterval()
 	}

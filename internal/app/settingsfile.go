@@ -333,6 +333,9 @@ func (a *App) settingsChanged(prev, s settings.Settings, outside bool) {
 		a.mu.Unlock()
 	}
 	a.apply(s)
+	if onPhone && prev.AutoPause != s.AutoPause {
+		a.showControls()
+	}
 	if p := a.goPlayer.Load(); outside && p != nil && prev.Volume != s.Volume {
 		// The player keeps the volume it plays at, which it saves.
 		p.SetVolume(volume.Of(s.Volume))

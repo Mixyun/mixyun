@@ -111,10 +111,12 @@ type State struct {
 
 	Queue []Item
 	// Index is the current entry's, or -1.
-	Index     int
-	Playing   bool
-	Buffering bool
-	Position  time.Duration
+	Index   int
+	Playing bool
+	// Interrupted is a local pause that may resume when other audio ends.
+	Interrupted bool `json:"-"`
+	Buffering   bool
+	Position    time.Duration
 	// SeekRevision lets lyrics resume following after an explicit seek, even within the same line.
 	SeekRevision uint64 `json:"-"`
 	Duration     time.Duration
@@ -313,8 +315,9 @@ type Notice struct {
 // Now is what plays, as the app tells the tray, notifications and the
 // system's media controls.
 type Now struct {
-	Track   *media.Track
-	Playing bool
+	Interrupted bool
+	Track       *media.Track
+	Playing     bool
 	// Loading is set while the track is asked to play and doesn't yet: as
 	// one track ends and the next loads, it is set and Playing isn't.
 	Loading  bool
@@ -643,6 +646,7 @@ type Player struct {
 	// the user paused it or it loaded paused: a stream that breaks off then
 	// stays paused once tried again.
 	paused bool
+	focus  audioFocus
 	// told is the last 5.1 surround audio YouTube told of after its stream
 	// was found, which the stream takes as it loads (surroundtold.go).
 	told toldSurround
@@ -731,6 +735,7 @@ func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 	p.connect = &connectEngine{p: p, device: device, tickEvery: connectTick, askEvery: connectAskEvery, askDefault: connectAskEvery,
 		settle: connectSettle, settleDefault: connectSettle, goOn: connectGoOn}
 	st := svc.Settings()
+	p.focus.enabled = st.AutoPause
 	p.s = State{Index: -1, Repeat: RepeatOff, Volume: volume.Of(st.Volume), Speed: 1}
 	p.spotifyMode, p.skipDisliked, p.skipAI = st.SpotifyPlayback, st.SkipDisliked, st.SkipAI
 	p.hideExplicit = st.HideExplicit
@@ -886,6 +891,7 @@ func (p *Player) poke() {
 
 func (p *Player) run() {
 	defer close(p.done)
+	defer p.focus.cancelQuiet()
 	for {
 		p.mu.Lock()
 		tasks := p.tasks
@@ -904,6 +910,7 @@ func (p *Player) run() {
 			fn()
 			p.checkMix()
 			p.checkFollow()
+			p.followAudio()
 			if slices.Contains(p.events, QueueChange) {
 				p.checkPreload()
 			}
