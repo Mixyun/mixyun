@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/fzn0x/mixmusic/internal/taste"
 )
 
 // statsMemo holds what was made of the play log, and of the library, as
@@ -18,7 +20,7 @@ type statsMemo struct {
 	mu     sync.Mutex
 	stamp  memoStamp
 	stats  map[statsKey]Stats
-	taste  map[tasteKey]TasteMap
+	taste  map[tasteKey]taste.Map
 	daily  map[statsKey][]DayPlays
 	recaps map[recapKey]Recap
 	years  map[*time.Location][]int

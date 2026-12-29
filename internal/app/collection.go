@@ -9,6 +9,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/spotify"
+	"github.com/fzn0x/mixmusic/internal/taste"
 )
 
 var errSpotifyOnly = errors.New("only Spotify tracks can be added to a Spotify playlist")
@@ -254,7 +255,7 @@ func (c *Collection) ClearHistory() error { return c.a.library.ClearHistory() }
 func (c *Collection) Stats(days int) library.Stats { return c.a.library.Stats(days) }
 
 // TasteMap groups artists from the counted plays in a stats window or year.
-func (c *Collection) TasteMap(r library.TasteRange) library.TasteMap { return c.a.library.TasteMap(r) }
+func (c *Collection) TasteMap(r library.TasteRange) taste.Map { return c.a.library.TasteMap(r) }
 
 // Daily returns the plays and minutes of each of the last n days.
 func (c *Collection) Daily(n int) []library.DayPlays { return c.a.library.Daily(n) }
