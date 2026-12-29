@@ -683,12 +683,18 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	}
 	// Keep the speed-dependent output delay out of the row builder.
 	shift := s.svc.Catalog.LyricsOffset(t, ly)
-	active := ui.NewMemo(func() int {
+	lyricTime := ui.NewMemo(func() time.Duration {
 		s.watchLyricsTiming()
+		if !synced {
+			return 0
+		}
+		return s.lyricsAt(t, ly)
+	})
+	active := ui.NewMemo(func() int {
 		if !synced {
 			return -1
 		}
-		return activeLyric(ly.Lines, s.lyricsAt(t, ly))
+		return activeLyric(ly.Lines, lyricTime.Get())
 	})
 	// Whether the user scrolled the lyrics to read back, which keeps them
 	// where they scrolled for a while.
@@ -822,6 +828,23 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// The line, then in Latin letters, then its translation, which
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
+		p := ui.Column()
+		// The visual focus can preview the opening line, or reveal the row
+		// being read. Keep the actual cue for word timing and seeking.
+		var focus *ui.Memo[int]
+		if largePage {
+			hover := ui.NewSignal(false)
+			if synced {
+				// Leave pointer movement to the page so its tools still wake.
+				p.OnHover(hover.Set)
+			}
+			focus = ui.NewMemo(func() int {
+				if !synced || reading.Get() || s.lyricPick.picking(t.ID) || (hover.Get() && s.nowControls.vis.Get()) {
+					return i
+				}
+				return max(active.Get(), 0)
+			})
+		}
 		scaleAnim := ui.AnimateTo(func() float32 {
 			if o.sheet != nil {
 				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
@@ -832,7 +855,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				return restScale
 			}
-			if synced && i != active.Get() {
+			if i != focus.Get() {
 				return lyricsAside
 			}
 			return 1
@@ -848,13 +871,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				distance := min(max(i-active.Get(), active.Get()-i), 5)
 				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
 			}
-			if synced && largePage && active.Get() >= 0 && !reading.Get() && i != active.Get() {
-				a := active.Get()
+			if a := focus.Get(); i != a {
 				distance := min(max(i-a, a-i), 5)
 				op := [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
-				if i < a {
-					op = min(1, op*1.25)
-				}
 				return op
 			}
 			return 1
@@ -873,10 +892,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				return 0
 			}
-			if !synced || !largePage || active.Get() < 0 || reading.Get() {
-				return 0
-			}
-			a := active.Get()
+			a := focus.Get()
 			if i == a {
 				return 0
 			}
@@ -893,7 +909,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		} else if !plain {
 			pAttrs = append(pAttrs, mygostyle.Padding(4, padX))
 		}
-		p := ui.Column().Style(pAttrs...)
+		p.Style(pAttrs...)
 		p.Style(ui.LivePose(func() mygostyle.Transform {
 			sc := scaleAnim.Get()
 			dx := float32(0)
@@ -923,10 +939,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		ink := func() mygostyle.Color {
 			a := active.Get()
 			switch {
-			case !synced || i > a:
-				return k.text
-			case i < a:
+			case i < a && !largePage:
 				return k.muted
+			case !synced || i != a:
+				return k.text
 			case largePage && len(lineWords) == 0 && s.onBackdrop() && len(t.Artwork) > 0:
 				return mixUI(k.text, s.ambientOf(t.Artwork).Accent, 0.23)
 			default:
@@ -946,6 +962,11 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 		}
 		p.Children(func() {
+			if largePage && synced && i == 0 && line.TimeMs >= 2000 {
+				ui.Show(func() bool { return active.Get() < 0 && !reading.Get() && !s.lyricPick.picking(t.ID) }, func() {
+					introDots(ms(line.TimeMs), lyricTime.Get, size, padX, k.text)
+				})
+			}
 			ui.Dynamic(func() {
 				s.watchLyricsTiming()
 				lineShift := s.svc.Catalog.LyricsOffset(t, ly)
@@ -1163,11 +1184,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			if s.move.moveRev != nil {
 				s.move.moveRev.Get()
 			}
-			a := active.Get()
 			rd := reading.Get()
 			pick := s.lyricPick.picking(t.ID)
 			still := o.sheet == nil || !o.sheet.paging.Get() && s.phone.pages.pageSignal().Get() == sheetLyrics
-			if synced && a >= 0 && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
+			if synced && (largePage || active.Get() >= 0) && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
 				list.Mask(mask)
 			} else {
 				list.Mask()
@@ -1188,10 +1208,21 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 		})
 	}
+	// Preview the first line at its singing position so the first cue only
+	// changes its emphasis, even when it wraps onto multiple lines.
+	introAlign := mygostyle.Start
+	if largePage {
+		introAlign = mygostyle.Center
+	}
 	firstFollow := true
 	ui.Watch(func() lyricFollow {
 		return lyricFollow{active: active.Get(), seek: seekGet(), reading: reading.Get(), picking: s.lyricPick.picking(t.ID)}
-	}, func(kf, _ lyricFollow) {
+	}, func(kf, prev lyricFollow) {
+		// Keep the selected lines in place even if playback seeks. Handle
+		// the new seek revision when the selection ends.
+		if largePage && kf.picking {
+			return
+		}
 		if firstFollow {
 			firstFollow = false
 			if synced {
@@ -1201,7 +1232,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					return
 				}
 				if kf.active < 0 && !kf.reading {
-					view.scrollTo(0, mygostyle.Start)
+					view.scrollTo(0, introAlign)
 					view.scrolled = -1
 					return
 				}
@@ -1211,14 +1242,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			view.seekRevision = kf.seek
 			view.scrolled = -1
 			clearRead()
-			view.scrollTo(0, mygostyle.Start)
+			view.scrollTo(0, introAlign)
 		}
 		if !synced {
 			return
 		}
 		if kf.active < 0 {
 			if !kf.reading {
-				view.scrollTo(0, mygostyle.Start)
+				view.scrollTo(0, introAlign)
 				view.scrolled = -1
 			}
 			return
@@ -1226,7 +1257,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		if kf.reading {
 			return
 		}
-		if kf.active == view.scrolled {
+		// A long line can outlast the reading timeout. Return to it even
+		// when its index has not changed since the user scrolled away.
+		resume := largePage && (prev.reading || prev.picking)
+		if kf.active == view.scrolled && !resume {
 			return
 		}
 		// On the page and stage, Visible excludes the padding where the
@@ -1259,8 +1293,7 @@ type lyricFollow struct {
 }
 
 // The page glides and scales its lines together. The sheet scrolls on a
-// spring. Colours and blur fade. Lines aside show at
-// lyricsAside of their size, and blur by lyricsBlur DIPs a line away.
+// spring. Colours and blur fade.
 var (
 	lyricEdges   = []ui.GradientStop{{Color: mygostyle.Transparent, At: 0}, {Color: mygostyle.RGB(0, 0, 0), At: 0.15}, {Color: mygostyle.RGB(0, 0, 0), At: 0.85}, {Color: mygostyle.Transparent, At: 1}}
 	lyricsGlide  = ui.Animation{Duration: 480 * time.Millisecond, Ease: ui.EaseInOut}
@@ -1269,8 +1302,8 @@ var (
 )
 
 const (
-	lyricsAside     = 0.96
-	lyricsBlur      = 0.6
+	lyricsAside     = 0.91
+	lyricsBlur      = 0.75
 	sheetLyricsBlur = 0.12
 )
 
