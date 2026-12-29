@@ -352,6 +352,7 @@ func (p *Player) PlayNext(tracks []media.Track) {
 		p.emit(QueueChange)
 		if p.s.Index < 0 {
 			if i := p.s.nextIndex(); i >= 0 {
+				p.userFocus()
 				p.playAt(i, 0, true)
 			}
 		}
@@ -528,6 +529,7 @@ func (p *Player) playTracksOrdered(tracks []media.Track, start int) bool {
 // the one at first, leaving shuffle as the user set it: the pages of a video
 // keep their order though shuffle would mix them.
 func (p *Player) playItemsOrdered(items []Item, first int) {
+	p.userFocus()
 	p.prep = nil
 	p.unshuffled = nil
 	p.setPlayed(nil)
@@ -541,6 +543,7 @@ func (p *Player) playItemsOrdered(items []Item, first int) {
 // for a list played, the first from there that it doesn't pass over, once
 // checked.
 func (p *Player) playItems(items []Item, first int, list bool) {
+	p.userFocus()
 	p.prep = nil
 	p.unshuffled = nil
 	p.setPlayed(nil)

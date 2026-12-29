@@ -38,7 +38,7 @@ A track that loads can't be paused or moved until you hear it: the play button s
 
 Start a video or take a call and Mixyun pauses the music playing on this device. On desktop it waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
 
-- **Pause** keeps the music paused, even if you send it during an automatic pause. **Play** lets you listen again during the interruption. Changing tracks or turning the setting off cancels the pending resume.
+- **Pause** keeps the music paused, even if you send it during an automatic pause. **Play**, **Next**, **Previous** or choosing another track lets you listen again during the interruption, and the track you chose keeps playing until the other audio stops; it doesn't carry over to a later interruption. Turning the setting off cancels the pending resume.
 - **Settings › Playback › Sound › Pause when another app plays audio** is on by default. In the [terminal](terminal.md#cli-commands), use `mixyun auto-pause off` to turn it off.
 - Mixyun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.
 - Linux uses `pw-dump` for native PipeWire streams and falls back to PulseAudio (including PipeWire's PulseAudio server). Windows uses audio sessions. On Mac this needs macOS 14.2 or later. Android and iOS depend on the interruptions and playback activity the system reports. Some apps can mix audio without notifying Mixyun, and the system can prevent resuming after a call.
