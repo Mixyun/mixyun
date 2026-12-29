@@ -20,6 +20,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -67,11 +68,12 @@ var trackInfoOf = func(s *shell, ctx context.Context, t media.Track, now *player
 	return s.svc.Player.TrackInfo(ctx, t, now)
 }
 
-// trackInfoItem is the item of a track's menu that shows its Track info.
+// trackInfoItem adds Track info and Audio analysis to the track menu.
 func (s *shell) trackInfoItem(m *ui.Menu, t media.Track) {
 	m.Item(locales.TrackInfoMenuItem()).OnClick(func() {
 		s.showTrackInfo(t)
 	})
+	m.Item(locales.AudioInspectorAction()).OnClick(func() { s.inspectAudio(t) })
 }
 
 // showTrackInfo shows the Track info of t, read anew.
@@ -101,6 +103,7 @@ func (s *shell) playingSource(t media.Track) *player.Source {
 // trackInfoDialog shows the Track info of the track the dialog tells of,
 // over the window, with Close, and Show in Explorer or Finder for a file.
 func (s *shell) trackInfoDialog() {
+	s.audioInspectorDialog()
 	c := ui.Current()
 	v := &s.trackInfo
 	if v.openSig == nil {
@@ -161,6 +164,11 @@ func (s *shell) trackInfoDialog() {
 				showInFolder(f.Path)
 			})
 		}
+		s.dialogButton("track-info-analyse", strings.ToLower(locales.AudioInspectorAction()), false).OnClick(func() {
+			v.open = false
+			open.Set(false)
+			s.inspectAudio(t)
+		})
 		s.dialogButton("track-info-close", locales.TrackInfoClose(), true).AutoFocus().OnClick(func() {
 			v.open = false
 			open.Set(false)
@@ -440,6 +448,14 @@ func channelsName(n int) string {
 // lengthOf is how long t plays: as its audio tells, else its stream, else
 // its service; "Live" for a live stream.
 func lengthOf(t media.Track, info app.TrackInfo, f audio.Format) string {
+	if _, start, end, ok := localfiles.CuePartOf(t.ID); ok && info.File != nil {
+		if end == 0 {
+			end = info.File.Format.Duration
+		}
+		if end > start {
+			return clockLength(end - start)
+		}
+	}
 	switch st := info.Stream; {
 	case st != nil && st.Live:
 		return locales.TrackInfoLive()

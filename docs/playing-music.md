@@ -73,6 +73,14 @@ For lyrics, see [Share lines](lyrics.md#share-lines).
 
 It tells what Mixyun knows without asking a service: play a track to see its format, bitrate and the rest, as Mixyun finds its stream once it plays, and Track info says so until then. A Spotify track that Spotify plays, in Mixyun or on a Connect device, plays at the quality your Spotify account and Spotify's settings choose, and Spotify tells Mixyun nothing of its audio.
 
+## Audio analysis
+
+Choose **Audio analysis** from a track's menu or **Track info**. Mixyun reads a local file, download or complete offline copy at its original sample rate, before playback effects. Closing the dialog stops the scan. It never downloads audio for analysis. For a stream playing in the local engine, the live spectrum shows the output after effects and volume changes. Choose **Check again** after an offline copy becomes available.
+
+Time runs left to right across both charts. Click **1×** to cycle through 2× and 4× magnification and use the arrows to move between sections. The spectrogram goes from 0 Hz at the bottom to half the sample rate at the top. Brighter colors show stronger frequencies. The waveforms below show the minimum and maximum sample values in each channel. The meters always describe the entire track, including when the chart is zoomed.
+
+Sample peak and RMS are in dBFS; crest factor is the difference between them. Integrated loudness is available for mono and stereo signals of at least 400 ms at 8 kHz or higher that pass the loudness gate. A sharp high-frequency cutoff can result from filtering during recording, mastering or lossy encoding. A 24-bit file whose bottom eight bits are all zero may have been expanded from 16 bits. Neither clue can certify a recording's origin or audible quality.
+
 ## Versions of an album
 
 Spotify and YouTube Music list an album that came out explicit and clean twice, and its editions, as a deluxe or a remastered one, beside it. On an artist's page, in the search and in the library, Mixyun shows one tile for the album, which says how many versions it has, as "2019 · 3 versions".
