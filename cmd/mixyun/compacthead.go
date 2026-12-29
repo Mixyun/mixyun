@@ -20,6 +20,7 @@ import (
 type shownPage struct {
 	// path is the page's path.
 	path string
+	tool string // the current list's filter and sort key
 	// scroll is where the page scrolled: its scroll container keeps it,
 	// and as the view builds, it holds where the frame shows the page.
 	scroll *ui.ScrollState

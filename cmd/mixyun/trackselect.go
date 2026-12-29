@@ -5,8 +5,8 @@ package main
 // one clicked last to it, or choose Select in a track's menu. Once a list
 // has tracks selected, its rows show check boxes, and a click on a row
 // selects it or lets it go. A bar above the player bar tells how many are
-// selected, and acts on them all, in their list's order. Escape, the bar's
-// close button or another page lets them go.
+// selected, and acts on them all, in their list's order. Escape and the bar's
+// close button clear the selection. Back restores it for that visit.
 //
 // The bar's actions register from init() with addPickAction, each in its
 // feature's file, so that a new one changes no list here.
@@ -195,6 +195,19 @@ func (s *shell) pickRange(tracks []media.Track, i int) bool {
 // be scrolled out from under the bar.
 func (s *shell) pickList(list ui.Element, key string, tracks []media.Track) {
 	p := &s.picks
+	if saved := s.pendingPicks; saved != nil && saved.list == key && s.collecting {
+		s.pendingPicks = nil
+		if saved.sourceRevision == s.a.PluginSources().Revision() {
+			s.pickIn(key)
+			p.anchor = saved.anchor
+			for _, tr := range tracks {
+				if saved.ids[tr.ID] {
+					p.set(tr, true)
+				}
+			}
+			s.touchPicks()
+		}
+	}
 	if p.list != key {
 		return
 	}

@@ -68,6 +68,9 @@ type trackView struct {
 // however few tracks match.
 func (s *shell) trackTools(key, noun string, tracks []media.Track) trackView {
 	k := &s.lk
+	if s.collecting {
+		s.here.tool = key
+	}
 	tool := s.tools[key]
 	if tool == nil {
 		tool = &trackTool{sort: "order"}

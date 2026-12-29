@@ -46,7 +46,7 @@ func (s *shell) phoneDrawer() {
 						open.Set(false)
 						s.toTab("/")
 						if s.router.Path() != "/" {
-							s.router.Reset("/")
+							s.resetNavigation("/")
 						}
 						s.home.editing.Set(true)
 					})

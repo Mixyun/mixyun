@@ -70,9 +70,11 @@ func (s *shell) panelHead(title string, actions func()) {
 	})
 }
 
+const playerQueueScroll = "player-queue"
+
 // queuePanel lists the track playing, and what plays next.
 func (s *shell) queuePanel() {
-	scroll := ui.NewScrollState()
+	scroll := s.visitScroll("side-queue")
 	ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
 		s.panelHead(locales.PanelUpNext(), func() { s.clearQueueButton() })
 		s.queueScroll(false, scroll)
@@ -90,7 +92,7 @@ func (s *shell) playbackQueue(stacked bool) {
 		top = max(48, c.TitleBar().Peek().Height)
 	}
 	panel := ui.Column().Key("now-queue").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Padding(top, 0, 0, 0))
-	scroll := ui.NewScrollState()
+	scroll := s.visitScroll(playerQueueScroll)
 	panel.Children(func() {
 		ui.DynamicOn(s.queueViewKey, func(queueViewKey) {
 			title := k.words(locales.PanelUpNext())
