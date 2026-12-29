@@ -83,5 +83,9 @@ func fineSlider(at *ui.Signal[float64], most float64, ink style.Color) ui.Elemen
 		var thumb ui.Path
 		p.FillPath(thumb.Circle(x, mid, knob/2), ink)
 	})
+	ui.Effect(func() {
+		at.Get()
+		sl.Repaint()
+	})
 	return sl
 }

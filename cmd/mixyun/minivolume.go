@@ -130,29 +130,11 @@ func (s *shell) miniVolume(m *playbackui.Model) {
 		s.wheelVolume(panel)
 		panel.Children(func() {
 			sliderVal := ui.NewSignal(m.VolumeLevel.Peek())
-			ui.Watch(func() float64 { return m.VolumeLevel.Get() }, func(v, _ float64) {
-				if !held.Peek() {
-					sliderVal.Set(v)
-				}
-			})
 			// A click leaves the focus where it was, as the player bar's
 			// does: the slider closes once the pointer leaves it.
 			slider := ui.StepSlider(sliderVal, 0, 1, 0.01).Key("mini-volume").Style(style.Width(112)).
 				KeepFocus().Label(locales.VolumeCurveGroup())
-			slider.OnChange(func() {
-				m.SetVolume(sliderVal.Peek())
-			})
-			slider.OnPointer(func(ev ui.PointerEvent) {
-				switch ev.Kind {
-				case ui.PointerPress:
-					held.Set(true)
-				case ui.PointerRelease, ui.PointerCancel:
-					if held.Peek() {
-						held.Set(false)
-						m.SetVolume(sliderVal.Peek())
-					}
-				}
-			})
+			bindVolumeSlider(m, slider, sliderVal, held)
 			ui.Watch(func() bool { return slider.FocusVisible() }, func(v, _ bool) { sliderFocus.Set(v) })
 			ui.Watch(func() bool { return slider.Focused() }, func(v, _ bool) { sliderFocused.Set(v) })
 		})

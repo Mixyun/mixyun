@@ -3,8 +3,7 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 )
 
 const (
@@ -17,17 +16,26 @@ const (
 	volumeScroll = 50
 )
 
-// muteOf is the icon and the label of the mute button: the speaker crossed
-// out while nothing sounds, muted or at no volume, and what a click does.
-func muteOf(st player.State) (name, label string) {
-	name, label = "volume", locales.VolumeMute()
-	if st.Muted {
-		label = locales.VolumeUnmute()
-	}
-	if st.Muted || st.Volume == 0 {
-		name = "volumeMute"
-	}
-	return name, label
+// During a drag the pointer owns the knob. Player updates can still be
+// reporting an earlier move when the next one arrives.
+func bindVolumeSlider(m *playbackui.Model, slider ui.Element, level *ui.Signal[float64], held *ui.Signal[bool]) {
+	ui.Watch(m.VolumeLevel.Get, func(v, _ float64) {
+		if !held.Peek() {
+			level.Set(v)
+		}
+	})
+	slider.OnChange(func() { m.SetVolume(level.Peek()) })
+	slider.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			held.Set(ev.Button == 0)
+		case ui.PointerRelease, ui.PointerCancel:
+			if held.Peek() {
+				held.Set(false)
+				m.SetVolume(level.Peek())
+			}
+		}
+	})
 }
 
 // wheelVolume has the wheel over e turn the volume up and down: each notch

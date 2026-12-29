@@ -788,27 +788,24 @@ func (s *shell) showPanel(p string) {
 // slider keeps its width whatever the window's, so that a turn of the
 // volume takes the same stroke.
 func (s *shell) volumeControl() {
-	v := s.st.Volume
-	if s.st.Muted {
-		v = 0
-	}
+	m := s.playback
 	group := ui.Row().Style(style.Gap(4), style.Width(140), style.NoShrink(true))
 	if s.lk.floating {
 		group.Style(style.Gap(2), style.Padding(0, 9, 0, 4), style.Radius(18),
 			style.Background(s.lk.text.Alpha(0.055)), style.Hover(style.Background(s.lk.text.Alpha(0.09))))
 	}
 	s.wheelVolume(group).Children(func() {
-		name, label := muteOf(s.st)
-		s.iconButton("mute", name, label, false, 18).OnClick(func() {
-			s.p.ToggleMute()
+		// Unmuting on the first move must not replace the captured slider.
+		type muteButton struct{ name, label string }
+		ui.DynamicOn(func() muteButton {
+			name, label := playbackMute(m)
+			return muteButton{name, label}
+		}, func(b muteButton) {
+			s.iconButton("mute", b.name, b.label, false, 18).OnClick(m.ToggleMute)
 		})
-		vol := ui.NewSignal(v)
-		if s.playback != nil {
-			vol = s.playback.VolumeLevel
-		}
-		s.volumeSlider(vol).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume()).OnChange(func() {
-			s.p.SetVolume(vol.Peek())
-		})
+		vol := ui.NewSignal(m.VolumeLevel.Peek())
+		slider := s.volumeSlider(vol).Key("volume").Style(style.Grow(1), style.MinWidth(0)).KeepFocus().Label(locales.PlayerVolume())
+		bindVolumeSlider(m, slider, vol, ui.NewSignal(false))
 	})
 }
 

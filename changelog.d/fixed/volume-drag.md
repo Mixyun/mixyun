@@ -1,0 +1,1 @@
+- Keep the floating player bar’s volume knob in sync with the pointer while dragging.
