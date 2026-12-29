@@ -43,7 +43,7 @@ func (r *Registry) playlistPage(ctx context.Context, source media.Source, id str
 		return media.Playlist{}, err
 	}
 	if e.playlistPage == nil {
-		return r.Playlist(ctx, source, id)
+		return r.wholePlaylist(ctx, e, p, id)
 	}
 	if !media.ValidPluginNative(id) {
 		return media.Playlist{}, media.ErrBadID
@@ -74,12 +74,10 @@ func (r *Registry) playlistPage(ctx context.Context, source media.Source, id str
 			out.NextPage = func(ctx context.Context) (media.Playlist, error) { return r.playlistPage(ctx, source, id, next) }
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := p.checkLocked(ctx, r, e); err != nil {
+	if err := p.publish(ctx, r, e, out.Tracks); err != nil {
 		return media.Playlist{}, err
 	}
-	r.rememberTracksLocked(out.Tracks)
+
 	return out, nil
 }
 

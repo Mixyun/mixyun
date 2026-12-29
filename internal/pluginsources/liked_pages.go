@@ -86,12 +86,10 @@ func (r *Registry) readLiked(ctx context.Context, source media.Source, p pageTra
 			out.Next = func(ctx context.Context) (LikedSongs, error) { return r.readLiked(ctx, source, next, true, ids) }
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := p.checkLocked(ctx, r, e); err != nil {
+	if err := p.publish(ctx, r, e, out.Tracks); err != nil {
 		return LikedSongs{}, err
 	}
-	r.rememberTracksLocked(out.Tracks)
+
 	return out, nil
 }
 

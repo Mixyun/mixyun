@@ -1,0 +1,1 @@
+- Switching accounts or disabling a music source now discards pending playlist, search suggestion, lyrics and playback results from the previous session.

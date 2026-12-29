@@ -86,7 +86,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 		r.mu.RUnlock()
 		return
 	}
-	revision := entry.accountRevision
+	snapshot := pageTrail{revision: entry.accountRevision}
 	limit := 2
 	if entry.metadataBatch != nil {
 		limit = 5
@@ -118,8 +118,8 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 		rows = result
 	} else {
 		for _, id := range ids {
-			if ctx.Err() != nil {
-				break
+			if snapshot.check(ctx, r, entry) != nil {
+				return
 			}
 			m, err := entry.metadata(ctx, id)
 			if err == nil {
@@ -130,7 +130,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if entry != r.bySource[source] || revision != entry.accountRevision {
+	if snapshot.checkLocked(ctx, r, entry) != nil {
 		return
 	}
 	if entry.details == nil {
