@@ -4931,6 +4931,51 @@
       }
     }
   },
+  "pluginDiagnosticsCopied": "Plugin diagnostics copied.",
+  "pluginDiagnosticsCounts": "{calls} calls · {failures} failed · {pending} pending · avg {average}",
+  "@pluginDiagnosticsCounts": {
+    "placeholders": {
+      "calls": {
+        "type": "String"
+      },
+      "failures": {
+        "type": "String"
+      },
+      "pending": {
+        "type": "String"
+      },
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsQueue": "Queued callbacks",
+  "pluginDiagnosticsReason": "{code, select, AUTH_REQUIRED {Sign in first} AUTH_EXPIRED {Sign in again} NETWORK_ERROR {Network error} TIMEOUT {Timed out} RATE_LIMITED {Too many requests} NOT_FOUND {Content missing} UNAVAILABLE {Unavailable} PERMISSION_DENIED {Permission denied} UNSUPPORTED {Unsupported} INVALID_RESPONSE {Invalid response} other {Plugin error}}",
+  "@pluginDiagnosticsReason": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsState": "{state, select, running {Running} starting {Starting} failed {Failed} other {Stopped}}",
+  "@pluginDiagnosticsState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsStatus": "Status",
+  "pluginDiagnosticsTitle": "Diagnostics for {name}",
+  "@pluginDiagnosticsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsUptime": "Uptime",
   "pluginLikeAdd": "Add to favorites on {service}",
   "@pluginLikeAdd": {
     "placeholders": {

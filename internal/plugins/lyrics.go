@@ -44,7 +44,8 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 	}
 	h := pl.h
 	reg := &lyricsRegistration{key: key, name: name, plugin: pl.id, pl: pl, fn: fn}
-	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error) {
+	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (_ lyrics.Lyrics, err error) {
+		defer pl.measure("lyrics.provider")(&err)
 		return pl.callLyricsProvider(ctx, fn, track, q)
 	})
 	h.mu.Lock()
