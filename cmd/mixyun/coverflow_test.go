@@ -14,6 +14,8 @@ import (
 	"github.com/fzn0x/mixmusic/internal/media"
 )
 
+const flowTestStep = time.Second / 30
+
 func TestBassDetector(t *testing.T) {
 	// Exercise the actual mix and spectrum, including its smoothing and
 	// silent (-Inf) bins, without an audio device or external recording.
@@ -29,7 +31,7 @@ func TestBassDetector(t *testing.T) {
 		tap.Write(buf[:])
 		var a audio.Analysis
 		tap.Analyse(&a)
-		now = now.Add(flowFrame)
+		now = now.Add(flowTestStep)
 		return d.attack(now, &a)
 	}
 	for range 20 {
@@ -57,16 +59,16 @@ func TestFlowMotion(t *testing.T) {
 	var m flowMotion
 	now := time.Unix(20, 0)
 	m.step(now, true, false, 0)
-	m.step(now.Add(flowFrame), true, false, 0)
+	m.step(now.Add(flowTestStep), true, false, 0)
 	slow := m.phase
-	m.step(now.Add(2*flowFrame), true, false, 1)
+	m.step(now.Add(2*flowTestStep), true, false, 1)
 	if slow <= 0 || m.phase-slow <= slow || m.pulse != 1 || m.swell <= 0 || m.swell >= 1 {
 		t.Fatalf("no acceleration: %+v", m)
 	}
 	last := m.phase
 	for i := 3; i < 40; i++ {
 		speed := m.speed
-		m.step(now.Add(time.Duration(i)*flowFrame), false, false, 0)
+		m.step(now.Add(time.Duration(i)*flowTestStep), false, false, 0)
 		if m.speed > speed || m.phase < last || i == 3 && (m.phase == last || m.speed >= 1 || m.speed == 0) {
 			t.Fatalf("pause at step %d: %+v", i, m)
 		}
@@ -248,5 +250,87 @@ func BenchmarkCoverFlow(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		drawFlow(img, pal, float64(i)/180, 0.25)
+	}
+}
+
+func TestBackdropRateSetting(t *testing.T) {
+	s := newTestShell(t)
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/settings/appearance")
+	const label = "Background frame rate (FPS)"
+	if !tt.HasText(label) {
+		t.Fatal("missing background frame rate in Appearance")
+	}
+	for _, tc := range []struct {
+		value string
+		want  int
+	}{{"280", 280}, {"1001", 280}, {"37", 37}, {"", 0}} {
+		for i := 0; i < 300 && !tt.Focused(label); i++ {
+			tt.Key(0, ui.KeyTab)
+		}
+		if !tt.Focused(label) {
+			t.Fatal("background frame rate field unreachable")
+		}
+		tt.Key(0, ui.KeyEnd)
+		for range 5 {
+			tt.Key(0, ui.KeyBackspace)
+		}
+		if tc.value != "" {
+			tt.Type(tc.value)
+		}
+		if tc.value == "37" {
+			tt.Key(0, ui.KeyTab)
+		} else {
+			tt.Key(0, ui.KeyEnter)
+		}
+		s.drain()
+		tt.Frame()
+
+		if got := s.svc.Preferences.Get().CoverBackdropFPS; got != tc.want {
+			t.Fatalf("input %q saved %d, want %d", tc.value, got, tc.want)
+		}
+	}
+}
+
+func TestCoverFlowDisplayPacing(t *testing.T) {
+	s := newTestShell(t)
+	img := flowCover()
+	art := []media.Image{{URL: "test", Width: 96}}
+	s.art.m[artKey{url: "test", px: backdropPixels, backdrop: true}] = &artEntry{bmp: ui.NewBitmap(img), palette: extractFlowPalette(img)}
+	tt := ui.NewTester(func() { s.usePlayback(ui.Current()); s.flowBackdrop(art, pageBackdrop, 0) }, 160, 100)
+	defer tt.Close()
+	tt.Frame()
+	s.playback.Playing.Set(true)
+	tt.Frame()
+	// At the default, every display frame should produce a fresh bitmap.
+	b := &s.backdrop
+	for range 6 {
+		prev := b.painted
+		tt.Frame()
+		if !b.painted.After(prev) || !b.due.IsZero() {
+			t.Fatal("default skipped a display refresh")
+		}
+	}
+	// 100 test frames at 16 ms correspond to 40 updates at 25 fps.
+	s.set.CoverBackdropFPS = 25
+	tt.Frame()
+	updates := 0
+	for range 100 {
+		prev := b.painted
+		tt.Frame()
+		if b.painted.After(prev) {
+			updates++
+		}
+	}
+	if updates != 40 {
+		t.Fatalf("25 fps in 1.6s: got %d updates", updates)
+	}
+	s.set.CoverBackdropFPS = 0
+	tt.Advance(60 * time.Millisecond)
+	prev := b.painted
+	tt.Frame()
+	if !b.painted.After(prev) || !b.due.IsZero() {
+		t.Fatal("could not return to display pacing")
 	}
 }

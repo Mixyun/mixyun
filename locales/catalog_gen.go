@@ -6534,6 +6534,54 @@ func (msgs Messages) CoverBackdropDescription() string {
 	return Catalog.Format(msgs.locale, "coverBackdropDescription", nil)
 }
 
+// CoverBackdropRateAuto says "Display maximum"
+// in the language the app shows.
+func CoverBackdropRateAuto() string {
+	return Catalog.Say("coverBackdropRateAuto", nil)
+}
+
+// CoverBackdropRateAuto says "Display maximum"
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateAuto() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateAuto", nil)
+}
+
+// CoverBackdropRateDescription says "Leave blank to use the display’s maximum refresh rate. Enter an FPS limit for the background only."
+// in the language the app shows.
+func CoverBackdropRateDescription() string {
+	return Catalog.Say("coverBackdropRateDescription", nil)
+}
+
+// CoverBackdropRateDescription says "Leave blank to use the display’s maximum refresh rate. Enter an FPS limit for the background only."
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateDescription() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateDescription", nil)
+}
+
+// CoverBackdropRateRange says "Enter a whole number from 1 to 1000, or clear the field to use the display’s maximum refresh rate."
+// in the language the app shows.
+func CoverBackdropRateRange() string {
+	return Catalog.Say("coverBackdropRateRange", nil)
+}
+
+// CoverBackdropRateRange says "Enter a whole number from 1 to 1000, or clear the field to use the display’s maximum refresh rate."
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateRange() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateRange", nil)
+}
+
+// CoverBackdropRateTitle says "Background frame rate (FPS)"
+// in the language the app shows.
+func CoverBackdropRateTitle() string {
+	return Catalog.Say("coverBackdropRateTitle", nil)
+}
+
+// CoverBackdropRateTitle says "Background frame rate (FPS)"
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateTitle() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateTitle", nil)
+}
+
 // CoverBackdropTitle says "Cover backdrop"
 // in the language the app shows.
 func CoverBackdropTitle() string {

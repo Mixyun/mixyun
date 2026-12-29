@@ -121,7 +121,11 @@ coast to a stop. Power saver and Reduce Motion keep the background still.
 
 On desktop, **Cover backdrop** in Settings › Appearance › Colour and type
 controls the Now Playing background. Raise **Backdrop veil** for more
-contrast behind the lyrics.
+contrast behind the lyrics. **Background frame rate (FPS)** follows the
+current display’s maximum refresh rate by default. Enter a whole number
+from 1 to 1000 to cap the background in Now Playing and full-screen lyrics,
+or clear the field to follow the display again. The cap leaves scrolling,
+lyrics and controls at their usual speed.
 
 ## The Material themes
 

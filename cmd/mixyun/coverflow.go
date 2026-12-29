@@ -12,7 +12,6 @@ import (
 
 const (
 	coverFade = 1500 * time.Millisecond
-	flowFrame = time.Second / 30
 	flowSize  = 64
 )
 
@@ -86,6 +85,8 @@ type backdropState struct {
 	frames      [2]*image.RGBA
 	next        int
 	painted     time.Time
+	due         time.Time
+	interval    time.Duration
 	power       *ui.Signal[bool]
 	users       int
 	cancel      func()
@@ -167,8 +168,9 @@ func (m *flowMotion) step(now time.Time, playing, still bool, attack float64) bo
 		m.bass = bassDetector{}
 		return false
 	}
-	dt := min(0.1, max(0, now.Sub(m.last).Seconds()))
-	if m.last.IsZero() {
+	// Allow the full interval even at a custom rate of one frame per second.
+	dt := min(1.0, max(0, now.Sub(m.last).Seconds()))
+	if m.last.IsZero() || m.speed == 0 && m.pulse == 0 {
 		dt = 0
 	}
 	m.last = now

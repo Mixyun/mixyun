@@ -53,8 +53,13 @@ func solidWhiteCover(n int) *image.RGBA {
 // Frame zero, intermediate colours and the exact deadline all refer to
 // the pixels drawn on screen. A late paint must not restart the fade.
 func TestFadeBackdropFrames(t *testing.T) {
-	for _, still := range []bool{false, true} {
+	for _, tc := range []struct {
+		fps   int
+		still bool
+	}{{0, false}, {0, true}, {1, false}, {37, false}, {37, true}} {
+		still := tc.still
 		s := newTestShell(t)
+		s.set.CoverBackdropFPS = tc.fps
 		s.set.CoverBackdropVeil = 0
 		s.lk.bg = style.RGB(0, 0, 0)
 		track := ui.NewSignal("a")
@@ -70,6 +75,7 @@ func TestFadeBackdropFrames(t *testing.T) {
 		tt := ui.NewTesterWith(func() {
 			ui.Dynamic(func() { s.flowBackdrop([]media.Image{{URL: track.Get(), Width: 96}}, pageBackdrop, 0) })
 		}, 48, 48, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: still}})
+		defer tt.Close()
 		red := func() uint8 { return tt.Image().RGBAAt(24, 1).R }
 		white := red()
 		if white < 220 {
@@ -87,7 +93,11 @@ func TestFadeBackdropFrames(t *testing.T) {
 			t.Fatalf("first fade frame: %d, want %d", got, white)
 		}
 		tt.Advance(750 * time.Millisecond)
-		if got := red(); got < 100 || got > 150 {
+		if got := red(); tc.fps == 1 {
+			if got != white {
+				t.Fatalf("1 fps updated too soon: %d", got)
+			}
+		} else if got < 100 || got > 150 {
 			t.Fatalf("midpoint: %d", got)
 		}
 		tt.Advance(750 * time.Millisecond)

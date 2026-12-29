@@ -1,8 +1,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -38,6 +41,46 @@ func (s *shell) coverBackdropRows() {
 				})
 			}, "opacity", "transparency", "blur")
 	})
+	s.backdropRateRow()
+}
+
+// The stage and phone sheet also use this rate, even when the user turns
+// off the desktop Now Playing backdrop.
+func (s *shell) backdropRateRow() {
+	s.row(locales.CoverBackdropRateTitle(), locales.CoverBackdropRateDescription(), func() {
+		saved := func() string {
+			if s.set.CoverBackdropFPS == 0 {
+				return ""
+			}
+			return strconv.Itoa(s.set.CoverBackdropFPS)
+		}
+		text := ui.NewSignal(saved())
+		commit := func() {
+			value := strings.TrimSpace(text.Peek())
+			fps := 0
+			if value != "" {
+				n, err := strconv.Atoi(value)
+				if err != nil || n < 1 || n > settings.MaxBackdropFPS {
+					text.Set(saved())
+					s.pushNote(noticeOf(errors.New(locales.CoverBackdropRateRange())))
+					return
+				}
+				fps = n
+			}
+			if fps != s.set.CoverBackdropFPS {
+				s.set.CoverBackdropFPS = fps
+				s.save()
+			}
+			text.Set(saved())
+		}
+		in := keyboard(ui.TextInput(text), fieldDigits)
+		in.Placeholder(locales.CoverBackdropRateAuto()).OnSubmit(commit)
+		in.Key("cover-backdrop-fps").Label(locales.CoverBackdropRateTitle()).Style(style.Width(176)).OnFocus(func(focused bool) {
+			if !focused {
+				commit()
+			}
+		})
+	}, "fps", "refresh rate", "帧率", "刷新率")
 }
 
 func init() { addSettings("appearance", 45, (*shell).spectrumSettings) }

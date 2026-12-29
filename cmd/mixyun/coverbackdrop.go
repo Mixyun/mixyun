@@ -214,28 +214,49 @@ func (s *shell) advanceFlow(p *ui.Painter, playing, still bool) {
 	b, now := &s.backdrop, p.Now()
 	fading := !b.fadeAt.IsZero()
 	deadline := b.fadeAt.Add(coverFade)
-	if !still && !b.painted.IsZero() && (playing || b.motion.speed > 0 || fading) {
-		next := b.painted.Add(flowFrame)
-		if fading && deadline.Before(next) {
-			next = deadline
-		}
-		if now.Before(next) {
-			p.RepaintAfter(next.Sub(now))
-			return
-		}
+	var interval time.Duration
+	if fps := s.set.CoverBackdropFPS; fps > 0 {
+		interval = time.Second / time.Duration(fps)
+	}
+	// Leave uncapped motion to the display clock. A custom limit applies to
+	// this bitmap alone, including repaints triggered by lyrics or controls.
+	if still || b.painted.IsZero() || b.interval != interval {
+		b.due = time.Time{}
+		b.interval = interval
+	}
+	if !b.due.IsZero() && now.Before(b.due) && (playing || b.motion.speed > 0 || fading) {
+		p.RepaintAfter(b.due.Sub(now))
+		return
 	}
 	b.blend(now, still)
 	var attack float64
 	if playing && !still {
 		attack = s.coverAttack(now)
 	}
+	// A window that was hidden may not have painted for several seconds.
+	if now.Sub(b.motion.last) > max(300*time.Millisecond, 2*interval) {
+		b.motion.last = time.Time{}
+	}
 	moving := b.motion.step(now, playing, still, attack)
 	if b.painted.IsZero() || fading || moving {
 		b.render(now)
 	}
-	if !b.fadeAt.IsZero() {
-		p.RepaintAfter(min(flowFrame, deadline.Sub(now)))
-	} else if moving {
-		p.RepaintAfter(flowFrame)
+	if !moving && b.fadeAt.IsZero() {
+		b.due = time.Time{}
+		return
 	}
+	if interval == 0 {
+		p.AnimationFrame()
+		return
+	}
+	// Advance from the previous deadline to avoid rounding each interval up
+	// to whole refreshes. Skip missed frames after a stall or a hidden window.
+	if b.due.IsZero() || now.Sub(b.due) >= interval {
+		b.due = now
+	}
+	b.due = b.due.Add(interval)
+	if !b.fadeAt.IsZero() && deadline.Before(b.due) {
+		b.due = deadline
+	}
+	p.RepaintAfter(b.due.Sub(now))
 }

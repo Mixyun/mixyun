@@ -21,6 +21,7 @@
   "spectrumPosition": "cover-bottom",
   "coverBackdrop": true,
   "coverBackdropVeil": 0.55,
+  "coverBackdropFPS": 0,
   "frostedGlass": true,
   "haptics": true,
   "performanceLog": false,
