@@ -6365,6 +6365,96 @@
   "statsNothingCounted": "Nothing counted yet",
   "statsOtherLanguage": "Other",
   "statsShowTable": "Show as a table",
+  "statsTasteAdjacent": "Back to back",
+  "statsTasteClear": "Show all",
+  "statsTasteConsecutive": "{count, plural, one {# consecutive play} other {# consecutive plays}}",
+  "@statsTasteConsecutive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteConstellations": "Constellations",
+  "statsTasteFew": "Play a few more artists to see your taste map.",
+  "statsTasteGroup": "Around {artist}",
+  "@statsTasteGroup": {
+    "description": "Stats, Taste map: the name of a constellation, a group of artists played together, after its most played artist, in the list beside the map and in the list of every group.",
+    "placeholders": {
+      "artist": {
+        "type": "String",
+        "example": "Mitski"
+      }
+    }
+  },
+  "statsTasteHint": "Choose an artist or a line to see what connects them.",
+  "statsTasteKeys": "The arrow keys go to the nearest artist, Enter opens its page, Escape clears the focus.",
+  "statsTasteLabel": "Taste map of {count, plural, one {# artist} other {# artists}}",
+  "@statsTasteLabel": {
+    "description": "Stats, Taste map: the name of the map for a screen reader.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteLegend": "Larger circles mean more plays",
+  "statsTasteLinked": "{count, plural, one {Most linked with {first}} other {Most linked with {first} and {second}}}",
+  "@statsTasteLinked": {
+    "description": "Stats, Taste map: under an artist's plays in its tip, the one or two artists it is most linked with. {first} is the more linked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String",
+        "example": "Phoebe Bridgers"
+      },
+      "second": {
+        "type": "String",
+        "example": "Lucy Dacus"
+      }
+    }
+  },
+  "statsTasteMap": "Show map",
+  "statsTasteMembers": "{count, plural, one {# artist} other {# artists}}",
+  "@statsTasteMembers": {
+    "description": "Stats, Taste map: how many artists a constellation holds, in the list beside the map.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsTasteOpen": "View artist",
+  "statsTasteShared": "Shared credits",
+  "statsTasteShowList": "Show as a list",
+  "statsTasteTip": "{artist}: {plays, plural, one {# play} other {# plays}}, about {minutes} min",
+  "@statsTasteTip": {
+    "description": "Stats, Taste map: the tip of an artist's star, which a screen reader reads out as the arrow keys go to it.",
+    "placeholders": {
+      "artist": {
+        "type": "String",
+        "example": "Mitski"
+      },
+      "plays": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "212"
+      }
+    }
+  },
+  "statsTasteTitle": "Taste map",
+  "statsTasteTogether": "{count, plural, one {# shared track play} other {# shared track plays}}",
+  "@statsTasteTogether": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsTheMix": "Listening sources",
   "statsThisMonth": "This month",
   "statsThisWeek": "This week",

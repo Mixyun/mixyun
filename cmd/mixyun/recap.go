@@ -117,6 +117,7 @@ func (s *shell) recapView(years []int) {
 			s.recapList(locales.RecapTopArtists(), artists)
 			s.recapList(locales.RecapTopAlbums(), albums)
 		})
+		s.statsTaste(library.TasteRange{Year: r.Year})
 		if facts := recapFacts(r); len(facts) > 0 {
 			s.sectionTitle(locales.RecapMoments())
 			ui.Column().Style(style.Gap(8), style.Margin(0, 0, 40)).Children(func() {

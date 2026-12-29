@@ -156,12 +156,23 @@ The Stats page, in the sidebar, shows what you listened to, This week, This mont
 
 Tracks count as in the history, every play: Mixyun keeps each in `plays.jsonl` in your [data folder](data-and-privacy.md#the-data-folder), which grows by about 1 MB a year at 10 plays a day. Of the plays before Mixyun kept them all, the stats count the last 1,000, which the history held. Podcast episodes stay out of the stats, and clearing the history starts them over.
 
+### Taste map
+
+Once you have played at least three artists, **Taste map** shows up to 60 of your most played artists for the selected range or year. Larger circles mean more plays. Artists with the same name count together across sources. The map uses the play log on this device and covers already available locally or in the cache.
+
+A solid line connects artists credited on the same track. A dashed line connects artists you played back to back. A pair can have both kinds of connection: select the solid line to see both counts. Mixyun compares the first artist on each track. Two plays count as consecutive when the time between their log entries is at most the previous track's duration plus 15 minutes. The map draws up to 160 of the strongest connections. When grouping artists into coloured constellations, a shared credit counts four times as much as a consecutive play.
+
+Select a star to see plays, estimated minutes and its closest connections. Choose **View artist** when available to open the artist page. Select a constellation to highlight its members, or choose **Show as a list** to find an artist by name. With the map focused, use the arrow keys to move between stars, Enter to open an artist page and Escape to clear the selection.
+
+[Desktop example](mixyun/taste-map/desktop.webp) · [Phone example](mixyun/taste-map/phone.webp) (sample listening history)
+
 ### Your year
 
 Next to Stats' ranges, Your year looks back at one calendar year of your history. It shows for past years that have plays, and for the current year from December; with several years, a row of years above it chooses one. It tells:
 
 - how many tracks you played and the minutes you listened;
 - your top five songs, artists and albums;
+- a [taste map](#taste-map) for the selected year;
 - the month you listened most, the song the year began with, the song you played most often in one day, and how many new artists you found, which are those you hadn't played before the year, when your plays reach back that far.
 
 **Save image** saves a card of the year as a PNG, a square for a chat or a feed, and **Save image for a story** a tall one, with your top artists and albums too. Both are in your theme's colours. Your year counts every play of the year, as the stats do; a year before Mixyun kept every play shows what the last 1,000 plays of the history held of it.
