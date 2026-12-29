@@ -314,7 +314,8 @@ export interface Theme {
 export type SourceErrorCode =
   | "AUTH_REQUIRED" | "AUTH_EXPIRED" | "NETWORK_ERROR" | "TIMEOUT"
   | "RATE_LIMITED" | "NOT_FOUND" | "UNAVAILABLE" | "PERMISSION_DENIED"
-  | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR";
+  | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR"
+  | "RESOURCE_LIMIT" | "RESPONSE_TOO_LARGE";
 
 /** Each continuation requests another page from the same source. */
 export interface SourcePageOptions {

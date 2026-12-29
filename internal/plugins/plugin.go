@@ -53,6 +53,10 @@ type plugin struct {
 	// the loop starts.
 	work  sync.WaitGroup
 	stats callStats
+	// Loop-owned counters include completed work awaiting delivery. Calls
+	// originate on arbitrary host goroutines and use a nonblocking semaphore.
+	asyncCount, networkCount int
+	calls                    chan struct{}
 
 	vm               *sobek.Runtime
 	parse, stringify jsFunc
@@ -92,7 +96,7 @@ func newPlugin(h *Host, p addons.Plugin) *plugin {
 		perms[perm] = true
 	}
 	return &plugin{h: h, id: p.ID, name: p.Name, source: p.Source, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
-		ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+		calls: make(chan struct{}, maxSourceCalls), ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
 }
 
 func (pl *plugin) interrupt() {
@@ -156,8 +160,7 @@ func (pl *plugin) settle(result sobek.Value) {
 		pl.cleanups = append(pl.cleanups, func() { pl.call(fn) })
 		return
 	}
-	promise, ok := result.Export().(*sobek.Promise)
-	if !ok {
+	if !isPromise(result) {
 		return
 	}
 	then, _ := sobek.AssertFunction(result.ToObject(pl.vm).Get("then"))
@@ -169,7 +172,7 @@ func (pl *plugin) settle(result sobek.Value) {
 		pl.h.fail(pl, jsValueError(call.Argument(0)))
 		return sobek.Undefined()
 	})
-	if then != nil && promise != nil {
+	if then != nil {
 		then(result, fulfilled, rejected)
 	}
 }
@@ -360,6 +363,9 @@ func (pl *plugin) timer(call sobek.FunctionCall, repeat bool) sobek.Value {
 	if len(call.Arguments) > 2 {
 		args = append(args, call.Arguments[2:]...)
 	}
+	if len(pl.timers) >= maxTimers {
+		panic(pl.jsFailure(errTimerLimit))
+	}
 	pl.nextID++
 	id := pl.nextID
 	var fire func()
@@ -417,6 +423,12 @@ func (pl *plugin) shutdown() {
 			timer.Stop()
 		}
 		clear(pl.timers)
+		for _, call := range pl.sourceCalls {
+			call.cancelAll()
+		}
+		pl.sourceCalls = nil
+		pl.currentSourceCall = nil
+		pl.asyncCount, pl.networkCount = 0, 0
 		if recover() != nil {
 			log.Printf("mixmusic: plugin %s cleanup failed", pl.id)
 		}
@@ -462,14 +474,14 @@ func (pl *plugin) fromGo(v any) sobek.Value {
 
 // toGo turns a value of JavaScript into Go's, through JSON.
 func (pl *plugin) toGo(v sobek.Value, out any) {
-	s, err := pl.stringify(sobek.Undefined(), v)
+	s, err := pl.resultJSON(v)
+	if err == errResultLimit {
+		panic(pl.jsFailure(err))
+	}
 	if err != nil {
 		panic(err)
 	}
-	if s == nil || sobek.IsUndefined(s) {
-		return
-	}
-	if err := json.Unmarshal([]byte(s.String()), out); err != nil {
+	if err := json.Unmarshal([]byte(s), out); err != nil {
 		panic(pl.vm.NewTypeError(fmt.Sprintf("not what Mixyun takes: %v", err)))
 	}
 }
@@ -478,7 +490,28 @@ func (pl *plugin) toGo(v sobek.Value, out any) {
 // the loop with what it gives, turned into JavaScript by fromGo, or by
 // convert when given.
 func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
+	return pl.startAsync(false, work, convert...)
+}
+
+func (pl *plugin) network(work func(context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
+	return pl.startAsync(true, work, convert...)
+}
+
+func (pl *plugin) startAsync(network bool, work func(context.Context) (any, error), convert ...func(any) sobek.Value) sobek.Value {
 	promise, resolve, reject := pl.vm.NewPromise()
+	if pl.asyncCount >= maxAsync || network && pl.networkCount >= maxNetwork {
+		limit := errAsyncLimit
+		if network && pl.networkCount >= maxNetwork {
+			limit = errNetworkLimit
+		}
+		reject(pl.jsFailure(limit))
+		return pl.vm.ToValue(promise)
+	}
+	pl.asyncCount++
+	if network {
+		pl.networkCount++
+	}
+	owner := pl.currentSourceCall
 	pl.work.Add(1)
 	go func() {
 		defer pl.work.Done()
@@ -489,17 +522,26 @@ func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...
 		}()
 		ctx, cancel := context.WithTimeout(pl.ctx, asyncTimeout)
 		defer cancel()
+		if network && owner != nil {
+			entry := owner.addCancel(cancel)
+			defer func() {
+				entry.release()
+				if owner.done() {
+					pl.loop.post(func() { pl.trimSourceCall(owner) })
+				}
+			}()
+		}
 		v, err := work(ctx)
 		pl.loop.post(func() {
+			pl.asyncCount--
+			if network {
+				pl.networkCount--
+			}
 			if pl.stopping {
 				return
 			}
 			if err != nil {
-				failure := pl.vm.NewGoError(err)
-				if code := transportCode(err); code != "" {
-					_ = failure.Set("code", code)
-				}
-				reject(failure)
+				reject(pl.jsFailure(err))
 				return
 			}
 			if len(convert) > 0 {

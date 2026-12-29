@@ -115,11 +115,11 @@ func (pl *plugin) natives() *sobek.Object {
 				}
 			}
 		}
-		return pl.async(work)
+		return pl.network(work)
 	}
 	set("search", func(q string) sobek.Value {
 		pl.requirePermission("network")
-		return pl.async(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
+		return pl.network(func(ctx context.Context) (any, error) { return env.SearchBuiltin(ctx, q) })
 	})
 	set("album", func(id string) sobek.Value {
 		pl.requirePermission("network")
@@ -145,13 +145,13 @@ func (pl *plugin) natives() *sobek.Object {
 			// A provider asking catalog.lyrics for its fallback gets only
 			// Mixyun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
-			return pl.async(func(ctx context.Context) (any, error) {
+			return pl.network(func(ctx context.Context) (any, error) {
 				return env.Lyrics(ctx, t, true)
 			})
 		}
 		// A plugin that only shows lyrics reads them as the app does,
 		// including the memo the windows share.
-		return pl.async(func(ctx context.Context) (any, error) { return env.Lyrics(ctx, t, false) })
+		return pl.network(func(ctx context.Context) (any, error) { return env.Lyrics(ctx, t, false) })
 	})
 
 	// The lyrics providers the plugin contributes to the lyrics source
@@ -173,17 +173,19 @@ func (pl *plugin) natives() *sobek.Object {
 	set("setLiked", func(v sobek.Value, liked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
-		if liked && env.IsDisliked(t.ID) {
-			h.p.Disliked(t.ID, false)
-		}
-		return pl.async(func(ctx context.Context) (any, error) { return none{}, env.SetLiked(ctx, t, liked) })
+		return pl.async(func(ctx context.Context) (any, error) {
+			if liked && env.IsDisliked(t.ID) {
+				h.p.Disliked(t.ID, false)
+			}
+			return none{}, env.SetLiked(ctx, t, liked)
+		})
 	})
 	set("isDisliked", func(id string) bool { return env.IsDisliked(id) })
 	set("setDisliked", func(v sobek.Value, disliked bool) sobek.Value {
 		pl.requirePermission("playback")
 		t := track(v)
-		h.p.Disliked(t.ID, disliked)
 		return pl.async(func(ctx context.Context) (any, error) {
+			h.p.Disliked(t.ID, disliked)
 			err := env.SetDisliked(ctx, t, disliked)
 			if err != nil {
 				// The library keeps what it had: the player too.
@@ -382,7 +384,7 @@ func (pl *plugin) natives() *sobek.Object {
 			err := fmt.Errorf("api.sources.search: a plugin source callback cannot search plugin sources")
 			return pl.async(func(context.Context) (any, error) { return nil, err })
 		}
-		return pl.async(func(ctx context.Context) (any, error) {
+		return pl.network(func(ctx context.Context) (any, error) {
 			return env.PluginSources().Search(ctx, media.PluginSource(pl.id, id), query)
 		})
 	})
