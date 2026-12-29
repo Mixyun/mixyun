@@ -102,18 +102,7 @@ func (s *shell) homePage() {
 			if s.phone.on {
 				s.phoneHomeHeader(pivots, pickIdx, pick)
 			} else {
-				s.discoveryHeader(locales.HomeTitle(), func() {
-					s.button("home-edit", locales.HomeEditButton(), false).OnClick(func() {
-						s.home.editing.Set(true)
-					})
-				})
-				if len(pivots) > 1 {
-					labels := make([]string, len(pivots))
-					for i, f := range pivots {
-						labels[i] = k.words(f.label())
-					}
-					ui.Column().Style(style.Margin(0, 0, k.tokens().Space5)).Children(func() { s.chips(labels, nil, pick) })
-				}
+				s.desktopHomeHeader(pivots, pick)
 			}
 			s.toolProblems()
 			accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
@@ -136,47 +125,8 @@ func (s *shell) homePage() {
 					})
 				}
 			} else {
-				s.tileGrid(func(columns int) {
-					ui.Dynamic(func() {
-						last := s.lastHomeTrack()
-						title, caption, label := locales.HomeStartHere(), k.words(locales.HomeStartCaption()), locales.HomeSearchMusic()
-						glyph := icon("search")
-						var art []media.Image
-						if last != nil {
-							title, caption, label = locales.HomeJumpBack(), trackLine(*last), locales.HomePlayAgain(last.Title)
-							art = last.Artwork
-							glyph = icon("play")
-						}
-						s.flatTile("tile-last", 0, tileLarge, columns, title, caption, label, glyph, art, func() {
-							if last != nil {
-								s.playTracks([]media.Track{*last}, 0)
-							} else {
-								s.navigate("/search")
-							}
-						})
-					})
-					offer := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
-					span := tileWide
-					if columns == 2 {
-						span = tileSmall
-					}
-					if offer {
-						account := tileTall
-						span = tileSmall
-						if columns == 2 {
-							account = tileWide
-						}
-						s.flatTile("tile-spotify", 3, account, columns, locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() {
-							s.navigate("/settings/accounts")
-						})
-					}
-					s.flatTile("tile-liked", 1, span, columns, locales.RailLikedSongs(), likedCaption, locales.RailLikedSongs(), solidIcons["heart"], nil, func() {
-						s.navigate("/library/liked")
-					})
-					s.flatTile("tile-mixes", 2, span, columns, locales.RailYourMixes(), mixesCaption, locales.RailYourMixes(), icon("queue"), nil, func() {
-						s.navigate("/library/mixes")
-					})
-				})
+				offerSpotify := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
+				s.desktopHomeShortcuts(likedCaption, mixesCaption, offerSpotify)
 			}
 			// The user's own shelves show at once, then those of each service
 			// once they came: one that still loads holds back those after it,
