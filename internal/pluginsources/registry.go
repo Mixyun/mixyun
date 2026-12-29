@@ -191,6 +191,7 @@ type Options struct {
 	Auth      AuthHooks
 	Playlists func(context.Context) ([]media.Playlist, error)
 	Liked     func(context.Context) ([]media.Track, error)
+	LikedPage LikedPageFunc
 	SetLiked  LikeWriter
 	Home      func(context.Context) ([]HomeShelf, error)
 }
@@ -230,6 +231,7 @@ type Entry struct {
 	QR                bool
 	LibraryLists      bool
 	LibraryLiked      bool
+	LibraryLikedPage  bool
 	CanSetLiked       bool
 	setLiked          LikeWriter
 	grant             *LikeGrant
@@ -247,6 +249,7 @@ type Entry struct {
 	auth              AuthHooks
 	playlists         func(context.Context) ([]media.Playlist, error)
 	liked             func(context.Context) ([]media.Track, error)
+	likedPage         LikedPageFunc
 	home              func(context.Context) ([]HomeShelf, error)
 }
 
@@ -306,6 +309,9 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		(opt.Auth.Start != nil && opt.Auth.Status == nil) {
 		return nil, errors.New("auth needs status and signOut, and QR login needs both start and poll")
 	}
+	if opt.LikedPage != nil && opt.Liked == nil {
+		return nil, errors.New("library.likedPage requires library.liked")
+	}
 	if opt.SetLiked != nil && (opt.Auth.Status == nil || opt.Liked == nil) {
 		return nil, errors.New("library.setLiked requires auth.status and library.liked")
 	}
@@ -331,8 +337,8 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
 		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
 		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
-		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, CanSetLiked: opt.SetLiked != nil, setLiked: opt.SetLiked, Home: opt.Home != nil,
-		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, home: opt.Home}
+		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, LibraryLikedPage: opt.LikedPage != nil, CanSetLiked: opt.SetLiked != nil, setLiked: opt.SetLiked, Home: opt.Home != nil,
+		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, likedPage: opt.LikedPage, home: opt.Home}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
@@ -404,7 +410,7 @@ func publicEntry(entry *Entry) Entry {
 		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
-		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
+		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, LibraryLikedPage: entry.LibraryLikedPage, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
 }
 
 // Has reports whether a source is currently registered.
@@ -450,7 +456,7 @@ func (r *Registry) searchPage(ctx context.Context, source media.Source, query st
 	if entry.Playlist && p.cursor() == "" {
 		out.Playlists = playlistSummaries(entry, page.Playlists, MaxSearchTracks)
 	}
-	if next, ok := p.advance(page.NextCursor); ok && len(out.Tracks) > 0 {
+	if next, ok := p.advance(page.NextCursor, maxSourcePages); ok && len(out.Tracks) > 0 {
 		out.NextTracks = func(ctx context.Context) (media.SearchResults, error) { return r.searchPage(ctx, source, query, next) }
 	}
 	r.mu.Lock()

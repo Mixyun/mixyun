@@ -335,6 +335,16 @@ func (pl *plugin) natives() *sobek.Object {
 				return sourceJSON[[]media.Track](pl, ctx, liked)
 			}
 		}
+		if read := optional(26, "library.likedPage"); read != nil {
+			opts.LikedPage = func(ctx context.Context, cursor string) (_ pluginsources.LikedPage, err error) {
+				defer pl.measure("library.likedPage")(&err)
+				page, err := sourceJSON[pluginsources.LikedPage](pl, ctx, read, pageOptions(pluginsources.MaxLikedPage, cursor))
+				if err == nil {
+					err = page.Validate()
+				}
+				return page, err
+			}
+		}
 		if write := optional(24, "library.setLiked"); write != nil {
 			pl.requirePermission("library.likes.write")
 			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) (err error) {

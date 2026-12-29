@@ -57,7 +57,7 @@ func TestPluginLikeMenu(t *testing.T) {
 	}
 	for i, label := range []string{add, removeLabel} {
 		likedKey, listsKey := "plugin-liked:"+string(src), "plugin-lists:"+string(src)
-		s.loads[likedKey] = &loaded[[]media.Track]{done: true}
+		s.loads[likedKey] = &loaded[likedView]{done: true}
 		s.loads[listsKey] = &loaded[[]media.Playlist]{done: true}
 		choose(label)
 		click(t, s, tt, locales.PluginLikeOnce())

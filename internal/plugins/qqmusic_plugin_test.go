@@ -34,6 +34,7 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	}
 	const mid = "0039MnYb0qxYhV"
 	lrcB64 := base64.StdEncoding.EncodeToString([]byte("[00:01.50]故事的小黄花\n[00:05.00]从出生那年就飘着"))
+	var likeLists atomic.Int32
 	var injectFailure atomic.Bool
 	var searched, resolved, gotLyrics atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +60,24 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		if req, ok := body["req"].(map[string]any); ok {
 			param, _ := req["param"].(map[string]any)
 			switch req["method"] {
+			case "GetPlaylistByUin":
+				if likeLists.Add(1) != 1 {
+					t.Error("re-read the list on continuation")
+				}
+				fmt.Fprint(w, `{"code":0,"req":{"code":0,"data":{"v_playlist":[{"dirId":201,"tid":9,"dirName":"Likes"}]}}}`)
+				return
+			case "CgiGetDiss":
+				if !strings.Contains(r.Header.Get("Cookie"), "qqmusic_uin=42") || param["disstid"] != float64(9) || param["song_num"] != float64(100) {
+					t.Error("wrong account, target or page limit")
+				}
+				if param["song_begin"] == float64(0) {
+					fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"total_song_num":3,"songlist":[{"mid":%q,"name":"First"},{"mid":"bad","name":"Bad"}]}}}`, mid)
+				} else if param["song_begin"] == float64(2) {
+					fmt.Fprint(w, `{"code":0,"req":{"code":0,"data":{"total_song_num":3,"songlist":[{"mid":"00000000000002","name":"Second"}]}}}`)
+				} else {
+					t.Error("wrong raw offset")
+				}
+				return
 			case "get_song_detail_yqq":
 				fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"track_info":{"mid":%q,"id":123}}}}`, mid)
 				return
@@ -91,11 +110,25 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	pluginJS := strings.ReplaceAll(string(indexJS), "https://u.y.qq.com/cgi-bin/musicu.fcg", srv.URL+"/cgi-bin/musicu.fcg")
 	h := newTestHost(t)
 	h.install("qqmusic", string(manifest), map[string]string{"index.js": pluginJS})
+	if err := h.a.Services().Addons.StorageSet("qqmusic", "session", `{"uin":"42","key":"sample"}`); err != nil {
+		t.Fatal(err)
+	}
 	h.enable("qqmusic")
 	source := media.PluginSource("qqmusic", "qqmusic")
 	h.wait("the qqmusic source", func() bool { return h.a.PluginSources().Has(source) })
 	if len(h.SidebarItems()) != 0 || h.Page("/plugin/qqmusic/search") != nil {
 		t.Fatal("the audio source added a standalone page")
+	}
+	likes, err := h.a.PluginSources().LikedFirst(t.Context(), source)
+	if err != nil || len(likes.Tracks) != 1 || likes.Tracks[0].ID != media.ID(source, mid) || likes.Next == nil {
+		t.Fatalf("liked: %+v, %v", likes, err)
+	}
+	rest, err := likes.Next(t.Context())
+	if err != nil || len(rest.Tracks) != 1 || rest.Tracks[0].ID != media.ID(source, "00000000000002") || rest.Next != nil {
+		t.Fatalf("next likes: %+v, %v", rest, err)
+	}
+	if err := h.a.PluginSources().SignOut(t.Context(), source); err != nil {
+		t.Fatal(err)
 	}
 	injectFailure.Store(true)
 	_, err = h.a.PluginSources().Search(t.Context(), source, "probe")

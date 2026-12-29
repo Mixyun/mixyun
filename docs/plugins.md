@@ -298,6 +298,25 @@ An empty page, a repeated cursor or a page without new track IDs ends
 pagination. Leaving the search cancels outstanding requests. Other clients
 and one-shot searches still get the first page.
 
+### Paged likes in Library
+
+For large collections, add `library.likedPage({ limit, cursor })` alongside
+`library.liked()`. The unified and per-source Library views share one load
+per source. Roam and other one-shot readers still call `liked()`.
+
+Return `{ tracks, nextCursor? }` in library order, with source-local IDs.
+The first call omits `cursor`; later calls pass your previous `nextCursor`.
+The host requests up to 100 tracks per page and stops after 50 pages, a
+repeated or missing cursor, or a page with no new valid tracks. An empty
+collection returns `{ tracks: [] }`. Throw on a failed or malformed response
+so the user can retry that page without losing earlier results.
+
+Use the provider's raw offset or continuation, even when rows are filtered.
+Keep cursors opaque, at most 512 UTF-8 bytes, without NUL, CR, LF or secrets.
+Keep any snapshot in memory, tied to the signed-in account. Preserve it on
+failed refresh and discard it on sign-out or account change. Loading another
+page never writes to the local library or a remote account.
+
 ### Song comments
 
 Register `comments(id, { limit, cursor })` to add **Song comments** to the

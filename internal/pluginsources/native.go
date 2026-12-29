@@ -291,29 +291,6 @@ func playlistSummaries(entry *Entry, lists []media.Playlist, limit int) []media.
 	return out
 }
 
-// Liked returns a source's personal liked tracks with canonical IDs.
-func (r *Registry) Liked(ctx context.Context, source media.Source) ([]media.Track, error) {
-	entry, rev, err := r.accountEntry(source)
-	if err != nil {
-		return nil, err
-	}
-	if entry.liked == nil {
-		return nil, errors.New("this source has no liked tracks")
-	}
-	tracks, err := entry.liked(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := sanitizeTracks(entry, tracks, 5000)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.bySource[source] != entry || entry.accountRevision != rev {
-		return nil, ErrAccountChanged
-	}
-	r.rememberTracksLocked(out)
-	return out, nil
-}
-
 // HomeShelf carries tracks and playlist summaries for a native Home shelf.
 type HomeShelf struct {
 	Key       string           `json:"key"`

@@ -338,6 +338,12 @@ export interface SourceCommentPage {
   nextCursor?: string;
 }
 
+/** A page of personal likes. Return source-local IDs in library order. */
+export interface SourceLikedPage {
+  tracks: Track[];
+  nextCursor?: string;
+}
+
 export type SourceSearchResult = Track[] | {
   tracks: Track[];
   playlists?: Playlist[];
@@ -502,6 +508,8 @@ export interface MixMusicAPI {
         /** Requires playlist(id). Summaries use the same source-local IDs. */
         playlists?(): Playlist[] | Promise<Playlist[]>;
         liked?(): Track[] | Promise<Track[]>;
+        /** On-demand Library reader (100 tracks per page, up to 50 pages). Requires liked() for one-shot callers. */
+        likedPage?(options: SourcePageOptions): SourceLikedPage | Promise<SourceLikedPage>;
         /** Host-only request after explicit account consent. Requires the
          * library.likes.write permission, auth.status with a stable id and
          * library.liked. Check expectedAccount against the credentials used
