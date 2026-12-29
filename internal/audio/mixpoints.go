@@ -140,8 +140,9 @@ func (m *mixMeter) points(length, from, to time.Duration) MixPoints {
 // Find the strongest periodic attacks, then fit their times to a grid.
 // Penalize missing beats and prefer the first peak over its multiples.
 func beatGrid(onset []float64) (float64, time.Duration, float64) {
-	var power float64
+	var power, sum float64
 	for _, v := range onset {
+		sum += v
 		power += v * v
 	}
 	if power < 1e-6 || len(onset) < 600 {
@@ -149,11 +150,15 @@ func beatGrid(onset []float64) (float64, time.Duration, float64) {
 	}
 	// Split attacks straddle adjacent bins. Integrating both bins keeps
 	// fractional periods competitive with their integer multiples.
+	// Onsets are nonnegative. Remove the correlation expected at any
+	// lag from their mean, or even stationary noise looks periodic.
+	mean := sum / float64(len(onset))
 	var correlations [302]float64
 	for lag := 53; lag <= 301; lag++ {
 		for i, v := range onset[lag:] {
 			correlations[lag] += v * onset[i]
 		}
+		correlations[lag] -= mean * mean * float64(len(onset)-lag)
 	}
 	best, period := 0.0, 0
 	for lag := 54; lag <= 300; lag++ {

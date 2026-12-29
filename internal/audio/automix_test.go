@@ -3,6 +3,7 @@ package audio
 import (
 	"bytes"
 	"math"
+	"math/rand/v2"
 	"path/filepath"
 	"testing"
 	"time"
@@ -24,6 +25,22 @@ func TestAutomixGrid(t *testing.T) {
 		if err != nil || pts.First != 2*time.Second || pts.Last > 45*time.Second+10*time.Millisecond || pts.Confidence < 0.55 || math.Abs(pts.BPM-tempo) > 0.1 {
 			t.Errorf("%g BPM: %+v, %v", tempo, pts, err)
 		}
+	}
+}
+
+func TestAutomixRejectsNoise(t *testing.T) {
+	rng := rand.New(rand.NewPCG(42, 21))
+	var meter mixMeter
+	meter.fft.init()
+	pcm := make([]float32, Rate)
+	for range 45 {
+		for i := range pcm {
+			pcm[i] = rng.Float32() - 0.5
+		}
+		meter.write(pcm)
+	}
+	if p := meter.points(45*time.Second, 0, 45*time.Second); p.Confidence >= 0.2 {
+		t.Fatalf("detected a beat in white noise: %+v", p)
 	}
 }
 
