@@ -211,15 +211,12 @@ type Options struct {
 
 // Entry is a registered source.
 type Entry struct {
+	Features
 	measure           Measure
-	Comments          bool
 	comments          CommentsFunc
-	MetadataBatch     bool
-	Availability      bool
 	availabilityBatch func(context.Context, []string) ([]Availability, error)
 	access            map[string]cachedAccess
 	quality           map[string]recentQuality
-	Metadata          bool
 	metadata          func(context.Context, string) (Metadata, error)
 	metadataBatch     func(context.Context, []string) ([]Metadata, error)
 	details           map[string]Metadata
@@ -233,25 +230,8 @@ type Entry struct {
 	ID                string
 	Name              string
 	Hosts             []string
-	SelectQuality     bool
-	Lyrics            bool
-	Album             bool
-	Artist            bool
-	Playlist          bool
-	PlaylistPage      bool
-	Radio             bool
-	Suggestions       bool
-	Roam              bool
-	RoamTags          bool
-	Auth              bool
-	QR                bool
-	LibraryLists      bool
-	LibraryLiked      bool
-	LibraryLikedPage  bool
-	CanSetLiked       bool
 	setLiked          LikeWriter
 	grant             *LikeGrant
-	Home              bool
 	search            CatalogSearchFunc
 	resolve           ResolveFunc
 	lyrics            LyricsFunc
@@ -350,23 +330,43 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		return nil, err
 	}
 	source := media.PluginSource(plugin, id)
-	entry := &Entry{measure: opt.Measure, Comments: opt.Comments != nil, comments: opt.Comments, MetadataBatch: opt.MetadataBatch != nil,
-		Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
-		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
-		Playlist: opt.Playlist != nil, PlaylistPage: opt.PlaylistPage != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
-		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
-		playlist: opt.Playlist, playlistPage: opt.PlaylistPage, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
-		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
-		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, LibraryLikedPage: opt.LikedPage != nil, CanSetLiked: opt.SetLiked != nil, setLiked: opt.SetLiked, Home: opt.Home != nil,
-		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, likedPage: opt.LikedPage, home: opt.Home}
+	entry := &Entry{
+		Features:          opt.features(),
+		measure:           opt.Measure,
+		comments:          opt.Comments,
+		availabilityBatch: opt.AvailabilityBatch,
+		metadata:          opt.Metadata,
+		metadataBatch:     opt.MetadataBatch,
+		Source:            source,
+		Plugin:            plugin,
+		ID:                id,
+		Name:              name,
+		Hosts:             normalizedHosts,
+		search:            search,
+		resolve:           resolve,
+		lyrics:            opt.Lyrics,
+		album:             opt.Album,
+		artist:            opt.Artist,
+		playlist:          opt.Playlist,
+		playlistPage:      opt.PlaylistPage,
+		radio:             opt.Radio,
+		suggestions:       opt.Suggestions,
+		roam:              opt.Roam,
+		setLiked:          opt.SetLiked,
+		roamTags:          opt.RoamTags,
+		auth:              opt.Auth,
+		playlists:         opt.Playlists,
+		liked:             opt.Liked,
+		likedPage:         opt.LikedPage,
+		home:              opt.Home,
+	}
 	r.mu.Lock()
 	if _, exists := r.bySource[source]; exists {
 		r.mu.Unlock()
 		return nil, fmt.Errorf("source %q is already registered", id)
 	}
 	unregisterMedia, err := media.RegisterPluginSource(plugin, id, name,
-		media.PluginSourceCapabilities{SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil,
-			Playlists: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil})
+		media.PluginSourceCapabilities{SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics, Playlists: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions})
 	if err != nil {
 		r.mu.Unlock()
 		return nil, err
@@ -426,11 +426,8 @@ func (r *Registry) List() []Entry {
 }
 
 func publicEntry(entry *Entry) Entry {
-	return Entry{Comments: entry.Comments, MetadataBatch: entry.MetadataBatch,
-		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, accountRevision: entry.accountRevision, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
-		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
-		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, PlaylistPage: entry.PlaylistPage, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
-		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, LibraryLikedPage: entry.LibraryLikedPage, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
+	return Entry{Features: entry.Features, Generation: entry.Generation, accountRevision: entry.accountRevision,
+		Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name, Hosts: slices.Clone(entry.Hosts)}
 }
 
 // Current reports whether a public snapshot still names the same registration and account.
@@ -473,7 +470,7 @@ func (r *Registry) searchPage(ctx context.Context, source media.Source, query st
 	if err != nil {
 		return emptySearch(), err
 	}
-	defer entry.measure.start("search")(&err)
+	defer entry.measure.start(OpSearch)(&err)
 	page, err := entry.search(ctx, query, p.cursor())
 	if err != nil {
 		return emptySearch(), err
@@ -563,7 +560,7 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, err
 	}
-	defer entry.measure.start("resolve")(&err)
+	defer entry.measure.start(OpResolve)(&err)
 	audio, err := entry.resolve(WithQuality(ctx, quality), track)
 	if err != nil {
 		return Audio{}, err
@@ -639,7 +636,7 @@ func (r *Registry) Lyrics(ctx context.Context, track media.Track) (l lyrics.Lyri
 	if entry.lyrics == nil {
 		return lyrics.Lyrics{}, false, nil
 	}
-	defer entry.measure.start("lyrics")(&err)
+	defer entry.measure.start(OpLyrics)(&err)
 	l, err = entry.lyrics(ctx, track)
 	if err != nil {
 		return lyrics.Lyrics{}, true, err
@@ -986,7 +983,7 @@ func (r *Registry) Album(ctx context.Context, source media.Source, id string) (_
 	if entry.album == nil {
 		return media.Album{}, errors.New("this source has no albums")
 	}
-	defer entry.measure.start("album")(&err)
+	defer entry.measure.start(OpAlbum)(&err)
 	a, err := entry.album(ctx, id)
 	if err != nil {
 		return media.Album{}, err
@@ -1010,7 +1007,7 @@ func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (
 	if entry.artist == nil {
 		return media.Artist{}, errors.New("this source has no artists")
 	}
-	defer entry.measure.start("artist")(&err)
+	defer entry.measure.start(OpArtist)(&err)
 	a, err := entry.artist(ctx, id)
 	if err != nil {
 		return media.Artist{}, err
@@ -1038,7 +1035,7 @@ func (r *Registry) wholePlaylist(ctx context.Context, entry *Entry, snapshot pag
 	if entry.playlist == nil {
 		return media.Playlist{}, errors.New("this source has no playlists")
 	}
-	defer entry.measure.start("playlist")(&err)
+	defer entry.measure.start(OpPlaylist)(&err)
 	p, err := entry.playlist(ctx, id)
 	if err != nil {
 		return media.Playlist{}, err
@@ -1062,7 +1059,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 	if entry.radio == nil {
 		return nil, errors.New("this source has no radio")
 	}
-	defer entry.measure.start("radio")(&err)
+	defer entry.measure.start(OpRadio)(&err)
 	tracks, err := entry.radio(ctx, track)
 	if err != nil {
 		return nil, err
@@ -1088,7 +1085,7 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) (_
 	if entry.roam == nil {
 		return out, errors.New("this source has no roam")
 	}
-	defer entry.measure.start("roam")(&err)
+	defer entry.measure.start(OpRoam)(&err)
 	tracks, err := entry.roam(ctx, tag)
 	if err != nil {
 		return out, err
@@ -1121,7 +1118,7 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 	if entry.suggestions == nil {
 		return media.Suggestions{}, nil
 	}
-	defer entry.measure.start("suggestions")(&err)
+	defer entry.measure.start(OpSuggestions)(&err)
 	s, err := entry.suggestions(ctx, query)
 	if err != nil {
 		return media.Suggestions{}, err

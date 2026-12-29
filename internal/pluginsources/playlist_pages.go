@@ -48,7 +48,7 @@ func (r *Registry) playlistPage(ctx context.Context, source media.Source, id str
 	if !media.ValidPluginNative(id) {
 		return media.Playlist{}, media.ErrBadID
 	}
-	defer e.measure.start("playlistPage")(&err)
+	defer e.measure.start(OpPlaylistPage)(&err)
 	raw, err := e.playlistPage(ctx, id, p.cursor())
 	if err != nil {
 		return media.Playlist{}, err

@@ -90,7 +90,7 @@ func (r *Registry) Account(ctx context.Context, source media.Source) (_ AccountS
 	if entry.auth.Status == nil {
 		return AccountStatus{}, errors.New("this source has no account")
 	}
-	defer entry.measure.start("auth.status")(&err)
+	defer entry.measure.start(OpAuthStatus)(&err)
 	status, err := entry.auth.Status(ctx)
 	if err != nil {
 		return AccountStatus{}, err
@@ -128,7 +128,7 @@ func (r *Registry) SignOut(ctx context.Context, source media.Source) (err error)
 	if entry.auth.SignOut == nil {
 		return errors.New("this source has no account")
 	}
-	defer entry.measure.start("auth.signOut")(&err)
+	defer entry.measure.start(OpAuthSignOut)(&err)
 	if err := entry.auth.SignOut(ctx); err != nil {
 		return err
 	}
@@ -147,7 +147,7 @@ func (r *Registry) QRStart(ctx context.Context, source media.Source, generation 
 	if entry.auth.Start == nil {
 		return QRChallenge{}, errors.New("this source has no QR sign-in")
 	}
-	defer entry.measure.start("auth.qr.start")(&err)
+	defer entry.measure.start(OpAuthQRStart)(&err)
 	qr, err := entry.auth.Start(ctx)
 	if err != nil {
 		return QRChallenge{}, err
@@ -216,7 +216,7 @@ func (r *Registry) QRPoll(ctx context.Context, source media.Source, generation u
 	if entry.auth.Poll == nil || !validQRKey(key) {
 		return QRResult{}, errors.New("invalid QR sign-in request")
 	}
-	defer entry.measure.start("auth.qr.poll")(&err)
+	defer entry.measure.start(OpAuthQRPoll)(&err)
 	result, err := entry.auth.Poll(ctx, key)
 	if err != nil {
 		return QRResult{}, err
@@ -272,7 +272,7 @@ func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) (
 	if entry.playlists == nil {
 		return nil, errors.New("this source has no personal playlists")
 	}
-	defer entry.measure.start("library.playlists")(&err)
+	defer entry.measure.start(OpLibraryPlaylists)(&err)
 	lists, err := entry.playlists(ctx)
 	if err != nil {
 		return nil, err
@@ -316,7 +316,7 @@ func (r *Registry) Home(ctx context.Context, source media.Source) (_ []media.She
 	if err != nil || entry.home == nil {
 		return nil, err
 	}
-	defer entry.measure.start("home")(&err)
+	defer entry.measure.start(OpHome)(&err)
 	shelves, err := entry.home(ctx)
 	if err != nil {
 		return nil, err
@@ -364,7 +364,7 @@ func (r *Registry) Tags(ctx context.Context, source media.Source) (_ []string, e
 	if entry.roamTags == nil {
 		return nil, nil
 	}
-	defer entry.measure.start("roamTags")(&err)
+	defer entry.measure.start(OpRoamTags)(&err)
 	tags, err := entry.roamTags(ctx)
 	if err != nil {
 		return nil, err
