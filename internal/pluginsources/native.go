@@ -83,7 +83,7 @@ func (r *Registry) accountEntry(source media.Source) (*Entry, uint64, error) {
 var ErrAccountChanged = errors.New("plugin account changed; refresh and try again")
 
 func (r *Registry) Account(ctx context.Context, source media.Source) (AccountStatus, error) {
-	entry, rev, err := r.accountEntry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return AccountStatus{}, err
 	}
@@ -103,8 +103,8 @@ func (r *Registry) Account(ctx context.Context, source media.Source) (AccountSta
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.bySource[source] != entry || entry.accountRevision != rev {
-		return AccountStatus{}, ErrAccountChanged
+	if err := snapshot.checkLocked(ctx, r, entry); err != nil {
+		return AccountStatus{}, err
 	}
 	if entry.accountKnown && (entry.signedIn != status.SignedIn || entry.accountID != status.ID) {
 		r.resetAccountLocked(entry)
@@ -135,7 +135,7 @@ func (r *Registry) SignOut(ctx context.Context, source media.Source) error {
 }
 
 func (r *Registry) QRStart(ctx context.Context, source media.Source, generation uint64) (QRChallenge, error) {
-	entry, err := r.entry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return QRChallenge{}, err
 	}
@@ -160,6 +160,9 @@ func (r *Registry) QRStart(ctx context.Context, source media.Source, generation 
 	}
 	if (qr.URL == "" && qr.Matrix == nil) || !validQRKey(qr.Key) {
 		return QRChallenge{}, errors.New("the source returned an invalid QR sign-in challenge")
+	}
+	if err := snapshot.check(ctx, r, entry); err != nil {
+		return QRChallenge{}, err
 	}
 	return qr, nil
 }
@@ -200,7 +203,7 @@ func qrPixels(raw []byte) [][]bool {
 }
 
 func (r *Registry) QRPoll(ctx context.Context, source media.Source, generation uint64, key string) (QRResult, error) {
-	entry, err := r.entry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return QRResult{}, err
 	}
@@ -214,9 +217,14 @@ func (r *Registry) QRPoll(ctx context.Context, source media.Source, generation u
 	if err != nil {
 		return QRResult{}, err
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := snapshot.checkLocked(ctx, r, entry); err != nil {
+		return QRResult{}, err
+	}
 	switch result.Status {
 	case QRSignedIn:
-		r.accountChanged(entry)
+		r.resetAccountLocked(entry)
 	case QRWaiting, QRConfirm, QRExpired:
 	default:
 		return QRResult{}, errors.New("the source returned an invalid QR sign-in status")
@@ -253,7 +261,7 @@ func (r *Registry) resetAccountLocked(entry *Entry) {
 
 // PersonalPlaylists returns the source's playlist summaries for Library.
 func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) ([]media.Playlist, error) {
-	entry, rev, err := r.accountEntry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return nil, err
 	}
@@ -265,10 +273,8 @@ func (r *Registry) PersonalPlaylists(ctx context.Context, source media.Source) (
 		return nil, err
 	}
 	out := playlistSummaries(entry, lists, 1000)
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	if r.bySource[source] != entry || entry.accountRevision != rev {
-		return nil, ErrAccountChanged
+	if err := snapshot.check(ctx, r, entry); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -301,7 +307,7 @@ type HomeShelf struct {
 }
 
 func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf, error) {
-	entry, rev, err := r.accountEntry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil || entry.home == nil {
 		return nil, err
 	}
@@ -336,18 +342,16 @@ func (r *Registry) Home(ctx context.Context, source media.Source) ([]media.Shelf
 			break
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := (pageTrail{revision: rev}).checkLocked(ctx, r, entry); err != nil {
+	if err := snapshot.publish(ctx, r, entry, cache); err != nil {
 		return nil, err
 	}
-	r.rememberTracksLocked(cache)
+
 	return out, nil
 }
 
 // Tags returns a source's additional labels for the host's roam page.
 func (r *Registry) Tags(ctx context.Context, source media.Source) ([]string, error) {
-	entry, err := r.entry(source)
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return nil, err
 	}
@@ -371,6 +375,9 @@ func (r *Registry) Tags(ctx context.Context, source media.Source) ([]string, err
 		if len(out) == 40 {
 			break
 		}
+	}
+	if err := snapshot.check(ctx, r, entry); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

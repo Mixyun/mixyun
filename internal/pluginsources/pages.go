@@ -66,3 +66,24 @@ func (p pageTrail) checkLocked(ctx context.Context, r *Registry, entry *Entry) e
 	}
 	return nil
 }
+
+func (p pageTrail) check(ctx context.Context, r *Registry, e *Entry) error {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return p.checkLocked(ctx, r, e)
+}
+
+// A one-shot read is a page with no cursor. Check even empty results, and
+// keep the lock from the final check through the entire cache update.
+func (p pageTrail) publish(ctx context.Context, r *Registry, e *Entry, tracks []media.Track) error {
+	if len(tracks) == 0 {
+		return p.check(ctx, r, e)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := p.checkLocked(ctx, r, e); err != nil {
+		return err
+	}
+	r.rememberTracksLocked(tracks)
+	return nil
+}

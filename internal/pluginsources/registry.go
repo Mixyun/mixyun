@@ -472,24 +472,10 @@ func (r *Registry) searchPage(ctx context.Context, source media.Source, query st
 	if next, ok := p.advance(page.NextCursor, maxSourcePages); ok && len(out.Tracks) > 0 {
 		out.NextTracks = func(ctx context.Context) (media.SearchResults, error) { return r.searchPage(ctx, source, query, next) }
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := p.checkLocked(ctx, r, entry); err != nil {
+	if err := p.publish(ctx, r, entry, out.Tracks); err != nil {
 		return emptySearch(), err
 	}
-	if len(out.Tracks) > 0 {
-		r.rememberTracksLocked(out.Tracks)
-	}
 	return out, nil
-}
-
-func (r *Registry) rememberTracks(entry *Entry, tracks []media.Track) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.bySource[entry.Source] != entry {
-		return
-	}
-	r.rememberTracksLocked(tracks)
 }
 
 func (r *Registry) rememberTracksLocked(tracks []media.Track) {
@@ -556,15 +542,9 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if track.Source != "" && track.Source != source {
 		return Audio{}, media.ErrBadID
 	}
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	var revision uint64
-	if ok {
-		revision = entry.accountRevision
-	}
-	r.mu.RUnlock()
-	if !ok {
-		return Audio{}, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return Audio{}, err
 	}
 	audio, err := entry.resolve(WithQuality(ctx, quality), track)
 	if err != nil {
@@ -586,14 +566,15 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
 	report := audio.Quality.checked(quality, entry.SelectQuality)
-	if ctx.Err() == nil && report.Requested == QualityBest {
-		r.mu.Lock()
-		if r.bySource[source] == entry && entry.accountRevision == revision {
-			entry.recordQuality(track.ID, report.Tier)
-		}
-		r.mu.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := snapshot.checkLocked(ctx, r, entry); err != nil {
+		return Audio{}, err
 	}
-	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision, Quality: report}, nil
+	if report.Requested == QualityBest {
+		entry.recordQuality(track.ID, report.Tier)
+	}
+	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: snapshot.revision, Quality: report}, nil
 }
 
 // validateIdentity refuses audio whose declared track id, title or length
@@ -633,17 +614,18 @@ func (r *Registry) Lyrics(ctx context.Context, track media.Track) (l lyrics.Lyri
 	if track.Source != "" && track.Source != source {
 		return lyrics.Lyrics{}, false, media.ErrBadID
 	}
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return lyrics.Lyrics{}, false, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return lyrics.Lyrics{}, false, err
 	}
 	if entry.lyrics == nil {
 		return lyrics.Lyrics{}, false, nil
 	}
 	l, err = entry.lyrics(ctx, track)
 	if err != nil {
+		return lyrics.Lyrics{}, true, err
+	}
+	if err := snapshot.check(ctx, r, entry); err != nil {
 		return lyrics.Lyrics{}, true, err
 	}
 	if l.Source == "" {
@@ -978,11 +960,9 @@ func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
 
 // Album opens a source's album by its native id and sanitizes its tracks.
 func (r *Registry) Album(ctx context.Context, source media.Source, id string) (media.Album, error) {
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return media.Album{}, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return media.Album{}, err
 	}
 	if entry.album == nil {
 		return media.Album{}, errors.New("this source has no albums")
@@ -995,19 +975,17 @@ func (r *Registry) Album(ctx context.Context, source media.Source, id string) (m
 	if out.ID == "" {
 		return media.Album{}, media.ErrBadID
 	}
-	if len(out.Tracks) > 0 {
-		r.rememberTracks(entry, out.Tracks)
+	if err := snapshot.publish(ctx, r, entry, out.Tracks); err != nil {
+		return media.Album{}, err
 	}
 	return out, nil
 }
 
 // Artist opens a source's artist by its native id and sanitizes its sections.
 func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (media.Artist, error) {
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return media.Artist{}, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return media.Artist{}, err
 	}
 	if entry.artist == nil {
 		return media.Artist{}, errors.New("this source has no artists")
@@ -1020,20 +998,22 @@ func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (
 	if out.ID == "" {
 		return media.Artist{}, media.ErrBadID
 	}
-	if len(out.TopTracks) > 0 {
-		r.rememberTracks(entry, out.TopTracks)
+	if err := snapshot.publish(ctx, r, entry, out.TopTracks); err != nil {
+		return media.Artist{}, err
 	}
 	return out, nil
 }
 
 // Playlist opens a source's playlist by its native id and sanitizes its tracks.
 func (r *Registry) Playlist(ctx context.Context, source media.Source, id string) (media.Playlist, error) {
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return media.Playlist{}, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return media.Playlist{}, err
 	}
+	return r.wholePlaylist(ctx, entry, snapshot, id)
+}
+
+func (r *Registry) wholePlaylist(ctx context.Context, entry *Entry, snapshot pageTrail, id string) (media.Playlist, error) {
 	if entry.playlist == nil {
 		return media.Playlist{}, errors.New("this source has no playlists")
 	}
@@ -1045,8 +1025,8 @@ func (r *Registry) Playlist(ctx context.Context, source media.Source, id string)
 	if out.ID == "" {
 		return media.Playlist{}, media.ErrBadID
 	}
-	if len(out.Tracks) > 0 {
-		r.rememberTracks(entry, out.Tracks)
+	if err := snapshot.publish(ctx, r, entry, out.Tracks); err != nil {
+		return media.Playlist{}, err
 	}
 	return out, nil
 }
@@ -1094,12 +1074,9 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 
 func (r *Registry) discoveryTracks(ctx context.Context, entry *Entry, p pageTrail, tracks []media.Track) ([]media.Track, error) {
 	out := sanitizeTracks(entry, tracks, MaxSearchTracks)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err := p.checkLocked(ctx, r, entry); err != nil {
+	if err := p.publish(ctx, r, entry, out); err != nil {
 		return nil, err
 	}
-	r.rememberTracksLocked(out)
 	return out, nil
 }
 
@@ -1113,11 +1090,9 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 	if len(query) > 200 {
 		query = truncateUTF8(query, 200)
 	}
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return media.Suggestions{}, ErrDisabled
+	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return media.Suggestions{}, err
 	}
 	if entry.suggestions == nil {
 		return media.Suggestions{}, nil
@@ -1139,6 +1114,7 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 			break
 		}
 	}
+	var tracks []media.Track
 	for _, item := range s.Items {
 		if item.Kind != media.ItemTrack || item.Track == nil || len(out.Items) >= 10 {
 			continue
@@ -1146,8 +1122,11 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 		if clean, ok := sanitizeTrack(entry, *item.Track); ok {
 			t := clean
 			out.Items = append(out.Items, media.Item{Kind: media.ItemTrack, Track: &t})
-			r.rememberTracks(entry, []media.Track{t})
+			tracks = append(tracks, t)
 		}
+	}
+	if err := snapshot.publish(ctx, r, entry, tracks); err != nil {
+		return media.Suggestions{}, err
 	}
 	return out, nil
 }
