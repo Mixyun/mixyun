@@ -149,6 +149,7 @@
   "lyricsLlmUrl": "https://api.deepseek.com/v1",
   "lyricsLlmModel": "deepseek-chat",
   "downloadsFolder": "/home/me/Music",
+  "downloadQuality": "saver",
   "downloadOnMetered": true,
   "downloadAdded": false,
   "musicFolders": [

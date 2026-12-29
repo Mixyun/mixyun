@@ -373,7 +373,11 @@ func (p *Proxy) relay(ctx context.Context, out io.Writer, videoID string, s *Str
 // a URL yt-dlp found for a few seconds, while it would show an ad. Streams
 // of the direct route play at once.
 func (p *Proxy) resolve(ctx context.Context, videoID string) (Stream, error) {
-	s, err := p.Resolver.Resolve(ctx, videoID)
+	return p.resolveQuality(ctx, videoID, p.Resolver.Quality())
+}
+
+func (p *Proxy) resolveQuality(ctx context.Context, videoID string, quality Quality) (Stream, error) {
+	s, err := p.Resolver.resolveQuality(ctx, videoID, quality)
 	if err != nil {
 		return s, err
 	}

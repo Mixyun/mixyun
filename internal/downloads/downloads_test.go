@@ -57,11 +57,12 @@ type call struct {
 // fetcher is YouTube, as the downloads fetch from it: it sends audio of
 // webmAudio, unless told otherwise.
 type fetcher struct {
-	mu    sync.Mutex
-	audio map[string][]byte
-	mime  map[string]string
-	lmt   string
-	calls []call
+	mu        sync.Mutex
+	audio     map[string][]byte
+	mime      map[string]string
+	lmt       string
+	calls     []call
+	qualities []stream.Quality
 	// fail, if set, gives the error of the nth call of a video, before a
 	// byte comes.
 	fail func(video string, n int) error
@@ -77,8 +78,9 @@ type fetcher struct {
 	step int64
 }
 
-func (f *fetcher) Download(ctx context.Context, video string, resume func(s stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error) {
+func (f *fetcher) Download(ctx context.Context, video string, quality stream.Quality, resume func(s stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error) {
 	f.mu.Lock()
+	f.qualities = append(f.qualities, quality)
 	data, ok := f.audio[video]
 	if !ok {
 		data = webmAudio
@@ -314,6 +316,25 @@ func TestSharedVideo(t *testing.T) {
 	}
 }
 
+func TestSharedVideoUpgradesSaver(t *testing.T) {
+	f := &fetcher{}
+	video := yt("eeeeeeeeeee", "Strobe")
+	m := open(t, t.TempDir(), Options{Fetcher: f, Matcher: &matcher{matches: map[string]media.Track{"sp:strobe": video}}})
+	m.Add([]media.Track{sp("strobe", "Strobe")}, "saver")
+	m.Start()
+	until(t, "the saver copy", func() bool { return kind(m, "sp:strobe") == Done })
+	m.Add([]media.Track{video}, "best")
+	until(t, "the shared upgrade", func() bool { return kind(m, video.ID) == Done })
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.Equal(f.qualities, []stream.Quality{stream.QualitySaver, stream.QualityBest}) {
+		t.Errorf("requests for one recording: %v", f.qualities)
+	}
+	if kind(m, "sp:strobe") != Done {
+		t.Error("upgrading the recording lost the original download")
+	}
+}
+
 // TestCollectionPins removes an album's tracks with it, but those
 // downloaded on their own too.
 func TestCollectionPins(t *testing.T) {
@@ -356,6 +377,29 @@ func (c fakeCache) Take(video, dst string) (bool, error) {
 	}
 	os.MkdirAll(filepath.Dir(dst), 0o755)
 	return true, os.Rename(p, dst)
+}
+
+func TestBestDownloadSkipsLowerQualityCache(t *testing.T) {
+	const video = "iiiiiiiiiii"
+	for _, asAccount := range []bool{false, true} {
+		key := stream.StereoKey(video, stream.QualitySaver)
+		if asAccount {
+			key = video // nominally best, but may be from signed-out playback
+		}
+		cached := filepath.Join(t.TempDir(), key+".webm")
+		if err := os.WriteFile(cached, webmAudio, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f := &fetcher{}
+		m := open(t, t.TempDir(), Options{Fetcher: f, Cache: fakeCache{key: cached},
+			PreferAccount: func(string) bool { return asAccount }})
+		m.Add([]media.Track{yt(video, "Cached")}, "best")
+		m.Start()
+		until(t, "the download", func() bool { return kind(m, "yt:"+video) == Done })
+		if len(f.asked()) != 1 {
+			t.Errorf("best download reused %s (account: %v)", key, asAccount)
+		}
+	}
 }
 
 // TestTakesFromCache downloads a track the offline cache holds without the

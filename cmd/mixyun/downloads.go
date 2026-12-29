@@ -729,6 +729,7 @@ func (s *shell) downloadSettings() {
 				})
 			}
 		}, "offline")
+		s.qualitySetting(locales.DownloadSettingsQuality(), locales.DownloadSettingsQualityDesc(), &s.set.DownloadQuality)
 		folder, def := st.Folder, s.svc.Downloads.Default()
 		// A phone's folder is the app's own, which no other app shows
 		// (#893): only a problem with it is worth a row.

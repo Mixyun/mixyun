@@ -54,7 +54,7 @@ func TestDownloadWritesWholeStreamInChunks(t *testing.T) {
 	p := testProxy(srv, size)
 	var buf bytes.Buffer
 	var last, calls int64
-	s, err := p.Download(context.Background(), testID, fromStart, &buf, func(done, total int64) {
+	s, err := p.Download(context.Background(), testID, QualityBest, fromStart, &buf, func(done, total int64) {
 		if done < last || total != int64(size) {
 			t.Errorf("progress went from %d to %d of %d", last, done, total)
 		}
@@ -75,6 +75,25 @@ func TestDownloadWritesWholeStreamInChunks(t *testing.T) {
 	}
 }
 
+func TestDownloadBestUsesAccountDuringSaverPlayback(t *testing.T) {
+	answer := premiumAnswer(t)
+	r := accountResolver(t, &accountYTDLP{
+		asAccount: func(context.Context) ([]byte, error) { return answer, nil },
+		signedOut: func(context.Context) ([]byte, error) { return nil, errors.New("asked signed out") },
+	})
+	r.SetQuality(QualitySaver)
+	if !r.PreferAccount(songID) {
+		t.Fatal("saver playback prevented an account download")
+	}
+	// Simulate a fully received part. No request leaves the test.
+	s, err := NewProxy(r).Download(context.Background(), songID, QualityBest, func(s Stream) (int64, error) {
+		return s.Size, nil
+	}, &bytes.Buffer{}, nil)
+	if err != nil || !s.AsAccount || s.Itag() != 774 || r.Fresh(songID) {
+		t.Errorf("account: %v, itag: %d, cached for playback: %v, error: %v", s.AsAccount, s.Itag(), r.Fresh(songID), err)
+	}
+}
+
 func TestDownloadResumesFrom(t *testing.T) {
 	var minGen atomic.Int32
 	size := 2*chunkSize + 12345
@@ -82,7 +101,7 @@ func TestDownloadResumesFrom(t *testing.T) {
 	p := testProxy(srv, size)
 	from := int64(chunkSize + 10)
 	var buf bytes.Buffer
-	_, err := p.Download(context.Background(), testID, func(s Stream) (int64, error) {
+	_, err := p.Download(context.Background(), testID, QualityBest, func(s Stream) (int64, error) {
 		if s.Size != int64(size) {
 			t.Errorf("resume was given a stream of %d bytes", s.Size)
 		}
@@ -103,20 +122,31 @@ func TestDownloadResolvesAgainMidway(t *testing.T) {
 	size := 2*chunkSize + 100
 	srv, data := upstream(t, size, &minGen)
 	p := testProxy(srv, size)
+	p.Resolver.SetQuality(QualitySaver)
+	playing, err := p.Resolver.Resolve(context.Background(), testID)
+	if err != nil || playing.quality != QualitySaver {
+		t.Fatalf("saver playback: %v, %v", playing.quality, err)
+	}
 	var runs atomic.Int32
 	run := p.Resolver.Run
 	p.Resolver.Run = func(ctx context.Context, args ...string) ([]byte, error) {
 		runs.Add(1)
+		if !hasArg(args, formats[QualityBest]) {
+			t.Error("download used the playback quality")
+		}
 		return run(ctx, args...)
 	}
 	var buf bytes.Buffer
-	_, err := p.Download(context.Background(), testID, fromStart, &buf, func(done, _ int64) {
+	_, err = p.Download(context.Background(), testID, QualityBest, fromStart, &buf, func(done, _ int64) {
 		if done >= chunkSize {
-			minGen.Store(2) // the first URL expires
+			minGen.Store(3) // the first download URL expires
 		}
 	})
 	if err != nil || !bytes.Equal(buf.Bytes(), data) {
 		t.Fatalf("%d bytes of %d: %v", buf.Len(), size, err)
+	}
+	if got, ok := p.Resolver.Known(testID); !ok || got.URL != playing.URL || p.Resolver.Quality() != QualitySaver {
+		t.Error("refreshing the download changed the playback stream")
 	}
 	if runs.Load() != 2 {
 		t.Errorf("yt-dlp ran %d times", runs.Load())
@@ -137,7 +167,7 @@ func TestDownloadOfAnotherFile(t *testing.T) {
 			srv.URL, g, 1000+g, size, size), nil
 	}
 	p := NewProxy(r)
-	_, err := p.Download(context.Background(), testID, fromStart, &bytes.Buffer{}, func(done, _ int64) {
+	_, err := p.Download(context.Background(), testID, QualityBest, fromStart, &bytes.Buffer{}, func(done, _ int64) {
 		if done >= chunkSize {
 			minGen.Store(2)
 		}
@@ -155,7 +185,7 @@ func TestDownloadConnectsAgain(t *testing.T) {
 	p := testProxy(srv, size)
 	p.backoff = 10 * time.Millisecond
 	var buf bytes.Buffer
-	if _, err := p.Download(context.Background(), testID, fromStart, &buf, nil); err != nil || !bytes.Equal(buf.Bytes(), data) {
+	if _, err := p.Download(context.Background(), testID, QualityBest, fromStart, &buf, nil); err != nil || !bytes.Equal(buf.Bytes(), data) {
 		t.Fatalf("%d bytes of %d: %v", buf.Len(), size, err)
 	}
 	if r := ranges(); len(r) != 3 || r[1] != fmt.Sprintf("bytes=30000-%d", size-1) || r[2] != fmt.Sprintf("bytes=60000-%d", size-1) {
@@ -170,7 +200,7 @@ func TestDownloadRefusesOtherAudio(t *testing.T) {
 	r.Run = func(context.Context, ...string) ([]byte, error) {
 		return []byte(`{"url": "https://example.com/a", "ext": "ogg", "acodec": "vorbis", "filesize": 100}`), nil
 	}
-	_, err := NewProxy(r).Download(context.Background(), testID, func(Stream) (int64, error) {
+	_, err := NewProxy(r).Download(context.Background(), testID, QualityBest, func(Stream) (int64, error) {
 		t.Error("resume was asked of a stream that won't play")
 		return 0, nil
 	}, &bytes.Buffer{}, nil)
@@ -186,7 +216,7 @@ func TestDownloadRefusesLive(t *testing.T) {
 	r.Run = func(context.Context, ...string) ([]byte, error) {
 		return []byte(`{"url": "https://example.com/live/index.m3u8", "protocol": "m3u8_native", "live_status": "is_live"}`), nil
 	}
-	_, err := NewProxy(r).Download(context.Background(), testID, func(Stream) (int64, error) {
+	_, err := NewProxy(r).Download(context.Background(), testID, QualityBest, func(Stream) (int64, error) {
 		t.Error("resume was asked of a live stream")
 		return 0, nil
 	}, &bytes.Buffer{}, nil)
@@ -202,7 +232,7 @@ func TestDownloadThrottled(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	t.Cleanup(srv.Close)
-	_, err := testProxy(srv, 1000).Download(context.Background(), testID, fromStart, &bytes.Buffer{}, nil)
+	_, err := testProxy(srv, 1000).Download(context.Background(), testID, QualityBest, fromStart, &bytes.Buffer{}, nil)
 	if !errors.Is(err, ErrThrottled) {
 		t.Fatalf("HTTP 429: %v", err)
 	}
@@ -218,7 +248,7 @@ func TestDownloadCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		_, err := testProxy(srv, size).Download(ctx, testID, fromStart, &bytes.Buffer{}, nil)
+		_, err := testProxy(srv, size).Download(ctx, testID, QualityBest, fromStart, &bytes.Buffer{}, nil)
 		done <- err
 	}()
 	<-holding
@@ -251,7 +281,7 @@ var errFull = errors.New("disk full")
 func TestDownloadWriterFails(t *testing.T) {
 	var minGen atomic.Int32
 	srv, _ := upstream(t, 100000, &minGen)
-	if _, err := testProxy(srv, 100000).Download(context.Background(), testID, fromStart, &failing{n: 5000}, nil); !errors.Is(err, errFull) {
+	if _, err := testProxy(srv, 100000).Download(context.Background(), testID, QualityBest, fromStart, &failing{n: 5000}, nil); !errors.Is(err, errFull) {
 		t.Errorf("a writer that fails: %v", err)
 	}
 }
