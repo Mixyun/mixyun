@@ -125,8 +125,8 @@ does, and what it risks.
 ## Formats and quality
 
 Settings › Playback › Sound › Quality chooses between best, the default,
-and data saver, which streams smaller files. Downloads take the same
-quality.
+and data saver, which streams smaller files. Downloads default to best and have
+an independent choice in Settings › Storage › Downloads.
 
 | | Best | Data saver |
 |---|---|---|
@@ -277,13 +277,14 @@ Mixyun keeps audio on disk two ways:
 | What | tracks you played, once their whole audio came | tracks, albums, playlists, mixes and liked songs you download |
 | How long | until it is full: the tracks played least recently go first | until you remove them |
 | Where | `audio` in the cache folder | the downloads folder, which Settings › Storage › Downloads can move |
-| Quality | the quality they played in | the quality of Settings › Playback |
+| Quality | the quality they played in | Download quality in Settings › Storage › Downloads |
 | 5.1 | kept beside the stereo audio, while 5.1 is on | stereo only |
 | Clearing | Settings › Storage › Offline cache › Clear tracks | Remove download in its menu, or remove all downloads in Library › Downloads |
 
 - **Which comes first.** A track plays from its download, then from the
-  cache, then from YouTube. Downloading a track the cache holds moves it
-  out of the cache, with no network.
+  cache, then from YouTube. A download can use a cached copy that meets
+  its quality setting. Best skips data-saver copies and asks again when
+  the account may offer higher quality than the cached copy.
 - **How downloads go.** Two at a time, the oldest first, a few seconds
   apart. A download that stops goes on where it stopped, after a restart
   too, when YouTube sends the same file. Downloads wait while you're

@@ -65,6 +65,12 @@ func TestLayoutDesignsLayOut(t *testing.T) {
 			if !tt.HasText(c.title) || !tt.HasText(c.pivot) {
 				t.Errorf("the home page doesn't say %q and %q: %q", c.title, c.pivot, tt.Texts())
 			}
+			// Home fits a whole row to the pane. Explore keeps the design's native cover size.
+			if r, ok := tt.Find("Album 0"); !ok || r.W < 144 || r.W > c.tile {
+				t.Errorf("Home tile width %v outside [144, %v]", r.W, c.tile)
+			}
+			s.loads["explore"] = &loaded[[]media.Shelf]{done: true, value: shelves(1, 4)}
+			show(s, tt, "/explore")
 			if r, ok := tt.Find("Album 0"); !ok || r.W != c.tile {
 				t.Errorf("a cover's tile is %v wide, want %v", r.W, c.tile)
 			}

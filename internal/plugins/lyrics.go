@@ -39,6 +39,9 @@ type pluginLyricsQuery struct {
 // key from the same plugin if it is still registered, and returns what
 // removes it. It runs on the plugin's loop.
 func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
+	if pl.ctx.Err() != nil {
+		return func() {}
+	}
 	h := pl.h
 	reg := &lyricsRegistration{key: key, name: name, plugin: pl.id, pl: pl, fn: fn}
 	reg.release = h.env.RegisterLyricsProvider(key, name, func(ctx context.Context, track media.Track, q lyrics.Query) (_ lyrics.Lyrics, err error) {
@@ -71,10 +74,6 @@ func (pl *plugin) registerLyricsProvider(key, name string, fn jsFunc) func() {
 	}
 }
 
-// releaseLyricsLocked unregisters every lyrics provider of pl. It is
-// called with h.mu held, as removeLocked is.
-// releaseLyrics unregisters every lyrics provider of pl, as its loop's
-// shutdown runs; it is harmless when removeLocked released them already.
 // ownsLyricsProvider reports whether the plugin registered a lyrics
 // provider. Only such a plugin's catalog.lyrics call is a provider fallback
 // and gets the native-only lookup; a plugin that only shows lyrics keeps
@@ -90,12 +89,7 @@ func (h *Host) ownsLyricsProvider(pluginID string) bool {
 	return false
 }
 
-func (h *Host) releaseLyrics(pl *plugin) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.releaseLyricsLocked(pl)
-}
-
+// releaseLyricsLocked unregisters this instance's providers under h.mu.
 func (h *Host) releaseLyricsLocked(pl *plugin) {
 	var release []func()
 	h.providers = slices.DeleteFunc(h.providers, func(r *lyricsRegistration) bool {
@@ -137,7 +131,7 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 			return
 		}
 		if pl.stopping || fn == nil {
-			deliver(lyricsProviderResult{err: errors.New("lyrics provider stopped")})
+			deliver(lyricsProviderResult{err: errStopped})
 			return
 		}
 		trackArg := pl.fromGo(track)
@@ -188,15 +182,18 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 		l, err := pl.lyricsResult(v)
 		deliver(lyricsProviderResult{lyrics: l, err: err})
 	}) {
-		return lyrics.Lyrics{}, errors.New("lyrics provider stopped")
+		return lyrics.Lyrics{}, errStopped
 	}
 	select {
 	case r := <-ch:
+		if cause := context.Cause(pl.ctx); cause != nil {
+			return lyrics.Lyrics{}, cause
+		}
 		return r.lyrics, r.err
 	case <-ctx.Done():
 		return lyrics.Lyrics{}, ctx.Err()
 	case <-pl.ctx.Done():
-		return lyrics.Lyrics{}, errors.New("lyrics provider stopped")
+		return lyrics.Lyrics{}, context.Cause(pl.ctx)
 	}
 }
 

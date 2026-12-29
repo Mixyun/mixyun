@@ -37,7 +37,7 @@ func (p *Proxy) PrepareSurround(ctx context.Context, videoID string) error {
 func (r *Resolver) heldSurround(videoID string) (Stream, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res := r.calls[videoID]
+	res := r.calls[StereoKey(videoID, r.quality)]
 	if res == nil || !res.ended() || !res.fresh() {
 		return Stream{}, false
 	}

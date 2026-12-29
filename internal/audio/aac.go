@@ -165,12 +165,35 @@ func (t *mp4Track) read() error {
 }
 
 func (t *mp4Track) decode() (decoded, error) {
+	keep, err := t.decodeFrame()
+	if err != nil {
+		return decoded{}, err
+	}
+	if !t.started {
+		first := framesAt(t.p.Time, t.rate)
+		t.drop = (t.origin - first) % t.down
+		if t.drop < 0 {
+			t.drop += t.down
+		}
+		t.at = t.originAt + (first+t.drop-t.origin)/t.down*t.up
+		t.started = true
+	}
+	skip := min(t.drop, keep)
+	t.drop -= skip
+	ch := int64(t.ch)
+	_, w := t.rs.Process(t.frame[ch*skip:ch*keep], t.pcm)
+	return decoded{pcm: t.pcm[:t.ch*w], at: t.at, to: w, downmix: t.downmix}, nil
+}
+
+// decodeFrame keeps the native samples, excluding encoder padding, available
+// to the file inspector before the playback rate conversion.
+func (t *mp4Track) decodeFrame() (int64, error) {
 	n, err := t.dec.Decode(t.p.Data, t.frame)
 	if err != nil {
 		if errors.Is(err, errors.ErrUnsupported) {
-			return decoded{}, fmt.Errorf("%w (%v)", errUnsupported, err)
+			return 0, fmt.Errorf("%w (%v)", errUnsupported, err)
 		}
-		return decoded{}, fmt.Errorf("%w (%v)", errDecode, err)
+		return 0, fmt.Errorf("%w (%v)", errDecode, err)
 	}
 	if t.surround != nil {
 		// The downmix rarely changes: a new one is kept only when it does,
@@ -193,20 +216,7 @@ func (t *mp4Track) decode() (decoded, error) {
 			keep = k
 		}
 	}
-	if !t.started {
-		first := framesAt(t.p.Time, t.rate)
-		t.drop = (t.origin - first) % t.down
-		if t.drop < 0 {
-			t.drop += t.down
-		}
-		t.at = t.originAt + (first+t.drop-t.origin)/t.down*t.up
-		t.started = true
-	}
-	skip := min(t.drop, keep)
-	t.drop -= skip
-	ch := int64(t.ch)
-	_, w := t.rs.Process(t.frame[ch*skip:ch*keep], t.pcm)
-	return decoded{pcm: t.pcm[:t.ch*w], at: t.at, to: w, downmix: t.downmix}, nil
+	return keep, nil
 }
 
 func (t *mp4Track) end() []float32 {

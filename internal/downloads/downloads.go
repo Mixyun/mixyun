@@ -29,7 +29,7 @@ import (
 
 // Fetcher downloads the audio of videos: *stream.Proxy.
 type Fetcher interface {
-	Download(ctx context.Context, videoID string, resume func(s stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error)
+	Download(ctx context.Context, videoID string, quality stream.Quality, resume func(s stream.Stream) (int64, error), w io.Writer, progress func(done, size int64)) (stream.Stream, error)
 }
 
 // Matcher finds the recording of a Spotify track on YouTube Music:
@@ -58,6 +58,9 @@ type Options struct {
 	Fetcher       Fetcher
 	Matcher       Matcher
 	Cache         Cache
+	// PreferAccount skips playback cache entries that may have come from
+	// a signed-out session when the account can offer better audio.
+	PreferAccount func(videoID string) bool
 	Network       Network
 	// Art returns the bytes of a cover, as its host sent them.
 	Art func(ctx context.Context, url string) ([]byte, error)
@@ -874,7 +877,7 @@ func (m *Manager) held() (string, time.Time) {
 // done reports whether the audio of e is downloaded. Its caller holds mu.
 func (m *Manager) done(e *entry) bool {
 	v := e.video()
-	return v != "" && m.idx.Files[v] != nil
+	return v != "" && m.idx.Files[v].satisfies(e.Quality)
 }
 
 // partPath is where the audio of video downloads to.

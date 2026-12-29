@@ -173,7 +173,7 @@ func (pl *plugin) registerProvider(id string, fn jsFunc) (func(), error) {
 	pl.sourcesMu.Lock()
 	defer pl.sourcesMu.Unlock()
 	if pl.ctx.Err() != nil || pl.stopping {
-		return nil, errors.New("the plugin is stopping")
+		return nil, errStopped
 	}
 	remove, err := pl.h.env.PluginSources().RegisterProvider(id, func(ctx context.Context, method string, input any) (_ json.RawMessage, err error) {
 		defer pl.measure("provider")(&err)
@@ -184,12 +184,6 @@ func (pl *plugin) registerProvider(id string, fn jsFunc) (func(), error) {
 		pl.sourceRemovers = append(pl.sourceRemovers, remove)
 	}
 	return remove, err
-}
-
-func (pl *plugin) addSourceRemover(remove func()) {
-	pl.sourcesMu.Lock()
-	pl.sourceRemovers = append(pl.sourceRemovers, remove)
-	pl.sourcesMu.Unlock()
 }
 
 // closeSources unregisters everything the plugin registered. It is
@@ -214,7 +208,7 @@ func pageOptions(limit int, cursor string) map[string]any {
 
 func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsources.Options, searchFn, resolveFn, lyricsFn, albumFn, artistFn, playlistFn, radioFn, suggestionsFn jsFunc) (func(), error) {
 	if pl.stopping {
-		return nil, errors.New("the plugin is stopping")
+		return nil, errStopped
 	}
 	if !nameRe.MatchString(id) {
 		return nil, fmt.Errorf("source %q is not lowercase letters, digits and dashes", id)
@@ -338,11 +332,19 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 			return decodeSuggestions(out)
 		}
 	}
+	pl.sourcesMu.Lock()
+	if pl.ctx.Err() != nil {
+		pl.sourcesMu.Unlock()
+		return nil, errStopped
+	}
 	remove, err := pl.h.env.PluginSources().RegisterCatalog(pl.id, pl.name, id, name, hosts, search, resolve, opts)
+	if err == nil {
+		pl.sourceRemovers = append(pl.sourceRemovers, remove)
+	}
+	pl.sourcesMu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	pl.addSourceRemover(remove)
 	pl.h.changed()
 	return func() {
 		remove()
@@ -419,12 +421,16 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 	}
 	call := &sourceCall{}
 	posted := pl.loop.post(func() {
-		if pl.stopping {
-			send(outcome{err: errors.New("the plugin is stopping")})
+		if pl.stopping || pl.ctx.Err() != nil {
+			send(outcome{err: errStopped})
 			return
 		}
 		if err := ctx.Err(); err != nil {
 			send(outcome{err: err})
+			return
+		}
+		// The source deadline can expire in the queue even when ctx is live.
+		if call.done() {
 			return
 		}
 		pl.pushSourceCall(call)
@@ -491,7 +497,7 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 		}
 	})
 	if !posted {
-		return "", errors.New("the plugin is stopping")
+		return "", errStopped
 	}
 	drop := func() {
 		call.cancelAll()
@@ -501,6 +507,9 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 	defer timer.Stop()
 	select {
 	case out := <-ch:
+		if cause := context.Cause(pl.ctx); cause != nil {
+			return "", cause
+		}
 		if out.err != nil {
 			return "", out.err
 		}
@@ -510,7 +519,7 @@ func (pl *plugin) callJSON(ctx context.Context, fn jsFunc, args ...any) (string,
 		return "", ctx.Err()
 	case <-pl.ctx.Done():
 		drop()
-		return "", errors.New("the plugin stopped")
+		return "", context.Cause(pl.ctx)
 	case <-timer.C:
 		drop()
 		return "", &SourceError{"TIMEOUT", context.DeadlineExceeded}

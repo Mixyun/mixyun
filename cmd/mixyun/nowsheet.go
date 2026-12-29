@@ -168,58 +168,16 @@ func (s *shell) phoneQueueSheet() {
 	})
 }
 
-// Keep the blurred bitmap resident while the next cover loads. The artwork
-// worker blurs a thumbnail once, independently of the playback clock.
 func (s *shell) sheetBackground(full style.Attr) ui.Element {
-	c := ui.Current()
 	base := style.RGB(21, 24, 26)
 	ground := ui.Box().Key("sheet-ground").Style(full, ui.GradientFill(ui.LinearGradient{
 		From: base.Mix(s.lk.themeAccent, 0.24), To: base, Angle: 155,
 	})).PassThrough(true)
-	previous := ""
 	ground.Children(func() {
 		ui.Dynamic(func() {
-			track, ok := s.currentTrack()
-			if !ok {
-				previous = ""
-				return
+			if track, ok := s.currentTrack(); ok {
+				s.flowBackdrop(track.Artwork, sheetBackdrop, 0)
 			}
-			url := artworkURL(track.Artwork, backdropPixels)
-			key := artKey{url: url, px: backdropPixels, phosphor: s.art.phosphor, backdrop: true}
-			bmp := s.art.lookup(key, true)
-			if bmp == nil {
-				if entry := s.art.m[key]; entry != nil && entry.loading && previous != "" {
-					key.url = previous
-					bmp = s.art.lookup(key, true)
-				}
-				if bmp == nil {
-					previous = ""
-					return
-				}
-			}
-			// Fade the old cover with its own exposure. A switch from white
-			// artwork to black should never flash white under the text.
-			paint := func(entry *artEntry) ui.Element {
-				layer := ui.Box().Style(full).PassThrough(true)
-				layer.Children(func() {
-					ui.Image(entry.bmp).Fit(ui.Cover).Style(full).PassThrough(true)
-					shade := style.RGB(6, 12, 15)
-					alpha := 0.22 + 0.32*clamp01f((float32(entry.tones.bright)-110)/145)
-					ui.Box().Style(full, ui.GradientFill(ui.LinearGradient{Angle: 180, From: shade.Alpha(alpha), To: shade.Alpha(alpha + 0.24)})).PassThrough(true)
-				})
-				return layer
-			}
-			paint(s.art.m[key])
-			if backdropCrossfade(previous, key.url, c.Preferences().ReduceMotion) {
-				old := key
-				old.url = previous
-				if entry := s.art.m[old]; entry != nil && entry.bmp != nil {
-					fade := ui.NewAnimated(1, lyricsFade)
-					paint(entry).Style(ui.LiveOpacity(fade))
-					ui.AfterFrame(func() { fade.Set(0) })
-				}
-			}
-			previous = key.url
 		})
 	})
 	return ground

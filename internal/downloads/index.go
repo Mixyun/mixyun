@@ -86,6 +86,12 @@ type file struct {
 	Done   time.Time `json:"done"`
 }
 
+// A best-quality request upgrades a shared data-saver copy. Keep older
+// downloads without a recorded quality available as before.
+func (f *file) satisfies(quality string) bool {
+	return f != nil && (quality == "saver" || f.Quality != "saver")
+}
+
 // Collection is an album, a playlist or a mix downloaded whole, or the
 // liked songs.
 type Collection struct {

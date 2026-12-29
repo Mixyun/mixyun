@@ -142,6 +142,18 @@ func (msgs Messages) AboutNoticeMp3() string {
 	return Catalog.Format(msgs.locale, "aboutNoticeMp3", nil)
 }
 
+// AboutNoticeMp3Scan says "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis"
+// in the language the app shows.
+func AboutNoticeMp3Scan() string {
+	return Catalog.Say("aboutNoticeMp3Scan", nil)
+}
+
+// AboutNoticeMp3Scan says "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis"
+// in the language of msgs.
+func (msgs Messages) AboutNoticeMp3Scan() string {
+	return Catalog.Format(msgs.locale, "aboutNoticeMp3Scan", nil)
+}
+
 // AboutNoticeOpus says "libopus, which decodes Opus audio"
 // in the language the app shows.
 func AboutNoticeOpus() string {
@@ -3234,6 +3246,258 @@ func AudioAsAccountTitle() string {
 // in the language of msgs.
 func (msgs Messages) AudioAsAccountTitle() string {
 	return Catalog.Format(msgs.locale, "audioAsAccountTitle", nil)
+}
+
+// AudioInspectorAction says "Audio analysis"
+// in the language the app shows.
+func AudioInspectorAction() string {
+	return Catalog.Say("audioInspectorAction", nil)
+}
+
+// AudioInspectorAction says "Audio analysis"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorAction() string {
+	return Catalog.Format(msgs.locale, "audioInspectorAction", nil)
+}
+
+// AudioInspectorAnalyzing says "Decoding the file at its original sample rate…"
+// in the language the app shows.
+func AudioInspectorAnalyzing() string {
+	return Catalog.Say("audioInspectorAnalyzing", nil)
+}
+
+// AudioInspectorAnalyzing says "Decoding the file at its original sample rate…"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorAnalyzing() string {
+	return Catalog.Format(msgs.locale, "audioInspectorAnalyzing", nil)
+}
+
+// AudioInspectorCaution says "A sharp cutoff can come from recording equipment, mastering or lossy encoding. It cannot establish the source history…"
+// in the language the app shows.
+func AudioInspectorCaution() string {
+	return Catalog.Say("audioInspectorCaution", nil)
+}
+
+// AudioInspectorCaution says "A sharp cutoff can come from recording equipment, mastering or lossy encoding. It cannot establish the source history…"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorCaution() string {
+	return Catalog.Format(msgs.locale, "audioInspectorCaution", nil)
+}
+
+// AudioInspectorCorrelation says "L/R correlation"
+// in the language the app shows.
+func AudioInspectorCorrelation() string {
+	return Catalog.Say("audioInspectorCorrelation", nil)
+}
+
+// AudioInspectorCorrelation says "L/R correlation"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorCorrelation() string {
+	return Catalog.Format(msgs.locale, "audioInspectorCorrelation", nil)
+}
+
+// AudioInspectorCrest says "Crest factor"
+// in the language the app shows.
+func AudioInspectorCrest() string {
+	return Catalog.Say("audioInspectorCrest", nil)
+}
+
+// AudioInspectorCrest says "Crest factor"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorCrest() string {
+	return Catalog.Format(msgs.locale, "audioInspectorCrest", nil)
+}
+
+// AudioInspectorCutoff says "High-frequency cutoff"
+// in the language the app shows.
+func AudioInspectorCutoff() string {
+	return Catalog.Say("audioInspectorCutoff", nil)
+}
+
+// AudioInspectorCutoff says "High-frequency cutoff"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorCutoff() string {
+	return Catalog.Format(msgs.locale, "audioInspectorCutoff", nil)
+}
+
+// AudioInspectorFailed says "Couldn’t decode this file. Check that it is complete and still available."
+// in the language the app shows.
+func AudioInspectorFailed() string {
+	return Catalog.Say("audioInspectorFailed", nil)
+}
+
+// AudioInspectorFailed says "Couldn’t decode this file. Check that it is complete and still available."
+// in the language of msgs.
+func (msgs Messages) AudioInspectorFailed() string {
+	return Catalog.Format(msgs.locale, "audioInspectorFailed", nil)
+}
+
+// AudioInspectorLive says "Live output spectrum"
+// in the language the app shows.
+func AudioInspectorLive() string {
+	return Catalog.Say("audioInspectorLive", nil)
+}
+
+// AudioInspectorLive says "Live output spectrum"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorLive() string {
+	return Catalog.Format(msgs.locale, "audioInspectorLive", nil)
+}
+
+// AudioInspectorLiveNote says "Shows playback after effects and volume changes. This is not a measurement of the original file."
+// in the language the app shows.
+func AudioInspectorLiveNote() string {
+	return Catalog.Say("audioInspectorLiveNote", nil)
+}
+
+// AudioInspectorLiveNote says "Shows playback after effects and volume changes. This is not a measurement of the original file."
+// in the language of msgs.
+func (msgs Messages) AudioInspectorLiveNote() string {
+	return Catalog.Format(msgs.locale, "audioInspectorLiveNote", nil)
+}
+
+// AudioInspectorLoudness says "Integrated loudness"
+// in the language the app shows.
+func AudioInspectorLoudness() string {
+	return Catalog.Say("audioInspectorLoudness", nil)
+}
+
+// AudioInspectorLoudness says "Integrated loudness"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorLoudness() string {
+	return Catalog.Format(msgs.locale, "audioInspectorLoudness", nil)
+}
+
+// AudioInspectorLowByte says "The lowest 8 bits are zero in every 24-bit sample. The source may have been expanded from 16 bits."
+// in the language the app shows.
+func AudioInspectorLowByte() string {
+	return Catalog.Say("audioInspectorLowByte", nil)
+}
+
+// AudioInspectorLowByte says "The lowest 8 bits are zero in every 24-bit sample. The source may have been expanded from 16 bits."
+// in the language of msgs.
+func (msgs Messages) AudioInspectorLowByte() string {
+	return Catalog.Format(msgs.locale, "audioInspectorLowByte", nil)
+}
+
+// AudioInspectorNext says "Next section"
+// in the language the app shows.
+func AudioInspectorNext() string {
+	return Catalog.Say("audioInspectorNext", nil)
+}
+
+// AudioInspectorNext says "Next section"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorNext() string {
+	return Catalog.Format(msgs.locale, "audioInspectorNext", nil)
+}
+
+// AudioInspectorNoCutoff says "No clear edge detected"
+// in the language the app shows.
+func AudioInspectorNoCutoff() string {
+	return Catalog.Say("audioInspectorNoCutoff", nil)
+}
+
+// AudioInspectorNoCutoff says "No clear edge detected"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorNoCutoff() string {
+	return Catalog.Format(msgs.locale, "audioInspectorNoCutoff", nil)
+}
+
+// AudioInspectorNoFile says "Full analysis needs a local file, a download or a complete offline copy. This stream has no complete file available."
+// in the language the app shows.
+func AudioInspectorNoFile() string {
+	return Catalog.Say("audioInspectorNoFile", nil)
+}
+
+// AudioInspectorNoFile says "Full analysis needs a local file, a download or a complete offline copy. This stream has no complete file available."
+// in the language of msgs.
+func (msgs Messages) AudioInspectorNoFile() string {
+	return Catalog.Format(msgs.locale, "audioInspectorNoFile", nil)
+}
+
+// AudioInspectorPeak says "Sample peak"
+// in the language the app shows.
+func AudioInspectorPeak() string {
+	return Catalog.Say("audioInspectorPeak", nil)
+}
+
+// AudioInspectorPeak says "Sample peak"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorPeak() string {
+	return Catalog.Format(msgs.locale, "audioInspectorPeak", nil)
+}
+
+// AudioInspectorPrevious says "Previous section"
+// in the language the app shows.
+func AudioInspectorPrevious() string {
+	return Catalog.Say("audioInspectorPrevious", nil)
+}
+
+// AudioInspectorPrevious says "Previous section"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorPrevious() string {
+	return Catalog.Format(msgs.locale, "audioInspectorPrevious", nil)
+}
+
+// AudioInspectorRetry says "Check again"
+// in the language the app shows.
+func AudioInspectorRetry() string {
+	return Catalog.Say("audioInspectorRetry", nil)
+}
+
+// AudioInspectorRetry says "Check again"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorRetry() string {
+	return Catalog.Format(msgs.locale, "audioInspectorRetry", nil)
+}
+
+// AudioInspectorSpectrum says "Spectrogram"
+// in the language the app shows.
+func AudioInspectorSpectrum() string {
+	return Catalog.Say("audioInspectorSpectrum", nil)
+}
+
+// AudioInspectorSpectrum says "Spectrogram"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorSpectrum() string {
+	return Catalog.Format(msgs.locale, "audioInspectorSpectrum", nil)
+}
+
+// AudioInspectorTitle says "audio analysis"
+// in the language the app shows.
+func AudioInspectorTitle() string {
+	return Catalog.Say("audioInspectorTitle", nil)
+}
+
+// AudioInspectorTitle says "audio analysis"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorTitle() string {
+	return Catalog.Format(msgs.locale, "audioInspectorTitle", nil)
+}
+
+// AudioInspectorWave says "Waveform"
+// in the language the app shows.
+func AudioInspectorWave() string {
+	return Catalog.Say("audioInspectorWave", nil)
+}
+
+// AudioInspectorWave says "Waveform"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorWave() string {
+	return Catalog.Format(msgs.locale, "audioInspectorWave", nil)
+}
+
+// AudioInspectorZoom says "Time zoom"
+// in the language the app shows.
+func AudioInspectorZoom() string {
+	return Catalog.Say("audioInspectorZoom", nil)
+}
+
+// AudioInspectorZoom says "Time zoom"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorZoom() string {
+	return Catalog.Format(msgs.locale, "audioInspectorZoom", nil)
 }
 
 // AudioOutputGroup says "Output"
@@ -6522,16 +6786,64 @@ func (msgs Messages) CopySongTitleCopied() string {
 	return Catalog.Format(msgs.locale, "copySongTitleCopied", nil)
 }
 
-// CoverBackdropDescription says "On the now playing page, the cover of what plays fills the whole window, blurred to a wash of its colours."
+// CoverBackdropDescription says "On the now playing page, colours from the cover drift with the beat and come to rest when you pause."
 // in the language the app shows.
 func CoverBackdropDescription() string {
 	return Catalog.Say("coverBackdropDescription", nil)
 }
 
-// CoverBackdropDescription says "On the now playing page, the cover of what plays fills the whole window, blurred to a wash of its colours."
+// CoverBackdropDescription says "On the now playing page, colours from the cover drift with the beat and come to rest when you pause."
 // in the language of msgs.
 func (msgs Messages) CoverBackdropDescription() string {
 	return Catalog.Format(msgs.locale, "coverBackdropDescription", nil)
+}
+
+// CoverBackdropRateAuto says "Display maximum"
+// in the language the app shows.
+func CoverBackdropRateAuto() string {
+	return Catalog.Say("coverBackdropRateAuto", nil)
+}
+
+// CoverBackdropRateAuto says "Display maximum"
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateAuto() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateAuto", nil)
+}
+
+// CoverBackdropRateDescription says "Leave blank to use the display’s maximum refresh rate. Enter an FPS limit for the background only."
+// in the language the app shows.
+func CoverBackdropRateDescription() string {
+	return Catalog.Say("coverBackdropRateDescription", nil)
+}
+
+// CoverBackdropRateDescription says "Leave blank to use the display’s maximum refresh rate. Enter an FPS limit for the background only."
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateDescription() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateDescription", nil)
+}
+
+// CoverBackdropRateRange says "Enter a whole number from 1 to 1000, or clear the field to use the display’s maximum refresh rate."
+// in the language the app shows.
+func CoverBackdropRateRange() string {
+	return Catalog.Say("coverBackdropRateRange", nil)
+}
+
+// CoverBackdropRateRange says "Enter a whole number from 1 to 1000, or clear the field to use the display’s maximum refresh rate."
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateRange() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateRange", nil)
+}
+
+// CoverBackdropRateTitle says "Background frame rate (FPS)"
+// in the language the app shows.
+func CoverBackdropRateTitle() string {
+	return Catalog.Say("coverBackdropRateTitle", nil)
+}
+
+// CoverBackdropRateTitle says "Background frame rate (FPS)"
+// in the language of msgs.
+func (msgs Messages) CoverBackdropRateTitle() string {
+	return Catalog.Format(msgs.locale, "coverBackdropRateTitle", nil)
 }
 
 // CoverBackdropTitle says "Cover backdrop"
@@ -7578,13 +7890,13 @@ func (msgs Messages) DownloadSettingsFolder() string {
 	return Catalog.Format(msgs.locale, "downloadSettingsFolder", nil)
 }
 
-// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and…"
+// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them."
 // in the language the app shows.
 func DownloadSettingsLine(count int, size string) string {
 	return Catalog.Say("downloadSettingsLine", map[string]any{"count": count, "size": size})
 }
 
-// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They take the quality above, play without the network, and…"
+// DownloadSettingsLine says "{count, plural, one {# track} other {# tracks}} in {size}. They play offline and stay until you remove them."
 // in the language of msgs.
 func (msgs Messages) DownloadSettingsLine(count int, size string) string {
 	return Catalog.Format(msgs.locale, "downloadSettingsLine", map[string]any{"count": count, "size": size})
@@ -7710,6 +8022,30 @@ func DownloadSettingsProblem(problem string) string {
 // in the language of msgs.
 func (msgs Messages) DownloadSettingsProblem(problem string) string {
 	return Catalog.Format(msgs.locale, "downloadSettingsProblem", map[string]any{"problem": problem})
+}
+
+// DownloadSettingsQuality says "Download quality"
+// in the language the app shows.
+func DownloadSettingsQuality() string {
+	return Catalog.Say("downloadSettingsQuality", nil)
+}
+
+// DownloadSettingsQuality says "Download quality"
+// in the language of msgs.
+func (msgs Messages) DownloadSettingsQuality() string {
+	return Catalog.Format(msgs.locale, "downloadSettingsQuality", nil)
+}
+
+// DownloadSettingsQualityDesc says "New downloads use the best audio available for the track and your account by default, even when you stream with data …"
+// in the language the app shows.
+func DownloadSettingsQualityDesc() string {
+	return Catalog.Say("downloadSettingsQualityDesc", nil)
+}
+
+// DownloadSettingsQualityDesc says "New downloads use the best audio available for the track and your account by default, even when you stream with data …"
+// in the language of msgs.
+func (msgs Messages) DownloadSettingsQualityDesc() string {
+	return Catalog.Format(msgs.locale, "downloadSettingsQualityDesc", nil)
 }
 
 // DownloadSettingsShow says "show"

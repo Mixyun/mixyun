@@ -40,8 +40,9 @@ type Theme struct {
 // interface. Its methods may be called from any goroutine, and on a nil
 // Host, which runs nothing.
 type Host struct {
-	env Environment
-	p   *player.Player
+	env       Environment
+	p         *player.Player
+	turnLimit time.Duration
 
 	mu       sync.Mutex
 	running  map[string]*plugin
@@ -58,12 +59,12 @@ type Host struct {
 	providers []*lyricsRegistration
 }
 
-// failure is why a version of a plugin couldn't start.
+// failure is why a version of a plugin stopped.
 type failure struct{ message, version string }
 
 // NewHost returns a host of plugins backed by env, which play through p.
 func NewHost(env Environment, p *player.Player) *Host {
-	return &Host{env: env, p: p, running: map[string]*plugin{}, failures: map[string]failure{}}
+	return &Host{env: env, p: p, turnLimit: defaultTurnLimit, running: map[string]*plugin{}, failures: map[string]failure{}}
 }
 
 // SetUI has the plugins show through ui, nil for nowhere.
@@ -164,7 +165,7 @@ func (h *Host) sync(ctx context.Context, enabled []string, installed []addons.Pl
 	for id, pl := range h.running {
 		p, ok := byID[id]
 		if !ok || !slices.Contains(enabled, id) || p.Version != pl.version {
-			h.stopLocked(pl)
+			h.stopLocked(pl, errStopped)
 		}
 	}
 	// A plugin that failed starts again once enabled again, or updated.
@@ -217,7 +218,7 @@ func (h *Host) Close() {
 	h.closed = true
 	stopping := make([]*plugin, 0, len(h.running))
 	for _, pl := range h.running {
-		h.stopLocked(pl)
+		h.stopLocked(pl, errStopped)
 		stopping = append(stopping, pl)
 	}
 	h.mu.Unlock()
@@ -233,7 +234,7 @@ func (h *Host) Close() {
 	}
 }
 
-// Failure tells why a plugin couldn't start, or "".
+// Failure tells why a plugin failed, or "".
 func (h *Host) Failure(id string) string {
 	if h == nil {
 		return ""
@@ -256,8 +257,7 @@ func (h *Host) Running(id string) bool {
 func (h *Host) startLocked(p addons.Plugin) *plugin {
 	pl := newPlugin(h, p)
 	h.running[p.ID] = pl
-	pl.loop.post(func() {
-		defer pl.markReady()
+	go pl.loop.run(pl, func() {
 		if err := pl.activate(p); err != nil {
 			h.fail(pl, err)
 		}
@@ -267,38 +267,46 @@ func (h *Host) startLocked(p addons.Plugin) *plugin {
 
 // fail stops a plugin that failed, and tells why.
 func (h *Host) fail(pl *plugin, err error) {
+	message := err.Error()
 	h.mu.Lock()
-	if h.running[pl.id] == pl {
-		h.stopLocked(pl)
+	if h.running[pl.id] != pl {
+		h.mu.Unlock()
+		return
 	}
-	h.failures[pl.id] = failure{err.Error(), pl.version}
+	reason, cause := "failed to start", errStopped
+	switch err {
+	case errTurnTimeout, errBacklog, errCallback:
+		reason, cause = "stopped", err
+	}
+	h.stopLocked(pl, cause)
+	h.failures[pl.id] = failure{message, pl.version}
 	h.mu.Unlock()
-	log.Printf("mixmusic: the plugin %s failed: %v", pl.id, err)
-	h.toast(fmt.Sprintf("The plugin %s failed to start: %v", pl.name, err), "error")
+	log.Printf("mixmusic: the plugin %s failed: %s", pl.id, message)
+	h.toast(fmt.Sprintf("The plugin %s %s: %s", pl.name, reason, message), "error")
 	h.changed()
 }
 
 // stopLocked stops a plugin: what it added goes at once, and its loop runs
 // its cleanups, then ends. A plugin that keeps its loop busy is
 // interrupted.
-func (h *Host) stopLocked(pl *plugin) {
+func (h *Host) stopLocked(pl *plugin, cause error) {
 	delete(h.running, pl.id)
+	pl.cancel(cause)
+	pl.loop.stop()
+	if cause == errTurnTimeout {
+		pl.interrupt()
+	}
 	h.removeLocked(pl)
 	// Unregister sources at once, without waiting for a cleanup that may
 	// hang, so a disabled plugin can no longer bridge searches or audio.
-	pl.cancel()
 	pl.closeSources()
 	pl.markReady()
-	pl.loop.post(pl.shutdown)
-	pl.loop.stop()
 	wait := stopWait
 	go func() {
 		select {
 		case <-pl.loop.done:
 		case <-time.After(wait):
-			if vm := pl.runtime.Load(); vm != nil {
-				vm.Interrupt("Mixyun stopped the plugin")
-			}
+			pl.interrupt()
 		}
 	}()
 	go h.changed()
@@ -413,8 +421,13 @@ func (h *Host) Commands() []*Command {
 }
 
 // add keeps an addition of a plugin, and returns what removes it.
-func add[T any](h *Host, list *[]*T, entry *T) func() {
+func add[T any](pl *plugin, list *[]*T, entry *T) func() {
+	h := pl.h
 	h.mu.Lock()
+	if h.running[pl.id] != pl {
+		h.mu.Unlock()
+		return func() {}
+	}
 	*list = append(*list, entry)
 	h.mu.Unlock()
 	h.changed()

@@ -605,6 +605,12 @@ type Player struct {
 	prepared     string
 	prefetched   string
 	preloadReady *readyPreload
+	// quality is the last effective preference. Changes during initial
+	// resolution or a crossfade wait for that operation to finish.
+	quality        settings.Quality
+	qualityCtx     context.Context
+	qualityCancel  context.CancelFunc
+	qualityPending bool
 	// following is the entry the engine runs the current track into as it
 	// ends, without a gap (Follow): "" for none.
 	following   string
@@ -727,6 +733,7 @@ func New(svc Services, stream Stream, device Device, saved Saved) *Player {
 	p.hideExplicit = st.HideExplicit
 	p.parts.settings = st.SkipParts
 	p.surround = st.Surround
+	p.quality = p.playbackQuality()
 	p.curve = st.VolumeCurve
 	if len(saved.Tracks) > 0 {
 		radio := marks(saved.Radio, len(saved.Tracks))

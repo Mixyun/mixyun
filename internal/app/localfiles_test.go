@@ -286,10 +286,11 @@ func TestLocalCatalog(t *testing.T) {
 }
 
 // TestLocalNotices shows the licenses of the decoders of the music on this
-// computer that MixMusic didn't write: go-mp3's and jfreymuth/vorbis's.
+// computer and of the MP3 decoder for file analysis.
 func TestLocalNotices(t *testing.T) {
 	for _, want := range []struct{ name, text string }{
 		{"go-mp3", "Apache License"},
+		{"mp3-decoder", "Apache License"},
 		{"jfreymuth/vorbis", "Copyright (c) 2016 Johann Freymuth"},
 	} {
 		found := false

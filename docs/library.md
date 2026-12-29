@@ -188,7 +188,7 @@ Download tracks, albums, playlists, mixes and your liked songs, and they play wi
 
 ### How they download
 
-- Two tracks download at a time, in the quality of Settings › Playback › Sound › Quality: best or [data saver](playing-music.md#data-saver).
+- Two tracks download at a time. New downloads default to the best available stereo audio, even when playback uses [data saver](playing-music.md#data-saver). Premium audio still requires [Play audio as your account](playing-music.md#play-audio-as-your-account) and a qualifying YouTube Music account.
 - They wait while you're offline, on a metered connection unless you allow it, and when YouTube turns requests down, then go on where they stopped, after a restart too.
 - Downloads keep the stereo audio of a track. A 5.1 surround mix plays from the offline cache or YouTube, and offline the stereo audio plays.
 
@@ -215,6 +215,7 @@ Take your downloads, and the music on this computer, to a phone or another playe
 
 Settings › Storage › Downloads shows how many tracks the downloads hold and their size, with Show, which opens Library › Downloads, and:
 
+- **Download quality:** best by default, or data saver for smaller files. This applies when tracks join the queue, including songs added to a downloaded playlist. To replace an existing download, remove it and download it again.
 - **Folder:** where they are, with open, change and, once you moved it, use the default. Moving the downloads asks first, and they wait meanwhile. By default, the folder is `%LocalAppData%\Mixyun\downloads` on Windows, `~/Library/Application Support/Mixyun/downloads` on macOS and `~/.local/share/Mixyun/downloads` on Linux: never a folder the system treats as a cache, whose files cleaning tools delete. A phone or a tablet keeps them in Mixyun's own storage, with no folder to change.
 - **Download on metered connections:** off by default, so that downloads wait on a phone's hotspot and the like. On a phone or a tablet it's **Download on mobile data**: off at first, the downloads wait for Wi-Fi, and use none of your mobile data.
 - **Download songs added later:** on by default.

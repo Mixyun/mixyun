@@ -55,7 +55,8 @@ engine, from its files, which the engine tells apart by their first bytes:
 - **Any rate, any channels.** A file's audio is converted to 48 kHz by
   `resample`, and more than two channels are mixed down to stereo, as
   ITU-R BS.775 mixes 5.1 down, scaled so that they don't clip.
-- **The decoders Mixyun didn't write**, go-mp3's and Vorbis's, run
+- **MP3 file analysis** uses [mp3-decoder](https://github.com/nicholas-fedor/mp3-decoder) to read floating-point samples in reusable blocks at the original rate. It removes encoder padding and preserves peaks above full scale. Playback still uses go-mp3, so its 16-bit output can differ slightly from the analysis.
+- **The decoders Mixyun didn't write**, for MP3 and Vorbis, run
   guarded: a file made to break one fails as a broken file, and never
   stops Mixyun. Every reader of files, Mixyun's own and theirs, is
   fuzzed with broken files.

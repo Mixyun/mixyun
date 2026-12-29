@@ -43,11 +43,12 @@ type plugin struct {
 	loop                      *loop
 	// runtime is the plugin's runtime, for stopping it from another
 	// goroutine; ctx ends the work of its calls when it stops.
-	runtime   atomic.Pointer[sobek.Runtime]
-	ctx       context.Context
-	cancel    context.CancelFunc
-	ready     chan struct{}
-	readyOnce sync.Once
+	runtime     atomic.Pointer[sobek.Runtime]
+	interrupted atomic.Bool
+	ctx         context.Context
+	cancel      context.CancelCauseFunc
+	ready       chan struct{}
+	readyOnce   sync.Once
 	// work counts the calls of the API at work beside the loop, which only
 	// the loop starts.
 	work  sync.WaitGroup
@@ -85,13 +86,20 @@ type plugin struct {
 type listener struct{ fn jsFunc }
 
 func newPlugin(h *Host, p addons.Plugin) *plugin {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancelCause(context.Background())
 	perms := make(map[string]bool, len(p.Permissions))
 	for _, perm := range p.Permissions {
 		perms[perm] = true
 	}
 	return &plugin{h: h, id: p.ID, name: p.Name, source: p.Source, version: p.Version, loop: newLoop(), ctx: ctx, cancel: cancel,
 		ready: make(chan struct{}), timers: map[int]*time.Timer{}, listeners: map[player.Event][]*listener{}, permissions: perms, start: time.Now()}
+}
+
+func (pl *plugin) interrupt() {
+	pl.interrupted.Store(true)
+	if vm := pl.runtime.Load(); vm != nil {
+		vm.Interrupt("Mixyun stopped the plugin")
+	}
 }
 
 func (pl *plugin) markReady() {
@@ -114,6 +122,9 @@ func (pl *plugin) activate(p addons.Plugin) error {
 	vm := sobek.New()
 	pl.vm = vm
 	pl.runtime.Store(vm)
+	if pl.interrupted.Load() {
+		return errStopped
+	}
 	pl.globals()
 	mod, err := pl.load(files, p.Main)
 	if err != nil {
@@ -381,7 +392,7 @@ func (pl *plugin) clearTimer(call sobek.FunctionCall) sobek.Value {
 // call calls a function of the plugin's and returns what it gives, but
 // for what it throws, which it logs.
 func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
-	if fn == nil || pl.stopping {
+	if fn == nil || pl.stopping || pl.interrupted.Load() {
 		return sobek.Undefined()
 	}
 	v, err := fn(sobek.Undefined(), args...)
@@ -392,33 +403,32 @@ func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
 	return v
 }
 
-// shutdown runs on the loop as the plugin stops: its views and listeners
-// go, then its cleanups run, the last first.
+// shutdown runs on the loop as the plugin stops. Unmount views and run
+// cleanups in reverse order before releasing any remaining listeners.
 func (pl *plugin) shutdown() {
-	// A plugin's sources go as it stops, even if its own cleanup misses
-	// them: the main program must not keep bridging a disabled plugin.
-	pl.closeSources()
-	pl.h.releaseLyrics(pl)
+	defer func() {
+		// Always release native resources, even if a cleanup failed or itself
+		// installed a listener or timer.
+		pl.stopping = true
+		if pl.unsubscribe != nil {
+			pl.unsubscribe()
+		}
+		for _, timer := range pl.timers {
+			timer.Stop()
+		}
+		clear(pl.timers)
+		if recover() != nil {
+			log.Printf("mixmusic: plugin %s cleanup failed", pl.id)
+		}
+	}()
 	for _, v := range pl.views {
 		v.unmount()
 	}
 	pl.views = nil
-	if pl.unsubscribe != nil {
-		pl.unsubscribe()
-		pl.unsubscribe = nil
-	}
 	for i := len(pl.cleanups) - 1; i >= 0; i-- {
 		pl.cleanups[i]()
 	}
 	pl.cleanups = nil
-	for id, t := range pl.timers {
-		t.Stop()
-		delete(pl.timers, id)
-	}
-	// A cleanup may have registered something or failed to unregister; the
-	// source bridge goes before the loop ends.
-	pl.closeSources()
-	pl.stopping = true
 }
 
 // ended is closed once the plugin's loop ran its last job, and the work
@@ -471,10 +481,15 @@ func (pl *plugin) async(work func(ctx context.Context) (any, error), convert ...
 	promise, resolve, reject := pl.vm.NewPromise()
 	pl.work.Add(1)
 	go func() {
+		defer pl.work.Done()
+		defer func() {
+			if recover() != nil {
+				pl.h.fail(pl, errCallback)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(pl.ctx, asyncTimeout)
+		defer cancel()
 		v, err := work(ctx)
-		cancel()
-		pl.work.Done()
 		pl.loop.post(func() {
 			if pl.stopping {
 				return

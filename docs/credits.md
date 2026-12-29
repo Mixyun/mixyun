@@ -54,6 +54,7 @@ code, ideas and reports shaped the project. Thank you all.
   and its authors, a port of PDMP3, which decodes the MP3 files on your
   computer, and **[jfreymuth/vorbis](https://github.com/jfreymuth/vorbis)**,
   by Johann Freymuth, which decodes their Vorbis.
+- **[mp3-decoder](https://github.com/nicholas-fedor/mp3-decoder)**, by Nicholas Fedor, for the MP3 scans in Audio analysis.
 - **[Xiph.Org](https://xiph.org)**, whose FLAC (RFC 9639) and Ogg
   (RFC 3533) Mixyun's `flac` and `ogg` read, as their specifications
   have them.

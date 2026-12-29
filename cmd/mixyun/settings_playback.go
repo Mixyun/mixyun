@@ -164,15 +164,19 @@ func init() { addSettings(soundRows, 10, (*shell).qualityRow) }
 
 // qualityRow chooses between the best audio and smaller streams.
 func (s *shell) qualityRow() {
-	s.plainRow(locales.PlaybackQuality(), locales.PlaybackQualityDesc(), func() {
+	s.qualitySetting(locales.PlaybackQuality(), locales.PlaybackQualityDesc(), &s.set.Quality)
+}
+
+func (s *shell) qualitySetting(title, desc string, quality *settings.Quality) {
+	s.plainRow(title, desc, func() {
 		saver := 0
-		if s.set.Quality == settings.QualitySaver {
+		if *quality == settings.QualitySaver {
 			saver = 1
 		}
-		s.settingsSegmented(saver, locales.PlaybackQuality(), []string{locales.PlaybackQualityBest(), locales.PlaybackQualitySaver()}, func(i int) {
-			s.set.Quality = settings.QualityBest
+		s.settingsSegmented(saver, title, []string{locales.PlaybackQualityBest(), locales.PlaybackQualitySaver()}, func(i int) {
+			*quality = settings.QualityBest
 			if i == 1 {
-				s.set.Quality = settings.QualitySaver
+				*quality = settings.QualitySaver
 			}
 			s.save()
 		})

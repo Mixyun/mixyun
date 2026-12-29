@@ -10,6 +10,7 @@ require (
 	github.com/ikawaha/kagome-dict v1.1.7
 	github.com/ikawaha/kagome/v2 v2.11.0
 	github.com/jfreymuth/vorbis v1.0.2
+	github.com/nicholas-fedor/mp3-decoder v0.3.0
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.59.0
 	golang.org/x/text v0.43.0
