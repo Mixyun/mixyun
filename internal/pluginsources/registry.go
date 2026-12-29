@@ -167,8 +167,20 @@ type RoamFunc func(ctx context.Context, tag string) ([]media.Track, error)
 // SuggestionsFunc returns what the source suggests for a typed query.
 type SuggestionsFunc func(ctx context.Context, query string) (media.Suggestions, error)
 
+// Measure starts one registry operation. Its completion observes the final
+// error after host validation and may wrap it without losing the cause.
+type Measure func(name string) func(*error)
+
+func (m Measure) start(name string) func(*error) {
+	if m == nil {
+		return func(*error) {}
+	}
+	return m(name)
+}
+
 // Options are the optional capabilities a source declares.
 type Options struct {
+	Measure           Measure
 	Comments          CommentsFunc
 	AvailabilityBatch func(context.Context, []string) ([]Availability, error)
 	Metadata          func(context.Context, string) (Metadata, error)
@@ -199,6 +211,7 @@ type Options struct {
 
 // Entry is a registered source.
 type Entry struct {
+	measure           Measure
 	Comments          bool
 	comments          CommentsFunc
 	MetadataBatch     bool
@@ -337,7 +350,7 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		return nil, err
 	}
 	source := media.PluginSource(plugin, id)
-	entry := &Entry{Comments: opt.Comments != nil, comments: opt.Comments, MetadataBatch: opt.MetadataBatch != nil,
+	entry := &Entry{measure: opt.Measure, Comments: opt.Comments != nil, comments: opt.Comments, MetadataBatch: opt.MetadataBatch != nil,
 		Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
 		Playlist: opt.Playlist != nil, PlaylistPage: opt.PlaylistPage != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
@@ -455,13 +468,17 @@ func emptySearch() media.SearchResults {
 	return media.SearchResults{Tracks: []media.Track{}, Playlists: []media.Playlist{}}
 }
 
-func (r *Registry) searchPage(ctx context.Context, source media.Source, query string, p pageTrail) (media.SearchResults, error) {
+func (r *Registry) searchPage(ctx context.Context, source media.Source, query string, p pageTrail) (_ media.SearchResults, err error) {
 	entry, p, err := p.begin(ctx, r, source)
 	if err != nil {
 		return emptySearch(), err
 	}
+	defer entry.measure.start("search")(&err)
 	page, err := entry.search(ctx, query, p.cursor())
 	if err != nil {
+		return emptySearch(), err
+	}
+	if err := CheckCursor(page.NextCursor); err != nil {
 		return emptySearch(), err
 	}
 	out := emptySearch()
@@ -534,7 +551,7 @@ func (r *Registry) Resolve(ctx context.Context, track media.Track) (Audio, error
 // ResolveQuality asks the source of track for its audio at quality, verifies
 // the track, the audio's declared identity and its address, and returns it
 // without keeping it.
-func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, quality string) (Audio, error) {
+func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, quality string) (_ Audio, err error) {
 	source, _, err := media.ParseID(track.ID)
 	if err != nil {
 		return Audio{}, media.ErrBadID
@@ -546,6 +563,7 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, err
 	}
+	defer entry.measure.start("resolve")(&err)
 	audio, err := entry.resolve(WithQuality(ctx, quality), track)
 	if err != nil {
 		return Audio{}, err
@@ -621,6 +639,7 @@ func (r *Registry) Lyrics(ctx context.Context, track media.Track) (l lyrics.Lyri
 	if entry.lyrics == nil {
 		return lyrics.Lyrics{}, false, nil
 	}
+	defer entry.measure.start("lyrics")(&err)
 	l, err = entry.lyrics(ctx, track)
 	if err != nil {
 		return lyrics.Lyrics{}, true, err
@@ -959,7 +978,7 @@ func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
 }
 
 // Album opens a source's album by its native id and sanitizes its tracks.
-func (r *Registry) Album(ctx context.Context, source media.Source, id string) (media.Album, error) {
+func (r *Registry) Album(ctx context.Context, source media.Source, id string) (_ media.Album, err error) {
 	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return media.Album{}, err
@@ -967,6 +986,7 @@ func (r *Registry) Album(ctx context.Context, source media.Source, id string) (m
 	if entry.album == nil {
 		return media.Album{}, errors.New("this source has no albums")
 	}
+	defer entry.measure.start("album")(&err)
 	a, err := entry.album(ctx, id)
 	if err != nil {
 		return media.Album{}, err
@@ -982,7 +1002,7 @@ func (r *Registry) Album(ctx context.Context, source media.Source, id string) (m
 }
 
 // Artist opens a source's artist by its native id and sanitizes its sections.
-func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (media.Artist, error) {
+func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (_ media.Artist, err error) {
 	entry, snapshot, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return media.Artist{}, err
@@ -990,6 +1010,7 @@ func (r *Registry) Artist(ctx context.Context, source media.Source, id string) (
 	if entry.artist == nil {
 		return media.Artist{}, errors.New("this source has no artists")
 	}
+	defer entry.measure.start("artist")(&err)
 	a, err := entry.artist(ctx, id)
 	if err != nil {
 		return media.Artist{}, err
@@ -1013,10 +1034,11 @@ func (r *Registry) Playlist(ctx context.Context, source media.Source, id string)
 	return r.wholePlaylist(ctx, entry, snapshot, id)
 }
 
-func (r *Registry) wholePlaylist(ctx context.Context, entry *Entry, snapshot pageTrail, id string) (media.Playlist, error) {
+func (r *Registry) wholePlaylist(ctx context.Context, entry *Entry, snapshot pageTrail, id string) (_ media.Playlist, err error) {
 	if entry.playlist == nil {
 		return media.Playlist{}, errors.New("this source has no playlists")
 	}
+	defer entry.measure.start("playlist")(&err)
 	p, err := entry.playlist(ctx, id)
 	if err != nil {
 		return media.Playlist{}, err
@@ -1032,7 +1054,7 @@ func (r *Registry) wholePlaylist(ctx context.Context, entry *Entry, snapshot pag
 }
 
 // Radio asks a source for tracks like track and sanitizes them.
-func (r *Registry) Radio(ctx context.Context, source media.Source, track media.Track) ([]media.Track, error) {
+func (r *Registry) Radio(ctx context.Context, source media.Source, track media.Track) (_ []media.Track, err error) {
 	entry, p, err := (pageTrail{}).begin(ctx, r, source)
 	if err != nil {
 		return nil, err
@@ -1040,6 +1062,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 	if entry.radio == nil {
 		return nil, errors.New("this source has no radio")
 	}
+	defer entry.measure.start("radio")(&err)
 	tracks, err := entry.radio(ctx, track)
 	if err != nil {
 		return nil, err
@@ -1049,7 +1072,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 
 // Roam asks a source for candidate tracks for a built-in roam tag and
 // sanitizes them.
-func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([]media.Track, error) {
+func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) (_ []media.Track, err error) {
 	tag = strings.TrimSpace(tag)
 	out := []media.Track{}
 	if tag == "" {
@@ -1065,6 +1088,7 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 	if entry.roam == nil {
 		return out, errors.New("this source has no roam")
 	}
+	defer entry.measure.start("roam")(&err)
 	tracks, err := entry.roam(ctx, tag)
 	if err != nil {
 		return out, err
@@ -1082,7 +1106,7 @@ func (r *Registry) discoveryTracks(ctx context.Context, entry *Entry, p pageTrai
 
 // Suggestions asks a source what it suggests for query, sanitizing searches
 // and suggested tracks.
-func (r *Registry) Suggestions(ctx context.Context, source media.Source, query string) (media.Suggestions, error) {
+func (r *Registry) Suggestions(ctx context.Context, source media.Source, query string) (_ media.Suggestions, err error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return media.Suggestions{}, nil
@@ -1097,6 +1121,7 @@ func (r *Registry) Suggestions(ctx context.Context, source media.Source, query s
 	if entry.suggestions == nil {
 		return media.Suggestions{}, nil
 	}
+	defer entry.measure.start("suggestions")(&err)
 	s, err := entry.suggestions(ctx, query)
 	if err != nil {
 		return media.Suggestions{}, err

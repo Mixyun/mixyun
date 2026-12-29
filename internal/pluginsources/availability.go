@@ -45,10 +45,13 @@ func (r *Registry) Availability(ctx context.Context, source media.Source, ids []
 	if len(missing) == 0 || ctx.Err() != nil {
 		return out
 	}
+	var err error
+	defer entry.measure.start("availabilityBatch")(&err)
 	rows, err := entry.availabilityBatch(ctx, slices.Clone(missing))
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if snapshot.checkLocked(ctx, r, entry) != nil {
+	if stale := snapshot.checkLocked(ctx, r, entry); stale != nil {
+		err = stale
 		return nil
 	}
 	if err != nil {

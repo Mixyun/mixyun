@@ -45,7 +45,7 @@ func (r *Registry) LikedFirst(ctx context.Context, source media.Source) (LikedSo
 	return r.readLiked(ctx, source, pageTrail{}, true, nil)
 }
 
-func (r *Registry) readLiked(ctx context.Context, source media.Source, p pageTrail, paged bool, seen map[string]bool) (LikedSongs, error) {
+func (r *Registry) readLiked(ctx context.Context, source media.Source, p pageTrail, paged bool, seen map[string]bool) (_ LikedSongs, err error) {
 	e, p, err := p.begin(ctx, r, source)
 	if err != nil {
 		return LikedSongs{}, err
@@ -57,11 +57,13 @@ func (r *Registry) readLiked(ctx context.Context, source media.Source, p pageTra
 	limit := maxLikedTracks
 	if paged && e.likedPage != nil {
 		limit = MaxLikedPage
+		defer e.measure.start("library.likedPage")(&err)
 		raw, err = e.likedPage(ctx, p.cursor())
 		if err == nil {
 			err = raw.Validate()
 		}
 	} else {
+		defer e.measure.start("library.liked")(&err)
 		raw.Tracks, err = e.liked(ctx)
 	}
 	if err != nil {

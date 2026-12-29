@@ -47,7 +47,7 @@ func (r *Registry) TrackComments(ctx context.Context, t media.Track) (Comments, 
 	return r.comments(ctx, src, id, pageTrail{}, nil)
 }
 
-func (r *Registry) comments(ctx context.Context, src media.Source, id string, p pageTrail, seen map[string]bool) (Comments, error) {
+func (r *Registry) comments(ctx context.Context, src media.Source, id string, p pageTrail, seen map[string]bool) (_ Comments, err error) {
 	entry, p, err := p.begin(ctx, r, src)
 	if err != nil {
 		return Comments{}, err
@@ -55,8 +55,12 @@ func (r *Registry) comments(ctx context.Context, src media.Source, id string, p 
 	if entry.comments == nil {
 		return Comments{}, errors.New("this source does not provide comments")
 	}
+	defer entry.measure.start("comments")(&err)
 	raw, err := entry.comments(ctx, id, p.cursor())
 	if err != nil {
+		return Comments{}, err
+	}
+	if err := CheckCursor(raw.NextCursor); err != nil {
 		return Comments{}, err
 	}
 	if raw.Items == nil {

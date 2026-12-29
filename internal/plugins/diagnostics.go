@@ -12,6 +12,7 @@ import (
 	"github.com/grafana/sobek"
 
 	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -93,7 +94,7 @@ type callStats struct {
 	byName map[string]*CapabilityStats
 }
 
-// measure wraps the entire callback through response decoding. A pending
+// measure runs from dispatch through the registry’s final validation. A pending
 // promise doesn't hold the lock. Each instance owns its own bounded map.
 func (pl *plugin) measure(name string) func(*error) {
 	stats := &pl.stats
@@ -112,7 +113,8 @@ func (pl *plugin) measure(name string) func(*error) {
 	return func(result *error) {
 		elapsed := time.Since(start)
 		err := *result
-		canceled := errors.Is(err, context.Canceled) || errors.Is(err, lyricssources.ErrNotAsked) || pl.ctx.Err() != nil
+		canceled := errors.Is(err, context.Canceled) || errors.Is(err, pluginsources.ErrAccountChanged) || errors.Is(err, pluginsources.ErrProviderMissing) || errors.Is(err, pluginsources.ErrLikeConsent) ||
+			errors.Is(err, lyricssources.ErrNotAsked) || pl.ctx.Err() != nil
 		code := ""
 		if !canceled && err != nil && !errors.Is(err, lyrics.ErrNotFound) && !errors.Is(err, lyrics.ErrNotFoundYet) {
 			var source *SourceError

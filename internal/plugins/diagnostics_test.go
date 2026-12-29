@@ -136,3 +136,43 @@ export default api => {
 		}
 	}
 }
+
+func TestDiagnosticsHostValidation(t *testing.T) {
+	h := newTestHost(t)
+	h.install("validation", sourceManifest("validation", "network", "playback"), map[string]string{"index.js": `
+ export default api=>{
+ api.sources.register({id:"test",name:"Test",hosts:["example.org"],search:()=>[],
+ resolve:({title})=>{
+ const ok={url:"https://example.org/private?token=secret",mimeType:"audio/mpeg"};
+ switch(title){case "empty":return {};case "identity":return {...ok,trackId:"private-account"};case "mime":return {...ok,mimeType:"text/html"};case "headers":return {...ok,headers:{Cookie:"private"}};default:return ok;}
+ },playlist:id=>({id}),playlistPage:id=>({id,tracks:[{id:"a",title:"A"}],nextCursor:"secret"})});};`})
+	h.SyncAndWait([]string{"validation"}, h.a.Services().Addons.List().Plugins)
+	r := h.a.PluginSources()
+	src := media.PluginSource("validation", "test")
+	for i, title := range []string{"empty", "identity", "mime", "headers", "ok"} {
+		_, err := r.Resolve(t.Context(), media.Track{ID: media.ID(src, "song"), Title: title})
+		if (err == nil) != (title == "ok") {
+			t.Fatalf("%s: %v", title, err)
+		}
+		d := h.Diagnostics("validation")
+		row := d.Capabilities[0]
+		code := "INVALID_RESPONSE"
+		if title == "ok" {
+			code = ""
+		}
+		if row.Calls != i+1 || row.Failures != min(i+1, 4) || row.Pending != 0 || row.LastCode != code || strings.Contains(fmt.Sprint(d), "private") || strings.Contains(fmt.Sprint(d), "secret") {
+			t.Errorf("%s: %+v", title, d)
+		}
+	}
+	p, err := r.PlaylistStart(t.Context(), src, "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.NextPage(t.Context()); err == nil {
+		t.Fatal("accepted repeated cursor")
+	}
+	row := h.Diagnostics("validation").Capabilities[0]
+	if row.Name != "playlistPage" || row.Calls != 2 || row.Failures != 1 || row.LastCode != "INVALID_RESPONSE" || row.Pending != 0 {
+		t.Errorf("cycle: %+v", row)
+	}
+}

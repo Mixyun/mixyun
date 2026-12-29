@@ -176,10 +176,9 @@ func (pl *plugin) registerProvider(id string, fn jsFunc) (func(), error) {
 		return nil, errStopped
 	}
 	remove, err := pl.h.env.PluginSources().RegisterProvider(id, func(ctx context.Context, method string, input any) (_ json.RawMessage, err error) {
-		defer pl.measure("provider")(&err)
 		out, err := pl.callJSON(ctx, fn, method, input)
 		return json.RawMessage(out), err
-	})
+	}, pl.measure)
 	if err == nil {
 		pl.sourceRemovers = append(pl.sourceRemovers, remove)
 	}
@@ -216,8 +215,8 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	if !pl.hasPermission("network") || !pl.hasPermission("playback") {
 		return nil, errors.New("a music source needs the plugin's \"network\" and \"playback\" permissions")
 	}
+	opts.Measure = pl.measure
 	search := func(ctx context.Context, query, cursor string) (_ pluginsources.SearchPage, err error) {
-		defer pl.measure("search")(&err)
 		out, err := pl.callJSON(ctx, searchFn, query, pageOptions(pluginsources.MaxSearchTracks, cursor))
 		if err != nil {
 			return pluginsources.SearchPage{}, err
@@ -228,10 +227,12 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 				return pluginsources.SearchPage{}, fmt.Errorf("invalid source search results: %w", err)
 			}
 		}
-		return page, pluginsources.CheckCursor(page.NextCursor)
+		if page.Tracks == nil && page.Playlists == nil {
+			return pluginsources.SearchPage{}, errors.New("missing search results")
+		}
+		return page, nil
 	}
 	resolve := func(ctx context.Context, track media.Track) (_ pluginsources.Audio, err error) {
-		defer pl.measure("resolve")(&err)
 		out, err := pl.callJSON(ctx, resolveFn, track, map[string]string{"quality": pluginsources.Quality(ctx)})
 		if err != nil {
 			return pluginsources.Audio{}, err
@@ -262,7 +263,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if lyricsFn != nil {
 		opts.Lyrics = func(ctx context.Context, track media.Track) (_ lyrics.Lyrics, err error) {
-			defer pl.measure("lyrics")(&err)
 			out, err := pl.callJSON(ctx, lyricsFn, track)
 			if err != nil {
 				return lyrics.Lyrics{}, err
@@ -272,7 +272,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if albumFn != nil {
 		opts.Album = func(ctx context.Context, id string) (_ media.Album, err error) {
-			defer pl.measure("album")(&err)
 			out, err := pl.callJSON(ctx, albumFn, id)
 			if err != nil {
 				return media.Album{}, err
@@ -286,7 +285,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if artistFn != nil {
 		opts.Artist = func(ctx context.Context, id string) (_ media.Artist, err error) {
-			defer pl.measure("artist")(&err)
 			out, err := pl.callJSON(ctx, artistFn, id)
 			if err != nil {
 				return media.Artist{}, err
@@ -300,7 +298,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if playlistFn != nil {
 		opts.Playlist = func(ctx context.Context, id string) (_ media.Playlist, err error) {
-			defer pl.measure("playlist")(&err)
 			out, err := pl.callJSON(ctx, playlistFn, id)
 			if err != nil {
 				return media.Playlist{}, err
@@ -314,7 +311,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if radioFn != nil {
 		opts.Radio = func(ctx context.Context, track media.Track) (_ []media.Track, err error) {
-			defer pl.measure("radio")(&err)
 			out, err := pl.callJSON(ctx, radioFn, track)
 			if err != nil {
 				return nil, err
@@ -324,7 +320,6 @@ func (pl *plugin) registerSource(id, name string, hosts []string, opts pluginsou
 	}
 	if suggestionsFn != nil {
 		opts.Suggestions = func(ctx context.Context, query string) (_ media.Suggestions, err error) {
-			defer pl.measure("suggestions")(&err)
 			out, err := pl.callJSON(ctx, suggestionsFn, query)
 			if err != nil {
 				return media.Suggestions{}, err
