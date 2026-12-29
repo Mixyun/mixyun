@@ -7087,6 +7087,43 @@
   "trackSelectDownload": "download",
   "trackSelectDownloadLabel": "Download the selected tracks",
   "trackSelectItem": "Select",
+  "trackSelectLocal": "local likes",
+  "trackSelectLocalAdd": "Add to Mixyun likes",
+  "trackSelectLocalAddConfirm": "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. This clears dislikes for these tracks and leaves your music services unchanged.",
+  "@trackSelectLocalAddConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalAdded": "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes",
+  "@trackSelectLocalAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalExpired": "The source or page changed. Select the tracks again.",
+  "trackSelectLocalRemove": "Remove from Mixyun likes",
+  "trackSelectLocalRemoveConfirm": "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other services will still appear in Library.",
+  "@trackSelectLocalRemoveConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalRemoved": "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes",
+  "@trackSelectLocalRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSelectLocalSave": "save locally",
   "trackSelectQueued": "Added {count, plural, one {# track} other {# tracks}} to the queue",
   "@trackSelectQueued": {
     "placeholders": {

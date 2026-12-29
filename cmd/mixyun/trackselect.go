@@ -31,12 +31,13 @@ import (
 // built them, which Select all takes and the actions' order follows. seq
 // changes with what's selected and with shown, which the memos follow.
 type trackPicks struct {
-	list, page string
-	tracks     []media.Track
-	ids        map[string]bool
-	anchor     string
-	shown      []media.Track
-	seq        uint64
+	list, page     string
+	sourceRevision uint64
+	tracks         []media.Track
+	ids            map[string]bool
+	anchor         string
+	shown          []media.Track
+	seq            uint64
 	// ordered are the tracks selected in their list's order, made for
 	// orderedAt; todo those of them that download, for todoAt and the
 	// downloads' version.
@@ -88,14 +89,14 @@ func (s *shell) picking(key string) bool {
 // that list's is the one under way: another's goes.
 func (s *shell) pickIn(key string) {
 	p := &s.picks
-	if p.list == key && p.page == s.router.Location() {
+	if p.list == key && p.page == s.router.Location() && len(p.ids) > 0 {
 		return
 	}
 	shown := p.shown
 	if p.list != key {
 		shown = nil
 	}
-	*p = trackPicks{list: key, page: s.router.Location(), ids: map[string]bool{}, shown: shown, seq: p.seq + 1}
+	*p = trackPicks{list: key, page: s.router.Location(), sourceRevision: s.a.PluginSources().Revision(), ids: map[string]bool{}, shown: shown, seq: p.seq + 1}
 }
 
 // set selects t, or lets it go, and reports whether it changed.
