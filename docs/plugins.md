@@ -179,6 +179,13 @@ declared public https hosts and audio URLs, and streams the audio through its
 own range opener. Nothing of the source reaches the engine directly, and
 disabling the plugin unregisters it and drops prepared audio handles.
 
+Pass one `SourceRegistration` object to `api.sources.register`. Field order
+is immaterial. Omit unsupported callbacks. Group account operations under
+`auth`, QR operations under `auth.qr` and personal collections under `library`.
+Mixyun checks types, permissions and callback dependencies before publishing
+the source. Diagnostics list effective operations (for example, when both
+metadata readers exist, only `metadataBatch` is used).
+
 ```js
 const off = api.sources.register({
   id: "example",

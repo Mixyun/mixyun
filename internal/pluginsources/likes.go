@@ -117,7 +117,7 @@ func (r *Registry) SetLiked(ctx context.Context, g *LikeGrant, track media.Track
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	defer e.measure.start("library.setLiked")(&err)
+	defer e.measure.start(OpLibrarySetLiked)(&err)
 	if err := e.setLiked(ctx, id, liked, g.account); err != nil {
 		return err
 	}

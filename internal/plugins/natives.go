@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/grafana/sobek"
 
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/volume"
 )
 
@@ -256,124 +254,7 @@ func (pl *plugin) natives() *sobek.Object {
 	// Plugin music sources: registered only with the plugin's declared
 	// network and playback permissions, through the main program's bridge.
 	set("registerSource", func(call sobek.FunctionCall) sobek.Value {
-		id := call.Argument(0).String()
-		name := call.Argument(1).String()
-		var hosts []string
-		pl.toGo(call.Argument(2), &hosts)
-		selectQuality := call.Argument(3).ToBoolean()
-		search := function(call.Argument(4), "the source's search")
-		resolve := function(call.Argument(5), "the source's resolve")
-		var lyrics jsFunc
-		if v := call.Argument(6); v != nil && !sobek.IsUndefined(v) && !sobek.IsNull(v) {
-			lyrics = function(v, "the source's lyrics")
-		}
-		optional := func(index int, what string) jsFunc {
-			v := call.Argument(index)
-			if v == nil || sobek.IsUndefined(v) || sobek.IsNull(v) {
-				return nil
-			}
-			return function(v, what)
-		}
-		album := optional(7, "the source's album")
-		artist := optional(8, "the source's artist")
-		playlist := optional(9, "the source's playlist")
-		radio := optional(10, "the source's radio")
-		suggestions := optional(11, "the source's suggestions")
-		opts := pluginsources.Options{SelectQuality: selectQuality}
-		if comments := optional(25, "comments"); comments != nil {
-			opts.Comments = func(ctx context.Context, id, cursor string) (_ pluginsources.CommentPage, err error) {
-				return sourceJSON[pluginsources.CommentPage](pl, ctx, comments, id, pageOptions(pluginsources.MaxComments, cursor))
-			}
-		}
-		if status := optional(12, "auth.status"); status != nil {
-			opts.Auth.Status = func(ctx context.Context) (_ pluginsources.AccountStatus, err error) {
-				// Older sources may return non-string IDs. Keep their profile usable
-				// without treating a rounded number as a stable identity.
-				result, err := sourceJSON[struct {
-					pluginsources.AccountStatus
-					ID json.RawMessage `json:"id"`
-				}](pl, ctx, status)
-				_ = json.Unmarshal(result.ID, &result.AccountStatus.ID)
-				return result.AccountStatus, err
-			}
-		}
-		if signOut := optional(13, "auth.signOut"); signOut != nil {
-			opts.Auth.SignOut = func(ctx context.Context) (err error) {
-				_, err = pl.callJSON(ctx, signOut)
-				return err
-			}
-		}
-		if start := optional(14, "auth.qr.start"); start != nil {
-			opts.Auth.Start = func(ctx context.Context) (_ pluginsources.QRChallenge, err error) {
-				return sourceJSON[pluginsources.QRChallenge](pl, ctx, start)
-			}
-		}
-		if poll := optional(15, "auth.qr.poll"); poll != nil {
-			opts.Auth.Poll = func(ctx context.Context, key string) (_ pluginsources.QRResult, err error) {
-				return sourceJSON[pluginsources.QRResult](pl, ctx, poll, key)
-			}
-		}
-		if lists := optional(16, "library.playlists"); lists != nil {
-			opts.Playlists = func(ctx context.Context) (_ []media.Playlist, err error) {
-				return sourceJSON[[]media.Playlist](pl, ctx, lists)
-			}
-		}
-		if liked := optional(17, "library.liked"); liked != nil {
-			opts.Liked = func(ctx context.Context) (_ []media.Track, err error) {
-				return sourceJSON[[]media.Track](pl, ctx, liked)
-			}
-		}
-		if read := optional(27, "playlistPage"); read != nil {
-			opts.PlaylistPage = func(ctx context.Context, id, cursor string) (_ pluginsources.PlaylistPage, err error) {
-				return sourceJSON[pluginsources.PlaylistPage](pl, ctx, read, id, pageOptions(pluginsources.MaxPlaylistPage, cursor))
-			}
-		}
-		if read := optional(26, "library.likedPage"); read != nil {
-			opts.LikedPage = func(ctx context.Context, cursor string) (_ pluginsources.LikedPage, err error) {
-				return sourceJSON[pluginsources.LikedPage](pl, ctx, read, pageOptions(pluginsources.MaxLikedPage, cursor))
-			}
-		}
-		if write := optional(24, "library.setLiked"); write != nil {
-			pl.requirePermission("library.likes.write")
-			opts.SetLiked = func(ctx context.Context, id string, liked bool, account string) (err error) {
-				_, err = pl.callJSON(ctx, write, id, liked, account)
-				return err
-			}
-		}
-		if tags := optional(18, "roamTags"); tags != nil {
-			opts.RoamTags = func(ctx context.Context) (_ []string, err error) {
-				return sourceJSON[[]string](pl, ctx, tags)
-			}
-		}
-		if roam := optional(19, "roam"); roam != nil {
-			opts.Roam = func(ctx context.Context, tag string) (_ []media.Track, err error) {
-				out, err := pl.callJSON(ctx, roam, tag)
-				if err != nil {
-					return nil, err
-				}
-				return decodeTracks("roam", out)
-			}
-		}
-		if home := optional(20, "home"); home != nil {
-			opts.Home = func(ctx context.Context) (_ []pluginsources.HomeShelf, err error) {
-				return sourceJSON[[]pluginsources.HomeShelf](pl, ctx, home)
-			}
-		}
-		if check := optional(23, "availabilityBatch"); check != nil {
-			opts.AvailabilityBatch = func(ctx context.Context, ids []string) (_ []pluginsources.Availability, err error) {
-				return sourceJSON[[]pluginsources.Availability](pl, ctx, check, ids)
-			}
-		}
-		if batch := optional(22, "metadataBatch"); batch != nil {
-			opts.MetadataBatch = func(ctx context.Context, ids []string) (_ []pluginsources.Metadata, err error) {
-				return sourceJSON[[]pluginsources.Metadata](pl, ctx, batch, ids)
-			}
-		} else if single := optional(21, "metadata"); single != nil {
-			opts.Metadata = func(ctx context.Context, id string) (_ pluginsources.Metadata, err error) {
-				return sourceJSON[pluginsources.Metadata](pl, ctx, single, id)
-			}
-		}
-		remove, err := pl.registerSource(id, name, hosts, opts, search, resolve, lyrics, album, artist, playlist, radio, suggestions)
+		remove, err := pl.registerSource(call.Argument(0))
 		if err != nil {
 			panic(vm.NewTypeError(err.Error()))
 		}

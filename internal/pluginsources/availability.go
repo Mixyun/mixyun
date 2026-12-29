@@ -46,7 +46,7 @@ func (r *Registry) Availability(ctx context.Context, source media.Source, ids []
 		return out
 	}
 	var err error
-	defer entry.measure.start("availabilityBatch")(&err)
+	defer entry.measure.start(OpAvailabilityBatch)(&err)
 	rows, err := entry.availabilityBatch(ctx, slices.Clone(missing))
 	r.mu.Lock()
 	defer r.mu.Unlock()

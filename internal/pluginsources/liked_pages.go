@@ -57,13 +57,13 @@ func (r *Registry) readLiked(ctx context.Context, source media.Source, p pageTra
 	limit := maxLikedTracks
 	if paged && e.likedPage != nil {
 		limit = MaxLikedPage
-		defer e.measure.start("library.likedPage")(&err)
+		defer e.measure.start(OpLibraryLikedPage)(&err)
 		raw, err = e.likedPage(ctx, p.cursor())
 		if err == nil {
 			err = raw.Validate()
 		}
 	} else {
-		defer e.measure.start("library.liked")(&err)
+		defer e.measure.start(OpLibraryLiked)(&err)
 		raw.Tracks, err = e.liked(ctx)
 	}
 	if err != nil {

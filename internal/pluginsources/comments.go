@@ -55,7 +55,7 @@ func (r *Registry) comments(ctx context.Context, src media.Source, id string, p 
 	if entry.comments == nil {
 		return Comments{}, errors.New("this source does not provide comments")
 	}
-	defer entry.measure.start("comments")(&err)
+	defer entry.measure.start(OpComments)(&err)
 	raw, err := entry.comments(ctx, id, p.cursor())
 	if err != nil {
 		return Comments{}, err

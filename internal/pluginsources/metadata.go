@@ -112,7 +112,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 	var rows []Metadata
 	var batchErr error
 	if entry.metadataBatch != nil {
-		defer entry.measure.start("metadataBatch")(&batchErr)
+		defer entry.measure.start(OpMetadataBatch)(&batchErr)
 		rows, batchErr = entry.metadataBatch(ctx, slices.Clone(ids))
 		if batchErr != nil {
 			return
@@ -122,7 +122,7 @@ func (r *Registry) Enrich(ctx context.Context, source media.Source, tracks []med
 			if snapshot.check(ctx, r, entry) != nil {
 				return
 			}
-			finish := entry.measure.start("metadata")
+			finish := entry.measure.start(OpMetadata)
 			m, err := entry.metadata(ctx, id)
 			if stale := snapshot.check(ctx, r, entry); stale != nil {
 				finish(&stale)
