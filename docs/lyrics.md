@@ -16,6 +16,8 @@ Lyrics come from Better Lyrics, Unison, LRCLIB, YouTube Music, YouTube captions,
 
 Use the controls beside the lyrics on Now Playing. Synced lyrics follow the song; scroll them to read back or ahead, and they stay where you put them for a few seconds, ten on a phone or a tablet, before they follow again. On a phone or a tablet, the line sung is a little larger than the others, the lines still to come are fainter, and each line grows as the song reaches it. Click a line of synced lyrics to play the song from there, once it plays.
 
+On desktop, the opening line appears before it starts. If the first timestamp is at least two seconds in, three dots brighten above the line as it approaches. During playback the current line stands out, its neighbours stay sharp and more distant lines soften. Point at a line to read it, or scroll to bring all lines into focus. Choosing lines to share also pauses following until you finish.
+
 Now Playing shows the result:
 
 - "Looking for the lyrics…" while it looks;
