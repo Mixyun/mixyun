@@ -110,6 +110,23 @@ colour of what is chosen, of links and of the progress bars:
   the artwork doesn't set it: while nothing plays, or with Follow the
   artwork off. "use the theme's" beside it puts the theme's back.
 
+## Cover backdrop
+
+In Now Playing and full-screen lyrics, two softened layers of the cover
+drift past each other. Bright spots and shadows stretch into curves.
+Strong beats briefly speed up the motion and expand the colours.
+If the player has no audio to analyse, the colours keep drifting. A new
+cover blends in over 1.5 seconds once loaded. Pausing lets the motion
+coast to a stop. Power saver and Reduce Motion keep the background still.
+
+On desktop, **Cover backdrop** in Settings › Appearance › Colour and type
+controls the Now Playing background. Raise **Backdrop veil** for more
+contrast behind the lyrics. **Background frame rate (FPS)** follows the
+current display’s maximum refresh rate by default. Enter a whole number
+from 1 to 1000 to cap the background in Now Playing and full-screen lyrics,
+or clear the field to follow the display again. The cap leaves scrolling,
+lyrics and controls at their usual speed.
+
 ## The Material themes
 
 Material and Material Dark make every colour they have, the ground, the

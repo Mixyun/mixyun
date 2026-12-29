@@ -182,3 +182,20 @@ func TestListenerClose(t *testing.T) {
 		t.Error("the listener's goroutine runs on")
 	}
 }
+
+func TestBackdropDoesNotStartOrExtendCapture(t *testing.T) {
+	a := new(App)
+	l := &listener{tap: audio.NewTap()}
+	l.outside.Store(true)
+	a.listen.Store(l)
+	p := Player{a}
+	var analysis audio.Analysis
+	if p.ReadBackdropAnalysis(&analysis) || l.read.Load() != 0 {
+		t.Fatal("the backdrop requested external capture")
+	}
+	at := time.Now().UnixNano()
+	l.read.Store(at)
+	if !p.ReadBackdropAnalysis(&analysis) || l.read.Load() != at {
+		t.Fatal("the backdrop should only sample an existing capture")
+	}
+}

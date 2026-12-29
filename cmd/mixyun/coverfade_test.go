@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"image"
 	"image/png"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 )
@@ -42,7 +42,7 @@ func TestBackdropWashHasNoHorizontalSeams(t *testing.T) {
 }
 
 // solidWhiteCover is a cover of one colour, for the backdrop fade to draw.
-func solidWhiteCover(n int) image.Image {
+func solidWhiteCover(n int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, n, n))
 	for i := 0; i < len(img.Pix); i += 4 {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 255, 255, 255, 255
@@ -50,61 +50,60 @@ func solidWhiteCover(n int) image.Image {
 	return img
 }
 
-// TestFadeBackdropFrames checks frame by frame that the previous cover
-// starts at full opacity, fades through values between, and releases
-// itself once done; and that less motion drops it at once without drawing
-// it.
+// Frame zero, intermediate colours and the exact deadline all refer to
+// the pixels drawn on screen. A late paint must not restart the fade.
 func TestFadeBackdropFrames(t *testing.T) {
-	const prevURL = "https://covers.test/prev.jpg"
-	tok := (&look{radius: 20, radiusSm: 10, scale: 1}).tokens()
-	// The faded cover is white over a black ground: its grey level is the
-	// opacity it is drawn at.
-	opacity := func(tt *ui.Tester) float32 {
-		return float32(tt.Image().RGBAAt(24, 24).R) / 255
-	}
-	newFaded := func(prefs ui.Preferences) (*shell, *ui.Tester) {
-		s := &shell{art: newArtworks(func(func()) {}, nil)}
-		s.backdrop.prevURL = prevURL
-		key := artKey{url: prevURL, px: backdropPixels, backdrop: true}
-		s.art.m[key] = &artEntry{bmp: ui.NewBitmap(solidWhiteCover(24)), size: 24 * 24 * 4}
-		view := func() {
-			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0)))
-			s.fadeBackdrop(prevURL, tok)
+	for _, tc := range []struct {
+		fps   int
+		still bool
+	}{{0, false}, {0, true}, {1, false}, {37, false}, {37, true}} {
+		still := tc.still
+		s := newTestShell(t)
+		s.set.CoverBackdropFPS = tc.fps
+		s.set.CoverBackdropVeil = 0
+		s.lk.bg = style.RGB(0, 0, 0)
+		track := ui.NewSignal("a")
+		for i, url := range []string{"a", "b"} {
+			img := solidWhiteCover(24)
+			if i == 1 {
+				for j := 0; j < len(img.Pix); j += 4 {
+					img.Pix[j], img.Pix[j+1], img.Pix[j+2] = 0, 0, 0
+				}
+			}
+			s.art.m[artKey{url: url, px: backdropPixels, backdrop: true}] = &artEntry{bmp: ui.NewBitmap(img), palette: extractFlowPalette(img)}
 		}
-		return s, ui.NewTesterWith(view, 48, 48, ui.TesterOptions{Preferences: prefs})
-	}
-
-	s, tt := newFaded(ui.Preferences{})
-	if got := opacity(tt); got < 0.99 {
-		t.Fatalf("the first frames draw the previous cover at opacity %.2f, want full", got)
-	}
-	if s.backdrop.prevURL != prevURL {
-		t.Fatalf("the previous cover was released before it faded: %q", s.backdrop.prevURL)
-	}
-	sawMiddle := false
-	for range 40 {
-		tt.Advance(16 * time.Millisecond)
-		if op := opacity(tt); op > 0.02 && op < 0.98 {
-			sawMiddle = true
+		tt := ui.NewTesterWith(func() {
+			ui.Dynamic(func() { s.flowBackdrop([]media.Image{{URL: track.Get(), Width: 96}}, pageBackdrop, 0) })
+		}, 48, 48, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: still}})
+		defer tt.Close()
+		red := func() uint8 { return tt.Image().RGBAAt(24, 1).R }
+		white := red()
+		if white < 220 {
+			t.Fatalf("first cover: %d", white)
 		}
-	}
-	if !sawMiddle {
-		t.Errorf("the fade jumped from full to nothing without frames between: opacity %.2f", opacity(tt))
-	}
-	if s.backdrop.prevURL != "" {
-		t.Errorf("the previous cover stayed after the fade: %q", s.backdrop.prevURL)
-	}
-	if got := opacity(tt); got > 0.01 {
-		t.Errorf("opacity after the fade = %.2f, want 0", got)
-	}
-
-	// Less motion drops the previous cover at once, without drawing it.
-	s, tt = newFaded(ui.Preferences{ReduceMotion: true})
-	if s.backdrop.prevURL != "" {
-		t.Errorf("with less motion the previous cover stayed: %q", s.backdrop.prevURL)
-	}
-	if got := opacity(tt); got != 0 {
-		t.Errorf("with less motion the previous cover was drawn at opacity %.2f", got)
+		track.Set("b")
+		tt.Frame()
+		if still {
+			if got := red(); got > 3 {
+				t.Fatalf("reduced motion kept old cover: %d", got)
+			}
+			continue
+		}
+		if got := red(); got != white {
+			t.Fatalf("first fade frame: %d, want %d", got, white)
+		}
+		tt.Advance(750 * time.Millisecond)
+		if got := red(); tc.fps == 1 {
+			if got != white {
+				t.Fatalf("1 fps updated too soon: %d", got)
+			}
+		} else if got < 100 || got > 150 {
+			t.Fatalf("midpoint: %d", got)
+		}
+		tt.Advance(750 * time.Millisecond)
+		if got := red(); got > 3 || !s.backdrop.fadeAt.IsZero() {
+			t.Fatalf("unfinished at 1.5s: %d", got)
+		}
 	}
 }
 
@@ -205,7 +204,8 @@ func TestBackdropSkipsUnseenArtwork(t *testing.T) {
 	key := func(url string) artKey {
 		return artKey{url: url, px: backdropPixels, backdrop: true, phosphor: s.art.phosphor}
 	}
-	ready := &artEntry{bmp: ui.NewBitmap(solidWhiteCover(24))}
+	white := solidWhiteCover(24)
+	ready := &artEntry{bmp: ui.NewBitmap(white), palette: extractFlowPalette(white)}
 	s.art.m[key(a)] = ready
 	s.art.m[key(b)] = &artEntry{loading: true}
 	s.art.m[key(c)] = &artEntry{loading: true}
@@ -227,7 +227,7 @@ func TestBackdropSkipsUnseenArtwork(t *testing.T) {
 	showCover(c)
 	loaded := s.art.m[key(b)]
 	loaded.loading = false
-	loaded.bmp = ready.bmp
+	loaded.bmp, loaded.palette = ready.bmp, ready.palette
 	loaded.bump()
 	tt.Frame()
 	if s.backdrop.url != a {

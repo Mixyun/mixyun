@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// MaxBackdropFPS bounds an explicit cap. Zero follows the display.
+const MaxBackdropFPS = 1000
+
 // SpectrumPosition places the desktop audio visualizer.
 type SpectrumPosition string
 
@@ -125,6 +128,8 @@ type Appearance struct {
 	// is, from 0 to 0.9: more keeps the text clearer, less the cover's
 	// colours stronger.
 	CoverBackdropVeil float64 `json:"coverBackdropVeil"`
+	// CoverBackdropFPS limits the background only. Zero requests every display frame.
+	CoverBackdropFPS int `json:"coverBackdropFPS"`
 	// FrostedGlass blurs the page under the phone's bottom tabs,
 	// player bar and the now playing sheet's cover buttons (#63).
 	FrostedGlass bool `json:"frostedGlass"`
@@ -218,6 +223,9 @@ func (a Appearance) clean(d Appearance) Appearance {
 	}
 	if !(a.CoverBackdropVeil >= 0 && a.CoverBackdropVeil <= 0.9) {
 		a.CoverBackdropVeil = d.CoverBackdropVeil
+	}
+	if a.CoverBackdropFPS < 0 || a.CoverBackdropFPS > MaxBackdropFPS {
+		a.CoverBackdropFPS = d.CoverBackdropFPS
 	}
 	return a
 }

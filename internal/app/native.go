@@ -219,8 +219,25 @@ type NativeAnalysis struct {
 // ReadAnalysis fills a caller-owned buffer for native visualizers. It uses
 // the listener tap when playback is outside the engine.
 func (p *Player) ReadAnalysis(out *audio.Analysis) bool {
+	return p.readAnalysis(out, true)
+}
+
+// ReadBackdropAnalysis samples what is already playing without starting
+// or extending external capture (which can require system permission).
+func (p *Player) ReadBackdropAnalysis(out *audio.Analysis) bool {
+	return p.readAnalysis(out, false)
+}
+
+func (p *Player) readAnalysis(out *audio.Analysis, requestCapture bool) bool {
 	if l := p.a.listen.Load(); l != nil && l.outside.Load() {
-		l.analyse(out)
+		switch {
+		case requestCapture:
+			l.analyse(out)
+		case l.reading():
+			l.tap.Analyse(out)
+		default:
+			return false
+		}
 	} else if e := p.a.nativeEngine(); e != nil {
 		e.Analyse(out)
 	} else {
