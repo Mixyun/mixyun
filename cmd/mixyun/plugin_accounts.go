@@ -36,7 +36,7 @@ func (s *shell) pluginAccountStatus(source media.Source) *loaded[pluginsources.A
 	key := pluginAccountLoad + string(source)
 	s.keepFresh(key, 5*time.Minute)
 	return fetch(s, key, func(ctx context.Context) (pluginsources.AccountStatus, error) {
-		return s.a.PluginSources().Account(ctx, source)
+		return libraryRead(s.a.PluginSources().Account(ctx, source))
 	})
 }
 

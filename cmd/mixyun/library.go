@@ -11,7 +11,6 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -77,7 +76,7 @@ func (s *shell) libraryPage(tab string) {
 	}
 	disliked := s.svc.Collection.Disliked()
 	plugins := s.pluginLibraryEntries()
-	likedSources, playlistSources := s.pluginLibraryCollections(plugins)
+	likedSources, playlistSources := s.librarySources(plugins)
 	var ids, labels []string
 	for _, sec := range librarySections {
 		if sec == "nas" && nas == nil {
@@ -296,20 +295,27 @@ func (s *shell) accounts() app.AccountsStatus {
 	return fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil }).value
 }
 
-func (s *shell) likedSongs(entries []pluginsources.Entry) {
+func (s *shell) likedSongs(entries []librarySource) {
 	k := &s.lk
 	lists := [][]media.Track{s.svc.Collection.Liked()}
-	pending := false
+	incomplete := false
 	for _, entry := range entries {
+		if entry.waiting(s) {
+			incomplete = true
+			continue
+		}
 		key, l := s.pluginLiked(entry.Source)
-		pending = showLibraryLoad(s, key, entry.Name, l) || pending
-		if l.err == nil && len(l.value) > 0 {
+		if showLibraryLoad(s, key, entry.Name, l) {
+			incomplete = true
+			continue
+		}
+		if len(l.value) > 0 {
 			lists = append(lists, l.value)
 		}
 	}
 	liked := s.libraryLikes.merge(lists)
 	if len(liked) == 0 {
-		if pending {
+		if incomplete {
 			return
 		}
 		tok := k.tokens()
@@ -372,18 +378,23 @@ func (s *shell) dislikedSongs(disliked []media.Track) {
 		empty: locales.LibraryNoDislikedMatch(s.searching("disliked"))})
 }
 
-func (s *shell) mixTiles(entries []pluginsources.Entry, phoneRoot bool) {
+func (s *shell) mixTiles(entries []librarySource, phoneRoot bool) {
 	lists := [][]media.Playlist{s.svc.Collection.Playlists()}
-	pending := false
+	incomplete := false
 	for _, entry := range entries {
-		key, l := s.pluginPlaylists(entry.Source)
-		pending = showLibraryLoad(s, key, entry.Name, l) || pending
-		if l.err == nil {
-			lists = append(lists, l.value)
+		if entry.waiting(s) {
+			incomplete = true
+			continue
 		}
+		key, l := s.pluginPlaylists(entry.Source)
+		if showLibraryLoad(s, key, entry.Name, l) {
+			incomplete = true
+			continue
+		}
+		lists = append(lists, l.value)
 	}
 	if s.phone.on {
-		if phoneRoot && !pending && !slices.ContainsFunc(lists, func(list []media.Playlist) bool { return len(list) > 0 }) {
+		if phoneRoot && !incomplete && !slices.ContainsFunc(lists, func(list []media.Playlist) bool { return len(list) > 0 }) {
 			s.emptyLine(locales.HomeEditNoPlaylists())
 		}
 		s.phoneMixList(lists, !phoneRoot)
