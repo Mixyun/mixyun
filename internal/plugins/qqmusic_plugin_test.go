@@ -127,6 +127,16 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	if err != nil || len(rest.Tracks) != 1 || rest.Tracks[0].ID != media.ID(source, "00000000000002") || rest.Next != nil {
 		t.Fatalf("next likes: %+v, %v", rest, err)
 	}
+	likeLists.Store(0)
+	catalog := h.a.Services().Catalog
+	head, err := catalog.PlaylistStart(t.Context(), media.ID(source, "list.42.9"))
+	if err != nil || head.NextPage == nil || len(head.Tracks) != 1 || head.TrackCount != 3 {
+		t.Fatalf("playlist start: %d, %v", len(head.Tracks), err)
+	}
+	done, err := catalog.ReadOn(t.Context(), head, nil)
+	if err != nil || done.NextPage != nil || len(done.Tracks) != 2 || done.Tracks[1].ID != media.ID(source, "00000000000002") {
+		t.Fatalf("playlist read: %d, %v", len(done.Tracks), err)
+	}
 	if err := h.a.PluginSources().SignOut(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}

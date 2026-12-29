@@ -72,7 +72,7 @@ func (s *shell) readOn(key string, of *loaded[media.Playlist]) *playlistRead {
 		r.then, r.from, r.does = old.then, old.from, old.does
 	}
 	s.loads[key] = r
-	if r.p.More == "" {
+	if r.p.More == "" && r.p.NextPage == nil {
 		s.readDone(r, r.p, nil)
 	} else {
 		s.readRest(r)
@@ -110,6 +110,9 @@ func (s *shell) readRest(r *playlistRead) {
 		})
 		s.update(func() {
 			if s.loads[r.key] == r {
+				if _, _, plugin := media.ParsePluginSource(from.Source); plugin && err != nil {
+					_, err = libraryRead(p, err)
+				}
 				s.readDone(r, p, err)
 			}
 		})
@@ -188,7 +191,11 @@ func (s *shell) readLine(r *playlistRead, noun string) {
 			})
 		})
 	case r.p.Cut:
-		text := locales.PlaylistReadCut(thousands(media.MaxTracks), noun)
+		limit := media.MaxTracks
+		if _, _, plugin := media.ParsePluginSource(r.p.Source); plugin {
+			limit = n
+		}
+		text := locales.PlaylistReadCut(thousands(limit), noun)
 		if count > n {
 			text = locales.PlaylistReadCutOf(noun, thousands(count), thousands(n))
 		}

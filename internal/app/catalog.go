@@ -374,7 +374,7 @@ func (a *App) playlist(ctx context.Context, id string) (media.Playlist, error) {
 		return media.Playlist{}, fmt.Errorf("no playlist %s", id)
 	}
 	if _, _, ok := media.ParsePluginSource(source); ok {
-		return a.PluginSources().Playlist(ctx, source, native)
+		return a.PluginSources().PlaylistStart(ctx, source, native)
 	}
 	switch source {
 	case media.SourceYouTube:

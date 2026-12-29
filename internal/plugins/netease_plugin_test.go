@@ -224,6 +224,17 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	if err != nil || len(rest.Tracks) != 1 || rest.Tracks[0].ID != media.ID(source, "101") || rest.Next != nil || likeDetails.Load() != 2 {
 		t.Fatalf("next likes: %d tracks, %v", len(rest.Tracks), err)
 	}
+	likeLists.Store(0)
+	likeDetails.Store(0)
+	catalog := h.a.Services().Catalog
+	head, err := catalog.PlaylistStart(ctx, media.ID(source, "100"))
+	if err != nil || head.NextPage == nil || len(head.Tracks) != 100 || head.TrackCount != 101 || likeDetails.Load() != 1 {
+		t.Fatalf("playlist start: %d, %v", len(head.Tracks), err)
+	}
+	done, err := catalog.ReadOn(ctx, head, nil)
+	if err != nil || done.NextPage != nil || len(done.Tracks) != 101 || done.Tracks[100].ID != media.ID(source, "101") || likeDetails.Load() != 2 {
+		t.Fatalf("playlist read: %d, %v", len(done.Tracks), err)
+	}
 	pagedLikes.Store(false)
 	if tags, err := reg.Tags(ctx, source); err != nil || !slices.Contains(tags, "摇滚") {
 		t.Fatalf("tags = %+v, %v", tags, err)

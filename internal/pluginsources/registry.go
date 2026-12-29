@@ -178,9 +178,10 @@ type Options struct {
 	// Lyrics supplies lyrics for the source's own tracks, or nil.
 	Lyrics LyricsFunc
 	// Album opens albums, Artist artists and Playlist playlists, or nil.
-	Album    AlbumFunc
-	Artist   ArtistFunc
-	Playlist PlaylistFunc
+	Album        AlbumFunc
+	Artist       ArtistFunc
+	Playlist     PlaylistFunc
+	PlaylistPage PlaylistPageFunc
 	// Radio makes a radio of a track, or nil.
 	Radio RadioFunc
 	// Suggestions suggests searches and tracks, or nil.
@@ -223,6 +224,7 @@ type Entry struct {
 	Album             bool
 	Artist            bool
 	Playlist          bool
+	PlaylistPage      bool
 	Radio             bool
 	Suggestions       bool
 	Roam              bool
@@ -242,6 +244,7 @@ type Entry struct {
 	album             AlbumFunc
 	artist            ArtistFunc
 	playlist          PlaylistFunc
+	playlistPage      PlaylistPageFunc
 	radio             RadioFunc
 	suggestions       SuggestionsFunc
 	roam              RoamFunc
@@ -315,6 +318,9 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 	if opt.SetLiked != nil && (opt.Auth.Status == nil || opt.Liked == nil) {
 		return nil, errors.New("library.setLiked requires auth.status and library.liked")
 	}
+	if opt.PlaylistPage != nil && opt.Playlist == nil {
+		return nil, errors.New("playlistPage requires playlist")
+	}
 	if opt.Playlists != nil && opt.Playlist == nil {
 		return nil, errors.New("library.playlists needs a playlist detail callback")
 	}
@@ -333,9 +339,9 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 	entry := &Entry{Comments: opt.Comments != nil, comments: opt.Comments, MetadataBatch: opt.MetadataBatch != nil,
 		Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
-		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
+		Playlist: opt.Playlist != nil, PlaylistPage: opt.PlaylistPage != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
-		playlist: opt.Playlist, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
+		playlist: opt.Playlist, playlistPage: opt.PlaylistPage, radio: opt.Radio, suggestions: opt.Suggestions, roam: opt.Roam,
 		RoamTags: opt.RoamTags != nil, Auth: opt.Auth.Status != nil, QR: opt.Auth.Start != nil,
 		LibraryLists: opt.Playlists != nil, LibraryLiked: opt.Liked != nil, LibraryLikedPage: opt.LikedPage != nil, CanSetLiked: opt.SetLiked != nil, setLiked: opt.SetLiked, Home: opt.Home != nil,
 		roamTags: opt.RoamTags, auth: opt.Auth, playlists: opt.Playlists, liked: opt.Liked, likedPage: opt.LikedPage, home: opt.Home}
@@ -409,7 +415,7 @@ func publicEntry(entry *Entry) Entry {
 	return Entry{Comments: entry.Comments, MetadataBatch: entry.MetadataBatch,
 		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
-		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
+		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, PlaylistPage: entry.PlaylistPage, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
 		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, LibraryLikedPage: entry.LibraryLikedPage, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
 }
 
@@ -933,7 +939,7 @@ func sanitizeArtist(entry *Entry, a media.Artist) media.Artist {
 }
 
 func sanitizePlaylist(entry *Entry, p media.Playlist) media.Playlist {
-	const limit = 5000
+	const limit = maxPlaylistTracks
 	out := media.Playlist{
 		ID:            canonicalCollectionID(entry, p.ID),
 		Source:        entry.Source,

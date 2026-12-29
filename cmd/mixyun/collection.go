@@ -325,7 +325,11 @@ func (s *shell) albumPage(page string) {
 
 func (s *shell) playlistStart(id string) *loaded[media.Playlist] {
 	return fetch(s, "playlist:"+id, func(ctx context.Context) (media.Playlist, error) {
-		return s.svc.Catalog.PlaylistStart(ctx, id)
+		p, err := s.svc.Catalog.PlaylistStart(ctx, id)
+		if strings.HasPrefix(id, "pl:") {
+			return libraryRead(p, err)
+		}
+		return p, err
 	})
 }
 

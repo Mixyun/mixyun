@@ -8,7 +8,7 @@ func (e Entry) Capabilities() []string {
 		name    string
 		enabled bool
 	}{
-		{"selectQuality", e.SelectQuality}, {"lyrics", e.Lyrics}, {"album", e.Album}, {"artist", e.Artist}, {"playlist", e.Playlist},
+		{"selectQuality", e.SelectQuality}, {"lyrics", e.Lyrics}, {"album", e.Album}, {"artist", e.Artist}, {"playlist", e.Playlist}, {"playlistPage", e.PlaylistPage},
 		{"radio", e.Radio}, {"suggestions", e.Suggestions}, {"comments", e.Comments},
 		{"auth.status", e.Auth}, {"auth.signOut", e.Auth}, {"auth.qr.start", e.QR}, {"auth.qr.poll", e.QR},
 		{"library.playlists", e.LibraryLists}, {"library.liked", e.LibraryLiked}, {"library.likedPage", e.LibraryLikedPage}, {"library.setLiked", e.CanSetLiked},

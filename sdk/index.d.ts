@@ -344,6 +344,9 @@ export interface SourceLikedPage {
   nextCursor?: string;
 }
 
+/** First page: include the playlist header and local id. Later pages only need tracks. */
+export type SourcePlaylistPage = Partial<Playlist> & { tracks: Track[]; nextCursor?: string };
+
 export type SourceSearchResult = Track[] | {
   tracks: Track[];
   playlists?: Playlist[];
@@ -490,6 +493,8 @@ export interface MixMusicAPI {
       artist?(id: string): Artist | Promise<Artist>;
       /** Optional: open a playlist of this source. Tracks use source-local ids. */
       playlist?(id: string): Playlist | Promise<Playlist>;
+      /** Optional progressive reader. Requires playlist(). Preserve repeats and playlist order. */
+      playlistPage?(id: string, options: SourcePageOptions): SourcePlaylistPage | Promise<SourcePlaylistPage>;
       /** Optional: tracks like the one given, from this source. */
       radio?(track: Track): Track[] | { tracks: Track[] } | Promise<Track[] | { tracks: Track[] }>;
       /** Optional: what this source suggests for the typed query. */

@@ -248,6 +248,8 @@ type Playlist struct {
 	// holds, while its service has more: its token there, which ReadOn
 	// reads on from.
 	More string `json:"-"`
+	// NextPage binds a plugin continuation to its source, playlist and account.
+	NextPage func(context.Context) (Playlist, error) `json:"-"`
 	// Cut is set for a playlist of more tracks than MixMusic reads,
 	// MaxTracks: it holds the first of them.
 	Cut bool `json:"-"`
