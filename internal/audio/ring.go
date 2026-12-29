@@ -14,6 +14,7 @@ const ringFrames = 1 << 16
 // may touch. A deck makes a new ring when it seeks, so that the reader
 // drops what the old one held.
 type ring struct {
+	loop *loopBuffer // audio thread only
 	// channels is the channels of its frames, interleaved: 2, or 6 for
 	// 5.1 surround.
 	channels int
@@ -40,6 +41,13 @@ func (r *ring) readable() int64 { return r.write.Load() - r.read.Load() }
 // readTo moves up to len(out)/channels frames into out, and returns how
 // many.
 func (r *ring) readTo(out []float32) int {
+	if r.loop != nil {
+		return r.loop.read(r, out)
+	}
+	return r.take(out)
+}
+
+func (r *ring) take(out []float32) int {
 	ch := r.channels
 	n := int(min(int64(len(out)/ch), r.readable()))
 	at := int(r.read.Load() % ringFrames)

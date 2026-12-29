@@ -1172,6 +1172,15 @@ func (s tuiPlayerServices) SaveQueue(saved player.Saved) {
 
 type lazyAudioStream struct{ b *StandaloneBackend }
 
+func (l lazyAudioStream) MixEngine() *audio.Engine { return l.b.getEngine() }
+func (l lazyAudioStream) MixCacheDir() string      { return l.b.dirs.Cache }
+func (l lazyAudioStream) MixRangesAllowed() bool {
+	return l.b.Settings().Automix && !l.b.Settings().SaverOnMetered
+}
+func (l lazyAudioStream) MixLyrics(ctx context.Context, t media.Track) (lyrics.Lyrics, error) {
+	return l.b.lyricsOf(ctx, t)
+}
+
 func (l lazyAudioStream) Load(u string, cue audio.Cue) error {
 	e := l.b.getEngine()
 	if e == nil {

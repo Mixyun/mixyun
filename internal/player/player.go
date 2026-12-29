@@ -104,9 +104,10 @@ const (
 
 // State is what the player does. Its Queue is shared: don't change it.
 type State struct {
-	Learning     bool `json:"-"`
-	LearnedPlays int  `json:"-"`
-	Roaming      bool `json:"-"`
+	Mix          audio.MixPlan `json:"-"`
+	Learning     bool          `json:"-"`
+	LearnedPlays int           `json:"-"`
+	Roaming      bool          `json:"-"`
 
 	Queue []Item
 	// Index is the current entry's, or -1.
@@ -537,6 +538,8 @@ func savedWindow(n, index int) (from, to int) {
 // Player plays the queue. Its methods are safe for concurrent use, and
 // return at once: the player does what they ask on its own goroutine.
 type Player struct {
+	mix       *mixJob
+	mixes     mixCache
 	listening listening
 
 	svc     Services
@@ -819,7 +822,10 @@ func (p *Player) HereChanged() {
 // Close stops the player's goroutine and its following of a Spotify
 // device. The engines stay as they are.
 func (p *Player) Close() {
-	p.do(func() { p.connect.stop(false) })
+	p.do(func() {
+		p.cancelMix()
+		p.connect.stop(false)
+	})
 	p.mu.Lock()
 	p.closed = true
 	p.mu.Unlock()
@@ -902,6 +908,7 @@ func (p *Player) run() {
 		for _, fn := range tasks {
 			p.saveAsked = false
 			fn()
+			p.checkMix()
 			p.checkFollow()
 			p.followAudio()
 			if slices.Contains(p.events, QueueChange) {

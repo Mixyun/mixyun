@@ -19,6 +19,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // GoPlayer returns the native interface's player, or nil while the web
@@ -259,6 +260,15 @@ func (s playerServices) SaveQueue(saved player.Saved) {
 type engineStream struct {
 	a *App
 	e *audio.Engine
+}
+
+func (s engineStream) MixEngine() *audio.Engine { return s.e }
+func (s engineStream) MixCacheDir() string      { return s.a.opts.CacheDir }
+func (s engineStream) MixRangesAllowed() bool {
+	return !s.a.metered.Load() && !s.a.offline() && s.a.currentSettings().Automix
+}
+func (s engineStream) MixLyrics(ctx context.Context, t media.Track) (lyrics.Lyrics, error) {
+	return (&Catalog{s.a}).Lyrics(ctx, t)
 }
 
 func (s engineStream) Load(url string, cue audio.Cue) error {

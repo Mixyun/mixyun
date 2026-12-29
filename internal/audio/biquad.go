@@ -12,6 +12,8 @@ const (
 	lowShelf filterKind = iota
 	highShelf
 	peaking
+	lowPass
+	highPass
 )
 
 // biquad is a second-order filter of up to maxChannels channels.
@@ -49,6 +51,14 @@ func (f *biquad) set(kind filterKind, hz, q, gain, rate float64) {
 		} else {
 			f.normalize(a*(ap1+am1*k+k2), -2*a*(am1+ap1*k), a*(ap1+am1*k-k2),
 				ap1-am1*k+k2, 2*(am1-ap1*k), ap1-am1*k-k2)
+		}
+	case lowPass, highPass:
+		w := math.Pi * frequency
+		alpha, k := math.Sin(w)/math.Sqrt2, math.Cos(w)
+		if kind == lowPass {
+			f.normalize((1-k)/2, 1-k, (1-k)/2, 1+alpha, -2*k, 1-alpha)
+		} else {
+			f.normalize((1+k)/2, -(1 + k), (1+k)/2, 1+alpha, -2*k, 1-alpha)
 		}
 	case peaking:
 		q = max(0, q)
