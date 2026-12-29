@@ -17,6 +17,7 @@ func (p *Player) PlayEntry(uid string) {
 	p.do(func() {
 		if i := p.indexOf(uid); i >= 0 {
 			p.choose(i)
+			p.userFocus()
 			p.playAt(i, 0, true)
 		}
 	})
@@ -29,6 +30,7 @@ func (p *Player) PlayEntryWhen(currentUID, entryUID string) {
 	p.whenCurrent(currentUID, func() {
 		if i := p.indexOf(entryUID); i >= 0 {
 			p.choose(i)
+			p.userFocus()
 			p.playAt(i, 0, true)
 		}
 	})

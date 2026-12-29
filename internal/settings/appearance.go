@@ -160,7 +160,7 @@ func defaultAppearance(goos string) Appearance {
 	a.ShowSpectrum = true
 	a.SpectrumPosition = SpectrumCoverBottom
 	a.CoverBackdrop = true
-	a.CoverBackdropVeil = 0.55
+	a.CoverBackdropVeil = 0.5
 	a.FrostedGlass = true
 	a.Haptics = true
 	return a

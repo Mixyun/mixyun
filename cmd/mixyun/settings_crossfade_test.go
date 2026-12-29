@@ -37,15 +37,22 @@ func TestAutomixControls(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 3200)
 	show(s, tt, "/settings/playback")
-	for _, label := range []string{locales.AutomixTitle(), locales.AutomixKeys()} {
+	toggle := func(label string, checked bool) {
+		t.Helper()
 		sw, ok := tt.AccessByRole(ui.RoleSwitch, label)
-		if !ok || sw.Checked {
-			t.Fatalf("expected %q off", label)
+		if !ok || sw.Checked != checked {
+			t.Fatalf("expected %q checked=%t", label, checked)
 		}
 		tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 		s.drain()
 		tt.Frame()
 	}
+	toggle(locales.AutomixTitle(), true)
+	if s.svc.Preferences.Get().Automix {
+		t.Fatal("turning off Automix did not persist")
+	}
+	toggle(locales.AutomixTitle(), false)
+	toggle(locales.AutomixKeys(), false)
 	if got := s.svc.Preferences.Get(); !got.Automix || !got.MatchKeys || got.MixBars != 8 || got.Crossfade != 0 {
 		t.Fatal("mix settings did not persist independently")
 	}

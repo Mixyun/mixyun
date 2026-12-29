@@ -46,6 +46,9 @@ func (p *Player) TakeOver(tracks []media.Track, i int, at time.Duration, playing
 		// playItems.
 		p.s.Queue, p.s.Index = items, -1
 		p.emit(QueueChange)
+		if playing {
+			p.userFocus()
+		}
 		p.playAt(i, max(at, 0), playing)
 	})
 }

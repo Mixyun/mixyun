@@ -1,0 +1,1 @@
+- Playing or skipping to another track while another app's audio is active keeps the chosen track playing instead of pausing it again for the same interruption.

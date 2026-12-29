@@ -64,6 +64,8 @@ type move struct {
 	// ended is set when the current track ended, rather than the user
 	// skipping it.
 	ended bool
+	// manual is set for a move the user asked for, as Next or Previous.
+	manual bool
 	// paused is set for a move that holds the entry it reaches paused, as
 	// leaving a track the user disliked while it was paused.
 	paused bool
@@ -109,7 +111,7 @@ func (p *Player) moveOn(ended bool) (*move, int) {
 		if i := p.indexOf(g.uid); i >= 0 {
 			at = i
 		}
-		m.from, m.held, m.wrapped, m.leaving = g.m.from, true, g.m.wrapped, g.m.leaving
+		m.from, m.manual, m.held, m.wrapped, m.leaving = g.m.from, g.m.manual, true, g.m.wrapped, g.m.leaving
 		m.userSkip, m.skipDone = g.m.userSkip, g.m.skipDone
 	}
 	return m, at
@@ -286,12 +288,18 @@ func (p *Player) goTo(m *move, i int) {
 		p.step(m, i+m.dir)
 		return
 	case LabelUnknown:
+		if m.manual {
+			p.userFocus()
+		}
 		p.check(m, i)
 		return
 	case LabelPaused:
 		p.tellPaused()
 	}
 	m.checking = false
+	if m.manual {
+		p.userFocus()
+	}
 	p.acceptMove(m)
 	p.playAt(i, 0, !m.paused)
 	p.passing.movedTo = p.loadToken

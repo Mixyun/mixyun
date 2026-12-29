@@ -48,8 +48,9 @@ func (h *testHost) command(id string) *Command {
 	return nil
 }
 
-// The music pauses as the track nears its end, not as the next one starts:
-// a pause does nothing while a track loads.
+// The music pauses as the track nears its end, before Automix blends into
+// the next track: a pause does nothing while a track loads. Automix is on by
+// default and blends the last 6 seconds when crossfade is 0.
 func TestSleepTimerStopsAtTheEnd(t *testing.T) {
 	h := sleepTimerHost(t)
 	h.command("sleep-timer.track").Run()
@@ -60,7 +61,8 @@ func TestSleepTimerStopsAtTheEnd(t *testing.T) {
 	if !h.p.State().Playing {
 		t.Fatal("the music stopped in the middle of the track")
 	}
-	h.p.Time(59500*time.Millisecond, 60*time.Second)
+	// Seven seconds left: one for the end notice and six for Automix.
+	h.p.Time(53500*time.Millisecond, 60*time.Second)
 	h.wait("the music to pause", func() bool { return !h.p.State().Playing })
 	h.wait("the good night", func() bool { return h.ui.said("good night") })
 	if cur, _ := h.p.State().Current(); cur.Track.ID != "yt:1" {

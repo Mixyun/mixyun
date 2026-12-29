@@ -26,6 +26,7 @@ const toggleDebounce = 400 * time.Millisecond
 func (p *Player) PlayAt(i int) {
 	p.do(func() {
 		p.choose(i)
+		p.userFocus()
 		p.playAt(i, 0, true)
 	})
 }
@@ -38,6 +39,7 @@ func (p *Player) PlayID(id string) {
 		for i, it := range p.s.Queue {
 			if it.Track.ID == id {
 				p.choose(i)
+				p.userFocus()
 				p.playAt(i, 0, true)
 				return
 			}
@@ -58,6 +60,9 @@ func (p *Player) Return(uid string, at time.Duration, playing bool) {
 		}
 		p.choose(i)
 		if i != p.s.Index || !p.holds() {
+			if playing {
+				p.userFocus()
+			}
 			p.playAt(i, at, playing)
 		}
 	})
@@ -184,7 +189,7 @@ func (p *Player) next() { p.nextWith(nil) }
 // its user skip is committed only when the move is accepted.
 func (p *Player) nextWith(allow func(Item) bool) bool {
 	userSkip := p.s.Learning && p.loaded && !p.s.Waiting && !p.s.Buffering && !p.s.Loading && p.s.nextIndex() >= 0
-	return p.advanceWhen(false, allow, userSkip)
+	return p.advanceWhen(false, allow, userSkip, true)
 }
 
 // NextWhen moves on as Next does when allow accepts the entry the manual
@@ -251,6 +256,7 @@ func (p *Player) SettingsChanged(s settings.Settings) {
 		defer p.checkQuality()
 		p.focus.enabled = s.AutoPause
 		if !s.AutoPause {
+			p.focus.override = false
 			p.endInterruption(false)
 		}
 		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
@@ -1004,6 +1010,7 @@ func (p *Player) enterFade(next Item, src Source, i int, fade, start time.Durati
 }
 
 func (p *Player) play() {
+	p.userFocus()
 	p.s.Interrupted = false
 	if p.s.Waiting {
 		// It plays once the network answers, which is asked again now.
@@ -1049,6 +1056,7 @@ func (p *Player) play() {
 }
 
 func (p *Player) pause() {
+	p.focus.override = false
 	p.endInterruption(false)
 	p.listening.resetInterval()
 	if p.s.Waiting {
@@ -1116,12 +1124,12 @@ func (p *Player) seek(t time.Duration) {
 // advance moves on from the current track: ended tells an end from a skip.
 // It goes to the next entry, round to the first on repeat all, or to a
 // radio with autoplay, past the entries the queue passes over.
-func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil, false) }
+func (p *Player) advance(ended bool) { p.advanceWhen(ended, nil, false, false) }
 
 // advanceWhen is advance with allow checked on every candidate the move
 // resolves, including continuations after skipped entries and label checks.
 // It reports whether the move was allowed; false leaves what plays as it was.
-func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip bool) bool {
+func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip, manual bool) bool {
 	if len(p.s.Queue) == 0 {
 		return true
 	}
@@ -1130,6 +1138,7 @@ func (p *Player) advanceWhen(ended bool, allow func(Item) bool, userSkip bool) b
 		return true
 	}
 	m, at := p.moveOn(ended)
+	m.manual = manual
 	m.allow = allow
 	m.skipped0 = len(p.passing.skipped)
 	m.userSkip = m.userSkip || userSkip
@@ -1143,6 +1152,7 @@ func (p *Player) stopAtEnd(ended bool) {
 		return
 	}
 	p.s.Interrupted = false
+	p.focus.override = false
 	p.s.Playing = false
 	p.s.Position = 0
 	p.atEnd = true
@@ -1160,6 +1170,7 @@ func (p *Player) previous() { p.previousWhen(nil) }
 func (p *Player) previousWhen(allow func(Item) bool) bool {
 	mode, at := p.s.previousMove()
 	m := p.moveBack()
+	m.manual = true
 	m.allow = allow
 	m.skipped0 = len(p.passing.skipped)
 	switch mode {

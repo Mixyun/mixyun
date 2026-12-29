@@ -38,7 +38,7 @@ A track that loads can't be paused or moved until you hear it: the play button s
 
 Start a video or take a call and Mixyun pauses the music playing on this device. On desktop it waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
 
-- **Pause** keeps the music paused, even if you send it during an automatic pause. **Play** lets you listen again during the interruption. Changing tracks or turning the setting off cancels the pending resume.
+- **Pause** keeps the music paused, even if you send it during an automatic pause. **Play**, **Next**, **Previous** or choosing another track lets you listen again during the interruption, and the track you chose keeps playing until the other audio stops; it doesn't carry over to a later interruption. Turning the setting off cancels the pending resume.
 - **Settings › Playback › Sound › Pause when another app plays audio** is on by default. In the [terminal](terminal.md#cli-commands), use `mixyun auto-pause off` to turn it off.
 - Mixyun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.
 - Linux uses `pw-dump` for native PipeWire streams and falls back to PulseAudio (including PipeWire's PulseAudio server). Windows uses audio sessions. On Mac this needs macOS 14.2 or later. Android and iOS depend on the interruptions and playback activity the system reports. Some apps can mix audio without notifying Mixyun, and the system can prevent resuming after a call.
@@ -151,7 +151,7 @@ A radio plays tracks like one you choose, from YouTube Music.
 ## Crossfade and gapless playback
 
 - **Crossfade,** in Settings › Playback › Sound: tracks overlap by 0 to 12 seconds, the next fading in as the one before fades out. It's off by default.
-- **Automix**, in the same group, aligns the incoming song to the beat. It is off by default. Choose a maximum of 4, 8, 16 or 32 bars for a beat-matched blend. The next song eases back to your playback speed. **Match keys** optionally shifts the outgoing pitch by up to two semitones.
+- **Automix**, in the same group, aligns the incoming song to the beat. It is on by default. Choose a maximum of 4, 8, 16 or 32 bars for a beat-matched blend. The next song eases back to your playback speed. **Match keys** optionally shifts the outgoing pitch by up to two semitones.
 - When the tempos are far apart, Automix can loop instrumental bars as the tempo changes. It uses synced lyrics or an instrumental tag to find these passages. The seek marker, countdown and Track info show the upcoming transition. Seeking or skipping ends it.
 - Crossfades skip measured leading and trailing silence. If a song is short, the beat is uncertain or analysis is unavailable, Automix uses your crossfade length (6 seconds at zero). Analysis uses local files and buffered audio. For range-based sources such as plugins, Automix can request additional audio and lyrics. The desktop and phone skip extra audio requests on metered connections.
 - **With Crossfade and Automix off,** the next track starts as the one before ends: Mixyun finds the next track a second into the one playing and loads it ahead, so skipping ahead is quick too.

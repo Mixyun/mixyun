@@ -80,9 +80,14 @@ export default function activate(api: MixMusicAPI) {
     changed();
   }
 
-  /** The seconds a crossfade overlaps the tracks by, which the pause comes before. */
+  /**
+   * The seconds the music overlaps the next track by, which the pause comes
+   * before. Automix blends for 6 seconds when crossfade is 0.
+   */
   function crossfadeMs() {
-    const seconds = Number(api.settings.get().crossfade) || 0;
+    const st = api.settings.get();
+    let seconds = Number(st.crossfade) || 0;
+    if (st.automix === true && seconds === 0) seconds = 6;
     return api.player.state().queue.length > 1 ? seconds * 1000 : 0;
   }
 

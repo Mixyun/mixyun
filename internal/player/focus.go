@@ -13,8 +13,13 @@ type audioFocus struct {
 	parent  context.Context
 	ctx     context.Context
 	stop    context.CancelFunc
-	busy    bool
-	quiet   *time.Timer
+	// busy is set while another app's audio is active.
+	busy bool
+	// override is set when the user plays or changes tracks during an
+	// interruption: the same other stream must not pause the track chosen
+	// during it. It ends when the other stream goes quiet or the user pauses.
+	override bool
+	quiet    *time.Timer
 }
 
 // WatchAudio installs the desktop stream observer on the playback owner.
@@ -38,6 +43,17 @@ func (p *Player) localPlayback() bool {
 	return false
 }
 
+// userFocus marks playback the user asked for during an interruption as
+// overriding that interruption, so the other audio already playing doesn't
+// pause the track the user chose. A play when nothing is interrupting does
+// nothing: a later interruption still pauses it.
+func (p *Player) userFocus() {
+	f := &p.focus
+	if f.enabled && (p.s.Interrupted || f.busy || f.override) {
+		f.override = true
+	}
+}
+
 func (p *Player) followAudio() {
 	f := &p.focus
 	if f.watch == nil {
@@ -52,6 +68,9 @@ func (p *Player) followAudio() {
 		f.stop, f.ctx = nil, nil
 		f.busy = false
 		f.cancelQuiet()
+		if !p.s.Loading {
+			f.override = false
+		}
 		return
 	}
 	ctx, cancel := context.WithCancel(f.parent)
@@ -83,11 +102,18 @@ func (p *Player) activity(active, known bool) {
 		return
 	}
 	if active {
+		if f.override {
+			f.busy = true
+			return
+		}
 		if !f.busy {
 			f.busy = true
 			p.interrupt(false)
 		}
 		return
+	}
+	if f.override && !f.busy {
+		f.override = false
 	}
 	if !f.busy || f.quiet != nil {
 		return
@@ -99,6 +125,7 @@ func (p *Player) activity(active, known bool) {
 		}
 		f.quiet = nil
 		f.busy = false
+		f.override = false
 		p.endInterruption(true)
 	})
 	f.quiet = timer
@@ -109,7 +136,8 @@ func (p *Player) activity(active, known bool) {
 func (p *Player) Interrupt() { p.do(func() { p.interrupt(true) }) }
 
 func (p *Player) interrupt(system bool) {
-	if !p.localPlayback() || p.paused || p.s.Interrupted || (!system && (!p.s.Playing || !p.focus.enabled)) {
+	if !p.localPlayback() || p.paused || p.s.Interrupted ||
+		(!system && (p.focus.override || !p.s.Playing || !p.focus.enabled)) {
 		return
 	}
 	if p.s.Loading {
@@ -134,6 +162,7 @@ func (p *Player) endInterruption(resume bool) {
 		return
 	}
 	p.s.Interrupted = false
+	p.focus.override = false
 	p.emit(StateChange)
 	if resume && p.focus.enabled && p.localPlayback() && p.paused && !p.s.Loading {
 		p.play()

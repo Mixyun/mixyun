@@ -64,6 +64,7 @@ type uiServices struct {
 func newUIServices() *uiServices {
 	s := settings.Default()
 	s.Autoplay = false
+	s.Automix = false
 	s.Crossfade = 0
 	return &uiServices{settings: s}
 }
