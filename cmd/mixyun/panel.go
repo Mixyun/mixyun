@@ -829,17 +829,20 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// screen readers read in this order too.
 		plain := roman == "" && meaning == ""
 		p := ui.Column()
-		var focus *ui.Memo[pageLineLook]
+		// The visual focus can preview the opening line, or reveal the row
+		// being read. Keep the actual cue for word timing and seeking.
+		var focus *ui.Memo[int]
 		if largePage {
-			// Leave pointer movement to the page so its tools still wake.
-			// Drop the hover emphasis when those tools fade out.
 			hover := ui.NewSignal(false)
 			if synced {
+				// Leave pointer movement to the page so its tools still wake.
 				p.OnHover(hover.Set)
 			}
-			focus = ui.NewMemo(func() pageLineLook {
-				reveal := hover.Get() && s.nowControls.vis.Get()
-				return pageLineFocus(i, active.Get(), !synced || reading.Get() || s.lyricPick.picking(t.ID) || reveal)
+			focus = ui.NewMemo(func() int {
+				if !synced || reading.Get() || s.lyricPick.picking(t.ID) || (hover.Get() && s.nowControls.vis.Get()) {
+					return i
+				}
+				return max(active.Get(), 0)
 			})
 		}
 		scaleAnim := ui.AnimateTo(func() float32 {
@@ -852,7 +855,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				return restScale
 			}
-			return focus.Get().scale
+			if i != focus.Get() {
+				return lyricsAside
+			}
+			return 1
 		}, rankAnim)
 		opacityAnim := ui.AnimateTo(func() float32 {
 			if o.sheet != nil {
@@ -865,7 +871,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				distance := min(max(i-active.Get(), active.Get()-i), 5)
 				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
 			}
-			return focus.Get().opacity
+			if a := focus.Get(); i != a {
+				distance := min(max(i-a, a-i), 5)
+				op := [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
+				return op
+			}
+			return 1
 		}, lyricsFade)
 		blurAnim := ui.AnimateTo(func() float32 {
 			if o.sheet != nil {
@@ -881,7 +892,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				return 0
 			}
-			return focus.Get().blur
+			a := focus.Get()
+			if i == a {
+				return 0
+			}
+			distance := min(max(i-a, a-i), 5)
+			return lyricsBlur * float32(distance-1)
 		}, lyricsFade)
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
@@ -1285,7 +1301,11 @@ var (
 	lyricsFade   = ui.Animation{Duration: 400 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true}
 )
 
-const sheetLyricsBlur = 0.12
+const (
+	lyricsAside     = 0.91
+	lyricsBlur      = 0.75
+	sheetLyricsBlur = 0.12
+)
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at
 // the speed the track plays at: the position comes every 250 ms, in which

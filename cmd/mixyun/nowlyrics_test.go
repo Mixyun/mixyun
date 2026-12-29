@@ -10,25 +10,6 @@ import (
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
-func TestNowPlayingLineFocus(t *testing.T) {
-	opening := pageLineFocus(0, -1, false)
-	current := pageLineFocus(2, 2, false)
-	next := pageLineFocus(3, 2, false)
-	far := pageLineFocus(6, 2, false)
-	if current.opacity != 1 || current.scale != 1 || current.blur != 0 ||
-		next.blur != 0 || next.scale >= current.scale || next.opacity >= current.opacity ||
-		far.opacity >= next.opacity || far.blur <= 0 {
-		t.Fatalf("current %+v, next %+v, distant %+v", current, next, far)
-	}
-	if opening.opacity >= current.opacity || opening.opacity <= next.opacity || opening.blur != 0 ||
-		pageLineFocus(2, -1, false) != pageLineFocus(4, 2, false) {
-		t.Fatalf("intro does not preview the first line: %+v", opening)
-	}
-	if pageLineFocus(6, 2, true) != current || pageLineFocus(3, -1, true) != current {
-		t.Error("reading should restore every line")
-	}
-}
-
 func TestNowPlayingIntro(t *testing.T) {
 	lines := introLines()
 	lines[0].Text = "By the morning light the last of the rain has gone"
@@ -39,22 +20,13 @@ func TestNowPlayingIntro(t *testing.T) {
 	if !ok || s.lyricsView.page.scrolled != -1 {
 		t.Fatalf("missing intro: %v", first)
 	}
-	// Measure contrast with the adjacent background. The entire opening
-	// line, including the cue, is deliberately translucent.
-	cue := func() int {
-		img := tt.Image()
-		n := 0
-		for y := int(first.Y - first.H*1.6); y < int(first.Y-4); y++ {
-			ground := img.RGBAAt(int(first.X)-8, y)
-			for x := int(first.X) - 3; x < int(first.X+first.H*2); x++ {
-				c := img.RGBAAt(x, y)
-				if max(c.R, ground.R)-min(c.R, ground.R) > 100 {
-					n++
-				}
-			}
-		}
-		return n
+	image := tt.Image()
+	next, ok := tt.Find(lines[1].Text)
+	if !ok || inkIn(image, first, s.lk.text) == 0 || inkIn(image, next, s.lk.text) != 0 {
+		t.Fatal("the first lyric should stand out before it is sung")
 	}
+	dots := ui.Rect{X: first.X - 4, Y: first.Y - first.H, W: first.H * 2, H: first.H - 4}
+	cue := func() int { return inkIn(tt.Image(), dots, s.lk.text) }
 	at := func(pos time.Duration) {
 		t.Helper()
 		s.p.Time(pos, 200*time.Second)
