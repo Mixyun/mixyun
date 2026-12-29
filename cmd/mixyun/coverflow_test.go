@@ -60,7 +60,7 @@ func TestFlowMotion(t *testing.T) {
 	m.step(now.Add(flowFrame), true, false, 0)
 	slow := m.phase
 	m.step(now.Add(2*flowFrame), true, false, 1)
-	if slow <= 0 || m.phase-slow <= slow || m.pulse != 1 {
+	if slow <= 0 || m.phase-slow <= slow || m.pulse != 1 || m.swell <= 0 || m.swell >= 1 {
 		t.Fatalf("no acceleration: %+v", m)
 	}
 	last := m.phase
@@ -72,7 +72,7 @@ func TestFlowMotion(t *testing.T) {
 		}
 		last = m.phase
 	}
-	if m.step(now.Add(2*time.Second), false, false, 0) || m.phase != last || m.pulse != 0 {
+	if m.step(now.Add(2*time.Second), false, false, 0) || m.phase != last || m.pulse != 0 || m.swell != 0 {
 		t.Fatal("pause didn't settle")
 	}
 	if m.step(now.Add(3*time.Second), true, true, 1) || m.phase != last {
@@ -93,14 +93,14 @@ func flowCover() *image.RGBA {
 
 func TestCoverFlowRetarget(t *testing.T) {
 	now := time.Unix(1, 0)
-	a := *extractFlowPalette(flowCover())
-	b := *extractFlowPalette(solidWhiteCover(24))
+	a := extractFlowPalette(flowCover())
+	b := extractFlowPalette(solidWhiteCover(24))
 	var state backdropState
 	state.setCover("a", a, now, false)
 	state.setCover("b", b, now, false)
 	state.blend(now.Add(coverFade/2), false)
 	mid := state.shown
-	if mid == a || mid == b {
+	if mid == *a || mid == *b {
 		t.Fatal("missing intermediate colours")
 	}
 	state.setCover("c", a, now.Add(coverFade/2), false)
@@ -109,7 +109,7 @@ func TestCoverFlowRetarget(t *testing.T) {
 		t.Fatal("second skip jumped back to a previous cover")
 	}
 	state.blend(now.Add(coverFade), true)
-	if state.shown != a || !state.fadeAt.IsZero() {
+	if state.shown != *a || !state.fadeAt.IsZero() {
 		t.Fatal("power saver did not settle an active fade")
 	}
 }
@@ -167,5 +167,86 @@ func TestCoverFlowPlayback(t *testing.T) {
 		if b.painted == at {
 			t.Fatalf("%s did not resume", tc.name)
 		}
+	}
+}
+
+// Two sleeves with the same colours and quadrant means but different
+// placement of small lights should produce different moving backgrounds.
+func TestCoverFlowLocalHighlights(t *testing.T) {
+	render := func(offset int) *image.RGBA {
+		src := image.NewRGBA(image.Rect(0, 0, 96, 96))
+		for y := range 96 {
+			for x := range 96 {
+				c := color.RGBA{10, 21, 65, 255}
+				if (x%48-offset)*(x%48-offset)+(y%48-24)*(y%48-24) < 100 {
+					c = color.RGBA{255, 94, 26, 255}
+				}
+				src.SetRGBA(x, y, c)
+			}
+		}
+		pal := extractFlowPalette(blurBackdrop(src).(*image.RGBA))
+		img := image.NewRGBA(image.Rect(0, 0, flowSize, flowSize))
+		drawFlow(img, pal, 0.4, 0)
+		return img
+	}
+	a, b := render(12), render(36)
+	var warm, cool, changed int
+	for i := 0; i < len(a.Pix); i += 4 {
+		r, blue := int(a.Pix[i]), int(a.Pix[i+2])
+		if r-blue > 40 {
+			warm++
+		}
+		if blue-r > 40 {
+			cool++
+		}
+		if r-int(b.Pix[i]) > 40 {
+			changed++
+		}
+	}
+	if warm == 0 || cool == 0 || changed == 0 {
+		t.Fatalf("lost local light: %d warm, %d cool, %d changed", warm, cool, changed)
+	}
+}
+
+func TestCoverFlowNeutralSleeve(t *testing.T) {
+	pal := extractFlowPalette(solidWhiteCover(1))
+	frame := image.NewRGBA(image.Rect(0, 0, flowSize, flowSize))
+	drawFlow(frame, pal, 0, 0)
+	first := bytes.Clone(frame.Pix)
+	drawFlow(frame, pal, 1, 0)
+	if bytes.Equal(first, frame.Pix) {
+		t.Fatal("flat sleeve showed no movement")
+	}
+	for i := 0; i < len(frame.Pix); i += 4 {
+		if frame.Pix[i] != frame.Pix[i+1] || frame.Pix[i] != frame.Pix[i+2] || frame.Pix[i+3] != 255 {
+			t.Fatal("introduced a tint or transparency")
+		}
+	}
+}
+
+func TestCoverFlowStageContrast(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	for _, c := range []color.RGBA{{255, 255, 255, 255}, {255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {200, 100, 40, 255}, {255, 0, 255, 255}, {8, 19, 49, 255}} {
+		img.SetRGBA(0, 0, c)
+		p := extractFlowPalette(img)
+		for _, st := range lyricStyles {
+			veil := p.stageVeil(st.scrim)
+			for _, v := range p.colors {
+				base := color.NRGBA{R: uint8(v.r + 0.5), G: uint8(v.g + 0.5), B: uint8(v.b + 0.5), A: 255}
+				ground := over(color.NRGBA{A: uint8(255 * veil)}, base)
+				if got := contrast(over(nrgba(stageDim), ground), ground); got < 4.5 {
+					t.Fatalf("%s: dim text on %v under %.2f veil: %.2f:1", st.id, c, veil, got)
+				}
+			}
+		}
+	}
+}
+
+func BenchmarkCoverFlow(b *testing.B) {
+	pal := extractFlowPalette(flowCover())
+	img := image.NewRGBA(image.Rect(0, 0, flowSize, flowSize))
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		drawFlow(img, pal, float64(i)/180, 0.25)
 	}
 }

@@ -174,7 +174,7 @@ func (s *shell) flowBackdrop(images []media.Image, view backdropView, scrim floa
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		now := p.Now()
 		if !covered && entry.palette != nil {
-			b.setCover(url, *entry.palette, now, still)
+			b.setCover(url, entry.palette, now, still)
 		}
 		if b.url == "" {
 			return
@@ -191,18 +191,23 @@ func (s *shell) flowBackdrop(images []media.Image, view backdropView, scrim floa
 			if s.lk.dark {
 				peak = b.shown.bright
 			}
-			amb := ambient{Background: b.shown.colors[4], exposure: clamp01f((peak - 128) / 127)}
-			amb.Background = s.lk.bg.Mix(amb.Background, 0.14)
+			amb := ambient{Background: s.lk.bg, exposure: clamp01f((peak - 158) / 97)}
 			p.FillGradient(r, s.coverWash(amb), 0)
 		case sheetBackdrop:
 			shade := style.RGB(6, 12, 15)
 			alpha := 0.22 + 0.32*clamp01f((b.shown.bright-110)/145)
 			p.FillGradient(r, ui.LinearGradient{Angle: 180, From: shade.Alpha(alpha), To: shade.Alpha(alpha + 0.24)}, 0)
 		case stageBackdrop:
-			paintStageVeil(p, r, scrim)
+			paintStageVeil(p, r, b.shown.stageVeil(scrim))
 		}
 	})
 	return true
+}
+
+// On a white cover use the style's full scrim. Let darker covers show
+// through until they reach the same brightness under the lyrics.
+func (p *flowPalette) stageVeil(scrim float32) float32 {
+	return max(0.14, 1-(1-scrim)*255/max(1, p.bright))
 }
 
 func (s *shell) advanceFlow(p *ui.Painter, playing, still bool) {

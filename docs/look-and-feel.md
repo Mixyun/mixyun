@@ -112,8 +112,9 @@ colour of what is chosen, of links and of the progress bars:
 
 ## Cover backdrop
 
-In Now Playing and full-screen lyrics, colours from the cover drift
-slowly. Strong beats briefly speed up the motion and expand the colours.
+In Now Playing and full-screen lyrics, two softened layers of the cover
+drift past each other. Bright spots and shadows stretch into curves.
+Strong beats briefly speed up the motion and expand the colours.
 If the player has no audio to analyse, the colours keep drifting. A new
 cover blends in over 1.5 seconds once loaded. Pausing lets the motion
 coast to a stop. Power saver and Reduce Motion keep the background still.
