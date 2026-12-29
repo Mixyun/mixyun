@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -186,7 +187,10 @@ func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Sourc
 		}
 	}
 	if t.Source == media.SourceFile {
-		path, ok := a.localFiles.FileOf(t.ID)
+		path, _, _, ok := localfiles.CuePartOf(t.ID)
+		if !ok {
+			path, ok = a.localFiles.FileOf(t.ID)
+		}
 		if !ok {
 			return TrackInfo{}, errors.New("not a file of this computer: " + t.ID)
 		}
