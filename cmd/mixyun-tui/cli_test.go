@@ -17,6 +17,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/player/playertest"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/internal/stream"
 	"github.com/fzn0x/mixmusic/lyrics"
 )
 
@@ -383,5 +384,67 @@ func TestCLIPlaylists(t *testing.T) {
 	}
 	if code, _ = run("status"); code != 1 {
 		t.Fatalf("status without a player exit %d", code)
+	}
+}
+
+func TestCLIQualityChangesPlayingStream(t *testing.T) {
+	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
+	t.Setenv("MIXMUSIC_SILENT", "1")
+	dirs, err := paths.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewStandalone(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Flush()
+	_, err = b.PluginSources().RegisterProvider("youtube-music", func(context.Context, string, any) (json.RawMessage, error) { return json.Marshal("yt") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := control.Listen(dirs.Data, "daemon", control.Service{Player: b.player, Settings: b.Settings, UpdateAudio: b.updateAudio})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	const id = "ddddddddddd"
+	b.initStream()
+	saver := stream.StereoKey(id, stream.QualitySaver)
+	data, err := os.ReadFile("../../webm/testdata/stereo-cues-front.webm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{id, saver} {
+		cp := b.cache.Begin(key, "audio/webm", int64(len(data)))
+		if cp == nil {
+			t.Fatal("cannot cache", key)
+		}
+		cp.Write(data)
+		cp.Commit()
+	}
+	tr := media.Track{Source: media.SourceYouTube, ID: "yt:" + id, Title: "Song", DurationMs: 3000}
+	b.player.PlayTracks([]media.Track{tr}, 0)
+	wait := func(key string) player.State {
+		t.Helper()
+		for deadline := time.Now().Add(4 * time.Second); ; time.Sleep(time.Millisecond) {
+			st := b.player.State()
+			l, ok := b.getEngine().Loaded()
+			if ok && l.Ready && l.CacheKey == key && st.Playing && !st.Loading && st.Position > 0 {
+				return st
+			}
+			if st.Error != "" || time.Now().After(deadline) {
+				t.Fatalf("waiting for %s: %+v %+v", key, st, l)
+			}
+		}
+	}
+	before := wait(id)
+	var out bytes.Buffer
+	if code := command(t.Context(), []string{"quality", "saver", "--json"}, &out, &out); code != 0 {
+		t.Fatal(out.String())
+	}
+	after := wait(saver)
+	if after.Queue[0].UID != before.Queue[0].UID || after.Position < before.Position || after.SeekRevision != before.SeekRevision {
+		t.Fatalf("before: %+v, after: %+v", before, after)
 	}
 }

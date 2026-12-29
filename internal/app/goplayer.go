@@ -263,6 +263,10 @@ func (s engineStream) Load(url string, cue audio.Cue) error {
 	return nil
 }
 
+func (s engineStream) StageQuality(ctx context.Context, src player.Source, q settings.Quality) audio.Replacement {
+	return engine.StageQuality(ctx, s.e, s.a.proxy, src.Track, src.URL, q)
+}
+
 func (s engineStream) Crossfade(url string, d time.Duration, cue audio.Cue) error {
 	if err := s.e.Crossfade(url, d, cue); err != nil {
 		return err

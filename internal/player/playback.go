@@ -248,7 +248,7 @@ func (p *Player) ToggleMute() {
 // the speed of its kind.
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
-		p.checkPreload()
+		defer p.checkQuality()
 		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
 			p.cancelFallback()
 			f.exhausted()
@@ -564,6 +564,9 @@ func (p *Player) loadStream(src Source, start time.Duration, autoplay bool) {
 	p.knowReady(src)
 	p.loadAudio(src, p.cue(start, autoplay), false)
 	p.readySurround()
+	if p.qualityPending {
+		p.switchQuality()
+	}
 }
 
 // setLive tells whether the current track is a live stream, which has no
@@ -641,6 +644,7 @@ func (p *Player) fail(message string) {
 // onStreamError takes in a stream the engine can't play on, and tries it
 // again where it stopped.
 func (p *Player) onStreamError(message string) {
+	p.cancelQuality()
 	if p.failedFallbackStream() {
 		return
 	}
@@ -771,6 +775,9 @@ func (p *Player) onProgress() {
 		// the next track, which the engine let go of, is prepared again.
 		p.retry.n = 0
 		p.prefetched = ""
+		if p.qualityPending {
+			p.switchQuality()
+		}
 	}
 	// A track of no length counts once it played countAfter, as it has no
 	// half: a live stream, or one its list didn't tell the length of, as
@@ -893,6 +900,9 @@ func (p *Player) fadeEnded() {
 	}
 	p.crossfading = false
 	p.toSurround() // 5.1 audio made ready during the fade
+	if p.qualityPending {
+		p.switchQuality()
+	}
 }
 
 // crossfadeTo plays next while the current track fades out, over fade. A
@@ -909,6 +919,9 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 			p.s.SeekRevision != seek || !p.pluginValid(src) || time.Duration(p.svc.Settings().Crossfade)*time.Second != fade {
 			// Reconsider the current queue and settings on the next progress tick.
 			p.crossfading = false
+			if p.qualityPending {
+				p.switchQuality()
+			}
 			return
 		}
 		p.after(fade, p.fadeEnded)
@@ -1286,6 +1299,7 @@ func (p *Player) Ended() { p.do(p.onEnded) }
 // (#456). That try failed then, unless it resumed near the end the track
 // had before it broke: the try's own length can be the cut file's.
 func (p *Player) onEnded() {
+	p.cancelQuality()
 	if p.failedFallbackStream() {
 		return
 	}
