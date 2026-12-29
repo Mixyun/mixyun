@@ -169,6 +169,7 @@ type SuggestionsFunc func(ctx context.Context, query string) (media.Suggestions,
 
 // Options are the optional capabilities a source declares.
 type Options struct {
+	Comments          CommentsFunc
 	AvailabilityBatch func(context.Context, []string) ([]Availability, error)
 	Metadata          func(context.Context, string) (Metadata, error)
 	MetadataBatch     func(context.Context, []string) ([]Metadata, error)
@@ -196,6 +197,9 @@ type Options struct {
 
 // Entry is a registered source.
 type Entry struct {
+	Comments          bool
+	comments          CommentsFunc
+	MetadataBatch     bool
 	Availability      bool
 	availabilityBatch func(context.Context, []string) ([]Availability, error)
 	access            map[string]cachedAccess
@@ -320,7 +324,8 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 		return nil, err
 	}
 	source := media.PluginSource(plugin, id)
-	entry := &Entry{Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
+	entry := &Entry{Comments: opt.Comments != nil, comments: opt.Comments, MetadataBatch: opt.MetadataBatch != nil,
+		Availability: opt.AvailabilityBatch != nil, availabilityBatch: opt.AvailabilityBatch, Metadata: opt.Metadata != nil || opt.MetadataBatch != nil, metadata: opt.Metadata, metadataBatch: opt.MetadataBatch, Source: source, Plugin: plugin, ID: id, Name: name, Hosts: normalizedHosts,
 		SelectQuality: opt.SelectQuality, Lyrics: opt.Lyrics != nil, Album: opt.Album != nil, Artist: opt.Artist != nil,
 		Playlist: opt.Playlist != nil, Radio: opt.Radio != nil, Suggestions: opt.Suggestions != nil,
 		Roam: opt.Roam != nil, search: search, resolve: resolve, lyrics: opt.Lyrics, album: opt.Album, artist: opt.Artist,
@@ -395,7 +400,8 @@ func (r *Registry) List() []Entry {
 }
 
 func publicEntry(entry *Entry) Entry {
-	return Entry{Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
+	return Entry{Comments: entry.Comments, MetadataBatch: entry.MetadataBatch,
+		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
 		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
@@ -423,53 +429,34 @@ func (r *Registry) SearchCatalog(ctx context.Context, source media.Source, query
 	if query == "" {
 		return emptySearch(), nil
 	}
-	return r.searchPage(ctx, source, query, 0, nil)
+	return r.searchPage(ctx, source, query, pageTrail{})
 }
 
 func emptySearch() media.SearchResults {
 	return media.SearchResults{Tracks: []media.Track{}, Playlists: []media.Playlist{}}
 }
 
-const maxSearchPages = 20
-
-func (r *Registry) searchPage(ctx context.Context, source media.Source, query string, revision uint64, cursors []string) (media.SearchResults, error) {
-	if err := ctx.Err(); err != nil {
-		return emptySearch(), err
-	}
-	entry, rev, err := r.accountEntry(source)
+func (r *Registry) searchPage(ctx context.Context, source media.Source, query string, p pageTrail) (media.SearchResults, error) {
+	entry, p, err := p.begin(ctx, r, source)
 	if err != nil {
 		return emptySearch(), err
 	}
-	if len(cursors) > 0 && revision != rev {
-		return emptySearch(), ErrAccountChanged
-	}
-	cursor := ""
-	if len(cursors) > 0 {
-		cursor = cursors[len(cursors)-1]
-	}
-	page, err := entry.search(ctx, query, cursor)
+	page, err := entry.search(ctx, query, p.cursor())
 	if err != nil {
 		return emptySearch(), err
 	}
 	out := emptySearch()
 	out.Tracks = sanitizeTracks(entry, page.Tracks, MaxSearchTracks)
-	if entry.Playlist && len(cursors) == 0 {
+	if entry.Playlist && p.cursor() == "" {
 		out.Playlists = playlistSummaries(entry, page.Playlists, MaxSearchTracks)
 	}
-	next := page.NextCursor
-	if len(out.Tracks) > 0 && len(cursors)+1 < maxSearchPages && next != "" && !slices.Contains(cursors, next) {
-		history := append(slices.Clip(cursors), next)
-		out.NextTracks = func(ctx context.Context) (media.SearchResults, error) {
-			return r.searchPage(ctx, source, query, rev, history)
-		}
+	if next, ok := p.advance(page.NextCursor); ok && len(out.Tracks) > 0 {
+		out.NextTracks = func(ctx context.Context) (media.SearchResults, error) { return r.searchPage(ctx, source, query, next) }
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := p.checkLocked(ctx, r, entry); err != nil {
 		return emptySearch(), err
-	}
-	if r.bySource[source] != entry || entry.accountRevision != rev {
-		return emptySearch(), ErrAccountChanged
 	}
 	if len(out.Tracks) > 0 {
 		r.rememberTracksLocked(out.Tracks)

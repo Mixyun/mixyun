@@ -29,10 +29,10 @@ func TestSearchPagesBoundAndAccount(t *testing.T) {
 	}
 	defer remove()
 	page, err := r.SearchCatalog(t.Context(), src, "query")
-	for err == nil && page.NextTracks != nil && calls <= maxSearchPages {
+	for err == nil && page.NextTracks != nil && calls <= maxSourcePages {
 		page, err = page.NextTracks(t.Context())
 	}
-	if err != nil || page.NextTracks != nil || calls != maxSearchPages {
+	if err != nil || page.NextTracks != nil || calls != maxSourcePages {
 		t.Fatalf("%d pages, err %v", calls, err)
 	}
 	first, err := r.SearchCatalog(t.Context(), src, "query")
@@ -46,7 +46,7 @@ func TestSearchPagesBoundAndAccount(t *testing.T) {
 	if _, ok := r.LookupTrack(media.ID(src, strconv.Itoa(calls))); ok {
 		t.Fatal("stale result cached")
 	}
-	if _, err := first.NextTracks(t.Context()); !errors.Is(err, ErrAccountChanged) || calls != maxSearchPages+2 {
+	if _, err := first.NextTracks(t.Context()); !errors.Is(err, ErrAccountChanged) || calls != maxSourcePages+2 {
 		t.Fatalf("after sign out: %v (%d calls)", err, calls)
 	}
 }

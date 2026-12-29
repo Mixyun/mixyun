@@ -314,12 +314,28 @@ export type SourceErrorCode =
   | "RATE_LIMITED" | "NOT_FOUND" | "UNAVAILABLE" | "PERMISSION_DENIED"
   | "UNSUPPORTED" | "INVALID_RESPONSE" | "PLUGIN_ERROR";
 
-/** Each continuation asks the same source for more songs, with the same query. */
-export interface SourceSearchOptions {
+/** Each continuation requests another page from the same source. */
+export interface SourcePageOptions {
   limit: number;
   /** Absent on the first page. Pass opaque cursors through unchanged. */
   cursor?: string;
 }
+export type SourceSearchOptions = SourcePageOptions;
+
+/** Read-only, plain-text comments for a single recording. */
+export interface SourceCommentPage {
+  items: {
+    /** Stable within this recording. Use a string to preserve large IDs. */
+    id: string;
+    author: string;
+    text: string;
+    /** Unix milliseconds. */
+    timeMs?: number;
+    likes?: number;
+  }[];
+  nextCursor?: string;
+}
+
 export type SourceSearchResult = Track[] | {
   tracks: Track[];
   playlists?: Playlist[];
@@ -458,6 +474,8 @@ export interface MixMusicAPI {
         durationMs?: number;
       }>;
       lyrics?(track: Track): Lyrics | null | Promise<Lyrics | null>;
+      /** Read newest comments by source-local track ID. No profile or media URLs. */
+      comments?(id: string, options: SourcePageOptions): SourceCommentPage | Promise<SourceCommentPage>;
       /** Optional: open an album of this source. Tracks use source-local ids. */
       album?(id: string): Album | Promise<Album>;
       /** Optional: open an artist of this source. Tracks use source-local ids. */

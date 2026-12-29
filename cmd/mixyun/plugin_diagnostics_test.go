@@ -42,7 +42,7 @@ func TestPluginDiagnosticsSnapshot(t *testing.T) {
 	tt := tester(t, s)
 	show(s, tt, "/settings/plugins")
 	click(t, s, tt, locales.PluginDiagnosticsTitle("Example"))
-	if !tt.HasText(locales.PluginDiagnosticsState("running")) {
+	if !tt.HasText(locales.PluginDiagnosticsState("running")) || !tt.HasText("search, resolve") {
 		t.Fatal(tt.Texts())
 	}
 	if _, err := s.a.PluginSources().SearchCatalog(t.Context(), media.PluginSource(id, "demo"), "private-query"); err == nil {

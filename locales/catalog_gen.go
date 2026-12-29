@@ -20418,6 +20418,78 @@ func (msgs Messages) PlaylistReadWaitingThen(n string, does string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingThen", map[string]any{"n": n, "does": does})
 }
 
+// PluginCommentsAnonymous says "Anonymous"
+// in the language the app shows.
+func PluginCommentsAnonymous() string {
+	return Catalog.Say("pluginCommentsAnonymous", nil)
+}
+
+// PluginCommentsAnonymous says "Anonymous"
+// in the language of msgs.
+func (msgs Messages) PluginCommentsAnonymous() string {
+	return Catalog.Format(msgs.locale, "pluginCommentsAnonymous", nil)
+}
+
+// PluginCommentsEmpty says "No comments yet."
+// in the language the app shows.
+func PluginCommentsEmpty() string {
+	return Catalog.Say("pluginCommentsEmpty", nil)
+}
+
+// PluginCommentsEmpty says "No comments yet."
+// in the language of msgs.
+func (msgs Messages) PluginCommentsEmpty() string {
+	return Catalog.Format(msgs.locale, "pluginCommentsEmpty", nil)
+}
+
+// PluginCommentsFailed says "Couldn’t load comments."
+// in the language the app shows.
+func PluginCommentsFailed() string {
+	return Catalog.Say("pluginCommentsFailed", nil)
+}
+
+// PluginCommentsFailed says "Couldn’t load comments."
+// in the language of msgs.
+func (msgs Messages) PluginCommentsFailed() string {
+	return Catalog.Format(msgs.locale, "pluginCommentsFailed", nil)
+}
+
+// PluginCommentsLikes says "Likes: {n}"
+// in the language the app shows.
+func PluginCommentsLikes(n string) string {
+	return Catalog.Say("pluginCommentsLikes", map[string]any{"n": n})
+}
+
+// PluginCommentsLikes says "Likes: {n}"
+// in the language of msgs.
+func (msgs Messages) PluginCommentsLikes(n string) string {
+	return Catalog.Format(msgs.locale, "pluginCommentsLikes", map[string]any{"n": n})
+}
+
+// PluginCommentsMenu says "Song comments"
+// in the language the app shows.
+func PluginCommentsMenu() string {
+	return Catalog.Say("pluginCommentsMenu", nil)
+}
+
+// PluginCommentsMenu says "Song comments"
+// in the language of msgs.
+func (msgs Messages) PluginCommentsMenu() string {
+	return Catalog.Format(msgs.locale, "pluginCommentsMenu", nil)
+}
+
+// PluginCommentsTitle says "Latest comments · {source}"
+// in the language the app shows.
+func PluginCommentsTitle(source string) string {
+	return Catalog.Say("pluginCommentsTitle", map[string]any{"source": source})
+}
+
+// PluginCommentsTitle says "Latest comments · {source}"
+// in the language of msgs.
+func (msgs Messages) PluginCommentsTitle(source string) string {
+	return Catalog.Format(msgs.locale, "pluginCommentsTitle", map[string]any{"source": source})
+}
+
 // PluginDiagnosticsCopied says "Plugin diagnostics copied."
 // in the language the app shows.
 func PluginDiagnosticsCopied() string {
@@ -20464,6 +20536,18 @@ func PluginDiagnosticsReason(code string) string {
 // in the language of msgs.
 func (msgs Messages) PluginDiagnosticsReason(code string) string {
 	return Catalog.Format(msgs.locale, "pluginDiagnosticsReason", map[string]any{"code": code})
+}
+
+// PluginDiagnosticsSource says "Source {id}"
+// in the language the app shows.
+func PluginDiagnosticsSource(id string) string {
+	return Catalog.Say("pluginDiagnosticsSource", map[string]any{"id": id})
+}
+
+// PluginDiagnosticsSource says "Source {id}"
+// in the language of msgs.
+func (msgs Messages) PluginDiagnosticsSource(id string) string {
+	return Catalog.Format(msgs.locale, "pluginDiagnosticsSource", map[string]any{"id": id})
 }
 
 // PluginDiagnosticsState says "{state, select, running {Running} starting {Starting} failed {Failed} other {Stopped}}"

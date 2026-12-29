@@ -4903,6 +4903,26 @@
       }
     }
   },
+  "pluginCommentsAnonymous": "Anonymous",
+  "pluginCommentsEmpty": "No comments yet.",
+  "pluginCommentsFailed": "Couldn’t load comments.",
+  "pluginCommentsLikes": "Likes: {n}",
+  "@pluginCommentsLikes": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginCommentsMenu": "Song comments",
+  "pluginCommentsTitle": "Latest comments · {source}",
+  "@pluginCommentsTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "pluginDiagnosticsCopied": "Plugin diagnostics copied.",
   "pluginDiagnosticsCounts": "{calls} calls · {failures} failed · {pending} pending · avg {average}",
   "@pluginDiagnosticsCounts": {
@@ -4926,6 +4946,14 @@
   "@pluginDiagnosticsReason": {
     "placeholders": {
       "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDiagnosticsSource": "Source {id}",
+  "@pluginDiagnosticsSource": {
+    "placeholders": {
+      "id": {
         "type": "String"
       }
     }

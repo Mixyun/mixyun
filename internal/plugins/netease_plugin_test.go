@@ -38,6 +38,7 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	var injectFailure, nextPage atomic.Bool
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
+	var commentsRead atomic.Int32
 	var changes atomic.Int32
 	var confirmations atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +86,15 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 				fmt.Fprint(w, `{"code":200,"ids":[]}`)
 			} else {
 				fmt.Fprintf(w, `{"code":200,"ids":[%s]}`, songID)
+			}
+		case "/weapi/v1/resource/comments/R_SO_4_" + songID:
+			if _, err := r.Cookie("MUSIC_U"); err == nil {
+				t.Error("sent private cookie")
+			}
+			if commentsRead.Add(1) == 1 {
+				fmt.Fprint(w, `{"code":200,"more":true,"comments":[{"commentId":1,"content":"First"}]}`)
+			} else {
+				fmt.Fprint(w, `{"code":200,"comments":[{"commentId":2,"content":"Second"}]}`)
 			}
 		case "/weapi/user/playlist":
 			fmt.Fprint(w, `{"code":200,"playlist":[{"id":100,"name":"Favorites","trackCount":1,"creator":{"userId":7,"nickname":"Listener"}}]}`)
@@ -202,6 +212,15 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("next page: %+v, %v", next, err)
 	}
 	track := tracks[0]
+	comments, err := h.a.PluginSources().TrackComments(t.Context(), track)
+	if err != nil || len(comments.Items) != 1 || comments.Items[0].Text != "First" || comments.Next == nil {
+		t.Fatalf("comments: %+v %v", comments, err)
+	}
+	more, err := comments.Next(t.Context())
+	if err != nil || len(more.Items) != 1 || more.Items[0].Text != "Second" || more.Next != nil {
+		t.Fatalf("more comments: %+v %v", more, err)
+	}
+
 	if track.ID != "pl:netease/netease:"+songID || track.Source != source || track.Title != "晴天" ||
 		track.DurationMs != 269000 || len(track.Artwork) != 2 || track.Artwork[0].URL != "https://p1.music.126.net/cover.jpg?param=120y120" {
 		t.Fatalf("track = %+v", track)
