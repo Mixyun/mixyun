@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -26,7 +27,7 @@ import (
 
 const (
 	// tasteLabels is how many names show on the map at most.
-	tasteLabels = 24
+	tasteLabels = 12
 	// tasteListed is how many constellations the list beside the map shows
 	// at most, besides the groups of one artist, which it leaves out.
 	tasteListed = 8
@@ -86,14 +87,17 @@ func (s *shell) tasteOf(span library.TasteRange) *tasteState {
 	return t
 }
 
-// constellation is the colour of the constellation numbered g: the theme's
-// four tile colours, and a shade of each.
+// Use the theme accent and soften the secondary tile colours towards it.
 func (k *look) constellation(g int) style.Color {
-	c := k.tile(g)
-	if g%8 >= 4 {
-		c = c.Mix(k.text, 0.4)
+	c := k.accent
+	if g%4 != 0 {
+		c = k.tile(g).Mix(k.accent, .28)
 	}
-	return c
+	if g%8 >= 4 {
+		c = c.Mix(k.muted, .35)
+	}
+
+	return c.Mix(k.text, .28)
 }
 
 // tasteGroupName names a constellation after its most played artist.
@@ -145,12 +149,25 @@ func (s *shell) statsTaste(span library.TasteRange) {
 				s.tasteListing(t)
 				return
 			}
-			ui.Text(locales.StatsTasteLegend()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.Margin(0, 0, 12))
-			ui.Row().Style(style.Gap(24), style.Wrap(true), style.Align(style.Start), style.Margin(0, 0, 36)).Children(func() {
-				ui.Column().Style(style.Grow(2), style.Basis(420), style.MinWidth(0)).Children(func() { s.tasteMap(t) })
-				if len(m.Groups[0].Members) > 1 {
-					ui.Column().Style(style.Grow(1), style.Basis(222), style.MinWidth(0), style.Gap(6)).Children(func() { s.tasteGroups(t) })
+			// The plot and the group key share a surface. Stack them when the
+			// available pane is narrow, including in a split desktop window.
+			ui.DynamicOn(func() bool { return s.paneWidth()-2*k.gutter < 680 }, func(narrow bool) {
+				axis := style.Horizontal
+				if narrow {
+					axis = style.Vertical
 				}
+				ui.Box().Style(style.Direction(axis), style.Align(style.Stretch), style.Background(k.surface), style.Radius(k.radiusSm), style.Margin(0, 0, 36)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() { s.tasteMap(t) })
+					if len(m.Groups[0].Members) > 1 {
+						side := ui.Column().Style(style.MinWidth(0), style.Padding(16), style.Gap(4), style.BorderColor(k.border))
+						if narrow {
+							side.Style(style.BorderWidth(1, 0, 0, 0), style.Padding(12, 8, 8))
+						} else {
+							side.Style(style.Width(276), style.NoShrink(true), style.BorderWidth(0, 0, 0, 1))
+						}
+						side.Children(func() { s.tasteGroups(t) })
+					}
+				})
 			})
 		})
 	})
@@ -160,14 +177,18 @@ func (s *shell) statsTaste(span library.TasteRange) {
 // star the pointer is on or the keys went to.
 func (s *shell) tasteMap(t *tasteState) {
 	c := ui.Current()
-	k := &s.lk
 	m := t.m
 	over, focus, group, hover := t.over, t.focus, t.group, t.hover
 	n := len(m.Stars)
 	keys := locales.StatsTasteKeys()
 	// The map reads left to right in every language, as it draws.
-	plot := ui.Box().Key("stats-taste").Direction(ui.LeftToRight).Style(style.Width(style.Fill), style.AspectRatio(float32(taste.FieldW)/taste.FieldH), style.MinHeight(284), style.MaxWidth(900), style.Radius(k.radiusSm), style.Background(k.surface)).
-		Label(locales.StatsTasteLabel(n)).Description(keys).Focusable()
+	// Sparse histories need less vertical space than a full field.
+	ratio, low, high := float32(taste.FieldW)/taste.FieldH, float32(290), float32(500)
+	if n <= 8 {
+		ratio, low, high = 2.5, 204, 300
+	}
+	plot := ui.Box().Key("stats-taste").Direction(ui.LeftToRight).Style(style.Width(style.Fill), style.AspectRatio(ratio), style.MinHeight(low), style.MaxHeight(high), style.Grow(1)).
+		Label(locales.StatsTasteLabel(n)).Description(locales.StatsTasteHint() + " " + keys).Focusable()
 	var covers []*ui.Bitmap
 	s.tasteCovers(plot, m, func(cs []*ui.Bitmap) { covers = cs; plot.Repaint() })
 	lit := func() int {
@@ -308,42 +329,76 @@ func tasteReason(l taste.Link) string {
 	return strings.Join(parts, " · ")
 }
 
+// Show a sample of each type of link in the space used by the selection.
+func (s *shell) tasteLegend() {
+	k := &s.lk
+	ui.Row().Style(style.Gap(16), style.Wrap(true)).Children(func() {
+		for i, label := range []string{locales.StatsTasteShared(), locales.StatsTasteAdjacent()} {
+			ui.Row().Style(style.Gap(6)).Children(func() {
+				ui.Box().Style(style.Width(22), style.Height(12), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+					var path ui.Path
+					path.MoveTo(r.X, r.Y+6).LineTo(r.X+r.W, r.Y+6)
+					if i == 1 {
+						path.Dash(0, 4, 3)
+					}
+					p.StrokePath(&path, 1.5, k.muted)
+				})
+				ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+			})
+		}
+		ui.Text(locales.StatsTasteLegend()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
+	})
+}
+
 func (s *shell) tasteDetails(t *tasteState) {
 	m, k := t.m, &s.lk
-	ui.Column().Style(style.Gap(5), style.Margin(10, 0, 0), style.MinHeight(62)).Children(func() {
+	ui.Column().Style(style.Padding(10, 16), style.Gap(6), style.MinHeight(66), style.Justify(style.Center), style.BorderColor(k.border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Dynamic(func() {
-			at, edge := t.over.Get(), t.edge.Get()
+			at, edge, g := t.over.Get(), t.edge.Get(), t.group.Get()
 			if at == 0 {
 				at = t.focus.Get()
 			}
-			line, note := locales.StatsTasteHint(), ""
+			if at == 0 && edge == 0 && g == 0 {
+				s.tasteLegend()
+				return
+			}
+			var line, note string
 			if at > 0 {
 				line, note = tasteTip(m, at-1)
 			} else if edge > 0 {
 				l := m.Links[edge-1]
 				line = m.Stars[l.A].Artist.Name + " × " + m.Stars[l.B].Artist.Name
 				note = tasteReason(l)
-			} else if g := t.group.Get(); g > 0 {
+			} else {
 				line = tasteGroupName(m, g-1) + " · " + locales.StatsTasteMembers(len(m.Groups[g-1].Members))
+				var names []string
+				for _, idx := range m.Groups[g-1].Members {
+					names = append(names, m.Stars[idx].Artist.Name)
+				}
+				note = strings.Join(names, ", ")
 			}
-			ui.Text(line).Style(style.FontSize(k.smallSize()), style.FontWeight(550))
-			if note != "" {
-				ui.Text(note).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
-			}
-			ui.Row().Style(style.Gap(16), style.Wrap(true)).Children(func() {
+			ui.Row().Style(style.Gap(12), style.Wrap(true)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Basis(210), style.MinWidth(0), style.Gap(4)).Children(func() {
+					ui.Text(line).Style(style.FontSize(k.bodySize()), style.FontWeight(600)).Tooltip(line)
+					if note != "" {
+						ui.Text(note).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(g > 0)).Tooltip(note)
+					}
+				})
 				if at > 0 && at == t.focus.Get() && m.Stars[at-1].Artist.ID != "" {
 					s.link("taste-open", locales.StatsTasteOpen()).OnClick(func() { s.openTasteStar(m, at-1) })
 				}
-				if edge > 0 && at == 0 {
-					l := m.Links[edge-1]
-					for _, i := range []int{l.A, l.B} {
-						s.link("taste-end-"+count(i), m.Stars[i].Artist.Name).OnClick(func() { t.clear(); t.focus.Set(i + 1) })
-					}
-				}
-				if t.focus.Get() > 0 || edge > 0 || t.group.Get() > 0 {
+				if t.focus.Get() > 0 || edge > 0 || g > 0 {
 					s.link("taste-clear", locales.StatsTasteClear()).OnClick(t.clear)
 				}
 			})
+			if edge > 0 && at == 0 {
+				l := m.Links[edge-1]
+				ui.Row().Style(style.Gap(16), style.Wrap(true)).Children(func() {
+					for _, i := range []int{l.A, l.B} {
+						s.link("taste-end-"+count(i), m.Stars[i].Artist.Name).Style(style.MaxWidth(style.Fill), style.MinWidth(0), style.SingleLine(true)).OnClick(func() { t.clear(); t.focus.Set(i + 1) })
+					}
+				})
+			}
 		})
 	})
 }
@@ -373,10 +428,6 @@ func (t *tasteState) reveal(p *ui.Painter, still bool) float32 {
 	p.AnimationFrame()
 	return f * f * (3 - 2*f)
 }
-
-// tasteGlow is the alpha of the rings around a star, which the point's
-// glow is made of.
-var tasteGlow = [...]float32{0.10, 0.18}
 
 // paintTaste draws the map in r: the links, then the stars, whose names
 // show for the most played that fit. A constellation lit, by a click or
@@ -422,10 +473,10 @@ func (s *shell) paintTaste(p *ui.Painter, r ui.Rect, t *tasteState, covers []*ui
 		for index, l := range m.Links {
 			a, b := m.Stars[l.A], m.Stars[l.B]
 			ink := k.muted
-			alpha := 0.12 + 0.5*float32(math.Sqrt(float64(l.Strength)))
+			alpha := 0.20 + 0.5*float32(math.Sqrt(float64(l.Strength)))
 			if a.Group == b.Group {
 				ink = k.constellation(a.Group)
-				alpha = max(alpha, 0.2)
+				alpha = max(alpha, 0.32)
 			}
 			alpha *= min(1, max(0, (shown-0.4)/0.6))
 			if lit >= 0 && (a.Group != lit || b.Group != lit) {
@@ -433,7 +484,7 @@ func (s *shell) paintTaste(p *ui.Painter, r ui.Rect, t *tasteState, covers []*ui
 			}
 			x0, y0 := at(l.A)
 			x1, y1 := at(l.B)
-			width := float32(1.3)
+			width := float32(1.25)
 			if lit < 0 && (selected > 0 || edge > 0) {
 				if selected > 0 && (l.A == selected-1 || l.B == selected-1) || selected == 0 && edge == index+1 {
 					alpha, width = .95, 2.3
@@ -462,43 +513,54 @@ func (s *shell) paintTaste(p *ui.Painter, r ui.Rect, t *tasteState, covers []*ui
 			if rad <= 0 {
 				continue
 			}
+			// Leave an air gap around covers and a thin outline in the group
+			// colour. Uncached artists use the same geometry, with a single dot
+			// for small stars and a tinted disc for the larger ones.
+			circle := func(v float32) ui.Rect { return ui.Rect{X: x - v, Y: y - v, W: 2 * v, H: 2 * v} }
+			p.Fill(circle(rad+2), k.surface, rad+2)
 			if selected == i+1 {
-				p.Border(ui.Rect{X: x - rad - 4, Y: y - rad - 4, W: 2*rad + 8, H: 2*rad + 8}, k.text, 1.5, rad+4)
-				ink = ink.Mix(k.text, 0.3)
+				p.Border(circle(rad+4), k.text, 1.5, rad+4)
 			}
-			if i < len(covers) && covers[i] != nil {
-				box := ui.Rect{X: x - rad, Y: y - rad, W: 2 * rad, H: 2 * rad}
-				p.Fill(box, k.surface3, rad)
-				p.Clip(box, rad, func() { p.Image(covers[i], box, ui.Cover) })
-				p.Border(box, ink.Alpha(fade), 2, rad)
+			if i < len(covers) && covers[i] != nil && rad >= 6 {
+				inner := rad - 3
+				box := circle(inner)
+				p.Clip(box, inner, func() { p.Image(covers[i], box, ui.Cover) })
 				if fade < 1 {
-					p.Fill(box, k.surface.Alpha(0.7), rad)
+					p.Fill(box, k.surface.Alpha(.8), inner)
 				}
-				continue
+				p.Border(circle(rad), ink.Alpha(.9*fade), 1.3, rad)
+			} else if rad >= 10 {
+				p.Fill(circle(rad), ink.Alpha(.15*fade), rad)
+				p.Border(circle(rad), ink.Alpha(.72*fade), 1.25, rad)
+				if shown >= 1 {
+					initial, _ := utf8.DecodeRuneInString(strings.TrimSpace(st.Artist.Name))
+					text := p.ShapeText(strings.ToUpper(string(initial)), style.Of(style.FontWeight(600), style.FontSize(min(rad*1.08, k.subtitleSize()))), 0)
+					p.Text(text, x-text.Width/2, y-text.Height/2, ink.Mix(k.text, .26).Alpha(fade))
+				}
+			} else {
+				p.Fill(circle(rad), ink.Alpha(fade), rad)
 			}
-			for g, a := range tasteGlow {
-				ring := rad * (2.2 - float32(g)*0.7)
-				p.Fill(ui.Rect{X: x - ring, Y: y - ring, W: 2 * ring, H: 2 * ring}, ink.Alpha(a*fade), ring)
-			}
-			p.Fill(ui.Rect{X: x - rad, Y: y - rad, W: 2 * rad, H: 2 * rad}, ink.Alpha(fade), rad)
 		}
 		if shown < 1 {
 			return
 		}
-		size := k.captionSize()
+		size := k.smallSize()
 		key := ui.Rect{W: r.W, H: r.H}
-		labelStyle := style.Of(style.FontSize(size), style.SingleLine(true))
-		maxWidth := min(160, r.W*.32)
+		labelStyle := style.Of(style.FontSize(size), style.FontWeight(500), style.SingleLine(true))
+		maxWidth := min(136, r.W*.26)
 		if t.names == nil || t.namesFor != key || t.namesSize != size {
-			width := func(name string) float32 { return min(maxWidth, p.ShapeText(name, labelStyle, 0).Width) }
-			t.names, t.namesFor, t.namesSize = m.Labelled(tasteLabels, r.W/taste.FieldW, r.H/taste.FieldH, width, size*1.4), key, size
+			limit := min(tasteLabels, max(5, int(r.W/56)))
+			width := func(name string) float32 { return min(maxWidth, p.ShapeText(name, labelStyle, 0).Width) + 6 }
+			t.names, t.namesFor, t.namesSize = m.Labelled(limit, r.W/taste.FieldW, r.H/taste.FieldH, width, size*1.4), key, size
 		}
 		for _, l := range t.names {
 			if dim(l.Star) < 1 {
 				continue
 			}
 			text := p.ShapeText(m.Stars[l.Star].Artist.Name, labelStyle, maxWidth)
-			p.Text(text, r.X+l.X, r.Y+l.Y, k.text)
+			x, y := r.X+l.X, r.Y+l.Y
+			p.Fill(ui.Rect{X: x, Y: y, W: text.Width + 6, H: text.Height}, k.surface, 3)
+			p.Text(text, x+3, y, k.text)
 		}
 	})
 }
@@ -510,7 +572,10 @@ func (s *shell) paintTaste(p *ui.Painter, r ui.Rect, t *tasteState, covers []*ui
 func (s *shell) tasteGroups(t *tasteState) {
 	k := &s.lk
 	m := t.m
-	ui.Text(locales.StatsTasteConstellations()).Style(style.FontSize(k.bodySize()), style.FontWeight(style.Weight(k.leadWeight())))
+	ui.Row().Style(style.Margin(0, 10, 8)).Children(func() {
+		ui.Text(locales.StatsTasteConstellations()).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.Grow(1))
+		ui.Text(locales.StatsTasteMembers(len(m.Stars))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"))
+	})
 	shown := 0
 	for g, grp := range m.Groups {
 		if len(grp.Members) < 2 || shown == tasteListed {
@@ -522,9 +587,9 @@ func (s *shell) tasteGroups(t *tasteState) {
 			more = append(more, m.Stars[i].Artist.Name)
 		}
 		title, members := tasteGroupName(m, g), locales.StatsTasteMembers(len(grp.Members))
-		listed := strings.Join(more, ", ")
+		listed := strings.Join(more, "  ·  ")
 		on := func() bool { return t.group.Get() == g+1 }
-		row := s.buttonBase().Key("stats-taste-group-"+strconv.Itoa(g)).Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Gap(10), style.Padding(8, 10), style.Radius(k.radiusSm), style.Cursor(style.CursorPointer),
+		row := s.buttonBase().Key("stats-taste-group-"+strconv.Itoa(g)).Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Gap(10), style.Padding(12, 10), style.Radius(k.radiusSm), style.Cursor(style.CursorPointer),
 			style.Background(func() style.Color {
 				if on() {
 					return k.surface3
@@ -549,11 +614,13 @@ func (s *shell) tasteGroups(t *tasteState) {
 			}
 		})
 		row.Children(func() {
-			ui.Box().Style(style.Width(10), style.Height(10), style.NoShrink(true), style.Radius(5), style.Background(k.constellation(g)), style.Margin(5, 0, 0))
-			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-				ui.Text(title).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.SingleLine(true))
-				ui.Text(listed).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
-				ui.Text(members).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+			ui.Box().Style(style.Width(9), style.Height(9), style.NoShrink(true), style.Radius(5), style.Background(k.constellation(g)), style.Margin(6, 0, 0))
+			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4)).Children(func() {
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					ui.Text(title).Style(style.FontSize(k.bodySize()), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+					ui.Text(members).Style(style.FontSize(k.smallSize()), style.FontFeatures("tnum"), style.TextColor(k.muted), style.NoShrink(true))
+				})
+				ui.Text(listed).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 			})
 		})
 	}
@@ -562,15 +629,20 @@ func (s *shell) tasteGroups(t *tasteState) {
 // The list includes singletons and provides a non-spatial route to each artist.
 func (s *shell) tasteListing(t *tasteState) {
 	m, k := t.m, &s.lk
-	ui.Column().Style(style.Gap(12), style.Margin(0, 0, 36)).Children(func() {
+	ui.Column().Style(style.Gap(16), style.Margin(0, 0, 36)).Children(func() {
 		for g, grp := range m.Groups {
-			ui.Column().Key("stats-taste-list-" + strconv.Itoa(g)).Style(style.Gap(3)).Children(func() {
-				ui.Text(tasteGroupName(m, g)+" · "+locales.StatsTasteMembers(len(grp.Members))).Style(style.FontSize(k.bodySize()), style.FontWeight(600))
+			ui.Column().Key("stats-taste-list-" + strconv.Itoa(g)).Children(func() {
+				ui.Row().Style(style.Gap(10), style.Padding(10, 12), style.Radius(k.radiusSm), style.Background(k.surface)).Children(func() {
+					ui.Box().Style(style.Width(9), style.Height(9), style.NoShrink(true), style.Radius(5), style.Background(k.constellation(g)))
+					ui.Text(tasteGroupName(m, g)).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+					ui.Text(locales.StatsTasteMembers(len(grp.Members))).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.NoShrink(true))
+				})
 				for _, i := range grp.Members {
 					st := m.Stars[i]
 					label := locales.StatsArtistPlays(st.Artist.Name, st.Plays)
-					s.buttonBase().Label(label).Style(style.Padding(4, 6), style.MinHeight(32), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), style.Hover(style.Background(k.surface2))).OnClick(func() { t.clear(); t.focus.Set(i + 1); t.list.Set(false) }).Children(func() {
-						ui.Text(label).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
+					s.buttonBase().Label(label).Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Padding(0, 12), style.Gap(10), style.MinHeight(44), style.Width(style.Fill), style.Radius(k.radiusSm), style.Cursor(style.CursorPointer), style.Hover(style.Background(k.surface2))).OnClick(func() { t.clear(); t.focus.Set(i + 1); t.list.Set(false) }).Children(func() {
+						ui.Text(st.Artist.Name).Style(style.FontSize(k.bodySize()), style.Grow(1), style.SingleLine(true), style.MinWidth(0))
+						ui.Text(locales.RecapPlays(st.Plays)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 					})
 				}
 			})

@@ -126,7 +126,7 @@ func TestTasteMap(t *testing.T) {
 	click(t, s, tt, s.lk.sentence(locales.StatsTasteShowList()))
 	tt.Advance(time.Second)
 	for _, want := range []string{locales.StatsArtistPlays("Alpha", 3), locales.StatsArtistPlays("Delta", 1)} {
-		if !tt.HasText(want) {
+		if _, ok := tt.Find(want); !ok {
 			t.Errorf("the list lacks %q: %q", want, tt.Texts())
 		}
 	}
@@ -468,5 +468,31 @@ func TestTasteChangeYear(t *testing.T) {
 	click(t, s, tt, "2026")
 	if got := len(tasteMap(t, s, tt).Stars); got != 4 {
 		t.Fatalf("2026 has %d stars on return", got)
+	}
+}
+
+// A narrow pane moves the key below the plot without losing a selection.
+func TestTasteResponsiveKey(t *testing.T) {
+	s := tasteShell(t, tastePlays())
+	s.panel = ""
+	tt := testerOf(t, s, 1280, 3200)
+	t.Cleanup(tt.Close)
+	showTaste(s, tt)
+	tasteMap(t, s, tt)
+	click(t, s, tt, locales.StatsTasteGroup("Gamma"))
+	for _, w := range []int{1280, 910, 320, 1280} {
+		tt.Resize(float32(w), 3200)
+		tt.Advance(time.Second)
+		r, ok := tt.Find(locales.StatsTasteLabel(4))
+		key, found := tt.Find(locales.StatsTasteConstellations())
+		if !ok || !found || r.W <= 0 || key.X+key.W > float32(w)+1 || r.X+r.W > float32(w)+1 {
+			t.Fatalf("%d: plot %v, key %v", w, r, key)
+		}
+		if w == 1280 && key.X < r.X+r.W || w == 320 && key.Y < r.Y+r.H {
+			t.Errorf("%d: key %v in wrong place for %v", w, key, r)
+		}
+		if s.taste.group.Peek() != 2 {
+			t.Errorf("width %d lost the group selection", w)
+		}
 	}
 }

@@ -285,9 +285,9 @@ func hashed(name string) (x, y float64) {
 // small, up to a cover for the first CoverStars.
 func (s Star) Radius() float32 {
 	if len(s.Cover) > 0 {
-		return 12 + 14*s.Size
+		return 7 + 21*s.Size
 	}
-	return 3 + 6*s.Size
+	return 4 + 18*s.Size*s.Size
 }
 
 // layout places the stars: each starts from a point its name hashes to, a
@@ -301,6 +301,34 @@ func layout(m *Map, weights map[pair]float64) {
 	for i, s := range m.Stars {
 		hx, hy := hashed(s.Artist.Name)
 		px[i], py[i] = 40+hx*(FieldW-80), 40+hy*(FieldH-80)
+	}
+	// Give each constellation a centre of gravity so its stars stay close
+	// even when a few tracks connect it to several other groups. Keep
+	// singletons free, and let the springs set the order within each group.
+	groups := 0
+	for _, g := range m.Groups {
+		if len(g.Members) > 1 {
+			groups++
+		}
+	}
+	centres := make([][2]float64, groups)
+	if groups > 1 {
+		cols := int(math.Ceil(math.Sqrt(float64(groups))))
+		if groups == 3 {
+			cols = 3
+		}
+		rows := (groups + cols - 1) / cols
+		for g := range centres {
+			col, row := g%cols, g/cols
+			rowSize := min(cols, groups-row*cols)
+			cx := 40 + (FieldW-80)*(float64(col)+.5)/float64(rowSize)
+			cy := 28 + (FieldH-56)*(float64(row)+.5)/float64(rows)
+			centres[g] = [2]float64{cx, cy}
+			for _, i := range m.Groups[g].Members {
+				px[i] = cx + (px[i]-FieldW/2)*.38
+				py[i] = cy + (py[i]-FieldH/2)*.38
+			}
+		}
 	}
 	most := 0.0
 	for _, w := range weights {
@@ -342,7 +370,7 @@ func layout(m *Map, weights map[pair]float64) {
 		for _, sp := range springs {
 			dx, dy := px[sp.b]-px[sp.a], py[sp.b]-py[sp.a]
 			d := math.Max(math.Hypot(dx, dy), 1)
-			rest := 150 - 110*sp.pull
+			rest := 120 - 54*sp.pull
 			f := (d - rest) * 0.04 * (0.3 + sp.pull)
 			fx[sp.a] += dx / d * f
 			fy[sp.a] += dy / d * f
@@ -350,9 +378,12 @@ func layout(m *Map, weights map[pair]float64) {
 			fy[sp.b] -= dy / d * f
 		}
 		for i := range px {
-			// A pull to the middle keeps the unlinked from drifting off.
-			fx[i] += (FieldW/2 - px[i]) * 0.012
-			fy[i] += (FieldH/2 - py[i]) * 0.012
+			tx, ty, gravity := float64(FieldW/2), float64(FieldH/2), .012
+			if g := m.Stars[i].Group; groups > 1 && g < groups {
+				tx, ty, gravity = centres[g][0], centres[g][1], .035
+			}
+			fx[i] += (tx - px[i]) * gravity
+			fy[i] += (ty - py[i]) * gravity
 			d := math.Hypot(fx[i], fy[i])
 			if d > heat {
 				fx[i], fy[i] = fx[i]/d*heat, fy[i]/d*heat
@@ -365,7 +396,10 @@ func layout(m *Map, weights map[pair]float64) {
 	// empty field. Scale their offsets together to preserve the directions.
 	if n >= 3 {
 		cx, cy := (slices.Min(px)+slices.Max(px))/2, (slices.Min(py)+slices.Max(py))/2
-		zoom := min(3.0, (FieldW-112)/max(1, slices.Max(px)-slices.Min(px)), (FieldH-86)/max(1, slices.Max(py)-slices.Min(py)))
+		zoom := min(4.0, (FieldW-112)/max(1, slices.Max(px)-slices.Min(px)), (FieldH-86)/max(1, slices.Max(py)-slices.Min(py)))
+		if n <= 8 {
+			zoom = min(zoom, (FieldW-220)/max(1, slices.Max(px)-slices.Min(px)))
+		}
 		if zoom > 1 {
 			for i := range px {
 				px[i] = FieldW/2 + (px[i]-cx)*zoom
@@ -452,7 +486,7 @@ type Label struct {
 	X, Y float32
 }
 
-// Labelled tries both sides, then below and above. Prioritize the top
+// Labelled tries below and above, then both sides. Prioritize the top
 // three names, keeping them inside the plot even on a small display.
 func (m Map) Labelled(limit int, sx, sy float32, width func(string) float32, height float32) []Label {
 	type box struct{ x0, y0, x1, y1 float32 }
@@ -463,11 +497,11 @@ func (m Map) Labelled(limit int, sx, sy float32, width func(string) float32, hei
 			break
 		}
 		x, y := s.X*sx, s.Y*sy
-		pad := s.Pixels(sx, sy) + 4
+		pad := s.Pixels(sx, sy) + 6
 		w := width(s.Artist.Name)
 		var best box
 		score := math.MaxInt
-		for _, pos := range [][2]float32{{x + pad, y - height/2}, {x - pad - w, y - height/2}, {x - w/2, y + pad}, {x - w/2, y - pad - height}} {
+		for _, pos := range [][2]float32{{x - w/2, y + pad}, {x - w/2, y - pad - height}, {x + pad, y - height/2}, {x - pad - w, y - height/2}} {
 			left, top := max(3, min(pos[0], FieldW*sx-w-3)), max(2, min(pos[1], FieldH*sy-height-2))
 			b := box{left, top, left + w, top + height}
 			cost := 0
@@ -507,5 +541,8 @@ func (s Star) Pixels(sx, sy float32) float32 {
 	if len(s.Cover) > 0 {
 		return max(r, 8)
 	}
-	return max(r, 3)
+	if s.Size >= .8 {
+		return max(r, 11)
+	}
+	return max(r, 3.5)
 }

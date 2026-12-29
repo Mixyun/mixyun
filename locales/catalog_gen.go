@@ -25928,6 +25928,18 @@ func (msgs Messages) StatsShowTable() string {
 	return Catalog.Format(msgs.locale, "statsShowTable", nil)
 }
 
+// StatsTasteAdjacent says "Back to back"
+// in the language the app shows.
+func StatsTasteAdjacent() string {
+	return Catalog.Say("statsTasteAdjacent", nil)
+}
+
+// StatsTasteAdjacent says "Back to back"
+// in the language of msgs.
+func (msgs Messages) StatsTasteAdjacent() string {
+	return Catalog.Format(msgs.locale, "statsTasteAdjacent", nil)
+}
+
 // StatsTasteClear says "Show all"
 // in the language the app shows.
 func StatsTasteClear() string {
@@ -26036,13 +26048,13 @@ func (msgs Messages) StatsTasteLabel(count int) string {
 	return Catalog.Format(msgs.locale, "statsTasteLabel", map[string]any{"count": count})
 }
 
-// StatsTasteLegend says "Larger circles mean more plays. Solid lines link shared credits, dashed lines link consecutive plays."
+// StatsTasteLegend says "Larger circles mean more plays"
 // in the language the app shows.
 func StatsTasteLegend() string {
 	return Catalog.Say("statsTasteLegend", nil)
 }
 
-// StatsTasteLegend says "Larger circles mean more plays. Solid lines link shared credits, dashed lines link consecutive plays."
+// StatsTasteLegend says "Larger circles mean more plays"
 // in the language of msgs.
 func (msgs Messages) StatsTasteLegend() string {
 	return Catalog.Format(msgs.locale, "statsTasteLegend", nil)
@@ -26106,6 +26118,18 @@ func StatsTasteOpen() string {
 // in the language of msgs.
 func (msgs Messages) StatsTasteOpen() string {
 	return Catalog.Format(msgs.locale, "statsTasteOpen", nil)
+}
+
+// StatsTasteShared says "Shared credits"
+// in the language the app shows.
+func StatsTasteShared() string {
+	return Catalog.Say("statsTasteShared", nil)
+}
+
+// StatsTasteShared says "Shared credits"
+// in the language of msgs.
+func (msgs Messages) StatsTasteShared() string {
+	return Catalog.Format(msgs.locale, "statsTasteShared", nil)
 }
 
 // StatsTasteShowList says "Show as a list"
