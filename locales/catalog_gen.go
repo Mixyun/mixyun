@@ -29186,6 +29186,114 @@ func (msgs Messages) TrackSelectItem() string {
 	return Catalog.Format(msgs.locale, "trackSelectItem", nil)
 }
 
+// TrackSelectLocal says "local likes"
+// in the language the app shows.
+func TrackSelectLocal() string {
+	return Catalog.Say("trackSelectLocal", nil)
+}
+
+// TrackSelectLocal says "local likes"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocal() string {
+	return Catalog.Format(msgs.locale, "trackSelectLocal", nil)
+}
+
+// TrackSelectLocalAdd says "Add to Mixyun likes"
+// in the language the app shows.
+func TrackSelectLocalAdd() string {
+	return Catalog.Say("trackSelectLocalAdd", nil)
+}
+
+// TrackSelectLocalAdd says "Add to Mixyun likes"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalAdd() string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalAdd", nil)
+}
+
+// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. Th…"
+// in the language the app shows.
+func TrackSelectLocalAddConfirm(count int) string {
+	return Catalog.Say("trackSelectLocalAddConfirm", map[string]any{"count": count})
+}
+
+// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. Th…"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalAddConfirm(count int) string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalAddConfirm", map[string]any{"count": count})
+}
+
+// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes"
+// in the language the app shows.
+func TrackSelectLocalAdded(count int) string {
+	return Catalog.Say("trackSelectLocalAdded", map[string]any{"count": count})
+}
+
+// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalAdded(count int) string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalAdded", map[string]any{"count": count})
+}
+
+// TrackSelectLocalExpired says "The source or page changed. Select the tracks again."
+// in the language the app shows.
+func TrackSelectLocalExpired() string {
+	return Catalog.Say("trackSelectLocalExpired", nil)
+}
+
+// TrackSelectLocalExpired says "The source or page changed. Select the tracks again."
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalExpired() string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalExpired", nil)
+}
+
+// TrackSelectLocalRemove says "Remove from Mixyun likes"
+// in the language the app shows.
+func TrackSelectLocalRemove() string {
+	return Catalog.Say("trackSelectLocalRemove", nil)
+}
+
+// TrackSelectLocalRemove says "Remove from Mixyun likes"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalRemove() string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalRemove", nil)
+}
+
+// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other serv…"
+// in the language the app shows.
+func TrackSelectLocalRemoveConfirm(count int) string {
+	return Catalog.Say("trackSelectLocalRemoveConfirm", map[string]any{"count": count})
+}
+
+// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other serv…"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalRemoveConfirm(count int) string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalRemoveConfirm", map[string]any{"count": count})
+}
+
+// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes"
+// in the language the app shows.
+func TrackSelectLocalRemoved(count int) string {
+	return Catalog.Say("trackSelectLocalRemoved", map[string]any{"count": count})
+}
+
+// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalRemoved(count int) string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalRemoved", map[string]any{"count": count})
+}
+
+// TrackSelectLocalSave says "save locally"
+// in the language the app shows.
+func TrackSelectLocalSave() string {
+	return Catalog.Say("trackSelectLocalSave", nil)
+}
+
+// TrackSelectLocalSave says "save locally"
+// in the language of msgs.
+func (msgs Messages) TrackSelectLocalSave() string {
+	return Catalog.Format(msgs.locale, "trackSelectLocalSave", nil)
+}
+
 // TrackSelectQueued says "Added {count, plural, one {# track} other {# tracks}} to the queue"
 // in the language the app shows.
 func TrackSelectQueued(count int) string {
