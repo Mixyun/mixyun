@@ -14,6 +14,7 @@ import (
 
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/pluginsources"
 	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 )
@@ -111,6 +112,11 @@ func (c *Catalog) personalSeeds() map[media.Source]media.Track {
 		return nil
 	}
 	pool := append(slices.Clone(a.library.Liked()), a.library.RecentTracks(100)...)
+	return c.seedsFrom(pool)
+}
+
+func (c *Catalog) seedsFrom(pool []media.Track) map[media.Source]media.Track {
+	a := c.a
 	pool = c.filterRoam(pool, nil)
 	taste := a.taste.Snapshot(a.nowTime())
 	seeds := make(map[media.Source]media.Track)
@@ -130,6 +136,21 @@ func (c *Catalog) personalSeeds() map[media.Source]media.Track {
 		}
 	}
 	return seeds
+}
+
+// Confirm signed-in status before requesting private favorites.
+func (c *Catalog) roamAccount(ctx context.Context, entry pluginsources.Entry) (bool, error) {
+	reg := c.a.PluginSources()
+	if entry.Auth {
+		status, err := reg.Account(ctx, entry.Source)
+		if err != nil || !status.SignedIn {
+			return false, err
+		}
+	}
+	if !entry.Current(reg) {
+		return false, pluginsources.ErrAccountChanged
+	}
+	return true, nil
 }
 
 // Only ask a source about its own music. Prefer its related tracks, using
@@ -180,24 +201,51 @@ func (c *Catalog) personalRoamSources() []roamCandidateFetcher {
 			})
 		}
 	}
-	for _, entry := range a.PluginSources().List() {
+	reg := a.PluginSources()
+	for _, entry := range reg.List() {
 		src := entry.Source
 		if !a.mediaOn(src) {
 			continue
 		}
-		if entry.LibraryLiked {
-			add(src, true, func(ctx context.Context) ([]media.Track, error) { return a.PluginSources().Liked(ctx, src) })
+		seed, local := seeds[src]
+		if !local && !entry.LibraryLiked {
+			continue
 		}
-		if seed, ok := seeds[src]; ok {
-			add(src, false, func(ctx context.Context) ([]media.Track, error) {
-				if entry.Radio {
-					// A plugin can intentionally exclude non-music results. Its
-					// artist field may identify an uploader or channel.
-					return a.PluginSources().Radio(ctx, src, seed)
+		// Both workers share a single read. Publish the likes independently:
+		// they remain usable if the follow-up call fails or times out.
+		var once sync.Once
+		var saved []media.Track
+		var readErr error
+		read := func(ctx context.Context) ([]media.Track, error) {
+			once.Do(func() {
+				if ok, err := c.roamAccount(ctx, entry); !ok {
+					readErr = err
+					return
 				}
-				return a.PluginSources().Search(ctx, src, seed.Artists[0].Name)
+				saved, readErr = reg.Liked(ctx, src)
 			})
+			return saved, readErr
 		}
+		if entry.LibraryLiked {
+			add(src, true, read)
+		}
+		add(src, false, func(ctx context.Context) ([]media.Track, error) {
+			if !local {
+				tracks, err := read(ctx)
+				if err != nil || len(tracks) == 0 {
+					return nil, err
+				}
+				seed = c.seedsFrom(slices.Clone(tracks))[src]
+			}
+			if seed.ID == "" || !entry.Current(reg) || !a.mediaOn(src) {
+				return nil, nil
+			}
+			if entry.Radio {
+				// Empty radio can intentionally exclude uploader/channel searches.
+				return reg.Radio(ctx, src, seed)
+			}
+			return reg.Search(ctx, src, seed.Artists[0].Name)
+		})
 	}
 	return sources
 }
@@ -292,10 +340,27 @@ func (a *App) collectRoamCandidates(ctx context.Context, tag string, fetchers ..
 	return a.collectRoamPool(ctx, tag, nil, fetchers)
 }
 
+// Capture a source's registration and account before asynchronous discovery.
+// Drop only the affected source when a login changes during the request.
+func (a *App) roamSessionGuard() func(media.Track) bool {
+	reg := a.PluginSources()
+	sessions := make(map[media.Source]pluginsources.Entry)
+	for _, entry := range reg.List() {
+		sessions[entry.Source] = entry
+	}
+	return func(t media.Track) bool {
+		e, ok := sessions[t.RecordingSource()]
+		return ok && !e.Current(reg)
+	}
+}
+
 func (a *App) collectRoamPool(ctx context.Context, tag string, likes *[]media.Track, fetchers []roamCandidateFetcher) ([]media.Track, error) {
 	if len(fetchers) == 0 {
 		return nil, nil
 	}
+	// Retain the source session across concurrent requests. A fast account
+	// read can become stale while another provider is still answering.
+	stale := a.roamSessionGuard()
 	results := make([][]media.Track, len(fetchers))
 	errs := make([]error, len(fetchers))
 	var wg sync.WaitGroup
@@ -324,6 +389,9 @@ func (a *App) collectRoamPool(ctx context.Context, tag string, likes *[]media.Tr
 		// while another was still loading.
 		var tracks []media.Track
 		for _, track := range results[i] {
+			if stale(track) {
+				continue
+			}
 			if a.trackSourceEnabled(track) {
 				tracks = append(tracks, track)
 			}
@@ -478,18 +546,22 @@ func (c *Catalog) roamCandidateFetchers(tag string) []roamCandidateFetcher {
 		if !a.mediaOn(source) {
 			continue
 		}
-		if entry.Roam {
+		if entry.Roam || tag == RoamLiked && entry.LibraryLiked {
 			add("plugin:"+string(source), func(ctx context.Context, tag string) ([]media.Track, error) {
-				return a.PluginSources().Roam(ctx, source, tag)
+				reg := a.PluginSources()
+				if tag == RoamLiked {
+					if ok, err := c.roamAccount(ctx, entry); !ok {
+						return nil, err
+					}
+				}
+				if entry.Roam {
+					return reg.Roam(ctx, source, tag)
+				}
+				return reg.Liked(ctx, source)
 			})
 			continue
 		}
 		if tag == RoamLiked {
-			if entry.LibraryLiked {
-				add("plugin:"+string(source), func(ctx context.Context, _ string) ([]media.Track, error) {
-					return a.PluginSources().Liked(ctx, source)
-				})
-			}
 			continue
 		}
 		addSearch("plugin:"+string(source), func(ctx context.Context, tag string) ([]media.Track, error) {

@@ -205,6 +205,7 @@ type Entry struct {
 	Availability      bool
 	availabilityBatch func(context.Context, []string) ([]Availability, error)
 	access            map[string]cachedAccess
+	quality           map[string]recentQuality
 	Metadata          bool
 	metadata          func(context.Context, string) (Metadata, error)
 	metadataBatch     func(context.Context, []string) ([]Metadata, error)
@@ -388,7 +389,7 @@ func (r *Registry) RegisterCatalog(plugin, pluginName, id, name string, hosts []
 func (r *Registry) Get(source media.Source) (Entry, bool) {
 	r.mu.RLock()
 	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
+	defer r.mu.RUnlock()
 	if !ok {
 		return Entry{}, false
 	}
@@ -413,10 +414,16 @@ func (r *Registry) List() []Entry {
 
 func publicEntry(entry *Entry) Entry {
 	return Entry{Comments: entry.Comments, MetadataBatch: entry.MetadataBatch,
-		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
+		Availability: entry.Availability, Metadata: entry.Metadata, Generation: entry.Generation, accountRevision: entry.accountRevision, Source: entry.Source, Plugin: entry.Plugin, ID: entry.ID, Name: entry.Name,
 		Hosts: append([]string(nil), entry.Hosts...), SelectQuality: entry.SelectQuality, Lyrics: entry.Lyrics,
 		Album: entry.Album, Artist: entry.Artist, Playlist: entry.Playlist, PlaylistPage: entry.PlaylistPage, Radio: entry.Radio, Suggestions: entry.Suggestions, Roam: entry.Roam,
 		RoamTags: entry.RoamTags, Auth: entry.Auth, QR: entry.QR, LibraryLists: entry.LibraryLists, LibraryLiked: entry.LibraryLiked, LibraryLikedPage: entry.LibraryLikedPage, CanSetLiked: entry.CanSetLiked, Home: entry.Home}
+}
+
+// Current reports whether a public snapshot still names the same registration and account.
+func (e Entry) Current(r *Registry) bool {
+	_, rev, err := r.accountEntry(e.Source)
+	return err == nil && rev == e.accountRevision
 }
 
 // Has reports whether a source is currently registered.
@@ -578,8 +585,15 @@ func (r *Registry) ResolveQuality(ctx context.Context, track media.Track, qualit
 	if err != nil {
 		return Audio{}, fmt.Errorf("%w: %v", ErrBadAudio, err)
 	}
-	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision,
-		Quality: audio.Quality.checked(quality, entry.SelectQuality)}, nil
+	report := audio.Quality.checked(quality, entry.SelectQuality)
+	if ctx.Err() == nil && report.Requested == QualityBest {
+		r.mu.Lock()
+		if r.bySource[source] == entry && entry.accountRevision == revision {
+			entry.recordQuality(track.ID, report.Tier)
+		}
+		r.mu.Unlock()
+	}
+	return Audio{URL: rawURL, MimeType: mimeType, Headers: headers, revision: revision, Quality: report}, nil
 }
 
 // validateIdentity refuses audio whose declared track id, title or length
@@ -1039,11 +1053,9 @@ func (r *Registry) Playlist(ctx context.Context, source media.Source, id string)
 
 // Radio asks a source for tracks like track and sanitizes them.
 func (r *Registry) Radio(ctx context.Context, source media.Source, track media.Track) ([]media.Track, error) {
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return nil, ErrDisabled
+	entry, p, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return nil, err
 	}
 	if entry.radio == nil {
 		return nil, errors.New("this source has no radio")
@@ -1052,11 +1064,7 @@ func (r *Registry) Radio(ctx context.Context, source media.Source, track media.T
 	if err != nil {
 		return nil, err
 	}
-	out := sanitizeTracks(entry, tracks, MaxSearchTracks)
-	if len(out) > 0 {
-		r.rememberTracks(entry, out)
-	}
-	return out, nil
+	return r.discoveryTracks(ctx, entry, p, tracks)
 }
 
 // Roam asks a source for candidate tracks for a built-in roam tag and
@@ -1070,11 +1078,9 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 	if len(tag) > 200 {
 		tag = truncateUTF8(tag, 200)
 	}
-	r.mu.RLock()
-	entry, ok := r.bySource[source]
-	r.mu.RUnlock()
-	if !ok {
-		return out, ErrDisabled
+	entry, p, err := (pageTrail{}).begin(ctx, r, source)
+	if err != nil {
+		return out, err
 	}
 	if entry.roam == nil {
 		return out, errors.New("this source has no roam")
@@ -1083,10 +1089,17 @@ func (r *Registry) Roam(ctx context.Context, source media.Source, tag string) ([
 	if err != nil {
 		return out, err
 	}
-	out = sanitizeTracks(entry, tracks, MaxSearchTracks)
-	if len(out) > 0 {
-		r.rememberTracks(entry, out)
+	return r.discoveryTracks(ctx, entry, p, tracks)
+}
+
+func (r *Registry) discoveryTracks(ctx context.Context, entry *Entry, p pageTrail, tracks []media.Track) ([]media.Track, error) {
+	out := sanitizeTracks(entry, tracks, MaxSearchTracks)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := p.checkLocked(ctx, r, entry); err != nil {
+		return nil, err
 	}
+	r.rememberTracksLocked(out)
 	return out, nil
 }
 

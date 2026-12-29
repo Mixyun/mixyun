@@ -385,7 +385,9 @@ export interface SourceQRResult {
 }
 
 export interface SourceHomeShelf {
-  /** Stable shelf key for Home arrangements. */
+  /** Stable shelf key for Home arrangements. Use "for-you" for a track-only
+   * recommendation shelf (up to 40 tracks) to join the unified Home mix.
+   * Keep charts, playlists and other shelves under their own keys. */
   key: string;
   title: string;
   tracks?: Track[];

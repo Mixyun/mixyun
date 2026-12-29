@@ -60,6 +60,18 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		if req, ok := body["req"].(map[string]any); ok {
 			param, _ := req["param"].(map[string]any)
 			switch req["method"] {
+			case "get_radio_track":
+				if param["id"] != float64(99) || r.Header.Get("Cookie") == "" {
+					t.Error("missing private feed session")
+				}
+				fmt.Fprintf(w, `{"code":0,"req":{"code":0,"data":{"tracks":[{"mid":%q,"name":"Private"}]}}}`, mid)
+				return
+			case "GetSimilarSongs":
+				if param["songid"] != float64(123) || r.Header.Get("Cookie") != "" {
+					t.Error("wrong radio seed or sent private cookie")
+				}
+				fmt.Fprint(w, `{"code":0,"req":{"code":0,"data":{"vecSong":[{"track":{"mid":"00000000000003","name":"Related"}}]}}}`)
+				return
 			case "GetPlaylistByUin":
 				if likeLists.Add(1) != 1 {
 					t.Error("re-read the list on continuation")
@@ -119,6 +131,9 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	if len(h.SidebarItems()) != 0 || h.Page("/plugin/qqmusic/search") != nil {
 		t.Fatal("the audio source added a standalone page")
 	}
+	if shelves, err := h.a.PluginSources().Home(t.Context(), source); err != nil || len(shelves) != 1 || shelves[0].Key != "for-you" || len(shelves[0].Items) != 1 || shelves[0].Items[0].Track.ID != media.ID(source, mid) {
+		t.Fatalf("recommendations: %+v, %v", shelves, err)
+	}
 	likes, err := h.a.PluginSources().LikedFirst(t.Context(), source)
 	if err != nil || len(likes.Tracks) != 1 || likes.Tracks[0].ID != media.ID(source, mid) || likes.Next == nil {
 		t.Fatalf("liked: %+v, %v", likes, err)
@@ -160,6 +175,12 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 		t.Fatalf("next page: %+v, %v", next, err)
 	}
 	track := tracks[0]
+	if shelves, err := h.a.PluginSources().Home(t.Context(), source); err != nil || len(shelves) != 0 {
+		t.Fatalf("signed-out home: %+v, %v", shelves, err)
+	}
+	if related, err := h.a.PluginSources().Radio(t.Context(), source, track); err != nil || len(related) != 1 || related[0].ID != media.ID(source, "00000000000003") {
+		t.Fatalf("radio: %+v, %v", related, err)
+	}
 	comments, err := h.a.PluginSources().TrackComments(t.Context(), track)
 	if err != nil || len(comments.Items) != 1 || comments.Items[0].Text != "First" || comments.Next == nil {
 		t.Fatalf("comments: %+v %v", comments, err)
@@ -179,7 +200,7 @@ func TestQQMusicPluginInIsolatedMock(t *testing.T) {
 	}
 	token := prepared.URL[strings.LastIndex(prepared.URL, "/")+1:]
 	held, ok := h.a.PluginSources().Held(token)
-	if !ok || held.Audio.URL != "https://ws.stream.qqmusic.qq.com/M800"+mid+".mp3?vkey=test" || held.Audio.Headers["Referer"] != "https://y.qq.com/" {
+	if !ok || held.Audio.Quality.Tier != "high" || held.Audio.URL != "https://ws.stream.qqmusic.qq.com/M800"+mid+".mp3?vkey=test" || held.Audio.Headers["Referer"] != "https://y.qq.com/" {
 		t.Fatalf("held = %+v, ok=%v", held, ok)
 	}
 	lyr, ok, err := h.a.PluginSources().Lyrics(t.Context(), track)

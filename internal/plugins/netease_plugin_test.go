@@ -98,6 +98,12 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 			} else {
 				fmt.Fprint(w, `{"code":200,"comments":[{"commentId":2,"content":"Second"}]}`)
 			}
+		case "/weapi/v3/discovery/recommend/songs":
+			fmt.Fprintf(w, `{"code":200,"data":{"dailySongs":[{"id":%s,"name":"Daily","ar":[{"name":"Artist"}],"dt":269000}]}}`, songID)
+		case "/weapi/v1/discovery/recommend/resource":
+			fmt.Fprint(w, `{"code":200,"recommend":[]}`)
+		case "/weapi/toplist":
+			fmt.Fprint(w, `{"code":200,"list":[]}`)
 		case "/weapi/user/playlist":
 			fmt.Fprint(w, `{"code":200,"playlist":[{"id":100,"name":"Favorites","trackCount":1,"creator":{"userId":7,"nickname":"Listener"}}]}`)
 		case "/weapi/playlist/list":
@@ -202,6 +208,10 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	}
 	if account, err := reg.Account(ctx, source); err != nil || !account.SignedIn || account.Name != "Listener" || account.Benefit != "VIP" || account.Avatar == "" {
 		t.Fatalf("signed-in account = %+v, %v", account, err)
+	}
+	shelves, err := reg.Home(ctx, source)
+	if err != nil || len(shelves) != 2 || shelves[0].Key != "recommend" || shelves[1].Key != "for-you" || len(shelves[1].Items) != 1 || shelves[1].Items[0].Track.ID != media.ID(source, songID) {
+		t.Fatalf("daily: %+v, %v", shelves, err)
 	}
 	lists, err := reg.PersonalPlaylists(ctx, source)
 	if err != nil || len(lists) != 1 || lists[0].ID != media.ID(source, "100") || !lists[0].Mine {

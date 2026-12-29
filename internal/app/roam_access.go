@@ -80,6 +80,12 @@ func (a *App) roamAccess(ctx context.Context, candidates []media.Track, ranked [
 		if err != nil || src == media.SourceFile || src == media.SourceNAS {
 			continue
 		}
+		if _, _, plugin := media.ParsePluginSource(src); plugin {
+			if _, ok := groups[src]; !ok {
+				states[track.ID] = "unknown"
+				continue
+			}
+		}
 		if _, ok := groups[src]; ok && states[track.ID] == "" {
 			state := reg.Availability(ctx, src, []string{id}, false)[id]
 			if state == "" {

@@ -83,9 +83,12 @@ type Choice struct {
 
 // RankOptions is what a roam knows when it ranks its candidates.
 type RankOptions struct {
-	Access map[string]string
-	Mode   RoamMode
-	Now    time.Time
+	// Preferred breaks ties between equally accessible uploads of one recording.
+	Preferred func(id string) bool
+	Quality   map[string]int
+	Access    map[string]string
+	Mode      RoamMode
+	Now       time.Time
 	// Recent holds the keys of the songs the last roam pushed, oldest
 	// first; they come last so a roam does not repeat itself.
 	Recent []string
@@ -114,6 +117,8 @@ type rankedItem struct {
 	order        int
 	quickSkipped bool
 	uncertain    bool
+	preferred    bool
+	quality      int
 }
 
 func defaultKey(track media.Track) string {
@@ -274,6 +279,7 @@ func Rank(candidates []media.Track, opts RankOptions) []Choice {
 				Replay: replay, Discovery: discovery,
 			},
 			key: key, recentAt: recentAt, order: order, quickSkipped: quickSkipped, uncertain: access == "unknown",
+			preferred: opts.Preferred != nil && opts.Preferred(track.ID), quality: opts.Quality[track.ID],
 		})
 	}
 	if len(items) == 0 {
@@ -388,7 +394,18 @@ func dedupeRanked(items []rankedItem) []rankedItem {
 	out := make([]rankedItem, 0, len(items))
 	for _, item := range items {
 		if at, ok := seen[item.key]; ok {
-			if out[at].uncertain && !item.uncertain || out[at].uncertain == item.uncertain && item.choice.Score > out[at].choice.Score {
+			prev := out[at]
+			better := item.choice.Score > prev.choice.Score
+			if item.quality > 0 && prev.quality > 0 && item.quality != prev.quality {
+				better = item.quality > prev.quality
+			}
+			if item.preferred != prev.preferred {
+				better = item.preferred
+			}
+			if item.uncertain != prev.uncertain {
+				better = !item.uncertain
+			}
+			if better {
 				out[at] = item
 			}
 			continue
