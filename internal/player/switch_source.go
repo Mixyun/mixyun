@@ -27,6 +27,7 @@ func (p *Player) sourceEnabled(t media.Track) bool {
 // A new load invalidates both pending preparation and any first-frame rollback.
 func (p *Player) beginLoad() {
 	p.loadToken++
+	p.s.Interrupted = false
 	p.cancelQuality()
 	p.cancelFallback()
 	p.fallbackUsed = false

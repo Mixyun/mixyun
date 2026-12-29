@@ -356,19 +356,27 @@ passes on what the controls ask, and what the audio session tells:
 - **iOS**: Now Playing (`MPNowPlayingInfoCenter`), which the lock
   screen, Control Center and AirPlay show, and `MPRemoteCommandCenter`'s
   play, pause, next, previous and seek, which headphones, Bluetooth and
-  CarPlay send too. A phone call or another app's audio pauses, and plays
-  again once the system says so. Headphones unplugged pause.
+  CarPlay send too. The session follows interruptions and secondary audio
+  hints. A system interruption must end with `.shouldResume` before the
+  player can resume. Headphones unplugged pause.
 - **Android**: a `MediaSession`, whose notification Android 13 and later
   show in Quick Settings, in `PlaybackService`, a service of media
   playback in the foreground while music plays (`kotlin/src/main/
   AndroidManifest.xml` declares it), with a partial wake lock, so that the
-  system lets it play with the screen off. It holds the audio focus while
-  music plays: another app's sound ducks it, or pauses it, for a while or
-  for good, and `ACTION_AUDIO_BECOMING_NOISY` pauses it. A media
+  system lets it play with the screen off. With auto-pause on it requests
+  a pause on ducking and watches anonymous playback configurations. One
+  active track can be Mixyun's own. After a pause it waits for all tracks
+  to stop, communication mode to end and audio focus to return.
+  `ACTION_AUDIO_BECOMING_NOISY` pauses it. A media
   session's notification needs no `POST_NOTIFICATIONS`, which Android 13
   exempts it from, so Mixyun asks for none. Its small icon is
   `res/drawable/ic_stat_mixmusic.xml`, `brand/mark.svg`'s paths in white
   on transparent, which Android tints as it does every app's (#1073).
+
+Both send interruption events separately from explicit media commands.
+The shared player remembers which pause it can undo. A manual pause,
+including one sent while already paused, clears that permission. Neither
+platform needs microphone access for this.
 
 The phone shows the track only as what it shows changes: it moves the
 position on by itself. Mixyun's own notification of each track stays

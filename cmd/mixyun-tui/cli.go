@@ -25,6 +25,7 @@ const usage = `Usage of mixyun:
        mixyun lyrics [--json]
        mixyun liked | like | unlike [--id TRACK_ID] [--json]
        mixyun playlist create TITLE | playlist add LOCAL_ID [--id TRACK_ID] [--json]
+       mixyun auto-pause [on | off] [--json]
        mixyun quality [best | saver] [--json]
        mixyun devices | device ID | device default [--json]
        Likes and playlist writes are local. Omit --id for the current song.
@@ -58,7 +59,7 @@ func parseCommand(args []string) (control.Request, error) {
 			return r, errors.New("watch takes no arguments")
 		}
 		return r, nil
-	case "quality", "device", "devices":
+	case "auto-pause", "quality", "device", "devices":
 		if len(args) == 0 && r.Command != "device" {
 			return r, r.Validate()
 		}
@@ -199,6 +200,12 @@ func command(ctx context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "mixyun:", response.Error)
 	} else if response.Liked != nil {
 		fmt.Fprintf(out, "liked: %t\t%s\n", *response.Liked, response.Tracks[0].ID)
+	} else if response.AutoPause != nil {
+		if *response.AutoPause {
+			fmt.Fprintln(out, "on")
+		} else {
+			fmt.Fprintln(out, "off")
+		}
 	} else if response.Quality != "" {
 		fmt.Fprintln(out, response.Quality)
 	} else if response.Output != nil {

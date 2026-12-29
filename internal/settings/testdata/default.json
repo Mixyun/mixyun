@@ -47,6 +47,7 @@
   "spotifyPlayback": "here",
   "spotifyDevice": "",
   "quality": "best",
+  "autoPause": true,
   "autoSourceFallback": false,
   "saverOnMetered": false,
   "audioAsAccount": false,

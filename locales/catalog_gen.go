@@ -19556,6 +19556,30 @@ func (msgs Messages) PlaybackActiveDevice() string {
 	return Catalog.Format(msgs.locale, "playbackActiveDevice", nil)
 }
 
+// PlaybackAutoPause says "Pause when another app plays audio"
+// in the language the app shows.
+func PlaybackAutoPause() string {
+	return Catalog.Say("playbackAutoPause", nil)
+}
+
+// PlaybackAutoPause says "Pause when another app plays audio"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoPause() string {
+	return Catalog.Format(msgs.locale, "playbackAutoPause", nil)
+}
+
+// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// in the language the app shows.
+func PlaybackAutoPauseDesc() string {
+	return Catalog.Say("playbackAutoPauseDesc", nil)
+}
+
+// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoPauseDesc() string {
+	return Catalog.Format(msgs.locale, "playbackAutoPauseDesc", nil)
+}
+
 // PlaybackAutoSource says "Switch source on playback failure"
 // in the language the app shows.
 func PlaybackAutoSource() string {

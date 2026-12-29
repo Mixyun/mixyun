@@ -4570,6 +4570,8 @@
     "description": "Title of the group of Settings › Storage, on a phone or a tablet, for the songs in the device's own folder, as computerSettingsGroup is on a computer."
   },
   "playbackActiveDevice": "The active device",
+  "playbackAutoPause": "Pause when another app plays audio",
+  "playbackAutoPauseDesc": "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded.",
   "playbackAutoSource": "Switch source on playback failure",
   "playbackAutoSourceDesc": "Local files first, then up to two other sources. Enabled services may receive the track title and artist.",
   "playbackAutoSourceNotice": "Playback failed. Switched to {source}.",

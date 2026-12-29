@@ -53,6 +53,8 @@ type Playback struct {
 	// Quality chooses between the best audio of YouTube Music and smaller
 	// streams.
 	Quality Quality `json:"quality"`
+	// AutoPause pauses local playback while another app has an active output stream.
+	AutoPause bool `json:"autoPause"`
 	// AutoSourceFallback looks for the same recording after playback fails.
 	AutoSourceFallback bool `json:"autoSourceFallback"`
 	// SaverOnMetered streams at QualitySaver over a metered connection, as
@@ -142,6 +144,7 @@ func defaultPlayback() Playback {
 	p.ReplayGain = ReplayGainOff
 	p.Loudness = true
 	p.Autoplay = true
+	p.AutoPause = true
 	p.SongSpeed = 1
 	p.PodcastSpeed = 1
 	p.SkipDisliked = true

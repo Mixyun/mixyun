@@ -43,6 +43,12 @@ func openPhone(s phoneSession, ask func(Request)) *phoneControls {
 // phoneRequest is the Request of what the phone's controls ask.
 func phoneRequest(command phoneaudio.Command, position time.Duration) (Request, bool) {
 	switch command {
+	case phoneaudio.CommandInterrupt:
+		return Request{Command: Interrupt}, true
+	case phoneaudio.CommandResume:
+		return Request{Command: Resume}, true
+	case phoneaudio.CommandCancelResume:
+		return Request{Command: CancelResume}, true
 	case phoneaudio.CommandPlay:
 		return Request{Command: Play}, true
 	case phoneaudio.CommandPause:
@@ -69,20 +75,23 @@ func (c *phoneControls) show(info *Info) {
 		c.s.Clear()
 		return
 	}
-	if d := diff(c.prev, info); c.prev != nil && !d.track && !d.playing && !d.seeked && !d.rate {
+	if d := diff(c.prev, info); c.prev != nil && !d.track && !d.playing && !d.seeked && !d.rate &&
+		c.prev.AutoPause == info.AutoPause && c.prev.Interrupted == info.Interrupted {
 		return
 	}
 	c.prev = info
 	now := time.Now()
 	err := c.s.Show(phoneaudio.NowPlaying{
-		Title:    info.Title,
-		Artists:  info.Artists,
-		Album:    info.Album,
-		Cover:    info.Cover,
-		Duration: info.Duration,
-		Position: info.position(now),
-		Rate:     info.rate(),
-		Playing:  info.Playing,
+		Title:       info.Title,
+		Artists:     info.Artists,
+		Album:       info.Album,
+		Cover:       info.Cover,
+		Duration:    info.Duration,
+		Position:    info.position(now),
+		Rate:        info.rate(),
+		Playing:     info.Playing,
+		AutoPause:   info.AutoPause,
+		Interrupted: info.Interrupted,
 	})
 	if err != nil {
 		log.Printf("mixmusic: the phone's media controls: %v", err)

@@ -2,6 +2,8 @@
 
 package app
 
+func ownAudioProcess(uint32) bool { return false }
+
 // processes returns none: only Windows and macOS hear what another process
 // plays.
 func processes() []proc { return nil }

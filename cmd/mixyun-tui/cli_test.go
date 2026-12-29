@@ -178,6 +178,13 @@ func TestCLILocalPlayback(t *testing.T) {
 	}
 	edit(2, "playlist", "add", "sp:cloud")
 	edit(2, "like", "--id", "")
+	edit(2, "auto-pause", "invalid")
+	for _, arg := range []string{"off", "on"} {
+		edit(0, "auto-pause", arg)
+		if got := edit(0, "auto-pause").AutoPause; got == nil || *got != (arg == "on") || *got != b.Settings().AutoPause {
+			t.Fatalf("auto-pause %s was not applied", arg)
+		}
+	}
 	edit(2, "quality", "invalid")
 	edit(0, "quality", "saver")
 	if edit(0, "quality").Quality != settings.QualitySaver || b.resolver.Quality() != "saver" {

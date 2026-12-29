@@ -47,6 +47,10 @@ func (r Request) validateLibraryAudio() (bool, error) {
 		if strings.TrimSpace(arg) == "" || len(arg) > 512 || strings.ContainsAny(arg, "\r\n\t") {
 			return true, errors.New("provide a single-line playlist title up to 512 bytes")
 		}
+	case "auto-pause":
+		if arg != "" && arg != "on" && arg != "off" {
+			return true, errors.New("auto-pause must be on or off")
+		}
 	case "quality":
 		if arg != "" && arg != "best" && arg != "saver" {
 			return true, errors.New("quality must be best or saver")
@@ -122,6 +126,16 @@ func (svc Service) audioSettings(ctx context.Context, r Request) (Response, erro
 	out := Response{Tracks: []Track{}}
 	if svc.Settings == nil || r.Argument != "" && svc.UpdateAudio == nil {
 		return out, errors.New("audio settings unavailable")
+	}
+	if r.Command == "auto-pause" {
+		if r.Argument != "" {
+			if err := svc.UpdateAudio(func(s *settings.Settings) { s.AutoPause = r.Argument == "on" }); err != nil {
+				return out, err
+			}
+		}
+		enabled := svc.Settings().AutoPause
+		out.AutoPause = &enabled
+		return out, nil
 	}
 	if r.Command == "quality" {
 		if r.Argument != "" {

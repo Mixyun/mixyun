@@ -160,6 +160,7 @@ func loadIntrospect() error {
 		purego.RegisterLibFunc(&paContextGetSinkInfoList, lib, "pa_context_get_sink_info_list")
 		purego.RegisterLibFunc(&paOperationGetState, lib, "pa_operation_get_state")
 		purego.RegisterLibFunc(&paOperationUnref, lib, "pa_operation_unref")
+		registerInputs(lib)
 		sinkCallback = purego.NewCallback(func(c uintptr, info *paSinkInfo, eol int32, user uintptr) {
 			if eol != 0 || info == nil {
 				return

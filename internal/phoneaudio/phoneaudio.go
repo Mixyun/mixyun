@@ -68,6 +68,11 @@ const (
 	CommandPrevious Command = "previous"
 	// CommandSeek moves to the position Listen's ask is given.
 	CommandSeek Command = "seek"
+	// System events are separate from explicit media commands. Only a
+	// matching interruption can authorize a later automatic resume.
+	CommandInterrupt    Command = "interrupt"
+	CommandResume       Command = "resume"
+	CommandCancelResume Command = "cancelResume"
 )
 
 // NowPlaying is what the phone's media controls show of what plays.
@@ -82,8 +87,10 @@ type NowPlaying struct {
 	// it on at Rate while Playing.
 	Position time.Duration
 	// Rate is the speed the track plays at: 1 is its own.
-	Rate    float64
-	Playing bool
+	Rate        float64
+	Playing     bool
+	AutoPause   bool
+	Interrupted bool
 }
 
 // Session is the phone's media session, for MixMusic's own audio engine,

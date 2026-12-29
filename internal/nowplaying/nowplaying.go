@@ -39,9 +39,10 @@ type Info struct {
 	CoverFile string
 	Duration  time.Duration
 	// Position is where the track was at At.
-	Position time.Duration
-	At       time.Time
-	Playing  bool
+	Position               time.Duration
+	At                     time.Time
+	Playing                bool
+	AutoPause, Interrupted bool
 	// Volume is from 0 to 1.
 	Volume float64
 	// Rate is the speed the track plays at, from MinRate to MaxRate, at
@@ -170,6 +171,9 @@ const (
 	// SetRate plays at the Request's Rate, from MinRate to MaxRate. MPRIS
 	// asks it.
 	SetRate
+	Interrupt
+	Resume
+	CancelResume
 )
 
 // Request is a Command with what it needs.

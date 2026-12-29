@@ -16,6 +16,7 @@ import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -38,8 +39,8 @@ import kotlin.time.Duration.Companion.milliseconds
 // Bluetooth reach, in a service of media playback that stays in the
 // foreground while music plays, so that the system lets it play with the
 // screen off, with a partial wake lock. It holds the audio focus while music
-// plays: other apps' sound ducks it, as the system does by itself, or pauses
-// it, and a call's pauses it until the call ends. Unplugged headphones
+// plays. With auto-pause on it also follows active playback configurations
+// for apps that play without taking focus. Unplugged headphones
 // (ACTION_AUDIO_BECOMING_NOISY) pause it. Everything runs on the main
 // thread, as MediaSession wants: the methods post there.
 
@@ -58,7 +59,6 @@ internal class PlaybackSession : Session {
     // The main thread's alone.
     private var session: MediaSession? = null
     private var playing = false
-    private var resumeOnGain = false
     private var focus: AudioFocusRequest? = null
     private var noisy: BroadcastReceiver? = null
     private var wake: PowerManager.WakeLock? = null
@@ -127,18 +127,31 @@ internal class PlaybackSession : Session {
                 .build(),
         )
         s.isActive = true
+        val previous = last
+        if (previous?.autoPause != info.autoPause) dropFocus()
+        if (previous?.interrupted == true && info.playing) {
+            overrideUntilQuiet = true
+            if (waitingForGain) dropFocus()
+            waitingForGain = false
+        }
         last = info
-        val was = playing
+        val was = playing || previous?.interrupted == true
         playing = info.playing
         if (playing) {
             holdFocus()
             hearNoisy(true)
             stayAwake(true)
         } else {
-            hearNoisy(false)
+            hearNoisy(info.interrupted)
             stayAwake(false)
+            if (!info.interrupted) {
+                waitingForGain = false
+                overrideUntilQuiet = false
+                dropFocus()
+            }
         }
-        PlaybackService.show(ctx, notification(info), playing, was)
+        watchPlayback(info.autoPause && (playing || info.interrupted))
+        PlaybackService.show(ctx, notification(info), playing || info.interrupted, was)
     }
 
     override fun clear() {
@@ -147,8 +160,10 @@ internal class PlaybackSession : Session {
 
     private fun clearNow() {
         playing = false
-        resumeOnGain = false
+        waitingForGain = false
+        overrideUntilQuiet = false
         last = null
+        watchPlayback(false)
         session?.isActive = false
         hearNoisy(false)
         stayAwake(false)
@@ -166,49 +181,116 @@ internal class PlaybackSession : Session {
         }
     }
 
-    // The audio focus: another app's sound pauses music for good, or for a
-    // while, as a call's, after which it plays again; one that may duck it
-    // does, as Android does by itself (setWillPauseWhenDucked false).
+    // Android anonymizes other players. Our one AudioTrack is included
+    // while playing, and drains briefly after Pause. Wait for *all* tracks
+    // to go idle before resuming. Never infer silence from a failed query.
+    private val audio = ctx.getSystemService(AudioManager::class.java)
+    private var watching = false
+    private var waitingForGain = false
+    private var overrideUntilQuiet = false
+    private val playback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            checkPlayback()
+        }
+    }
+    private val resume = object : Runnable {
+        override fun run() {
+            if (!watching || last?.interrupted != true || waitingForGain) return
+            val am = audio ?: return
+            if (activeCount() != 0) return
+            // A call can release its output before leaving communication
+            // mode. That last change needn't trigger a playback callback.
+            if (am.mode != AudioManager.MODE_NORMAL) {
+                main.postDelayed(this, 1000)
+                return
+            }
+            // After a permanent loss, reacquire only once the other app stops.
+            holdFocus()
+            if (focus != null) tell(Command.COMMAND_RESUME)
+            else tell(Command.COMMAND_CANCEL_RESUME)
+        }
+    }
+
+    private fun activeCount(): Int? = try {
+        audio?.activePlaybackConfigurations?.size
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun checkPlayback() {
+        main.removeCallbacks(resume)
+        if (!watching) return
+        val count = activeCount() ?: return
+        if (playing) {
+            if (count <= 1) overrideUntilQuiet = false
+            if (count > 1 && !overrideUntilQuiet) tell(Command.COMMAND_INTERRUPT)
+        } else if (last?.interrupted == true && !waitingForGain && count == 0) {
+            main.postDelayed(resume, 750)
+        }
+    }
+
+    private fun watchPlayback(on: Boolean) {
+        val am = audio ?: return
+        if (on != watching) {
+            try {
+                if (on) am.registerAudioPlaybackCallback(playback, main)
+                else am.unregisterAudioPlaybackCallback(playback)
+                watching = on
+            } catch (_: RuntimeException) {
+                // A restricted device may only deliver focus callbacks.
+                watching = false
+            }
+        }
+        checkPlayback()
+    }
+
     private fun holdFocus() {
         if (focus != null) return
-        val am = ctx.getSystemService(AudioManager::class.java) ?: return
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        val am = audio ?: return
+        lateinit var req: AudioFocusRequest
+        req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             )
-            .setWillPauseWhenDucked(false)
-            .setOnAudioFocusChangeListener({ change -> focusChanged(change) }, main)
+            .setWillPauseWhenDucked(last?.autoPause == true)
+            .setOnAudioFocusChangeListener({ change -> if (focus === req) focusChanged(change) }, main)
             .build()
-        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            focus = req
+        try {
+            if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = req
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Audio focus unavailable: $e")
         }
     }
 
     private fun dropFocus() {
         val req = focus ?: return
         focus = null
-        ctx.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(req)
+        audio?.abandonAudioFocusRequest(req)
     }
 
     private fun focusChanged(change: Int) {
+        main.removeCallbacks(resume)
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
-                resumeOnGain = false
+                waitingForGain = false
                 dropFocus()
-                tell(Command.COMMAND_PAUSE)
+                if (last?.autoPause == true && watching) {
+                    tell(Command.COMMAND_INTERRUPT)
+                    checkPlayback()
+                } else {
+                    tell(Command.COMMAND_PAUSE)
+                }
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                resumeOnGain = playing
-                tell(Command.COMMAND_PAUSE)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                waitingForGain = true
+                tell(Command.COMMAND_INTERRUPT)
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnGain) {
-                    resumeOnGain = false
-                    tell(Command.COMMAND_PLAY)
-                }
+                waitingForGain = false
+                if (watching && activeCount() != null) checkPlayback() else tell(Command.COMMAND_RESUME)
             }
         }
     }
