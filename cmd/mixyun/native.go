@@ -408,6 +408,7 @@ type shell struct {
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
 	libraryLikes                  libraryLikes
+	likedRequests                 map[string]*likedRequest
 	pluginSourceRevision          uint64
 	pluginLikeBusy                bool
 	pluginQR                      *pluginQRDialog
@@ -656,6 +657,7 @@ func (s *shell) follow(stop ...func()) {
 		s.inspector.stop()
 		s.cancelPluginQR()
 		s.closeComments()
+		s.pruneLikedRequests(true)
 		s.closePlayback()
 		if s.move.leaveCancel != nil {
 			s.move.leaveCancel()

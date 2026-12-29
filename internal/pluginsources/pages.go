@@ -48,8 +48,8 @@ func (p pageTrail) cursor() string {
 	return p.cursors[len(p.cursors)-1]
 }
 
-func (p pageTrail) advance(next string) (pageTrail, bool) {
-	if next == "" || len(p.cursors)+1 >= maxSourcePages || slices.Contains(p.cursors, next) || CheckCursor(next) != nil {
+func (p pageTrail) advance(next string, maxPages int) (pageTrail, bool) {
+	if next == "" || len(p.cursors)+1 >= maxPages || slices.Contains(p.cursors, next) || CheckCursor(next) != nil {
 		return pageTrail{}, false
 	}
 	p.cursors = append(slices.Clip(p.cursors), next)

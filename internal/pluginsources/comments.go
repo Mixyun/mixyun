@@ -86,7 +86,7 @@ func (r *Registry) comments(ctx context.Context, src media.Source, id string, p 
 			break
 		}
 	}
-	if next, ok := p.advance(raw.NextCursor); ok && len(out.Items) > 0 {
+	if next, ok := p.advance(raw.NextCursor, maxSourcePages); ok && len(out.Items) > 0 {
 		out.Next = func(ctx context.Context) (Comments, error) { return r.comments(ctx, src, id, next, ids) }
 	}
 	r.mu.RLock()

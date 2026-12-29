@@ -39,6 +39,8 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	var searched, resolved, gotLyrics, gotRadio, gotSuggestion atomic.Bool
 	var weapiOK, eapiOK atomic.Bool
 	var commentsRead atomic.Int32
+	var pagedLikes atomic.Bool
+	var likeLists, likeDetails atomic.Int32
 	var changes atomic.Int32
 	var confirmations atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -101,12 +103,41 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 		case "/weapi/playlist/list":
 			fmt.Fprint(w, `{"code":200,"playlists":[{"id":100}]}`)
 		case "/weapi/v6/playlist/detail":
+			if pagedLikes.Load() {
+				if _, err := r.Cookie("MUSIC_U"); err != nil {
+					t.Error("missing session")
+				}
+				if likeLists.Add(1) != 1 {
+					t.Error("re-read the ID list on continuation")
+				}
+				var ids []string
+				for i := 1; i <= 101; i++ {
+					ids = append(ids, fmt.Sprintf(`{"id":%d}`, i))
+				}
+				fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"trackIds":[%s]}}`, strings.Join(ids, ","))
+				return
+			}
+
 			if changes.Load() == 1 {
 				fmt.Fprint(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":0,"trackIds":[]}}`)
 				return
 			}
 			fmt.Fprintf(w, `{"code":200,"playlist":{"id":100,"name":"Favorites","trackCount":1,"trackIds":[{"id":%s}]}}`, songID)
 		case "/weapi/v3/song/detail":
+			if pagedLikes.Load() {
+				n := likeDetails.Add(1)
+				lo, hi := 1, 100
+				if n == 2 {
+					lo, hi = 101, 101
+				}
+				var rows []string
+				for i := hi; i >= lo; i-- {
+					rows = append(rows, fmt.Sprintf(`{"id":%d,"name":"Row %d"}`, i, i))
+				}
+				fmt.Fprintf(w, `{"code":200,"songs":[%s]}`, strings.Join(rows, ","))
+				return
+			}
+
 			fmt.Fprintf(w, `{"code":200,"songs":[{"id":%s,"name":"晴天","ar":[{"name":"周杰伦"}],"dt":269000}],"privileges":[{"id":%s,"pl":320000}]}`, songID, songID)
 		case "/weapi/cloudsearch/get/web":
 			if injectFailure.Load() {
@@ -184,6 +215,16 @@ func TestNeteasePluginInIsolatedMock(t *testing.T) {
 	if tracks, err := reg.Liked(ctx, source); err != nil || len(tracks) != 1 || tracks[0].ID != id {
 		t.Fatalf("liked = %+v, %v", tracks, err)
 	}
+	pagedLikes.Store(true)
+	likes, err := reg.LikedFirst(ctx, source)
+	if err != nil || len(likes.Tracks) != 100 || likes.Tracks[0].ID != media.ID(source, "1") || likes.Next == nil || likeDetails.Load() != 1 {
+		t.Fatalf("first likes: %d tracks, %v", len(likes.Tracks), err)
+	}
+	rest, err := likes.Next(ctx)
+	if err != nil || len(rest.Tracks) != 1 || rest.Tracks[0].ID != media.ID(source, "101") || rest.Next != nil || likeDetails.Load() != 2 {
+		t.Fatalf("next likes: %d tracks, %v", len(rest.Tracks), err)
+	}
+	pagedLikes.Store(false)
 	if tags, err := reg.Tags(ctx, source); err != nil || !slices.Contains(tags, "摇滚") {
 		t.Fatalf("tags = %+v, %v", tags, err)
 	}

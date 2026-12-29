@@ -24,6 +24,7 @@ func (s *shell) syncPluginSourceLoads() bool {
 		return false
 	}
 	s.pluginSourceRevision = revision
+	s.pruneLikedRequests(true)
 	for key := range s.loads {
 		if strings.HasPrefix(key, "plugin-") || strings.HasPrefix(key, "playlist:pl:") {
 			delete(s.loads, key)

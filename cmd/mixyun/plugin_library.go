@@ -95,7 +95,8 @@ func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 		s.sectionTitle(locales.RailLikedSongs())
 		key, liked := s.pluginLiked(source)
 		if !showLibraryLoad(s, key, "", liked) {
-			view := s.trackTools(key, "list", liked.value)
+			s.moreLiked(key, entry, liked)
+			view := s.trackTools(key, "list", liked.value.Tracks)
 			s.trackList(key, view.tracks, trackListOptions{art: true, album: true})
 		}
 	}
@@ -128,14 +129,6 @@ func (s *shell) pluginPlaylists(source media.Source) (string, *loaded[[]media.Pl
 	s.keepFresh(key, homeFresh)
 	return key, fetch(s, key, func(ctx context.Context) ([]media.Playlist, error) {
 		return libraryRead(s.a.PluginSources().PersonalPlaylists(ctx, source))
-	})
-}
-
-func (s *shell) pluginLiked(source media.Source) (string, *loaded[[]media.Track]) {
-	key := "plugin-liked:" + string(source)
-	s.keepFresh(key, homeFresh)
-	return key, fetch(s, key, func(ctx context.Context) ([]media.Track, error) {
-		return libraryRead(s.a.PluginSources().Liked(ctx, source))
 	})
 }
 

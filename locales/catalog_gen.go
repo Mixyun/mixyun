@@ -12300,6 +12300,18 @@ func (msgs Messages) LibraryMixes() string {
 	return Catalog.Format(msgs.locale, "libraryMixes", nil)
 }
 
+// LibraryMoreLiked says "More likes from {source} · {n} loaded"
+// in the language the app shows.
+func LibraryMoreLiked(source string, n string) string {
+	return Catalog.Say("libraryMoreLiked", map[string]any{"source": source, "n": n})
+}
+
+// LibraryMoreLiked says "More likes from {source} · {n} loaded"
+// in the language of msgs.
+func (msgs Messages) LibraryMoreLiked(source string, n string) string {
+	return Catalog.Format(msgs.locale, "libraryMoreLiked", map[string]any{"source": source, "n": n})
+}
+
 // LibraryNewMixAbout says "tracks of every service, together"
 // in the language the app shows.
 //

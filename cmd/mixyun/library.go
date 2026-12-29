@@ -309,8 +309,9 @@ func (s *shell) likedSongs(entries []librarySource) {
 			incomplete = true
 			continue
 		}
-		if len(l.value) > 0 {
-			lists = append(lists, l.value)
+		s.moreLiked(key, entry.Entry, l)
+		if len(l.value.Tracks) > 0 {
+			lists = append(lists, l.value.Tracks)
 		}
 	}
 	liked := s.libraryLikes.merge(lists)
