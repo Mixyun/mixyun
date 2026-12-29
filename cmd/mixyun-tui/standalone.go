@@ -167,6 +167,9 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 	}
 	b.PluginSources().StartProviders(nil)
 	b.player = player.New(tuiPlayerServices{b}, lazyAudioStream{b}, tuiConnectDevice{b}, qf.Get())
+	if os.Getenv("MIXMUSIC_SILENT") == "" {
+		b.player.WatchAudio(output.ActivityMonitor{}.Watch)
+	}
 	b.syncPlugins()
 	return b, nil
 }
@@ -205,6 +208,8 @@ func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
 	if prev.Quality != next.Quality {
 		b.initStream()
 		b.resolver.SetQuality(stream.Quality(next.Quality))
+	}
+	if prev.Quality != next.Quality || prev.AutoPause != next.AutoPause {
 		b.player.SettingsChanged(next)
 	}
 	if prev.OutputDevice.ID != next.OutputDevice.ID {
@@ -1166,6 +1171,15 @@ func (s tuiPlayerServices) SaveQueue(saved player.Saved) {
 // --- lazy player.Stream wrapper around *audio.Engine ---
 
 type lazyAudioStream struct{ b *StandaloneBackend }
+
+func (l lazyAudioStream) MixEngine() *audio.Engine { return l.b.getEngine() }
+func (l lazyAudioStream) MixCacheDir() string      { return l.b.dirs.Cache }
+func (l lazyAudioStream) MixRangesAllowed() bool {
+	return l.b.Settings().Automix && !l.b.Settings().SaverOnMetered
+}
+func (l lazyAudioStream) MixLyrics(ctx context.Context, t media.Track) (lyrics.Lyrics, error) {
+	return l.b.lyricsOf(ctx, t)
+}
 
 func (l lazyAudioStream) Load(u string, cue audio.Cue) error {
 	e := l.b.getEngine()

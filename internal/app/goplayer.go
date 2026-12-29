@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/fzn0x/mixmusic/internal/audio/output"
 	"github.com/fzn0x/mixmusic/internal/core/engine"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
@@ -18,6 +19,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/store"
 	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/fzn0x/mixmusic/lyrics"
 )
 
 // GoPlayer returns the native interface's player, or nil while the web
@@ -40,6 +42,10 @@ func (a *App) startGoPlayer() (*player.Player, error) {
 	}
 	a.queue = queue
 	p := player.New(playerServices{a}, engineStream{a, e}, connectDevice{a}, queue.Get())
+	if !onPhone && !Silent() {
+		stop := p.WatchAudio(output.ActivityMonitor{OwnProcess: ownAudioProcess}.Watch)
+		a.OnQuit(stop)
+	}
 	if spotifyPlaysHere {
 		p.SpotifyHere(hereDevice{&a.here})
 	}
@@ -221,17 +227,18 @@ func (s playerServices) SaveVolume(v float64) {
 
 func (s playerServices) Report(now player.Now) {
 	np := NowPlaying{
-		Track:      now.Track,
-		Playing:    now.Playing,
-		Loading:    now.Loading,
-		PositionMs: int(now.Position / time.Millisecond),
-		DurationMs: int(now.Duration / time.Millisecond),
-		SkippedMs:  int(now.Skipped / time.Millisecond),
-		Live:       now.Live,
-		Volume:     now.Volume,
-		Shuffle:    now.Shuffle,
-		Repeat:     Repeat(now.Repeat),
-		Speed:      now.Speed,
+		Track:       now.Track,
+		Playing:     now.Playing,
+		Interrupted: now.Interrupted,
+		Loading:     now.Loading,
+		PositionMs:  int(now.Position / time.Millisecond),
+		DurationMs:  int(now.Duration / time.Millisecond),
+		SkippedMs:   int(now.Skipped / time.Millisecond),
+		Live:        now.Live,
+		Volume:      now.Volume,
+		Shuffle:     now.Shuffle,
+		Repeat:      Repeat(now.Repeat),
+		Speed:       now.Speed,
 	}
 	if now.Track != nil {
 		np.Liked = s.a.IsLiked(now.Track.ID)
@@ -253,6 +260,15 @@ func (s playerServices) SaveQueue(saved player.Saved) {
 type engineStream struct {
 	a *App
 	e *audio.Engine
+}
+
+func (s engineStream) MixEngine() *audio.Engine { return s.e }
+func (s engineStream) MixCacheDir() string      { return s.a.opts.CacheDir }
+func (s engineStream) MixRangesAllowed() bool {
+	return !s.a.metered.Load() && !s.a.offline() && s.a.currentSettings().Automix
+}
+func (s engineStream) MixLyrics(ctx context.Context, t media.Track) (lyrics.Lyrics, error) {
+	return (&Catalog{s.a}).Lyrics(ctx, t)
 }
 
 func (s engineStream) Load(url string, cue audio.Cue) error {

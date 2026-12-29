@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
@@ -92,6 +94,7 @@ func (s *shell) barOptions() playbackui.BarOptions {
 // The desktop player bar and deck own the state of their controls. The
 // toggle already binds playing and buffering directly to its icon and label.
 type controlsKey struct {
+	mixAt            time.Duration
 	entry            playbackui.Entry
 	source, live     bool
 	loading, shuffle bool
@@ -105,6 +108,7 @@ func (s *shell) controlsKey() controlsKey {
 	// engine acknowledges a speed change would close the open speed menu.
 	src := m.Source.Get()
 	return controlsKey{
+		mixAt: m.MixAt.Get(),
 		entry: m.Current.Get(), source: src.HasSource, live: src.Live, loading: m.Loading.Get(),
 		shuffle: q.Shuffle, repeat: q.Repeat,
 	}

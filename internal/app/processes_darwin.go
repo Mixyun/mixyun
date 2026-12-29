@@ -11,6 +11,13 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio/output"
 )
 
+// WebKit runs under launchd. The responsible PID ties its audio session
+// to this app without opening a tap or querying recording permissions.
+func ownAudioProcess(pid uint32) bool {
+	owner := responsible(pid)
+	return owner != 0 && owner == responsible(uint32(os.Getpid()))
+}
+
 // processes returns the processes Core Audio knows, which play or record,
 // named by their bundle's identifier, each with the process responsible
 // for it as its parent: launchd starts WebKit's processes, for the app

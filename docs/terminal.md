@@ -40,6 +40,8 @@ mixyun playlist create "Evening mix" --json    # returns playlist.id
 mixyun playlist add mx:abc                     # add the current track
 mixyun playlist add mx:abc --id sp:123456
 mixyun quality                                 # requested streaming preference
+mixyun auto-pause                             # show on or off
+mixyun auto-pause off                         # use on to enable it again
 mixyun quality saver                           # saver or best
 mixyun devices --json                          # list local outputs and the selected preference
 mixyun device "DEVICE_ID"                      # exact ID from devices
@@ -67,6 +69,8 @@ before retrying to avoid inserting duplicates.
 the current track, including while paused. Writes stay in Mixyun's local
 library. Adding the same track twice keeps one copy. Use the `mx:` ID
 returned by `playlist create` or `playlists`.
+
+`auto-pause` controls [automatic pauses for other apps](playing-music.md#when-another-app-plays-audio) in the instance playing the music, including the standalone TUI and daemon. Use `mixyun pause` during an automatic pause to keep the music paused. `mixyun auto-pause --json` returns `auto_pause` as a boolean.
 
 `quality` applies to subsequent stream resolutions. Metered-network settings
 and source availability can affect playback. `device` selects the local

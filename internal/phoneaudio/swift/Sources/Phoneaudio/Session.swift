@@ -16,10 +16,13 @@ final class MediaSession: Session, @unchecked Sendable {
     private let lock = NSLock()
     private var asks: [Int: @Sendable (Command, Duration) -> Void] = [:]
     private var nextAsk = 0
-    // playing is what Show told last; resume is set while a phone call, or
-    // another app's audio, interrupts music that played.
+    // The Go player owns the resume decision, including a manual pause
+    // made after the interruption began.
     private var playing = false
-    private var resume = false
+    private var autoPause = false
+    private var interruptedPlayback = false
+    private var systemInterruption = false
+    private var otherAudio = false
     private var targets: [(MPRemoteCommand, Any)] = []
     private var observers: [NSObjectProtocol] = []
     // The cover Now Playing shows, made once per image.
@@ -53,6 +56,9 @@ final class MediaSession: Session, @unchecked Sendable {
             let nc = NotificationCenter.default
             observers.append(nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
                 self?.interrupted(n)
+            })
+            observers.append(nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] n in
+                self?.audioHint(n)
             })
             observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
                 self?.routeChanged(n)
@@ -94,19 +100,29 @@ final class MediaSession: Session, @unchecked Sendable {
                AVAudioSession.InterruptionReason(rawValue: r) == .appWasSuspended {
                 return
             }
-            lock.lock()
-            resume = playing
-            lock.unlock()
-            tell(.commandPause, .zero)
+            systemInterruption = true
+            tell(.commandInterrupt, .zero)
         case .ended:
+            guard systemInterruption else { return }
+            systemInterruption = false
             let raw = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            lock.lock()
-            let again = resume && AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume)
-            resume = false
-            lock.unlock()
-            if again { tell(.commandPlay, .zero) }
+            let allowed = AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume)
+            if !allowed { tell(.commandCancelResume, .zero) }
+            else if !otherAudio { tell(.commandResume, .zero) }
         @unknown default:
             break
+        }
+    }
+
+    private func audioHint(_ n: Notification) {
+        guard let raw = n.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt,
+              let hint = AVAudioSession.SilenceSecondaryAudioHintType(rawValue: raw) else { return }
+        lock.lock()
+        let enabled = autoPause
+        lock.unlock()
+        otherAudio = enabled && hint == .begin
+        if enabled && !systemInterruption {
+            tell(otherAudio ? .commandInterrupt : .commandResume, .zero)
         }
     }
 
@@ -116,7 +132,7 @@ final class MediaSession: Session, @unchecked Sendable {
         guard let raw = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
         lock.lock()
-        let was = playing
+        let was = playing || interruptedPlayback || systemInterruption
         lock.unlock()
         if was { tell(.commandPause, .zero) }
     }
@@ -124,8 +140,11 @@ final class MediaSession: Session, @unchecked Sendable {
     func show(info: NowPlaying) throws {
         lock.lock()
         playing = info.playing
+        autoPause = info.autoPause
+        interruptedPlayback = info.interrupted
         lock.unlock()
         DispatchQueue.main.async { [self] in
+            if !info.autoPause { otherAudio = false }
             var np: [String: Any] = [
                 MPMediaItemPropertyTitle: info.title,
                 MPMediaItemPropertyArtist: info.artists.joined(separator: ", "),
@@ -150,9 +169,12 @@ final class MediaSession: Session, @unchecked Sendable {
     func clear() {
         lock.lock()
         playing = false
-        resume = false
+        interruptedPlayback = false
+        autoPause = false
         lock.unlock()
         DispatchQueue.main.async { [self] in
+            systemInterruption = false
+            otherAudio = false
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             coverData = Data()
             artwork = nil

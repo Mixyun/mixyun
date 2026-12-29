@@ -249,6 +249,10 @@ func (p *Player) ToggleMute() {
 func (p *Player) SettingsChanged(s settings.Settings) {
 	p.do(func() {
 		defer p.checkQuality()
+		p.focus.enabled = s.AutoPause
+		if !s.AutoPause {
+			p.endInterruption(false)
+		}
 		if f := p.fallback; f != nil && !s.AutoSourceFallback && !f.opening {
 			p.cancelFallback()
 			f.exhausted()
@@ -488,6 +492,7 @@ func (p *Player) playOnDevice(token int, entry Item, src Source, start time.Dura
 	p.stopStream()
 	p.s.Live = false
 	p.connect.use(d)
+	p.paused = !autoplay
 	// Spotify's players have no speed but the track's own.
 	p.s.Speed = 1
 	// The device may have gone on to it by itself, from the track before.
@@ -812,11 +817,17 @@ func (p *Player) onProgress() {
 	// The crossfade's seconds are those heard: at 2×, a fade of 5 s starts
 	// 10 s of the track before its end. A track paused, whose time a seek
 	// tells, waits to play again.
-	fade := time.Duration(p.svc.Settings().Crossfade) * time.Second
-	if fade > 0 && p.loaded && p.retry.n == 0 && !p.crossfading && !p.paused && p.s.Source != nil && p.s.Source.Mode == ModeStream &&
-		hasNext && next.UID != entry.UID && dur > 0 && p.heard(p.endOf(dur)-pos) <= fade && p.heard(dur) > 3*fade && p.mayStart(next) &&
+	set := p.svc.Settings()
+	fade := fadeLength(set)
+	if fade > 0 && !p.s.Live && p.loaded && p.retry.n == 0 && !p.crossfading && !p.paused && p.s.Source != nil && p.s.Source.Mode == ModeStream && p.out.Stream == nil &&
+		hasNext && next.UID != entry.UID && dur > 0 && p.heard(dur) > 3*fade && p.mayStart(next) &&
 		!spoken(entry.Track) && !spoken(next.Track) && p.sourceEnabled(next.Track) {
-		p.crossfadeTo(next, fade)
+		if len(p.s.Parts) == 0 {
+			p.prepareMix(next, set, fade)
+		}
+		if (p.mix == nil || p.mix.cancelCue == nil) && p.heard(p.endOf(dur)-pos) <= fade {
+			p.crossfadeTo(next, fade)
+		}
 	}
 	p.reporting.call(p, func() {
 		p.svc.Report(p.now())
@@ -868,7 +879,7 @@ func (p *Player) preload(next Item) {
 // again.
 func (p *Player) followable(next Item) bool {
 	cur, ok := p.s.Current()
-	return ok && next.UID != cur.UID && next.Skip == "" && p.out.Stream == nil && p.svc.Settings().Crossfade == 0 &&
+	return ok && next.UID != cur.UID && next.Skip == "" && p.out.Stream == nil && fadeLength(p.svc.Settings()) == 0 &&
 		cur.Track.Source == media.SourceFile && next.Track.Source == media.SourceFile
 }
 
@@ -899,6 +910,9 @@ func (p *Player) fadeEnded() {
 		return
 	}
 	p.crossfading = false
+	if ready := p.preloadReady; ready != nil && p.validPreload(ready.item) {
+		p.stream.Preload(ready.src.audio(p.surround))
+	}
 	p.toSurround() // 5.1 audio made ready during the fade
 	if p.qualityPending {
 		p.switchQuality()
@@ -912,11 +926,12 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 	if p.out.Stream != nil {
 		return
 	}
+	p.cancelMix()
 	p.crossfading = true
 	token, quality, seek := p.loadToken, p.playbackQuality(), p.s.SeekRevision
 	start := func(src Source, err error) {
 		if p.paused || !p.stillNext(next, token, quality) || p.out.Stream != nil ||
-			p.s.SeekRevision != seek || !p.pluginValid(src) || time.Duration(p.svc.Settings().Crossfade)*time.Second != fade {
+			p.s.SeekRevision != seek || !p.pluginValid(src) || fadeLength(p.svc.Settings()) != fade {
 			// Reconsider the current queue and settings on the next progress tick.
 			p.crossfading = false
 			if p.qualityPending {
@@ -927,47 +942,14 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 		p.after(fade, p.fadeEnded)
 		// A track the user chose meanwhile, or a Connect track, starts as
 		// the current one ends.
-		if err != nil || src.Mode != ModeStream || src.URL == "" {
+		if err != nil || src.Mode != ModeStream || src.URL == "" || src.Live {
 			return
 		}
 		i := p.indexOf(next.UID)
 		if i < 0 || p.s.Queue[i].Skip != "" {
 			return // gone, or labeled meanwhile: it's passed over in turn
 		}
-		p.preloadReady = nil
-		p.fadingInto(next)
-		p.finishListening(recommend.NaturalEnd)
-		p.beginLoad()
-		p.retry = retryState{}
-		p.stereoOnly = false
-		p.stopReadying()
-		p.readyURL = ""
-		p.endWait()
-		p.markPlayed(next.UID)
-		p.askedAt = time.Time{}
-		p.unsounded = false // it fades in under the track that ends
-		p.s.Index = i
-		p.prefetchEndless()
-		p.s.Position = 0
-		p.s.Duration = ms(next.Track.DurationMs)
-		p.s.Source = &src
-		p.setLive(src.Live)
-		p.s.Error = ""
-		// The track fading out keeps its speed, and next plays at its own.
-		p.s.Speed = speedOf(p.svc.Settings(), next.Track, p.s.Live)
-		p.emit(TrackChange)
-		p.report()
-		p.loaded = true
-		p.paused = false
-		// Its 5.1 audio, while it isn't ready, plays once it is and the fade
-		// ended.
-		p.knowReady(src)
-		url := p.audioOf(src)
-		p.inSurround = src.SurroundURL != "" && url == src.SurroundURL
-		src.LoadedURL, src.LoadedSurround = url, p.inSurround
-		p.currentParts(url, src)
-		_ = p.stream.Crossfade(url, fade, p.cue(0, false))
-		p.readySurround()
+		p.enterFade(next, src, i, fade, 0, "")
 	}
 	if src, ok := p.takePluginPreload(next); ok {
 		start(src, nil)
@@ -976,7 +958,53 @@ func (p *Player) crossfadeTo(next Item, fade time.Duration) {
 	await(p, func(ctx context.Context) (Source, error) { return p.svc.Prepare(ctx, next.Track) }, start)
 }
 
+// enterFade publishes the new track when the engine starts its overlap.
+func (p *Player) enterFade(next Item, src Source, i int, fade, start time.Duration, scheduledURL string) {
+	p.preloadReady = nil
+	p.fadingInto(next)
+	p.finishListening(recommend.NaturalEnd)
+	p.beginLoad()
+	p.retry = retryState{}
+	p.stereoOnly = false
+	p.stopReadying()
+	p.readyURL = ""
+	p.endWait()
+	p.markPlayed(next.UID)
+	p.askedAt = time.Time{}
+	p.unsounded = false // it fades in under the track that ends
+	p.s.Index = i
+	p.prefetchEndless()
+	p.s.Position = start
+	p.s.Duration = ms(next.Track.DurationMs)
+	p.s.Source = &src
+	p.setLive(src.Live)
+	p.s.Error = ""
+	// The track fading out keeps its speed, and next plays at its own.
+	p.s.Speed = speedOf(p.svc.Settings(), next.Track, p.s.Live)
+	p.emit(TrackChange)
+	p.report()
+	p.loaded = true
+	if scheduledURL == "" {
+		p.paused = false
+	}
+	// Its 5.1 audio, while it isn't ready, plays once it is and the fade
+	// ended.
+	p.knowReady(src)
+	url := scheduledURL
+	if url == "" {
+		url = p.audioOf(src)
+	}
+	p.inSurround = src.SurroundURL != "" && url == src.SurroundURL
+	src.LoadedURL, src.LoadedSurround = url, p.inSurround
+	p.currentParts(url, src)
+	if scheduledURL == "" {
+		_ = p.stream.Crossfade(url, fade, p.cue(0, false))
+	}
+	p.readySurround()
+}
+
 func (p *Player) play() {
+	p.s.Interrupted = false
 	if p.s.Waiting {
 		// It plays once the network answers, which is asked again now.
 		p.s.WillPlay = true
@@ -996,6 +1024,7 @@ func (p *Player) play() {
 		return
 	}
 	if p.connect.active() {
+		p.paused = false
 		p.connect.resume()
 		return
 	}
@@ -1020,6 +1049,7 @@ func (p *Player) play() {
 }
 
 func (p *Player) pause() {
+	p.endInterruption(false)
 	p.listening.resetInterval()
 	if p.s.Waiting {
 		p.s.WillPlay = false
@@ -1030,6 +1060,7 @@ func (p *Player) pause() {
 		return // a track loading plays: only another track stops it
 	}
 	if p.connect.active() {
+		p.paused = true
 		p.connect.pause()
 		return
 	}
@@ -1046,6 +1077,7 @@ func (p *Player) toggle() {
 }
 
 func (p *Player) seek(t time.Duration) {
+	p.cancelMix()
 	p.listening.resetInterval()
 	if p.s.Live {
 		return // a live stream plays on where it is
@@ -1110,6 +1142,7 @@ func (p *Player) stopAtEnd(ended bool) {
 	if !ended {
 		return
 	}
+	p.s.Interrupted = false
 	p.s.Playing = false
 	p.s.Position = 0
 	p.atEnd = true
@@ -1186,16 +1219,17 @@ func (p *Player) apply() {
 // now is what plays, for the app.
 func (p *Player) now() Now {
 	n := Now{
-		Playing:  p.s.Playing,
-		Loading:  p.s.Loading,
-		Position: p.s.Position,
-		Duration: p.s.Duration,
-		Skipped:  p.skippedLength(),
-		Live:     p.s.Live,
-		Volume:   p.s.Volume,
-		Shuffle:  p.s.Shuffle,
-		Repeat:   p.s.Repeat,
-		Speed:    p.s.Speed,
+		Playing:     p.s.Playing,
+		Interrupted: p.s.Interrupted,
+		Loading:     p.s.Loading,
+		Position:    p.s.Position,
+		Duration:    p.s.Duration,
+		Skipped:     p.skippedLength(),
+		Live:        p.s.Live,
+		Volume:      p.s.Volume,
+		Shuffle:     p.s.Shuffle,
+		Repeat:      p.s.Repeat,
+		Speed:       p.s.Speed,
 	}
 	if p.s.Muted {
 		n.Volume = 0
@@ -1390,6 +1424,10 @@ func (p *Player) onTime(position, duration time.Duration) {
 }
 
 func (p *Player) onPlaying(playing bool) {
+	if playing && p.connect.active() {
+		p.paused = false
+		p.s.Interrupted = false
+	}
 	if !playing {
 		p.listening.resetInterval()
 	}

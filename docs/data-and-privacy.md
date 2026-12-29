@@ -231,6 +231,7 @@ Where the credential store can't keep a secret:
 - Latin letters for lyrics, Japanese romaji included: Mixyun makes them
   itself, and sends no lyrics for them. Only Arabic's come from Unison,
   while romanize is on.
+- [Pausing for other apps](playing-music.md#when-another-app-plays-audio): Mixyun checks local playback status and system interruptions. It never opens the microphone or captures audio for this feature.
 - The audio: the offline cache, the downloads, and on Windows what the
   visualizer hears of Spotify through Windows' process loopback, which
   hears only Spotify's app. On macOS it hears Spotify in Mixyun through

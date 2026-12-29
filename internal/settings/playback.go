@@ -53,6 +53,8 @@ type Playback struct {
 	// Quality chooses between the best audio of YouTube Music and smaller
 	// streams.
 	Quality Quality `json:"quality"`
+	// AutoPause pauses local playback while another app has an active output stream.
+	AutoPause bool `json:"autoPause"`
 	// AutoSourceFallback looks for the same recording after playback fails.
 	AutoSourceFallback bool `json:"autoSourceFallback"`
 	// SaverOnMetered streams at QualitySaver over a metered connection, as
@@ -69,7 +71,10 @@ type Playback struct {
 	// once.
 	AudioAsAccountOffered bool `json:"audioAsAccountOffered"`
 	// Crossfade overlaps tracks by this many seconds, from 0 to 12.
-	Crossfade int `json:"crossfade"`
+	Crossfade int  `json:"crossfade"`
+	Automix   bool `json:"automix"`
+	MixBars   int  `json:"mixBars"`
+	MatchKeys bool `json:"matchKeys"`
 	// Normalize runs Volume levelling, a compressor that squeezes loud and
 	// quiet moments closer together as they play.
 	Normalize bool `json:"normalize"`
@@ -142,6 +147,8 @@ func defaultPlayback() Playback {
 	p.ReplayGain = ReplayGainOff
 	p.Loudness = true
 	p.Autoplay = true
+	p.AutoPause = true
+	p.MixBars = 8
 	p.SongSpeed = 1
 	p.PodcastSpeed = 1
 	p.SkipDisliked = true
@@ -178,6 +185,11 @@ func (p Playback) clean(d Playback) Playback {
 		p.ReplayGain = ReplayGainOff
 	}
 	p.Crossfade = min(max(p.Crossfade, 0), 12)
+	switch p.MixBars {
+	case 4, 8, 16, 32:
+	default:
+		p.MixBars = 8
+	}
 	p.OutputDevice = p.OutputDevice.clean()
 	p.SongSpeed = CleanSpeed(p.SongSpeed)
 	p.PodcastSpeed = CleanSpeed(p.PodcastSpeed)

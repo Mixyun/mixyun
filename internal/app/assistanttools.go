@@ -337,7 +337,7 @@ func (a *App) toolPause(context.Context, json.RawMessage) (mcp.Result, error) {
 	}
 	st := p.State()
 	cur, ok := st.Current()
-	if !ok || !remoteStateOf(st).Playing {
+	if !ok || !remoteStateOf(st).Playing && !st.Interrupted {
 		return mcp.Result{Text: "Nothing plays: it was paused already."}, nil
 	}
 	remoteHost{a}.Do(remote.Command{Op: remote.OpPause})

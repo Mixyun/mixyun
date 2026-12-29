@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -29,4 +31,29 @@ func (s *shell) crossfadeRow() {
 			s.save()
 		})
 	}, "overlap follow each other gapless 首尾相接 重叠")
+}
+
+func init() { addSettings(soundRows, 21, (*shell).automixRows) }
+
+func (s *shell) automixRows() {
+	on := s.settingsFlag("automix", s.set.Automix)
+	s.row(locales.AutomixTitle(), locales.AutomixDescription(), func() {
+		el := s.pointerKeys(ui.Switch(on, "").Label(locales.AutomixTitle()))
+		el.OnChange(func() {
+			s.set.Automix = on.Peek()
+			s.save()
+		})
+	}, "automix bpm dj beat mix")
+	ui.Show(on, func() {
+		s.plainRow(locales.AutomixBars(), "", func() {
+			bars := []int{4, 8, 16, 32}
+			s.settingsSegmented(slices.Index(bars, s.set.MixBars), locales.AutomixBars(), []string{"4", "8", "16", "32"}, func(i int) {
+				if i >= 0 && i < len(bars) {
+					s.set.MixBars = bars[i]
+					s.save()
+				}
+			})
+		})
+		s.row(locales.AutomixKeys(), locales.AutomixKeysDescription(), func() { s.settingsSwitch(&s.set.MatchKeys, locales.AutomixKeys(), s.save) })
+	})
 }

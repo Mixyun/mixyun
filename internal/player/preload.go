@@ -29,6 +29,7 @@ func (p *Player) pluginValid(src Source) bool {
 }
 
 func (p *Player) discardPreload() {
+	p.cancelMix()
 	if p.preloadReady != nil {
 		if p.following != "" {
 			p.stream.Follow("")

@@ -2,9 +2,30 @@ package app
 
 import (
 	"os"
+	"slices"
 	"syscall"
 	"unsafe"
 )
+
+// The browser and the WebView2 audio service run in separate processes.
+func ownAudioProcess(pid uint32) bool {
+	procs := processes()
+	root := webViewAudio(procs)
+	if root == 0 {
+		return false
+	}
+	for range len(procs) {
+		if pid == root {
+			return true
+		}
+		i := slices.IndexFunc(procs, func(p proc) bool { return p.pid == pid })
+		if i < 0 || procs[i].parent == 0 {
+			break
+		}
+		pid = procs[i].parent
+	}
+	return false
+}
 
 // webViewAudio returns the browser process of MixMusic's WebView2, whose
 // children play what its web views play, or 0 for none: Windows hears a

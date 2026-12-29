@@ -3518,6 +3518,150 @@ func (msgs Messages) AudioOutputGroup() string {
 	return Catalog.Format(msgs.locale, "audioOutputGroup", nil)
 }
 
+// AutomixBars says "Longest blend (bars)"
+// in the language the app shows.
+func AutomixBars() string {
+	return Catalog.Say("automixBars", nil)
+}
+
+// AutomixBars says "Longest blend (bars)"
+// in the language of msgs.
+func (msgs Messages) AutomixBars() string {
+	return Catalog.Format(msgs.locale, "automixBars", nil)
+}
+
+// AutomixCountdown says "{beats, plural, one {# beat} other {# beats}}"
+// in the language the app shows.
+func AutomixCountdown(beats int) string {
+	return Catalog.Say("automixCountdown", map[string]any{"beats": beats})
+}
+
+// AutomixCountdown says "{beats, plural, one {# beat} other {# beats}}"
+// in the language of msgs.
+func (msgs Messages) AutomixCountdown(beats int) string {
+	return Catalog.Format(msgs.locale, "automixCountdown", map[string]any{"beats": beats})
+}
+
+// AutomixDescription says "Align beats and ease into the next song. If the beat is unclear, use the crossfade length or 6 seconds when off."
+// in the language the app shows.
+func AutomixDescription() string {
+	return Catalog.Say("automixDescription", nil)
+}
+
+// AutomixDescription says "Align beats and ease into the next song. If the beat is unclear, use the crossfade length or 6 seconds when off."
+// in the language of msgs.
+func (msgs Messages) AutomixDescription() string {
+	return Catalog.Format(msgs.locale, "automixDescription", nil)
+}
+
+// AutomixFade says "Crossfade · beat uncertain"
+// in the language the app shows.
+func AutomixFade() string {
+	return Catalog.Say("automixFade", nil)
+}
+
+// AutomixFade says "Crossfade · beat uncertain"
+// in the language of msgs.
+func (msgs Messages) AutomixFade() string {
+	return Catalog.Format(msgs.locale, "automixFade", nil)
+}
+
+// AutomixKeys says "Match keys"
+// in the language the app shows.
+func AutomixKeys() string {
+	return Catalog.Say("automixKeys", nil)
+}
+
+// AutomixKeys says "Match keys"
+// in the language of msgs.
+func (msgs Messages) AutomixKeys() string {
+	return Catalog.Format(msgs.locale, "automixKeys", nil)
+}
+
+// AutomixKeysDescription says "Shift the ending song by up to two semitones when the keys clash."
+// in the language the app shows.
+func AutomixKeysDescription() string {
+	return Catalog.Say("automixKeysDescription", nil)
+}
+
+// AutomixKeysDescription says "Shift the ending song by up to two semitones when the keys clash."
+// in the language of msgs.
+func (msgs Messages) AutomixKeysDescription() string {
+	return Catalog.Format(msgs.locale, "automixKeysDescription", nil)
+}
+
+// AutomixLoop says "Loop mix"
+// in the language the app shows.
+func AutomixLoop() string {
+	return Catalog.Say("automixLoop", nil)
+}
+
+// AutomixLoop says "Loop mix"
+// in the language of msgs.
+func (msgs Messages) AutomixLoop() string {
+	return Catalog.Format(msgs.locale, "automixLoop", nil)
+}
+
+// AutomixMatched says "Beat-matched"
+// in the language the app shows.
+func AutomixMatched() string {
+	return Catalog.Say("automixMatched", nil)
+}
+
+// AutomixMatched says "Beat-matched"
+// in the language of msgs.
+func (msgs Messages) AutomixMatched() string {
+	return Catalog.Format(msgs.locale, "automixMatched", nil)
+}
+
+// AutomixOnBeat says "On the beat"
+// in the language the app shows.
+func AutomixOnBeat() string {
+	return Catalog.Say("automixOnBeat", nil)
+}
+
+// AutomixOnBeat says "On the beat"
+// in the language of msgs.
+func (msgs Messages) AutomixOnBeat() string {
+	return Catalog.Format(msgs.locale, "automixOnBeat", nil)
+}
+
+// AutomixPlan says "{mode} · {tempo} BPM · {bars, plural, one {# bar} other {# bars}}"
+// in the language the app shows.
+func AutomixPlan(mode string, tempo string, bars int) string {
+	return Catalog.Say("automixPlan", map[string]any{"mode": mode, "tempo": tempo, "bars": bars})
+}
+
+// AutomixPlan says "{mode} · {tempo} BPM · {bars, plural, one {# bar} other {# bars}}"
+// in the language of msgs.
+func (msgs Messages) AutomixPlan(mode string, tempo string, bars int) string {
+	return Catalog.Format(msgs.locale, "automixPlan", map[string]any{"mode": mode, "tempo": tempo, "bars": bars})
+}
+
+// AutomixShift says "{plan} · {shift} semitones"
+// in the language the app shows.
+func AutomixShift(plan string, shift string) string {
+	return Catalog.Say("automixShift", map[string]any{"plan": plan, "shift": shift})
+}
+
+// AutomixShift says "{plan} · {shift} semitones"
+// in the language of msgs.
+func (msgs Messages) AutomixShift(plan string, shift string) string {
+	return Catalog.Format(msgs.locale, "automixShift", map[string]any{"plan": plan, "shift": shift})
+}
+
+// AutomixTitle says "Automix"
+// in the language the app shows.
+func AutomixTitle() string {
+	return Catalog.Say("automixTitle", nil)
+}
+
+// AutomixTitle says "Automix"
+// in the language of msgs.
+func (msgs Messages) AutomixTitle() string {
+	return Catalog.Format(msgs.locale, "automixTitle", nil)
+}
+
 // BackupExportAbout says "Saves your settings, library, history, queue, add-ons and playlist covers in one file. Sign-ins, caches and downloads…"
 // in the language the app shows.
 func BackupExportAbout() string {
@@ -19830,6 +19974,30 @@ func PlaybackActiveDevice() string {
 // in the language of msgs.
 func (msgs Messages) PlaybackActiveDevice() string {
 	return Catalog.Format(msgs.locale, "playbackActiveDevice", nil)
+}
+
+// PlaybackAutoPause says "Pause when another app plays audio"
+// in the language the app shows.
+func PlaybackAutoPause() string {
+	return Catalog.Say("playbackAutoPause", nil)
+}
+
+// PlaybackAutoPause says "Pause when another app plays audio"
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoPause() string {
+	return Catalog.Format(msgs.locale, "playbackAutoPause", nil)
+}
+
+// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// in the language the app shows.
+func PlaybackAutoPauseDesc() string {
+	return Catalog.Say("playbackAutoPauseDesc", nil)
+}
+
+// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// in the language of msgs.
+func (msgs Messages) PlaybackAutoPauseDesc() string {
+	return Catalog.Format(msgs.locale, "playbackAutoPauseDesc", nil)
 }
 
 // PlaybackAutoSource says "Switch source on playback failure"

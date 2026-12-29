@@ -479,6 +479,48 @@
   "@audioOutputGroup": {
     "description": "Settings › Audio: the group of the output device, loudness and surround."
   },
+  "automixBars": "Longest blend (bars)",
+  "automixCountdown": "{beats, plural, one {# beat} other {# beats}}",
+  "@automixCountdown": {
+    "placeholders": {
+      "beats": {
+        "type": "int"
+      }
+    }
+  },
+  "automixDescription": "Align beats and ease into the next song. If the beat is unclear, use the crossfade length or 6 seconds when off.",
+  "automixFade": "Crossfade · beat uncertain",
+  "automixKeys": "Match keys",
+  "automixKeysDescription": "Shift the ending song by up to two semitones when the keys clash.",
+  "automixLoop": "Loop mix",
+  "automixMatched": "Beat-matched",
+  "automixOnBeat": "On the beat",
+  "automixPlan": "{mode} · {tempo} BPM · {bars, plural, one {# bar} other {# bars}}",
+  "@automixPlan": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "tempo": {
+        "type": "String"
+      },
+      "bars": {
+        "type": "int"
+      }
+    }
+  },
+  "automixShift": "{plan} · {shift} semitones",
+  "@automixShift": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      },
+      "shift": {
+        "type": "String"
+      }
+    }
+  },
+  "automixTitle": "Automix",
   "backupExportAbout": "Saves your settings, library, history, queue, add-ons and playlist covers in one file. Sign-ins, caches and downloads stay out.",
   "backupExportButton": "export",
   "backupExportTitle": "Export backup",
@@ -4603,6 +4645,8 @@
     "description": "Title of the group of Settings › Storage, on a phone or a tablet, for the songs in the device's own folder, as computerSettingsGroup is on a computer."
   },
   "playbackActiveDevice": "The active device",
+  "playbackAutoPause": "Pause when another app plays audio",
+  "playbackAutoPauseDesc": "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded.",
   "playbackAutoSource": "Switch source on playback failure",
   "playbackAutoSourceDesc": "Local files first, then up to two other sources. Enabled services may receive the track title and artist.",
   "playbackAutoSourceNotice": "Playback failed. Switched to {source}.",

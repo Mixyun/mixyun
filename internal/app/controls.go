@@ -93,7 +93,11 @@ func (a *App) showControls() {
 	if c.c == nil {
 		return
 	}
-	c.c.Show(c.shown())
+	info := c.shown()
+	if onPhone && info != nil {
+		info.AutoPause = a.settings.Get().AutoPause
+	}
+	c.c.Show(info)
 }
 
 // shown is what the system's controls show: the engine's track, with its
@@ -113,15 +117,16 @@ func (c *controls) shown() *nowplaying.Info {
 func controlsInfo(np NowPlaying, at time.Time) *nowplaying.Info {
 	t := np.Track
 	info := &nowplaying.Info{
-		ID:       t.ID,
-		Title:    t.Title,
-		Artwork:  controlsArtwork(t.Artwork),
-		Duration: time.Duration(np.DurationMs) * time.Millisecond,
-		Position: time.Duration(np.PositionMs) * time.Millisecond,
-		At:       at,
-		Playing:  np.plays(),
-		Volume:   np.Volume,
-		Rate:     np.speed(),
+		ID:          t.ID,
+		Title:       t.Title,
+		Artwork:     controlsArtwork(t.Artwork),
+		Duration:    time.Duration(np.DurationMs) * time.Millisecond,
+		Position:    time.Duration(np.PositionMs) * time.Millisecond,
+		At:          at,
+		Playing:     np.plays(),
+		Interrupted: np.Interrupted,
+		Volume:      np.Volume,
+		Rate:        np.speed(),
 	}
 	switch {
 	case np.Live:
@@ -164,6 +169,14 @@ func (a *App) setSpeed(speed float64) {
 // controlsAsked does what the system's controls ask.
 func (a *App) controlsAsked(r nowplaying.Request) {
 	switch r.Command {
+	case nowplaying.Interrupt:
+		if p := a.GoPlayer(); p != nil {
+			p.Interrupt()
+		}
+	case nowplaying.Resume, nowplaying.CancelResume:
+		if p := a.GoPlayer(); p != nil {
+			p.EndInterruption(r.Command == nowplaying.Resume)
+		}
 	case nowplaying.Raise:
 		a.showMain()
 	case nowplaying.Seek:

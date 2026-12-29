@@ -80,6 +80,7 @@ const (
 // stretcher time-stretches what a deck reads from its ring. It belongs to
 // the audio thread, and allocates nothing: its room is for maxChannels.
 type stretcher struct {
+	matched bool
 	// src is the ring it reads, and ch the channels of its frames, which a
 	// ring keeps: another ring, as after a seek, or the one a deck makes
 	// once it read its track's channels, starts it over.
@@ -126,7 +127,7 @@ func (s *stretcher) reset(r *ring) {
 // or the input held has.
 func (s *stretcher) start(r *ring, speed float64) {
 	if s.mode == bypassed {
-		s.lo, s.have = r.read.Load(), 0
+		s.lo, s.have = r.virtualRead(), 0
 	}
 	q := s.lo
 	s.mode = stretching
@@ -144,7 +145,7 @@ func (s *stretcher) ready(r *ring) bool {
 	if s.mode == unwinding {
 		held = int64(s.have)
 	}
-	return held+r.readable() >= stretchHeld || r.done.Load()
+	return held+r.virtualWrite()-r.virtualRead() >= stretchHeld || r.ended()
 }
 
 // read moves up to len(out)/r.channels frames of r, played at speed, into
@@ -217,8 +218,12 @@ func (s *stretcher) read(r *ring, out []float32, speed float64) int {
 // input it needs.
 func (s *stretcher) step(r *ring, speed float64) bool {
 	center := int64(math.Round(s.nominal))
-	lo := max(center-stretchSearch, s.floor, s.lo)
-	hi := max(center+stretchSearch, lo)
+	search := int64(stretchSearch)
+	if s.matched {
+		search = Rate / 250
+	}
+	lo := max(center-search, s.floor, s.lo)
+	hi := max(center+search, lo)
 	// The window before goes on from tpl: the next one is the stretch of
 	// the input most like it.
 	tpl := s.prev + stretchHop
@@ -339,7 +344,7 @@ func (s *stretcher) fill(r *ring, need int64) bool {
 			continue
 		}
 		// The ring ended if it had, with all it holds, before it was read.
-		ended := r.done.Load()
+		ended := r.ended()
 		n := r.readTo(s.in[ch*at : ch*(at+k)])
 		for f := at; f < at+n; f++ {
 			var sum float32
@@ -374,7 +379,7 @@ func (s *stretcher) drop(keep int64) {
 // position returns the frame of r, from its start, that plays next.
 func (s *stretcher) position(r *ring) int64 {
 	if r != s.src || s.mode == bypassed {
-		return r.read.Load()
+		return r.virtualRead()
 	}
 	p := s.lo
 	if s.mode == stretching {
@@ -383,7 +388,7 @@ func (s *stretcher) position(r *ring) int64 {
 	}
 	// The last windows play into the silence past the end, which isn't
 	// the track's.
-	return min(p, r.write.Load())
+	return min(p, r.virtualWrite())
 }
 
 // pending reports whether the stretcher has more of r to play than the
