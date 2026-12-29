@@ -3260,13 +3260,13 @@ func (msgs Messages) AudioInspectorAction() string {
 	return Catalog.Format(msgs.locale, "audioInspectorAction", nil)
 }
 
-// AudioInspectorAnalyzing says "Decoding the file at its original sample rate…"
+// AudioInspectorAnalyzing says "Decoding the audio at its original sample rate…"
 // in the language the app shows.
 func AudioInspectorAnalyzing() string {
 	return Catalog.Say("audioInspectorAnalyzing", nil)
 }
 
-// AudioInspectorAnalyzing says "Decoding the file at its original sample rate…"
+// AudioInspectorAnalyzing says "Decoding the audio at its original sample rate…"
 // in the language of msgs.
 func (msgs Messages) AudioInspectorAnalyzing() string {
 	return Catalog.Format(msgs.locale, "audioInspectorAnalyzing", nil)
@@ -3320,13 +3320,13 @@ func (msgs Messages) AudioInspectorCutoff() string {
 	return Catalog.Format(msgs.locale, "audioInspectorCutoff", nil)
 }
 
-// AudioInspectorFailed says "Couldn’t decode this file. Check that it is complete and still available."
+// AudioInspectorFailed says "Couldn’t analyse this audio. Check the network, source or file and try again."
 // in the language the app shows.
 func AudioInspectorFailed() string {
 	return Catalog.Say("audioInspectorFailed", nil)
 }
 
-// AudioInspectorFailed says "Couldn’t decode this file. Check that it is complete and still available."
+// AudioInspectorFailed says "Couldn’t analyse this audio. Check the network, source or file and try again."
 // in the language of msgs.
 func (msgs Messages) AudioInspectorFailed() string {
 	return Catalog.Format(msgs.locale, "audioInspectorFailed", nil)
@@ -3404,13 +3404,13 @@ func (msgs Messages) AudioInspectorNoCutoff() string {
 	return Catalog.Format(msgs.locale, "audioInspectorNoCutoff", nil)
 }
 
-// AudioInspectorNoFile says "Full analysis needs a local file, a download or a complete offline copy. This stream has no complete file available."
+// AudioInspectorNoFile says "This source has no complete audio for full analysis, such as playback in Spotify’s own player or a live stream."
 // in the language the app shows.
 func AudioInspectorNoFile() string {
 	return Catalog.Say("audioInspectorNoFile", nil)
 }
 
-// AudioInspectorNoFile says "Full analysis needs a local file, a download or a complete offline copy. This stream has no complete file available."
+// AudioInspectorNoFile says "This source has no complete audio for full analysis, such as playback in Spotify’s own player or a live stream."
 // in the language of msgs.
 func (msgs Messages) AudioInspectorNoFile() string {
 	return Catalog.Format(msgs.locale, "audioInspectorNoFile", nil)
@@ -3462,6 +3462,18 @@ func AudioInspectorSpectrum() string {
 // in the language of msgs.
 func (msgs Messages) AudioInspectorSpectrum() string {
 	return Catalog.Format(msgs.locale, "audioInspectorSpectrum", nil)
+}
+
+// AudioInspectorStream says "Online stream"
+// in the language the app shows.
+func AudioInspectorStream() string {
+	return Catalog.Say("audioInspectorStream", nil)
+}
+
+// AudioInspectorStream says "Online stream"
+// in the language of msgs.
+func (msgs Messages) AudioInspectorStream() string {
+	return Catalog.Format(msgs.locale, "audioInspectorStream", nil)
 }
 
 // AudioInspectorTitle says "audio analysis"

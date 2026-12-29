@@ -78,6 +78,60 @@ func TestAudioInspectorStreamAndRetry(t *testing.T) {
 	}
 }
 
+func TestAudioInspectorOnlineStream(t *testing.T) {
+	s := newTestShell(t)
+	format := audio.Format{Container: "FLAC", Codec: "FLAC", SampleRate: 44100, BitDepth: 24, Channels: 2, Duration: 2 * time.Second}
+	withTrackInfo(t, app.TrackInfo{Plays: app.PlaysEngine, Engine: &audio.Loaded{Ready: true, Format: format}})
+	analysis := &audio.FileAnalysis{Format: format, Frames: 4096, FramesPerColumn: 1024, Columns: make([]audio.AnalysisColumn, 4)}
+	called := 0
+	was := analyseStreamAudio
+	analyseStreamAudio = func(_ *shell, _ context.Context, _ media.Track, now *player.Source, info app.TrackInfo) (*audio.FileAnalysis, error) {
+		called++
+		if info.File != nil || now != nil {
+			t.Errorf("online analysis got file %+v, now %+v", info.File, now)
+		}
+		return analysis, nil
+	}
+	t.Cleanup(func() { analyseStreamAudio = was })
+	tt := tester(t, s)
+	s.inspectAudio(testTracks[0])
+	until(t, s, tt, "online analysis", func() bool { return tt.HasText(locales.AudioInspectorPeak()) })
+	if called != 1 || !hasAll(t, tt, locales.AudioInspectorStream(), "Spectrogram", "FLAC", "24-bit", "44.1 kHz", "Stereo") {
+		t.Fatalf("online analysis (%d calls): %v", called, tt.Texts())
+	}
+	if s.inspector.request.Peek().info.File != nil {
+		t.Fatal("online analysis was shown as a file")
+	}
+}
+
+func TestAudioInspectorStreamFailureRetriesOnline(t *testing.T) {
+	s := newTestShell(t)
+	format := audio.Format{Container: "FLAC", Codec: "FLAC", SampleRate: 44100, BitDepth: 16, Channels: 2}
+	withTrackInfo(t, app.TrackInfo{Plays: app.PlaysEngine})
+	analysis := &audio.FileAnalysis{Format: format, Frames: 4096, FramesPerColumn: 1024, Columns: make([]audio.AnalysisColumn, 4)}
+	calls := 0
+	was := analyseStreamAudio
+	analyseStreamAudio = func(_ *shell, _ context.Context, _ media.Track, _ *player.Source, _ app.TrackInfo) (*audio.FileAnalysis, error) {
+		calls++
+		if calls == 1 {
+			return nil, os.ErrDeadlineExceeded
+		}
+		return analysis, nil
+	}
+	t.Cleanup(func() { analyseStreamAudio = was })
+	tt := tester(t, s)
+	s.inspectAudio(testTracks[0])
+	until(t, s, tt, "stream error", func() bool { return tt.HasText(locales.AudioInspectorFailed()) })
+	if tt.HasText("Spectrogram") || calls != 1 {
+		t.Fatalf("failed stream (%d calls): %v", calls, tt.Texts())
+	}
+	click(t, s, tt, "Check again")
+	until(t, s, tt, "stream analysed", func() bool { return tt.HasText(locales.AudioInspectorPeak()) })
+	if calls != 2 || !tt.HasText(locales.AudioInspectorStream()) {
+		t.Fatalf("retried stream (%d calls): %v", calls, tt.Texts())
+	}
+}
+
 func TestAudioInspectorMissingFile(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)

@@ -1,0 +1,1 @@
+- **Audio analysis** now works for online streams: YouTube Music, plugin sources, NAS and Jellyfin are read block by block over the network without interrupting playback, and a playing plugin track reuses its prepared stream. Closing the dialog stops the scan, and **Check again** retries a failed stream.
