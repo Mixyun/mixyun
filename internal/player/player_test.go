@@ -60,6 +60,7 @@ type fakeServices struct {
 func newServices() *fakeServices {
 	s := settings.Default()
 	s.Autoplay = false
+	s.Automix = false
 	s.Crossfade = 0
 	return &fakeServices{settings: s}
 }

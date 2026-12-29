@@ -19,7 +19,6 @@ func TestAutomixLocalQueue(t *testing.T) {
 	t.Setenv("MIXMUSIC_PREVIEW", "1")
 	a, music := localApp(t)
 	set := a.settings.Get()
-	set.Automix = true
 	set.Notifications, set.DiscordPresence = false, false
 	if err := a.settings.Set(set); err != nil {
 		t.Fatal(err)
