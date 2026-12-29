@@ -878,7 +878,8 @@ func TestPhoneDrawerActions(t *testing.T) {
 func TestPhoneProgressRing(t *testing.T) {
 	asDevice(t, "android", 320, 640)
 	s := newTestShell(t)
-	s.p.PlayTracks(testTracks[:2], 0)
+	// Keep the last second visible without an Automix transition.
+	s.p.PlayTracks(testTracks[:1], 0)
 	s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
 	tt := testerOf(t, s, 320, 640)
 	settle(tt)
