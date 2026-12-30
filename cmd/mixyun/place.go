@@ -74,9 +74,8 @@ func (s *shell) comeBack(data []byte) {
 	}
 }
 
-// scrollBack scrolls the page shown, which sc keeps, as far as it was
-// before the system ended MixMusic, once the page is that tall: not once
-// another page shows, nor once the user scrolled it. After placeWait, it
+// scrollBack restores the saved position once the page is tall enough.
+// Navigation or a manual scroll cancels it. After placeWait, it
 // goes as far as it can. The scroll state's MaxY is reactive, so the page
 // loads and grows without polling or asking for frames.
 func (s *shell) scrollBack(sc *ui.ScrollState) {

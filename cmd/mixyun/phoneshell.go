@@ -67,10 +67,12 @@ const (
 	phoneTabMaxSpring = 18
 )
 
-// A tab keeps the scroll position of each location in its own history.
+// Each tab owns its history, including the page currently on top.
 type phoneStack struct {
 	router  *ui.Router
 	scrolls map[string]*ui.ScrollState
+	history pageHistory
+	visit   *pageVisit
 }
 
 // phoneState is what the main window keeps of the phone's layout.
@@ -139,10 +141,16 @@ var phoneTabs = [...]phoneTab{
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
 func (s *shell) usePhone() {
 	c := ui.Current()
-	sz := c.Size().Peek()
-	s.applyPhoneSize(sz.Width, sz.Height)
-	ui.Watch(func() ui.Size { return c.Size().Get() }, func(sz, prev ui.Size) {
-		if sz == prev {
+	visibleSize := func() ui.Size {
+		if c.WindowHidden().Get() {
+			return ui.Size{}
+		}
+		return c.Size().Get()
+	}
+	// Some window managers report a 1x1 surface while minimizing.
+	// Changing layout at that size would pop the player from history.
+	ui.Watch(visibleSize, func(sz, _ ui.Size) {
+		if sz.Width <= 1 || sz.Height <= 1 {
 			return
 		}
 		s.applyPhoneSize(sz.Width, sz.Height)
@@ -156,14 +164,26 @@ func (s *shell) usePhone() {
 
 func (s *shell) applyPhoneSize(w, h float32) {
 	on := w < phoneWidth
-	if on && !s.phone.on {
+	wasPhone := s.phone.on
+	if on && !wasPhone {
 		if s.router.Path() == "/now-playing" {
+			queue := s.nowQueue
+			scroll := s.shelfScroll[playerQueueScroll]
 			if s.router.CanGoBack() {
 				s.router.Back()
 			} else {
 				s.router.Replace("/")
 			}
 			s.openNowSheet()
+			// A video needs its picture and controls on the first sheet page.
+			// Ordinary songs keep the lyrics visible when the columns collapse.
+			if tr, ok := s.currentTrackPeek(); ok && !tr.IsEpisode() && !tr.MusicVideo() {
+				s.phone.pages.pageSignal().Set(sheetLyrics)
+			}
+			if queue {
+				s.phone.queueAt, s.phone.queueScroll = s.router.Location(), scroll
+				s.queueOpenSignal().Set(true)
+			}
 		}
 		for i, tab := range phoneTabs {
 			if section(tab.path) == section(s.router.Path()) {
@@ -173,9 +193,13 @@ func (s *shell) applyPhoneSize(w, h float32) {
 		root := phoneTabs[s.phone.tab].path
 		libraryTab := root == "/library" && libraryCategory(s.router.Path())
 		if !s.router.CanGoBack() && s.router.Location() != root && !libraryTab {
+			// Inserting a tab root under a deep link must preserve the
+			// page being resumed, including any pending scroll restoration.
 			location := s.router.Location()
+			visit := s.leavePage(location)
 			s.router.Replace(root)
 			s.router.Push(location)
+			s.enterPage(location, visit)
 		}
 		// A wide window may have navigated to another tab in the meantime.
 		s.phone.stacks[s.phone.tab] = phoneStack{}
@@ -191,9 +215,23 @@ func (s *shell) applyPhoneSize(w, h float32) {
 		k := &s.lk
 		available := (w-2*k.gutter-k.gap)/2 - 2*k.cardPad()
 		k.cover = min(designOf(s.set.Layout).cover, 148, max(1, available))
-	} else {
-		// A window that widens shows the computer's now playing.
+	} else if wasPhone {
+		// A still-open sheet becomes the desktop player. Reuse the entry
+		// popped when narrowing so Forward and Back keep their destinations.
+		player := s.sheetOpenSignal().Peek() && s.phone.sheetAt == s.router.Location()
+		queue := s.queueOpenSignal().Peek() && s.phone.queueAt == s.router.Location()
 		s.closePhoneSheets()
+		if player {
+			if s.forwardLocation() == "/now-playing" {
+				s.router.Forward()
+			} else {
+				s.navigate("/now-playing")
+			}
+			s.nowQueue = queue
+			if queue {
+				s.shelfScroll[playerQueueScroll] = s.phone.queueScroll
+			}
+		}
 	}
 	if (w <= narrowWidth) != s.narrow {
 		s.narrow, s.narrowFold = w <= narrowWidth, nil
@@ -281,18 +319,6 @@ func (s *shell) phonePage() {
 	if search && onPhone {
 		if loc := ui.Untrack(s.router.Location); loc != s.phone.search.location {
 			newSearch = true
-			if sec == "search" {
-				q := ui.Untrack(func() string { return s.router.Query("q") })
-				if q != s.query {
-					s.setSearchQuery(q)
-				}
-			}
-			if s.phone.search.location != "" {
-				// The router shares the same scroll container across queries.
-				if s.here.scroll != nil {
-					s.here.scroll.ScrollTo(0, 0)
-				}
-			}
 			s.phone.search = phoneSearchScroll{location: loc}
 		}
 	} else {
@@ -631,23 +657,28 @@ func (s *shell) toTab(path string) {
 			if path == "/" || path == "/search" {
 				s.setSearchQuery("")
 			}
-			s.router.Reset(path)
+			s.resetNavigation(path)
 			if root := s.pageScrolls[path]; root != nil {
 				root.ScrollTo(0, 0)
 			}
 			return
 		}
-		p.stacks[p.tab] = phoneStack{router: s.router, scrolls: s.pageScrolls}
+		p.stacks[p.tab] = phoneStack{
+			router: s.router, scrolls: s.pageScrolls,
+			history: s.visits, visit: s.leavePage(s.router.Location()),
+		}
 		next := p.stacks[i]
 		if next.router == nil {
 			next.router = ui.NewRouter(path)
 			next.router.Transition = ui.PageFade
+			next.router.BeforeNavigate = s.beforeNavigate
 			next.scrolls = make(map[string]*ui.ScrollState)
 		}
 		p.stacks[i] = phoneStack{}
 		p.tab = i
 		s.router, s.pageScrolls = next.router, next.scrolls
-		s.here = shownPage{}
+		s.visits = next.history
+		s.enterPage(s.router.Location(), next.visit)
 		if p.selected != nil {
 			p.selected.Set(i)
 		}

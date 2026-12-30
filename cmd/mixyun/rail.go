@@ -193,7 +193,7 @@ func (s *shell) railContent(edges playbackEdges) {
 			// when their minimum heights overflow.
 			short := h-k.barRoom()-extra < least
 			if short {
-				scroll := ui.ScrollView().Key("rail-pages").Style(style.Grow(1), style.MinHeight(0))
+				scroll := ui.ScrollView().Key("rail-pages").TrackScroll(s.visitScroll("rail-pages")).Style(style.Grow(1), style.MinHeight(0))
 				reveal = false
 				scroll.Children(func() {
 					ui.Column().Style(style.Gap(navGap)).Children(buildEntries)
@@ -513,7 +513,7 @@ func (s *shell) mixes(path string) {
 				s.newMix()
 			})
 		})
-		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.ScrollView().TrackScroll(s.visitScroll("rail-mixes")).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			s.sideLink("liked", k.words(locales.RailLikedSongs()), len(s.svc.Collection.Liked()), "/library/liked", path)
 			if s.kept.Any() {
 				s.sideLink("downloads", k.words(locales.RailDownloads()), s.kept.Status().Tracks, "/library/downloads", path)

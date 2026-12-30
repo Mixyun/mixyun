@@ -69,16 +69,24 @@ func (s *shell) discoveryWidth() float32 {
 	return max(0, s.paneWidth()-2*s.lk.gutter)
 }
 
+func (s *shell) homeSource() string {
+	if s.home.source != nil {
+		return *s.home.source
+	}
+	return s.set.HomePivot
+}
+
 // homePage shows the user's own tiles, then the shelves of every service,
 // in the order the user arranged them (homelayout.go), or, while they
 // edit it, the list they arrange them in (homeedit.go).
 func (s *shell) homePage() {
 	k := &s.lk
 	pivots := s.homePivots()
-	pick := ui.NewSignal(max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.set.HomePivot }), 0))
+	pick := ui.NewSignal(max(slices.IndexFunc(pivots, func(f homeFilter) bool { return string(f.source) == s.homeSource() }), 0))
 	ui.Watch(pick.Get, func(v, _ int) {
 		if v >= 0 && v < len(pivots) {
-			if src := string(pivots[v].source); s.set.HomePivot != src {
+			if src := string(pivots[v].source); s.homeSource() != src {
+				s.home.source = nil
 				s.set.HomePivot = src
 				s.save()
 			}

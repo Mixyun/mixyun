@@ -327,7 +327,7 @@ func (s *shell) settingsSide(tab, q string, current bool, tabs []string, selecte
 		ui.Column().Style(style.Width(width)).Children(func() {
 			s.findBox(tab, q, current, 16)
 		})
-		ui.ScrollView().Key("settings-sections").Style(style.Grow(1), style.MinHeight(0), style.Padding(0, scrollbarRoom, 0, 0)).Children(func() {
+		ui.ScrollView().Key("settings-sections").TrackScroll(s.visitScroll("settings-sections")).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, scrollbarRoom, 0, 0)).Children(func() {
 			pg := s.find.building
 			ui.Show(func() bool {
 				if pg == nil {

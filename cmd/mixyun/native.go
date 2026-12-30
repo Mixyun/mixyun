@@ -7,7 +7,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"reflect"
 	"runtime"
 	"strings"
@@ -118,6 +117,7 @@ type shell struct {
 	stateBound bool
 
 	router *ui.Router
+	visits pageHistory
 	// phone is the phone's layout, while the window is narrow (#889).
 	phone phoneState
 	// orient is how a phone's screen may turn (#895).
@@ -286,7 +286,7 @@ type shell struct {
 	roamProfileArtists int
 	roamProfileGenres  int
 	roamPrefsOpen      bool
-	// shelfScroll is where the shelves scrolled, by page and shelf.
+	// shelfScroll keeps horizontal shelves and secondary scroll views for this visit.
 	shelfScroll map[string]*ui.ScrollState
 	// versions are the versions of the albums the lists showed, and the
 	// version each album's page shows (versions.go).
@@ -368,8 +368,7 @@ type shell struct {
 	// here is what the top bar and the rows pinned under it know of the
 	// page shown: where it scrolled, and its head.
 	here shownPage
-	// back is where the page shown scrolled before the system ended
-	// MixMusic in the background, until it scrolls as far (place.go).
+	// back holds a pending scroll restoration after navigation or restart.
 	back *backTo
 	// Dialogs, and their subjects; naming asks for a name, as a new mix's.
 	// dialogScrolls are where the bodies of the dialogs shown are
@@ -444,7 +443,8 @@ type shell struct {
 	moves rowMoves
 	// picks are the tracks selected in a track list, which the bar above
 	// the player bar acts on (trackselect.go).
-	picks trackPicks
+	picks        trackPicks
+	pendingPicks *savedPicks
 	// exports is whether the tracks selected have any to export
 	// (export.go).
 	exports exportMemo
@@ -590,6 +590,7 @@ func newShell(a *app.App, p *player.Player) *shell {
 	// Pages fade, whichever they are: how deep a page is, the app says
 	// (pageEntry), not the shape of its path.
 	s.router.Transition = ui.PageFade
+	s.router.BeforeNavigate = s.beforeNavigate
 	// The covers the downloads keep show without the network, as those of
 	// the music on this computer do.
 	s.art = newArtworks(s.postUI, keptArt{s.localArt, s.svc.System.Artwork()})
@@ -1074,10 +1075,12 @@ func (s *shell) open(target string) {
 		}
 		return
 	}
-	if u, err := url.Parse(target); err == nil && u.Path == "/search" {
-		s.setSearchQuery(u.Query().Get("q"))
-	}
 	s.navigate(target)
+	// A link to the current search has no navigation event. It still
+	// replaces any draft in the field with the submitted query.
+	if target == s.router.Location() && s.router.Path() == "/search" {
+		s.setSearchQuery(s.router.Query("q"))
+	}
 }
 
 // loaded is what a page shows that comes from the network.

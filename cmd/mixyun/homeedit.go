@@ -22,6 +22,7 @@ import (
 // whether Reset asks, and the items of the shelves made of the library
 // and the downloads (homeshelves.go).
 type homeArrange struct {
+	source             *string // source restored for this visit, independent of the saved default
 	editing, resetting ui.Signal[bool]
 	focus              string
 	memos              map[string]*homeMemo

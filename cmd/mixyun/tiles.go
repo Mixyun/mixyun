@@ -192,11 +192,7 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	// A shelf of each page keeps its own place: two pages of a kind show
 	// at once as one slides in.
 	at := s.pagePath + " " + key
-	st := s.shelfScroll[at]
-	if st == nil {
-		st = ui.NewScrollState()
-		s.shelfScroll[at] = st
-	}
+	st := s.visitScroll(at)
 	width := s.catalogWidth()
 	step := 0.8 * width
 	bottom, top := k.sections(), float32(0)
