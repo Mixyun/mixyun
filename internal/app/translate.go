@@ -239,7 +239,7 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	var err error
 	if useLLM {
 		llm := lyrics.LLM{URL: set.LyricsLLMURL, Model: set.LyricsLLMModel, Key: c.a.llm.load()}
-		tr, err = llm.Translate(ctx, lines, to, l.Language)
+		tr, err = llm.Translate(ctx, lines, to, l.Language, lyrics.LLMOptions{SkipRomanization: !llmRomanizes(l.Language)})
 	} else {
 		if err := c.a.translations.blocked(); err != nil {
 			return lyrics.Translation{}, translationError{err}
@@ -256,6 +256,11 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 	}
 	return tr, nil
 }
+
+// llmRomanizes reports whether a language model is asked for lines in
+// Latin letters too: MixYun romanizes every script on the computer, but
+// Arabic prefers the romanization it brings, and Dhivehi has none here.
+func llmRomanizes(lang string) bool { return lang == "ar" || lang == "dv" }
 
 // TranslateAgain has the next translation ask Unison, though it said its
 // translation was rate limited not long ago: the user asked to try again.

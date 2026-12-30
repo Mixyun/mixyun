@@ -1,6 +1,6 @@
 # AGENTS.md
 
-MixYun began as a fork of MixYun (mixyun/mixyun). Its own
+MixYun began as a fork of MixMusic (fzn0x/mixmusic). Its own
 repository is `origin`: mixyun/mixyun.
 
 ## Landing changes
@@ -17,9 +17,9 @@ Every change reaches `main` through a pull request, never by pushing `main`:
    neither a red CI nor an unapproved pull request is blocked automatically, so
    check both first.
 
-## MixYun
+## MixMusic
 
-MixYun no longer follows MixYun: its commits are not reviewed or ported,
+MixYun no longer follows MixMusic: its commits are not reviewed or ported,
 and there is no `upstream` remote to fetch. Built-in music sources are
 YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, and local files on
 every platform it ships; additional streaming platforms (such as NetEase

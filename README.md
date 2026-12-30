@@ -85,7 +85,7 @@ mixyun queue --json
 | Android 8+ | 通用 APK 或对应设备架构的 APK |
 | 终端客户端 | macOS 和 Linux 选 tar.gz，Windows 选 zip |
 
-桌面安装包沿用 `mixmusic-` 前缀，安装后的应用名为混云（MixYun）。
+桌面安装包使用 `mixyun-` 前缀，安装后的应用名为混云（MixYun）。
 
 ## 版权与免责声明
 

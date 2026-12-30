@@ -530,3 +530,44 @@ func TestRecentQualityWithinRecording(t *testing.T) {
 	delete(opts.Quality, "one")
 	check("one")
 }
+
+func TestRecentListeningCooldown(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	track := testTrack("yt:one", "One", "Artist", "pop")
+	opts := RankOptions{Now: now, Personal: true, LibraryLikes: []media.Track{track}}
+	score := func() float64 { return Rank([]media.Track{track}, opts)[0].Score }
+	base := score()
+	for _, tc := range []struct {
+		age     time.Duration
+		penalty float64
+	}{{time.Minute, 5.5}, {30 * time.Minute, 1.5}, {6 * time.Hour, 0}} {
+		opts.Listening = []Listening{{Track: track, At: now.Add(-tc.age)}}
+		if got := score(); got != base-tc.penalty {
+			t.Errorf("played %v ago: score %v, want %v", tc.age, got, base-tc.penalty)
+		}
+	}
+}
+
+func TestBalancedRecentFeedback(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	track := testTrack("yt:one", "One", "Artist", "pop")
+	for _, tc := range []struct {
+		signal      Signal
+		count, want int
+	}{{SignalComplete, 3, 1}, {SignalSkip, 2, 3}, {SignalComplete, 2, 2}} {
+		p := NewProfile()
+		if err := p.Record(track, tc.signal, now); err != nil {
+			t.Fatal(err)
+		}
+		var opts RankOptions
+		for range tc.count {
+			opts.Listening = append(opts.Listening, Listening{Track: track, At: now})
+		}
+		if got := dynamicDiscoverySlots(opts, p.Snapshot(now)); got != tc.want {
+			t.Errorf("%d %v: slots %d, want %d", tc.count, tc.signal, got, tc.want)
+		}
+		if got := dynamicDiscoverySlots(opts, p.Snapshot(now.Add(91*time.Minute))); got != 2 {
+			t.Errorf("expired feedback: got %d slots", got)
+		}
+	}
+}

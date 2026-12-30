@@ -611,8 +611,8 @@ export interface MixYunAPI {
   };
 
   settings: {
-    /** The user's settings, read only. */
-    get(): Readonly<Record<string, unknown>>;
+    /** Current settings and UI language tag (empty if unavailable). */
+    get(): Readonly<Record<string, unknown> & { locale: string }>;
   };
 
   /** Values the plugin keeps between runs, up to 1 MB. */

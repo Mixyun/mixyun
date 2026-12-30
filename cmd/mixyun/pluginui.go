@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"sync"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -55,6 +56,7 @@ func (e appPluginEnv) AddonFiles(kind addons.Kind, id string) (fs.FS, error) {
 	return e.a.AddonFiles(kind, id)
 }
 func (e appPluginEnv) Version() string                { return e.a.Services().System.Info().Version }
+func (e appPluginEnv) Locale() string                 { return i18n.Locale() }
 func (e appPluginEnv) Preferences() settings.Settings { return e.a.Services().Preferences.Get() }
 func (e appPluginEnv) Storage(pluginID string) (map[string]string, error) {
 	return e.a.Services().Addons.Storage(pluginID)

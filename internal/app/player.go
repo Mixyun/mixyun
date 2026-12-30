@@ -18,6 +18,7 @@ import (
 	"github.com/mixyun/mixyun/internal/spotify"
 	"github.com/mixyun/mixyun/internal/stream"
 	"github.com/mixyun/mixyun/internal/volume"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // PlaybackMode is how a track plays.
@@ -382,8 +383,8 @@ func windowTitle(np NowPlaying, show bool) string {
 }
 
 // playingLine names what plays, as the tray's tooltip and the main
-// window's title show it: "One More Time - Daft Punk", after "Paused: "
-// while it's paused, or "MixYun" with nothing to play.
+// window's title show it: "One More Time - Daft Punk", after the paused
+// prefix while it's paused, or "MixYun" with nothing to play.
 func playingLine(np NowPlaying) string {
 	if np.Track == nil {
 		return "MixYun"
@@ -396,7 +397,7 @@ func playingLine(np NowPlaying) string {
 		line += " - " + artists
 	}
 	if !np.plays() {
-		line = "Paused: " + line
+		line = locales.PlayerPaused(line)
 	}
 	return line
 }

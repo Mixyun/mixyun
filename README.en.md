@@ -77,13 +77,13 @@ Download from [Releases](https://github.com/mixyun/mixyun/releases/latest) (see 
 
 | Platform | Package |
 | --- | --- |
-| **macOS 12+** (Apple silicon / Intel) | `mixmusic-<version>-macos-universal.dmg` |
-| **Windows 10 / 11** (x64 / ARM64) | `mixmusic-<version>-windows-<arch>-setup.exe` or `-portable.zip` |
+| **macOS 12+** (Apple silicon / Intel) | `mixyun-<version>-macos-universal.dmg` |
+| **Windows 10 / 11** (x64 / ARM64) | `mixyun-<version>-windows-<arch>-setup.exe` or `-portable.zip` |
 | **Linux** (x64 / ARM64) | `.deb` · `.rpm` · `.AppImage` · `.flatpak` · `.tar.gz` |
 | **Android 8+** | `mixyun-<version>-android.apk` (or `-arm64-v8a` / `-armeabi-v7a` / `-x86_64`) |
 | **Terminal client** (macOS / Linux / Windows) | `mixyun-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows) |
 
-> Desktop installers use the `mixmusic-` filename prefix. The installed app is MixYun.
+> Desktop installers use the `mixyun-` filename prefix. The installed app is MixYun.
 
 <details>
 <summary><strong>Build from source</strong> (Desktop: Go 1.27.3+ &amp; Bun 1.2+; Terminal client: Go only)</summary>

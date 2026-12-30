@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/ebitengine/purego v0.11.1
+	github.com/eclipse/paho.golang v0.23.0
 	github.com/egoist/mygo v1.0.0-beta.16
 	github.com/grafana/sobek v0.0.0-20261020081906-048a54a9653b
 	github.com/hajimehoshi/go-mp3 v0.3.4

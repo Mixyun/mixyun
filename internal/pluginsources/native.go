@@ -177,7 +177,7 @@ func qrPixels(raw []byte) [][]bool {
 		return nil
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || cfg.Width != cfg.Height || cfg.Width < 21 || cfg.Width > 132 {
+	if err != nil || cfg.Width != cfg.Height || cfg.Width < 21 || (cfg.Width > 132 && cfg.Width != 150) {
 		return nil
 	}
 	img, err := png.Decode(bytes.NewReader(raw))
@@ -201,6 +201,29 @@ func qrPixels(raw []byte) [][]bool {
 	}
 	if dark == 0 || dark == cfg.Width*cfg.Height {
 		return nil
+	}
+	// QQ Music renders a version 3 code edge-to-edge at 150px. Sample
+	// module centers so the dialog can add its own quiet zone.
+	if cfg.Width == 150 {
+		const n = 29
+		modules := make([][]bool, n)
+		for y := range modules {
+			modules[y] = make([]bool, n)
+			for x := range modules[y] {
+				modules[y][x] = matrix[(2*y+1)*150/(2*n)][(2*x+1)*150/(2*n)]
+			}
+		}
+		for _, corner := range [][2]int{{0, 0}, {n - 7, 0}, {0, n - 7}} {
+			for y := range 7 {
+				for x := range 7 {
+					d := min(x, y, 6-x, 6-y)
+					if modules[corner[1]+y][corner[0]+x] != (d != 1) {
+						return nil
+					}
+				}
+			}
+		}
+		return modules
 	}
 	return matrix
 }

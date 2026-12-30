@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/mixyun/mixyun/internal/media"
 )
 
@@ -139,5 +140,17 @@ func TestOnNavigate(t *testing.T) {
 	cancelSecond()
 	if a.onNavigate != nil {
 		t.Error("deep links still go to a window that let go of them")
+	}
+}
+
+func TestPausedLineFollowsLocale(t *testing.T) {
+	prev := i18n.Locale()
+	t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return prev }) })
+	np := NowPlaying{Track: &media.Track{Title: "Intro"}}
+	for _, tc := range []struct{ lang, want string }{{"zh-Hans", "已暂停：Intro"}, {"en", "Paused: Intro"}} {
+		i18n.SetLocaleFunc(func() string { return tc.lang })
+		if tip, title := trayTip(np), windowTitle(np, true); tip != tc.want || title != tc.want {
+			t.Errorf("%s: tray %q, window %q, want %q", tc.lang, tip, title, tc.want)
+		}
 	}
 }

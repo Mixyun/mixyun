@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // URLScheme is the scheme of MixYun's deep links, such as
@@ -301,23 +302,22 @@ func (a *App) setupTray() {
 	}
 	// Locked, the floating lyrics let the pointer through: the tray unlocks
 	// them too. MyGo checks it, or not, before it calls Click.
-	lock := &mygo.MenuItem{Label: "Lock floating window", Type: mygo.MenuItemCheckbox, Click: func(it *mygo.MenuItem, _ *mygo.Window) {
+	lock := &mygo.MenuItem{Label: locales.TrayFloatLock(), Type: mygo.MenuItemCheckbox, Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 		on := it.IsChecked()
 		if _, err := (&Preferences{a}).Update(func(s *settings.Settings) { s.FloatLocked = on }); err != nil {
 			log.Printf("mixyun: locking the floating window: %v", err)
 		}
 	}}
 	lock.Checked = a.settings.Get().FloatLocked
-	items := []*mygo.MenuItem{
-		{Label: "Play / Pause", Click: cmd(CommandToggle)},
-		{Label: "Next", Click: cmd(CommandNext)},
-		{Label: "Previous", Click: cmd(CommandPrevious)},
-		mygo.Separator(),
-		{Label: "Show MixYun", Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }},
-		{Label: "Mini player", Click: func(*mygo.MenuItem, *mygo.Window) { a.showMini() }},
-	}
+	play := &mygo.MenuItem{Label: locales.TrayPlayPause(), Click: cmd(CommandToggle)}
+	next := &mygo.MenuItem{Label: locales.TrayNext(), Click: cmd(CommandNext)}
+	previous := &mygo.MenuItem{Label: locales.TrayPrevious(), Click: cmd(CommandPrevious)}
+	show := &mygo.MenuItem{Label: locales.TrayShowApp(), Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }}
+	mini := &mygo.MenuItem{Label: locales.TrayMiniPlayer(), Click: func(*mygo.MenuItem, *mygo.Window) { a.showMini() }}
+	floatItem := &mygo.MenuItem{Label: locales.TrayFloat(), Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleFloat() }}
+	items := []*mygo.MenuItem{play, next, previous, mygo.Separator(), show, mini}
 	if runtime.GOOS != "linux" { // which has no floating lyrics (toggleFloat)
-		items = append(items, &mygo.MenuItem{Label: "Floating window", Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleFloat() }}, lock)
+		items = append(items, floatItem, lock)
 	}
 	menu := mygo.NewMenu(append(items, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleQuit}))
 	opts := mygo.TrayOptions{Icon: a.opts.TrayIcon, ToolTip: "MixYun"}
@@ -342,6 +342,22 @@ func (a *App) setupTray() {
 	a.mu.Lock()
 	a.tray = tray
 	a.mu.Unlock()
+	mygo.App.OnLocaleChanged(func(string) {
+		play.SetLabel(locales.TrayPlayPause())
+		next.SetLabel(locales.TrayNext())
+		previous.SetLabel(locales.TrayPrevious())
+		show.SetLabel(locales.TrayShowApp())
+		mini.SetLabel(locales.TrayMiniPlayer())
+		floatItem.SetLabel(locales.TrayFloat())
+		lock.SetLabel(locales.TrayFloatLock())
+		a.mu.Lock()
+		np, tr := a.nowPlaying, a.tray
+		a.mu.Unlock()
+		if tr != nil {
+			tr.SetToolTip(trayTip(np))
+		}
+		a.retitle()
+	})
 }
 
 // registersScheme tells whether MixYun registers its links with the

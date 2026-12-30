@@ -156,6 +156,7 @@ func (e standalonePluginEnv) AddonFiles(kind addons.Kind, id string) (fs.FS, err
 
 func (e standalonePluginEnv) Version() string { return version }
 
+func (e standalonePluginEnv) Locale() string                 { return "" }
 func (e standalonePluginEnv) Preferences() settings.Settings { return e.b.Settings() }
 
 func (e standalonePluginEnv) Storage(pluginID string) (map[string]string, error) {

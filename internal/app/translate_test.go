@@ -209,8 +209,15 @@ func TestTranslateLyricsLLM(t *testing.T) {
 	var asks atomic.Int32
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asks.Add(1)
+		var req struct {
+			Messages []struct{ Role, Content string }
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		if strings.Contains(req.Messages[0].Content, `"r":`) {
+			t.Errorf("Japanese asked for romanization: %s", req.Messages[0].Content)
+		}
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{
-			"content": `{"lines":[{"t":"paper kite","r":"kami no tako"},{"t":"to the sky","r":"sora e"}]}`}}}})
+			"content": `{"lines":[{"t":"paper kite"},{"t":"to the sky"}]}`}}}})
 	}))
 	t.Cleanup(llm.Close)
 	c, ts := newTranslationCatalog(t, t.TempDir())
@@ -218,7 +225,7 @@ func TestTranslateLyricsLLM(t *testing.T) {
 	c.a.settings = testSettings(t, func(s *settings.Settings) { s.LyricsLLMURL, s.LyricsLLMModel = llm.URL, "m" })
 	for range 2 {
 		tr, err := c.TranslateLyrics(context.Background(), kites, kiteLyrics, "en")
-		if err != nil || tr.Lines[0] != (lyrics.TranslatedLine{Text: "paper kite", Romanized: "kami no tako"}) {
+		if err != nil || tr.Lines[0] != (lyrics.TranslatedLine{Text: "paper kite"}) {
 			t.Fatalf("translation = %+v, %v", tr, err)
 		}
 	}

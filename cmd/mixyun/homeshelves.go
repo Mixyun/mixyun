@@ -69,6 +69,8 @@ func localShelfTitle(key, fallback string) string {
 	switch key {
 	case homeFeatured:
 		return locales.HomeFeaturedTracks()
+	case homeRecommendations:
+		return locales.HomeRecommendations()
 	case homeRecent:
 		return locales.HomeEditRecent()
 	case homeMixes:

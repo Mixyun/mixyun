@@ -166,7 +166,7 @@ its artists name the show.
 | `api.sources` | register a music source the main program bridges, and search one of the plugin's sources |
 | `api.crypto` | generic cryptographic primitives (AES, RSA, MD5, SHA-256, random bytes) for a plugin's own request signing |
 | `api.lyrics` | `registerProvider` a lyrics source the plugin provides |
-| `api.settings` | the user's settings, read only |
+| `api.settings` | the user's settings, read only; `api.settings.get().locale` is the current UI language tag (empty if unavailable) |
 | `api.storage` | strings, or JSON, the plugin keeps between runs, up to 1 MB |
 | `api.notify`, `api.openExternal` | a desktop notification; a web page in the browser |
 

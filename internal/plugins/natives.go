@@ -276,7 +276,11 @@ func (pl *plugin) natives() *sobek.Object {
 		// settings.json keeps.
 		st := env.Preferences()
 		st.Volume = volume.Of(st.Volume)
-		v, err := pl.freeze(sobek.Undefined(), pl.fromGo(st))
+		snapshot := pl.fromGo(st).ToObject(pl.vm)
+		if err := snapshot.Set("locale", env.Locale()); err != nil {
+			panic(err)
+		}
+		v, err := pl.freeze(sobek.Undefined(), snapshot)
 		if err != nil {
 			panic(err)
 		}

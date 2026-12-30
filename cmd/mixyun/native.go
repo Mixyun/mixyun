@@ -271,10 +271,9 @@ type shell struct {
 	// home is Home's own state, as the user arranges it (homeedit.go).
 	home homeArrange
 	// The pages' own state. local are the home page's own shelves, of the
-	// library at localVersion once localBuilt.
+	// library and recommendation settings at localVersion.
 	local        []media.Shelf
-	localVersion uint64
-	localBuilt   bool
+	localVersion string
 	searchPivot  int
 	// roamProfile caches the local taste summary and counts until the app's
 	// roam profile version changes.

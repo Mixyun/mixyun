@@ -25,6 +25,7 @@ func (e appTestEnv) AddonFiles(kind addons.Kind, id string) (fs.FS, error) {
 	return e.a.AddonFiles(kind, id)
 }
 func (e appTestEnv) Version() string                { return e.a.Services().System.Info().Version }
+func (e appTestEnv) Locale() string                 { return "zh-Hans" }
 func (e appTestEnv) Preferences() settings.Settings { return e.a.Services().Preferences.Get() }
 func (e appTestEnv) Storage(pluginID string) (map[string]string, error) {
 	return e.a.Services().Addons.Storage(pluginID)

@@ -46,3 +46,30 @@ func TestProviderQRImage(t *testing.T) {
 		}
 	}
 }
+
+func TestScaledProviderQR(t *testing.T) {
+	img := image.NewGray(image.Rect(0, 0, 150, 150))
+	for y := range 150 {
+		for x := range 150 {
+			i, j := x*29/150, y*29/150
+			dark := i == 12 && j == 17
+			for _, corner := range [][2]int{{0, 0}, {22, 0}, {0, 22}} {
+				a, b := i-corner[0], j-corner[1]
+				if d := min(a, b, 6-a, 6-b); d >= 0 {
+					dark = d != 1
+				}
+			}
+			if !dark {
+				img.SetGray(x, y, color.Gray{Y: 255})
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	m := qrPixels(buf.Bytes())
+	if len(m) != 29 || !m[17][12] || m[12][17] {
+		t.Fatal("lost module or changed orientation")
+	}
+}
