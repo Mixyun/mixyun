@@ -123,7 +123,7 @@ func TestHomeLocalShelfLanguage(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
 	show(s, tt, "/")
-	titles := []string{"为你推荐", "最近播放", "你的歌单"}
+	titles := []string{"最近播放", "混云推荐", "你的歌单"}
 	for _, title := range titles {
 		if !shelfShows(tt, title) {
 			t.Errorf("missing shelf %q on Home: %q", title, tt.Texts())

@@ -11950,13 +11950,13 @@ func (msgs Messages) HomePlayAgain(title string) string {
 	return Catalog.Format(msgs.locale, "homePlayAgain", map[string]any{"title": title})
 }
 
-// HomeRecommendations says "Picked for you"
+// HomeRecommendations says "Mixyun Recommendations"
 // in the language the app shows.
 func HomeRecommendations() string {
 	return Catalog.Say("homeRecommendations", nil)
 }
 
-// HomeRecommendations says "Picked for you"
+// HomeRecommendations says "Mixyun Recommendations"
 // in the language of msgs.
 func (msgs Messages) HomeRecommendations() string {
 	return Catalog.Format(msgs.locale, "homeRecommendations", nil)

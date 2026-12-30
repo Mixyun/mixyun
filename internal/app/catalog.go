@@ -278,7 +278,7 @@ func (c *Catalog) LocalShelves() []media.Shelf {
 	}
 	if recommended := c.dailyRecommendations(); len(recommended) > 0 {
 		shelves = append(shelves, media.Shelf{
-			Title: "Picked for you", Subtitle: "Based on your listening", Source: media.SourceLocal,
+			Title: "Mixyun Recommendations", Subtitle: "Based on your listening", Source: media.SourceLocal,
 			Key: "recommendations", Items: shelfTrackItems(recommended),
 		})
 	}
