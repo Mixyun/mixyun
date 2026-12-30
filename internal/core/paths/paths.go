@@ -142,7 +142,22 @@ func NormalizeLocale(tag string) string {
 func profileName(root string) (string, error) {
 	const chinese = "混云"
 	const oldName = "Mixyun"
-	for _, name := range []string{chinese, oldName, AppName} {
+	// On case-insensitive filesystems Mixyun and MixYun are the same folder;
+	// only use oldName when its exact directory entry exists.
+	hasOld := false
+	if entries, err := os.ReadDir(root); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() && entry.Name() == oldName {
+				hasOld = true
+				break
+			}
+		}
+	}
+	names := []string{chinese, AppName}
+	if hasOld {
+		names = append(names, oldName)
+	}
+	for _, name := range names {
 		active, err := datalock.Active(filepath.Join(root, name))
 		if err != nil {
 			return "", err
@@ -151,7 +166,7 @@ func profileName(root string) (string, error) {
 			return name, nil
 		}
 	}
-	for _, name := range []string{chinese, oldName} {
+	for _, name := range names {
 		for _, file := range []string{"library.json", "settings.json", "queue.json", "local-files.json", "plays.jsonl", "downloads", "locale"} {
 			_, err := os.Stat(filepath.Join(root, name, file))
 			if err == nil {
