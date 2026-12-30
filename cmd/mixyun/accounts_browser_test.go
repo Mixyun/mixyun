@@ -79,6 +79,11 @@ func TestBrowserSignInNone(t *testing.T) {
 		t.Errorf("no browser shows %q", tt.Texts())
 	}
 	click(t, s, tt, locales.AccountSettingsYouTubeImportTitle())
+	if !tt.HasText(locales.YoutubeBrowserChoose()) || tt.HasText(locales.AccountSettingsYouTubeImportButton()) {
+		t.Fatal("import must wait for an explicit browser choice")
+	}
+	click(t, s, tt, locales.AccountSettingsYouTubeBrowser())
+	click(t, s, tt, "Chrome")
 	if !tt.HasText(locales.AccountSettingsYouTubeImportButton()) || tt.HasText(locales.AccountSettingsYouTubeProfileDesc()) {
 		t.Fatal("import should start with the default profile")
 	}
@@ -89,6 +94,55 @@ func TestBrowserSignInNone(t *testing.T) {
 	click(t, s, tt, locales.WelcomeBack())
 	if !tt.HasText(locales.AccountSettingsYouTubeWindow()) {
 		t.Fatal("import did not return to sign-in options")
+	}
+}
+
+func TestYouTubeBrowserChoice(t *testing.T) {
+	found := []browser.Browser{
+		{ID: "chrome", Name: "Chrome", Engine: browser.External, Path: "google-chrome"},
+		testBrowsers[0],
+	}
+	var opened []string
+	s := newTestShellOf(t, func(o *app.Options) {
+		o.Browsers = &app.BrowserSignIn{
+			Find: func() []browser.Browser { return found },
+			Open: func(b browser.Browser) error {
+				opened = append(opened, b.ID)
+				return errors.New("fixture browser unavailable")
+			},
+			SignIn: func(context.Context, browser.Browser, browser.Options) ([]*http.Cookie, error) {
+				t.Error("unexpected temporary sign-in")
+				return nil, context.Canceled
+			},
+		}
+	})
+	showProviderPlugin(s, "youtube-music")
+	tt := testerOf(t, s, 1120, 720)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	if !tt.HasText(locales.YoutubeBrowserSignInWith("Firefox")) || s.youtubeLogin.browser != "" {
+		t.Fatal("expected browser choices without a default")
+	}
+	click(t, s, tt, locales.YoutubeBrowserSignInWith("Chrome"))
+	if len(opened) != 0 || s.signingIn != "" || s.youtubeLogin.browser != "Chrome" || !tt.HasText(locales.AccountSettingsYouTubeImportButton()) {
+		t.Fatal("choosing Chrome should offer import without opening or reading it")
+	}
+	click(t, s, tt, locales.YoutubeBrowserOpen("Chrome"))
+	if len(opened) != 1 || opened[0] != "chrome" || !tt.HasText(locales.YoutubeBrowserOpenFailed("Chrome")) || s.signingIn != "" {
+		t.Fatal("opening Chrome should leave import available on failure")
+	}
+	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
+	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
+	tt.Type("Profile 2")
+	tt.Frame()
+	click(t, s, tt, locales.AccountSettingsYouTubeBrowser())
+	click(t, s, tt, "Firefox")
+	if s.youtubeLogin.browser != "Firefox" || s.youtubeLogin.profile != "" || s.youtubeLogin.problem != "" || tt.HasText(locales.YoutubeBrowserOpen("Chrome")) {
+		t.Fatal("switching browsers kept the old profile, error or launch target")
+	}
+	click(t, s, tt, locales.WelcomeBack())
+	if !tt.HasText(locales.YoutubeBrowserSignInWith("Chrome")) || s.router.Path() != "/marketplace/plugins" {
+		t.Fatal("back did not return to browser choices on the plugin page")
 	}
 }
 
@@ -138,6 +192,8 @@ func TestYouTubeImportRetry(t *testing.T) {
 	show(s, tt, "/marketplace/plugins")
 	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
 	click(t, s, tt, locales.AccountSettingsYouTubeImportTitle())
+	click(t, s, tt, locales.AccountSettingsYouTubeBrowser())
+	click(t, s, tt, "Chrome")
 	browser := s.youtubeLogin.browser
 	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
 	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -19,7 +20,8 @@ import (
 // the user explicitly starts a sign-in or confirms an import.
 type youtubeLoginForm struct {
 	page, problem, waiting         string
-	browsers, imports              []app.YouTubeBrowser
+	browsers                       []app.YouTubeSignInBrowser
+	imports                        []app.YouTubeBrowser
 	browser, profile, pasted       string
 	checkedBrowsers, customProfile bool
 	cancel                         context.CancelFunc
@@ -96,8 +98,12 @@ func (s *shell) youtubeLoginBody() {
 			window(true)
 		} else {
 			s.youtubeLoginNote(locales.YoutubeBrowserAbout())
-			for i, b := range f.browsers {
-				s.youtubeLoginButton("youtube-"+b.ID, locales.YoutubeBrowserSignInWith(b.Name), i == 0).OnClick(func() {
+			for _, b := range f.browsers {
+				s.youtubeLoginButton("youtube-"+b.ID, locales.YoutubeBrowserSignInWith(b.Name), false).OnClick(func() {
+					if b.External {
+						s.youtubeChooseImport(b.Name)
+						return
+					}
 					f.waiting = b.Name
 					s.pushNote(notice(locales.YoutubeBrowserSignInNotice(b.Name)))
 					s.youtubeSignIn("youtube-browser", func(ctx context.Context) (app.AccountsStatus, error) {
@@ -107,51 +113,72 @@ func (s *shell) youtubeLoginBody() {
 			}
 		}
 		s.youtubeLoginButton("youtube-import-form", locales.AccountSettingsYouTubeImportTitle(), false).OnClick(func() {
-			if f.imports == nil {
-				f.imports = s.svc.Accounts.YouTubeBrowsers()
-				if len(f.imports) > 0 {
-					f.browser = f.imports[0].Name
-				}
-			}
-			s.youtubeLoginPage("import")
+			s.youtubeChooseImport("")
 		})
 		s.link("youtube-more", locales.AccountSettingsYouTubeMore()).OnClick(func() { s.youtubeLoginPage("more") })
 	}
 }
 
+func (s *shell) youtubeChooseImport(name string) {
+	f := &s.youtubeLogin
+	if f.imports == nil {
+		f.imports = s.svc.Accounts.YouTubeBrowsers()
+	}
+	f.browser, f.profile, f.customProfile = name, "", false
+	s.youtubeLoginPage("import")
+}
+
 func (s *shell) youtubeImportForm() {
 	f := &s.youtubeLogin
-	s.youtubeLoginNote(locales.AccountSettingsYouTubeImportDesc())
 	names := make([]string, len(f.imports))
 	for i, b := range f.imports {
 		names[i] = b.Name
 	}
-	browser := ui.NewSignal(f.browser)
+	selected := f.browser
+	if selected == "" {
+		selected = locales.YoutubeBrowserChoose()
+	}
+	browser := ui.NewSignal(selected)
 	s.selectOf(browser, names).Label(locales.AccountSettingsYouTubeBrowser()).Style(style.Width(style.Fill)).OnChange(func() {
 		f.browser, f.profile, f.customProfile, f.problem = browser.Peek(), "", false, ""
 		s.refreshDialogs()
 	})
+	i := slices.Index(names, f.browser)
+	if i < 0 {
+		return
+	}
+	b := f.imports[i]
+	if runtime.GOOS == "windows" && b.ID == "chrome" {
+		s.youtubeLoginNote(locales.YoutubeBrowserChromeWindows())
+	}
+	if slices.ContainsFunc(f.browsers, func(found app.YouTubeSignInBrowser) bool { return found.ID == b.ID && found.External }) {
+		s.youtubeLoginButton("youtube-open", locales.YoutubeBrowserOpen(b.Name), false).OnClick(func() {
+			if err := s.svc.Accounts.OpenYouTubeMusic(b.ID); err != nil {
+				f.problem = locales.YoutubeBrowserOpenFailed(b.Name)
+			} else {
+				f.problem = ""
+			}
+			s.refreshDialogs()
+		})
+	}
+	s.youtubeLoginNote(locales.AccountSettingsYouTubeImportDesc())
 	if f.customProfile {
 		profile := ui.NewSignal(f.profile)
 		s.youtubeLoginNote(locales.AccountSettingsYouTubeProfileDesc())
 		keyboard(ui.TextInput(profile), fieldCode).Key("youtube-profile").Label(locales.AccountSettingsYouTubeProfileTitle()).Placeholder(locales.AccountSettingsYouTubeProfilePlaceholder()).OnChange(func() {
 			f.profile = profile.Peek()
 		})
-	} else if f.browser != "Safari" {
+	} else if b.ID != "safari" {
 		s.link("youtube-custom-profile", locales.AccountSettingsYouTubeProfileTitle()).OnClick(func() {
 			f.customProfile = true
 			s.refreshDialogs()
 		})
 	}
 	s.youtubeLoginNote(locales.AccountSettingsYouTubeImportHint())
-	s.youtubeLoginButton("youtube-import", locales.AccountSettingsYouTubeImportButton(), true).Disabled(len(names) == 0).OnClick(func() {
-		i := slices.Index(names, f.browser)
-		if i < 0 {
-			return
-		}
-		id, profile := f.imports[i].ID, f.profile
+	s.youtubeLoginButton("youtube-import", locales.AccountSettingsYouTubeImportButton(), true).OnClick(func() {
+		profile := f.profile
 		s.youtubeSignIn("youtube-import", func(ctx context.Context) (app.AccountsStatus, error) {
-			return s.svc.Accounts.YouTubeImportCookies(ctx, id, profile)
+			return s.svc.Accounts.YouTubeImportCookies(ctx, b.ID, profile)
 		})
 	})
 }

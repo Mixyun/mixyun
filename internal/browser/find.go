@@ -24,10 +24,39 @@ type known struct {
 // knownBrowsers are the browsers MixYun can sign in with, in the order
 // it lists them.
 var knownBrowsers = []known{
+	{"brave", "Brave", External,
+		[]string{`BraveSoftware\Brave-Browser\Application\brave.exe`},
+		[]string{"Brave Browser.app/Contents/MacOS/Brave Browser"},
+		[]string{"brave-browser", "brave-browser-stable", "brave", "/opt/brave.com/brave/brave"}},
+	{"chrome", "Chrome", External,
+		[]string{`Google\Chrome\Application\chrome.exe`},
+		[]string{"Google Chrome.app/Contents/MacOS/Google Chrome"},
+		[]string{"google-chrome", "google-chrome-stable", "/opt/google/chrome/google-chrome"}},
+	{"chromium", "Chromium", External,
+		[]string{`Chromium\Application\chrome.exe`},
+		[]string{"Chromium.app/Contents/MacOS/Chromium"},
+		[]string{"chromium", "chromium-browser"}},
+	{"edge", "Edge", External,
+		[]string{`Microsoft\Edge\Application\msedge.exe`},
+		[]string{"Microsoft Edge.app/Contents/MacOS/Microsoft Edge"},
+		[]string{"microsoft-edge", "microsoft-edge-stable"}},
 	{"firefox", "Firefox", Firefox,
 		[]string{`Mozilla Firefox\firefox.exe`},
 		[]string{"Firefox.app/Contents/MacOS/firefox"},
 		[]string{"firefox", "firefox-esr"}},
+	{"helium", "Helium", External,
+		[]string{`imput\Helium\Application\chrome.exe`, `Helium\Application\chrome.exe`},
+		[]string{"Helium.app/Contents/MacOS/Helium"},
+		[]string{"helium", "helium-browser"}},
+	{"opera", "Opera", External,
+		[]string{`Programs\Opera\opera.exe`, `Opera\opera.exe`},
+		[]string{"Opera.app/Contents/MacOS/Opera"},
+		[]string{"opera"}},
+	{"safari", "Safari", External, nil, []string{"Safari.app/Contents/MacOS/Safari"}, nil},
+	{"vivaldi", "Vivaldi", External,
+		[]string{`Vivaldi\Application\vivaldi.exe`},
+		[]string{"Vivaldi.app/Contents/MacOS/Vivaldi"},
+		[]string{"vivaldi", "vivaldi-stable"}},
 	{"zen", "Zen", Firefox,
 		[]string{`Zen Browser\zen.exe`},
 		[]string{"Zen.app/Contents/MacOS/zen", "Zen Browser.app/Contents/MacOS/zen"},
@@ -87,7 +116,7 @@ func find(sys system) []Browser {
 			continue
 		}
 		b := Browser{ID: k.id, Name: k.name, Engine: k.engine, Path: p}
-		if sys.goos == "linux" {
+		if sys.goos == "linux" && b.Engine == Firefox {
 			b.Snap = snapOf(sys, p)
 		}
 		list = append(list, b)
@@ -126,7 +155,7 @@ func findWindows(sys system) map[string]string {
 				add(windowsBrowser(p), p)
 			}
 		}
-		for _, exe := range []string{"firefox.exe", "zen.exe"} {
+		for _, exe := range []string{"brave.exe", "firefox.exe", "msedge.exe", "opera.exe", "vivaldi.exe", "zen.exe"} {
 			p := commandProgram(expand(sys, sys.value(hive+`\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+exe, "")))
 			add(windowsBrowser(p), p)
 		}
@@ -139,7 +168,17 @@ func findWindows(sys system) map[string]string {
 func windowsBrowser(program string) string {
 	p := strings.ToLower(program)
 	i := strings.LastIndexByte(p, '\\')
+	// Several browsers install as chrome.exe. Only trust their distinct
+	// installation paths above to associate each with its own importer.
 	switch p[i+1:] {
+	case "brave.exe":
+		return "brave"
+	case "msedge.exe":
+		return "edge"
+	case "opera.exe":
+		return "opera"
+	case "vivaldi.exe":
+		return "vivaldi"
 	case "firefox.exe":
 		return "firefox"
 	case "zen.exe":
@@ -221,7 +260,7 @@ func findLinux(sys system) map[string]string {
 				continue
 			}
 			for _, d := range dirs {
-				if p := path.Join(d, c); d != "" && sys.program(p) {
+				if p := path.Join(d, c); path.IsAbs(d) && sys.program(p) {
 					found[k.id] = p
 					break
 				}

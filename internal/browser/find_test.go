@@ -68,8 +68,8 @@ func found(list []Browser) []string {
 // TestFindWindows finds the browsers where their installers put them, and
 // those the registry knows elsewhere: under StartMenuInternet, for the
 // default browser's choice, and App Paths. A program the registry names
-// that isn't there, Internet Explorer, and the browsers made from Chromium
-// aren't browsers to sign in with.
+// that isn't there and Internet Explorer aren't offered. The three
+// chrome.exe installations must stay distinct.
 func TestFindWindows(t *testing.T) {
 	local := `C:\Users\Ada\AppData\Local`
 	sys := fakeSystem{
@@ -94,7 +94,14 @@ func TestFindWindows(t *testing.T) {
 			`HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe|`:                `%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe`,
 		},
 	}
-	want := []string{`firefox=D:\Apps\Firefox\firefox.exe`}
+	want := []string{
+		`chrome=C:\Program Files\Google\Chrome\Application\chrome.exe`,
+		`chromium=` + local + `\Chromium\Application\chrome.exe`,
+		`edge=C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`,
+		`firefox=D:\Apps\Firefox\firefox.exe`,
+		`helium=` + local + `\imput\Helium\Application\chrome.exe`,
+		`vivaldi=` + local + `\Vivaldi\Application\vivaldi.exe`,
+	}
 	if got := found(find(sys.system())); !slices.Equal(got, want) {
 		t.Errorf("found %q, want %q", got, want)
 	}
@@ -107,8 +114,7 @@ func TestFindWindows(t *testing.T) {
 	}
 }
 
-// TestFindMac finds the browsers in /Applications and ~/Applications: not
-// those made from Chromium, nor Safari.
+// TestFindMac finds the browsers in /Applications and ~/Applications.
 func TestFindMac(t *testing.T) {
 	sys := fakeSystem{
 		goos: "darwin",
@@ -123,7 +129,11 @@ func TestFindMac(t *testing.T) {
 		},
 	}
 	want := []string{
+		"brave=/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+		"chrome=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 		"firefox=/Applications/Firefox.app/Contents/MacOS/firefox",
+		"helium=/Users/ada/Applications/Helium.app/Contents/MacOS/Helium",
+		"safari=/Applications/Safari.app/Contents/MacOS/Safari",
 		"zen=/Applications/Zen Browser.app/Contents/MacOS/zen",
 	}
 	if got := found(find(sys.system())); !slices.Equal(got, want) {
@@ -133,13 +143,13 @@ func TestFindMac(t *testing.T) {
 
 // TestFindLinux finds the browsers' commands on PATH, or where their
 // packages put them, and tells those that run as a snap: from /snap/bin,
-// or a script that starts one, as Ubuntu's firefox is; not those made
-// from Chromium. MixYun's Flatpak sees none.
+// or a script that starts one, as Ubuntu's firefox is. MixYun's Flatpak sees none.
 func TestFindLinux(t *testing.T) {
 	sys := fakeSystem{
 		goos: "linux",
-		env:  map[string]string{"PATH": "/home/ada/.local/bin:/usr/local/bin:/usr/bin:/snap/bin", "HOME": "/home/ada"},
+		env:  map[string]string{"PATH": ".:/home/ada/.local/bin:/usr/local/bin:/usr/bin:/snap/bin", "HOME": "/home/ada"},
 		files: []string{
+			"google-chrome",
 			"/usr/bin/google-chrome",
 			"/usr/bin/google-chrome-stable",
 			"/opt/brave.com/brave/brave",
@@ -160,7 +170,11 @@ func TestFindLinux(t *testing.T) {
 		},
 	}
 	want := []string{
+		"brave=/opt/brave.com/brave/brave",
+		"chrome=/usr/bin/google-chrome",
+		"chromium=/snap/bin/chromium",
 		"firefox=/usr/bin/firefox (snap firefox)",
+		"vivaldi=/usr/bin/vivaldi-stable",
 		"zen=/home/ada/.local/bin/zen",
 	}
 	if got := found(find(sys.system())); !slices.Equal(got, want) {
@@ -200,7 +214,7 @@ func TestCommandProgram(t *testing.T) {
 
 // TestNames lists every browser MixYun can sign in with, in its order.
 func TestNames(t *testing.T) {
-	if got := fmt.Sprint(Names()); got != "[Firefox Zen]" {
+	if got := fmt.Sprint(Names()); got != "[Brave Chrome Chromium Edge Firefox Helium Opera Safari Vivaldi Zen]" {
 		t.Errorf("Names() = %s", got)
 	}
 }

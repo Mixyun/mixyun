@@ -233,7 +233,7 @@
   "accountSettingsYouTubeHistoryLabel": "Add what you play to your YouTube Music history",
   "accountSettingsYouTubeHistoryTitle": "Add what you play to your history",
   "accountSettingsYouTubeImportButton": "import",
-  "accountSettingsYouTubeImportDesc": "Already signed in to YouTube Music? Close that browser first, then import its session.",
+  "accountSettingsYouTubeImportDesc": "Sign in to YouTube Music in this browser if needed. Then close the browser and choose Import here.",
   "accountSettingsYouTubeImportHint": "MixYun reads browser cookies and saves only YouTube cookies, encrypted on this device.",
   "accountSettingsYouTubeImportTitle": "Import from a browser",
   "accountSettingsYouTubeImporting": "importing…",
@@ -7634,10 +7634,28 @@
   "welcomeTitle": "Welcome to MixYun",
   "widgetsLoading": "Loading",
   "widgetsTryAgain": "try again",
-  "youtubeBrowserAbout": "Sign in to Google in a temporary browser window. It closes automatically when you’re done.",
-  "youtubeBrowserForm": "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: MixYun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are. MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others made from Chromium when MixYun opens them. Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, never yours, and keeps the session encrypted on this computer. Sign in with. Log in. Temporary profile. Google refuses.",
+  "youtubeBrowserAbout": "Choose a browser to sign in to YouTube Music.",
+  "youtubeBrowserChoose": "Choose a browser",
+  "youtubeBrowserChromeWindows": "Recent versions of Chrome on Windows block imports. You may need to choose another browser.",
+  "youtubeBrowserForm": "Choose a browser. Sign in with Firefox or Zen in a temporary profile, or open YouTube Music in Chrome, Chromium, Edge, Brave, Opera, Helium, Vivaldi or Safari and confirm the import. Log in with Google.",
   "youtubeBrowserHint": "Your session is encrypted on this device. Sign-in times out after 10 minutes.",
   "youtubeBrowserNone": "Sign in on Google’s page in MixYun, or import an existing browser session.",
+  "youtubeBrowserOpen": "Open YouTube Music in {browser}",
+  "@youtubeBrowserOpen": {
+    "placeholders": {
+      "browser": {
+        "type": "String"
+      }
+    }
+  },
+  "youtubeBrowserOpenFailed": "Couldn’t open {browser}. Open YouTube Music in that browser yourself, or choose another browser.",
+  "@youtubeBrowserOpenFailed": {
+    "placeholders": {
+      "browser": {
+        "type": "String"
+      }
+    }
+  },
   "youtubeBrowserSignInNotice": "Sign in to YouTube Music in {browser}",
   "@youtubeBrowserSignInNotice": {
     "placeholders": {

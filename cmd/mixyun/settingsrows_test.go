@@ -120,6 +120,8 @@ func TestCompactSettingsWarnings(t *testing.T) {
 	show(s, tt, "/settings/accounts")
 	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
 	click(t, s, tt, locales.AccountSettingsYouTubeImportTitle())
+	click(t, s, tt, locales.AccountSettingsYouTubeBrowser())
+	click(t, s, tt, "Firefox")
 	showsAll(t, tt, "browser import", locales.AccountSettingsYouTubeImportHint(), locales.AccountSettingsYouTubeImportButton())
 	click(t, s, tt, locales.WelcomeBack())
 	click(t, s, tt, locales.AccountSettingsYouTubeMore())

@@ -89,36 +89,7 @@ var isDir = func(path string) bool {
 // can import on this system.
 func (s *Accounts) YouTubeBrowsers() []YouTubeBrowser {
 	home, _ := os.UserHomeDir()
-	list := youtubeBrowsers(runtime.GOOS, home)
-	// Prefer an existing Chrome profile for import. Firefox and Zen also
-	// have a direct sign-in button. Don't inspect any profile contents.
-	if chromeProfileDir(runtime.GOOS, home, os.Getenv) != "" {
-		if i := slices.IndexFunc(list, func(b YouTubeBrowser) bool { return b.ID == "chrome" }); i > 0 {
-			list[0], list[i] = list[i], list[0]
-		}
-	}
-	return list
-}
-
-func chromeProfileDir(goos, home string, getenv func(string) string) string {
-	var dir string
-	switch goos {
-	case "windows":
-		// Recent Chrome on Windows generally blocks imports.
-		return ""
-	case "darwin":
-		dir = filepath.Join(home, "Library", "Application Support", "Google", "Chrome")
-	default:
-		config := getenv("XDG_CONFIG_HOME")
-		if config == "" {
-			config = filepath.Join(home, ".config")
-		}
-		dir = filepath.Join(config, "google-chrome")
-	}
-	if filepath.IsAbs(dir) && isDir(dir) {
-		return dir
-	}
-	return ""
+	return youtubeBrowsers(runtime.GOOS, home)
 }
 
 // youtubeBrowsers lists the browsers of goos, but the Flatpaks of those not
