@@ -84,7 +84,7 @@ It tells what Mixyun knows without asking a service: play a track to see its for
 
 ## Audio analysis
 
-Choose **Audio analysis** from a track's menu or **Track info**. Mixyun reads a local file, download or complete offline copy at its original sample rate, before playback effects. Closing the dialog stops the scan. It never downloads audio for analysis. For a stream playing in the local engine, the live spectrum shows the output after effects and volume changes. Choose **Check again** after an offline copy becomes available.
+Choose **Audio analysis** from a track's menu or **Track info**. Mixyun reads a local file, download or complete offline copy at its original sample rate, before playback effects. For a track Mixyun doesn't hold as a complete file, such as YouTube Music, a plugin source, NAS or Jellyfin, it reads the audio as a stream over the network, block by block, without touching playback or the queue; while the track is playing from a plugin source, it reuses the same prepared address. Closing the dialog stops the scan, and **Check again** retries a stream that failed. A Spotify track played by Spotify's own player and a live stream have no complete audio to analyse; for a stream playing in the local engine, the live spectrum shows the output after effects and volume changes.
 
 Time runs left to right across both charts. Click **1×** to cycle through 2× and 4× magnification and use the arrows to move between sections. The spectrogram goes from 0 Hz at the bottom to half the sample rate at the top. Brighter colors show stronger frequencies. The waveforms below show the minimum and maximum sample values in each channel. The meters always describe the entire track, including when the chart is zoomed.
 

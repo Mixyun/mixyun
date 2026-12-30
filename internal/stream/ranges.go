@@ -33,6 +33,7 @@ const (
 type Ranges struct {
 	p         *Proxy
 	videoID   string
+	path      string
 	ctx       context.Context
 	cancel    context.CancelFunc
 	closed    atomic.Bool
@@ -55,8 +56,18 @@ type rangeBlock struct {
 // at a time: it returns once the proxy answered the first block, with why
 // it couldn't, in plain words, as Failure tells. Close drops it.
 func (p *Proxy) OpenRanges(ctx context.Context, videoID string) (*Ranges, error) {
+	return p.openRanges(ctx, videoID, Path(videoID))
+}
+
+// OpenSurroundRanges is OpenRanges for a video's 5.1 surround audio, which
+// the proxy serves at SurroundPath.
+func (p *Proxy) OpenSurroundRanges(ctx context.Context, videoID string) (*Ranges, error) {
+	return p.openRanges(ctx, videoID, SurroundPath(videoID))
+}
+
+func (p *Proxy) openRanges(ctx context.Context, videoID, path string) (*Ranges, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	r := &Ranges{p: p, videoID: videoID, ctx: ctx, cancel: cancel, size: -1, next: rangeFirst}
+	r := &Ranges{p: p, videoID: videoID, path: path, ctx: ctx, cancel: cancel, size: -1, next: rangeFirst}
 	if _, err := r.block(0); err != nil {
 		cancel()
 		return nil, err
@@ -144,7 +155,7 @@ func (r *Ranges) fetch(off, n int64) (rangeBlock, error) {
 		r.size = size
 		return rangeBlock{off: off, data: data}, nil
 	}
-	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, Path(r.videoID), nil)
+	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.path, nil)
 	if err != nil {
 		return rangeBlock{}, err
 	}

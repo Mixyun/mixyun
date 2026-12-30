@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/audio"
 	"github.com/fzn0x/mixmusic/internal/localfiles"
 	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/fzn0x/mixmusic/internal/player"
 	"github.com/fzn0x/mixmusic/internal/store"
 	"github.com/fzn0x/mixmusic/locales"
 )
@@ -46,6 +48,12 @@ func (v *audioInspector) stop() {
 	}
 }
 
+// analyseStreamAudio reads the full audio of a track that isn't held as a
+// complete local file; tests replace it.
+var analyseStreamAudio = func(s *shell, ctx context.Context, t media.Track, now *player.Source, info app.TrackInfo) (*audio.FileAnalysis, error) {
+	return s.svc.Player.AnalyseTrackAudio(ctx, t, now, info)
+}
+
 func (s *shell) inspectAudio(t media.Track) {
 	v := &s.inspector
 	v.init()
@@ -60,8 +68,15 @@ func (s *shell) inspectAudio(t media.Track) {
 	go func() {
 		info, err := get(s, ctx, t, now)
 		var data *audio.FileAnalysis
-		if err == nil && info.File != nil && ctx.Err() == nil {
-			data, err = scanTrackFile(ctx, t, info.File)
+		if err == nil && ctx.Err() == nil {
+			if info.File != nil {
+				data, err = scanTrackFile(ctx, t, info.File)
+			} else {
+				data, err = analyseStreamAudio(s, ctx, t, now, info)
+				if errors.Is(err, app.ErrAnalysisUnavailable) {
+					err = nil
+				}
+			}
 		}
 		if ctx.Err() != nil {
 			return
@@ -128,13 +143,18 @@ func (s *shell) inspectionBody(r *inspection) {
 			return
 		}
 		if a := r.data; a != nil {
-			file := *r.info.File
-			file.Format = a.Format
-			if _, _, _, cue := localfiles.CuePartOf(r.track.ID); cue {
-				file.Size = 0
+			var file app.TrackFile
+			kind := locales.AudioInspectorStream()
+			if r.info.File != nil {
+				file = *r.info.File
+				kind = fileLabel(file.Kind)
+				if _, _, _, cue := localfiles.CuePartOf(r.track.ID); cue {
+					file.Size = 0
+				}
 			}
-			line := qualityLine(app.TrackInfo{File: &file})
-			note(strings.Join([]string{fileLabel(file.Kind), line, channelsName(a.Format.Channels)}, " · "))
+			file.Format = a.Format
+			line := qualityLine(app.TrackInfo{File: &file, Stream: r.info.Stream})
+			note(strings.Join([]string{kind, line, channelsName(a.Format.Channels)}, " · "))
 		} else if line := qualityLine(r.info); line != "" {
 			note(line)
 		}

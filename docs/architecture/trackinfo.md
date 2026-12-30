@@ -32,6 +32,18 @@ Mixyun's files, the resolver and the engine hold.
   A Spotify track that Spotify's own player plays, in Mixyun or on a
   Connect device, tells only that: Spotify tells Mixyun nothing of its
   audio.
+- **Online audio analysis** (`trackanalysis.go`). `Player.AnalyseTrackAudio`
+  reads the full audio of a track that isn't held as a local file, download or
+  offline copy, through the same validated range readers the engine uses:
+  `Proxy.OpenRanges` (or `OpenSurroundRanges` for 5.1 surround) for YouTube
+  Music and Navidrome, `openPluginAudio` for plugin sources, reusing the held
+  token of the track playing when it matches and otherwise resolving at the
+  current stream quality, and `openNAS` / `openJellyfinStream` for those
+  servers. It returns between blocks when its context is cancelled, touches
+  neither playback nor the queue, and reports `ErrAnalysisUnavailable` for a
+  Spotify track in Spotify's own player or a live stream. The dialog falls
+  back to the live output spectrum of the track playing when no full analysis
+  is available.
 - **The dialog** (`trackinfo.go`) fetches it as the page's answers are
   fetched, once each time it opens, and of the track that plays, again
   once a second for 10 seconds at most, until the engine opened it or
