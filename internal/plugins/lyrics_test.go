@@ -29,9 +29,6 @@ func onlyLyricsSource(t *testing.T, h *testHost) {
 	}
 }
 
-// TestLyricsProviderRegisterAndRelease runs a plugin that provides LRCLIB's
-// lyrics, asks for them through the catalog, and turns the plugin off: the
-// provider goes with it and no query follows.
 func TestBiliLyricsProviderQuery(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)
@@ -57,6 +54,45 @@ export default function activate(api) {
 	}
 }
 
+func TestBiliTaggedClipLyrics(t *testing.T) {
+	h := newTestHost(t)
+	onlyLyricsSource(t, h)
+	h.install("lyr", manifest("lyr", "network"), map[string]string{"index.js": `
+export default function activate(api) {
+  api.lyrics.registerProvider({ id: "lrclib", name: "LRCLIB", async query(track, q) {
+    if (!q.parsedTitle || q.title !== "娃娃脸" || q.artist || track.artists[0].name !== "频道" ||
+        track.title !== "娃娃脸【歌手A】") return null;
+    await null;
+    if (!track.id.endsWith(".3")) {
+      const indexes = q.rankSongs([{title:"娃娃脸", artists:[{name:"乙"}], durationMs:199000}]);
+      if (indexes.length !== 1 || indexes[0] !== 0) return null;
+    }
+    return { synced:true, lines:[{timeMs:1000, text:"test", translation:"译文", words:[{text:"test",startMs:1000,endMs:1500}]}] };
+  }});
+  api.ui.toast("ready");
+}`})
+	h.enable("lyr")
+	h.wait("provider", func() bool { return h.ui.said("ready") })
+	track := media.Track{ID: "pl:bilibili/bilibili:BV19P4y1P75w", Title: "娃娃脸【歌手A】", Artists: []media.Ref{{Name: "频道"}}, DurationMs: 120000}
+	l, err := h.a.Services().Catalog.Lyrics(t.Context(), track)
+	if err != nil || l.Synced || l.Note == "" || len(l.Lines) != 1 || l.Lines[0].TimeMs != 0 || len(l.Lines[0].Words) != 0 || l.Lines[0].Translation != "译文" {
+		t.Fatalf("clip = %+v, %v", l, err)
+	}
+	track.ID, track.DurationMs = "pl:bilibili/bilibili:BV19P4y1P75w.2", 198000
+	l, err = h.a.Services().Catalog.Lyrics(t.Context(), track)
+	if err != nil || !l.Synced || l.Note != "" || !l.WordTimed() {
+		t.Fatalf("full recording = %+v, %v", l, err)
+	}
+	track.ID, track.DurationMs = "pl:bilibili/bilibili:BV19P4y1P75w.3", 120000
+	l, err = h.a.Services().Catalog.Lyrics(t.Context(), track)
+	if err != nil || l.Synced || l.Note == "" {
+		t.Fatalf("cached ID without timing information = %+v, %v", l, err)
+	}
+}
+
+// TestLyricsProviderRegisterAndRelease runs a plugin that provides LRCLIB's
+// lyrics, asks for them through the catalog, and turns the plugin off: the
+// provider goes with it and no query follows.
 func TestLyricsProviderRegisterAndRelease(t *testing.T) {
 	h := newTestHost(t)
 	onlyLyricsSource(t, h)

@@ -100,7 +100,7 @@ func (l Lyrics) Matched() bool { return l.MatchedTitle != "" || l.MatchedArtist 
 func (l Lyrics) Untimed() Lyrics {
 	lines := make([]Line, len(l.Lines))
 	for i, line := range l.Lines {
-		lines[i] = Line{Text: line.Text}
+		lines[i] = Line{Text: line.Text, Translation: line.Translation}
 	}
 	l.Synced, l.Lines = false, lines
 	return l
