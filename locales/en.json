@@ -2934,6 +2934,7 @@
       }
     }
   },
+  "homeRecommendations": "Picked for you",
   "homeSearchMusic": "Search for music",
   "homeSourcePlaylists": "Your {source} playlists",
   "@homeSourcePlaylists": {
@@ -4734,6 +4735,14 @@
   },
   "playerOpenNowPlaying": "Open now playing",
   "playerPause": "Pause",
+  "playerPaused": "Paused: {line}",
+  "@playerPaused": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "playerPauseWaiting": "Pause, waiting for the network",
   "playerPickSomething": "Pick something to play",
   "playerPlay": "Play",
@@ -7352,6 +7361,13 @@
       }
     }
   },
+  "trayFloat": "Floating window",
+  "trayFloatLock": "Lock floating window",
+  "trayMiniPlayer": "Mini player",
+  "trayNext": "Next",
+  "trayPlayPause": "Play / Pause",
+  "trayPrevious": "Previous",
+  "trayShowApp": "Show Mixyun",
   "updateOfferDownloading": "Downloading…",
   "updateOfferHave": "You have {version}. {how}",
   "@updateOfferHave": {

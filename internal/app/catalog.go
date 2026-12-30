@@ -16,6 +16,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/match"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/fzn0x/mixmusic/internal/recommend"
 	"github.com/fzn0x/mixmusic/internal/settings"
 	"github.com/fzn0x/mixmusic/internal/spotify"
 	"github.com/fzn0x/mixmusic/internal/youtube"
@@ -269,15 +270,17 @@ func (c *Catalog) YouTubeHome(ctx context.Context) ([]media.Shelf, error) {
 
 // LocalShelves returns the shelves of what the user played and made, as
 // the library has them now: the home page shows them first. Their keys
-// are "recent" and "mixes".
+// are "recent", "recommendations" and "mixes".
 func (c *Catalog) LocalShelves() []media.Shelf {
 	var shelves []media.Shelf
 	if recent := c.a.library.RecentTracks(16); len(recent) > 0 {
-		items := make([]media.Item, len(recent))
-		for i := range recent {
-			items[i] = media.Item{Kind: media.ItemTrack, Track: &recent[i]}
-		}
-		shelves = append(shelves, media.Shelf{Title: "Recently played", Source: media.SourceLocal, Items: items, Key: "recent"})
+		shelves = append(shelves, media.Shelf{Title: "Recently played", Source: media.SourceLocal, Items: shelfTrackItems(recent), Key: "recent"})
+	}
+	if recommended := c.dailyRecommendations(); len(recommended) > 0 {
+		shelves = append(shelves, media.Shelf{
+			Title: "Picked for you", Subtitle: "Based on your listening", Source: media.SourceLocal,
+			Key: "recommendations", Items: shelfTrackItems(recommended),
+		})
 	}
 	if playlists := c.a.library.Playlists(); len(playlists) > 0 {
 		items := make([]media.Item, len(playlists))
@@ -287,6 +290,57 @@ func (c *Catalog) LocalShelves() []media.Shelf {
 		shelves = append(shelves, media.Shelf{Title: "Your mixes", Source: media.SourceLocal, Items: items, Key: "mixes"})
 	}
 	return shelves
+}
+
+func shelfTrackItems(tracks []media.Track) []media.Item {
+	items := make([]media.Item, len(tracks))
+	for i := range tracks {
+		items[i] = media.Item{Kind: media.ItemTrack, Track: &tracks[i]}
+	}
+	return items
+}
+
+// dailyRecommendations builds a private, local shelf from the library's
+// likes and listening history. It deliberately uses the same ranker as Roam
+// so Home and autoplay learn the same taste, while remaining useful when the
+// optional learning switch is off.
+func (c *Catalog) dailyRecommendations() []media.Track {
+	a := c.a
+	if a == nil || a.library == nil {
+		return nil
+	}
+	liked := a.library.Liked()
+	history := a.library.History(1000)
+	candidates := make([]media.Track, 0, len(liked)+len(history))
+	candidates = append(candidates, liked...)
+	listening := make([]recommend.Listening, 0, len(history))
+	played := make(map[string]bool, len(history))
+	for _, play := range history {
+		candidates = append(candidates, play.Track)
+		listening = append(listening, recommend.Listening{Track: play.Track, At: play.PlayedAt})
+		played[play.Track.ID] = true
+	}
+	for _, tracks := range a.roamPlaylists() {
+		candidates = append(candidates, tracks...)
+	}
+	candidates = c.filterRoam(candidates, nil)
+	candidates = slices.DeleteFunc(candidates, func(t media.Track) bool { return !a.trackSourceEnabled(t) })
+	choices := recommend.Rank(candidates, recommend.RankOptions{
+		Mode:         a.RoamMode(),
+		Now:          a.nowTime(),
+		Personal:     true,
+		Profile:      a.taste,
+		LibraryLikes: liked,
+		Played:       played,
+		Listening:    listening,
+		Disliked:     a.library.Disliked(),
+		Limit:        40,
+	})
+	tracks := make([]media.Track, len(choices))
+	for i, choice := range choices {
+		tracks[i] = choice.Track
+	}
+	return tracks
 }
 
 // Album returns an album with its tracks.

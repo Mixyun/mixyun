@@ -123,7 +123,7 @@ func TestHomeLocalShelfLanguage(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
 	show(s, tt, "/")
-	titles := []string{"最近播放", "你的歌单"}
+	titles := []string{"为你推荐", "最近播放", "你的歌单"}
 	for _, title := range titles {
 		if !shelfShows(tt, title) {
 			t.Errorf("missing shelf %q on Home: %q", title, tt.Texts())
@@ -192,4 +192,18 @@ func TestHomeServiceFails(t *testing.T) {
 func shelfShows(tt *ui.Tester, title string) bool {
 	_, ok := tt.Find(locales.TilesScrollOn(title))
 	return ok
+}
+
+func TestHomeRecommendationsFollowSources(t *testing.T) {
+	s := newTestShell(t)
+	if err := s.svc.Collection.RecordPlay(paperBoats); err != nil {
+		t.Fatal(err)
+	}
+	if got := shelfKeys(s.localShelves()); len(got) != 2 || got[0] != homeRecent || got[1] != homeRecommendations {
+		t.Fatalf("initial shelves: %v", got)
+	}
+	setRenderProviders(t, s, settings.Customize{SourcesOff: []string{settings.SourceYouTubeMusic}})
+	if got := shelfKeys(s.localShelves()); len(got) != 1 || got[0] != homeRecent {
+		t.Fatalf("disabled source still recommended: %v", got)
+	}
 }

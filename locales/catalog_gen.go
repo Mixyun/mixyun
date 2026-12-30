@@ -11950,6 +11950,18 @@ func (msgs Messages) HomePlayAgain(title string) string {
 	return Catalog.Format(msgs.locale, "homePlayAgain", map[string]any{"title": title})
 }
 
+// HomeRecommendations says "Picked for you"
+// in the language the app shows.
+func HomeRecommendations() string {
+	return Catalog.Say("homeRecommendations", nil)
+}
+
+// HomeRecommendations says "Picked for you"
+// in the language of msgs.
+func (msgs Messages) HomeRecommendations() string {
+	return Catalog.Format(msgs.locale, "homeRecommendations", nil)
+}
+
 // HomeSearchMusic says "Search for music"
 // in the language the app shows.
 func HomeSearchMusic() string {
@@ -20704,6 +20716,18 @@ func PlayerPause() string {
 // in the language of msgs.
 func (msgs Messages) PlayerPause() string {
 	return Catalog.Format(msgs.locale, "playerPause", nil)
+}
+
+// PlayerPaused says "Paused: {line}"
+// in the language the app shows.
+func PlayerPaused(line string) string {
+	return Catalog.Say("playerPaused", map[string]any{"line": line})
+}
+
+// PlayerPaused says "Paused: {line}"
+// in the language of msgs.
+func (msgs Messages) PlayerPaused(line string) string {
+	return Catalog.Format(msgs.locale, "playerPaused", map[string]any{"line": line})
 }
 
 // PlayerPauseWaiting says "Pause, waiting for the network"
@@ -30174,6 +30198,90 @@ func TracksPlay(title string) string {
 // in the language of msgs.
 func (msgs Messages) TracksPlay(title string) string {
 	return Catalog.Format(msgs.locale, "tracksPlay", map[string]any{"title": title})
+}
+
+// TrayFloat says "Floating window"
+// in the language the app shows.
+func TrayFloat() string {
+	return Catalog.Say("trayFloat", nil)
+}
+
+// TrayFloat says "Floating window"
+// in the language of msgs.
+func (msgs Messages) TrayFloat() string {
+	return Catalog.Format(msgs.locale, "trayFloat", nil)
+}
+
+// TrayFloatLock says "Lock floating window"
+// in the language the app shows.
+func TrayFloatLock() string {
+	return Catalog.Say("trayFloatLock", nil)
+}
+
+// TrayFloatLock says "Lock floating window"
+// in the language of msgs.
+func (msgs Messages) TrayFloatLock() string {
+	return Catalog.Format(msgs.locale, "trayFloatLock", nil)
+}
+
+// TrayMiniPlayer says "Mini player"
+// in the language the app shows.
+func TrayMiniPlayer() string {
+	return Catalog.Say("trayMiniPlayer", nil)
+}
+
+// TrayMiniPlayer says "Mini player"
+// in the language of msgs.
+func (msgs Messages) TrayMiniPlayer() string {
+	return Catalog.Format(msgs.locale, "trayMiniPlayer", nil)
+}
+
+// TrayNext says "Next"
+// in the language the app shows.
+func TrayNext() string {
+	return Catalog.Say("trayNext", nil)
+}
+
+// TrayNext says "Next"
+// in the language of msgs.
+func (msgs Messages) TrayNext() string {
+	return Catalog.Format(msgs.locale, "trayNext", nil)
+}
+
+// TrayPlayPause says "Play / Pause"
+// in the language the app shows.
+func TrayPlayPause() string {
+	return Catalog.Say("trayPlayPause", nil)
+}
+
+// TrayPlayPause says "Play / Pause"
+// in the language of msgs.
+func (msgs Messages) TrayPlayPause() string {
+	return Catalog.Format(msgs.locale, "trayPlayPause", nil)
+}
+
+// TrayPrevious says "Previous"
+// in the language the app shows.
+func TrayPrevious() string {
+	return Catalog.Say("trayPrevious", nil)
+}
+
+// TrayPrevious says "Previous"
+// in the language of msgs.
+func (msgs Messages) TrayPrevious() string {
+	return Catalog.Format(msgs.locale, "trayPrevious", nil)
+}
+
+// TrayShowApp says "Show Mixyun"
+// in the language the app shows.
+func TrayShowApp() string {
+	return Catalog.Say("trayShowApp", nil)
+}
+
+// TrayShowApp says "Show Mixyun"
+// in the language of msgs.
+func (msgs Messages) TrayShowApp() string {
+	return Catalog.Format(msgs.locale, "trayShowApp", nil)
 }
 
 // UpdateOfferDownloading says "Downloading…"
