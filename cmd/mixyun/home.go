@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/egoist/mygo/style"
@@ -242,11 +243,12 @@ func (s *shell) showHomeShelf(sh *homeShelf, source media.Source) int {
 	return len(sh.shelf.Items)
 }
 
-// localShelves are the home page's shelves of what the user played and
-// made, built again only once the library changed.
+// Local recommendations also depend on available sources and taste settings.
 func (s *shell) localShelves() []media.Shelf {
-	if v := s.svc.Collection.Version(); !s.localBuilt || v != s.localVersion {
-		s.local, s.localVersion, s.localBuilt = s.svc.Catalog.LocalShelves(), v, true
+	v := fmt.Sprint(s.svc.Collection.Version(), "/", s.svc.Roam.Version(), "/", s.svc.Roam.Mode(), "/",
+		s.a.PluginSources().Revision(), "/", s.set.HideExplicit, "/", s.set.SkipDisliked)
+	if v != s.localVersion {
+		s.local, s.localVersion = s.svc.Catalog.LocalShelves(), v
 	}
 	return s.local
 }

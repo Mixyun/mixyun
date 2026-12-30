@@ -20,14 +20,15 @@ import (
 // adds: a playlist's and an artist's go on with their IDs, as
 // "playlist:yt:PL…".
 const (
-	homeFeatured  = "local:for-you"
-	homeRecent    = "local:recent"
-	homeMixes     = "local:mixes"
-	homeReleases  = "local:releases"
-	homeTopMonth  = "local:top-month"
-	homeDownloads = "local:downloads"
-	homePlaylist  = "playlist:"
-	homeArtist    = "artist:"
+	homeFeatured        = "local:for-you"
+	homeRecommendations = "local:recommendations"
+	homeRecent          = "local:recent"
+	homeMixes           = "local:mixes"
+	homeReleases        = "local:releases"
+	homeTopMonth        = "local:top-month"
+	homeDownloads       = "local:downloads"
+	homePlaylist        = "playlist:"
+	homeArtist          = "artist:"
 )
 
 // shelfKeys returns the keys Home tells shelves apart by, after their
