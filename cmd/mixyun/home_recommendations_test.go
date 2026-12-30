@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
+
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/pluginsources"
@@ -76,6 +78,13 @@ func TestHomeFeaturedTracks(t *testing.T) {
 			}
 			if got := placeKeys(homePlaces(layoutOf("-"+homeFeatured), groups, "")); slices.Contains(got, homeFeatured) {
 				t.Fatalf("hidden: %q", got)
+			}
+			was := i18n.Locale()
+			i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+			t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
+			show(s, tt, "/")
+			if !tt.HasText("混合") || !tt.HasText("混云精选") {
+				t.Fatalf("missing mixed Home labels: %q", tt.Texts())
 			}
 		})
 	}

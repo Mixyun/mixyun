@@ -8,6 +8,7 @@ import (
 	"github.com/fzn0x/mixmusic/internal/app"
 	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/fzn0x/mixmusic/locales"
 )
 
 // customize saves what change sets of the window's choices, and has s show
@@ -57,7 +58,7 @@ func TestSourcesOff(t *testing.T) {
 	if _, ok := s.loads["home:youtube"]; !ok {
 		t.Error("Home doesn't fetch YouTube Music's shelves")
 	}
-	if tt.HasText("Everything") {
+	if tt.HasText(locales.HomeFilterEverything()) {
 		t.Errorf("Home shows its pivots with one service on: %q", tt.Texts())
 	}
 

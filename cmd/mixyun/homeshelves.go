@@ -203,8 +203,8 @@ type homePlace struct {
 // is told of once, at its first place; one that still loads ends them.
 func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.Source) []homePlace {
 	keeps := func(of media.Source) bool { return source == "" || of == "" || of == source }
-	// A source pivot keeps its original feed. Everything shows the mixed
-	// shelf once, and Yours shows neither.
+	// Each source keeps its original feed. Mixed shows only Mixyun Picks
+	// in place of those feeds, and Yours shows neither.
 	visible := func(sh *homeShelf) bool {
 		if sh.key == homeFeatured {
 			return source == ""

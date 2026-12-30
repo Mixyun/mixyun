@@ -11830,25 +11830,25 @@ func (msgs Messages) HomeEditYouTubePlaylist() string {
 	return Catalog.Format(msgs.locale, "homeEditYouTubePlaylist", nil)
 }
 
-// HomeFeaturedTracks says "For you"
+// HomeFeaturedTracks says "Mixyun Picks"
 // in the language the app shows.
 func HomeFeaturedTracks() string {
 	return Catalog.Say("homeFeaturedTracks", nil)
 }
 
-// HomeFeaturedTracks says "For you"
+// HomeFeaturedTracks says "Mixyun Picks"
 // in the language of msgs.
 func (msgs Messages) HomeFeaturedTracks() string {
 	return Catalog.Format(msgs.locale, "homeFeaturedTracks", nil)
 }
 
-// HomeFilterEverything says "Everything"
+// HomeFilterEverything says "Mixed"
 // in the language the app shows.
 func HomeFilterEverything() string {
 	return Catalog.Say("homeFilterEverything", nil)
 }
 
-// HomeFilterEverything says "Everything"
+// HomeFilterEverything says "Mixed"
 // in the language of msgs.
 func (msgs Messages) HomeFilterEverything() string {
 	return Catalog.Format(msgs.locale, "homeFilterEverything", nil)

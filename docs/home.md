@@ -13,7 +13,7 @@ Home is where Mixyun opens: your own tiles first, then shelves of what you playe
 
 A shelf of songs, on Home, Explore and the now playing page, has **Play** and **Shuffle** buttons in its title row, before the arrows that scroll it. Play queues the shelf's songs in the order shown and starts at the first one the queue doesn't pass over; Shuffle queues the same songs with shuffle on, from one at random. Shuffle shows from two songs on. Songs that Hide explicit content leaves out stay out. A shelf that mixes songs with albums, playlists, artists or podcasts plays only its songs, and a shelf with no songs has no buttons; its tiles keep their own play circle.
 
-The pivots at the top filter Home to Everything, Yours, Spotify, YouTube Music, or any enabled plugin source that contributes home shelves or playlists.
+Choose **Mixed** at the top to see all sources together. **Mixyun Picks** ranks songs from participating plugins using your personal Roam preferences. Choose a source to see its original recommendations, or **Yours** for your own shelves.
 
 ## Arrange Home
 
