@@ -6,7 +6,7 @@ package main
 // phoneWidth: every iPhone and Android phone, and a foldable folded, where
 // iPads and Android tablets, and a foldable open, are wider.
 //
-// MixMusic holds a phone upright itself, with mygo.SetOrientations, on
+// MixYun holds a phone upright itself, with mygo.SetOrientations, on
 // Android and on iPhones alike: Info.plist lets iPhones turn both ways
 // (mygo.config.ts), as the lyrics stage turns on its side (#916), and iOS
 // never turns to a way it leaves out. It asks as the window's size changes,
@@ -46,7 +46,7 @@ type orientationState struct {
 	// stage whether the lyrics stage showed then.
 	size  [2]float32
 	stage bool
-	// asked is how the screen may turn as MixMusic last asked: any way,
+	// asked is how the screen may turn as MixYun last asked: any way,
 	// the system's own, until it asks.
 	asked mygo.Orientation
 }

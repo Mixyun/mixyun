@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/taste"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/taste"
 )
 
 // Unlike the ordinary cover loader, a cache miss must not start a request

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/plugins"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/plugins"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func (s *shell) pluginLibraryEntries() []pluginsources.Entry {

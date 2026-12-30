@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // albumWith is an album of the artist with the songs given as {id,

@@ -14,13 +14,13 @@ import (
 )
 
 // TestMain runs the test binary as the copy Allow starts, when it's given
-// AllowFlag: it changes the rules, of the rule MIXMUSIC_FIREWALL_RULE
+// AllowFlag: it changes the rules, of the rule MIXYUN_FIREWALL_RULE
 // names, and ends.
 func TestMain(m *testing.M) {
 	if slices.Contains(os.Args[1:], AllowFlag) {
 		exe, err := os.Executable()
 		if err == nil {
-			err = allowHere(exe, os.Getenv("MIXMUSIC_FIREWALL_RULE"))
+			err = allowHere(exe, os.Getenv("MIXYUN_FIREWALL_RULE"))
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -66,11 +66,11 @@ func TestCheckLive(t *testing.T) {
 // twice: a rule that blocks it on private and public networks, as Cancel
 // adds, keeps public ones, and one rule of its own lets it in on private
 // and domain networks. It changes the firewall of the computer the test
-// runs on, as administrator, so it runs only when MIXMUSIC_FIREWALL_WRITE
+// runs on, as administrator, so it runs only when MIXYUN_FIREWALL_WRITE
 // is set, and removes its rules after.
 func TestAllowLive(t *testing.T) {
-	if os.Getenv("MIXMUSIC_FIREWALL_WRITE") == "" {
-		t.Skip("MIXMUSIC_FIREWALL_WRITE isn't set: this test changes the computer's firewall, as administrator")
+	if os.Getenv("MIXYUN_FIREWALL_WRITE") == "" {
+		t.Skip("MIXYUN_FIREWALL_WRITE isn't set: this test changes the computer's firewall, as administrator")
 	}
 	if !elevated() {
 		t.Skip("this test changes the firewall's rules, which only an administrator may: run it in a terminal opened as administrator")
@@ -79,7 +79,7 @@ func TestAllowLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("Mixyun test %d", time.Now().UnixNano())
+	name := fmt.Sprintf("MixYun test %d", time.Now().UnixNano())
 	block := name + " block"
 	t.Cleanup(func() { removeRules(t, name, block) })
 	err = withCOM(func() error {
@@ -93,7 +93,7 @@ func TestAllowLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("MIXMUSIC_FIREWALL_RULE", name)
+	t.Setenv("MIXYUN_FIREWALL_RULE", name)
 	for range 2 {
 		// "open" runs the copy as this test runs: an administrator's run
 		// starts it as administrator with no question.
@@ -111,10 +111,10 @@ func TestAllowLive(t *testing.T) {
 		}
 	}
 	if len(own) != 1 {
-		t.Fatalf("%d rules of Mixyun's own, want 1: %+v", len(own), own)
+		t.Fatalf("%d rules of MixYun's own, want 1: %+v", len(own), own)
 	}
 	if r := own[0]; !r.Allow || !r.Inbound || !r.Enabled || r.Profiles != trusted || !SameProgram(r.Program, exe) {
-		t.Errorf("Mixyun's rule = %+v, want an inbound rule letting %s in on private and domain networks", r, exe)
+		t.Errorf("MixYun's rule = %+v, want an inbound rule letting %s in on private and domain networks", r, exe)
 	}
 	if blocking.Allow || !blocking.Enabled || blocking.Profiles != ProfilePublic {
 		t.Errorf("the blocking rule = %+v, want it on, blocking public networks alone", blocking)

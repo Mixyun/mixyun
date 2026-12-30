@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
 )
 
 var a1Frames, a1Line atomic.Int64

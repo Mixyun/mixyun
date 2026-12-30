@@ -4,12 +4,12 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func TestCIViews(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
 		t.Skip("visual review only")
 	}

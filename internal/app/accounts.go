@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // loginTimeout is how long signing in waits for the user in the browser.
@@ -35,8 +35,8 @@ type SpotifyAccount struct {
 	RedirectURI string `json:"redirectUri"`
 	// Error tells why the profile could not be read, if it could not.
 	Error string `json:"error,omitempty"`
-	// Streaming is set when the sign-in lets Spotify play in MixMusic;
-	// sign-ins of MixMusic 0.4.0 and before do not.
+	// Streaming is set when the sign-in lets Spotify play in MixYun;
+	// sign-ins of MixYun 0.4.0 and before do not.
 	Streaming bool `json:"streaming"`
 }
 
@@ -87,7 +87,7 @@ func (s *Accounts) Status(ctx context.Context) AccountsStatus {
 	return s.a.knownAccountsStatus()
 }
 
-// knownAccountsStatus is the state of the accounts as MixMusic knows it,
+// knownAccountsStatus is the state of the accounts as MixYun knows it,
 // without asking the services; it has the profiles it lacks read in the
 // background.
 func (a *App) knownAccountsStatus() AccountsStatus {
@@ -218,7 +218,7 @@ func (a *App) spotifyUserID(ctx context.Context) string {
 }
 
 // SpotifyLogin signs the user in to Spotify in their browser, or on a
-// phone in a window of MixMusic's own (spotifyphone.go), with the Client ID
+// phone in a window of MixYun's own (spotifyphone.go), with the Client ID
 // of Settings › Accounts.
 func (s *Accounts) SpotifyLogin(ctx context.Context) (AccountsStatus, error) {
 	ctx, cancel := context.WithTimeout(ctx, loginTimeout)
@@ -236,7 +236,7 @@ func (s *Accounts) SpotifyLogin(ctx context.Context) (AccountsStatus, error) {
 	s.a.mu.Lock()
 	s.a.spotifyMe, s.a.profileErrs.spotify = nil, ""
 	s.a.mu.Unlock()
-	// MixMusic's own device connects again, with the new sign-in.
+	// MixYun's own device connects again, with the new sign-in.
 	s.a.here.close()
 	if err := s.a.tokens.Save(t); err != nil {
 		return AccountsStatus{}, err

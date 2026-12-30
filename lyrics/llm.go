@@ -34,7 +34,7 @@ type LLM struct {
 // LLMOptions are how LLM.Translate translates.
 type LLMOptions struct {
 	// SkipRomanization asks for the translation alone, without the lines
-	// in Latin letters: for lyrics MixMusic romanizes on the computer, or
+	// in Latin letters: for lyrics MixYun romanizes on the computer, or
 	// whose romanization it doesn't show.
 	SkipRomanization bool
 }

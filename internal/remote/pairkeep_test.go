@@ -40,7 +40,7 @@ var keeping = func() Timing {
 
 // TestPairSlowKeep pairs both computers when the one paired with keeps the
 // pairing slower than a silence, within Keep, and neither when it takes
-// longer. A computer of a MixMusic before FeatureKeep, that pairs, waits a
+// longer. A computer of a MixYun before FeatureKeep, that pairs, waits a
 // silence alone: keeping the pairing within half of it pairs both, and
 // slower neither. Keeping sleeps, as a slow disk is.
 func TestPairSlowKeep(t *testing.T) {

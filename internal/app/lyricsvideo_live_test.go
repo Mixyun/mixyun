@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/align"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/align"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // TestLiveLyricsTiming finds where the songs of a few music videos start
@@ -24,16 +24,16 @@ import (
 // video YouTube Music finds first for each search, its song as the
 // matcher finds it. It logs each shift and how each window matched,
 // rather than expecting shifts YouTube's copies may change. It runs with
-// MIXMUSIC_LIVE=1, more videos with MIXMUSIC_LIVE_VIDEOS naming searches
+// MIXYUN_LIVE=1, more videos with MIXYUN_LIVE_VIDEOS naming searches
 // apart by commas:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/app -run LiveLyricsTiming -v
+//	MIXYUN_LIVE=1 go test ./internal/app -run LiveLyricsTiming -v
 func TestLiveLyricsTiming(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to test against YouTube")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to test against YouTube")
 	}
 	searches := []string{"rick astley never gonna give you up", "daft punk instant crush"}
-	if more := os.Getenv("MIXMUSIC_LIVE_VIDEOS"); more != "" {
+	if more := os.Getenv("MIXYUN_LIVE_VIDEOS"); more != "" {
 		searches = strings.Split(more, ",")
 	}
 	yt := youtube.New()

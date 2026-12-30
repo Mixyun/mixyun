@@ -8,5 +8,5 @@ func ownAudioProcess(uint32) bool { return false }
 // plays.
 func processes() []proc { return nil }
 
-// webViewAudio returns 0: only Windows and macOS hear MixMusic's web views.
+// webViewAudio returns 0: only Windows and macOS hear MixYun's web views.
 func webViewAudio([]proc) uint32 { return 0 }

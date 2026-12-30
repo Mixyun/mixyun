@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() {
@@ -74,7 +74,7 @@ func (s *shell) sidebarSettings() {
 				})
 			}, "sidebar", "rail", "page")
 		}
-		// shortcut: the pages show and hide but keep their order; a drag order with upstream's fzn0x/mixmusic#588.
+		// shortcut: the pages show and hide but keep their order; a drag order with upstream's mixyun/mixyun#588.
 		s.resetRow("sidebar-reset", locales.SidebarResetAbout(), len(s.set.SidebarHidden) > 0, func() { s.set.SidebarHidden = []string{} })
 	})
 }

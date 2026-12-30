@@ -17,8 +17,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // registryTTL is how long a fetched registry is reused.

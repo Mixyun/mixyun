@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // TestSaveAsSuspended saves what waits to be saved as the system suspends
-// MixMusic, as a phone's app goes to the background (#886): the queue, and
-// what the windows hold back. MixMusic goes on, so it still follows
+// MixYun, as a phone's app goes to the background (#886): the queue, and
+// what the windows hold back. MixYun goes on, so it still follows
 // settings.json; the quit then stops following it.
 func TestSaveAsSuspended(t *testing.T) {
 	a := fileApp(t, `{"notifications": false, "discordPresence": false}`)
@@ -68,7 +68,7 @@ func TestSaveAsSuspended(t *testing.T) {
 		t.Fatal("suspend ran quit hooks")
 	}
 	if stopped != 0 {
-		t.Error("suspended, MixMusic stopped following settings.json")
+		t.Error("suspended, MixYun stopped following settings.json")
 	}
 
 	a.flush()

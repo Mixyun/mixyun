@@ -17,13 +17,13 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // LocalFiles is the music on the user's computer, as the windows show it:
@@ -62,7 +62,7 @@ func (a *App) openLocalFiles() error {
 	return nil
 }
 
-// startLocalFiles scans the folders of the settings, quietly, as MixMusic
+// startLocalFiles scans the folders of the settings, quietly, as MixYun
 // starts, and from then on as the settings change them.
 func (a *App) startLocalFiles() {
 	a.localScans.mu.Lock()
@@ -107,13 +107,13 @@ func (a *App) scanLocalFiles(folders []string, force bool) {
 	go func() {
 		defer sc.wg.Done()
 		if err := a.localFiles.Scan(sc.ctx, folders); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("mixmusic: scanning the music on this computer: %v", err)
+			log.Printf("mixyun: scanning the music on this computer: %v", err)
 		}
 	}()
 }
 
 // closeLocalFiles stops a scan and the watch of the folders, and waits for
-// them, as MixMusic quits.
+// them, as MixYun quits.
 func (a *App) closeLocalFiles() {
 	if a.localFiles == nil {
 		return

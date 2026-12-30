@@ -121,12 +121,12 @@ func TestParseWebSearch(t *testing.T) {
 }
 
 // TestLiveSearchWeb searches YouTube itself, which changes its answers from
-// time to time. It runs with MIXMUSIC_LIVE=1:
+// time to time. It runs with MIXYUN_LIVE=1:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/youtube -run LiveSearchWeb -v
+//	MIXYUN_LIVE=1 go test ./internal/youtube -run LiveSearchWeb -v
 func TestLiveSearchWeb(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to search YouTube")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to search YouTube")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

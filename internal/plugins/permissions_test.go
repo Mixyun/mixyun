@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestPermissionsEnforced checks that APIs gated by a manifest permission
@@ -157,7 +157,7 @@ export default function activate(api) {
 }
 
 // TestAPICompatibilityAtLoad checks that a plugin whose declared API range
-// excludes Mixyun's plugin API fails to start with a clear reason.
+// excludes MixYun's plugin API fails to start with a clear reason.
 func TestAPICompatibilityAtLoad(t *testing.T) {
 	h := newTestHost(t)
 	future := `{"id": "future", "name": "Future", "version": "1.0.0", "author": "A", "main": "index.js",
@@ -167,7 +167,7 @@ func TestAPICompatibilityAtLoad(t *testing.T) {
 		"api": 2, "apiMin": 2, "apiMax": 3}`, map[string]string{"index.js": `export default (api) => api.ui.toast("ranged started")`})
 	h.enable("future", "ranged")
 	h.wait("the failure", func() bool { return h.Failure("future") != "" })
-	if got := h.Failure("future"); !strings.Contains(got, "needs plugin API 3") || !strings.Contains(got, "Mixyun has 2") {
+	if got := h.Failure("future"); !strings.Contains(got, "needs plugin API 3") || !strings.Contains(got, "MixYun has 2") {
 		t.Errorf("failure = %q", got)
 	}
 	h.wait("the ranged plugin", func() bool { return h.ui.said("ranged started") })

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // A pageTrail belongs to one chain of requests. Copies may be retried

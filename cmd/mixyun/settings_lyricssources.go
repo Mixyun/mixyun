@@ -1,7 +1,7 @@
 package main
 
 // The sources of lyrics in Settings › Lyrics › Lyrics: a row a source,
-// with its switch and what it is sent, in the order MixMusic asks them
+// with its switch and what it is sent, in the order MixYun asks them
 // (settings.Lyrics.SourceOrder). A row drags onto another, which it takes
 // the place of, or moves a place up or down with Alt+Up and Alt+Down, as
 // Edit home's shelves do (homelayout.go's movedOnto). The last source on
@@ -14,12 +14,12 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // lyricsSourceText tells the user of a source of lyrics, by its key: its
-// name, and what MixMusic sends it.
+// name, and what MixYun sends it.
 func lyricsSourceText() map[string]struct{ name, sent string } {
 	return map[string]struct{ name, sent string }{
 		settings.LyricsBetterLyrics: {"Better Lyrics", locales.LyricsSourceBetterLyricsSent()},

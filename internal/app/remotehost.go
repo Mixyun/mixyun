@@ -9,9 +9,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
 )
 
 // RemoteCode is the code this computer shows while another pairs with it:
@@ -80,7 +80,7 @@ func (h remoteHost) Pairing(req remote.PairRequest) (remote.PairEnd, error) {
 	code := &RemoteCode{Name: req.Name, Code: req.Code, Until: time.Now().Add(remoteCodeHolds(a)), cancel: req.Cancel}
 	r.code = code
 	r.mu.Unlock()
-	log.Printf("mixmusic: remote control: %s asks to pair", req.Name)
+	log.Printf("mixyun: remote control: %s asks to pair", req.Name)
 	a.notifyRemote("")
 	// The code shows no more once both proved it, so that the next pairing
 	// can show its own as soon as the other computer hears how this went.
@@ -112,16 +112,16 @@ func (h remoteHost) Pairing(req remote.PairRequest) (remote.PairEnd, error) {
 			note := ""
 			switch {
 			case err == nil:
-				log.Printf("mixmusic: remote control: paired with %s, which may control this computer", req.Name)
-				note = "Paired with " + req.Name + ": it can control Mixyun on this computer"
+				log.Printf("mixyun: remote control: paired with %s, which may control this computer", req.Name)
+				note = "Paired with " + req.Name + ": it can control MixYun on this computer"
 			case keepErr != nil:
-				log.Printf("mixmusic: remote control: keeping %s: %v", req.Name, keepErr)
+				log.Printf("mixyun: remote control: keeping %s: %v", req.Name, keepErr)
 				note = "Couldn't keep " + req.Name + " as paired: " + keepErr.Error()
 			case unkeep != nil:
 				// Kept, but the other computer didn't hear it, and keeps
 				// nothing: neither does this one.
 				unkeep()
-				log.Printf("mixmusic: remote control: the pairing with %s didn't finish: %v", req.Name, err)
+				log.Printf("mixyun: remote control: the pairing with %s didn't finish: %v", req.Name, err)
 				why := "it stopped answering"
 				if errors.Is(err, remote.ErrNotKept) {
 					why = "keeping it took longer than " + req.Name + " waits"
@@ -129,10 +129,10 @@ func (h remoteHost) Pairing(req remote.PairRequest) (remote.PairEnd, error) {
 				note = "Didn't pair with " + req.Name + ": the pairing didn't finish, as " + why
 			case errors.Is(err, remote.ErrCanceled):
 			case errors.Is(err, remote.ErrWrongCode):
-				log.Printf("mixmusic: remote control: %s typed another code", req.Name)
+				log.Printf("mixyun: remote control: %s typed another code", req.Name)
 				note = "Didn't pair with " + req.Name + ": the code typed there wasn't the one shown"
 			default:
-				log.Printf("mixmusic: remote control: pairing with %s: %v", req.Name, err)
+				log.Printf("mixyun: remote control: pairing with %s: %v", req.Name, err)
 				note = "Didn't pair with " + req.Name + ": it stopped answering"
 			}
 			a.relistRemote()

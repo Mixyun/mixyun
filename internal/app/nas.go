@@ -15,8 +15,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // NASAccount identifies the one saved music root. The password never leaves Accounts.

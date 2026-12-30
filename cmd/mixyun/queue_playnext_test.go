@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // TestQueueMenuPlayNext moves an entry of Up next right after the track

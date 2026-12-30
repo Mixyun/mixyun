@@ -5,14 +5,14 @@
 # names its group and its order in it on the line after its title, and
 # sitedocs gives the page its title, description, group and weight.
 title = "Docs"
-description = "Guides to MixMusic, the free desktop player for Spotify and YouTube Music: getting started, its features, how it works, themes, plugins and contributing."
+description = "Guides to MixYun, the free desktop player for Spotify and YouTube Music: getting started, its features, how it works, themes, plugins and contributing."
 sort_by = "weight"
 template = "docs/section.html"
 page_template = "docs/page.html"
 +++
 
-What MixMusic does and how to use it, from the first start to the last
+What MixYun does and how to use it, from the first start to the last
 setting, how it works inside, how to make a theme or a plugin for it, and
 how to take part in the project. Every page is a file of the repository's
-[docs folder](https://github.com/fzn0x/mixmusic/tree/main/docs), which a
+[docs folder](https://github.com/mixyun/mixyun/tree/main/docs), which a
 pull request can change.

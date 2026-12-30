@@ -10,7 +10,7 @@ import (
 // whether the account has YouTube Music Premium, which YouTube Premium
 // gives too: has_unlimited_entitlement, "True" or "False", "unlimited"
 // being its name for Music Premium, and premium_membership,
-// "youtube_premium" for YouTube Premium. MixMusic reads it from the answers
+// "youtube_premium" for YouTube Premium. MixYun reads it from the answers
 // it gets anyway, to offer what Premium brings.
 
 // premiumSeen is what the latest signed-in answer that told of it told of

@@ -1,8 +1,8 @@
 package main
 
-// The copy of MixMusic that Settings › Desktop › Advanced › Windows Firewall's Allow
-// starts as administrator (#496): MixMusic --allow-firewall lets the
-// MixMusic it is in on private networks, and ends.
+// The copy of MixYun that Settings › Desktop › Advanced › Windows Firewall's Allow
+// starts as administrator (#496): MixYun --allow-firewall lets the
+// MixYun it is in on private networks, and ends.
 
 import (
 	"fmt"
@@ -10,10 +10,10 @@ import (
 	"os"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/firewall"
+	"github.com/mixyun/mixyun/internal/firewall"
 )
 
-// allowFirewall lets this MixMusic in, when args ask for it. It reports
+// allowFirewall lets this MixYun in, when args ask for it. It reports
 // whether they did, and the status to exit with, having told errOut why
 // it couldn't.
 func allowFirewall(args []string, errOut io.Writer) (bool, int) {
@@ -25,7 +25,7 @@ func allowFirewall(args []string, errOut io.Writer) (bool, int) {
 		err = firewall.AllowHere(exe)
 	}
 	if err != nil {
-		fmt.Fprintln(errOut, "mixmusic:", err)
+		fmt.Fprintln(errOut, "mixyun:", err)
 		return true, 1
 	}
 	return true, 0

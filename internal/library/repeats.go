@@ -6,7 +6,7 @@ package library
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // AddNewToPlaylist appends the tracks a playlist doesn't hold yet, as

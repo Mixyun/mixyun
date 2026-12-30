@@ -147,7 +147,7 @@ type Client struct {
 	wait holdoff
 }
 
-// errTooManyRequests is LRCLIB asking apps to slow down, or MixMusic
+// errTooManyRequests is LRCLIB asking apps to slow down, or MixYun
 // keeping off it for that: ErrUnavailable, but LRCLIB's other addresses
 // count against the same limit, so none is tried.
 var errTooManyRequests = fmt.Errorf("%w: HTTP 429, asking too fast", ErrUnavailable)
@@ -240,7 +240,7 @@ func (c *Client) Get(ctx context.Context, t Query) (Lyrics, error) {
 
 func (r record) lyrics() (Lyrics, error) {
 	// Lyrics timed word by word light each word as it's sung; those
-	// MixMusic can't read show as syncedLyrics times them.
+	// MixYun can't read show as syncedLyrics times them.
 	if r.HasWordSync && !r.Instrumental {
 		if l, ok := wordSynced(r.Lyricsfile, "LRCLIB"); ok {
 			return l, nil

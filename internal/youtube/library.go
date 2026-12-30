@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // ErrSignedOut is returned for what needs the user signed in.
@@ -22,7 +22,7 @@ var ErrSessionRejected = errors.New("YouTube Music no longer accepts this sign-i
 var maxLibraryPages = 1000
 
 // errLibraryBound is why a list of the library stopped at maxLibraryPages.
-var errLibraryBound = errors.New("youtube music: Mixyun reads no more pages of a list")
+var errLibraryBound = errors.New("youtube music: MixYun reads no more pages of a list")
 
 // errPagesGoRound is why a list of the library stopped at a page whose
 // token names a page read before: read on, it would be read forever.

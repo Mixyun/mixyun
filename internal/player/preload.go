@@ -1,8 +1,8 @@
 package player
 
 import (
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // The same engine URL can resolve to different audio after a quality change.

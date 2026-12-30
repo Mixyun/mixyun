@@ -13,10 +13,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/keypad"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/keypad"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The room the main window needs at 100%, in DIPs of the window: the rail
@@ -248,7 +248,7 @@ func (s *shell) zoomRow() {
 }
 
 // useMenuBar gives macOS's menu bar the system's menus, but a View menu
-// whose items refresh the page and zoom MixMusic, and a Window menu with
+// whose items refresh the page and zoom MixYun, and a Window menu with
 // Keep on Top (windowMenu). It leaves out Reload
 // and Force Reload, which do nothing in a window of native interface and
 // took ⌘R from Repeat and ⇧⌘R from Refresh this page. The items have no
@@ -340,7 +340,7 @@ func (s *shell) useKeypad() {
 		})
 	})
 	if err != nil {
-		log.Printf("mixmusic: the keypad's +: %v", err)
+		log.Printf("mixyun: the keypad's +: %v", err)
 		return
 	}
 	s.stop = append(s.stop, stop)

@@ -10,13 +10,13 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/lastfm"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/lastfm"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // lastfmSecret is the key, in the system's credential store, of what
-// connects MixMusic to Last.fm: the API account and the user's session.
+// connects MixYun to Last.fm: the API account and the user's session.
 const lastfmSecret = "lastfm"
 
 // lastfmPoll is how often connecting asks Last.fm whether the user approved.
@@ -140,7 +140,7 @@ func lastfmTrack(np NowPlaying) (string, lastfm.Track) {
 	return np.Track.ID, t
 }
 
-// lastfmApprove has the user approve MixMusic on Last.fm, in their browser,
+// lastfmApprove has the user approve MixYun on Last.fm, in their browser,
 // with the API account of apiKey and secret, and returns the session.
 func (a *App) lastfmApprove(ctx context.Context, apiKey, secret string) (lastfm.Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, loginTimeout)
@@ -164,15 +164,15 @@ func (a *App) lastfmApprove(ctx context.Context, apiKey, secret string) (lastfm.
 		}
 		select {
 		case <-ctx.Done():
-			return lastfm.Session{}, errors.New("Last.fm did not hear from you in time: approve Mixyun in the browser, then connect again")
+			return lastfm.Session{}, errors.New("Last.fm did not hear from you in time: approve MixYun in the browser, then connect again")
 		case <-time.After(lastfmPoll):
 		}
 	}
 }
 
-// LastfmLogin connects MixMusic to the user's Last.fm account, with the
+// LastfmLogin connects MixYun to the user's Last.fm account, with the
 // API account they made on Last.fm: the user approves in their browser,
-// and MixMusic waits for it.
+// and MixYun waits for it.
 func (s *Accounts) LastfmLogin(ctx context.Context, apiKey, secret string) (AccountsStatus, error) {
 	apiKey, secret = strings.TrimSpace(apiKey), strings.TrimSpace(secret)
 	if apiKey == "" || secret == "" {
@@ -195,7 +195,7 @@ func (s *Accounts) LastfmLogin(ctx context.Context, apiKey, secret string) (Acco
 	return status, nil
 }
 
-// LastfmReconnect has the user approve MixMusic on Last.fm again, with the
+// LastfmReconnect has the user approve MixYun on Last.fm again, with the
 // API account kept, and gives the new session to the running scrobbler,
 // which keeps the scrobbles waiting and sends them. When another user
 // approves while scrobbles wait, nothing changes until LastfmResolve.
@@ -269,7 +269,7 @@ func (s *Accounts) LastfmResolve(ctx context.Context, send bool) error {
 	return s.a.lastfmSwitch(l, *c)
 }
 
-// LastfmLogout disconnects MixMusic from Last.fm, and drops the scrobbles
+// LastfmLogout disconnects MixYun from Last.fm, and drops the scrobbles
 // that wait to be sent.
 func (s *Accounts) LastfmLogout(ctx context.Context) error {
 	s.a.mu.Lock()

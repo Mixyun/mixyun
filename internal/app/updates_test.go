@@ -14,8 +14,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestNewerVersion(t *testing.T) {
@@ -42,7 +42,7 @@ func TestNewerVersion(t *testing.T) {
 }
 
 func TestKindOf(t *testing.T) {
-	const installer = `C:\Users\me\AppData\Local\Programs\Mixyun`
+	const installer = `C:\Users\me\AppData\Local\Programs\MixYun`
 	for _, c := range []struct {
 		name     string
 		goos     string
@@ -52,16 +52,16 @@ func TestKindOf(t *testing.T) {
 		want     string
 	}{
 		{"installer", "windows", installer, false, []string{filepath.Join(installer, "Uninstall.exe")}, "installer"},
-		{"portable zip", "windows", `D:\Apps\Mixyun`, false, nil, "portable"},
-		{"app bundle", "darwin", "/Applications/Mixyun.app/Contents/MacOS", false, nil, "app"},
-		{"deb", "linux", "/opt/mixmusic", false, []string{"/var/lib/dpkg/info/mixmusic.list"}, "deb"},
-		{"rpm", "linux", "/opt/mixmusic", false, nil, "rpm"},
-		{"AUR", "linux", "/opt/mixmusic", false, []string{"/var/lib/pacman/local"}, "pacman"},
+		{"portable zip", "windows", `D:\Apps\MixYun`, false, nil, "portable"},
+		{"app bundle", "darwin", "/Applications/MixYun.app/Contents/MacOS", false, nil, "app"},
+		{"deb", "linux", "/opt/mixyun", false, []string{"/var/lib/dpkg/info/mixyun.list"}, "deb"},
+		{"rpm", "linux", "/opt/mixyun", false, nil, "rpm"},
+		{"AUR", "linux", "/opt/mixyun", false, []string{"/var/lib/pacman/local"}, "pacman"},
 		{"AppImage", "linux", "/tmp/.mount_MixMusXYZ/usr/bin", true, nil, "appimage"},
-		{"Flatpak", "linux", "/app/lib/mixmusic", false, []string{"/.flatpak-info"}, "flatpak"},
-		{"install.sh", "linux", "/home/me/.local/share/mixmusic", false, nil, "archive"},
+		{"Flatpak", "linux", "/app/lib/mixyun", false, []string{"/.flatpak-info"}, "flatpak"},
+		{"install.sh", "linux", "/home/me/.local/share/mixyun", false, nil, "archive"},
 		{"Android's APK", "android", "/data/app/~~x==/app.mixyun-y==/lib/arm64", false, nil, "android"},
-		{"iPhone, built from the source", "ios", "/private/var/containers/Bundle/Application/X/MixMusic.app", false, nil, "ios"},
+		{"iPhone, built from the source", "ios", "/private/var/containers/Bundle/Application/X/MixYun.app", false, nil, "ios"},
 	} {
 		exists := func(p string) bool {
 			for _, f := range c.files {
@@ -79,14 +79,14 @@ func TestKindOf(t *testing.T) {
 
 func TestReleaseFile(t *testing.T) {
 	for kind, want := range map[string]string{
-		"installer":   "mixmusic-0.3.0-windows-amd64-setup.exe",
-		"portable":    "mixmusic-0.3.0-windows-amd64-portable.zip",
-		"app":         "mixmusic-0.3.0-macos-universal.dmg",
-		"archive":     "mixmusic-0.3.0-linux-amd64.tar.gz",
-		"deb":         "mixmusic-0.3.0-linux-amd64.deb",
-		"rpm":         "mixmusic-0.3.0-linux-amd64.rpm",
-		"appimage":    "mixmusic-0.3.0-linux-amd64.AppImage",
-		"flatpak":     "mixmusic-0.3.0-linux-amd64.flatpak",
+		"installer":   "mixyun-0.3.0-windows-amd64-setup.exe",
+		"portable":    "mixyun-0.3.0-windows-amd64-portable.zip",
+		"app":         "mixyun-0.3.0-macos-universal.dmg",
+		"archive":     "mixyun-0.3.0-linux-amd64.tar.gz",
+		"deb":         "mixyun-0.3.0-linux-amd64.deb",
+		"rpm":         "mixyun-0.3.0-linux-amd64.rpm",
+		"appimage":    "mixyun-0.3.0-linux-amd64.AppImage",
+		"flatpak":     "mixyun-0.3.0-linux-amd64.flatpak",
 		"pacman":      "",
 		"development": "",
 		"ios":         "",
@@ -120,13 +120,13 @@ func TestReleaseNotesLinkEachAPK(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notes := strings.NewReplacer("{repo}", "fzn0x/mixmusic", "{tag}", "v1.2.3", "{version}", "1.2.3").Replace(string(b))
+	notes := strings.NewReplacer("{repo}", "mixyun/mixyun", "{tag}", "v1.2.3", "{version}", "1.2.3").Replace(string(b))
 	files := []string{anyChipFile("android", "1.2.3")}
 	for arch := range androidABIs {
 		files = append(files, releaseFile("android", "1.2.3", arch))
 	}
 	for _, file := range files {
-		if !strings.Contains(notes, "(https://github.com/fzn0x/mixmusic/releases/download/v1.2.3/"+file+")") {
+		if !strings.Contains(notes, "(https://github.com/mixyun/mixyun/releases/download/v1.2.3/"+file+")") {
 			t.Errorf(".github/release-notes.md links to no %s", file)
 		}
 	}
@@ -148,7 +148,7 @@ func TestAndroidReleaseFile(t *testing.T) {
 		{"its own ABI's", assets("mixyun-0.3.0-android.apk", "mixyun-0.3.0-android-arm64-v8a.apk", "mixyun-0.3.0-android-armeabi-v7a.apk"), "arm64", "mixyun-0.3.0-android-arm64-v8a.apk"},
 		{"32-bit Arm's", assets("mixyun-0.3.0-android-armeabi-v7a.apk", "mixyun-0.3.0-android.apk"), "arm", "mixyun-0.3.0-android-armeabi-v7a.apk"},
 		{"every ABI's, as none is its own", assets("mixyun-0.3.0-android.apk", "mixyun-0.3.0-android-arm64-v8a.apk"), "amd64", "mixyun-0.3.0-android.apk"},
-		{"none", assets("mixmusic-0.3.0-linux-amd64.deb"), "arm64", ""},
+		{"none", assets("mixyun-0.3.0-linux-amd64.deb"), "arm64", ""},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(c.body)) }))
 		r, err := latestRelease(context.Background(), srv.Client(), srv.URL, "android", c.arch, "0.2.0")
@@ -165,13 +165,13 @@ func TestAndroidReleaseFile(t *testing.T) {
 func TestLatestRelease(t *testing.T) {
 	body := strings.ReplaceAll(`{
 		"tag_name": "v0.3.0",
-		"html_url": "https://github.com/fzn0x/mixmusic/releases/tag/v0.3.0",
+		"html_url": "https://github.com/mixyun/mixyun/releases/tag/v0.3.0",
 		"published_at": "2026-10-21T10:00:00Z",
 		"body": "Playlists of your own, and an [About page](https://example.com) that shows the newest version.\r\n\r\n### Added\r\n\r\n- Make playlists.",
 		"assets": [
-			{"name": "mixmusic-0.3.0-linux-amd64.deb", "browser_download_url": "https://example.com/amd64.deb"},
-			{"name": "mixmusic-0.3.0-linux-arm64.deb", "browser_download_url": "https://example.com/arm64.deb"},
-			{"name": "mixmusic-0.3.0-linux-amd64.flatpak", "browser_download_url": "https://example.com/amd64.flatpak"},
+			{"name": "mixyun-0.3.0-linux-amd64.deb", "browser_download_url": "https://example.com/amd64.deb"},
+			{"name": "mixyun-0.3.0-linux-arm64.deb", "browser_download_url": "https://example.com/arm64.deb"},
+			{"name": "mixyun-0.3.0-linux-amd64.flatpak", "browser_download_url": "https://example.com/amd64.flatpak"},
 			{"name": "update-GOOS-arm64.json", "browser_download_url": "https://example.com/v0.3.0/update-arm64.json"},
 			{"name": "update-GOOS-amd64.json", "browser_download_url": "https://example.com/v0.3.0/update-amd64.json"},
 			{"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"}
@@ -193,16 +193,16 @@ func TestLatestRelease(t *testing.T) {
 		Newer:       true,
 		Date:        "2026-10-21T10:00:00Z",
 		Notes:       "Playlists of your own, and an About page that shows the newest version.",
-		Page:        "https://github.com/fzn0x/mixmusic/releases/tag/v0.3.0",
+		Page:        "https://github.com/mixyun/mixyun/releases/tag/v0.3.0",
 		Download:    "https://example.com/arm64.deb",
-		File:        "mixmusic-0.3.0-linux-arm64.deb",
+		File:        "mixyun-0.3.0-linux-arm64.deb",
 		Installable: true,
 		manifest:    "https://example.com/v0.3.0/update-arm64.json",
 	}
 	if r != want {
 		t.Errorf("latestRelease = %+v, want %+v", r, want)
 	}
-	if agent != "Mixyun/0.2.0" {
+	if agent != "MixYun/0.2.0" {
 		t.Errorf("User-Agent = %q", agent)
 	}
 
@@ -220,7 +220,7 @@ func TestLatestRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Download != "https://example.com/amd64.flatpak" || r.File != "mixmusic-0.3.0-linux-amd64.flatpak" {
+	if r.Download != "https://example.com/amd64.flatpak" || r.File != "mixyun-0.3.0-linux-amd64.flatpak" {
 		t.Errorf("latestRelease of a Flatpak = %+v", r)
 	}
 	r, err = latestRelease(context.Background(), srv.Client(), srv.URL, "flatpak", "arm64", "0.2.0")
@@ -303,7 +303,7 @@ func TestLatestReleaseRateLimited(t *testing.T) {
 
 func TestSummary(t *testing.T) {
 	for _, c := range []struct{ notes, want string }{
-		{"Mixyun tells you when a yt-dlp you installed\nis out of date, and offers `its own`.\n\n### Added\n\n- More.", "Mixyun tells you when a yt-dlp you installed is out of date, and offers its own."},
+		{"MixYun tells you when a yt-dlp you installed\nis out of date, and offers `its own`.\n\n### Added\n\n- More.", "MixYun tells you when a yt-dlp you installed is out of date, and offers its own."},
 		{"**Discord** shows what plays, on [Windows](https://example.com) too.", "Discord shows what plays, on Windows too."},
 		{"### Fixed\n\n- A crash.", ""},
 		{"", ""},
@@ -348,9 +348,9 @@ func TestDecideUpdate(t *testing.T) {
 func TestCheckTaggedNoManifest(t *testing.T) {
 	noManifestBody := `{
 		"tag_name": "v0.9.0",
-		"html_url": "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
+		"html_url": "https://github.com/mixyun/mixyun/releases/tag/v0.9.0",
 		"assets": [
-			{"name": "mixmusic-0.9.0-linux-amd64.tar.gz", "browser_download_url": "https://example.com/archive.tar.gz"}
+			{"name": "mixyun-0.9.0-linux-amd64.tar.gz", "browser_download_url": "https://example.com/archive.tar.gz"}
 		]
 	}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -359,7 +359,7 @@ func TestCheckTaggedNoManifest(t *testing.T) {
 	defer srv.Close()
 
 	a := &App{}
-	raw404 := errors.New("mygo: checking for updates: GET https://github.com/Mixyun/mixyun/releases/latest/download/update-linux-amd64.json: 404 Not Found")
+	raw404 := errors.New("mygo: checking for updates: GET https://github.com/mixyun/mixyun/releases/latest/download/update-linux-amd64.json: 404 Not Found")
 	up, err := a.checkTaggedFrom(context.Background(), srv.Client(), srv.URL, raw404)
 	if !errors.Is(err, errNoUpdateManifest) {
 		t.Fatalf("checkTaggedFrom without manifest = %v, want errNoUpdateManifest", err)
@@ -407,7 +407,7 @@ func TestUpdatePrefsOfTheUpdateWindow(t *testing.T) {
 	if p.checks() || !p.AutomaticDownloads || p.SkippedVersion != "0.3.1" || p.LastCheck.IsZero() {
 		t.Errorf("prefs = %+v", p)
 	}
-	// Until the user chose, MixMusic checks.
+	// Until the user chose, MixYun checks.
 	if !(updatePrefs{}).checks() {
 		t.Error("new prefs do not check")
 	}

@@ -3,11 +3,11 @@ package control
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/subsonic"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/subsonic"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // Clients are lazy so a local command never opens unrelated credentials.

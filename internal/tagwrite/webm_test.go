@@ -13,9 +13,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/ogg"
-	"github.com/fzn0x/mixmusic/opus"
-	"github.com/fzn0x/mixmusic/webm"
+	"github.com/mixyun/mixyun/ogg"
+	"github.com/mixyun/mixyun/opus"
+	"github.com/mixyun/mixyun/webm"
 )
 
 // The elements of the WebM files the tests make.

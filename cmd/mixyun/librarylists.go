@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // wholeListTime is how long a list of the user's library on YouTube Music

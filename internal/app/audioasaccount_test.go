@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // premiumMenu answers as YouTube Music does to a session it takes, of an
@@ -62,7 +62,7 @@ func (y *asAccountYTDLP) last() string {
 
 // TestAudioAsAccount asks for streams as the account signed in to YouTube
 // Music, with its session, once "Play audio as your account" is on, and
-// signed out while it's off, signed out, and while MixMusic uses another
+// signed out while it's off, signed out, and while MixYun uses another
 // Google account of the session, which yt-dlp wouldn't ask as.
 func TestAudioAsAccount(t *testing.T) {
 	a, _ := cookieApp(t, premiumMenu(true))
@@ -145,8 +145,8 @@ func TestAccountsTellNoPremium(t *testing.T) {
 }
 
 // TestSessionFilesGoAtStart names the files that hand the session to
-// yt-dlp as the copies of browsers' cookies are named, which MixMusic
-// removes as it starts (TestRemoveCookieExports): so one a MixMusic that
+// yt-dlp as the copies of browsers' cookies are named, which MixYun
+// removes as it starts (TestRemoveCookieExports): so one a MixYun that
 // stopped during a run left goes too.
 func TestSessionFilesGoAtStart(t *testing.T) {
 	if stream.SessionFilePrefix != cookieExportPrefix {

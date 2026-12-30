@@ -12,10 +12,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 var errNASRange = errors.New("NAS: expected a valid partial audio response")

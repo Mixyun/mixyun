@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // speedRows are the rows of Settings › Playback › Speed, one for each kind
@@ -14,7 +14,7 @@ const speedRows = "playback › Speed"
 
 func init() { addSettings("playback", 30, (*shell).speedSettings) }
 
-// speedSettings sets the speed of what MixMusic plays itself, at its own
+// speedSettings sets the speed of what MixYun plays itself, at its own
 // pitch, by kind: songs, and podcasts' episodes.
 func (s *shell) speedSettings() {
 	s.group(locales.SpeedTitle(), func() {

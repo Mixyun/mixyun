@@ -394,11 +394,11 @@ func BenchmarkStretch(b *testing.B) {
 }
 
 // TestStretchListen writes the test files at each speed to
-// MIXMUSIC_STRETCH_WAV, to listen to.
+// MIXYUN_STRETCH_WAV, to listen to.
 func TestStretchListen(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_STRETCH_WAV")
+	dir := os.Getenv("MIXYUN_STRETCH_WAV")
 	if dir == "" {
-		t.Skip("MIXMUSIC_STRETCH_WAV names no folder")
+		t.Skip("MIXYUN_STRETCH_WAV names no folder")
 	}
 	for name, path := range map[string]string{"speech": speech, "stereo": cuesFront} {
 		in := reference(t, path)

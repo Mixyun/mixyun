@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks Mixyun as it opens on a phone: in Android's emulator
-# (android-check.sh), from a build with MyGo's automation (e2e.go). MixMusic on a phone starts without what
+# Checks MixYun as it opens on a phone: in Android's emulator
+# (android-check.sh), from a build with MyGo's automation (e2e.go). MixYun on a phone starts without what
 # belongs to computers (#885), so:
 #
 #   - its main window exposes the four navigation tabs to MyGo's automation, as a screen
@@ -31,7 +31,7 @@ fail() {
 	failed=1
 }
 
-# MixMusic listens once it runs: its first start copies its resources first.
+# MixYun listens once it runs: its first start copies its resources first.
 opened=0
 for _ in $(seq 90); do
 	if mygo-automation open --socket "$socket"; then
@@ -42,7 +42,7 @@ for _ in $(seq 90); do
 	sleep 2
 done
 if [ "$opened" = 0 ]; then
-	echo "::error::MixMusic never listened for automation at $socket."
+	echo "::error::MixYun never listened for automation at $socket."
 	"$@"
 	exit 1
 fi
@@ -67,14 +67,14 @@ mygo-automation screenshot "$shot" || echo "::warning::No screenshot of the wind
 mygo-automation close
 
 if ! "$@" >app.log 2>&1; then
-	fail "MixMusic's log couldn't be read."
+	fail "MixYun's log couldn't be read."
 fi
-echo "MixMusic's log:"
+echo "MixYun's log:"
 cat app.log
-if grep -n -e 'mixmusic: tray:' -e 'mixmusic: media key' -e 'mixmusic: global shortcut' \
-	-e "mixmusic: the taskbar's buttons" -e "mixmusic: the keypad's +" -e 'mixmusic: registering mixmusic links' \
-	-e 'mixmusic: updating yt-dlp' -e 'mixmusic: updated yt-dlp' -e "mixmusic: can't play" \
+if grep -n -e 'mixyun: tray:' -e 'mixyun: media key' -e 'mixyun: global shortcut' \
+	-e "mixyun: the taskbar's buttons" -e "mixyun: the keypad's +" -e 'mixyun: registering mixyun links' \
+	-e 'mixyun: updating yt-dlp' -e 'mixyun: updated yt-dlp' -e "mixyun: can't play" \
 	-e 'later instances cannot hand their command line over' app.log; then
-	fail "MixMusic's log has, above, what a phone leaves out or must not fail at."
+	fail "MixYun's log has, above, what a phone leaves out or must not fail at."
 fi
 exit "$failed"

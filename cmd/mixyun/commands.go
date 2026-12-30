@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // command is something the user can do from anywhere: by its shortcut, or
@@ -44,7 +44,7 @@ func commandGroup(group string) string {
 	return group
 }
 
-// commands are MixMusic's own commands, and those of plugins.
+// commands are MixYun's own commands, and those of plugins.
 func (s *shell) commands() []command {
 	cmds := s.builtinCommands()
 	cmds = append(cmds, s.themeCommands...)

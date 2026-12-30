@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Keep the old stream until the engine reports progress on its replacement.

@@ -134,7 +134,7 @@ func TestFindMac(t *testing.T) {
 // TestFindLinux finds the browsers' commands on PATH, or where their
 // packages put them, and tells those that run as a snap: from /snap/bin,
 // or a script that starts one, as Ubuntu's firefox is; not those made
-// from Chromium. MixMusic's Flatpak sees none.
+// from Chromium. MixYun's Flatpak sees none.
 func TestFindLinux(t *testing.T) {
 	sys := fakeSystem{
 		goos: "linux",
@@ -169,7 +169,7 @@ func TestFindLinux(t *testing.T) {
 
 	sys.files = append(sys.files, "/.flatpak-info")
 	if got := find(sys.system()); got != nil {
-		t.Errorf("Mixyun's Flatpak found %q", found(got))
+		t.Errorf("MixYun's Flatpak found %q", found(got))
 	}
 }
 
@@ -198,7 +198,7 @@ func TestCommandProgram(t *testing.T) {
 	}
 }
 
-// TestNames lists every browser MixMusic can sign in with, in its order.
+// TestNames lists every browser MixYun can sign in with, in its order.
 func TestNames(t *testing.T) {
 	if got := fmt.Sprint(Names()); got != "[Firefox Zen]" {
 		t.Errorf("Names() = %s", got)

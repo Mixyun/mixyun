@@ -7,11 +7,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/brand"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/brand"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // navItem is a page of the rail.
@@ -216,13 +216,13 @@ func (s *shell) railContent(edges playbackEdges) {
 	})
 }
 
-// brandMark is Mixyun's cloud-and-headphones mark.
+// brandMark is MixYun's cloud-and-headphones mark.
 var (
 	brandMark      = mustSVG(brand.Mark)
 	brandRailImage = ui.NewBitmap(brandMark.Image(104, 104, nil))
 )
 
-// mustSVG parses an SVG MixMusic ships.
+// mustSVG parses an SVG MixYun ships.
 func mustSVG(data []byte) *ui.SVG {
 	svg, err := ui.ParseSVG(data)
 	if err != nil {
@@ -231,7 +231,7 @@ func mustSVG(data []byte) *ui.SVG {
 	return svg
 }
 
-// brand is MixMusic's mark and name, where the window drags under a
+// brand is MixYun's mark and name, where the window drags under a
 // hidden title bar, and the button that collapses the rail, in inner DIPs,
 // the rail's width inside its padding. On macOS the window's buttons take
 // the left of that row, where the name doesn't fit beside them, nor the
@@ -289,7 +289,7 @@ func (s *shell) brand(collapsed bool, inner float32) float32 {
 	return tall + 40
 }
 
-// logo is MixMusic's mark, and its name in what is left of room DIPs.
+// logo is MixYun's mark, and its name in what is left of room DIPs.
 func (s *shell) logo(room float32) {
 	k := &s.lk
 	// The mark keeps its pink in every theme, as the app's icon does.
@@ -312,7 +312,7 @@ func (s *shell) railButton(collapsed bool) {
 	})
 }
 
-// wordmarkFit is the size of MixMusic's name in the rail, the face, weight
+// wordmarkFit is the size of MixYun's name in the rail, the face, weight
 // and room it was measured for, and its width at 24.
 type wordmarkFit struct {
 	font   string
@@ -322,7 +322,7 @@ type wordmarkFit struct {
 	width  float32
 }
 
-// wordmarkSize is the size of MixMusic's name in room DIPs: 24, or less
+// wordmarkSize is the size of MixYun's name in room DIPs: 24, or less
 // when the theme's face is too wide for it there, as Sakura's Georgia is,
 // so that the name never shows cut. It measures the name once for each
 // face, weight and room, not every frame.

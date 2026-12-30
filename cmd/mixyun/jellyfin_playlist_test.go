@@ -5,10 +5,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func jellyfinAccountLoads(s *shell, acc app.JellyfinAccount) {
@@ -63,11 +63,11 @@ func TestJellyfinAPIKeyPromptOnAccountsAndLibrary(t *testing.T) {
 }
 
 // TestJellyfinPlaylistRender draws the real Library › Jellyfin entry and the
-// API key prompt to MIXMUSIC_RENDER, for isolated evidence.
+// API key prompt to MIXYUN_RENDER, for isolated evidence.
 func TestJellyfinPlaylistRender(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := newTestShell(t)
 	jellyfinAccountLoads(s, app.JellyfinAccount{SignedIn: true, ServerID: "srv-a", UserID: "user-a", UserName: "Alice", LibraryID: "lib-shared", LibraryName: "Music"})

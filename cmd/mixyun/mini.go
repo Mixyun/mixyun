@@ -7,11 +7,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 const (
@@ -93,7 +93,7 @@ func (s *shell) miniFrameOf(w, h float32) miniLayout {
 
 // miniView builds the mini player: the artwork the height of the player,
 // what plays with the buttons of the panels and the transport beside it,
-// buttons that open MixMusic or close the window, and the progress along
+// buttons that open MixYun or close the window, and the progress along
 // its foot, which seeks. The panel shows above or below it, where the
 // window grows for it (minipanel.go). Dragging it anywhere but its
 // controls moves the window.

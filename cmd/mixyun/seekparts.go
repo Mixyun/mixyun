@@ -1,7 +1,7 @@
 package main
 
 // The parts of the track that plays which the player passes over, as
-// SponsorBlock marks them (#548), on every seek bar MixMusic draws: the
+// SponsorBlock marks them (#548), on every seek bar MixYun draws: the
 // player bar's and the now playing page's, the mini player's and the
 // notch's. Each part is a band in a colour of the theme for its kind, and
 // the highlight a dot; the pointer over one tells its kind and times.
@@ -13,9 +13,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // playbackMarks returns the parts and highlight of the track that plays.

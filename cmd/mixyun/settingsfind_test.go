@@ -11,12 +11,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // typeKeys types text into the focused input a letter at a time, a frame

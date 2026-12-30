@@ -1,7 +1,7 @@
 # On the desktop
 <!-- docs: group=using order=60 -->
 
-Mixyun on your desktop: the mini player, floating lyrics, taskbar & menu bar lyrics, the MacBook notch player, the tray,
+MixYun on your desktop: the mini player, floating lyrics, taskbar & menu bar lyrics, the MacBook notch player, the tray,
 media keys and media controls, global shortcuts, notifications and Discord.
 
 Most of what this page covers is in [Settings › Desktop](settings.md#desktop),
@@ -21,7 +21,7 @@ It shows the cover, the title, the artists with the mark of their service,
 and the time and the length ("live" for a live stream), with a line of the
 accent along its foot for the progress. Its buttons:
 
-- at the top right, one button that opens Mixyun's main window and one
+- at the top right, one button that opens MixYun's main window and one
   that closes the mini player;
 - beside the time, the buttons of its [panel](#its-panel): the queue, the
   lyrics and the output device, and, after a track couldn't play, a red
@@ -86,7 +86,7 @@ it showed as it closed, but the warning sign's.
 
 ## The player around the notch
 
-On a MacBook whose screen has a notch, Mixyun widens the black around the
+On a MacBook whose screen has a notch, MixYun widens the black around the
 camera while a track is loaded: the cover on the left, and bars that move
 while it plays on the right.
 
@@ -97,12 +97,12 @@ while it plays on the right.
   plays instead. The panel shows the lyrics in
   [Latin letters](lyrics.md#other-scripts-in-latin-letters) when the lyrics
   panel does.
-- **The cover** in the panel opens Mixyun on the now playing page.
+- **The cover** in the panel opens MixYun on the now playing page.
 - **To close it**, press <kbd>Escape</kbd>, click either side of the notch
   again, or move the pointer away for two seconds.
 
 The player shows over every app and on every Space, in full screen too,
-and stays while Mixyun is in the tray. It leaves the keyboard in the app
+and stays while MixYun is in the tray. It leaves the keyboard in the app
 you were using until you open the panel, and gives it back when the panel
 closes. It is black with white text whatever your theme, as it extends the
 notch.
@@ -116,36 +116,36 @@ it's drawn.
 
 ## The tray
 
-Mixyun puts an icon in the tray (the menu bar on macOS). Its menu has
-**Play / Pause**, **Next**, **Previous**, **Show Mixyun**, **Mini player**,
-and the item that quits Mixyun. On Windows and macOS, a click on the icon
+MixYun puts an icon in the tray (the menu bar on macOS). Its menu has
+**Play / Pause**, **Next**, **Previous**, **Show MixYun**, **Mini player**,
+and the item that quits MixYun. On Windows and macOS, a click on the icon
 shows the main window and a right click opens the menu; on Linux, a click
 opens the menu.
 
-![The tray icon's menu on Windows: Play / Pause, Next and Previous, then Show Mixyun and Mini player, then Exit](shots/tray-menu.webp)
+![The tray icon's menu on Windows: Play / Pause, Next and Previous, then Show MixYun and Mini player, then Exit](shots/tray-menu.webp)
 
 ### Close to the tray
 
 With **Close to the tray** on, in Settings › General, closing the main
-window keeps the music playing: Mixyun hides in the tray until you show
-it again from the tray icon, by starting Mixyun again, or with a global
-shortcut of your own for **Show Mixyun**. It is off on a new install, so
-closing the window quits Mixyun.
+window keeps the music playing: MixYun hides in the tray until you show
+it again from the tray icon, by starting MixYun again, or with a global
+shortcut of your own for **Show MixYun**. It is off on a new install, so
+closing the window quits MixYun.
 
 - To quit with Close to the tray on, choose the quit item of the tray
   icon's menu, or <kbd>⌘</kbd> <kbd>Q</kbd> on macOS.
-- On macOS, a click on Mixyun's icon in the Dock shows the window again.
+- On macOS, a click on MixYun's icon in the Dock shows the window again.
   A window closed in full screen leaves full screen first, then hides, and
   comes back in full screen.
-- In the Flatpak, Mixyun asks your desktop's background portal to let it
+- In the Flatpak, MixYun asks your desktop's background portal to let it
   play on with the window closed.
 - On Linux, the tray needs `libayatana-appindicator3` and a desktop that
   shows AppIndicator icons; GNOME needs its AppIndicator extension. Without
-  a tray icon, closing the window quits Mixyun.
+  a tray icon, closing the window quits MixYun.
 
 ## Media keys and the system's media controls
 
-Mixyun shows what plays in your system's own media controls, with the
+MixYun shows what plays in your system's own media controls, with the
 cover, the title and the artists, and takes their buttons:
 
 - **Windows**: the media flyout, which shows with the volume keys and in
@@ -155,23 +155,23 @@ cover, the title and the artists, and takes their buttons:
   buttons of headphones reach too.
 - **Linux**: an MPRIS player, which your desktop shows in its media
   controls and passes its media keys to. In the Flatpak, it shows under the
-  Flatpak's name. Setting the speed (rate) over MPRIS sets Mixyun's
+  Flatpak's name. Setting the speed (rate) over MPRIS sets MixYun's
   [speed](playing-music.md#speed).
 
 The covers there come from the
-[covers Mixyun keeps](library.md#the-offline-cache) on disk, so a cover
+[covers MixYun keeps](library.md#the-offline-cache) on disk, so a cover
 you saw in the window shows there at once, and offline too. A track [on
 this computer](local-music.md) shows the cover its file holds, or the one
-beside it, from Mixyun's copy in its cache.
+beside it, from MixYun's copy in its cache.
 
 **Media keys**, in Settings › Desktop and on by default, has the keyboard's
-play or pause, next and previous keys control Mixyun, and its stop key
+play or pause, next and previous keys control MixYun, and its stop key
 pause it. While a track loads, they and the system's controls do nothing:
 a track can't be paused or moved until you hear it.
 
 ### The taskbar thumbnail on Windows
 
-On Windows, the thumbnail that shows while the pointer rests on Mixyun's
+On Windows, the thumbnail that shows while the pointer rests on MixYun's
 taskbar button has three buttons: previous, play or pause, and next. They
 are off while there's no track to play.
 
@@ -180,13 +180,13 @@ are off while there's no track to play.
 The main window's title names the track that plays, for the taskbar, the
 window switcher and screen readers, and starts with "Paused:" while it's
 paused. Turn off **Show what plays in the window title** in Settings ›
-Desktop to keep it to Mixyun's name.
+Desktop to keep it to MixYun's name.
 
 ## Keep the window on top
 
-**Keep on top**, in Settings › Desktop and off at first, keeps Mixyun's
+**Keep on top**, in Settings › Desktop and off at first, keeps MixYun's
 main window above your other windows, for when you work beside it.
-Mixyun remembers it between starts. Turn it on or off with:
+MixYun remembers it between starts. Turn it on or off with:
 
 - the **Keep on top** switch in Settings › Desktop;
 - **Keep the window on top, or not** in the command palette, which has no
@@ -201,7 +201,7 @@ the mini player included.
 
 ## Global shortcuts
 
-Global shortcuts are keys of your own that control Mixyun whichever
+Global shortcuts are keys of your own that control MixYun whichever
 window is in front, even with its window closed to the tray. Record them in
 the **From any app** group at the top of
 [Settings › Shortcuts](settings.md#change-a-shortcut), for:
@@ -210,9 +210,9 @@ the **From any app** group at the top of
 - Next track and Previous track
 - Volume up, Volume down and Mute
 - Like what plays and Dislike what plays
-- Show Mixyun
+- Show MixYun
 
-![Settings › Shortcuts: the From any app group at the top, "These keys control Mixyun whichever window is in front", with Play or pause, Next track, Previous track and Volume up, each with none and a Set button](shots/shortcuts.webp)
+![Settings › Shortcuts: the From any app group at the top, "These keys control MixYun whichever window is in front", with Play or pause, Next track, Previous track and Volume up, each with none and a Set button](shots/shortcuts.webp)
 
 A new install has none. To set one, choose **set** on its row and press
 the keys; <kbd>Escape</kbd> cancels and <kbd>Backspace</kbd> removes it.
@@ -222,16 +222,16 @@ the keys; <kbd>Escape</kbd> cancels and <kbd>Backspace</kbd> removes it.
   Linux, and <kbd>⌘</kbd> or <kbd>⌃</kbd> on macOS. <kbd>F1</kbd> to
   <kbd>F12</kbd> may stand alone, but <kbd>F12</kbd> on Windows, which
   keeps it for itself.
-- While Mixyun runs, those keys do nothing else, in Mixyun's own window
+- While MixYun runs, those keys do nothing else, in MixYun's own window
   too: a command of the window that had them gives them up.
 - Keys the system refuses, as when another app has them, stay yours: the
-  row says why, with **try again**, and Mixyun tries again at each
+  row says why, with **try again**, and MixYun tries again at each
   start.
 - On Wayland, your desktop asks you to confirm them, and its keyboard
   settings can change them. On macOS, a letter is the key in its place on
   a US keyboard.
 - Liking or disliking from another window shows a notification, while
-  notifications are on and neither Mixyun's window nor the mini player
+  notifications are on and neither MixYun's window nor the mini player
   is in front.
 
 The media keys work as they do without any global shortcut.
@@ -239,9 +239,9 @@ The media keys work as they do without any global shortcut.
 ## Notifications
 
 With **Notifications** on, in Settings › Desktop and on by default,
-Mixyun shows a notification when a track starts while its window isn't
+MixYun shows a notification when a track starts while its window isn't
 in front: the title, the artists and the album, with the cover. A click
-on it shows Mixyun. None shows while the mini player is in front, or on
+on it shows MixYun. None shows while the mini player is in front, or on
 a MacBook while the player around the notch is open: they show the track
 already. The tray icon's tip names what plays too.
 
@@ -251,9 +251,9 @@ already. The tray icon's tip names what plays too.
   notification; on Linux it is the notification's image, where your
   desktop shows one.
 - It is the cover the system's media controls show, from the covers
-  Mixyun keeps: a track on this computer shows the cover its file holds,
+  MixYun keeps: a track on this computer shows the cover its file holds,
   or the one beside it.
-- Mixyun waits up to 2 seconds for a cover it hasn't downloaded yet:
+- MixYun waits up to 2 seconds for a cover it hasn't downloaded yet:
   without one by then, the notification shows without it. When the next
   track starts meanwhile, only the next one's shows.
 
@@ -263,22 +263,22 @@ While the Discord app runs on your computer, your Discord profile shows
 what you listen to: the title, the artists, the cover and the time left.
 Pausing clears it, and a live stream shows how long it has played. You
 can [choose what it shows](#what-your-discord-status-shows). Discord's
-member list says "Listening to Mixyun". There's nothing to set up: turn
+member list says "Listening to MixYun". There's nothing to set up: turn
 it off with **Show what plays on Discord** in Settings › Desktop.
 
 - **Discord application ID**, under the switch, shows the name of a Discord
-  application of your own in place of Mixyun's: create one in Discord's
+  application of your own in place of MixYun's: create one in Discord's
   [developer portal](https://discord.com/developers/applications) and paste
   its application ID.
 - Under them, a **preview** shows your status as Discord's card does, of
   what plays, or of a song while nothing does, and follows what you choose
   below it, the lines as you type them.
 - Discord's own Spotify status comes from your Discord account's link to
-  Spotify. To show only Mixyun, turn off "Display Spotify as your status"
+  Spotify. To show only MixYun, turn off "Display Spotify as your status"
   in Discord's Connections.
-- Mixyun finds Discord's Canary build too, and Vesktop installed with
-  Flatpak. In Mixyun's Flatpak, a Discord app that isn't a Flatpak shows
-  what plays only if it was running when Mixyun started.
+- MixYun finds Discord's Canary build too, and Vesktop installed with
+  Flatpak. In MixYun's Flatpak, a Discord app that isn't a Flatpak shows
+  what plays only if it was running when MixYun started.
 
 ### What your Discord status shows
 
@@ -295,27 +295,27 @@ left, and a pause clears it.
 | Listen button | A **Listen on Spotify** or **Listen on YouTube Music** button that opens the track there. Discord shows it to the others who see your profile, not always to you. A file on your computer has none. Off at first. |
 | Keep while paused | A paused track stays, marked with a pause badge, whose tip says Paused, and without its time. Off, a pause clears your status, as before. |
 
-Discord reads the badges from Mixyun's GitHub repository, and an
-application of your own shows them as Mixyun's does.
+Discord reads the badges from MixYun's GitHub repository, and an
+application of your own shows them as MixYun's does.
 
 ## Start at login
 
-**Start at login**, in Settings › General, starts Mixyun when you sign in
+**Start at login**, in Settings › General, starts MixYun when you sign in
 to your computer, with its window hidden in the tray, from where the tray
 icon shows it. In the Flatpak, it goes through your desktop's background
 portal, which may ask you first.
 
 ## Sleep
 
-Mixyun pauses as the computer goes to sleep, and stays paused when it
+MixYun pauses as the computer goes to sleep, and stays paused when it
 wakes, ready where it was. A Spotify Connect device elsewhere plays on.
 
 ## Control from a key or a script
 
 A Stream Deck key, a keyboard macro or a script can play, pause and skip
-in the Mixyun that runs, with no window coming forward: with a
-[link](#mixmusic-links), as `mixmusic://next`, or with the flag of the
-same name, given to Mixyun's program.
+in the MixYun that runs, with no window coming forward: with a
+[link](#mixyun-links), as `mixyun://next`, or with the flag of the
+same name, given to MixYun's program.
 
 | Flag | What it does |
 |---|---|
@@ -326,47 +326,47 @@ same name, given to Mixyun's program.
 
 The program is in a place of its own on each system:
 
-- **Windows**: `MixMusic.exe`, which the installer puts in
-  `%LocalAppData%\Programs\MixMusic`, as in
-  `"%LocalAppData%\Programs\MixMusic\MixMusic.exe" --next`. A batch file
+- **Windows**: `MixYun.exe`, which the installer puts in
+  `%LocalAppData%\Programs\MixYun`, as in
+  `"%LocalAppData%\Programs\MixYun\MixYun.exe" --next`. A batch file
   waits for it, and finds its status in `%ERRORLEVEL%`.
 - **macOS**: the program inside the app, as in
-  `/Applications/MixMusic.app/Contents/MacOS/MixMusic --next`: `open`
+  `/Applications/MixYun.app/Contents/MacOS/MixYun --next`: `open`
   gives an app its flags only as it starts it. A script opens a link
-  with `open -g mixmusic://next`, which leaves Mixyun in the
+  with `open -g mixyun://next`, which leaves MixYun in the
   background.
-- **Linux**: `mixmusic --next` with the `.deb` or the `.rpm`, or the
+- **Linux**: `mixyun --next` with the `.deb` or the `.rpm`, or the
   AppImage itself with `--next` after it.
 
-With no Mixyun running, a flag prints `MixMusic isn't running` and ends
-with status 1, without starting Mixyun. A link starts it, as any link
+With no MixYun running, a flag prints `MixYun isn't running` and ends
+with status 1, without starting MixYun. A link starts it, as any link
 does.
 
 A Stream Deck key needs no plugin. On Windows, its **Open** action takes
 the program and a flag as its App / File:
-`"C:\Users\you\AppData\Local\Programs\MixMusic\MixMusic.exe" --next`. On
+`"C:\Users\you\AppData\Local\Programs\MixYun\MixYun.exe" --next`. On
 Windows and macOS, its **Website** action takes a link as its URL:
-`mixmusic://next`.
+`mixyun://next`.
 
 Liking or disliking what plays has no link or flag: any web page can
 open a link, once the browser asks, and a like changes your account.
 
-## mixmusic:// links
+## mixyun:// links
 
-Links that start with `mixmusic://` open a page of Mixyun, or play a
+Links that start with `mixyun://` open a page of MixYun, or play a
 track, from a browser or another app:
 
 | Link | What it does |
 |---|---|
-| `mixmusic://search?q=lofi+piano` | searches for "lofi piano" |
-| `mixmusic://album/<id>`, `mixmusic://artist/<id>`, `mixmusic://playlist/<id>` | opens an album, an artist or a playlist |
-| `mixmusic://library`, `mixmusic://explore`, `mixmusic://stats`, `mixmusic://marketplace`, `mixmusic://settings` | opens that page |
-| `mixmusic://play/<track id>` | plays a track |
-| `mixmusic://toggle`, `mixmusic://play`, `mixmusic://pause` | plays or pauses, plays, pauses, with no window coming forward |
-| `mixmusic://next`, `mixmusic://previous` | skips to the next track, goes back, with no window coming forward |
-| `mixmusic://volume-up`, `mixmusic://volume-down`, `mixmusic://mute` | turns the volume up or down by 5%, mutes or unmutes, with no window coming forward |
-| `mixmusic://shuffle`, `mixmusic://repeat` | turns shuffle on or off, goes to the next repeat, with no window coming forward |
+| `mixyun://search?q=lofi+piano` | searches for "lofi piano" |
+| `mixyun://album/<id>`, `mixyun://artist/<id>`, `mixyun://playlist/<id>` | opens an album, an artist or a playlist |
+| `mixyun://library`, `mixyun://explore`, `mixyun://stats`, `mixyun://marketplace`, `mixyun://settings` | opens that page |
+| `mixyun://play/<track id>` | plays a track |
+| `mixyun://toggle`, `mixyun://play`, `mixyun://pause` | plays or pauses, plays, pauses, with no window coming forward |
+| `mixyun://next`, `mixyun://previous` | skips to the next track, goes back, with no window coming forward |
+| `mixyun://volume-up`, `mixyun://volume-down`, `mixyun://mute` | turns the volume up or down by 5%, mutes or unmutes, with no window coming forward |
+| `mixyun://shuffle`, `mixyun://repeat` | turns shuffle on or off, goes to the next repeat, with no window coming forward |
 
-An ID is Mixyun's own: the service's ID after `yt:` for YouTube Music or
-`sp:` for Spotify. Opening Mixyun a second time, or a link while it runs,
+An ID is MixYun's own: the service's ID after `yt:` for YouTube Music or
+`sp:` for Spotify. Opening MixYun a second time, or a link while it runs,
 opens the page in the window that's there.

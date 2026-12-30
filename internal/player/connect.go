@@ -7,7 +7,7 @@ package player
 // settle and knows its track by more than its ID.
 //
 // A device that plays a run of tracks by itself (aheadPlayer), as
-// MixMusic's own does, gets the Spotify tracks the queue moves on to after
+// MixYun's own does, gets the Spotify tracks the queue moves on to after
 // the current one along with it: it goes on to them without a gap, and the
 // engine follows it there rather than telling it to play them.
 
@@ -16,7 +16,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Device is the Spotify device the player plays on and follows.
@@ -58,7 +58,7 @@ var (
 const maxAhead = 20
 
 // aheadPlayer is a device that plays tracks after the one it's asked to,
-// by itself and without a gap between them, as MixMusic's own does.
+// by itself and without a gap between them, as MixYun's own does.
 type aheadPlayer interface {
 	PlayAhead(ctx context.Context, track media.Track, position time.Duration, ahead []media.Track) error
 }
@@ -84,12 +84,12 @@ const (
 	connectStill = 1500 * time.Millisecond
 	// connectOver is how far past its end a device may tell a track plays
 	// before the track is taken as ended: the length the device knows may
-	// be a little longer than the one MixMusic does.
+	// be a little longer than the one MixYun does.
 	connectOver = 2 * time.Second
 )
 
 // pastEnd tells whether the device tells it plays its track past the
-// track's end: Spotify's own player in MixMusic, given a track with
+// track's end: Spotify's own player in MixYun, given a track with
 // nothing after it, may stay on it once it ended, its position counting
 // on as if it still played.
 func pastEnd(state *DeviceState, dur time.Duration) bool {
@@ -159,11 +159,11 @@ type connectEngine struct {
 
 func (c *connectEngine) active() bool { return c.track != nil }
 
-// own tells whether d is MixMusic's own Spotify device, whose sound comes
-// out of MixMusic itself.
+// own tells whether d is MixYun's own Spotify device, whose sound comes
+// out of MixYun itself.
 func (c *connectEngine) own(d Device) bool { return d != nil && d == c.p.here }
 
-// silencer silences what d plays at once: MixMusic's own device hushes,
+// silencer silences what d plays at once: MixYun's own device hushes,
 // which holds over a track it still loads, where a pause alone doesn't.
 func silencer(d Device) func(context.Context) error {
 	if h, ok := d.(husher); ok {
@@ -220,7 +220,7 @@ func (c *connectEngine) play(track media.Track, ahead []Item, position time.Dura
 		return struct{}{}, ap.PlayAhead(ctx, track, position, tracks)
 	}, func(_ struct{}, err error) {
 		if err != nil && c.own(d) && c.device == d {
-			// MixMusic's own device may have taken the track all the same, as
+			// MixYun's own device may have taken the track all the same, as
 			// when Spotify took the play but its answer failed: what plays in
 			// its place isn't to sound beside it.
 			c.sounds = false
@@ -327,10 +327,10 @@ func (c *connectEngine) setVolume(v float64) {
 
 // stop stops following the device, pausing it when asked. A move the
 // device made by itself that the player didn't make yet is dropped.
-// MixMusic's own device, left while it may still sound what the player
+// MixYun's own device, left while it may still sound what the player
 // sent it, is silenced all the same: a track the player lost there, or
 // one it went on to by itself past the queue's, would sound beside what
-// plays next, out of MixMusic too. A Spotify Connect device that plays
+// plays next, out of MixYun too. A Spotify Connect device that plays
 // something else is left to whoever plays it.
 func (c *connectEngine) stop(pause bool) {
 	if c.ticking != nil {
@@ -539,7 +539,7 @@ func (c *connectEngine) ended() {
 	if time.Since(c.endedAt) < c.goOn {
 		return
 	}
-	log.Printf("mixmusic: Spotify's player didn't go on by itself after %s", c.track.ID)
+	log.Printf("mixyun: Spotify's player didn't go on by itself after %s", c.track.ID)
 	c.finish()
 }
 

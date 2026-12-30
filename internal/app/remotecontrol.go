@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote"
 )
 
 // These times are remote control's; tests shorten them.
@@ -79,7 +79,7 @@ func (a *App) browseRemote() {
 	found, err := a.remoteOptions().Discovery.Browse(ctx)
 	cancel()
 	if err != nil {
-		log.Printf("mixmusic: looking for computers with remote control on: %v", err)
+		log.Printf("mixyun: looking for computers with remote control on: %v", err)
 	}
 	now := time.Now()
 	r.mu.Lock()
@@ -164,7 +164,7 @@ type RemoteView struct {
 	At       time.Time
 	HasState bool
 	// CanQueue is set when the computer takes the commands on its queue,
-	// and CanHandOver when it takes what plays here: an older MixMusic
+	// and CanHandOver when it takes what plays here: an older MixYun
 	// doesn't.
 	CanQueue, CanHandOver bool
 }
@@ -401,7 +401,7 @@ func (a *App) connectRemote(ctl *remoteControl, addr string, kept PairedComputer
 		if closed {
 			return
 		}
-		log.Printf("mixmusic: remote control: the session with %s ended: %v", kept.Name, s.Err())
+		log.Printf("mixyun: remote control: the session with %s ended: %v", kept.Name, s.Err())
 		fail(s.Err())
 	}()
 }
@@ -483,11 +483,11 @@ func (a *App) pair(ctx context.Context, d *remote.Dialer, p *remotePairing, f re
 	}
 	r.mu.Unlock()
 	if err != nil {
-		log.Printf("mixmusic: remote control: pairing with %s: %v", f.Name, err)
+		log.Printf("mixyun: remote control: pairing with %s: %v", f.Name, err)
 		a.notifyRemote("")
 		return
 	}
-	log.Printf("mixmusic: remote control: paired with %s, which this computer controls", peer.Name)
+	log.Printf("mixyun: remote control: paired with %s, which this computer controls", peer.Name)
 	// A session that ended as the computer removed this one gives way to
 	// a new one, at once.
 	a.endControl(f.ID)
@@ -548,11 +548,11 @@ func remoteProblem(name string, err error) string {
 	case errors.Is(err, remote.ErrVersion):
 		return remote.ErrVersion.Error() + "."
 	case errors.Is(err, remote.ErrOlder):
-		return "Mixyun on " + name + " is older, and can't do that: update it there."
+		return "MixYun on " + name + " is older, and can't do that: update it there."
 	case errors.Is(err, remote.ErrLost):
 		return name + " stopped answering: connecting again…"
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		return "The pairing took too long. Pair again for a new code."
 	}
-	return "Couldn't reach " + name + ": it may be asleep, or a firewall may turn Mixyun away."
+	return "Couldn't reach " + name + ": it may be asleep, or a firewall may turn MixYun away."
 }

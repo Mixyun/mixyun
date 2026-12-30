@@ -1,0 +1,110 @@
+# MixYun as a Flatpak, for the release's mixyun-<version>-linux-amd64.flatpak
+# and mixyun-<version>-linux-arm64.flatpak. It packs the app of the
+# release's Linux archive for the Flatpak's architecture, as mygo build
+# makes it, with the libraries the GNOME runtime lacks, and Node.js, for
+# yt-dlp. Before flatpak-builder, dist/ needs the archive and the metadata
+# (CONTRIBUTING.md, "The Flatpak"):
+#
+#   dist/mixyun-linux-amd64.tar.gz                build/linux-amd64/mixyun-<version>-linux-amd64.tar.gz, for x86_64
+#   dist/mixyun-linux-arm64.tar.gz                build/linux-arm64/mixyun-<version>-linux-arm64.tar.gz, for aarch64
+#   dist/io.github.mixyun.mixyun.metainfo.xml      go run ./tools/metainfo -o <it>
+#
+# Flathub can't take this manifest as it is: it builds from source, without
+# the network.
+id: io.github.mixyun.mixyun
+runtime: org.gnome.Platform
+# GNOME 51 has GTK 4.14+, libsecret, the PulseAudio client library and
+# WebKitGTK 6.0, which the YouTube Music sign-in shows. GNOME runtimes get
+# about a year of support: move this version, the gnome-<version> image of
+# ci.yml and release.yml, and the branch of the Node.js extension (the
+# freedesktop SDK the GNOME SDK is built on) together.
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node24
+command: mixyun
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  # The sound server, PulseAudio or PipeWire's.
+  - --socket=pulseaudio
+  # MyGo draws on the GPU.
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  # The tray icon.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # The keyring, where the desktop has no Secret portal, which libsecret
+  # takes when there is one.
+  - --talk-name=org.freedesktop.secrets
+  # Discord's socket: the app's, while it ran when MixYun started, and
+  # the folders where Discord, its Canary build and Vesktop put it when
+  # they are Flatpaks themselves. The MPRIS player needs no permission:
+  # org.mpris.MediaPlayer2.io.github.mixyun.mixyun is the app's own.
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
+  - --filesystem=xdg-run/app/dev.vencord.Vesktop:create
+  # The profiles of the browsers installed from Flathub, read-only, which
+  # Settings › Accounts imports a YouTube Music sign-in from: each keeps
+  # them in its own folder of ~/.var/app, which the sandbox hides. These
+  # are the profiles alone, not the rest of the browsers' folders. Firefox
+  # makes new ones in its config folder, since Firefox 147, unless its
+  # .mozilla has some; the browsers made from Chromium keep the key of
+  # their cookies in the keyring, which org.freedesktop.secrets reaches.
+  - --filesystem=~/.var/app/org.mozilla.firefox/.mozilla/firefox:ro
+  - --filesystem=~/.var/app/org.mozilla.firefox/config/mozilla/firefox:ro
+  - --filesystem=~/.var/app/com.google.Chrome/config/google-chrome:ro
+  - --filesystem=~/.var/app/org.chromium.Chromium/config/chromium:ro
+  - --filesystem=~/.var/app/com.microsoft.Edge/config/microsoft-edge:ro
+  - --filesystem=~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser:ro
+  - --filesystem=~/.var/app/app.zen_browser.zen/.zen:ro
+modules:
+  # Node.js, which yt-dlp solves YouTube's challenges with, as the sandbox
+  # sees no runtime of the system's. It runs on the runtime's OpenSSL,
+  # zlib and ICU.
+  - name: node
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 /usr/lib/sdk/node24/bin/node /app/bin/node
+
+  - name: mixyun
+    buildsystem: simple
+    sources:
+      # The archive of the architecture built for, which flatpak-builder's
+      # --arch names: the other is neither read nor needed.
+      - type: archive
+        path: dist/mixyun-linux-amd64.tar.gz
+        strip-components: 0
+        dest: app
+        only-arches:
+          - x86_64
+      - type: archive
+        path: dist/mixyun-linux-arm64.tar.gz
+        strip-components: 0
+        dest: app
+        only-arches:
+          - aarch64
+      - type: file
+        path: dist/io.github.mixyun.mixyun.metainfo.xml
+      - type: file
+        path: mixyun.sh
+      - type: file
+        path: system-loader.py
+      - type: file
+        path: ../../brand/icon.svg
+    build-commands:
+      # The app keeps everything it needs inside itself. Built in Nix's
+      # shell, it names Nix's dynamic loader, which the runtime lacks:
+      # it runs on the runtime's.
+      - python3 system-loader.py app/mixyun
+      - install -Dm755 app/mixyun /app/lib/mixyun/mixyun
+      - install -Dm755 mixyun.sh /app/bin/mixyun
+      # mygo build's entry, which opens mixyun:// links, named after the
+      # app's ID, as the icon is. GLib names the window after the program,
+      # which StartupWMClass tells the desktop.
+      - install -Dm644 app/mixyun.desktop /app/share/applications/io.github.mixyun.mixyun.desktop
+      - desktop-file-edit --set-icon=io.github.mixyun.mixyun --set-key=StartupWMClass --set-value=mixyun /app/share/applications/io.github.mixyun.mixyun.desktop
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.mixyun.mixyun.svg
+      - install -Dm644 io.github.mixyun.mixyun.metainfo.xml -t /app/share/metainfo

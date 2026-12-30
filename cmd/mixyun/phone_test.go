@@ -3,9 +3,9 @@ package main
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // asDevice stands in for a phone in tests ported from upstream.

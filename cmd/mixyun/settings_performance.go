@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/diag"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/diag"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("about", 20, (*shell).performanceSettings) }

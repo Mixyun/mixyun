@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/lastfm"
-	"github.com/fzn0x/mixmusic/internal/online"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/lastfm"
+	"github.com/mixyun/mixyun/internal/online"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // downAPI is a scrobbling service that fails with err until it's cleared.

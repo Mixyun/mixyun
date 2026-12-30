@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/remote/remotetest"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote/remotetest"
 )
 
 // The computer paired with keeps the pairing before it tells the other it

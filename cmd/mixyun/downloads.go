@@ -19,13 +19,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // bigDownload is how many tracks, or bytes, a download takes before
-// MixMusic asks first.
+// MixYun asks first.
 const (
 	bigDownload      = 100
 	bigDownloadBytes = 1 << 30
@@ -121,7 +121,7 @@ func (s *shell) confirmDownload(tracks []media.Track, run func()) {
 }
 
 // downloadSize is about how many bytes tracks take, downloaded, and
-// whether they're as many, or as big, as MixMusic asks before downloading.
+// whether they're as many, or as big, as MixYun asks before downloading.
 func (s *shell) downloadSize(tracks []media.Track) (size int64, big bool) {
 	size = s.svc.Downloads.Estimate(tracks)
 	return size, len(tracks) > bigDownload || size >= bigDownloadBytes
@@ -777,7 +777,7 @@ func (s *shell) downloadFolderRow(folder, def string, st downloads.Status) {
 			ui.Text(k.sentence(locales.DownloadSettingsMovingNow())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			return
 		}
-		// A phone keeps the downloads in MixMusic's own folder, which
+		// A phone keeps the downloads in MixYun's own folder, which
 		// no file manager shows, and no picker gives another (#893).
 		if !opensFolders() {
 			return

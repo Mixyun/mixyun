@@ -9,10 +9,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/plugins"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/plugins"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // Pages live only as long as this dialog. Going back does not query the

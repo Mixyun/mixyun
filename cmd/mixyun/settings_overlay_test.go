@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/mixyun/mixyun/internal/app"
 )
 
 // listenOn returns the option that has the server of overlays listen on

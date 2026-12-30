@@ -38,7 +38,7 @@ func TestEntryAPIRangeAndCompatibility(t *testing.T) {
 		t.Errorf("decoded entry = %+v", e)
 	}
 	if !e.APICompatible(PluginAPI) {
-		t.Error("a plugin for API 2 to 3 is not compatible with Mixyun's API")
+		t.Error("a plugin for API 2 to 3 is not compatible with MixYun's API")
 	}
 	// An entry's decision matches the manifest's.
 	manifest := Plugin{API: 3, APIMin: 2, APIMax: 3}

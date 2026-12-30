@@ -3,7 +3,7 @@ package youtube
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Album returns an album with its tracks, by its browse ID (MPREb_…).

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // MaxListens is the most listens one submission takes, as ListenBrainz's
@@ -22,9 +22,9 @@ type Play = scrobble.Play
 
 var _ scrobble.Service = (*Client)(nil)
 
-// client is how MixMusic names itself, as the client that submits and as
+// client is how MixYun names itself, as the client that submits and as
 // the player that plays.
-const client = "Mixyun"
+const client = "MixYun"
 
 // submission is the JSON of POST /1/submit-listens.
 type submission struct {

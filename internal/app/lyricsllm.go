@@ -30,7 +30,7 @@ func (k *llmKeyStore) load() string {
 	if !k.loaded {
 		v, err := k.key.Load()
 		if err != nil && !errors.Is(err, mygo.ErrSecretNotFound) {
-			log.Printf("mixmusic: the API key of the language model of lyrics: %v", err)
+			log.Printf("mixyun: the API key of the language model of lyrics: %v", err)
 		}
 		k.value, k.loaded = v, err == nil || errors.Is(err, mygo.ErrSecretNotFound)
 	}

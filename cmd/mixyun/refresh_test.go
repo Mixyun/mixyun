@@ -12,13 +12,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The tests refresh pages whose asks stay on the computer, or fail before
@@ -393,7 +393,7 @@ func TestRefreshRegistry(t *testing.T) {
 	}
 	publish := func(plugins ...string) {
 		t.Helper()
-		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/", "themes": [], "plugins": [` + strings.Join(plugins, ", ") + `]}`
+		data := `{"version": 2, "baseUrl": "https://raw.githubusercontent.com/mixyun/plugins/main/", "themes": [], "plugins": [` + strings.Join(plugins, ", ") + `]}`
 		if err := os.WriteFile(filepath.Join(community, "registry-2.json"), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -474,11 +474,11 @@ func TestSpotifyLikedStartsAgain(t *testing.T) {
 
 // TestRenderRefresh draws the top bar's refresh button, idle, as a spinner
 // while a refresh is out, and the toast of one that failed, to
-// MIXMUSIC_RENDER, for a look.
+// MIXYUN_RENDER, for a look.
 func TestRenderRefresh(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := newTestShell(t)
 	s.loads["album:al-x"] = &loaded[media.Album]{done: true, value: media.Album{ID: "al-x", Title: "Mezzanine", Source: media.SourceSpotify,

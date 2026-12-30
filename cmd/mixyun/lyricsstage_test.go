@@ -12,11 +12,11 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // stageSong is made-up lyrics, the fourth line synced word by word.
@@ -113,7 +113,7 @@ func TestLyricStylesTable(t *testing.T) {
 			t.Errorf("%q has no name or no description", st.id)
 		}
 		if !slices.Contains([]string{face, faceRound, faceMaterial, faceArchivo}, st.family) {
-			t.Errorf("%q is set in %q, a face MixMusic doesn't bring", st.id, st.family)
+			t.Errorf("%q is set in %q, a face MixYun doesn't bring", st.id, st.family)
 		}
 		if st.opacity(0) != 1 || st.blurAt(0) != 0 {
 			t.Errorf("%q: the line sung is %v opaque and %v blurred", st.id, st.opacity(0), st.blurAt(0))
@@ -795,12 +795,12 @@ func TestStageWithoutATrack(t *testing.T) {
 	}
 }
 
-// TestStageRender draws each style of the stage to MIXMUSIC_RENDER, for a
+// TestStageRender draws each style of the stage to MIXYUN_RENDER, for a
 // look: blur and glow are for the eye.
 func TestStageRender(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s, tt := stageOn(t, stageSong, 15200*time.Millisecond, true)
 	coversLoad(t, s, tt)

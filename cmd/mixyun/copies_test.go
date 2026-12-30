@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 // The songs of these tests are made up; their files are FLAC of the flac

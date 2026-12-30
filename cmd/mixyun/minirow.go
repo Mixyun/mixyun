@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The mini player's transport row (#371): shuffle, previous, play, next

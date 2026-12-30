@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // The player asks the proxy whether a stream's 5.1 surround audio plays at

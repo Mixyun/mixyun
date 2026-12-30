@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestPhoneHomeLayout(t *testing.T) {
@@ -46,7 +46,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 	if first.Y != last.Y || first.X+first.W > last.X || last.Y+last.H > height/2 {
 		t.Errorf("home shortcuts should fit in the upper half of the screen: %v, %v", first, last)
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-home-320")
 	}
 	tapOn(t, s, tt, locales.HomeFilterEverything())
@@ -129,7 +129,7 @@ func TestHomeLocalShelfLanguage(t *testing.T) {
 			t.Errorf("missing shelf %q on Home: %q", title, tt.Texts())
 		}
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "home-zh-Hans")
 	}
 	click(t, s, tt, locales.HomeEditButton())

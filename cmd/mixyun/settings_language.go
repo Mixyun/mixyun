@@ -9,12 +9,12 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("general", 10, (*shell).languageSettings) }
 
-// languageSettings choose the language MixMusic shows: System, which
+// languageSettings choose the language MixYun shows: System, which
 // follows the computer's languages, or one of its catalogs' (locales/),
 // each named in itself. MyGo keeps the choice.
 func (s *shell) languageSettings() {

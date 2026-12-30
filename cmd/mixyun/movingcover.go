@@ -31,8 +31,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 const (
@@ -135,7 +135,7 @@ func (s *shell) decodeGIF(url string, g *gifCover) {
 		if err != nil {
 			g.still = true
 			if !errors.Is(err, errStill) {
-				log.Printf("mixmusic: the cover %s stays still: %v", url, err)
+				log.Printf("mixyun: the cover %s stays still: %v", url, err)
 			}
 			return
 		}

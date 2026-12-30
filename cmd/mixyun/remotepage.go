@@ -7,13 +7,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/locales"
 )
 
-// remotePage is the page of the computer id, with MixMusic's remote control
+// remotePage is the page of the computer id, with MixYun's remote control
 // on: it pairs with it, by the code it shows, then shows what plays there,
 // with play, pause, next, previous, seeking, the volume and the tracks
 // after it.

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Metadata deliberately excludes playback URLs, identity and ownership.

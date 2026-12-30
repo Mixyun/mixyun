@@ -1,4 +1,4 @@
-// Command phoneicons draws Mixyun's adaptive icon and iOS launch image
+// Command phoneicons draws MixYun's adaptive icon and iOS launch image
 // from brand/mark.svg, with transparent padding for the launcher mask.
 //
 //	go run ./tools/phoneicons

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // lookOf is the look of a theme as Mix, of corners of 10px, in the
@@ -156,7 +156,7 @@ func TestChooseLayout(t *testing.T) {
 }
 
 // TestLayoutEditedInSettingsFile applies a layout design written in
-// settings.json while MixMusic runs, and puts back one unknown.
+// settings.json while MixYun runs, and puts back one unknown.
 func TestLayoutEditedInSettingsFile(t *testing.T) {
 	s := fileShell(t)
 	tt := tester(t, s)

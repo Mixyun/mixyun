@@ -3,10 +3,10 @@ package settings
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
 )
 
-// SkipParts is how MixMusic passes over the parts of videos SponsorBlock
+// SkipParts is how MixYun passes over the parts of videos SponsorBlock
 // marks as they play, in Settings › Playback › Skip parts of videos
 // (#548).
 type SkipParts struct {
@@ -35,7 +35,7 @@ func defaultSkipParts() SkipParts {
 // Skips reports whether the parts of kind k are skipped, while On.
 func (p SkipParts) Skips(k sponsorblock.Kind) bool { return slices.Contains(p.Kinds, k) }
 
-// clean is p with the kinds MixMusic knows, once each and in their order,
+// clean is p with the kinds MixYun knows, once each and in their order,
 // and the server's address an https one. Settings that name no kinds, as
 // those from before, take the first ones.
 func (p SkipParts) clean() SkipParts {

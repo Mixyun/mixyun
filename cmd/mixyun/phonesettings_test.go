@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // TestPhoneSettingsTabs shows no On the desktop section on a phone (#893):
@@ -140,7 +140,7 @@ func TestPhoneCommands(t *testing.T) {
 }
 
 // TestPhoneOpensNoFolders offers on a phone, which shows no app's folders,
-// none of MixMusic's: the downloads', the offline cache's, the themes',
+// none of MixYun's: the downloads', the offline cache's, the themes',
 // the plugins' and the logs'. A computer offers each.
 func TestPhoneOpensNoFolders(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)

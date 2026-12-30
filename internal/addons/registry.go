@@ -15,7 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 const (
@@ -76,7 +76,7 @@ type Registry struct {
 
 // APIRange returns the plugin API versions the entry can run on. Without
 // apiMin and apiMax, that is the API it was written for; an old entry
-// without api is API 1, which Mixyun no longer runs.
+// without api is API 1, which MixYun no longer runs.
 func (e Entry) APIRange() (min, max int) {
 	api := e.API
 	if api == 0 {
@@ -517,7 +517,7 @@ func (m *Manager) writeUninstalls(staged map[string]string) error {
 }
 
 // checkManifest checks a downloaded manifest matches the listing, and for a
-// plugin that Mixyun's plugin API can run it.
+// plugin that MixYun's plugin API can run it.
 func checkManifest(kind Kind, e Entry, data []byte) error {
 	id := e.ID
 	var gotID string
@@ -537,7 +537,7 @@ func checkManifest(kind Kind, e Entry, data []byte) error {
 				}
 			}
 			if p.API < 2 {
-				err = errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
+				err = errors.New("it was made for the web interface MixYun had before: its author can update it for MixYun's own interface (\"api\": 2)")
 			} else {
 				err = p.APICompatible(PluginAPI)
 			}

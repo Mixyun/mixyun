@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // failedOnce waits for the player to keep n failures, and returns them,
@@ -105,7 +105,7 @@ func TestFailureLogged(t *testing.T) {
 	mu.Lock()
 	got := logs.String()
 	mu.Unlock()
-	if want := "mixmusic: couldn't play yt:a: YouTube plays this track only to signed-in viewers"; !strings.Contains(got, want) {
+	if want := "mixyun: couldn't play yt:a: YouTube plays this track only to signed-in viewers"; !strings.Contains(got, want) {
 		t.Errorf("the log lacks %q:\n%s", want, got)
 	}
 }

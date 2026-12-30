@@ -15,9 +15,9 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/transform"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // Lyrics beside a NAS track are read over the same WebDAV root as its
@@ -44,7 +44,7 @@ func (c *Catalog) nasLyrics(ctx context.Context, track media.Track) (lyrics.Lyri
 	l, err := nasLRC(ctx, c.a.nasTransport, login, track.ID)
 	if err != nil {
 		if !errors.Is(err, errNASLyricsNone) {
-			log.Printf("mixmusic: the lyrics of %s, beside it on the NAS: %v", track.ID, err)
+			log.Printf("mixyun: the lyrics of %s, beside it on the NAS: %v", track.ID, err)
 		}
 		return lyrics.Lyrics{}, false
 	}

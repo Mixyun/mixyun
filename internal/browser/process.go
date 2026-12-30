@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// process is a browser MixMusic started, with the processes it starts.
+// process is a browser MixYun started, with the processes it starts.
 type process struct {
 	cmd  *exec.Cmd
 	done chan struct{}
@@ -24,7 +24,7 @@ var (
 	running   = map[*process]bool{}
 )
 
-// KillAll ends at once every browser a sign-in started, as MixMusic
+// KillAll ends at once every browser a sign-in started, as MixYun
 // quits: their profiles go at its next start (RemoveLeftovers).
 func KillAll() {
 	runningMu.Lock()

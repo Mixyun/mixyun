@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // assistantOf connects an AI assistant to the shell's app through the
-// command it starts, MixMusic --mcp, and initializes its session. It
+// command it starts, MixYun --mcp, and initializes its session. It
 // returns a function that sends a request and reads its answer, and the
 // channel of the command's status as it ends.
 func assistantOf(t *testing.T, s *shell) (func(method string, params any) string, <-chan int) {
@@ -55,7 +55,7 @@ func assistantOf(t *testing.T, s *shell) (func(method string, params any) string
 		return ""
 	}
 	if r := request("initialize", map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{},
-		"clientInfo": map[string]any{"name": "test", "title": "Test Assistant", "version": "1"}}); !strings.Contains(r, `"mixmusic"`) {
+		"clientInfo": map[string]any{"name": "test", "title": "Test Assistant", "version": "1"}}); !strings.Contains(r, `"mixyun"`) {
 		t.Fatalf("initialize: %s", r)
 	}
 	return request, ended
@@ -146,15 +146,15 @@ func TestAssistantRows(t *testing.T) {
 }
 
 // TestRelayAssistant runs the command only with --mcp, and tells why it
-// can't reach MixMusic.
+// can't reach MixYun.
 func TestRelayAssistant(t *testing.T) {
-	if relayed, _ := relayAssistant([]string{"mixmusic://open"}, nil, nil, nil, nil); relayed {
+	if relayed, _ := relayAssistant([]string{"mixyun://open"}, nil, nil, nil, nil); relayed {
 		t.Error("a link ran the command")
 	}
 	var errOut bytes.Buffer
 	relayed, status := relayAssistant([]string{"--mcp"}, func() (string, error) { return t.TempDir(), nil },
 		strings.NewReader(""), io.Discard, &errOut)
-	if !relayed || status != 1 || !strings.Contains(errOut.String(), "Let AI assistants control Mixyun is off") {
-		t.Errorf("without Mixyun: %v, %d, %q", relayed, status, errOut.String())
+	if !relayed || status != 1 || !strings.Contains(errOut.String(), "Let AI assistants control MixYun is off") {
+		t.Errorf("without MixYun: %v, %d, %q", relayed, status, errOut.String())
 	}
 }

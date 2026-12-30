@@ -13,9 +13,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func podcastPath(id string) string { return "/podcast/" + url.PathEscape(id) }
@@ -169,7 +169,7 @@ func (s *shell) resumable(episodes []media.Track) int {
 }
 
 // followsPodcast reports whether the user follows the podcast p: in
-// MixMusic, or on its service, signed in there, as p's page tells or the
+// MixYun, or on its service, signed in there, as p's page tells or the
 // podcasts saved there do, which Library › Podcasts lists.
 func (s *shell) followsPodcast(p media.Podcast) bool {
 	if !s.signedIn(p.Source) {
@@ -183,7 +183,7 @@ func (s *shell) followsPodcast(p media.Podcast) bool {
 }
 
 // followPodcast follows the podcast of the page of key, or stops: in
-// MixMusic, and on its service where the user signed in, as saved, the
+// MixYun, and on its service where the user signed in, as saved, the
 // page's word, and the podcasts saved there then tell.
 func (s *shell) followPodcast(key string, p media.Podcast, saved *bool, on bool) {
 	s.keeping[key] = true
@@ -568,7 +568,7 @@ func (s *shell) podcastLibrary() {
 }
 
 // savedPodcasts is a shelf of the podcasts saved on a service, past those
-// the user follows in MixMusic, which show above. A list that came in
+// the user follows in MixYun, which show above. A list that came in
 // part shows what came, and says how much, with Try again.
 func (s *shell) savedPodcasts(key, title string, saved *loaded[[]media.Podcast]) {
 	switch {

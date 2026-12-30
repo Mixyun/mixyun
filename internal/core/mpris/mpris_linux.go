@@ -1,6 +1,6 @@
 //go:build linux
 
-// Package mpris exposes Mixyun TUI over the Linux MPRIS2 D-Bus interface
+// Package mpris exposes MixYun TUI over the Linux MPRIS2 D-Bus interface
 // (org.mpris.MediaPlayer2) using pure Go godbus/dbus so media keys and status
 // bars (waybar, polybar, playerctl) can inspect and control playback.
 package mpris
@@ -123,7 +123,7 @@ func Start(h Handlers) (*Server, error) {
 			"CanQuit":             {Value: true, Writable: false, Emit: prop.EmitTrue},
 			"CanRaise":            {Value: false, Writable: false, Emit: prop.EmitTrue},
 			"HasTrackList":        {Value: false, Writable: false, Emit: prop.EmitTrue},
-			"Identity":            {Value: "Mixyun", Writable: false, Emit: prop.EmitTrue},
+			"Identity":            {Value: "MixYun", Writable: false, Emit: prop.EmitTrue},
 			"DesktopEntry":        {Value: "mixyun", Writable: false, Emit: prop.EmitTrue},
 			"SupportedUriSchemes": {Value: []string{}, Writable: false, Emit: prop.EmitTrue},
 			"SupportedMimeTypes":  {Value: []string{}, Writable: false, Emit: prop.EmitTrue},

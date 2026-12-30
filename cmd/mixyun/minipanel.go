@@ -11,13 +11,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The mini player's panel (#371): buttons beside the artists open a panel
@@ -943,7 +943,7 @@ func (s *shell) miniChoice(key, label, detail string, on, disabled bool, choose 
 	})
 }
 
-// miniOutputDevices are the output devices MixMusic's own player can play
+// miniOutputDevices are the output devices MixYun's own player can play
 // on (outputChoices), and why what plays now doesn't play there, if it
 // doesn't.
 func (s *shell) miniOutputDevices(m *playbackui.Model) {

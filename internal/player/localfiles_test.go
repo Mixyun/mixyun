@@ -3,7 +3,7 @@ package player
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestNoRadioAfterLocalTrack stops at the end of a queue that ends on a

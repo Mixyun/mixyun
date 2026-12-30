@@ -2,7 +2,7 @@
 <!-- docs: group=using order=77 -->
 
 An AI assistant on your computer that speaks MCP, the Model Context
-Protocol, can control Mixyun when you ask it in plain words: "what's
+Protocol, can control MixYun when you ask it in plain words: "what's
 this song?", "play my liked songs", "skip the next two", "a bit quieter".
 It is off at first, and only the assistants of this computer can reach
 it.
@@ -10,9 +10,9 @@ it.
 ## Turn it on
 
 Open Settings › AI assistants, and turn on **Let AI assistants control
-Mixyun**. Under it Mixyun shows:
+MixYun**. Under it MixYun shows:
 
-- **Command**: the command an assistant starts, Mixyun's own program
+- **Command**: the command an assistant starts, MixYun's own program
   with `--mcp`, and **copy** beside it.
 - **Configuration**: the same as the JSON most assistants take, with
   **copy**.
@@ -20,7 +20,7 @@ Mixyun**. Under it Mixyun shows:
 
 ## Choose permissions
 
-Mixyun connects to external assistants. The MCP switch is off by default.
+MixYun connects to external assistants. The MCP switch is off by default.
 When enabled, it allows status, queue and current lyric queries, source and
 sign-in information, and catalog search. These extra permissions start off,
 including after an upgrade from the single-switch version:
@@ -36,19 +36,19 @@ the main switch disconnects them; individual choices are remembered. These
 controls only govern MCP. A program with shell access can still use the
 separate terminal client.
 
-## Add Mixyun to an assistant
+## Add MixYun to an assistant
 
 An assistant starts the command as a server of MCP that runs a command,
 which its settings may call a "stdio" or "local" server. The command
-passes the assistant's requests to the Mixyun that runs, and its
+passes the assistant's requests to the MixYun that runs, and its
 answers back; it opens no window. Most assistants keep their servers in
 a JSON file, under `mcpServers`:
 
 ```json
 {
   "mcpServers": {
-    "mixmusic": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\MixMusic\\MixMusic.exe",
+    "mixyun": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\MixYun\\MixYun.exe",
       "args": ["--mcp"]
     }
   }
@@ -56,17 +56,17 @@ a JSON file, under `mcpServers`:
 ```
 
 Copy yours from the settings page, as the program's place differs from
-one computer to another: `/Applications/MixMusic.app/Contents/MacOS/MixMusic`
-on a Mac, the AppImage itself, or `flatpak run` with Mixyun's ID in a
-Flatpak. A portable copy adds the `env` of its `MIXMUSIC_DATA_DIR`, for
+one computer to another: `/Applications/MixYun.app/Contents/MacOS/MixYun`
+on a Mac, the AppImage itself, or `flatpak run` with MixYun's ID in a
+Flatpak. A portable copy adds the `env` of its `MIXYUN_DATA_DIR`, for
 the command to find it.
 
 Where the servers go, as the assistants' own documentation tells:
 
 - **Claude Desktop**: Settings › Developer › Edit Config opens
-  `claude_desktop_config.json`. Add `mixmusic` to its `mcpServers`, and
+  `claude_desktop_config.json`. Add `mixyun` to its `mcpServers`, and
   start Claude again.
-- **Claude Code**: `claude mcp add mixmusic -- "<the program>" --mcp`,
+- **Claude Code**: `claude mcp add mixyun -- "<the program>" --mcp`,
   with the program the command names.
 - **Cursor**: `mcp.json` in the `.cursor` folder of your home folder, under
   `mcpServers`.
@@ -104,21 +104,21 @@ change your settings, or read the paths of your music files.
 
 ## What you see
 
-Each thing an assistant does shows a toast in Mixyun's window, such as
+Each thing an assistant does shows a toast in MixYun's window, such as
 "An AI assistant paused “Song” by Artist", or "An AI assistant played
 your liked songs". Reading what plays, the queue, a search or your
 playlists shows none. Settings › AI assistants lists the assistants
 connected.
 
 Turning the switch off ends every assistant's session at once: the
-assistant shows Mixyun's server as stopped. After you turn it on again,
+assistant shows MixYun's server as stopped. After you turn it on again,
 start the server again in the assistant, or the assistant itself.
 
 ## What goes where
 
-Mixyun listens for the command on `127.0.0.1`, this computer's own
+MixYun listens for the command on `127.0.0.1`, this computer's own
 address, so that no other computer reaches it, and the system's firewall
-never asks. The command proves it is yours with a key Mixyun writes,
+never asks. The command proves it is yours with a key MixYun writes,
 while it's on, in `mcp.json` in its data folder, which your account alone
 reads. Each time it turns on, the key is new.
 
@@ -129,14 +129,14 @@ Turn it off when you don't use it.
 
 ## When it doesn't work
 
-- **The assistant says the server failed, with "Mixyun isn't open, or
-  Let AI assistants control Mixyun is off"** in its log: open Mixyun,
+- **The assistant says the server failed, with "MixYun isn't open, or
+  Let AI assistants control MixYun is off"** in its log: open MixYun,
   turn the switch on, then start the server again in the assistant.
-- **A tool says "Mixyun's player isn't ready yet"**: Mixyun is still
+- **A tool says "MixYun's player isn't ready yet"**: MixYun is still
   starting. Ask again in a moment.
-- **The assistant lists no tools of Mixyun**: check that its
+- **The assistant lists no tools of MixYun**: check that its
   configuration names the program the settings page shows, which moves
-  when you install Mixyun elsewhere.
+  when you install MixYun elsewhere.
 
 [Settings](settings.md#ai-assistants) describes the other controls on
 this page.

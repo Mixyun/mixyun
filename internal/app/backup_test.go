@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // The song here is made up.
@@ -26,7 +26,7 @@ func openDataApp(t *testing.T, data string) *App {
 
 // TestBackupRoundTrip backs up a library, settings and a playlist's
 // cover, and imports them on a fresh data folder, where they are once
-// Mixyun starts again; what they replaced is kept in before-import.
+// MixYun starts again; what they replaced is kept in before-import.
 func TestBackupRoundTrip(t *testing.T) {
 	from := filepath.Join(t.TempDir(), "data")
 	a := openDataApp(t, from)
@@ -66,7 +66,7 @@ func TestBackupRoundTrip(t *testing.T) {
 		t.Errorf("manifest: %+v", m)
 	}
 	if b.library.IsLiked(song.ID) {
-		t.Error("the import replaced the library before Mixyun started again")
+		t.Error("the import replaced the library before MixYun started again")
 	}
 	b.Close()
 
@@ -107,10 +107,10 @@ func writeZip(t *testing.T, files map[string]string) string {
 	return p
 }
 
-// TestBackupBadFile refuses files that aren't whole backups of Mixyun,
-// and leaves the data as it was, as Mixyun starts again too.
+// TestBackupBadFile refuses files that aren't whole backups of MixYun,
+// and leaves the data as it was, as MixYun starts again too.
 func TestBackupBadFile(t *testing.T) {
-	manifest := `{"app":"Mixyun"}`
+	manifest := `{"app":"MixYun"}`
 	text := filepath.Join(t.TempDir(), "notes.zip")
 	os.WriteFile(text, []byte("not a zip"), 0o644)
 	bad := map[string]string{

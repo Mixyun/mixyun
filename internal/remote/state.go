@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // State is what the player of the computer controlled does, as it sends
@@ -46,11 +46,11 @@ type Track struct {
 	Source  string   `json:"source,omitempty"`
 	Artwork string   `json:"artwork,omitempty"`
 	// ID is the track's public media ID (for example sp:abc or yt:abc),
-	// never a local file or server path. An older MixMusic tells none;
+	// never a local file or server path. An older MixYun tells none;
 	// Entry remains the queue's identity.
 	ID string `json:"id,omitempty"`
 	// Entry names the track's entry in the queue, for the commands on the
-	// queue: an older MixMusic tells none.
+	// queue: an older MixYun tells none.
 	Entry string `json:"entry,omitempty"`
 }
 

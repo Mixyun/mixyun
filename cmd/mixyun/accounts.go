@@ -11,10 +11,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("accounts", 10, (*shell).accountSettings) }
@@ -135,7 +135,7 @@ func (s *shell) spotifyAccount(sp app.SpotifyAccount) {
 	})
 }
 
-// signOutOfSpotify asks, then has MixMusic forget the Spotify sign-in.
+// signOutOfSpotify asks, then has MixYun forget the Spotify sign-in.
 func (s *shell) signOutOfSpotify() {
 	s.ask(locales.AccountSettingsSpotifySignOutTitle(), locales.AccountSettingsSpotifySignOutBody(), locales.AccountSettingsSignOut(), func() {
 		s.account("spotify", "", func(context.Context) error { return s.svc.Accounts.SpotifyLogout() })

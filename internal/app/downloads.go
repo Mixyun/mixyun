@@ -9,10 +9,10 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // Downloads keeps the tracks the user chose to play without the network,
@@ -122,7 +122,7 @@ func (d *Downloads) Default() string { return d.a.defaultDownloads() }
 func (d *Downloads) OpenFolder() error {
 	dir := d.a.downloads.Folder()
 	if dir == "" {
-		return errors.New("Mixyun keeps no downloads here")
+		return errors.New("MixYun keeps no downloads here")
 	}
 	return mygo.Shell.OpenPath(dir)
 }
@@ -130,7 +130,7 @@ func (d *Downloads) OpenFolder() error {
 // ChooseFolder asks the user for a folder to move the downloads to, over
 // parent: "" when they chose none. It waits for their answer.
 func (d *Downloads) ChooseFolder(parent *mygo.Window) (string, error) {
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: parent, Title: "Choose where Mixyun keeps downloads",
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: parent, Title: "Choose where MixYun keeps downloads",
 		Directory: true, CreateDirectories: true, DefaultPath: d.Folder()})
 	if err != nil || len(paths) == 0 {
 		return "", err

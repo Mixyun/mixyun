@@ -5,7 +5,7 @@ package main
 // button on the now playing page and a command away.
 
 import (
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // highlightButton jumps to the highlight of the track that plays, when it

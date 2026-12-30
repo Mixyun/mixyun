@@ -12,8 +12,8 @@ import (
 // version is the protocol's, which hello and discovery tell.
 const version = 1
 
-// alpn is the protocol TLS agrees on, so that a connection is MixMusic's.
-const alpn = "mixmusic-remote/1"
+// alpn is the protocol TLS agrees on, so that a connection is MixYun's.
+const alpn = "mixyun-remote/1"
 
 // maxMessage bounds a message, in bytes.
 const maxMessage = 1 << 20
@@ -59,10 +59,10 @@ var (
 	// ErrLost: it stopped answering.
 	ErrLost = errors.New("that computer stopped answering")
 	// ErrVersion: it speaks another version of the protocol.
-	ErrVersion = errors.New("that computer's Mixyun is of another version: update both")
-	// ErrOlder: it speaks this version, but its MixMusic is older, and
+	ErrVersion = errors.New("that computer's MixYun is of another version: update both")
+	// ErrOlder: it speaks this version, but its MixYun is older, and
 	// can't do what was asked, which its welcome doesn't tell.
-	ErrOlder = errors.New("that computer's Mixyun is older, and can't do that: update it")
+	ErrOlder = errors.New("that computer's MixYun is older, and can't do that: update it")
 )
 
 // errOf is the error of a reason the other computer gave.
@@ -97,7 +97,7 @@ type message struct {
 	Name    string `json:"name,omitempty"`
 	Version int    `json:"version,omitempty"`
 	// hello and welcome: what the computer can do beyond the version, as
-	// FeatureQueue. An older MixMusic tells none.
+	// FeatureQueue. An older MixYun tells none.
 	Features []string `json:"features,omitempty"`
 	// refused and failed: why.
 	Reason string `json:"reason,omitempty"`

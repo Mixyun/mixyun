@@ -1,18 +1,18 @@
 # Plugins
 <!-- docs: group=make order=20 -->
 
-A plugin adds to Mixyun: a page, a command, an item in the menu of every
+A plugin adds to MixYun: a page, a command, an item in the menu of every
 track, a widget on the
 [now playing page](getting-started.md#up-next-lyrics-and-now-playing). It
 is a folder holding a manifest
 and an ES module, written in TypeScript and compiled to the JavaScript
-Mixyun runs:
+MixYun runs:
 
 ```
 my-plugin/
 ├── plugin.json
 ├── index.ts    the plugin
-└── index.js    what it compiles to, which MixMusic runs
+└── index.js    what it compiles to, which MixYun runs
 ```
 
 ```json
@@ -30,14 +30,14 @@ my-plugin/
 ```
 
 `api` is the version of the plugin API the plugin is written for: 2, that
-of Mixyun's own interface. A plugin may also declare `apiMin` and `apiMax`,
+of MixYun's own interface. A plugin may also declare `apiMin` and `apiMax`,
 the range of plugin API versions it runs on; without them it runs on `api`
-only. Mixyun refuses to install or start a plugin whose range does not
+only. MixYun refuses to install or start a plugin whose range does not
 include its own plugin API, saying which version it needs or supports.
 Plugins written for the web interface of MixMusic 0.4 and before need their
 author to move them to the API of this page.
 
-`permissions` declare what the plugin may do, and Mixyun enforces them: a
+`permissions` declare what the plugin may do, and MixYun enforces them: a
 call to an API the plugin did not ask for throws. `playback` controls the
 player and its state, events and analyser; `network` reaches the internet
 through `fetch`, the catalog, lyrics providers and music sources; `storage`
@@ -49,13 +49,13 @@ shown before the user enables or installs the plugin.
 ## The module
 
 The module's default export is called with the API when the user enables
-the plugin, and may return a function Mixyun calls when it stops it: when
-the user turns it off, updates or removes it, and as Mixyun quits:
+the plugin, and may return a function MixYun calls when it stops it: when
+the user turns it off, updates or removes it, and as MixYun quits:
 
 ```ts
-import type { MixMusicAPI } from "./sdk"; // sdk/index.d.ts, copied beside it
+import type { MixYunAPI } from "./sdk"; // sdk/index.d.ts, copied beside it
 
-export default function activate(api: MixMusicAPI) {
+export default function activate(api: MixYunAPI) {
   api.commands.register({
     id: "shout",
     title: "Shout what plays",
@@ -78,26 +78,26 @@ Everything a plugin adds through the API (pages, sidebar items, commands,
 track actions, widgets and listeners) is removed for it when it stops, and
 its timers stop: return a function only for what else you started.
 
-Make that function quick, and have it do its work at once. Mixyun waits
+Make that function quick, and have it do its work at once. MixYun waits
 3 seconds for it, then interrupts it; as it quits, it waits 3 seconds for
 all the plugins together, then ends. What the function keeps with
-`api.storage` is saved, even as Mixyun quits, but nothing else it starts
+`api.storage` is saved, even as MixYun quits, but nothing else it starts
 that takes time finishes: the plugin has stopped, so the promises the API
 gives never settle and an `await` goes no further, its requests (`fetch`,
 `api.catalog`) are cancelled, and its timers never fire. To keep several
 values, call `api.storage.set` for each without awaiting it.
 
-A plugin runs in a JavaScript engine of Mixyun's own, not in a browser:
+A plugin runs in a JavaScript engine of MixYun's own, not in a browser:
 the language is all there, with `async` functions, classes and the rest, as
 are `console`, `setTimeout`, `setInterval`, `queueMicrotask`,
 `performance.now()`, `atob`, `btoa` and `fetch`, but not the DOM, `localStorage` or
 `window`. The module may import the plugin's own files, as
 `import { helper } from "./helper.js"`, and nothing else. `console.log`
-writes to Mixyun's log, `mixmusic.log` in its logs folder.
+writes to MixYun's log, `mixyun.log` in its logs folder.
 
 ### Execution limits and recovery
 
-Keep activation and callbacks short. Mixyun gives a plugin 10 seconds per
+Keep activation and callbacks short. MixYun gives a plugin 10 seconds per
 turn of its event loop, including the microtasks that run before control
 returns to the host. Waiting for a network request or a timer between turns
 doesn't use this budget. Music source requests have a separate 30-second
@@ -121,18 +121,18 @@ available after these operation failures. The limits apply at the host
 boundary; JavaScript allocations inside a plugin still use process memory.
 
 A plugin can have up to 1,024 callbacks waiting in its queue. If another
-callback would overflow the queue, or a turn times out, Mixyun stops that
+callback would overflow the queue, or a turn times out, MixYun stops that
 instance and removes its sources and interface entries. Other plugins keep
 running. A stopped instance discards pending callbacks. Save important
 state as it changes: an interrupted script may never run its cleanup.
 
 Check the failure in **Settings → Plugins**. After fixing the problem,
 reload the plugins, turn the plugin off and on, or install an updated
-version. Mixyun leaves a failed version stopped until a retry or update.
+version. MixYun leaves a failed version stopped until a retry or update.
 
 ### From TypeScript to JavaScript
 
-Mixyun runs JavaScript, so a plugin ships what its TypeScript compiles
+MixYun runs JavaScript, so a plugin ships what its TypeScript compiles
 to: `"main"` and `"files"` name `index.js`, and `index.ts` stays with its
 source, as the registry leaves it out. Any compiler that keeps the module an
 ES module does; with TypeScript's own:
@@ -152,13 +152,13 @@ JavaScript straight away too: the same module, without the types.
 
 [sdk/index.d.ts](../sdk/index.d.ts) types the whole API; copy it next to your
 plugin and import its types, as above, or in a JavaScript plugin point your
-editor at it with a JSDoc `@param {import("./sdk").MixMusicAPI} api`.
+editor at it with a JSDoc `@param {import("./sdk").MixYunAPI} api`.
 A track that is a podcast's episode has an `episode`, with its show, and
 its artists name the show.
 
 | object | what it gives |
 |---|---|
-| `api.player` | the state of the player (`state()`, with the `speed` the track plays at), the transport, the queue (`playTracks`, `playNext`, `enqueue`), events (`on("trackchange" \| "statechange" \| "progress" \| "queuechange")`) and the `analyser()` of what plays, which has the reading methods of the web's AnalyserNode: Mixyun's own player, and on Windows Spotify too, in Mixyun or the Spotify app on this computer, and on macOS 14.2 and later Spotify in Mixyun, once macOS allowed it. While Settings › Content skips the songs YouTube labels as made with AI, the player passes over them in what plugins queue too, but the track `playTracks` starts from, and one queued by itself |
+| `api.player` | the state of the player (`state()`, with the `speed` the track plays at), the transport, the queue (`playTracks`, `playNext`, `enqueue`), events (`on("trackchange" \| "statechange" \| "progress" \| "queuechange")`) and the `analyser()` of what plays, which has the reading methods of the web's AnalyserNode: MixYun's own player, and on Windows Spotify too, in MixYun or the Spotify app on this computer, and on macOS 14.2 and later Spotify in MixYun, once macOS allowed it. While Settings › Content skips the songs YouTube labels as made with AI, the player passes over them in what plugins queue too, but the track `playTracks` starts from, and one queued by itself |
 | `api.catalog` | search both services, and read albums, artists, playlists, radios and lyrics, with how far the user moved them (`offsetMs`); while Settings › Content skips the songs the user dislikes, radios leave them out |
 | `api.library` | liked and disliked songs (`isLiked`, `setLiked`, `isDisliked`, `setDisliked`), and the user's mixes; while Settings › Content skips disliked songs, `api.player.next()` passes over them as Next does, and they never fire `trackchange` |
 | `api.ui` | `toast`, `navigate`, `theme`, `addSidebarItem`, `addPage`, `addTrackAction`, `addWidget`, and the elements pages show |
@@ -182,7 +182,7 @@ disabling the plugin unregisters it and drops prepared audio handles.
 Pass one `SourceRegistration` object to `api.sources.register`. Field order
 is immaterial. Omit unsupported callbacks. Group account operations under
 `auth`, QR operations under `auth.qr` and personal collections under `library`.
-Mixyun checks types, permissions and callback dependencies before publishing
+MixYun checks types, permissions and callback dependencies before publishing
 the source. Diagnostics list effective operations (for example, when both
 metadata readers exist, only `metadataBatch` is used).
 
@@ -254,7 +254,7 @@ surfaces on hosts that expose `api.sources.nativeSlots`:
 - `roamTags()` can offer extra labels, and `roam(tag)` provides candidates for
   both the host's built-in and contributed tags. `liked` is the special tag for
   personal favorites. Return an empty list for tags the source cannot serve.
-  Mixyun ranks the shared pool and applies its recommendation preferences.
+  MixYun ranks the shared pool and applies its recommendation preferences.
   The personal mix never sends the tag `personal` or the listener's profile
   to a plugin. It picks a seed from that source's local likes and recent
   plays, falling back to a saved track from the same service. It calls
@@ -497,7 +497,7 @@ returned function removes it sooner.
 
 A page and a widget show elements, which their `render` function sets on
 the view it gets, and sets again when they change; it may return a
-function Mixyun calls when the page closes, or before it renders the
+function MixYun calls when the page closes, or before it renders the
 page again:
 
 ```js
@@ -519,12 +519,12 @@ api.ui.addPage({
 });
 ```
 
-The page lives at `/plugin/<plugin id>/<name>` and gets Mixyun's giant
+The page lives at `/plugin/<plugin id>/<name>` and gets MixYun's giant
 title; a widget shows on the now playing page, under the lyrics, with its
 title. Refreshing the page (F5, or ⇧⌘R on macOS) renders it again, and
 the widgets shown: the function `render` returned runs, then `render`,
 as when the user leaves the page and comes back, but what the view
-showed stays until `render` sets it anew. Elements take the theme's colours and type, as Mixyun's own pages
+showed stays until `render` sets it anew. Elements take the theme's colours and type, as MixYun's own pages
 do. `icon` is the SVG of a 24×24 icon drawn in `currentColor`.
 
 | element | what it shows |
@@ -605,6 +605,6 @@ api.ui.addTrackAction({
 ## Share it
 
 Submit community plugins to
-[Mixyun/plugins](https://github.com/Mixyun/plugins)
-to publish them in Mixyun's default marketplace, or see
+[mixyun/plugins](https://github.com/mixyun/plugins)
+to publish them in MixYun's default marketplace, or see
 [community/README.md](../community/README.md) for in-repo reference add-ons.

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/browser"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/browser"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // browserSignInTimeout is how long signing in through a browser waits for
@@ -24,7 +24,7 @@ type BrowserSignIn struct {
 	SignIn func(ctx context.Context, b browser.Browser, opts browser.Options) ([]*http.Cookie, error)
 }
 
-// browsers returns the way MixMusic finds the browsers and signs in with
+// browsers returns the way MixYun finds the browsers and signs in with
 // them: the options', or the system's.
 func (a *App) browsers() BrowserSignIn {
 	var b BrowserSignIn
@@ -41,7 +41,7 @@ func (a *App) browsers() BrowserSignIn {
 }
 
 // YouTubeSignInBrowsers returns the browsers installed on this computer
-// that MixMusic can open to sign in to YouTube Music, each with a profile
+// that MixYun can open to sign in to YouTube Music, each with a profile
 // of its own: Firefox and Zen, as found.
 func (s *Accounts) YouTubeSignInBrowsers() []YouTubeBrowser {
 	var list []YouTubeBrowser
@@ -52,23 +52,23 @@ func (s *Accounts) YouTubeSignInBrowsers() []YouTubeBrowser {
 }
 
 // YouTubeBrowserLogin opens a browser of YouTubeSignInBrowsers with a new,
-// empty profile of its own, at YouTube Music's sign-in, and signs MixMusic
+// empty profile of its own, at YouTube Music's sign-in, and signs MixYun
 // in with the session the user signs in to there. Once they did, the
 // browser closes and its profile is deleted, as when they close it first,
 // when ctx is cancelled, or after browserSignInTimeout. The user's own
-// profiles are never read. Of the session's cookies, MixMusic keeps those
+// profiles are never read. Of the session's cookies, MixYun keeps those
 // of YouTube Music, as the sign-in window does.
 func (s *Accounts) YouTubeBrowserLogin(ctx context.Context, id string) (AccountsStatus, error) {
 	ways := s.a.browsers()
 	found := ways.Find()
 	i := slices.IndexFunc(found, func(b browser.Browser) bool { return b.ID == id })
 	if i < 0 {
-		return AccountsStatus{}, fmt.Errorf("Mixyun no longer finds %q on this computer", id)
+		return AccountsStatus{}, fmt.Errorf("MixYun no longer finds %q on this computer", id)
 	}
 	b := found[i]
 	wait, cancel := context.WithTimeout(ctx, browserSignInTimeout)
 	defer cancel()
-	// MixMusic quitting meanwhile ends the browser at once.
+	// MixYun quitting meanwhile ends the browser at once.
 	defer s.a.OnFlush(browser.KillAll)()
 	cookies, err := ways.SignIn(wait, b, browser.Options{
 		URL: youtubeSignInURL,
@@ -84,7 +84,7 @@ func (s *Accounts) YouTubeBrowserLogin(ctx context.Context, id string) (Accounts
 	case errors.Is(err, context.DeadlineExceeded):
 		return AccountsStatus{}, worded("signing in to YouTube Music took too long; try again", err)
 	case err != nil:
-		return AccountsStatus{}, fmt.Errorf("Mixyun couldn't open %s: %w", b.Name, err)
+		return AccountsStatus{}, fmt.Errorf("MixYun couldn't open %s: %w", b.Name, err)
 	}
 	return s.a.youtubeSignIn(ctx, youtubeMusicCookies(cookies, time.Now()))
 }

@@ -11,21 +11,21 @@ import (
 	"time"
 )
 
-// Flag is the argument that runs MixMusic as the command an assistant
-// starts: MixMusic --mcp.
+// Flag is the argument that runs MixYun as the command an assistant
+// starts: MixYun --mcp.
 const Flag = "--mcp"
 
-// ErrUnreachable is why Relay can't reach MixMusic: it doesn't run, or AI
+// ErrUnreachable is why Relay can't reach MixYun: it doesn't run, or AI
 // assistants are off.
-var ErrUnreachable = errors.New("Mixyun isn't open, or Let AI assistants control Mixyun is off in its Settings › Desktop")
+var ErrUnreachable = errors.New("MixYun isn't open, or Let AI assistants control MixYun is off in its Settings › Desktop")
 
 // dialWait is how long Relay waits for the server to answer.
 const dialWait = 5 * time.Second
 
 // Relay connects the assistant that started this process, which speaks
-// on in and out, to the server of the MixMusic whose data folder is dir.
+// on in and out, to the server of the MixYun whose data folder is dir.
 // It passes on each side's lines to the other until either closes: the
-// assistant, by closing in; MixMusic, by ending the session, as when AI
+// assistant, by closing in; MixYun, by ending the session, as when AI
 // assistants are turned off, which ends this process, and the session on
 // the assistant's side.
 func Relay(dir string, in io.Reader, out io.Writer) error {
@@ -47,16 +47,16 @@ func Relay(dir string, in io.Reader, out io.Writer) error {
 	line, err := br.ReadSlice('\n')
 	var w welcome
 	if err != nil || json.Unmarshal(line, &w) != nil {
-		// Another program took the port MixMusic left.
+		// Another program took the port MixYun left.
 		return ErrUnreachable
 	}
 	if !w.OK {
-		return fmt.Errorf("Mixyun refused the assistant: %s", w.Error)
+		return fmt.Errorf("MixYun refused the assistant: %s", w.Error)
 	}
 	_ = conn.SetDeadline(time.Time{})
 	go func() {
 		_, _ = io.Copy(conn, in)
-		// The assistant is done: MixMusic ends the session, which ends
+		// The assistant is done: MixYun ends the session, which ends
 		// the copy below.
 		if tc, ok := conn.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
@@ -64,7 +64,7 @@ func Relay(dir string, in io.Reader, out io.Writer) error {
 			conn.Close()
 		}
 	}()
-	// The session ends as MixMusic closes the connection, which the
+	// The session ends as MixYun closes the connection, which the
 	// system may tell as a reset rather than its end.
 	_, _ = io.Copy(out, br)
 	return nil

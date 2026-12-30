@@ -16,7 +16,7 @@ type Track struct {
 	// Duration is the length of the track, or 0 when it is not known. In
 	// JSON it is a number of nanoseconds.
 	Duration time.Duration `json:"duration,omitempty"`
-	// ID is MixMusic's ID of the track, as "yt:…", which no service hears:
+	// ID is MixYun's ID of the track, as "yt:…", which no service hears:
 	// what the app keeps of a service's answers about the track goes by it.
 	ID string `json:"id,omitempty"`
 	// Service is the domain of the service the track plays from, as

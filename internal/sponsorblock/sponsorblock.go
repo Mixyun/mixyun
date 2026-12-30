@@ -1,7 +1,7 @@
 // Package sponsorblock asks SponsorBlock, the open, crowdsourced database
 // of the parts of YouTube videos, which parts of a video it marks: sponsor
 // reads, intros, the parts of music videos without music and the like, and
-// its highlight (#548). MixMusic only reads it: it never sends parts or
+// its highlight (#548). MixYun only reads it: it never sends parts or
 // votes.
 //
 // A lookup never names the video: it sends the first 4 hex characters of
@@ -33,9 +33,9 @@ const ServerURL = "https://sponsor.ajay.app"
 // that use its data, which is under CC BY-NC-SA 4.0.
 const Credit = "Uses SponsorBlock data licensed under CC BY-NC-SA 4.0 from https://sponsor.ajay.app/."
 
-// License is the notice of SponsorBlock's data, for the licenses MixMusic
+// License is the notice of SponsorBlock's data, for the licenses MixYun
 // lists.
-const License = `The parts of videos MixMusic skips, and their highlights, come from
+const License = `The parts of videos MixYun skips, and their highlights, come from
 SponsorBlock (https://sponsor.ajay.app/), the crowdsourced database of
 Ajay Ramachandran and its contributors.
 
@@ -46,7 +46,7 @@ SponsorBlock's API and database are under the Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 International license:
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-MixMusic doesn't change the data it reads: it only leaves out parts that
+MixYun doesn't change the data it reads: it only leaves out parts that
 don't fit the audio that plays, and joins parts that overlap.
 `
 
@@ -83,7 +83,7 @@ const (
 	Highlight Kind = "poi_highlight"
 )
 
-// Kinds are the kinds of parts MixMusic skips, in the order the settings
+// Kinds are the kinds of parts MixYun skips, in the order the settings
 // list them.
 var Kinds = []Kind{NonMusic, Sponsor, SelfPromo, Interaction, Intro, Outro, Preview, Hook, Filler}
 
@@ -122,7 +122,7 @@ func (k Kind) Part() string {
 	return "a part"
 }
 
-// Known reports whether k is a kind MixMusic skips.
+// Known reports whether k is a kind MixYun skips.
 func (k Kind) Known() bool { return slices.Contains(Kinds, k) }
 
 // Segment is a part of a video SponsorBlock marks, or its highlight, whose
@@ -143,7 +143,7 @@ type Client struct {
 }
 
 // New returns a client introducing itself as userAgent, through the
-// system's proxy, as MixMusic's other requests go.
+// system's proxy, as MixYun's other requests go.
 func New(userAgent string) *Client {
 	return &Client{HTTP: &http.Client{Timeout: timeout}, UserAgent: userAgent}
 }
@@ -167,7 +167,7 @@ func Prefix(videoID string) string {
 }
 
 // Segments asks server, SponsorBlock's own when "", which parts of the
-// video videoID it marks, of the kinds MixMusic skips, and its highlight,
+// video videoID it marks, of the kinds MixYun skips, and its highlight,
 // in their order: none for a video with none, which isn't an error. The
 // answer holds the parts of every video of the hash prefix: only the
 // video's are kept.
@@ -214,7 +214,7 @@ func (c *Client) Segments(ctx context.Context, server, videoID string) ([]Segmen
 }
 
 // parse returns the parts of videoID that an answer of its hash prefix
-// holds, in their order: those of the kinds MixMusic skips, and its
+// holds, in their order: those of the kinds MixYun skips, and its
 // highlight, that make sense.
 func parse(body []byte, videoID string) ([]Segment, error) {
 	var ans answer

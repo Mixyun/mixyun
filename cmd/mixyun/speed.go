@@ -6,10 +6,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // speedSteps are the speeds the speed button's menu offers, which its
@@ -44,7 +44,7 @@ func (s *shell) setSpeed(v float64) {
 }
 
 // speedLocked tells why the speed of what plays can't change, or "" when
-// it can: Spotify's players, in MixMusic or on Spotify Connect, play its
+// it can: Spotify's players, in MixYun or on Spotify Connect, play its
 // tracks and episodes at their own speed, as a live stream plays as it's
 // broadcast. A Spotify track not on its device yet, as it loads, goes
 // there, unless Spotify tracks play from YouTube Music.

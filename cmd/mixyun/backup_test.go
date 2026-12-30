@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestPhoneBackupRoundTrip(t *testing.T) {
@@ -43,7 +43,7 @@ func TestPhoneBackupRoundTrip(t *testing.T) {
 }
 
 // TestBackupSettings exports a backup from Settings › Cloud sync, imports it
-// back, which asks first and starts Mixyun again, and refuses a file that
+// back, which asks first and starts MixYun again, and refuses a file that
 // isn't one, without starting again.
 func TestBackupSettings(t *testing.T) {
 	var restarts atomic.Int32
@@ -78,9 +78,9 @@ func TestBackupSettings(t *testing.T) {
 	until(t, s, tt, "the question", func() bool { return tt.HasText("import and restart") })
 	click(t, s, tt, "import and restart")
 	until(t, s, tt, "the refusal", func() bool {
-		return slices.ContainsFunc(tt.Texts(), func(text string) bool { return strings.Contains(text, "isn't a backup of Mixyun") })
+		return slices.ContainsFunc(tt.Texts(), func(text string) bool { return strings.Contains(text, "isn't a backup of MixYun") })
 	})
 	if restarts.Load() != 1 {
-		t.Error("a bad file started Mixyun again")
+		t.Error("a bad file started MixYun again")
 	}
 }

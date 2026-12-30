@@ -1,4 +1,4 @@
-// Package datalock coordinates exclusive ownership of Mixyun's data folder
+// Package datalock coordinates exclusive ownership of MixYun's data folder
 // between the desktop app and mixyun-tui using OS file locks (flock on Unix,
 // LockFileEx on Windows) plus an instance metadata file.
 package datalock
@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 
 // ErrLocked is returned by Acquire when another process already holds the data
 // directory lock.
-var ErrLocked = errors.New("data directory is already in use by another Mixyun process")
+var ErrLocked = errors.New("data directory is already in use by another MixYun process")
 
 // Info describes the running process that holds the data directory lock.
 type Info struct {
@@ -37,7 +37,7 @@ type Info struct {
 	StartedAt  time.Time `json:"startedAt,omitempty"`
 }
 
-// Lock represents an active exclusive lock on a Mixyun data directory.
+// Lock represents an active exclusive lock on a MixYun data directory.
 type Lock struct {
 	mu       sync.Mutex
 	dir      string

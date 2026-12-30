@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // These are the parts cache's times; tests shorten some.
@@ -162,7 +162,7 @@ func (c *partCache) run(server, videoID string, call *partCall) {
 	now := c.now()
 	switch {
 	case err != nil:
-		log.Printf("mixmusic: asking SponsorBlock for the parts of %s: %v", videoID, err)
+		log.Printf("mixyun: asking SponsorBlock for the parts of %s: %v", videoID, err)
 		if k, ok := c.found[videoID]; ok {
 			call.parts = segmentsOf(k)
 			return
@@ -226,7 +226,7 @@ func (c *partCache) save() {
 	}
 	c.mu.Unlock()
 	if err := c.file.Set(out); err != nil {
-		log.Printf("mixmusic: keeping the parts SponsorBlock marks: %v", err)
+		log.Printf("mixyun: keeping the parts SponsorBlock marks: %v", err)
 	}
 }
 

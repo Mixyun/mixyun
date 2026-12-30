@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds MixMusic for Android with `mygo build`, given its arguments, and
+# Builds MixYun for Android with `mygo build`, given its arguments, and
 # tries again when Gradle couldn't download what the build needs: Maven
 # Central, Google's repository and Gradle's refuse a busy runner for a
 # while ("429 Too Many Requests"). It tries for about 45 minutes, as

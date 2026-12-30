@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// OnFlush has fn save at once what a window holds back, as MixMusic quits
+// OnFlush has fn save at once what a window holds back, as MixYun quits
 // or the system suspends it, until cancel. It runs on the main thread.
 func (a *App) OnFlush(fn func()) (cancel func()) {
 	f := &fn
@@ -30,7 +30,7 @@ func (a *App) OnQuit(fn func()) {
 // Close waits for the downloads, the covers fetched beside the app's
 // callers and the scrobblers' sends to stop, then saves at once what waits to be saved, as flush
 // does. It is for an app whose folders go as it ends, as a test's do, once
-// its player closed: MixMusic itself quits with flush, which waits on none
+// its player closed: MixYun itself quits with flush, which waits on none
 // of them.
 func (a *App) Close() {
 	a.downloads.Close()
@@ -64,12 +64,12 @@ func (a *App) flush() {
 // SavePending writes pending changes to disk, starting with what the windows
 // hold back, then the queue and the volume, the index of the downloads,
 // where episodes were left,
-// then settings.json where it holds no settings MixMusic can read: gone,
+// then settings.json where it holds no settings MixYun can read: gone,
 // or with a mistake, which is kept as settings.json.broken, so that the
 // next start doesn't fall back to the settings of a new install. The
 // windows go first, as the main window saves the settings it changed,
 // whose volume may be older than the player's. It runs on the main thread
-// as MixMusic quits, or as the system suspends it (lifecycle.go), and
+// as MixYun quits, or as the system suspends it (lifecycle.go), and
 // never waits on the player's goroutine, which may wait on the main
 // thread itself.
 func (a *App) SavePending() {
@@ -84,11 +84,11 @@ func (a *App) SavePending() {
 	}
 	a.downloads.Flush()
 	if err := a.positions.Flush(); err != nil {
-		log.Printf("mixmusic: keeping where episodes were left: %v", err)
+		log.Printf("mixyun: keeping where episodes were left: %v", err)
 	}
 	a.labels.save()
 	a.parts.save()
 	if err := a.settings.Flush(); err != nil {
-		log.Printf("mixmusic: saving settings.json: %v", err)
+		log.Printf("mixyun: saving settings.json: %v", err)
 	}
 }

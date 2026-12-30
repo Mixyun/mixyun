@@ -11,8 +11,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // songsRead reads all the songs of an artist, giving each the new ones as

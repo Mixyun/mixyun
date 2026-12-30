@@ -1,4 +1,4 @@
-// Package listenbrainz scrobbles what MixMusic plays to ListenBrainz, or to
+// Package listenbrainz scrobbles what MixYun plays to ListenBrainz, or to
 // a server that speaks its API, as a ListenBrainz of the user's own or
 // Maloja.
 //
@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // DefaultServer is ListenBrainz's own API.
@@ -84,7 +84,7 @@ type Client struct {
 	// Server is the API's address, without the /1/ of its version:
 	// DefaultServer, or a server of the user's.
 	Server string
-	// UserAgent introduces MixMusic, and Version is its version, which
+	// UserAgent introduces MixYun, and Version is its version, which
 	// the listens tell.
 	UserAgent string
 	Version   string
@@ -104,7 +104,7 @@ type Client struct {
 
 // New returns a client of the server at the address server, as
 // ParseServer gives it, which introduces itself as userAgent and tells
-// MixMusic's version.
+// MixYun's version.
 func New(server, userAgent, version string) *Client {
 	return &Client{Server: server, UserAgent: userAgent, Version: version, HTTP: &http.Client{Timeout: 20 * time.Second}, Gap: minGap}
 }

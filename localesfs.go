@@ -1,6 +1,6 @@
-// Package mixmusic embeds shared non-MyGo data assets (such as locale JSON
+// Package mixyun embeds shared non-MyGo data assets (such as locale JSON
 // catalogs) so binaries like mixyun-tui can read them without importing MyGo.
-package mixmusic
+package mixyun
 
 import "embed"
 

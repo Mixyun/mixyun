@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 func watchNotices(t *testing.T, b *StandaloneBackend) <-chan player.Notice {

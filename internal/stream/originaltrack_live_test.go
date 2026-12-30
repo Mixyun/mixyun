@@ -12,12 +12,12 @@ import (
 // TestLiveYTDLPOriginalTrack runs yt-dlp, signed out, over a video dubbed
 // in 23 languages with each quality's selector, and checks it prints the
 // original track's format, of language preference 10. It runs with
-// MIXMUSIC_LIVE=1 and a yt-dlp on the PATH:
+// MIXYUN_LIVE=1 and a yt-dlp on the PATH:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/stream -run LiveYTDLPOriginalTrack -v
+//	MIXYUN_LIVE=1 go test ./internal/stream -run LiveYTDLPOriginalTrack -v
 func TestLiveYTDLPOriginalTrack(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to test against YouTube")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to test against YouTube")
 	}
 	path, err := exec.LookPath("yt-dlp")
 	if err != nil {

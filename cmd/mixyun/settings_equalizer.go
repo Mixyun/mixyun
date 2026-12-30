@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // eqPresets are the equalizer's presets, the web interface's, by id: the
@@ -54,7 +54,7 @@ func eqPresetLabel(id string) string {
 
 func init() { addSettings("audio", 20, (*shell).equalizerSettings) }
 
-// equalizerSettings shape the sound of what MixMusic plays itself.
+// equalizerSettings shape the sound of what MixYun plays itself.
 func (s *shell) equalizerSettings() {
 	k := &s.lk
 	eq := &s.set.Equalizer

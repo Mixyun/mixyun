@@ -8,11 +8,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/remote/remotetest"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote/remotetest"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // remoteTiming is the protocol's timing in these tests.
@@ -111,11 +111,11 @@ func TestRemoteInDevicesMenu(t *testing.T) {
 	lap.drain()
 	tt.Frame()
 	click(t, lap, tt, "Cast to a device")
-	want := []string{"This computer", "-", "Desktop · Mixyun"}
+	want := []string{"This computer", "-", "Desktop · MixYun"}
 	if got := tt.Menu(); !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem("Desktop · Mixyun"); err != nil {
+	if err := tt.ChooseMenuItem("Desktop · MixYun"); err != nil {
 		t.Fatal(err)
 	}
 	lap.drain()

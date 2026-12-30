@@ -1,7 +1,7 @@
 package app
 
 // Remote control (#353): Settings › Remote control lets the other
-// MixMusic apps on the network find this computer, pair with it by a code
+// MixYun apps on the network find this computer, pair with it by a code
 // it shows, and control what it plays (remotehost.go); and this computer
 // finds the others, pairs with them and controls them, from the page of
 // each (remotecontrol.go). internal/remote is the protocol;
@@ -25,10 +25,10 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // RemoteOptions configure remote control in place of the network and the
@@ -200,7 +200,7 @@ func (a *App) identity(wait bool) (*remote.Identity, error) {
 	if id := r.id.Load(); id != nil {
 		return id, nil
 	}
-	// What runs of remote control, on either side, ends as MixMusic
+	// What runs of remote control, on either side, ends as MixYun
 	// quits.
 	r.flushing.Do(func() { a.OnFlush(a.closeRemote) })
 	if o := a.opts.Remote; o != nil && o.Identity != nil {
@@ -227,7 +227,7 @@ func (a *App) identity(wait bool) (*remote.Identity, error) {
 			r.id.Store(id)
 			return id, nil
 		}
-		log.Printf("mixmusic: the remote control key doesn't read (%v): making another, which the computers paired don't know", err)
+		log.Printf("mixyun: the remote control key doesn't read (%v): making another, which the computers paired don't know", err)
 	} else if !errors.Is(err, mygo.ErrSecretNotFound) {
 		return nil, fmt.Errorf("reading this computer's key: %w", err)
 	}
@@ -298,7 +298,7 @@ func (rc *Remote) Forget(id string) error {
 	if gone.ID == "" {
 		return nil
 	}
-	log.Printf("mixmusic: remote control: forgot %s", gone.Name)
+	log.Printf("mixyun: remote control: forgot %s", gone.Name)
 	r := &a.remote
 	r.mu.Lock()
 	server := r.server
@@ -368,7 +368,7 @@ func (a *App) unkeepPaired(key remote.Fingerprint, was []PairedComputer) {
 		return nil
 	})
 	if err != nil {
-		log.Printf("mixmusic: remote control: dropping the pairing that didn't finish: %v", err)
+		log.Printf("mixyun: remote control: dropping the pairing that didn't finish: %v", err)
 	}
 }
 
@@ -416,7 +416,7 @@ func (a *App) startRemote() error {
 	srv := &remote.Server{Identity: id, Name: o.Name, Host: remoteHost{a}, Timing: o.Timing}
 	go func() {
 		if err := srv.Serve(ln); err != nil {
-			log.Printf("mixmusic: remote control: %v", err)
+			log.Printf("mixyun: remote control: %v", err)
 		}
 	}()
 	port := 0
@@ -429,7 +429,7 @@ func (a *App) startRemote() error {
 		return fmt.Errorf("remote control can't announce this computer on the network: %w", err)
 	}
 	r.server, r.unannounce = srv, stop
-	log.Printf("mixmusic: remote control: on, at port %d, as %s", port, o.Name)
+	log.Printf("mixyun: remote control: on, at port %d, as %s", port, o.Name)
 	return nil
 }
 
@@ -450,7 +450,7 @@ func (a *App) stopRemote() {
 	}
 	if srv != nil {
 		srv.Close()
-		log.Print("mixmusic: remote control: off")
+		log.Print("mixyun: remote control: off")
 	}
 }
 
@@ -481,14 +481,14 @@ func (a *App) StartLocalRemote() (string, error) {
 	}
 	go func() {
 		if err := srv.Serve(ln); err != nil {
-			log.Printf("mixmusic: local remote control: %v", err)
+			log.Printf("mixyun: local remote control: %v", err)
 		}
 	}()
 	r.localServer = srv
 	return ln.Addr().String(), nil
 }
 
-// closeRemote stops remote control on both sides, as MixMusic quits.
+// closeRemote stops remote control on both sides, as MixYun quits.
 func (a *App) closeRemote() {
 	a.stopRemote()
 	r := &a.remote
@@ -513,7 +513,7 @@ func (a *App) closeRemote() {
 func (a *App) watchRemote() {
 	if a.remoteKept().On {
 		if err := a.startRemote(); err != nil {
-			log.Printf("mixmusic: remote control: %v", err)
+			log.Printf("mixyun: remote control: %v", err)
 		}
 	}
 	go func() {

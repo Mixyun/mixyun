@@ -8,7 +8,7 @@ import (
 	"image/png"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // AuthHooks manages a source's single active account. The plugin keeps its

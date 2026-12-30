@@ -9,11 +9,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The details of a track that couldn't play (#351), as text: what the
@@ -143,7 +143,7 @@ func failureWhen(at, now time.Time) string {
 
 // failureReport is the details of a failure as text for an issue: the
 // track, where it comes from, when it failed, what was tried, and the
-// version of MixMusic and the system it ran on.
+// version of MixYun and the system it ran on.
 func failureReport(f player.Failure, info app.Info, pr privacy) string {
 	var b strings.Builder
 	b.WriteString(locales.FailureReportHead())

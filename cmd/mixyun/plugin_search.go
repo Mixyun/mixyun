@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // searchSourceInfo is one plugin source's scope data, captured with its

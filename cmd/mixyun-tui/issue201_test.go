@@ -6,17 +6,17 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func TestColdStartCLIPlayPluginTrackBeforeSources(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", dir)
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)

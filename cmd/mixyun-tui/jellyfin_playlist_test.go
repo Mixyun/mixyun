@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 type terminalPlaylistFixture struct {

@@ -14,15 +14,15 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/sharecard"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // Share, in the menu of a song, an album, a playlist or a mix, gives what
 // to send to a friend: the link to its page on its service, or to its pages
-// on both services for a Spotify song MixMusic found on YouTube Music too,
+// on both services for a Spotify song MixYun found on YouTube Music too,
 // and an image: a card with its cover, title and artist in the colours of
 // the theme, which the system's dialog saves as a PNG, square for a chat
 // or tall for a story. Lyrics have their own (lyricsshare.go). There is no
@@ -43,7 +43,7 @@ type shareTarget struct {
 	onService func(m *ui.Menu)
 }
 
-// songShare is the share of the song t: its link, and where MixMusic
+// songShare is the share of the song t: its link, and where MixYun
 // matched it on YouTube Music, that one too.
 func (s *shell) songShare(t media.Track) shareTarget {
 	out := shareTarget{kind: locales.ShareKindSong(), title: t.Title, subtitle: names(t.Artists), art: t.Artwork}
@@ -167,7 +167,7 @@ func (k *look) cardColors() sharecard.Colors {
 	return sharecard.Colors{Background: solid(k.bg), Text: solid(k.text), Muted: solid(k.muted), Accent: solid(k.accent)}
 }
 
-// cardFaces are the files of the weights of each face MixMusic carries.
+// cardFaces are the files of the weights of each face MixYun carries.
 var cardFaces = map[string][]struct {
 	file   string
 	weight int
@@ -179,7 +179,7 @@ var cardFaces = map[string][]struct {
 }
 
 // cardFamily is the family a card is set in: the theme's face when
-// MixMusic carries it, else the interface's, and the system's fonts for
+// MixYun carries it, else the interface's, and the system's fonts for
 // the letters it lacks.
 func (k *look) cardFamily() sharecard.Family {
 	files, ok := cardFaces[k.body]
@@ -217,7 +217,7 @@ func (s *shell) titleCard(t shareTarget) cardBuilder {
 				{Text: strings.ToUpper(t.kind), Size: 34, Weight: 600, Ink: colors.Accent},
 				{Text: t.title, Size: 88, Weight: 700, MaxLines: 3, Gap: 18},
 			},
-			Foot: []sharecard.Line{{Text: "Mixyun", Size: 34, Weight: 600, Ink: colors.Accent}},
+			Foot: []sharecard.Line{{Text: "MixYun", Size: 34, Weight: 600, Ink: colors.Accent}},
 		}
 		if t.subtitle != "" {
 			c.Lines = append(c.Lines, sharecard.Line{Text: t.subtitle, Size: 52, Weight: 400, Ink: colors.Muted, MaxLines: 2, Gap: 20})
@@ -263,7 +263,7 @@ func (s *shell) keepCard(name string, art []media.Image, size sharecard.Size, bu
 func (s *shell) sendCard(name string, art []media.Image, size sharecard.Size, build cardBuilder) {
 	fam := s.lk.cardFamily()
 	go func() {
-		dir := filepath.Join(os.TempDir(), "mixmusic-share")
+		dir := filepath.Join(os.TempDir(), "mixyun-share")
 		path, err := "", os.MkdirAll(dir, 0o755)
 		if err == nil {
 			path, err = s.writeCard(filepath.Join(dir, cardFileName(name)), art, size, fam, build)
@@ -332,7 +332,7 @@ func cardFileName(title string) string {
 	}, strings.TrimSpace(title))
 	name = strings.Trim(name, " .-")
 	if name == "" {
-		name = "Mixyun"
+		name = "MixYun"
 	}
 	if r := []rune(name); len(r) > 80 {
 		name = string(r[:80])

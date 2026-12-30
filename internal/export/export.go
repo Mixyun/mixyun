@@ -26,8 +26,8 @@ import (
 
 	_ "golang.org/x/image/webp"
 
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 // Track is a track to copy: its file, and what the copy is to tell of
@@ -123,7 +123,7 @@ func Cover(data []byte) (*tagwrite.Picture, error) {
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, fmt.Errorf("a cover Mixyun can't read: %w", err)
+		return nil, fmt.Errorf("a cover MixYun can't read: %w", err)
 	}
 	var b bytes.Buffer
 	if err := jpeg.Encode(&b, img, &jpeg.Options{Quality: 90}); err != nil {

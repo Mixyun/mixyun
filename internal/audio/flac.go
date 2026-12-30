@@ -4,7 +4,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/flac"
+	"github.com/mixyun/mixyun/flac"
 )
 
 // flacCodec decodes the FLAC of a file kept on a computer.

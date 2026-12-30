@@ -124,7 +124,7 @@ func TestHandOver(t *testing.T) {
 }
 
 // TestUnknownIgnored skips a message of a type it doesn't know, and a
-// command it doesn't know, and goes on: as an older MixMusic does with a
+// command it doesn't know, and goes on: as an older MixYun does with a
 // newer one's.
 func TestUnknownIgnored(t *testing.T) {
 	h, s, _, sess := controlled(t)
@@ -143,7 +143,7 @@ func TestUnknownIgnored(t *testing.T) {
 	}
 }
 
-// older is a computer controlled whose MixMusic is older: it speaks
+// older is a computer controlled whose MixYun is older: it speaks
 // version 1, but its welcome tells no features. It keeps what it gets.
 type older struct {
 	mu  sync.Mutex
@@ -212,7 +212,7 @@ func serveOlder(t *testing.T) (*older, Fingerprint, string) {
 }
 
 // TestOlderHost neither sends the commands on the queue nor hands over to
-// a computer whose MixMusic is older, which its welcome tells: those fail
+// a computer whose MixYun is older, which its welcome tells: those fail
 // here, with ErrOlder, and the rest goes on as before.
 func TestOlderHost(t *testing.T) {
 	o, key, addr := serveOlder(t)

@@ -10,8 +10,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The current page of the overview at 1x, 2x or 4x time magnification.

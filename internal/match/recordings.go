@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Recordings assigns a shared ID to uploads within a ranking or queue.

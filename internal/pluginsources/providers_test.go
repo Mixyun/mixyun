@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 func TestProvidersReplaceLegacySettingsAndDiscardRemovedCalls(t *testing.T) {

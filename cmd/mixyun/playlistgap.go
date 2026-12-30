@@ -1,7 +1,7 @@
 package main
 
 // The gap between a playlist's count and its rows (#625): its service
-// counts items MixMusic can't list, and the settings may hide songs. Once
+// counts items MixYun can't list, and the settings may hide songs. Once
 // the playlist is read, a muted line under its header says how many, and
 // of what kind, so the count and the list agree. Any service fills
 // media.Playlist.Unplayable, and the line tells the same for each.
@@ -12,8 +12,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // gapText says what the playlist leaves out of its count: the items of
@@ -68,7 +68,7 @@ const (
 // readShort tells whether p, read to its end with no error and no cut,
 // holds far fewer tracks than its service counts, so that the page can't
 // look complete. Only YouTube Music is told: Spotify's count holds items
-// MixMusic leaves out, which the line of gapText names.
+// MixYun leaves out, which the line of gapText names.
 func readShort(p media.Playlist) bool {
 	return p.Source == media.SourceYouTube && !p.Cut && p.More == "" &&
 		p.TrackCount > shortReadAbove && float64(len(p.Tracks)) < shortReadShare*float64(p.TrackCount)

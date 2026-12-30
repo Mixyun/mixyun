@@ -1,9 +1,9 @@
 package app
 
 // AI assistants (#477): while Settings › Desktop › Let AI assistants
-// control MixMusic is on, the AI assistants of this computer that speak
-// the Model Context Protocol control MixMusic, through the command they
-// start, MixMusic --mcp, which reaches the server internal/mcp runs on
+// control MixYun is on, the AI assistants of this computer that speak
+// the Model Context Protocol control MixYun, through the command they
+// start, MixYun --mcp, which reaches the server internal/mcp runs on
 // 127.0.0.1. The tools (assistanttools.go) tell what plays as remote
 // control tells it, and have the player do what remote control's
 // commands and the windows' buttons do; each change shows a toast.
@@ -16,8 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/fzn0x/mixmusic/internal/mcp"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/mcp"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // assistantHost keeps the server of AI assistants, made at its first use.
@@ -42,22 +42,22 @@ type assistantHost struct {
 func (a *App) assistantServer() *mcp.Server {
 	h := &a.assistants
 	h.once.Do(func() {
-		h.server.Store(&mcp.Server{Name: "mixmusic", Title: "Mixyun", Version: a.version(),
+		h.server.Store(&mcp.Server{Name: "mixyun", Title: "MixYun", Version: a.version(),
 			Instructions: assistantInstructions, Tools: a.assistantTools(), Dir: a.opts.DataDir,
 			Changed: notify})
-		// Every session ends as MixMusic quits, and the file goes.
+		// Every session ends as MixYun quits, and the file goes.
 		a.OnFlush(a.stopAssistants)
 	})
 	return h.server.Load()
 }
 
-// assistantInstructions tell the assistant what MixMusic is and how its
+// assistantInstructions tell the assistant what MixYun is and how its
 // tools go together.
-const assistantInstructions = "Mixyun is the music player on this computer: it plays YouTube Music, " +
+const assistantInstructions = "MixYun is the music player on this computer: it plays YouTube Music, " +
 	"Spotify and the music files of this computer, in one queue. now_playing tells what plays, and get_queue " +
 	"what comes next. To play something, search for it, then play a result with play_result, by its id; or " +
 	"list the user's own playlists, mixes and liked songs with list_playlists, and play one with play_playlist. " +
-	"Mixyun shows the user each thing you do."
+	"MixYun shows the user each thing you do."
 
 // applyAssistants has the server listen as the settings say, or stop,
 // which ends every session at once.
@@ -67,7 +67,7 @@ func (a *App) applyAssistants(s settings.Settings) {
 		if srv := h.server.Load(); srv != nil {
 			if srv.Running() {
 				srv.Stop()
-				log.Print("mixmusic: AI assistants: off")
+				log.Print("mixyun: AI assistants: off")
 			}
 		} else {
 			// The file a run that crashed left names a port where no
@@ -81,17 +81,17 @@ func (a *App) applyAssistants(s settings.Settings) {
 		return
 	}
 	if err := srv.Start(); err != nil {
-		log.Printf("mixmusic: AI assistants: %v", err)
+		log.Printf("mixyun: AI assistants: %v", err)
 		why := err.Error()
 		h.problem.Store(&why)
 		notify()
 		return
 	}
 	h.problem.Store(nil)
-	log.Print("mixmusic: AI assistants: on")
+	log.Print("mixyun: AI assistants: on")
 }
 
-// stopAssistants ends every session, as MixMusic quits.
+// stopAssistants ends every session, as MixYun quits.
 func (a *App) stopAssistants() {
 	if srv := a.assistants.server.Load(); srv != nil {
 		srv.Stop()
@@ -133,10 +133,10 @@ func (s *System) AssistantStatus() AssistantStatus {
 }
 
 // assistantCommand is the command an assistant starts to reach this
-// MixMusic: its program, its arguments, and the environment it needs. In
+// MixYun: its program, its arguments, and the environment it needs. In
 // a Flatpak, the sandbox's own; in an AppImage, the AppImage, as the
 // program inside it is in a folder that goes as it ends; elsewhere,
-// MixMusic's program. A portable copy names its folder.
+// MixYun's program. A portable copy names its folder.
 func assistantCommand() (cmd string, args []string, env map[string]string) {
 	id := os.Getenv("FLATPAK_ID")
 	_, err := os.Stat("/.flatpak-info")
@@ -148,12 +148,12 @@ func assistantCommand() (cmd string, args []string, env map[string]string) {
 	default:
 		exe, err := os.Executable()
 		if err != nil {
-			exe = "Mixyun"
+			exe = "MixYun"
 		}
 		cmd, args = exe, []string{mcp.Flag}
 	}
-	if dir := os.Getenv("MIXMUSIC_DATA_DIR"); dir != "" {
-		env = map[string]string{"MIXMUSIC_DATA_DIR": dir}
+	if dir := os.Getenv("MIXYUN_DATA_DIR"); dir != "" {
+		env = map[string]string{"MIXYUN_DATA_DIR": dir}
 	}
 	return cmd, args, env
 }
@@ -171,7 +171,7 @@ func commandLine(cmd string, args []string) string {
 	return strings.Join(words, " ")
 }
 
-// assistantConfig is the JSON of MixMusic as a server of the assistants
+// assistantConfig is the JSON of MixYun as a server of the assistants
 // that keep theirs as mcpServers, in a file of JSON.
 func assistantConfig(cmd string, args []string, env map[string]string) string {
 	type server struct {
@@ -179,7 +179,7 @@ func assistantConfig(cmd string, args []string, env map[string]string) string {
 		Args    []string          `json:"args"`
 		Env     map[string]string `json:"env,omitempty"`
 	}
-	data, err := json.MarshalIndent(map[string]map[string]server{"mcpServers": {"mixmusic": {cmd, args, env}}}, "", "  ")
+	data, err := json.MarshalIndent(map[string]map[string]server{"mcpServers": {"mixyun": {cmd, args, env}}}, "", "  ")
 	if err != nil {
 		return ""
 	}

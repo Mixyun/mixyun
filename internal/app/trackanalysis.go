@@ -2,7 +2,7 @@ package app
 
 // Full-track audio analysis of online sources. A track held as a local file,
 // a download or a complete offline copy is read by audio analysis directly.
-// This reads the audio Mixyun plays as a stream instead, through the same
+// This reads the audio MixYun plays as a stream instead, through the same
 // validated range readers the engine uses, without touching playback or the
 // queue: YouTube Music and Navidrome, plugin sources, NAS and Jellyfin.
 
@@ -11,16 +11,16 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // ErrAnalysisUnavailable reports that a track has no complete audio stream
-// Mixyun can read for full-track analysis, as Spotify's own players and live
+// MixYun can read for full-track analysis, as Spotify's own players and live
 // streams haven't.
 var ErrAnalysisUnavailable = errors.New("no complete audio stream is available for analysis")
 

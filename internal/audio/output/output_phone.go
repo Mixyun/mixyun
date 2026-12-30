@@ -5,10 +5,10 @@ package output
 import (
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/phoneaudio"
+	"github.com/mixyun/mixyun/internal/phoneaudio"
 )
 
-// On phones and tablets a Stream plays through MixMusic's own native
+// On phones and tablets a Stream plays through MixYun's own native
 // module, internal/phoneaudio: an AVAudioEngine on iOS and iPadOS, an
 // AudioTrack on Android (phone.go). The simulators and emulators of
 // computers are amd64 too.

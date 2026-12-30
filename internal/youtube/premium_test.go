@@ -35,7 +35,7 @@ func TestReadPremium(t *testing.T) {
 }
 
 // TestPremiumFromTheAccountMenu tells the account has Premium once the
-// account's menu, which MixMusic reads of every account, said so, as any
+// account's menu, which MixYun reads of every account, said so, as any
 // signed-in answer may; until then, of another session or account, or
 // after a sign-out, it doesn't. An answer that tells nothing of it keeps
 // what was told, and one to a visitor or to an anonymous request counts

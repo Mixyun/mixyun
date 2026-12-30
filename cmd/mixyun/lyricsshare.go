@@ -8,16 +8,16 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/sharecard"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // Share lines, above the lyrics, lets the user choose lines of them, by
 // clicking each, and save them as an image card: the lines large, and the
 // song's cover, title and artist at its foot, with where the lyrics come
-// from, which their licences ask for, and MixMusic's mark and name at the
+// from, which their licences ask for, and MixYun's mark and name at the
 // bottom right. While lines are being chosen, a
 // click on a line chooses it rather than plays the song from there.
 
@@ -187,6 +187,6 @@ func (s *shell) saveLyricsCard(t media.Track, ly lyrics.Lyrics, size sharecard.S
 	})
 }
 
-// cardLogo is MixMusic's mark in its pink, as the sidebar shows it beside
+// cardLogo is MixYun's mark in its pink, as the sidebar shows it beside
 // the name, drawn once for the cards that carry it.
 var cardLogo = sync.OnceValue(func() image.Image { return brandMark.Image(256, 256, nil) })

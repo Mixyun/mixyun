@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // welcomeGuide is the guide of the first launch: open while it shows, at
@@ -104,7 +104,7 @@ func (s *shell) welcomeSync() {
 }
 
 // welcomeFirstRun opens the guide of the first launch in a new install,
-// which had no settings.json as MixMusic started, until the user finished
+// which had no settings.json as MixYun started, until the user finished
 // or skipped it. Installs that had one never see it.
 func (s *shell) welcomeFirstRun() {
 	s.welcome.open = !onPhone && s.svc.Preferences.FirstRun() && !s.set.FirstRunDone

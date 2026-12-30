@@ -3,7 +3,7 @@ package app
 import (
 	"errors"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // RecordingChoice belongs to a platform track ID. Group keys and representative

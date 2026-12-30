@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // withCommunityPlugins installs the community's plugins in the shell's app
@@ -133,12 +133,12 @@ func TestSpectrum(t *testing.T) {
 	}
 }
 
-// TestRenderPlugins draws the community plugins to MIXMUSIC_RENDER, for a
+// TestRenderPlugins draws the community plugins to MIXYUN_RENDER, for a
 // look.
 func TestRenderPlugins(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := newTestShell(t)
 	withCommunityPlugins(t, s, "sleep-timer", "spectrum")

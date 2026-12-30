@@ -6,7 +6,7 @@
 // on Windows, an Audio Queue on macOS, and PulseAudio, which PipeWire
 // serves as well, or else ALSA on Linux. It needs no cgo: it calls the
 // system's libraries at run time. On iPhones, iPads and Android it plays
-// in stereo through internal/phoneaudio, MixMusic's native module
+// in stereo through internal/phoneaudio, MixYun's native module
 // (output_phone.go). Elsewhere, and on 32-bit systems, Open and Devices
 // return ErrUnsupported.
 package output

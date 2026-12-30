@@ -2,6 +2,6 @@
 
 package localfiles
 
-// watchFolder watches nothing here: MixMusic reads the folders as it
+// watchFolder watches nothing here: MixYun reads the folders as it
 // starts, and when asked.
 func watchFolder(string, Changes) (func(), error) { return nil, ErrCantWatch }

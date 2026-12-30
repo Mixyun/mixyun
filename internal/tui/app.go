@@ -12,9 +12,9 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // View identifies the active main screen tab.
@@ -76,7 +76,7 @@ type drillLevel struct {
 	tracks       []media.Track
 }
 
-// App is the event-driven Mixyun terminal UI.
+// App is the event-driven MixYun terminal UI.
 type App struct {
 	loadCover func(context.Context, string) image.Image
 	cover     *coverEntry
@@ -645,7 +645,7 @@ func (a *App) handleEnter(ctx context.Context) {
 				a.backend.PlayTracks(tracks, a.libCursor)
 			}
 		case LibMixes:
-			pls := a.backend.MixyunPlaylists()
+			pls := a.backend.MixYunPlaylists()
 			if a.libCursor >= 0 && a.libCursor < len(pls) {
 				pl := pls[a.libCursor]
 				a.openDrill(ctx, pl.Title, pl.ID, a.backend.PlaylistTracks)
@@ -984,7 +984,7 @@ func (a *App) libraryItemCount() int {
 	case LibLiked:
 		return len(a.backend.LikedTracks())
 	case LibMixes:
-		return len(a.backend.MixyunPlaylists())
+		return len(a.backend.MixYunPlaylists())
 	case LibServices:
 		return len(a.flatServicePlaylists())
 	case LibHistory:
@@ -1075,7 +1075,7 @@ func sourceBadge(src media.Source) string {
 	case media.SourceFile:
 		return "Local"
 	case media.SourceLocal:
-		return "Mixyun"
+		return "MixYun"
 	default:
 		if src == "" {
 			return ""

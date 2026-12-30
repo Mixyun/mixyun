@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// newPlaylistPrivacy keeps a playlist made in MixMusic to the account that
+// newPlaylistPrivacy keeps a playlist made in MixYun to the account that
 // made it: the user shares it from YouTube Music when they want to.
 const newPlaylistPrivacy = media.Private
 

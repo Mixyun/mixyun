@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestLookupJellyfin(t *testing.T) {

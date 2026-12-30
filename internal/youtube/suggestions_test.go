@@ -3,7 +3,7 @@ package youtube
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestParseSuggestedItems reads the songs, videos, albums, artists and

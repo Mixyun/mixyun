@@ -1,10 +1,10 @@
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 
 <p align="center">
-  <img src="brand/icon.png" width="104" height="104" alt="Mixyun" />
+  <img src="brand/icon.png" width="104" height="104" alt="MixYun" />
 </p>
 
-<h1 align="center">Mixyun</h1>
+<h1 align="center">MixYun</h1>
 
 <p align="center">
   <strong>Your music is scattered across services. Play it from one queue.</strong>
@@ -13,31 +13,31 @@
 <p align="center">Search your local files, streaming services, and self-hosted library together. Open a match to pick the recording you want.</p>
 
 <p align="center">
-  <a href="https://github.com/Mixyun/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/Mixyun/mixyun?style=flat-square" alt="Latest release" /></a>
-  <a href="https://github.com/Mixyun/mixyun/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Mixyun/mixyun/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/mixyun/mixyun/releases/latest"><img src="https://img.shields.io/github/v/release/mixyun/mixyun?style=flat-square" alt="Latest release" /></a>
+  <a href="https://github.com/mixyun/mixyun/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mixyun/mixyun/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android%20%7C%20CLI-555?style=flat-square" alt="Platforms" />
   <a href="#privacy--license"><img src="https://img.shields.io/badge/license-MIT%20%2F%20GPL--3.0-blue?style=flat-square" alt="License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mixyun/mixyun/releases/latest"><strong>Download</strong></a> ·
-  <a href="https://github.com/Mixyun/plugins">Marketplace</a> ·
+  <a href="https://github.com/mixyun/mixyun/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/mixyun/plugins">Marketplace</a> ·
   <a href="docs/getting-started.md">Docs</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/Mixyun/mixyun/issues">Issues</a>
+  <a href="https://github.com/mixyun/mixyun/issues">Issues</a>
 </p>
 
 <p align="center">
-  <img src="docs/mixyun/now-playing.webp" alt="Mixyun Now Playing: cover-tinted backdrop, word-by-word lyrics with translation, and lossless format badge" />
+  <img src="docs/mixyun/now-playing.webp" alt="MixYun Now Playing: cover-tinted backdrop, word-by-word lyrics with translation, and lossless format badge" />
 </p>
 
 ## Highlights
 
 - **Search once, play from one queue** · Search enabled sources together and play results as they arrive. Matches for the same recording are grouped so you can compare versions and pick a source.
-- **Bring your music sources** · Use YouTube Music, Spotify, local files, Navidrome, Jellyfin, and WebDAV. Sources from the <a href="https://github.com/Mixyun/plugins">plugin marketplace</a> can join Search, Accounts, Home, Library, and Roam.
+- **Bring your music sources** · Use YouTube Music, Spotify, local files, Navidrome, Jellyfin, and WebDAV. Sources from the <a href="https://github.com/mixyun/plugins">plugin marketplace</a> can join Search, Accounts, Home, Library, and Roam.
 - **Let Roam find the next track** · Choose Familiar, Balanced, or Explore and let Roam look across sources. Recommendations explain why they were picked, and taste learning is off by default.
 - **Follow lyrics word by word** · See translations and floating, macOS notch, or Windows taskbar lyrics. If a match is wrong, pick a different lyrics source or adjust the timing for that track.
-- **Native playback and audio** · The pure-Go audio engine supports lossless FLAC, gapless playback, ReplayGain, and a 10-band EQ. Mixyun is available on macOS, Windows, Linux, and Android.
+- **Native playback and audio** · The pure-Go audio engine supports lossless FLAC, gapless playback, ReplayGain, and a 10-band EQ. MixYun is available on macOS, Windows, Linux, and Android.
 - **Take your queue to another computer** · Sync your library and settings through a private GitHub repo or WebDAV, and enable queue sync to resume playback when you quit on one computer and launch on another. You can also hand off playback manually to a paired device on the local network.
 
 Control playback from the terminal. The TUI and CLI can connect to a running desktop instance, and the headless `daemon` runs on its own. AI assistants can use the local MCP server.
@@ -73,23 +73,23 @@ Control playback from the terminal. The TUI and CLI can connect to a running des
 
 ## Install
 
-Download from [Releases](https://github.com/Mixyun/mixyun/releases/latest) (see [Getting started](docs/getting-started.md) for first-launch notes, Linux dependencies, and Flatpak):
+Download from [Releases](https://github.com/mixyun/mixyun/releases/latest) (see [Getting started](docs/getting-started.md) for first-launch notes, Linux dependencies, and Flatpak):
 
 | Platform | Package |
 | --- | --- |
-| **macOS 12+** (Apple silicon / Intel) | `mixmusic-<version>-macos-universal.dmg` |
-| **Windows 10 / 11** (x64 / ARM64) | `mixmusic-<version>-windows-<arch>-setup.exe` or `-portable.zip` |
+| **macOS 12+** (Apple silicon / Intel) | `mixyun-<version>-macos-universal.dmg` |
+| **Windows 10 / 11** (x64 / ARM64) | `mixyun-<version>-windows-<arch>-setup.exe` or `-portable.zip` |
 | **Linux** (x64 / ARM64) | `.deb` · `.rpm` · `.AppImage` · `.flatpak` · `.tar.gz` |
 | **Android 8+** | `mixyun-<version>-android.apk` (or `-arm64-v8a` / `-armeabi-v7a` / `-x86_64`) |
 | **Terminal client** (macOS / Linux / Windows) | `mixyun-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows) |
 
-> Desktop installers use the `mixmusic-` filename prefix. The installed app is Mixyun.
+> Desktop installers use the `mixyun-` filename prefix. The installed app is MixYun.
 
 <details>
 <summary><strong>Build from source</strong> (Desktop: Go 1.27.3+ &amp; Bun 1.2+; Terminal client: Go only)</summary>
 
 ```sh
-git clone https://github.com/Mixyun/mixyun
+git clone https://github.com/mixyun/mixyun
 cd mixyun
 
 # Desktop
@@ -108,5 +108,5 @@ See [Terminal client](docs/terminal.md), [AI assistants (MCP)](docs/ai-assistant
 ## Privacy & License
 
 - **Zero telemetry**: no account system or server of its own; sign-ins stay in your system credential store, and your taste profile and local music stay on your machine ([Data and privacy](docs/data-and-privacy.md)).
-- **Origin**: Mixyun began as a fork of [MixMusic](https://github.com/fzn0x/mixmusic) and is now developed independently. Thanks to MixMusic's author and contributors.
+- **Origin**: MixYun began as a fork of [MixMusic](https://github.com/fzn0x/mixmusic) and is now developed independently. Thanks to MixMusic's author and contributors.
 - **License**: dual-licensed under [MIT](LICENSE-MIT) or [GPL-3.0](LICENSE-GPL).

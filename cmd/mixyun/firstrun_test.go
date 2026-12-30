@@ -10,9 +10,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // TestWelcomeFirstRun opens the guide only in an install that had no
@@ -36,7 +36,7 @@ func TestWelcomeFirstRun(t *testing.T) {
 	}
 	tt := testerOf(t, s, 1280, 900)
 	show(s, tt, "/")
-	if !tt.HasText("Welcome to Mixyun") || !tt.HasText("Step 1 of 4") {
+	if !tt.HasText("Welcome to MixYun") || !tt.HasText("Step 1 of 4") {
 		t.Fatalf("the guide shows %q", tt.Texts())
 	}
 	// Next has the focus, for Enter; Shift+Tab reaches Back before it.

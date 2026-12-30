@@ -11,19 +11,19 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
-// resolveCheck is how long yt-dlp looks for a stream before MixMusic
+// resolveCheck is how long yt-dlp looks for a stream before MixYun
 // checks the network beside it: yt-dlp takes a minute and more to give up
 // on a network that drops what it sends.
 var resolveCheck = 3 * time.Second
 
 // watchNetwork has the player follow the network and the computer's
 // sleep, as MyGo tells them. A change of the network the system tells only
-// has MixMusic check it: the system counts a network behind a captive
+// has MixYun check it: the system counts a network behind a captive
 // portal as online, and one without a route out may still answer. The
 // handlers run on the main thread, and only pass on what came.
 //
@@ -52,7 +52,7 @@ func (a *App) watchNetwork() {
 	})
 }
 
-// suspended takes in the computer going to sleep: what MixMusic plays
+// suspended takes in the computer going to sleep: what MixYun plays
 // pauses (Player.Sleeping). MyGo tells the same as a phone's app goes to
 // the background, where music plays on (#888), so phones skip it.
 func (a *App) suspended() {

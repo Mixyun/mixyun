@@ -30,7 +30,7 @@ func TestPerformanceRoutesOnlyFrameLogs(t *testing.T) {
 		t.Fatalf("general log = %q", general.String())
 	}
 	text, err := RecentPerformance(dir)
-	if err != nil || !strings.Contains(text, "Mixyun test-version") || !strings.Contains(text, "present 19.1") ||
+	if err != nil || !strings.Contains(text, "MixYun test-version") || !strings.Contains(text, "present 19.1") ||
 		!strings.Contains(text, "page=library/history glass=true size=384x853 DIP scale=3.75") || strings.Contains(text, ordinary) {
 		t.Fatalf("performance report = %q, %v", text, err)
 	}

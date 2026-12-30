@@ -178,7 +178,7 @@ jobs:
         if: env.CHECKS == 'some'
         shell: bash
         run: go run ./tools/gotest $PACKAGES
-      # MixMusic takes keys MyGo has none for from its GTK window: these
+      # MixYun takes keys MyGo has none for from its GTK window: these
       # press them in one, on a virtual display. A test that skips found no
       # display, GTK or xdotool: here, that fails.
       - name: Keys in a GTK window
@@ -335,7 +335,7 @@ jobs:
       - name: Finish the site
         run: nix develop --command go run ./tools/sitefinish
 
-  # Mixyun for Android phones: an APK for phones (arm64) and
+  # MixYun for Android phones: an APK for phones (arm64) and
   # one for the emulator (amd64), signed with the debug key, which testers
   # install from the run's android artifact. Go links for Android with the
   # NDK's clang (cgo), which the runner has with the SDK and a JDK: only
@@ -381,7 +381,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Each build writes build/android/mixmusic-<version>.apk: named by
+      # Each build writes build/android/mixyun-<version>.apk: named by
       # its ABI, so the next one doesn't take its place. Gradle
       # downloads its tools and the app's libraries from Maven Central,
       # Google's repository and Gradle's, which refuse a busy runner for a
@@ -410,24 +410,24 @@ jobs:
           if [[ $FULL_BUILD != false ]]; then targets+=(arm:armeabi-v7a amd64:x86_64); fi
           for abi in "${targets[@]}"; do
             build -platform "android/${abi%%:*}"
-            mv build/android/mixmusic-*.apk "mixyun-android-${abi#*:}.apk"
+            mv build/android/mixyun-*.apk "mixyun-android-${abi#*:}.apk"
           done
           # The emulator's, for the check below: with MyGo's automation
           # (e2e.go), and debuggable, which takes the environment from its
           # launch.
           export GOFLAGS=-tags=e2e
           build -platform android/amd64 -debug
-          mv build/android/mixmusic-*.apk mixmusic-e2e.apk
+          mv build/android/mixyun-*.apk mixyun-e2e.apk
       - uses: actions/upload-artifact@v7
         with:
           name: android
           path: mixyun-android-*.apk
           if-no-files-found: error
-      # MixMusic opens on Android's emulator without what belongs to
+      # MixYun opens on Android's emulator without what belongs to
       # computers (#885), as phone-check.sh says, and plays the phone's
       # music in its media session (#888), as android-check.sh says.
       - run: go install github.com/egoist/mygo/plugins/automation/cmd/mygo-automation
-      - name: Open MixMusic in the emulator
+      - name: Open MixYun in the emulator
         id: emulator
         continue-on-error: true
         timeout-minutes: 15
@@ -438,8 +438,8 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/android-check.sh mixmusic-e2e.apk
-      - name: Did the emulator crash, or MixMusic fail
+          script: bash .github/scripts/android-check.sh mixyun-e2e.apk
+      - name: Did the emulator crash, or MixYun fail
         id: crash
         if: ${{ steps.emulator.outcome == 'failure' }}
         run: |
@@ -449,7 +449,7 @@ jobs:
           fi
           echo "::warning::$(cat emulator-crashed); retrying once with Lavapipe."
           echo crashed=true >>"$GITHUB_OUTPUT"
-      - name: Open MixMusic in a new emulator, as the first crashed
+      - name: Open MixYun in a new emulator, as the first crashed
         if: ${{ steps.crash.outputs.crashed == 'true' }}
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
@@ -459,13 +459,13 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu lavapipe -no-snapshot -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/android-check.sh mixmusic-e2e.apk fallback
+          script: bash .github/scripts/android-check.sh mixyun-e2e.apk fallback
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: android-screenshot
           path: |
-            mixmusic-android*.png
+            mixyun-android*.png
             android-diagnostics/
           retention-days: 7
           if-no-files-found: ignore
@@ -541,20 +541,20 @@ jobs:
       - name: The app and its metadata
         run: |
           mkdir -p packaging/flatpak/dist
-          cp linux/mixmusic-*-linux-${{ matrix.arch }}.tar.gz packaging/flatpak/dist/mixmusic-linux-${{ matrix.arch }}.tar.gz
-          go run ./tools/metainfo -o packaging/flatpak/dist/io.github.fzn0x.mixmusic.metainfo.xml
-          appstreamcli validate --no-net --explain packaging/flatpak/dist/io.github.fzn0x.mixmusic.metainfo.xml
+          cp linux/mixyun-*-linux-${{ matrix.arch }}.tar.gz packaging/flatpak/dist/mixyun-linux-${{ matrix.arch }}.tar.gz
+          go run ./tools/metainfo -o packaging/flatpak/dist/io.github.mixyun.mixyun.metainfo.xml
+          appstreamcli validate --no-net --explain packaging/flatpak/dist/io.github.mixyun.mixyun.metainfo.xml
       - uses: actions/cache@v6
         with:
           path: .flatpak-builder
           key: flatpak-gnome51-${{ matrix.arch }}-${{ hashFiles('packaging/flatpak/*.yml', 'packaging/flatpak/shared-modules/**/*.json') }}
-      - run: bash .github/scripts/flatpak-build.sh "${{ matrix.flatpak }}" "mixmusic-linux-${{ matrix.arch }}.flatpak"
-      - name: Install it, and start MixMusic in its sandbox
-        run: bash packaging/flatpak/check.sh mixmusic-linux-${{ matrix.arch }}.flatpak shots
+      - run: bash .github/scripts/flatpak-build.sh "${{ matrix.flatpak }}" "mixyun-linux-${{ matrix.arch }}.flatpak"
+      - name: Install it, and start MixYun in its sandbox
+        run: bash packaging/flatpak/check.sh mixyun-linux-${{ matrix.arch }}.flatpak shots
       - uses: actions/upload-artifact@v7
         with:
           name: flatpak-${{ matrix.arch }}
-          path: mixmusic-linux-${{ matrix.arch }}.flatpak
+          path: mixyun-linux-${{ matrix.arch }}.flatpak
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -563,7 +563,7 @@ jobs:
           path: shots/
           if-no-files-found: ignore
 
-  # flake.nix: its lock, MixMusic for Linux built from source, and the
+  # flake.nix: its lock, MixYun for Linux built from source, and the
   # configuration GoReleaser publishes releases with.
   nix:
     name: Nix and desktop checks
@@ -589,7 +589,7 @@ jobs:
         run: bash .github/scripts/nix-retry.sh nix develop --command true
       - run: bash .github/scripts/nix-retry.sh nix flake check --print-build-logs
         if: needs.changes.outputs.distribution == 'true'
-      - name: MixMusic for Linux, from source
+      - name: MixYun for Linux, from source
         run: bash .github/scripts/nix-retry.sh nix build --print-build-logs
       - name: GoReleaser's configuration
         if: needs.changes.outputs.distribution == 'true'
@@ -623,7 +623,7 @@ jobs:
         if: env.APT_SKIPPED != '1'
         run: |
           xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
-            /usr/bin/python3 .github/scripts/linux-app.py --libs nix result/bin/mixmusic linux-app
+            /usr/bin/python3 .github/scripts/linux-app.py --libs nix result/bin/mixyun linux-app
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && env.APT_SKIPPED != '1' }}
         with:
@@ -650,7 +650,7 @@ jobs:
       - name: Unpack the archive
         run: |
           mkdir app
-          tar -xzf build/linux-amd64/mixmusic-*-linux-amd64.tar.gz -C app
+          tar -xzf build/linux-amd64/mixyun-*-linux-amd64.tar.gz -C app
           find app -type f | head -n 20
       # FFmpeg as the Nix build's job gets it.
       - name: FFmpeg
@@ -676,7 +676,7 @@ jobs:
       - name: Start it, and check it
         if: env.APT_SKIPPED != '1'
         run: |
-          app="$(find app -type f -name mixmusic -perm -u+x | head -n 1)"
+          app="$(find app -type f -name mixyun -perm -u+x | head -n 1)"
           xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
             /usr/bin/python3 .github/scripts/linux-app.py --libs system "$app" linux-app
       - uses: actions/upload-artifact@v7
@@ -700,7 +700,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           {
-            echo "### Mixyun · ${GITHUB_SHA:0:8}"
+            echo "### MixYun · ${GITHUB_SHA:0:8}"
             echo '| Job | Result |'
             echo '|---|---|'
             jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<<"$RESULTS"

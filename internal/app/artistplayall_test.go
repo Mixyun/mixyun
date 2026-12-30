@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/player/playertest"
-	"github.com/fzn0x/mixmusic/internal/spotify"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/player/playertest"
+	"github.com/mixyun/mixyun/internal/spotify"
 )
 
 // TestSongsReaderByService reads a Spotify artist with releases from

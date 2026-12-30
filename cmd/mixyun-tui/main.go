@@ -1,4 +1,4 @@
-// Command mixyun is a terminal interface for Mixyun sharing the same core,
+// Command mixyun is a terminal interface for MixYun sharing the same core,
 // library, settings, credential store, and lyrics sources without MyGo or a GPU.
 package main
 
@@ -15,13 +15,13 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/datalock"
-	"github.com/fzn0x/mixmusic/internal/core/mpris"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/tui"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/datalock"
+	"github.com/mixyun/mixyun/internal/core/mpris"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/tui"
 )
 
 var version = "0.9.2"
@@ -139,7 +139,7 @@ func run(daemon bool) error {
 		if holder.Kind == datalock.KindDesktop {
 			addr := waitRemoteAddr(dirs.Data, holder.RemoteAddr)
 			if addr == "" {
-				return fmt.Errorf("Mixyun desktop (PID %d) is running, but its local remote server is not ready", holder.PID)
+				return fmt.Errorf("MixYun desktop (PID %d) is running, but its local remote server is not ready", holder.PID)
 			}
 			rb, err := NewRemoteBackend(ctx, dirs, addr)
 			if err != nil {

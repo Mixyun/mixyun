@@ -141,7 +141,7 @@ func TestWatch(t *testing.T) {
 		}
 		return keys[:i] + strconv.Itoa(int(code))
 	}
-	const title = "Mixyun keypad test"
+	const title = "MixYun keypad test"
 	win := gtkWindowNew()
 	gtkWindowSetTitle(win, title)
 	gtkWindowSetDefaultSize(win, 200, 200)

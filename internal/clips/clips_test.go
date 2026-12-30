@@ -34,7 +34,7 @@ func keep(t *testing.T, s *Store, key string, n int) Match {
 
 // TestKeep keeps an album's clip, which plays from its file, and a miss,
 // which keeps no file; both are read again by a store of the same
-// folder, as MixMusic starting again.
+// folder, as MixYun starting again.
 func TestKeep(t *testing.T) {
 	s := testStore(t, -1)
 	m := keep(t, s, "ada field|kites", 1000)

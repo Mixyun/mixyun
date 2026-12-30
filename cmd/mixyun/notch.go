@@ -11,11 +11,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The panel's motion: it grows from the housing, and shrinks back, its
@@ -174,9 +174,9 @@ func (n *notch) close() {
 	n.host.keyboard(false)
 }
 
-// openMixMusic shows MixMusic's main window, at the page of path unless
+// openMixYun shows MixYun's main window, at the page of path unless
 // it's "", and closes the panel.
-func (n *notch) openMixMusic(path string) {
+func (n *notch) openMixYun(path string) {
 	n.s.svc.System.OpenMainWindow(path)
 	n.close()
 }
@@ -428,7 +428,7 @@ func (n *notch) closing(root ui.Element) {
 
 // topRow draws what sits beside the housing: on the left the small cover,
 // or the arrow that closes the panel in its place, with the button that
-// opens MixMusic left of it; on the right the bars that move with the
+// opens MixYun left of it; on the right the bars that move with the
 // music, or a spinner while the track loads. Nothing is drawn under the
 // camera. Clicking either side opens the panel, or closes it.
 func (n *notch) topRow(c *ui.Context, m *playbackui.Model, ink *ui.AnimatedColor) {
@@ -447,11 +447,11 @@ func (n *notch) topRow(c *ui.Context, m *playbackui.Model, ink *ui.AnimatedColor
 			style.Width(28), style.Height(28), style.Radius(14),
 			style.Cursor(style.CursorPointer),
 			style.Opacity(alpha),
-		).Label(locales.NotchPanelOpenMixMusic()).Disabled(func() bool { return !n.openSig.Get() })
+		).Label(locales.NotchPanelOpenMixYun()).Disabled(func() bool { return !n.openSig.Get() })
 		n.buttonLook(open, false, false)
 		n.trackFocus(open)
 		open.Children(func() { ui.Icon(icon("mini")).Style(style.FontSize(15), style.TextColor(notchWhite)) })
-		open.OnClick(func() { n.openMixMusic("") })
+		open.OnClick(func() { n.openMixYun("") })
 	})
 	left := s.buttonBase().Key("notch-left").Style(
 		style.Position(style.Absolute),
@@ -572,7 +572,7 @@ func (n *notch) body(m *playbackui.Model, t media.Track) {
 			n.trackFocus(cover)
 			cover.Children(func() { n.cover(m, "notch-large", 64) })
 			cover.OnClick(func() {
-				n.openMixMusic("/now-playing")
+				n.openMixYun("/now-playing")
 			})
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 				ui.Text(func() string {

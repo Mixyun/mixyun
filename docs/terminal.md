@@ -1,15 +1,15 @@
 # Terminal client (`mixyun`)
 <!-- docs: group=using order=76 -->
 
-Mixyun ships a pure-Go terminal client (`mixyun`) built from `cmd/mixyun-tui` on the same core packages as the desktop app. It requires no GPU, GTK, or WebView, and shares the desktop app's library, settings, system credential store, lyrics sources, and enabled plugins.
+MixYun ships a pure-Go terminal client (`mixyun`) built from `cmd/mixyun-tui` on the same core packages as the desktop app. It requires no GPU, GTK, or WebView, and shares the desktop app's library, settings, system credential store, lyrics sources, and enabled plugins.
 
 ## Three ways to run it
 
 - **Interactive TUI (`mixyun` or `mixyun tui`):** opens a full-screen terminal interface with Lyrics, Queue, Library, Search, and Accounts views.
-  - When desktop Mixyun is **not running**, `mixyun` acquires the data-folder lock and plays audio directly through Mixyun's pure-Go audio engine (with MPRIS D-Bus controls on Linux).
-  - When desktop Mixyun **is running**, `mixyun` automatically attaches as a local remote controller over Mixyun's loopback remote protocol — no pairing required — and syncs playback, queue, search, and lyrics settings with the desktop window.
+  - When desktop MixYun is **not running**, `mixyun` acquires the data-folder lock and plays audio directly through MixYun's pure-Go audio engine (with MPRIS D-Bus controls on Linux).
+  - When desktop MixYun **is running**, `mixyun` automatically attaches as a local remote controller over MixYun's loopback remote protocol — no pairing required — and syncs playback, queue, search, and lyrics settings with the desktop window.
 - **Headless daemon (`mixyun daemon`):** runs the player in the foreground without a terminal UI, exposing the local control socket, MPRIS, and plugin sources. Press `Ctrl+C` to save state and exit cleanly.
-- **Scriptable CLI (`mixyun <command>`):** talks to whichever Mixyun instance (desktop, TUI, or daemon) owns the data folder over loopback with a per-session token stored in the data folder.
+- **Scriptable CLI (`mixyun <command>`):** talks to whichever MixYun instance (desktop, TUI, or daemon) owns the data folder over loopback with a per-session token stored in the data folder.
 
 ## CLI commands
 
@@ -66,7 +66,7 @@ lookup leaves the queue untouched. If the connection drops, check `queue`
 before retrying to avoid inserting duplicates.
 
 `like`, `liked`, `unlike` and `playlist add` accept `--id TRACK_ID` or use
-the current track, including while paused. Writes stay in Mixyun's local
+the current track, including while paused. Writes stay in MixYun's local
 library. Adding the same track twice keeps one copy. Use the `mx:` ID
 returned by `playlist create` or `playlists`.
 

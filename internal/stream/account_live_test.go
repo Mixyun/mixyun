@@ -10,31 +10,31 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
-// TestLiveAccountStream has the yt-dlp MixMusic installed find a song's
+// TestLiveAccountStream has the yt-dlp MixYun installed find a song's
 // stream as a signed-in account, and logs the audio YouTube listed and
 // the one it picked: of a YouTube Music Premium account, Opus of format
 // 774, else AAC-LC of 141, near 256 kbit/s. It runs only with a session
 // given to it, which it keeps nowhere, as the cookie header of a request
 // of a music.youtube.com tab signed in to the account:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_COOKIES='LOGIN_INFO=…; SAPISID=…; …' go test ./internal/stream -run LiveAccountStream -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_COOKIES='LOGIN_INFO=…; SAPISID=…; …' go test ./internal/stream -run LiveAccountStream -v
 //
-// MIXMUSIC_YT_RECORD names a folder to keep yt-dlp's answer in, as
+// MIXYUN_YT_RECORD names a folder to keep yt-dlp's answer in, as
 // ytdlp-premium.json, its URLs taken out, for the tests here.
 func TestLiveAccountStream(t *testing.T) {
-	header := os.Getenv("MIXMUSIC_YT_COOKIES")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || header == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 and MIXMUSIC_YT_COOKIES to find a stream as a signed-in account")
+	header := os.Getenv("MIXYUN_YT_COOKIES")
+	if os.Getenv("MIXYUN_LIVE") == "" || header == "" {
+		t.Skip("set MIXYUN_LIVE=1 and MIXYUN_YT_COOKIES to find a stream as a signed-in account")
 	}
 	cookies, err := http.ParseCookie(header)
 	if err != nil {
 		t.Fatal(err)
 	}
 	config, _ := os.UserConfigDir()
-	tm := tools.New(filepath.Join(config, "Mixyun", "bin"))
+	tm := tools.New(filepath.Join(config, "MixYun", "bin"))
 	if _, err := tm.YTDLP(); err != nil {
 		t.Skip("no yt-dlp")
 	}
@@ -76,7 +76,7 @@ func TestLiveAccountStream(t *testing.T) {
 	if s.Itag() != 774 && s.Itag() != 141 {
 		t.Log("no audio of Premium's: the account may not have Premium, or yt-dlp's clients didn't get it")
 	}
-	if dir := os.Getenv("MIXMUSIC_YT_RECORD"); dir != "" {
+	if dir := os.Getenv("MIXYUN_YT_RECORD"); dir != "" {
 		in.URL = recordedURL(in.FormatID)
 		for i := range in.Formats {
 			in.Formats[i].URL = recordedURL(in.Formats[i].FormatID)

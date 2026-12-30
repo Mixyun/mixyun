@@ -1,12 +1,12 @@
-// The picture of a music video, which MixMusic's now playing page shows in
+// The picture of a music video, which MixYun's now playing page shows in
 // place of the cover, muted: public/video.html loads this in a web view
-// of the main window. MixMusic plays the sound in its own engine, and the
+// of the main window. MixYun plays the sound in its own engine, and the
 // Go side (cmd/mixyun/video.go) tells this page the engine's
 // time a few times a second, which the picture follows, nudging its rate,
 // or seeking when it is far off.
 //
 // The picture comes through Media Source Extensions, a part of the stream
-// at a time, from MixMusic's proxy at the stream scheme: a <video> can't
+// at a time, from MixYun's proxy at the stream scheme: a <video> can't
 // play the stream scheme itself, as WebView2 gets a scheme's responses
 // only once they are whole, and WebKitGTK plays no media of a custom
 // scheme. The page holds about AHEAD seconds of the picture ahead of what
@@ -19,7 +19,7 @@
 // pauses with the sound. A clip that shows no new frame for STALL seconds
 // while it plays has failed, which the Go side hears.
 //
-// Without a document, as in MixMusic's tests, it only defines mvLogic: the
+// Without a document, as in MixYun's tests, it only defines mvLogic: the
 // parts of it that decide, which take no browser.
 (function (root) {
   "use strict";
@@ -173,7 +173,7 @@
     c.fetching = new AbortController();
     try {
       const res = await fetch(c.desc.src + "&range=" + from + "-" + to, { signal: c.fetching.signal });
-      if (!res.ok) throw new Error("MixMusic's proxy answered HTTP " + res.status);
+      if (!res.ok) throw new Error("MixYun's proxy answered HTTP " + res.status);
       return await res.arrayBuffer();
     } finally {
       c.fetching = null;
@@ -247,7 +247,7 @@
       let blob;
       try {
         const res = await fetch(desc.src, { signal: c.fetching.signal });
-        if (!res.ok) throw new Error("MixMusic's proxy answered HTTP " + res.status);
+        if (!res.ok) throw new Error("MixYun's proxy answered HTTP " + res.status);
         blob = await res.blob();
       } finally {
         c.fetching = null;
@@ -280,7 +280,7 @@
     c.failed = (e && e.message) || "the picture couldn't play";
     stop(c);
     video.pause();
-    console.error("mixmusic: the picture:", c.failed);
+    console.error("mixyun: the picture:", c.failed);
   }
 
   /**
@@ -469,7 +469,7 @@
 
   /**
    * codecs returns the families of the codecs this web view plays the
-   * picture in through Media Source Extensions, in the order MixMusic
+   * picture in through Media Source Extensions, in the order MixYun
    * prefers them: those it decodes in hardware first, then VP9, whose
    * streams are smaller for the same picture, then H.264. AV1 isn't among
    * them: without hardware to decode it, it takes several times the CPU.

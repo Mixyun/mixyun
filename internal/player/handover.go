@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TakeOver replaces the queue with tracks, which another computer handed

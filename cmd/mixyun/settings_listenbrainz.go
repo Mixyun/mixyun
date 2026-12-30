@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The ListenBrainz group comes below Last.fm's, which the accounts' own
@@ -33,7 +33,7 @@ func (s *shell) listenbrainzDraft(key string) *draft {
 	return d
 }
 
-// listenbrainzSettings connect MixMusic to ListenBrainz, or to a server of
+// listenbrainzSettings connect MixYun to ListenBrainz, or to a server of
 // the user's that speaks its API, and disconnect it.
 func (s *shell) listenbrainzSettings() {
 	lb := s.accounts().ListenBrainz

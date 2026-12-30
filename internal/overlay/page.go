@@ -9,7 +9,7 @@ const overlayPage = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MixMusic now playing</title>
+<title>MixYun now playing</title>
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
   body { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; color: #fff; }

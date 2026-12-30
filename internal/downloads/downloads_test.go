@@ -23,10 +23,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
 var (
@@ -469,7 +469,7 @@ func TestCancelRemovesPart(t *testing.T) {
 }
 
 // TestResumeAfterRestart goes on from what a download kept before
-// MixMusic quit, when YouTube sends the same file, and starts over when it
+// MixYun quit, when YouTube sends the same file, and starts over when it
 // sends another.
 func TestResumeAfterRestart(t *testing.T) {
 	for _, c := range []struct {
@@ -796,7 +796,7 @@ func TestFolderUnreachable(t *testing.T) {
 		t.Error("served from a folder that isn't there")
 	}
 	// A folder the user chose, gone, as with its drive, isn't made again.
-	gone := filepath.Join(t.TempDir(), "unplugged", "Mixyun downloads")
+	gone := filepath.Join(t.TempDir(), "unplugged", "MixYun downloads")
 	m = open(t, gone, Options{Fetcher: &fetcher{}, Exists: true})
 	if st := m.Status(); !strings.Contains(st.Problem, "can't be reached") {
 		t.Errorf("status %+v", st)

@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/internal/cast/casttest"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/nowplaying"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/internal/cast/casttest"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/nowplaying"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 func init() {
@@ -306,7 +306,7 @@ func TestCastOutCommands(t *testing.T) {
 }
 
 // TestCastOutVolumeEcho shows the device's own volume, but not the echo of
-// one MixMusic set.
+// one MixYun set.
 func TestCastOutVolumeEcho(t *testing.T) {
 	o, f, _ := newTestOut(t)
 	var shown []float64
@@ -322,7 +322,7 @@ func TestCastOutVolumeEcho(t *testing.T) {
 }
 
 // TestCastOutLoadFailure tells why a load failed: a device that never
-// fetched the audio can't reach MixMusic.
+// fetched the audio can't reach MixYun.
 func TestCastOutLoadFailure(t *testing.T) {
 	o, f, ev := newTestOut(t)
 	f.loadErr = &cast.RequestError{Type: "LOAD_FAILED"}
@@ -522,7 +522,7 @@ func TestCasting(t *testing.T) {
 }
 
 // TestCastingEnds brings the track back to the computer, paused, when the
-// device stops playing from MixMusic, and tells why.
+// device stops playing from MixYun, and tells why.
 func TestCastingEnds(t *testing.T) {
 	dev := casttest.New(t)
 	r := casttest.NewResponder(t, dev.Entry())
@@ -544,7 +544,7 @@ func TestCastingEnds(t *testing.T) {
 	dev.StopApp("")
 	select {
 	case why := <-whys:
-		if why != "Casting to Living Room stopped: it stopped playing from Mixyun" {
+		if why != "Casting to Living Room stopped: it stopped playing from MixYun" {
 			t.Errorf("told %q", why)
 		}
 	case <-time.After(5 * time.Second):

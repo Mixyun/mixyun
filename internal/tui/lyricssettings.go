@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // lyricsSettingsKey names the settings that change a track's lyrics bundle,

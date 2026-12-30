@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/mcp"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/mcp"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // assistantCatalog is where the tools find music: the services, and the

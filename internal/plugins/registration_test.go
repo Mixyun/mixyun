@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestNamedSourceRegistration(t *testing.T) {

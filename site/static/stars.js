@@ -1,5 +1,5 @@
 // The star count of the GitHub button in the top bar, on the home page and
-// the docs: how many have starred MixMusic on GitHub, asked of GitHub's API
+// the docs: how many have starred MixYun on GitHub, asked of GitHub's API
 // and kept in the browser for an hour, so that the pages ask at most once
 // an hour. When GitHub doesn't answer, or limits the requests of the
 // visitor's address, as it does for an address many visitors share, the
@@ -10,8 +10,8 @@
 (() => {
   const slots = document.querySelectorAll("[data-stars]");
   if (!slots.length) return;
-  const REPO = "fzn0x/mixmusic";
-  const KEY = "mixmusic:stars";
+  const REPO = "mixyun/mixyun";
+  const KEY = "mixyun:stars";
   const HOUR = 60 * 60 * 1000;
 
   // 317, 1.2k, 12k: never more than GitHub has.

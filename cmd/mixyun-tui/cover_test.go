@@ -6,7 +6,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote"
 )
 
 func TestCoverInput(t *testing.T) {

@@ -1,9 +1,9 @@
 package app
 
-// Backing up and restoring (#7): a zip of what the user made in Mixyun,
+// Backing up and restoring (#7): a zip of what the user made in MixYun,
 // read from the data folder, with a manifest.json that says what it is.
 // An import is checked whole, then kept beside the data as
-// backup-pending.zip, and put in place as Mixyun starts again, before
+// backup-pending.zip, and put in place as MixYun starts again, before
 // anything opens the files: what the app holds would otherwise be saved
 // over it as it quits. What it replaces is kept in before-import.
 //
@@ -26,9 +26,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // backupParts are the files and folders of the data folder a backup holds:
@@ -40,7 +40,7 @@ import (
 var backupParts = gitsync.Parts
 
 const (
-	backupApp      = "Mixyun"
+	backupApp      = "MixYun"
 	backupManifest = "manifest.json"
 	pendingBackup  = "backup-pending.zip"
 	beforeImport   = "before-import"
@@ -55,11 +55,11 @@ type BackupManifest struct {
 	Parts   []string  `json:"parts"`
 }
 
-// ErrNotBackup is what a file that isn't a backup of Mixyun returns.
-var ErrNotBackup = errors.New("this file isn't a backup of Mixyun")
+// ErrNotBackup is what a file that isn't a backup of MixYun returns.
+var ErrNotBackup = errors.New("this file isn't a backup of MixYun")
 
 // BackupName is what a backup made now is called at first.
-func BackupName(now time.Time) string { return "Mixyun backup " + now.Format("2006-01-02") + ".zip" }
+func BackupName(now time.Time) string { return "MixYun backup " + now.Format("2006-01-02") + ".zip" }
 
 // ExportBackup saves a backup to path, once what waits to be saved is.
 func (s *System) ExportBackup(path string) error {
@@ -198,8 +198,8 @@ func readEntry(f *zip.File) ([]byte, error) {
 }
 
 // ImportBackup checks the backup at p and keeps it to be put in place as
-// Mixyun starts again, which the caller has it do: a file that isn't a
-// whole backup of Mixyun changes nothing.
+// MixYun starts again, which the caller has it do: a file that isn't a
+// whole backup of MixYun changes nothing.
 func (s *System) ImportBackup(p string) (BackupManifest, error) {
 	r, m, err := openBackup(p)
 	if err != nil {
@@ -266,7 +266,7 @@ func applyPendingBackup(dataDir string) error {
 			return undo(err)
 		}
 	}
-	log.Printf("mixmusic: put the imported backup in place; what it replaced is in %s", aside)
+	log.Printf("mixyun: put the imported backup in place; what it replaced is in %s", aside)
 	return nil
 }
 

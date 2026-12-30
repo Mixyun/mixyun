@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
 	"github.com/gdamore/tcell/v2"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestCoverCellPairs(t *testing.T) {

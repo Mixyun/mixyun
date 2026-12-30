@@ -8,23 +8,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// TestLiveCollaboration changes a playlist on a real account as MixMusic
+// TestLiveCollaboration changes a playlist on a real account as MixYun
 // does, to find what Spotify lets an app in development mode do: it makes
 // a private playlist, adds two tracks, moves one, makes the playlist
 // collaborative and then the user's alone again, and takes it out of the
 // library at the end, which is how Spotify deletes a playlist. It changes
-// the account, so it runs only with MIXMUSIC_SPOTIFY_WRITE=1 and
-// MIXMUSIC_SPOTIFY_TOKEN, an access token of the account (it isn't
+// the account, so it runs only with MIXYUN_SPOTIFY_WRITE=1 and
+// MIXYUN_SPOTIFY_TOKEN, an access token of the account (it isn't
 // refreshed), best one kept for tests:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_SPOTIFY_WRITE=1 MIXMUSIC_SPOTIFY_TOKEN=… go test ./internal/spotify -run LiveCollaboration -v
+//	MIXYUN_LIVE=1 MIXYUN_SPOTIFY_WRITE=1 MIXYUN_SPOTIFY_TOKEN=… go test ./internal/spotify -run LiveCollaboration -v
 func TestLiveCollaboration(t *testing.T) {
-	token := os.Getenv("MIXMUSIC_SPOTIFY_TOKEN")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || os.Getenv("MIXMUSIC_SPOTIFY_WRITE") == "" || token == "" {
-		t.Skip("set MIXMUSIC_LIVE=1, MIXMUSIC_SPOTIFY_WRITE=1 and MIXMUSIC_SPOTIFY_TOKEN to change a playlist of a signed-in account")
+	token := os.Getenv("MIXYUN_SPOTIFY_TOKEN")
+	if os.Getenv("MIXYUN_LIVE") == "" || os.Getenv("MIXYUN_SPOTIFY_WRITE") == "" || token == "" {
+		t.Skip("set MIXYUN_LIVE=1, MIXYUN_SPOTIFY_WRITE=1 and MIXYUN_SPOTIFY_TOKEN to change a playlist of a signed-in account")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -39,8 +39,8 @@ func TestLiveCollaboration(t *testing.T) {
 		ID string `json:"id"`
 	}
 	if err := c.do(ctx, http.MethodPost, "/me/playlists", nil, map[string]any{
-		"name": "Mixyun live test " + time.Now().Format("2006-01-02 15:04:05"), "public": false,
-		"description": "Made by a test of Mixyun, which deletes it at its end.",
+		"name": "MixYun live test " + time.Now().Format("2006-01-02 15:04:05"), "public": false,
+		"description": "Made by a test of MixYun, which deletes it at its end.",
 	}, &made); err != nil {
 		t.Fatalf("making a playlist: %v", err)
 	}

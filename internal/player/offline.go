@@ -13,7 +13,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // network returns the app's Network, if its services have it.
@@ -115,7 +115,7 @@ func (p *Player) waitFor(willPlay, radio bool, resume func(play bool)) {
 	p.report()
 	if !p.toldOffline {
 		p.toldOffline = true
-		p.notify(Notice{Message: "No network. Mixyun plays on from here once it's back"})
+		p.notify(Notice{Message: "No network. MixYun plays on from here once it's back"})
 		// Once the network answers, the next loss is told too, also when the
 		// user left this wait for a track that plays without the network.
 		await(p, func(ctx context.Context) (struct{}, error) { return struct{}{}, n.WaitOnline(ctx) }, func(_ struct{}, err error) {
@@ -236,7 +236,7 @@ func (p *Player) Woke() {
 	})
 }
 
-// Sleeping takes in the computer going to sleep. What MixMusic plays
+// Sleeping takes in the computer going to sleep. What MixYun plays
 // itself pauses, a track that loads stays paused once loaded, and a track
 // that waits for the network doesn't play once it's back: the computer
 // may wake somewhere quiet. A Spotify Connect device elsewhere plays on.
@@ -317,7 +317,7 @@ func (p *Player) skipOffline(i int, autoplay bool) bool {
 		return false
 	}
 	p.offlineSkips++
-	log.Printf("mixmusic: the network is gone; playing %s, which plays without it, in place of %s",
+	log.Printf("mixyun: the network is gone; playing %s, which plays without it, in place of %s",
 		p.s.Queue[j].Track.ID, p.s.Queue[i].Track.ID)
 	p.playAt(j, 0, autoplay)
 	return true

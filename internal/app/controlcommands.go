@@ -1,7 +1,7 @@
 package app
 
-// Control from outside the window (#590): a link, as mixmusic://next, or a
-// flag given to MixMusic started again, as --next, has the MixMusic that
+// Control from outside the window (#590): a link, as mixyun://next, or a
+// flag given to MixYun started again, as --next, has the MixYun that
 // runs do a command of the player, as the media keys and the global
 // shortcuts do, and brings no window forward. So a Stream Deck key, a
 // keyboard macro or a script can pause, skip or turn shuffle on.
@@ -12,7 +12,7 @@ import (
 )
 
 // namedCommands are the commands of the links and the flags, by name:
-// mixmusic://<name>, --<name>. Like and dislike aren't among them: any web
+// mixyun://<name>, --<name>. Like and dislike aren't among them: any web
 // page can open a link, once the browser asks, and a like changes the
 // account.
 var namedCommands = map[string]PlayerCommand{
@@ -28,8 +28,8 @@ var namedCommands = map[string]PlayerCommand{
 	"volume-down": {Command: CommandVolumeBy, Value: -globalVolumeStep},
 }
 
-// controlOf returns the command of a link, as mixmusic://next: its name
-// alone, with a slash after it at most. mixmusic://play/<track id> plays a
+// controlOf returns the command of a link, as mixyun://next: its name
+// alone, with a slash after it at most. mixyun://play/<track id> plays a
 // track, which isn't one.
 func controlOf(u *url.URL) (PlayerCommand, bool) {
 	if u.Scheme != URLScheme || u.Opaque != "" || (u.Path != "" && u.Path != "/") {
@@ -61,7 +61,7 @@ func controlFlag(arg string) (PlayerCommand, bool) {
 }
 
 // HasControlFlag reports whether args, a command line, give the flag of a
-// command, as --next: main hands them over to the MixMusic that runs, and
+// command, as --next: main hands them over to the MixYun that runs, and
 // starts none.
 func HasControlFlag(args []string) bool {
 	for _, arg := range args {
@@ -84,7 +84,7 @@ func controlLink(arg string) bool {
 }
 
 // controlled does the commands of the flags among args, those of a second
-// start of MixMusic, and reports whether args asked for any, with a flag
+// start of MixYun, and reports whether args asked for any, with a flag
 // or a link, whose command HandleURL does as MyGo hands it the link. The
 // main window doesn't come forward then: a key's press pulls none in
 // front.

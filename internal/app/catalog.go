@@ -10,17 +10,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // shelfTimeout bounds how long the home page waits for each service.
@@ -70,7 +70,7 @@ func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, err
 	return c.runSearch(ctx, query, nil)
 }
 
-// SearchBuiltin searches only Mixyun's own services. Plugin catalog bindings
+// SearchBuiltin searches only MixYun's own services. Plugin catalog bindings
 // use it: a plugin source's search callback may itself call
 // api.catalog.search, and searching every source there would recurse into
 // that callback again. It does not add the query to the user's recent
@@ -80,7 +80,7 @@ func (c *Catalog) SearchBuiltin(ctx context.Context, query string) (SearchRespon
 	return searchResponseOf(coreRes), err
 }
 
-// builtinSearchFuncs is the services Mixyun provides itself, without the
+// builtinSearchFuncs is the services MixYun provides itself, without the
 // plugin sources that searchFuncs adds.
 func (c *Catalog) builtinSearchFuncs() catalog.SearchFuncs {
 	st := c.a.currentSettings()
@@ -278,7 +278,7 @@ func (c *Catalog) LocalShelves() []media.Shelf {
 	}
 	if recommended := c.dailyRecommendations(); len(recommended) > 0 {
 		shelves = append(shelves, media.Shelf{
-			Title: "Mixyun Recommendations", Subtitle: "Based on your listening", Source: media.SourceLocal,
+			Title: "MixYun Recommendations", Subtitle: "Based on your listening", Source: media.SourceLocal,
 			Key: "recommendations", Items: shelfTrackItems(recommended),
 		})
 	}
@@ -408,7 +408,7 @@ func (c *Catalog) Artist(ctx context.Context, id string) (media.Artist, error) {
 }
 
 // Playlist returns a playlist with its tracks, of any service or made in
-// MixMusic: all of them, up to media.MaxTracks, past which it's Cut. A page
+// MixYun: all of them, up to media.MaxTracks, past which it's Cut. A page
 // of them that still fails after a few tries fails it.
 func (c *Catalog) Playlist(ctx context.Context, id string) (media.Playlist, error) {
 	return c.a.wholePlaylist(ctx, id)
@@ -626,7 +626,7 @@ func (c *Catalog) songOf(ctx context.Context, video media.Track) (media.Track, e
 	defer cancel()
 	song, err := c.a.matcher.Song(ctx, video)
 	if err != nil && !errors.Is(err, match.ErrNoMatch) && !errors.Is(err, context.Canceled) {
-		log.Printf("mixmusic: the song of %s: %v", video.ID, err)
+		log.Printf("mixyun: the song of %s: %v", video.ID, err)
 	}
 	return song, err
 }
@@ -718,7 +718,7 @@ func (c *Catalog) onlineLyrics(ctx context.Context, track media.Track) (lyrics.L
 		if errors.Is(err, lyrics.ErrNotFound) || errors.Is(err, lyrics.ErrNotFoundYet) {
 			return lyrics.Lyrics{}, lyricsError{"No lyrics found for this track.", err}
 		}
-		log.Printf("mixmusic: the lyrics of %s: %v", track.ID, err)
+		log.Printf("mixyun: the lyrics of %s: %v", track.ID, err)
 		return lyrics.Lyrics{}, lyricsError{"Lyrics can't be loaded right now. Check your connection, or try again in a moment.", err}
 	}
 	// A source that named another version of the song, or matched weakly,

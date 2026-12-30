@@ -15,7 +15,7 @@ import (
 // The captions of a video, as YouTube's player API lists them to the
 // visionOS client the direct route asks as: their addresses, at
 // www.youtube.com/api/timedtext, answer without the proof-of-origin token
-// those of the website's own client need, which MixMusic doesn't make.
+// those of the website's own client need, which MixYun doesn't make.
 
 // ErrNoCaptions is returned for a video YouTube tells of no captions of,
 // or gives the direct route nothing of, as one made for children.

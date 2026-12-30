@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // mp3Of is a made-up MP3 file whose ID3v2.4 tag holds a title, and the

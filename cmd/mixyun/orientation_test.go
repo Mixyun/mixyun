@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // TestOrientationsOf holds a phone's screen upright and lets a tablet's
@@ -38,7 +38,7 @@ func TestOrientationsOf(t *testing.T) {
 }
 
 // screenTurns is a shell on a device whose screen is screen's, which
-// records how MixMusic asks its screen to turn: ready tells whether MyGo
+// records how MixYun asks its screen to turn: ready tells whether MyGo
 // can tell the screen's size yet.
 func screenTurns(t *testing.T, phone bool, screen *[2]int, ready *bool) (*shell, *[]mygo.Orientation) {
 	t.Helper()
@@ -62,7 +62,7 @@ func TestPhoneHeldUpright(t *testing.T) {
 	tt := testerOf(t, s, 390, 844)
 	tt.Frame()
 	if len(*asked) != 0 {
-		t.Fatalf("before MyGo told the screen's size, MixMusic asked %v", *asked)
+		t.Fatalf("before MyGo told the screen's size, MixYun asked %v", *asked)
 	}
 	ready = true
 	s.turnScreen(390, 844)

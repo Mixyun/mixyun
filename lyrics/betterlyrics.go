@@ -82,7 +82,7 @@ func (b *BetterLyrics) Get(ctx context.Context, t Query) (Lyrics, error) {
 		// 401 is a song it hasn't kept and would need a key to fetch.
 		return Lyrics{}, ErrNotFound
 	case http.StatusTooManyRequests:
-		// MixMusic asking too fast: keep off it as long as it says.
+		// MixYun asking too fast: keep off it as long as it says.
 		b.wait.set(res.Header.Get("Retry-After"))
 		return Lyrics{}, betterLyricsDown{fmt.Errorf("HTTP %d", res.StatusCode)}
 	default:
@@ -100,7 +100,7 @@ func (b *BetterLyrics) Get(ctx context.Context, t Query) (Lyrics, error) {
 	}
 	l, err := ParseTTML(ans.TTML)
 	if err != nil {
-		// Lyrics MixMusic can't read are as good as none.
+		// Lyrics MixYun can't read are as good as none.
 		return Lyrics{}, fmt.Errorf("%w: %w", ErrNotFound, err)
 	}
 	if !l.WordTimed() {

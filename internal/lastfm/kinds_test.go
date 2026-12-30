@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // TestErrorKinds tells the shared scrobbler what becomes of the plays: a

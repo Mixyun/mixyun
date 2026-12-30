@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/spotify"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/spotify"
 )
 
 // TestCatalogArtistSongs reads the songs of a Spotify artist through the

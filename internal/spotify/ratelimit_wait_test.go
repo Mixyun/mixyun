@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // waitServer answers the page of a playlist with the 429 of each entry of

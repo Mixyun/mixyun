@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // releasesAtOnce is how many releases of an artist ArtistSongs reads at

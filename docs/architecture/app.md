@@ -2,14 +2,14 @@
 
 - **`internal/app`** gives the windows the services (`App.Services`), tells
   them when the settings, the accounts, the add-ons or the updates change
-  (`App.Watch`), makes the player, and puts Mixyun on the desktop: the
+  (`App.Watch`), makes the player, and puts MixYun on the desktop: the
   tray, media keys, global shortcuts, deep links, notifications, updates.
 - **Control links and flags** (`internal/app/controlcommands.go`,
-  `controlcommand.go`): `mixmusic://next` and `--next`, and the others of
+  `controlcommand.go`): `mixyun://next` and `--next`, and the others of
   `namedCommands`, run their command through `App.command`, as the media
   keys do, and show no window. A link reaches `HandleURL`: on macOS as an
   Apple Event, on Windows and Linux as the command line of a second
-  start, which MyGo's single instance lock hands to the Mixyun that
+  start, which MyGo's single instance lock hands to the MixYun that
   runs. `SecondInstance` runs the flags of that command line, and shows
   the main window only for a start that asks for no command. `main`
   hands a flag over through the lock before anything else starts; a copy
@@ -28,14 +28,14 @@
   across (`artwork.Square`), as the bytes MyGo's notifications take; it
   waits 2 seconds at most for it.
 - **`internal/portal`** asks the desktop's Background portal, in a
-  Flatpak, to let Mixyun run without a window and to start it at login:
+  Flatpak, to let MixYun run without a window and to start it at login:
   the sandbox's own autostart folder is one the desktop never reads.
   `internal/app` asks it for Start at login, and for close to the tray.
   [packaging/flatpak](../../packaging/flatpak) holds the Flatpak itself,
   which may read, read-only, the profiles of the browsers installed from
   Flathub: the import of a YouTube Music sign-in lists each apart from the
   same browser installed otherwise (`youtube_cookies_flatpak.go`).
-  [packaging/flathub](../../packaging/flathub) builds Mixyun from source
+  [packaging/flathub](../../packaging/flathub) builds MixYun from source
   for Flathub, whose build leaves a mark that `flathub.go` tells it by:
   Flathub updates it, so Settings › General › Updates offers no download,
   and it runs the yt-dlp of its manifest rather than download one.
@@ -48,7 +48,7 @@
   keyboard hook of the window's thread on Windows, and on Linux in a
   handler of the GTK window's key presses, which GTK runs before the
   surface's. On macOS, View › Zoom In's ⌘+ takes them (`zoomInKey`).
-- **`internal/diag`** writes the log, `mixmusic.log` in the logs folder,
+- **`internal/diag`** writes the log, `mixyun.log` in the logs folder,
   rotated at a megabyte and without the cookies, hashes and tokens a line
   may hold, and has Go write a crash to `crash.log` there, which the next
   start keeps as `crash-<time>.log` and offers to report. Its

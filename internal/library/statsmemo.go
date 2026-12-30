@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/taste"
+	"github.com/mixyun/mixyun/internal/taste"
 )
 
 // statsMemo holds what was made of the play log, and of the library, as

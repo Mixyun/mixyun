@@ -7,7 +7,7 @@
 //
 // It reads the cookies of a browser made from Firefox from the profile's
 // own cookie store, an SQLite file, which a reader of its own reads
-// (sqlite.go). It opens no browser made from Chromium: one MixMusic drives
+// (sqlite.go). It opens no browser made from Chromium: one MixYun drives
 // tells the pages it opens so (navigator.webdriver), and Google won't sign
 // in to such a browser, "This browser or app may not be secure".
 package browser
@@ -31,7 +31,7 @@ const (
 
 // Browser is a browser installed on this computer.
 type Browser struct {
-	// ID names the browser to MixMusic, as "firefox", and Name to the
+	// ID names the browser to MixYun, as "firefox", and Name to the
 	// user, as "Firefox".
 	ID, Name string
 	Engine   Engine
@@ -96,7 +96,7 @@ var starters = map[Engine]starter{Firefox: startFirefox}
 func SignIn(ctx context.Context, b Browser, opts Options) ([]*http.Cookie, error) {
 	start := starters[b.Engine]
 	if start == nil {
-		return nil, fmt.Errorf("Mixyun can't open %s", b.Name)
+		return nil, fmt.Errorf("MixYun can't open %s", b.Name)
 	}
 	dir, err := newProfile(b)
 	if err != nil {

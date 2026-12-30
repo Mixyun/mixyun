@@ -15,18 +15,18 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/player/playertest"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/tui"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/player/playertest"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/tui"
 )
 
 func installMockJSPlugin(t *testing.T, dataDir, id string) {
@@ -116,8 +116,8 @@ func startStandaloneIPC(t *testing.T, dirs paths.Dirs, b *StandaloneBackend) {
 
 func TestStandaloneJSPluginSourceCLIAndDisable(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", dir)
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -218,8 +218,8 @@ func TestStandaloneJSPluginSourceCLIAndDisable(t *testing.T) {
 
 func TestCLIPluginSearchPartialErrorAndPlayByQuery(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", dir)
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -351,8 +351,8 @@ func mockPlaylistOptions() pluginsources.Options {
 
 func TestStandaloneTUIFilterSearchAndPlayPluginSource(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", dir)
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -450,7 +450,7 @@ func TestStandaloneTUIFilterSearchAndPlayPluginSource(t *testing.T) {
 }
 
 func TestRemoteTUIAndDesktopIPCPluginSources(t *testing.T) {
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.ResolveWith("linux", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MixYun's mark as a white silhouette for Android media notifications. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="680"
+    android:viewportHeight="680">
+    <group android:translateX="-268" android:translateY="-319">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M397 552 C458 453 544 397 632 398 C708 395 797 431 848 493 C883 534 900 586 895 672 C934 691 952 729 946 773 C938 826 914 878 875 902 C815 938 755 913 709 870 L382 816 C309 820 257 767 272 697 C288 628 326 555 397 552 Z M454 560 C483 572 503 588 525 621 L760 703 C783 671 806 658 836 656 C837 595 819 543 783 512 C744 478 686 459 623 460 C553 459 491 500 454 560 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M489 624 C512 568 567 524 635 525 C713 525 785 594 773 699 C821 707 850 751 838 809 C829 864 784 913 718 900 L442 842 C381 829 345 785 352 728 C362 660 425 606 489 624 Z" />
+    </group>
+</vector>

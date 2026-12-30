@@ -1,4 +1,4 @@
-// Package native draws MixMusic's native interface, a beta beside the web
+// Package native draws MixYun's native interface, a beta beside the web
 // one: windows MyGo draws itself with its ui package, without a webview.
 // They show what the web interface shows, from the same services, and play
 // through the queue in Go (internal/player).
@@ -17,17 +17,17 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/plugins"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/plugins"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // Open opens the native interface's main window, hidden when asked.
@@ -41,7 +41,7 @@ func Open(a *app.App, hidden bool) *mygo.Window {
 	size := fitIn(mygo.Rectangle{X: work.X, Y: work.Y, Width: 1280, Height: 820}, work)
 	least := fitIn(mygo.Rectangle{X: work.X, Y: work.Y, Width: 940, Height: 600}, work)
 	s.attach(mygo.NewWindow(mygo.WindowOptions{
-		Title:           "Mixyun",
+		Title:           "MixYun",
 		Width:           size.Width,
 		Height:          size.Height,
 		MinWidth:        least.Width,
@@ -55,7 +55,7 @@ func Open(a *app.App, hidden bool) *mygo.Window {
 	}))
 	fitOnScreen(s.win)
 	s.start()
-	// The place the system ended MixMusic at comes back, before the first
+	// The place the system ended MixYun at comes back, before the first
 	// start's page, which a new install shows instead.
 	s.keepPlace()
 	s.useMenuBar()
@@ -249,7 +249,7 @@ type shell struct {
 	// folds the rail; narrowFold is the fold the user gave it there.
 	narrow     bool
 	narrowFold *bool
-	// wordmark is the size of MixMusic's name in the rail (wordmarkSize).
+	// wordmark is the size of MixYun's name in the rail (wordmarkSize).
 	wordmark wordmarkFit
 	// zoom is the zoom the window shows, zoomRoom the largest it has room
 	// for, and zoomToast set when the next frame tells of a new zoom.
@@ -618,9 +618,9 @@ func shownPanel(panel string) string {
 
 // start follows the player and the app, until the window closes, and
 // shows the player's notices and the pages that deep links ask for, and
-// takes MixMusic's global keys as the user records keys. The colours the
+// takes MixYun's global keys as the user records keys. The colours the
 // settings' wells hold back are saved as the window closes, and as
-// MixMusic quits, as Windows ending the session doesn't close it.
+// MixYun quits, as Windows ending the session doesn't close it.
 func (s *shell) start() {
 	s.follow(
 		s.p.Notices(func(n player.Notice) { s.updateNoPage(func() { s.pushNote(n) }) }),
@@ -1009,7 +1009,7 @@ func (s *shell) promptDialog() {
 	})
 }
 
-// offerCrashReport asks, when MixMusic crashed the time before, to report
+// offerCrashReport asks, when MixYun crashed the time before, to report
 // it on GitHub; either way, it doesn't ask again.
 func (s *shell) offerCrashReport() {
 	report := s.svc.System.LastCrash()

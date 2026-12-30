@@ -10,7 +10,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"golang.org/x/image/draw"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 type coverEntry struct {

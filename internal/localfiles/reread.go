@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// Reread reads the files at paths again at once, as after MixMusic changed
+// Reread reads the files at paths again at once, as after MixYun changed
 // their tags, whatever their size and time of change tell: those the
 // index holds. The watch of the folders, which hears of the change a
 // moment later, finds them read already.
@@ -42,7 +42,7 @@ func (x *Index) Reread(paths []string) {
 	x.version++
 	x.mu.Unlock()
 	if err := x.save(); err != nil {
-		log.Printf("mixmusic: keeping the index of the music on this computer: %v", err)
+		log.Printf("mixyun: keeping the index of the music on this computer: %v", err)
 	}
 	x.relink()
 	x.changed()

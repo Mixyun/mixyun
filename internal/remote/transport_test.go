@@ -55,7 +55,7 @@ func TestClientTLSPinsTheServersKey(t *testing.T) {
 				return
 			}
 			go func() {
-				tc := tls.Server(c, server.ServerTLS("mixmusic-test/1"))
+				tc := tls.Server(c, server.ServerTLS("mixyun-test/1"))
 				_ = tc.Handshake()
 				time.Sleep(50 * time.Millisecond)
 				tc.Close()
@@ -69,7 +69,7 @@ func TestClientTLSPinsTheServersKey(t *testing.T) {
 		}
 		defer c.Close()
 		var peer Fingerprint
-		tc := tls.Client(c, client.ClientTLS("mixmusic-test/1", pinned, &peer))
+		tc := tls.Client(c, client.ClientTLS("mixyun-test/1", pinned, &peer))
 		err = tc.Handshake()
 		if err == nil {
 			key, kerr := PeerKey(tc.ConnectionState())

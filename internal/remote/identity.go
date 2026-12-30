@@ -1,4 +1,4 @@
-// Package remote is how MixMusic on one computer controls MixMusic on
+// Package remote is how MixYun on one computer controls MixYun on
 // another in the same network (#353): each computer's key, pairing by a
 // short code, the encrypted connection, and the messages of a session.
 // docs/architecture/remote.md tells why it is so.
@@ -51,7 +51,7 @@ func IdentityOf(seed []byte) (*Identity, error) {
 	now := time.Now()
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "MixMusic"},
+		Subject:      pkix.Name{CommonName: "MixYun"},
 		// No one checks the times: a computer is its key.
 		NotBefore:   now.Add(-24 * time.Hour),
 		NotAfter:    now.Add(20 * 365 * 24 * time.Hour),

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/phoneaudio"
+	"github.com/mixyun/mixyun/internal/phoneaudio"
 )
 
 // fakeSession is a phone's media session, as internal/phoneaudio's: it

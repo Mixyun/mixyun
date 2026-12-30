@@ -13,9 +13,9 @@ import (
 	"log"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // followCopies has the index read what the audio of the copies is, which
@@ -25,7 +25,7 @@ func (a *App) followCopies() {
 	a.localFiles.Inspect(inspectCopy)
 	a.localFiles.OnLinked(func(to map[string]media.Track) {
 		if err := a.library.Retarget(to); err != nil {
-			log.Printf("mixmusic: moving the plays and likes of copies to their songs: %v", err)
+			log.Printf("mixyun: moving the plays and likes of copies to their songs: %v", err)
 		}
 	})
 }

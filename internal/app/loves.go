@@ -4,9 +4,9 @@ import (
 	"context"
 	"log"
 
-	"github.com/fzn0x/mixmusic/internal/listenbrainz"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/listenbrainz"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // sendLoves sends a like of track to each scrobbling service whose Send
@@ -38,12 +38,12 @@ func (a *App) sendLoves(ctx context.Context, track media.Track, liked bool) {
 			err = lf.client.Love(ctx, c.Session.Key, t, liked)
 		}
 		if err != nil {
-			log.Printf("mixmusic: sending a love to Last.fm: %v", err)
+			log.Printf("mixyun: sending a love to Last.fm: %v", err)
 		}
 	}
 	if lbOn {
 		if err := lb.love(ctx, token, t, liked); err != nil {
-			log.Printf("mixmusic: sending a love to ListenBrainz: %v", err)
+			log.Printf("mixyun: sending a love to ListenBrainz: %v", err)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // sleepTimerHost runs the community's Sleep Timer, as the JavaScript its

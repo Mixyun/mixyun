@@ -1,7 +1,7 @@
 package app
 
 // The lyrics of a music video, timed to it (#565). When a video's lyrics
-// are its song's, from LRCLIB, timed for the song, MixMusic finds where
+// are its song's, from LRCLIB, timed for the song, MixYun finds where
 // the song starts in the video, comparing stretches of the two
 // recordings' audio on this computer (internal/align), and moves each
 // line by that shift: a video that opens with a scene before the song
@@ -33,12 +33,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/align"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/align"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // timingNote is the note of a music video's lyrics while they're timed to
@@ -293,7 +293,7 @@ func (a *App) loadTimings() {
 	}
 	f, err := store.Open(filepath.Join(a.opts.CacheDir, "lyrics-timing.json"), map[string]keptTiming{})
 	if err != nil {
-		log.Printf("mixmusic: reading the timings of lyrics to music videos: %v", err)
+		log.Printf("mixyun: reading the timings of lyrics to music videos: %v", err)
 		return
 	}
 	t.file = f
@@ -324,17 +324,17 @@ func (a *App) runTiming(r *timingRun) {
 	switch {
 	case err == nil:
 		t.kept[r.key] = keptTiming{At: now.Unix(), Matched: true, ShiftMs: found.Shift.Milliseconds()}
-		log.Printf("mixmusic: timed the lyrics of %s to it in %v: its song, %s, starts %+.3fs into it (%s)", r.video, time.Since(start).Round(time.Millisecond), r.song, found.Shift.Seconds(), found.Windows)
+		log.Printf("mixyun: timed the lyrics of %s to it in %v: its song, %s, starts %+.3fs into it (%s)", r.video, time.Since(start).Round(time.Millisecond), r.song, found.Shift.Seconds(), found.Windows)
 	case errors.Is(err, align.ErrNoMatch):
 		t.kept[r.key] = keptTiming{At: now.Unix()}
-		log.Printf("mixmusic: the lyrics of %s keep the times of its song, %s: %v", r.video, r.song, err)
+		log.Printf("mixyun: the lyrics of %s keep the times of its song, %s: %v", r.video, r.song, err)
 	case errors.Is(r.ctx.Err(), context.Canceled):
 		stored = false // another track's came first: the next play tries again
 	default:
 		stored = false
 		maps.DeleteFunc(t.held, func(_ string, until time.Time) bool { return now.After(until) })
 		t.held[r.key] = now.Add(timingHold)
-		log.Printf("mixmusic: timing the lyrics of %s to it: %v", r.video, err)
+		log.Printf("mixyun: timing the lyrics of %s to it: %v", r.video, err)
 	}
 	var save map[string]keptTiming
 	if stored && t.file != nil {
@@ -353,7 +353,7 @@ func (a *App) runTiming(r *timingRun) {
 	t.mu.Unlock()
 	if save != nil {
 		if err := file.Set(save); err != nil {
-			log.Printf("mixmusic: keeping the timings of lyrics to music videos: %v", err)
+			log.Printf("mixyun: keeping the timings of lyrics to music videos: %v", err)
 		}
 	}
 	for _, fn := range told {

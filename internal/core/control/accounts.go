@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/pluginsources"
 )
 
 // Account exposes only display fields to the local controller. Plugin errors

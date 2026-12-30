@@ -29,7 +29,7 @@ test.describe("languages", () => {
       }));
       expect(got.lang).toBe(l.tag);
       expect(got.dir).toBe(l.rtl ? "rtl" : "");
-      expect(got.title, "the title is translated").not.toBe("MixMusic: Spotify and YouTube Music in one desktop player");
+      expect(got.title, "the title is translated").not.toBe("MixYun: Spotify and YouTube Music in one desktop player");
       expect(got.canonical).toMatch(new RegExp(`/${l.dir}/$`));
       expect(got.alternates).toHaveLength(all + 1);
       expect(got.alternates).toContain("x-default");
@@ -74,7 +74,7 @@ test.describe("languages", () => {
     const llms = await request.get("/llms.txt");
     expect(llms.status()).toBe(200);
     const text = await llms.text();
-    expect(text.startsWith("# MixMusic\n\n> ")).toBe(true);
+    expect(text.startsWith("# MixYun\n\n> ")).toBe(true);
     expect(text).toContain("/docs/getting-started/");
     expect((await request.get("/llms-full.txt")).status()).toBe(200);
   });

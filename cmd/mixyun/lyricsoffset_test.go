@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func TestLyricLineKeys(t *testing.T) {
@@ -254,7 +254,7 @@ func TestLyricsTimingFollows(t *testing.T) {
 }
 
 // TestLyricsTimingNotch has the player around the notch follow the
-// song's timing, as the panel does: Mixyun's notch lists every line, and
+// song's timing, as the panel does: MixYun's notch lists every line, and
 // sings the one at the lyrics' time.
 func TestLyricsTimingNotch(t *testing.T) {
 	s := newTestShell(t)
@@ -371,11 +371,11 @@ func TestPseudoLocaleLyricsTiming(t *testing.T) {
 
 // TestRenderLyricsTiming draws the timing above the lyrics, in the panel
 // at its narrowest and on the now playing page, moved and not, and its row
-// of Settings, in each layout, to MIXMUSIC_RENDER, for a look.
+// of Settings, in each layout, to MIXYUN_RENDER, for a look.
 func TestRenderLyricsTiming(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	for _, layout := range settings.Layouts {
 		s, tt := sungIn(t, "en", lanternLines, 59*time.Second)
@@ -404,7 +404,7 @@ func TestRenderLyricsTiming(t *testing.T) {
 	}
 }
 
-// TestLyricsTimingFloat has Mixyun's floating lyrics follow the song's
+// TestLyricsTimingFloat has MixYun's floating lyrics follow the song's
 // timing, as the panel does: the line, and how far its words are sung.
 func TestLyricsTimingFloat(t *testing.T) {
 	s := newTestShell(t)

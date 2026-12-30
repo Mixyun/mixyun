@@ -8,23 +8,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestLiveAlbumVersions reads the albums of an artist known for explicit
 // and clean versions of them, on their page and in a search of albums,
-// and logs them as MixMusic groups them, which artist-versions.json and
-// search-album-versions.json, hand-written, stand for. MIXMUSIC_YT_ARTIST
-// names the artist to search for, Eminem at first; MIXMUSIC_YT_RECORD
+// and logs them as MixYun groups them, which artist-versions.json and
+// search-album-versions.json, hand-written, stand for. MIXYUN_YT_ARTIST
+// names the artist to search for, Eminem at first; MIXYUN_YT_RECORD
 // names a folder to keep the answers in, for testdata. It runs with
-// MIXMUSIC_LIVE=1:
+// MIXYUN_LIVE=1:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v
 func TestLiveAlbumVersions(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to read an artist's albums on YouTube Music")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to read an artist's albums on YouTube Music")
 	}
-	name := os.Getenv("MIXMUSIC_YT_ARTIST")
+	name := os.Getenv("MIXYUN_YT_ARTIST")
 	if name == "" {
 		name = "Eminem"
 	}
@@ -32,7 +32,7 @@ func TestLiveAlbumVersions(t *testing.T) {
 	defer cancel()
 	c := New()
 	record := func(file string, n node) {
-		dir := os.Getenv("MIXMUSIC_YT_RECORD")
+		dir := os.Getenv("MIXYUN_YT_RECORD")
 		if dir == "" {
 			return
 		}

@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestDesignLanguagesContrast checks that the Material and Walnut themes

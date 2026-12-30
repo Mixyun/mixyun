@@ -10,20 +10,20 @@ import (
 )
 
 // TestLivePremium reads the account's menu as a signed-in account, and logs
-// what its answer tells of Premium: the GFEEDBACK parameters MixMusic
+// what its answer tells of Premium: the GFEEDBACK parameters MixYun
 // reads it from. It runs only with a session given to it, which it keeps
 // nowhere:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_COOKIES='SAPISID=…; …' go test ./internal/youtube -run LivePremium -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_COOKIES='SAPISID=…; …' go test ./internal/youtube -run LivePremium -v
 //
-// MIXMUSIC_YT_RECORD names a folder to keep those parameters in, without
+// MIXYUN_YT_RECORD names a folder to keep those parameters in, without
 // the account's name or anything else of the answer, under a made-up
 // header, as account-menu-premium.json or account-menu-free.json, for the
 // tests here.
 func TestLivePremium(t *testing.T) {
-	header := os.Getenv("MIXMUSIC_YT_COOKIES")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || header == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 and MIXMUSIC_YT_COOKIES to read a signed-in account's Premium")
+	header := os.Getenv("MIXYUN_YT_COOKIES")
+	if os.Getenv("MIXYUN_LIVE") == "" || header == "" {
+		t.Skip("set MIXYUN_LIVE=1 and MIXYUN_YT_COOKIES to read a signed-in account's Premium")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -44,7 +44,7 @@ func TestLivePremium(t *testing.T) {
 		}
 	}
 	t.Logf("Premium %v, told %v", premium, told)
-	if dir := os.Getenv("MIXMUSIC_YT_RECORD"); dir != "" {
+	if dir := os.Getenv("MIXYUN_YT_RECORD"); dir != "" {
 		name := "account-menu-free.json"
 		if premium {
 			name = "account-menu-premium.json"

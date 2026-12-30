@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestColorFileReadsInOrder has a read of the colour file that began

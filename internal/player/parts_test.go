@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
 )
 
 // SetSkips has the fake engine record the parts it is told to pass over,

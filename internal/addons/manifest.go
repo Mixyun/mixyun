@@ -1,10 +1,10 @@
-// Package addons manages themes and plugins: those MixMusic ships with,
+// Package addons manages themes and plugins: those MixYun ships with,
 // those the user installs from the community registry, and those they put
 // in the add-ons folder themselves.
 //
 // A theme is a folder with a theme.json manifest, which sets the colors,
 // fonts and corners of the interface. A plugin is a folder with a
-// plugin.json manifest and an ES module, whose default export MixMusic
+// plugin.json manifest and an ES module, whose default export MixYun
 // calls with its plugin API.
 package addons
 
@@ -17,7 +17,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // Kind is a kind of add-on.
@@ -54,7 +54,7 @@ type Choice struct {
 }
 
 // Option is a setting a theme offers, which the effects of the themes
-// MixMusic ships with follow.
+// MixYun ships with follow.
 type Option struct {
 	ID      string     `json:"id"`
 	Label   string     `json:"label"`
@@ -116,8 +116,8 @@ type Plugin struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Files       []string `json:"files,omitempty"`
 	// API is the version of the plugin API the plugin was written for:
-	// 2, that of MixMusic's own interface, or 1, the web interface's,
-	// which MixMusic no longer runs.
+	// 2, that of MixYun's own interface, or 1, the web interface's,
+	// which MixYun no longer runs.
 	API int `json:"api,omitempty"`
 	// APIMin and APIMax bound the plugin API versions the plugin can run
 	// on, when they differ from API. Omitted, the plugin runs on API only.
@@ -127,7 +127,7 @@ type Plugin struct {
 	Builtin bool `json:"builtin"`
 }
 
-// PluginAPI is the version of the plugin API MixMusic runs.
+// PluginAPI is the version of the plugin API MixYun runs.
 const PluginAPI = 2
 
 // APIRange returns the plugin API versions the plugin can run on. Without
@@ -151,9 +151,9 @@ func (p Plugin) APICompatible(host int) error {
 		return nil
 	}
 	if host < min {
-		return fmt.Errorf("it needs plugin API %d, but Mixyun has %d", min, host)
+		return fmt.Errorf("it needs plugin API %d, but MixYun has %d", min, host)
 	}
-	return fmt.Errorf("it supports plugin API up to %d, but Mixyun has %d", max, host)
+	return fmt.Errorf("it supports plugin API up to %d, but MixYun has %d", max, host)
 }
 
 // apiRangeCompatible reports whether a host of plugin API version host can

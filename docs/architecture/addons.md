@@ -3,11 +3,11 @@
 - **`internal/addons`** validates theme and plugin manifests (`PluginAPI = 2`,
   `apiMin`/`apiMax`, declared permissions), lists built-in (`builtin/`) and
   installed add-ons, and installs/updates/uninstalls add-ons from an HTTPS
-  registry (by default `Mixyun/plugins`, with custom HTTPS
+  registry (by default `mixyun/plugins`, with custom HTTPS
   registry verification, offline toggle, staged installs, `.registry-sources.json`
   provenance tracking, and SHA-256 checksum verification when supplied).
 - **`internal/colorfile`** reads the colours of pywal's `colors.json`,
-  matugen's JSON, Mixyun's matugen template and a `theme.json`, telling
+  matugen's JSON, MixYun's matugen template and a `theme.json`, telling
   them apart by what they hold; `internal/app/colorfile.go` follows the
   file the settings name with MyGo's file watch, and keeps the colours it
   read last while the file is half written.

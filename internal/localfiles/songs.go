@@ -17,8 +17,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // songPrefix starts the native part of a song's ID: "file:song:<key>",
@@ -228,7 +228,7 @@ func (x *Index) relinkHeld(merged map[string]string) (changed bool) {
 	changed = !sameLinks(g.saved, decodePaths(c.file.Get()))
 	if changed {
 		if err := c.file.Set(encodePaths(g.saved)); err != nil {
-			log.Printf("mixmusic: keeping the copies of the songs on this computer: %v", err)
+			log.Printf("mixyun: keeping the copies of the songs on this computer: %v", err)
 		}
 	}
 	st := stateOf(g.saved, entries)

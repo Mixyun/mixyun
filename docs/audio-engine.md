@@ -1,11 +1,11 @@
 # The audio engine
 <!-- docs: group=inside order=20 -->
 
-Mixyun plays YouTube Music through an audio engine of its own, written in Go. This page covers its decoders, loudness, equalizer, crossfade, speed and 5.1.
+MixYun plays YouTube Music through an audio engine of its own, written in Go. This page covers its decoders, loudness, equalizer, crossfade, speed and 5.1.
 
-The engine plays everything Mixyun plays itself: YouTube Music tracks
+The engine plays everything MixYun plays itself: YouTube Music tracks
 and podcast episodes, live streams, and Spotify tracks played from their
-recording on YouTube Music. Spotify tracks that Spotify plays, in Mixyun
+recording on YouTube Music. Spotify tracks that Spotify plays, in MixYun
 or on Spotify Connect, play in Spotify's own player instead, which the
 engine's equalizer, crossfade and speed don't reach:
 [how Spotify tracks play](spotify-playback.md) tells why. For the code,
@@ -14,7 +14,7 @@ and [its codecs](architecture/codecs.md).
 
 ## Decoding
 
-Mixyun decodes the audio YouTube serves it in Go, with decoders of its
+MixYun decodes the audio YouTube serves it in Go, with decoders of its
 own. It uses no FFmpeg and no codec of the system.
 
 | Format | What YouTube uses it for | Decoder | Written from |
@@ -35,7 +35,7 @@ own. It uses no FFmpeg and no codec of the system.
   A track in no format the engine decodes fails, naming its format.
 
 These decoders are Go packages anyone can import, documented on
-[pkg.go.dev](https://pkg.go.dev/github.com/fzn0x/mixmusic): `opus`, `aac`,
+[pkg.go.dev](https://pkg.go.dev/github.com/mixyun/mixyun): `opus`, `aac`,
 `ac3`, `webm`, `mp4` and `resample`.
 
 ### Files on this computer
@@ -56,9 +56,9 @@ engine, from its files, which the engine tells apart by their first bytes:
   `resample`, and more than two channels are mixed down to stereo, as
   ITU-R BS.775 mixes 5.1 down, scaled so that they don't clip.
 - **MP3 file analysis** uses [mp3-decoder](https://github.com/nicholas-fedor/mp3-decoder) to read floating-point samples in reusable blocks at the original rate. It removes encoder padding and preserves peaks above full scale. Playback still uses go-mp3, so its 16-bit output can differ slightly from the analysis.
-- **The decoders Mixyun didn't write**, for MP3 and Vorbis, run
+- **The decoders MixYun didn't write**, for MP3 and Vorbis, run
   guarded: a file made to break one fails as a broken file, and never
-  stops Mixyun. Every reader of files, Mixyun's own and theirs, is
+  stops MixYun. Every reader of files, MixYun's own and theirs, is
   fuzzed with broken files.
 
 ## Resampling
@@ -89,9 +89,9 @@ In order:
 9. **The output** plays it on your device.
 
 Steps 5 to 8 are ports of Chromium's Web Audio, the biquad filters,
-DynamicsCompressor and AnalyserNode of Blink, which Mixyun used while it
+DynamicsCompressor and AnalyserNode of Blink, which MixYun used while it
 ran in a web view, before 0.5.0. They match Chromium sample for sample, so
-Mixyun sounds as it did. Pausing and playing fade over 5 ms, so that
+MixYun sounds as it did. Pausing and playing fade over 5 ms, so that
 they don't click.
 
 ## The output on each system
@@ -133,12 +133,12 @@ chosen as it does on the default one.
   devices of your own ALSA configuration.
 
 Spotify tracks that Spotify's own player plays don't go through the
-engine: in Mixyun, on Windows and macOS, its web view plays them on the
+engine: in MixYun, on Windows and macOS, its web view plays them on the
 system's default device, whatever the device chosen, and on Spotify
 Connect, the Spotify device plays them.
 
 No C library is linked in: the output calls the system's audio libraries
-while Mixyun runs.
+while MixYun runs.
 
 ## Even loudness
 
@@ -148,7 +148,7 @@ tracks down to one level, so that none jumps out.
 - **Where the measure comes from.** YouTube measures the loudness of each
   video, the integrated loudness of ITU-R BS.1770 in LKFS, and its player
   API tells it with the video's streams. For a stream yt-dlp found, which
-  doesn't carry it, Mixyun asks the player API for the measure apart.
+  doesn't carry it, MixYun asks the player API for the measure apart.
 - **What it does.** A track louder than -14 LKFS, YouTube's own target,
   plays turned down by the difference: a master at -8 LKFS plays 6 dB
   quieter. A quieter track is never turned up, as YouTube tells no peak
@@ -156,7 +156,7 @@ tracks down to one level, so that none jumps out.
   common, so many tracks play 4 to 7 dB quieter than with it off.
 - **When.** A track takes its level with its first sample, so it never
   starts loud; a later change glides.
-- **Offline.** Mixyun keeps the measures of the tracks you played in
+- **Offline.** MixYun keeps the measures of the tracks you played in
   `loudness.json` in its cache folder, so cached and downloaded tracks
   keep their level without the network.
 - **Not measured.** Live streams have no measure, and play at their own
@@ -166,15 +166,15 @@ tracks down to one level, so that none jumps out.
 different: a compressor that squeezes loud and quiet moments closer
 together as they play, and lifts quiet recordings. It starts at -24 dB,
 with a knee of 24 dB, a ratio of 4 to 1, an attack of 10 ms and a release
-of 250 ms, the settings of the web player Mixyun had.
+of 250 ms, the settings of the web player MixYun had.
 
 **The volume slider** has even steps of loudness: each tenth of it is
 6 dB, down to -40 dB, and one press of the volume keys is about 3 dB.
 That is the Natural curve of Settings › Playback › Advanced › Volume, the default.
 On Linear, the gain is the slider's position itself, so that its middle
-is -6 dB, where Natural's is -30 dB. Spotify's own player in Mixyun
+is -6 dB, where Natural's is -30 dB. Spotify's own player in MixYun
 plays at the gain of the same curve, and a Spotify Connect device gets
-the square root of that gain as its volume, as Mixyun has always sent
+the square root of that gain as its volume, as MixYun has always sent
 it. The slider keeps its position as the curve changes, and so does
 settings.json, whose `volume` is the square root of the position's gain
 on Natural, whatever the curve.
@@ -201,7 +201,7 @@ Custom.
 | Lo-fi | -3 | 0 | +3 | +4 | +2 | 0 | -2 | -4 | -6 | -8 |
 
 The gains are in dB. The equalizer shapes only what the engine plays.
-Spotify's own player, in Mixyun or on Spotify Connect, can't be changed
+Spotify's own player, in MixYun or on Spotify Connect, can't be changed
 by any app, as [Spotify notes](https://support.spotify.com/us/article/equalizer/):
 use a system-wide equalizer for it.
 
@@ -231,7 +231,7 @@ seconds; at 0, the default, it is off.
   starts as it ends.
 
 **Without a crossfade**, the next track is ready before its turn: a second
-into a track, Mixyun finds the next one's stream, and ten seconds in, it
+into a track, MixYun finds the next one's stream, and ten seconds in, it
 fetches its audio and decodes its start on the other deck. When the track
 ends, the decks swap and the next track starts at once, without loading.
 Live streams and episodes are not fetched ahead.
@@ -301,24 +301,24 @@ stereo downmix at the standard's levels without the LFE, so a track draws
 alike either way.
 
 Spotify plays in Spotify's own player, which the engine never hears. On
-Windows 10 build 20348 and later, Mixyun hears it anyway, in Mixyun's
+Windows 10 build 20348 and later, MixYun hears it anyway, in MixYun's
 own web view or in the Spotify app on this computer, through Windows'
 process loopback, which hears one app and its children alone. On macOS
-14.2 and later, it hears Spotify in Mixyun through a process tap of
-the part of macOS that plays Mixyun's web views. It hears only while the
+14.2 and later, it hears Spotify in MixYun through a process tap of
+the part of macOS that plays MixYun's web views. It hears only while the
 visualizer or a plugin shows what it hears, and analyzes that audio in
 memory: it never records or sends it.
 
 - **On a Mac, macOS asks first.** The first time the visualizer would
-  hear Spotify in Mixyun, macOS asks whether Mixyun may record what
+  hear Spotify in MixYun, macOS asks whether MixYun may record what
   other apps play: that is how macOS names hearing another app. Allow it,
   and the visualizer moves. Refuse it, and the visualizer stays flat for
   Spotify; allow it later in System Settings › Privacy & Security ›
   Screen & System Audio Recording, then play the track again.
-- **Before macOS 14.2,** Mixyun can't hear Spotify, and the visualizer
+- **Before macOS 14.2,** MixYun can't hear Spotify, and the visualizer
   stays flat for it.
 
-Where Mixyun can't hear what plays, as on a Spotify device elsewhere,
+Where MixYun can't hear what plays, as on a Spotify device elsewhere,
 the visualizer draws nothing, and the log says why.
 
 ## Buffering
@@ -338,7 +338,7 @@ the visualizer draws nothing, and the log says why.
   seconds, and gets all three tries back once it plays on for ten
   seconds. A download, or a track on this computer, is loaded again once,
   at once, and then skipped, as its file is what fails.
-- **When the network is gone.** After 8 seconds of buffering, Mixyun
+- **When the network is gone.** After 8 seconds of buffering, MixYun
   checks whether the network answers. While it doesn't, the queue plays
   on with the tracks it holds, downloads and the offline cache, and waits
   where it was once none is left.
@@ -355,7 +355,7 @@ they play again without the network.
   tracks played least recently go first. A full disk never interrupts
   playback: the track just isn't kept.
 - **Clearing.** Tracks kept shows how many tracks it holds and their size,
-  with Clear tracks; Covers kept does the same for the covers Mixyun
+  with Clear tracks; Covers kept does the same for the covers MixYun
   keeps, up to 256 MB, with Clear covers.
 - **Downloads are apart.** Downloads stay until you remove them, and
   clearing the cache leaves them:

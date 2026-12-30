@@ -8,18 +8,18 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/aac"
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/audio/output"
-	"github.com/fzn0x/mixmusic/internal/hct"
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/internal/romanize"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/opus"
+	"github.com/mixyun/mixyun/aac"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/hct"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/internal/romanize"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/opus"
 )
 
 // Info describes the app.
@@ -31,7 +31,7 @@ type Info struct {
 	Dev         bool   `json:"dev"`
 	DataDir     string `json:"dataDir"`
 	RedirectURI string `json:"redirectUri"`
-	// NativeAudio is set where MixMusic's own audio engine can play: on
+	// NativeAudio is set where MixYun's own audio engine can play: on
 	// 64-bit Windows, macOS and Linux, with its audio library installed.
 	NativeAudio bool `json:"nativeAudio"`
 	// Flatpak is set inside a Flatpak, whose sandbox sees only its own
@@ -57,7 +57,7 @@ func (s *System) Info() Info {
 	}
 }
 
-// version is the version of MixMusic that runs.
+// version is the version of MixYun that runs.
 func (a *App) version() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
@@ -65,7 +65,7 @@ func (a *App) version() string {
 	return a.opts.Version
 }
 
-// Tools describes the tools MixMusic runs: yt-dlp and a JavaScript
+// Tools describes the tools MixYun runs: yt-dlp and a JavaScript
 // runtime.
 func (s *System) Tools(ctx context.Context) tools.Status { return s.a.tools.Status(ctx) }
 
@@ -113,7 +113,7 @@ func (s *System) OpenExternal(rawURL string) error {
 	return mygo.Shell.OpenExternal(u.String())
 }
 
-// Notice is the license of code MixMusic includes from another project.
+// Notice is the license of code MixYun includes from another project.
 type Notice struct {
 	// ID names the project for the interface, which says its name in the
 	// language shown; Name is it in English.
@@ -122,7 +122,7 @@ type Notice struct {
 	Text string `json:"text"`
 }
 
-// Notices returns the licenses of the code MixMusic includes from other
+// Notices returns the licenses of the code MixYun includes from other
 // projects, which its copies must reproduce.
 func (s *System) Notices() []Notice {
 	return []Notice{
@@ -133,7 +133,7 @@ func (s *System) Notices() []Notice {
 		{Name: "jfreymuth/vorbis, which decodes the Vorbis files on this computer", Text: audio.VorbisLicense},
 		{Name: "Chromium's Web Audio, which shapes the sound", Text: audio.License},
 		{Name: "Material Color Utilities, which make the Material themes' colours", Text: hct.License},
-		{Name: "SponsorBlock's data, the parts of videos Mixyun skips", Text: sponsorblock.License},
+		{Name: "SponsorBlock's data, the parts of videos MixYun skips", Text: sponsorblock.License},
 		{Name: "Unihan, whose readings of Chinese characters write Chinese lyrics in pinyin", Text: romanize.UnihanLicense},
 		{Name: "pinyin-data and phrase-pinyin-data, the readings of Chinese characters and words in pinyin", Text: romanize.PinyinLicense},
 		{Name: "kagome, which reads the kanji of Japanese lyrics for their romaji", Text: romaji.License},
@@ -196,5 +196,5 @@ func (s *System) Notify(title, body string) error {
 	return mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show()
 }
 
-// Quit quits MixMusic.
+// Quit quits MixYun.
 func (s *System) Quit() { mygo.App.Quit() }

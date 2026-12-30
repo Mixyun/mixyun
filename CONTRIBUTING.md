@@ -9,22 +9,22 @@ not work.
 
 [community/README.md](community/README.md) explains how to develop add-ons;
 publish community themes, music-source plugins, and lyrics plugins to
-[Mixyun/plugins](https://github.com/Mixyun/plugins).
+[mixyun/plugins](https://github.com/mixyun/plugins).
 
 ## The app
 
 You need [Go](https://go.dev/dl/) 1.27.3 or later and [Bun](https://bun.sh) 1.2 or later.
 
 ```sh
-git clone https://github.com/Mixyun/mixyun
+git clone https://github.com/mixyun/mixyun
 cd mixyun
 bun install
 bun run dev
 ```
 
 `bun run dev` builds the app, starts it, and rebuilds it as you edit it.
-Development builds keep their data apart from an installed Mixyun, under
-the name `Mixyun Dev`.
+Development builds keep their data apart from an installed MixYun, under
+the name `MixYun Dev`.
 
 Before you open a pull request:
 
@@ -49,13 +49,13 @@ rules keep the project healthy:
   `internal/plugins/`), `sdk/index.d.ts` and [docs/plugins.md](docs/plugins.md)
   together; the typecheck checks the community's plugins against the types.
 - **Tests do not need the network.** Parsers are tested on recorded
-  responses in `testdata/`; live tests run only with `MIXMUSIC_LIVE=1`.
+  responses in `testdata/`; live tests run only with `MIXYUN_LIVE=1`.
   The Opus decoder's conformance test runs when `OPUS_TESTVECTORS` names
   the folder of the
   [RFC 8251 test vectors](https://opus-codec.org/static/testvectors/opus_testvectors-rfc8251.tar.gz),
   which CI downloads. The tests that open the audio device, silently, run
-  only with `MIXMUSIC_AUDIO=1`, which CI sets on Linux and macOS, and those that compare the native engine's
-  sound with Chromium's Web Audio when `MIXMUSIC_BROWSER` names a Chromium
+  only with `MIXYUN_AUDIO=1`, which CI sets on Linux and macOS, and those that compare the native engine's
+  sound with Chromium's Web Audio when `MIXYUN_BROWSER` names a Chromium
   browser, as `msedge.exe`.
 - **Honest errors.** When a service refuses something, say what and how to
   get past it, in the words of the interface.
@@ -91,7 +91,7 @@ same lines, as below, or waits for the other to merge.
   `settings_surround.go` does, and registers itself from `init()` with
   `addSettings(place, order, build)`: a place is a tab, as `"playback"`,
   or a group, as `soundRows`. Orders go up in tens, so a new row slots in
-  between. Two rows at the same order stop MixMusic at start-up, so the
+  between. Two rows at the same order stop MixYun at start-up, so the
   tests catch it; the second to merge takes another number. Nothing edits
   a central list or switch.
 - **Options, not arguments.** When a function or an interface method would
@@ -215,7 +215,7 @@ don't edit CHANGELOG.md itself, so they never conflict over it;
 3. Tag the commit and push it with the tag:
 
    ```sh
-   git tag -a vx.y.z -m "MixMusic vx.y.z"
+   git tag -a vx.y.z -m "MixYun vx.y.z"
    git push origin main vx.y.z
    ```
 
@@ -242,7 +242,7 @@ release is published, set the two `data-version` spans to it, for when the
 API does not answer.
 
 The release has four APKs for Android phones and tablets, one of every
-chip and one of each chip, signed with MixMusic's upload key (see
+chip and one of each chip, signed with MixYun's upload key (see
 [Signing and Homebrew](#signing-and-homebrew)): when their job fails, or
 the key isn't there, the release goes out without them, and their line
 leaves the release notes.
@@ -262,7 +262,7 @@ release has no update files and apps stay on the version they have.
 ### Signing and Homebrew
 
 The workflow signs and notarizes the macOS app, signs the Windows apps and
-installers, makes the Android APKs, signed with MixMusic's upload key, and
+installers, makes the Android APKs, signed with MixYun's upload key, and
 updates the Homebrew cask, each once its secrets are in the repository;
 without them it says so in a notice and skips that part: the apps go out
 unsigned, as before, and the release has no APK, which the debug key must
@@ -281,11 +281,11 @@ workflow.
 | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | its key ID and its issuer ID |
 | `WINDOWS_CERTIFICATE` | a code signing certificate and its private key, as a `.pfx`, in base64 |
 | `WINDOWS_CERTIFICATE_PASSWORD` | its password, if it has one |
-| `ANDROID_KEYSTORE` | the keystore of MixMusic's upload key, whose alias is `upload`, in base64 |
+| `ANDROID_KEYSTORE` | the keystore of MixYun's upload key, whose alias is `upload`, in base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | the keystore's password |
 | `ANDROID_KEY_PASSWORD` | the key's own password, if it has one apart from the keystore's |
-| `HOMEBREW_TAP_TOKEN` | a token that can write to `fzn0x/homebrew-tap` |
-| `AUR_SSH_PRIVATE_KEY` | the private SSH key of the AUR account that maintains `mixmusic-bin` |
+| `HOMEBREW_TAP_TOKEN` | a token that can write to `mixyun/homebrew-tap` |
+| `AUR_SSH_PRIVATE_KEY` | the private SSH key of the AUR account that maintains `mixyun-bin` |
 
 What only the maintainer can do, once:
 
@@ -319,14 +319,14 @@ What only the maintainer can do, once:
    x509_extensions = ext
    prompt = no
    [dn]
-   CN = MixMusic self-signed release
+   CN = MixYun self-signed release
    [ext]
    basicConstraints = critical, CA:FALSE
    keyUsage = critical, digitalSignature
    extendedKeyUsage = critical, codeSigning
    EOF
    openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes -keyout key.pem -out cert.pem -config cert.cnf
-   openssl pkcs12 -export -inkey key.pem -in cert.pem -name "MixMusic self-signed release" -out signing.p12
+   openssl pkcs12 -export -inkey key.pem -in cert.pem -name "MixYun self-signed release" -out signing.p12
    base64 -i signing.p12 | gh secret set MACOS_CERTIFICATE
    gh secret set MACOS_CERTIFICATE_PASSWORD
    ```
@@ -342,38 +342,38 @@ What only the maintainer can do, once:
    signing service, and never come as a `.pfx`: those sign with MyGo's
    `windows.signCommand` instead, which takes a step of its own. SmartScreen
    may still warn about a new certificate until it has a reputation.
-3. **Homebrew.** Create the public repository `fzn0x/homebrew-tap`, and a
+3. **Homebrew.** Create the public repository `mixyun/homebrew-tap`, and a
    fine-grained personal access token for it alone with Contents: Read and
    write, then `gh secret set HOMEBREW_TAP_TOKEN`. The next release writes
-   `Casks/mixmusic.rb` there, for `brew install --cask fzn0x/tap/mixmusic`.
+   `Casks/mixyun.rb` there, for `brew install --cask mixyun/tap/mixyun`.
 4. **The AUR.** Make an account on the [AUR](https://aur.archlinux.org),
    and a key of its own for the workflow alone, with no passphrase. Add
    the public key to the account's SSH Public Key, then:
 
    ```sh
-   ssh-keygen -t ed25519 -N "" -C "mixmusic release" -f aur
+   ssh-keygen -t ed25519 -N "" -C "mixyun release" -f aur
    gh secret set AUR_SSH_PRIVATE_KEY < aur
    ```
 
-   The next release pushes `mixmusic-bin` there, from
+   The next release pushes `mixyun-bin` there, from
    [packaging/aur](packaging/aur) with `tools/aur`, for
-   `yay -S mixmusic-bin`. It installs the files of the release's `.deb`,
-   and MixMusic tells it by pacman's database: it offers no download, as
+   `yay -S mixyun-bin`. It installs the files of the release's `.deb`,
+   and MixYun tells it by pacman's database: it offers no download, as
    pacman updates it. Pre-releases stay off the AUR.
-5. **Android.** Make Mixyun's upload key with `keytool`, which comes
+5. **Android.** Make MixYun's upload key with `keytool`, which comes
    with any JDK, free, and give it a strong password when it asks:
 
    ```sh
-   keytool -genkeypair -keystore mixyun-upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mixyun"
-   base64 -w0 mixyun-upload.jks | gh secret set ANDROID_KEYSTORE --repo Mixyun/mixyun
-   gh secret set ANDROID_KEYSTORE_PASSWORD --repo Mixyun/mixyun
+   keytool -genkeypair -keystore mixyun-upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=MixYun"
+   base64 -w0 mixyun-upload.jks | gh secret set ANDROID_KEYSTORE --repo mixyun/mixyun
+   gh secret set ANDROID_KEYSTORE_PASSWORD --repo mixyun/mixyun
    ```
 
    A PKCS12 keystore gives the key the keystore's password, so
    `ANDROID_KEY_PASSWORD` stays unset. Keep the keystore and its password
    in two safe places, apart from the repository: every APK must be
    signed with this key, since Android installs one signed otherwise only
-   after the user uninstalls MixMusic, and what it kept with it. Its
+   after the user uninstalls MixYun, and what it kept with it. Its
    certificate's SHA-256, which `keytool -list -v -keystore
    mixyun-upload.jks` prints, is what Google's
    [developer verification](https://developer.android.com/developer-verification)
@@ -384,8 +384,8 @@ What only the maintainer can do, once:
 
 The first signed release: check on a Mac and on Windows that it opens
 without a warning, and that `brew install`, `brew upgrade` and
-`brew uninstall` work, and on Arch that `yay -S mixmusic-bin` installs a
-MixMusic whose Settings › About says "AUR package", and on an Android
+`brew uninstall` work, and on Arch that `yay -S mixyun-bin` installs a
+MixYun whose Settings › About says "AUR package", and on an Android
 phone that the APK installs, and later that the next release's installs
 over it. Then take "(coming soon)" out of the README's AUR row. Then take "not notarized yet" and "not signed yet"
 out of the README's first launch, docs/troubleshooting.md and the
@@ -400,9 +400,9 @@ The [website](site/templates/index.html) and the docs' pages are built with
 they're built from changes on main:
 
 - [pages.yml](.github/workflows/pages.yml) publishes them to GitHub Pages,
-  at https://fzn0x.github.io/mixmusic/.
+  at https://mixyun.github.io/mixyun/.
 - [cloudflare.yml](.github/workflows/cloudflare.yml) builds them again with
-  `--base-url https://mixmusic.functionx.dev` and deploys them to that
+  `--base-url https://mixyun.functionx.dev` and deploys them to that
   domain as the Worker of [site/wrangler.jsonc](site/wrangler.jsonc), which
   serves only the built files. It needs two secrets in the repository: a
   Cloudflare API token as `CLOUDFLARE_API_TOKEN`, made from the "Edit
@@ -424,7 +424,7 @@ After Zola, [tools/sitefinish](tools/sitefinish) finishes the site:
 - **The alternates search engines read**: each landing page's `hreflang`
   links, canonical address and Open Graph locale, the language menus, and
   the sitemap.
-- **`llms.txt` and `llms-full.txt`**, for AI agents: what MixMusic is, and
+- **`llms.txt` and `llms-full.txt`**, for AI agents: what MixYun is, and
   every page of the docs.
 
 After changing the landing page's words, build the site, run
@@ -437,12 +437,12 @@ language lacks.
 ## The Flatpak
 
 [packaging/flatpak](packaging/flatpak) packs the app of the Linux build
-into a Flatpak, `io.github.fzn0x.mixmusic`, on the GNOME runtime, with the
+into a Flatpak, `io.github.mixyun.mixyun`, on the GNOME runtime, with the
 tray's library from Flathub's shared modules (a git submodule) and Node.js
 from the SDK's extension, for x64 and Arm64: the manifest takes the
 Linux archive of the architecture it builds for. CI builds both on every
 pull request, each on a runner of its architecture, installs them and
-starts MixMusic in them; its `flatpak-amd64` and `flatpak-arm64`
+starts MixYun in them; its `flatpak-amd64` and `flatpak-arm64`
 artifacts are the bundles. To build it on Linux, with
 [Flatpak](https://flatpak.org/setup/) and
 `flatpak install flathub org.flatpak.Builder`, on x64 (on Arm64, the
@@ -452,14 +452,14 @@ same with `arm64` for `amd64`):
 git submodule update --init
 bun run build -- -platform linux/amd64
 mkdir -p packaging/flatpak/dist
-cp build/linux-amd64/mixmusic-*-linux-amd64.tar.gz packaging/flatpak/dist/mixmusic-linux-amd64.tar.gz
-go run ./tools/metainfo -o packaging/flatpak/dist/io.github.fzn0x.mixmusic.metainfo.xml
+cp build/linux-amd64/mixyun-*-linux-amd64.tar.gz packaging/flatpak/dist/mixyun-linux-amd64.tar.gz
+go run ./tools/metainfo -o packaging/flatpak/dist/io.github.mixyun.mixyun.metainfo.xml
 flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean \
-  build/flatpak packaging/flatpak/io.github.fzn0x.mixmusic.yml
-flatpak run io.github.fzn0x.mixmusic
+  build/flatpak packaging/flatpak/io.github.mixyun.mixyun.yml
+flatpak run io.github.mixyun.mixyun
 ```
 
-`flatpak run --log-session-bus io.github.fzn0x.mixmusic` shows what the
+`flatpak run --log-session-bus io.github.mixyun.mixyun` shows what the
 sandbox refuses on the session bus. GNOME runtimes get about a year of
 support: the manifest's `runtime-version`, the `gnome-<version>` image of
 ci.yml and release.yml, and the Node.js extension's branch move together;
@@ -485,18 +485,18 @@ CI checks the catalogs: a message that doesn't parse, a placeholder or
 plural case unlike the English, a key nothing says, keys out of order, or
 a stale `catalog_gen.go`. `go test ./cmd/mixyun -run TestPseudoLocale` shows the pages
 in MyGo's pseudo-language, `en-XA`, and fails on English written in the
-code or a sentence joined from pieces; with `MIXMUSIC_RENDER=<folder>` it
+code or a sentence joined from pieces; with `MIXYUN_RENDER=<folder>` it
 saves each page, a third longer, to look for cut words.
 
 ## The READMEs
 
 [README.md](README.md) (Simplified Chinese) and [README.en.md](README.en.md)
-(English) are both Mixyun's own concise overviews, linking to `docs/` for
+(English) are both MixYun's own concise overviews, linking to `docs/` for
 full guides.
 
 ## Flathub
 
-[packaging/flathub](packaging/flathub) builds MixMusic from source as
+[packaging/flathub](packaging/flathub) builds MixYun from source as
 Flathub builds apps, without the network, and the
 [flathub workflow](.github/workflows/flathub.yml) builds it the way
 Flathub's builder does, with Flathub's linter, when what it's built from
@@ -504,13 +504,13 @@ changes, and weekly. After a change of `go.mod` or `go.sum`, run
 `go run ./tools/flathub`, which writes `packaging/flathub/go-modules.json`
 again; the workflow fails until it's current. Its
 [README](packaging/flathub/README.md) tells what the build needs, why it
-asks for each permission, and how MixMusic is submitted to Flathub and
+asks for each permission, and how MixYun is submitted to Flathub and
 kept up to date there.
 
 ## Reports
 
-Open an [issue](https://github.com/Mixyun/mixyun/issues) with what you did,
-what happened, and what you expected, with your system and Mixyun's
+Open an [issue](https://github.com/mixyun/mixyun/issues) with what you did,
+what happened, and what you expected, with your system and MixYun's
 version (Settings › About). For security problems, see
 [SECURITY.md](SECURITY.md) instead.
 

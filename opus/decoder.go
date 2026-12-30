@@ -7,9 +7,9 @@ import (
 	"errors"
 	"math"
 
-	"github.com/fzn0x/mixmusic/opus/internal/celt"
-	"github.com/fzn0x/mixmusic/opus/internal/rangedec"
-	"github.com/fzn0x/mixmusic/opus/internal/silk"
+	"github.com/mixyun/mixyun/opus/internal/celt"
+	"github.com/mixyun/mixyun/opus/internal/rangedec"
+	"github.com/mixyun/mixyun/opus/internal/silk"
 )
 
 var (

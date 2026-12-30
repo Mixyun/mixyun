@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// known is a browser MixMusic can sign in with, and where it looks for it.
+// known is a browser MixYun can sign in with, and where it looks for it.
 type known struct {
 	id, name string
 	engine   Engine
@@ -21,7 +21,7 @@ type known struct {
 	linux []string
 }
 
-// knownBrowsers are the browsers MixMusic can sign in with, in the order
+// knownBrowsers are the browsers MixYun can sign in with, in the order
 // it lists them.
 var knownBrowsers = []known{
 	{"firefox", "Firefox", Firefox,
@@ -34,7 +34,7 @@ var knownBrowsers = []known{
 		[]string{"zen-browser", "zen"}},
 }
 
-// Names are the names of the browsers MixMusic can sign in with, in its
+// Names are the names of the browsers MixYun can sign in with, in its
 // order.
 func Names() []string {
 	names := make([]string, len(knownBrowsers))
@@ -62,7 +62,7 @@ type system struct {
 	subkeys func(key string) []string
 }
 
-// Find returns the browsers installed on this computer that MixMusic can
+// Find returns the browsers installed on this computer that MixYun can
 // sign in with, in its order.
 func Find() []Browser { return find(hostSystem()) }
 
@@ -74,7 +74,7 @@ func find(sys system) []Browser {
 	case "darwin":
 		paths = findMac(sys)
 	default:
-		// MixMusic's Flatpak sees none of the system's programs.
+		// MixYun's Flatpak sees none of the system's programs.
 		if sys.program("/.flatpak-info") {
 			return nil
 		}

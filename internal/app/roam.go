@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // roamChoiceLimit bounds the recommendation reasons cached for display.
@@ -358,7 +358,7 @@ func (a *App) recordTaste(track media.Track, signal recommend.Signal) {
 		return
 	}
 	if err := a.taste.Record(a.cachedTasteTrack(track), signal, a.nowTime()); err != nil {
-		log.Printf("mixmusic: recording taste signal %s for %s: %v", signal, track.ID, err)
+		log.Printf("mixyun: recording taste signal %s for %s: %v", signal, track.ID, err)
 		return
 	}
 	a.saveTasteLabel(track)
@@ -371,7 +371,7 @@ func (a *App) undoTaste(track media.Track, signal recommend.Signal) {
 		return
 	}
 	if err := a.taste.Undo(track, signal, a.nowTime()); err != nil {
-		log.Printf("mixmusic: undoing taste signal %s for %s: %v", signal, track.ID, err)
+		log.Printf("mixyun: undoing taste signal %s for %s: %v", signal, track.ID, err)
 		return
 	}
 	a.bumpRoamVersion()
@@ -383,7 +383,7 @@ func (a *App) recordDislikeTaste(track media.Track, disliked bool) {
 		return
 	}
 	if err := a.taste.SetDisliked(a.cachedTasteTrack(track), disliked, a.nowTime()); err != nil {
-		log.Printf("mixmusic: recording dislike (%v) for %s: %v", disliked, track.ID, err)
+		log.Printf("mixyun: recording dislike (%v) for %s: %v", disliked, track.ID, err)
 		return
 	}
 	if disliked {

@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"time"
 
-	engine "github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/mp4"
-	"github.com/fzn0x/mixmusic/webm"
+	engine "github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/mp4"
+	"github.com/mixyun/mixyun/webm"
 )
 
 var (
@@ -289,7 +289,7 @@ func (m *Manager) download(j *job, dir, video string) error {
 	}
 	a, err := inspect(part, s.Size)
 	if err != nil {
-		log.Printf("mixmusic: the download of %s doesn't play: %v", video, err)
+		log.Printf("mixyun: the download of %s doesn't play: %v", video, err)
 		os.Remove(part)
 		m.mu.Lock()
 		delete(m.idx.Parts, video)
@@ -403,7 +403,7 @@ func (m *Manager) waiting() bool {
 func (m *Manager) failed(id string, e *entry, err error) {
 	why := plain(err)
 	now := time.Now()
-	log.Printf("mixmusic: downloading %s: %s", id, why)
+	log.Printf("mixyun: downloading %s: %s", id, why)
 	switch {
 	case errors.Is(err, stream.ErrThrottled):
 		m.setHold(holdThrottled, true, "YouTube is turning down requests from this network for now; downloads go on in a while", now.Add(throttleFor))

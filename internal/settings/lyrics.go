@@ -33,7 +33,7 @@ const (
 	// LyricStyleFocus is Roboto Flex in bold, the lines away from the one
 	// sung fading and blurring in steps.
 	LyricStyleFocus LyricStyle = "focus"
-	// LyricStyleSimple is Selawik, as the rest of MixMusic is set: no
+	// LyricStyleSimple is Selawik, as the rest of MixYun is set: no
 	// blur, the lines away from the one sung only fading.
 	LyricStyleSimple LyricStyle = "simple"
 	// LyricStyleBold is Archivo SemiCondensed ExtraBold, large and tight,
@@ -242,7 +242,7 @@ type Lyrics struct {
 	// win over lyrics timed line by line from an earlier one.
 	LyricsPreferWords bool `json:"lyricsPreferWords"`
 	// LyricsTimeVideos times a music video's lyrics that are its song's,
-	// as LRCLIB has them, to the video: MixMusic finds where the song
+	// as LRCLIB has them, to the video: MixYun finds where the song
 	// starts in it, comparing the two recordings' audio, and moves each
 	// line by that much (#565). Off, they keep the song's times.
 	LyricsTimeVideos bool `json:"lyricsTimeVideos"`
@@ -274,7 +274,7 @@ type Lyrics struct {
 	LyricsBallMotion LyricBallMotion `json:"lyricsBallMotion"`
 	// LyricsTranslate are the languages of the lyrics the user translates,
 	// codes of ISO 639-1 as "ja": their translation shows under each line.
-	// "" stands for lyrics whose language MixMusic can't tell.
+	// "" stands for lyrics whose language MixYun can't tell.
 	LyricsTranslate []string `json:"lyricsTranslate"`
 	// LyricsRomanize shows the lyrics of a language in Latin letters,
 	// RomanizeUnder or RomanizeOnly, by the language's code; lyrics of

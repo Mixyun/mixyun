@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // A track of a CUE sheet is a part of one FLAC file beside it (#24). Its

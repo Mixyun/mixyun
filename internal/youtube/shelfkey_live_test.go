@@ -10,22 +10,22 @@ import (
 
 // TestLiveShelfKeys lists the shelves of YouTube Music's home feed with
 // the keys Home names them by, which home-shelf-keys.json, hand-written,
-// stands for. It runs with MIXMUSIC_LIVE=1, signed out, or signed in with
+// stands for. It runs with MIXYUN_LIVE=1, signed out, or signed in with
 // the Cookie header of a music.youtube.com tab, as TestLiveSignedIn is:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/youtube -run TestLiveShelfKeys -v
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_COOKIES='SAPISID=…; …' go test ./internal/youtube -run TestLiveShelfKeys -v
+//	MIXYUN_LIVE=1 go test ./internal/youtube -run TestLiveShelfKeys -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_COOKIES='SAPISID=…; …' go test ./internal/youtube -run TestLiveShelfKeys -v
 //
 // A shelf without a key is named by its title, which changes with the
 // language and the day: the test fails when no shelf has one.
 func TestLiveShelfKeys(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to read YouTube Music's home feed")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to read YouTube Music's home feed")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	c := New()
-	if header := os.Getenv("MIXMUSIC_YT_COOKIES"); header != "" {
+	if header := os.Getenv("MIXYUN_YT_COOKIES"); header != "" {
 		cookies, err := http.ParseCookie(header)
 		if err != nil {
 			t.Fatal(err)

@@ -4,7 +4,7 @@ set -euo pipefail
 arch=${1:?missing architecture}
 bundle=${2:?missing output bundle}
 repo=https://flathub.org/repo/flathub.flatpakrepo
-id=io.github.fzn0x.mixmusic
+id=io.github.mixyun.mixyun
 
 flatpak info "org.gnome.Sdk/$arch/51"
 flatpak info "org.gnome.Platform/$arch/51"

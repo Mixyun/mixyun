@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // Lyrics candidates and rematching. LyricsCandidates asks every available
@@ -58,7 +58,7 @@ func (c *Catalog) LyricsCandidates(ctx context.Context, track media.Track) ([]ly
 	for _, ans := range lyricssources.Gather(ctx, track, q, set, c.lyricsBound(ctx)) {
 		if ans.Err != nil {
 			if !lyricsNone(ans.Err) && !errors.Is(ans.Err, lyrics.ErrNotFoundYet) {
-				log.Printf("mixmusic: the lyrics of %s, on %s: %v", track.ID, ans.Key, ans.Err)
+				log.Printf("mixyun: the lyrics of %s, on %s: %v", track.ID, ans.Key, ans.Err)
 			}
 			continue
 		}
@@ -181,7 +181,7 @@ func (c *Catalog) pickedLyrics(ctx context.Context, track media.Track) (lyrics.L
 	l, ok, err := c.lyricsCandidate(ctx, track, pref)
 	if err != nil || !ok {
 		if err != nil && !lyricsNone(err) {
-			log.Printf("mixmusic: the picked lyrics of %s, on %s: %v", track.ID, pref.SourceKey, err)
+			log.Printf("mixyun: the picked lyrics of %s, on %s: %v", track.ID, pref.SourceKey, err)
 		}
 		return lyrics.Lyrics{}, false, err
 	}

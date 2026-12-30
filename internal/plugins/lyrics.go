@@ -10,9 +10,9 @@ import (
 
 	"github.com/grafana/sobek"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // lyricsRegistration is a lyrics provider a plugin registered. Its fields

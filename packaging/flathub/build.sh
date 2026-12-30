@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds MixMusic from source in Flathub's manifest (packaging/flathub),
+# Builds MixYun from source in Flathub's manifest (packaging/flathub),
 # inside the GNOME SDK without the network, and installs it into
-# $FLATPAK_DEST. It makes what `mygo build` makes of MixMusic on Linux,
+# $FLATPAK_DEST. It makes what `mygo build` makes of MixYun on Linux,
 # which reads mygo.config.ts with Bun or Node.js: cmd/mixyun, built
 # with the pages of public/ in it and what the configuration tells of the
 # app linked in, with no feed of updates, as Flathub updates this copy.
@@ -46,22 +46,22 @@ EOF
 # version, as mygo build links them in: tools/flathub's tests keep them
 # the same.
 mygo=github.com/egoist/mygo
-go build -trimpath -tags mygo_noinspector -o mixmusic -ldflags "-s -w \
-	-X $mygo.packageName=Mixyun \
+go build -trimpath -tags mygo_noinspector -o mixyun -ldflags "-s -w \
+	-X $mygo.packageName=MixYun \
 	-X $mygo.packageVersion=$version \
-	-X $mygo.packageIdentifier=app.mixmusic.desktop \
-	-X $mygo.packageURLSchemes=mixmusic \
+	-X $mygo.packageIdentifier=app.mixyun.desktop \
+	-X $mygo.packageURLSchemes=mixyun \
 	-X $mygo.production=1" "$app"
 
-install -Dm755 mixmusic "$dest/lib/mixmusic/mixmusic"
+install -Dm755 mixyun "$dest/lib/mixyun/mixyun"
 # The release's Flatpak's launcher, which keeps the tray's icon where the
 # desktop finds it.
-install -Dm755 packaging/flatpak/mixmusic.sh "$dest/bin/mixmusic"
+install -Dm755 packaging/flatpak/mixyun.sh "$dest/bin/mixyun"
 install -Dm644 "packaging/flathub/$id.desktop" "$dest/share/applications/$id.desktop"
 install -Dm644 brand/icon.svg "$dest/share/icons/hicolor/scalable/apps/$id.svg"
 go run ./tools/metainfo -template "packaging/flathub/$id.metainfo.xml" -o "$dest/share/metainfo/$id.metainfo.xml"
 
-# MixMusic's licenses, and those of the Go modules built into it.
+# MixYun's licenses, and those of the Go modules built into it.
 install -Dm644 LICENSE-MIT LICENSE-GPL -t "$dest/share/licenses/$id"
 sed -n 's/^# \([^ ]*\) .*/\1/p' vendor/modules.txt | while read -r module; do
 	for f in "vendor/$module"/LICENSE* "vendor/$module"/COPYING* "vendor/$module"/NOTICE*; do
@@ -71,7 +71,7 @@ sed -n 's/^# \([^ ]*\) .*/\1/p' vendor/modules.txt | while read -r module; do
 	done
 done
 
-# Flathub's mark (internal/app/flathub.go): MixMusic tells by it that
+# Flathub's mark (internal/app/flathub.go): MixYun tells by it that
 # Flathub updates it, and runs the yt-dlp of the manifest.
-mkdir -p "$dest/share/mixmusic"
-echo "MixMusic as Flathub builds it, which Flathub updates." >"$dest/share/mixmusic/flathub"
+mkdir -p "$dest/share/mixyun"
+echo "MixYun as Flathub builds it, which Flathub updates." >"$dest/share/mixyun/flathub"

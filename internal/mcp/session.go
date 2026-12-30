@@ -57,7 +57,7 @@ const (
 )
 
 // listTTL is how long an assistant may keep the list of tools, which
-// changes only with MixMusic's version.
+// changes only with MixYun's version.
 const listTTL = time.Hour
 
 // session is an assistant's connection: its messages, one per line.
@@ -201,7 +201,7 @@ func (ss *session) send(v any) { ss.sendWithin(v, writeWait) }
 func (ss *session) sendWithin(v any, wait time.Duration) {
 	data, err := json.Marshal(v)
 	if err != nil {
-		log.Printf("mixmusic: AI assistants: %v", err)
+		log.Printf("mixyun: AI assistants: %v", err)
 		return
 	}
 	ss.wmu.Lock()
@@ -489,7 +489,7 @@ func (ss *session) reply(id json.RawMessage, modern bool, result map[string]any)
 }
 
 // listen opens a subscription, which tells nothing, as the tools don't
-// change while MixMusic runs: it stays open until the assistant cancels
+// change while MixYun runs: it stays open until the assistant cancels
 // it, or the session ends.
 func (ss *session) listen(m message) {
 	ss.mu.Lock()
@@ -564,12 +564,12 @@ func (ss *session) call(m message, modern bool) {
 }
 
 // runTool runs tool, and turns a panic into an error, which the assistant
-// reads, rather than stop MixMusic.
+// reads, rather than stop MixYun.
 func runTool(ctx context.Context, tool Tool, args json.RawMessage) (res Result, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("mixmusic: AI assistants: %s panicked: %v", tool.Name, r)
-			err = fmt.Errorf("%s failed inside Mixyun", tool.Name)
+			log.Printf("mixyun: AI assistants: %s panicked: %v", tool.Name, r)
+			err = fmt.Errorf("%s failed inside MixYun", tool.Name)
 		}
 	}()
 	return tool.Call(ctx, args)

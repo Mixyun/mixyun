@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>MixMusic's Spotify player</title>
+    <title>MixYun's Spotify player</title>
     <!--
-      MixMusic as a Spotify device of its own: Spotify's Web Playback SDK
+      MixYun as a Spotify device of its own: Spotify's Web Playback SDK
       plays Spotify tracks in this page, in a hidden window, with no Spotify
-      app open, and MixMusic shows among the user's Spotify devices while it
+      app open, and MixYun shows among the user's Spotify devices while it
       plays. It needs Spotify Premium, a sign-in that grants streaming, and a
       webview that decrypts Spotify's audio, as WebView2 does on Windows.
       The Go side (internal/app/spotifyhere.go) plays tracks on the device
@@ -16,15 +16,15 @@
       (() => {
         const SDK_URL = "https://sdk.scdn.co/spotify-player.js";
         /** NAME is the device's name among the user's Spotify devices. */
-        const NAME = "MixMusic";
+        const NAME = "MixYun";
         /** READY_MS is how long the player may take to connect. */
         const READY_MS = 20000;
 
         /** problems say in plain words why Spotify can't play here. */
         const problems = {
           initialization_error: "this computer's webview can't play Spotify's protected audio",
-          authentication_error: "sign in to Spotify again in Settings › Accounts, for MixMusic to play it itself",
-          account_error: "Spotify plays in MixMusic with Spotify Premium only",
+          authentication_error: "sign in to Spotify again in Settings › Accounts, for MixYun to play it itself",
+          account_error: "Spotify plays in MixYun with Spotify Premium only",
         };
 
         let supported = null;
@@ -59,7 +59,7 @@
             script.onerror = () => {
               script.remove();
               sdk = null;
-              reject(new Error("Spotify's player did not load: is MixMusic online?"));
+              reject(new Error("Spotify's player did not load: is MixYun online?"));
             };
             document.head.append(script);
           }));
@@ -70,7 +70,7 @@
         let problem = null;
         let gain = 0.64;
         /**
-         * start is the track MixMusic waits for, as mm.expect named it: the
+         * start is the track MixYun waits for, as mm.expect named it: the
          * number expect returned, its Spotify ID, sounds, which done settles,
          * and whether it did. The player tells it plays as soon as it takes a
          * track, while it still loads its audio, about 0.3 s before it
@@ -80,9 +80,9 @@
         let start = null;
         let starts = 0;
         /**
-         * hushed is set from when MixMusic hushes the player, as it went on
-         * by itself to a track MixMusic no longer plays next, until a track
-         * MixMusic waits for sounds: the player plays at no volume, and what
+         * hushed is set from when MixYun hushes the player, as it went on
+         * by itself to a track MixYun no longer plays next, until a track
+         * MixYun waits for sounds: the player plays at no volume, and what
          * it plays meanwhile stops. A pause alone didn't hold: the player
          * still loading the track played it once loaded.
          */
@@ -113,8 +113,8 @@
         }
 
         /**
-         * telling is set while MixMusic is told that what the player plays
-         * changed, and again once it changed once more meanwhile: MixMusic
+         * telling is set while MixYun is told that what the player plays
+         * changed, and again once it changed once more meanwhile: MixYun
          * asks what it plays, at once rather than at its next report, and
          * so hears of a track's end, or of the player going on to the next.
          */
@@ -187,7 +187,7 @@
           });
         }
 
-        /** close disconnects the player: MixMusic leaves the user's devices. */
+        /** close disconnects the player: MixYun leaves the user's devices. */
         function close() {
           const previous = player;
           player = null;
@@ -214,14 +214,14 @@
             await player?.resume();
           },
           seek: async (positionMs) => void (await player?.seek(positionMs)),
-          /** setVolume sets the gain, which MixMusic works out on its own player's curve. */
+          /** setVolume sets the gain, which MixYun works out on its own player's curve. */
           async setVolume(g) {
             gain = g;
             if (!hushed) await player?.setVolume(g);
           },
           /**
            * hush has the player play at no volume, at once, and stop what it
-           * plays, until a track MixMusic waits for sounds (see hushed).
+           * plays, until a track MixYun waits for sounds (see hushed).
            */
           async hush() {
             hushed = true;
@@ -232,7 +232,7 @@
           },
           /**
            * expect has started wait for the track of id, a Spotify ID, which
-           * MixMusic is about to play, and returns the number started takes.
+           * MixYun is about to play, and returns the number started takes.
            * It comes before the play, so that started misses none of what the
            * player tells. The track expected before is no longer waited for.
            */
@@ -287,7 +287,7 @@
             return {
               playing: !s.paused,
               progressMs: s.position,
-              // A relinked copy keeps the ID MixMusic asked for in linked_from.
+              // A relinked copy keeps the ID MixYun asked for in linked_from.
               track: t && {
                 id: `sp:${t.linked_from?.id ?? t.id}`,
                 title: t.name,

@@ -19,7 +19,7 @@ func writableFile(path string, info fs.FileInfo) error {
 // makes the new one beside the old, by making one and removing it: its
 // permissions are lists of who may do what, which only the system reads.
 func writableDir(dir string) error {
-	f, err := os.CreateTemp(dir, ".mixmusic-*.tmp")
+	f, err := os.CreateTemp(dir, ".mixyun-*.tmp")
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) {
 			return ErrFolderReadOnly

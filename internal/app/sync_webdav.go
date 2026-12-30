@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/gitsync"
 )
 
 type davCredential struct {

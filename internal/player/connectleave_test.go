@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // quickDevice has the player ask a device what it plays at once, and
@@ -23,7 +23,7 @@ func sounding(d *fakeDevice) bool {
 	return d.state != nil && d.state.Playing
 }
 
-// TestOwnDeviceLostIsSilenced has MixMusic's own device tell it plays the
+// TestOwnDeviceLostIsSilenced has MixYun's own device tell it plays the
 // Spotify track under another name, so the player loses it there, and then
 // a song the user picks from YouTube Music plays: the device is hushed,
 // rather than left to sound beside it.
@@ -42,7 +42,7 @@ func TestOwnDeviceLostIsSilenced(t *testing.T) {
 	h.wait("the device hushed", func(*Player) bool { return own.has("hush") && !sounding(&own.fakeDevice) })
 }
 
-// takesThenFails is MixMusic's own device taking the track it's told to
+// takesThenFails is MixYun's own device taking the track it's told to
 // play, though the call fails: as when Spotify took the play, but its
 // answer didn't come back in time.
 type takesThenFails struct{ aheadDevice }
@@ -56,7 +56,7 @@ func (d *takesThenFails) PlayAhead(ctx context.Context, t media.Track, at time.D
 	return errors.New("Spotify didn't answer in time")
 }
 
-// TestOwnDeviceFailedPlayIsSilenced has MixMusic's own device take a track
+// TestOwnDeviceFailedPlayIsSilenced has MixYun's own device take a track
 // whose play failed: the player plays it from YouTube Music instead, and
 // the device is hushed, rather than playing it a second time beside it.
 func TestOwnDeviceFailedPlayIsSilenced(t *testing.T) {
@@ -69,7 +69,7 @@ func TestOwnDeviceFailedPlayIsSilenced(t *testing.T) {
 	h.wait("the device hushed", func(*Player) bool { return own.has("hush") && !sounding(&own.fakeDevice) })
 }
 
-// TestOwnDeviceGoneElsewhereIsSilenced has MixMusic's own device go on, at
+// TestOwnDeviceGoneElsewhereIsSilenced has MixYun's own device go on, at
 // the end of the Spotify track, to one the queue doesn't hold, as Spotify's
 // own autoplay does: the stream after it in the queue plays, and the
 // device is hushed.
@@ -106,7 +106,7 @@ func TestConnectDeviceLostPlaysOn(t *testing.T) {
 	}
 }
 
-// TestOwnDeviceUnusedIsLeftAlone plays only YouTube Music: MixMusic's own
+// TestOwnDeviceUnusedIsLeftAlone plays only YouTube Music: MixYun's own
 // device, which played nothing, is told nothing.
 func TestOwnDeviceUnusedIsLeftAlone(t *testing.T) {
 	quickDevice(t)

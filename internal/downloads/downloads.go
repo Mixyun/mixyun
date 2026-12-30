@@ -23,8 +23,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // Fetcher downloads the audio of videos: *stream.Proxy.
@@ -316,7 +316,7 @@ func (m *Manager) check() {
 	}
 	m.idx.Pending = left
 	for _, video := range gone {
-		log.Printf("mixmusic: the download of %s went missing; downloading it again", video)
+		log.Printf("mixyun: the download of %s went missing; downloading it again", video)
 		delete(m.idx.Files, video)
 	}
 	if len(gone) > 0 || len(left) != len(pending) {
@@ -402,7 +402,7 @@ func (m *Manager) writeNow() {
 		return
 	}
 	if err := m.idx.write(m.dir); err != nil {
-		log.Printf("mixmusic: keeping the index of the downloads: %v", err)
+		log.Printf("mixyun: keeping the index of the downloads: %v", err)
 		return
 	}
 	m.dirty = false
@@ -798,7 +798,7 @@ func (m *Manager) leaveOut(video string) {
 		if e.video() != video || m.done(e) {
 			continue
 		}
-		log.Printf("mixmusic: %s is a live stream, which doesn't download; leaving it out", id)
+		log.Printf("mixyun: %s is a live stream, which doesn't download; leaving it out", id)
 		m.drop(id)
 		for _, c := range m.idx.Collections {
 			// A snapshot shares the collection's tracks.

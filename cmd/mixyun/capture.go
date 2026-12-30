@@ -14,13 +14,13 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/diag"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/diag"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // captureFromEnv saves screenshots of the window, for development.
-// MIXMUSIC_CAPTURE names the folder; MIXMUSIC_CAPTURE_ROUTES the steps,
+// MIXYUN_CAPTURE names the folder; MIXYUN_CAPTURE_ROUTES the steps,
 // separated by |: a path shows its page and saves it, act:shot:<name> saves
 // the window as it is, act:mute mutes the player, act:play:<search> plays
 // the songs a search finds, act:local:<search> the music on this computer
@@ -36,35 +36,35 @@ import (
 // act:library:<add|remove>:<search> saves the first YouTube Music song a
 // search finds to the user's library there, or takes it out, as its menu
 // does, act:spotify logs
-// whether MixMusic's own Spotify device could play,
+// whether MixYun's own Spotify device could play,
 // act:title logs the window's title, which screenshots leave out,
 // act:nowplaying logs the cover the system's media controls hold,
 // act:memory logs the Go heap and the process's memory, and act:heap
 // saves a profile of the heap, as Record memory use does. Nothing
 // plays unless the player is muted, or plays into no device
-// (MIXMUSIC_SILENT).
-// MIXMUSIC_CAPTURE_WAIT is how long each page gets, MIXMUSIC_CAPTURE_SIZE
-// the window's size as 1280x820, MIXMUSIC_CAPTURE_COMMUNITY a copy of the
+// (MIXYUN_SILENT).
+// MIXYUN_CAPTURE_WAIT is how long each page gets, MIXYUN_CAPTURE_SIZE
+// the window's size as 1280x820, MIXYUN_CAPTURE_COMMUNITY a copy of the
 // repository's community folder for the marketplace to read, and
-// MIXMUSIC_CAPTURE_QUIT quits after.
+// MIXYUN_CAPTURE_QUIT quits after.
 func (s *shell) captureFromEnv() {
-	dir := os.Getenv("MIXMUSIC_CAPTURE")
+	dir := os.Getenv("MIXYUN_CAPTURE")
 	if dir == "" {
 		return
 	}
 	steps := []string{"/"}
-	if r := os.Getenv("MIXMUSIC_CAPTURE_ROUTES"); r != "" {
+	if r := os.Getenv("MIXYUN_CAPTURE_ROUTES"); r != "" {
 		steps = strings.Split(r, "|")
 	}
 	wait := captureWait()
-	if w, h, ok := strings.Cut(os.Getenv("MIXMUSIC_CAPTURE_SIZE"), "x"); ok {
+	if w, h, ok := strings.Cut(os.Getenv("MIXYUN_CAPTURE_SIZE"), "x"); ok {
 		wi, _ := strconv.Atoi(w)
 		hi, _ := strconv.Atoi(h)
 		if wi > 0 && hi > 0 {
 			s.win.SetSize(wi, hi)
 		}
 	}
-	if community := os.Getenv("MIXMUSIC_CAPTURE_COMMUNITY"); community != "" {
+	if community := os.Getenv("MIXYUN_CAPTURE_COMMUNITY"); community != "" {
 		s.a.ReadCommunityFrom(community)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -76,7 +76,7 @@ func (s *shell) captureFromEnv() {
 		if s.p.State().Muted || app.Silent() {
 			return true
 		}
-		log.Printf("mixmusic: capture: not playing %s, as the player isn't muted", what)
+		log.Printf("mixyun: capture: not playing %s, as the player isn't muted", what)
 		return false
 	}
 	go func() {
@@ -85,12 +85,12 @@ func (s *shell) captureFromEnv() {
 		save := func(name string) {
 			png, err := s.win.CapturePage()
 			if err != nil {
-				log.Printf("mixmusic: capture of %s: %v", name, err)
+				log.Printf("mixyun: capture of %s: %v", name, err)
 				return
 			}
 			n++
 			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%02d-%s.png", n, name)), png, 0o644); err != nil {
-				log.Printf("mixmusic: capture: %v", err)
+				log.Printf("mixyun: capture: %v", err)
 			}
 		}
 		for _, step := range steps {
@@ -113,31 +113,31 @@ func (s *shell) captureFromEnv() {
 				ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 				result, err := s.a.SpotifyHereCheck(ctx)
 				cancel()
-				log.Printf("mixmusic: capture: Mixyun's own Spotify device: %s %v", result, err)
+				log.Printf("mixyun: capture: MixYun's own Spotify device: %s %v", result, err)
 			case "title":
-				log.Printf("mixmusic: capture: the window's title is %q", s.win.Title())
+				log.Printf("mixyun: capture: the window's title is %q", s.win.Title())
 			case "nowplaying":
-				log.Printf("mixmusic: capture: the system's media controls: %s", s.a.ControlsArtwork())
+				log.Printf("mixyun: capture: the system's media controls: %s", s.a.ControlsArtwork())
 			case "memory":
-				log.Printf("mixmusic: capture: %s", diag.ReadMemory())
+				log.Printf("mixyun: capture: %s", diag.ReadMemory())
 			case "heap":
 				if err := diag.WriteHeapProfile(filepath.Join(dir, "heap.pprof")); err != nil {
-					log.Printf("mixmusic: capture: %v", err)
+					log.Printf("mixyun: capture: %v", err)
 				}
 			case "library":
 				add, q, _ := strings.Cut(arg, ":")
 				if add != "add" && add != "remove" {
-					log.Printf("mixmusic: capture: act:library takes add or remove, not %q", add)
+					log.Printf("mixyun: capture: act:library takes add or remove, not %q", add)
 					continue
 				}
 				res, err := s.svc.Catalog.Search(context.Background(), q)
 				if err != nil || len(res.YouTube.Tracks) == 0 {
-					log.Printf("mixmusic: capture: searching %q: %v", q, err)
+					log.Printf("mixyun: capture: searching %q: %v", q, err)
 					continue
 				}
 				t := res.YouTube.Tracks[0]
 				s.win.Update(func() {
-					log.Printf("mixmusic: capture: %s %s (%s), in the library: %v", add, t.Title, t.ID, s.songInLibrary(t.ID))
+					log.Printf("mixyun: capture: %s %s (%s), in the library: %v", add, t.Title, t.ID, s.songInLibrary(t.ID))
 					s.saveSong(t, add == "add")
 				})
 			case "play":
@@ -146,7 +146,7 @@ func (s *shell) captureFromEnv() {
 				}
 				res, err := s.svc.Catalog.Search(context.Background(), arg)
 				if err != nil || len(res.YouTube.Tracks) == 0 {
-					log.Printf("mixmusic: capture: searching %q: %v", arg, err)
+					log.Printf("mixyun: capture: searching %q: %v", arg, err)
 					continue
 				}
 				s.playTracks(res.YouTube.Tracks, 0)
@@ -159,10 +159,10 @@ func (s *shell) captureFromEnv() {
 					tracks = s.svc.LocalFiles.Search(arg, 100).Tracks
 				}
 				if len(tracks) == 0 {
-					log.Printf("mixmusic: capture: no music on this computer of %q", arg)
+					log.Printf("mixyun: capture: no music on this computer of %q", arg)
 					continue
 				}
-				log.Printf("mixmusic: capture: playing %d tracks on this computer, from %s", len(tracks), tracks[0].Title)
+				log.Printf("mixyun: capture: playing %d tracks on this computer, from %s", len(tracks), tracks[0].Title)
 				s.playTracks(tracks, 0)
 			case "resume":
 				if mayPlay("the queue") {
@@ -224,7 +224,7 @@ func (s *shell) captureFromEnv() {
 				save(name)
 			}
 		}
-		if os.Getenv("MIXMUSIC_CAPTURE_QUIT") != "" {
+		if os.Getenv("MIXYUN_CAPTURE_QUIT") != "" {
 			mygo.App.Quit()
 		}
 	}()
@@ -247,16 +247,16 @@ func colorsStep(set *settings.Settings, arg string) {
 
 // captureWait is how long a page gets before its screenshot.
 func captureWait() time.Duration {
-	if d, err := time.ParseDuration(os.Getenv("MIXMUSIC_CAPTURE_WAIT")); err == nil {
+	if d, err := time.ParseDuration(os.Getenv("MIXYUN_CAPTURE_WAIT")); err == nil {
 		return d
 	}
 	return 5 * time.Second
 }
 
 // captureMiniFromEnv saves a screenshot of the mini player to
-// MIXMUSIC_CAPTURE's folder, a page's wait after it opens.
+// MIXYUN_CAPTURE's folder, a page's wait after it opens.
 func (s *shell) captureMiniFromEnv() {
-	dir := os.Getenv("MIXMUSIC_CAPTURE")
+	dir := os.Getenv("MIXYUN_CAPTURE")
 	if dir == "" {
 		return
 	}
@@ -267,7 +267,7 @@ func (s *shell) captureMiniFromEnv() {
 			err = os.WriteFile(filepath.Join(dir, "mini.png"), png, 0o644)
 		}
 		if err != nil {
-			log.Printf("mixmusic: capture of the mini player: %v", err)
+			log.Printf("mixyun: capture of the mini player: %v", err)
 		}
 	}()
 }

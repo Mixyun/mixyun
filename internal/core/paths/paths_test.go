@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/core/datalock"
+	"github.com/mixyun/mixyun/internal/core/datalock"
 )
 
 func TestResolvePortableAndLocale(t *testing.T) {

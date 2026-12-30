@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The tests pull the page of an album of a malformed ID, whose refresh
@@ -462,11 +462,11 @@ func TestPullHeight(t *testing.T) {
 }
 
 // TestRenderPull draws a pull short of the threshold and one past it, to
-// MIXMUSIC_RENDER, for a look.
+// MIXYUN_RENDER, for a look.
 func TestRenderPull(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := newTestShell(t)
 	pullAlbum(s, 12)

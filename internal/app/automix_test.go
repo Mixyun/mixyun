@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 func TestAutomixLocalQueue(t *testing.T) {
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_SILENT", "1")
 	// The test has no UI event loop to service macOS media controls.
-	t.Setenv("MIXMUSIC_PREVIEW", "1")
+	t.Setenv("MIXYUN_PREVIEW", "1")
 	a, music := localApp(t)
 	set := a.settings.Get()
 	set.Notifications, set.DiscordPresence = false, false

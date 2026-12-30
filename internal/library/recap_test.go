@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // recapTrack is a made-up track of an artist and an album, of minutes.

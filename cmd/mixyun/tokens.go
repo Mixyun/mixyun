@@ -7,7 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
+	"github.com/mixyun/mixyun/internal/artwork"
 )
 
 // The shared design tokens of the interface. The immersive player uses

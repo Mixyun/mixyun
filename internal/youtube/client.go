@@ -89,7 +89,7 @@ func clientVersion(now time.Time) string { return musicClient.version(now) }
 // major version its builds carry.
 type innerClient struct{ name, id, major string }
 
-// musicClient is YouTube Music's website, which MixMusic speaks as.
+// musicClient is YouTube Music's website, which MixYun speaks as.
 var musicClient = innerClient{name: clientName, id: clientNameID, major: "1"}
 
 // webBaseURL is YouTube's own origin, where the website's search lives.

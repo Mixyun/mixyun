@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // An MP3 file's tags are an ID3v2 tag at its start, and maybe an ID3v1

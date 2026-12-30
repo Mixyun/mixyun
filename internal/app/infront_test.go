@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // notes is an app with notifications on, the main window, the mini player
@@ -112,7 +112,7 @@ func TestNoNotificationInFront(t *testing.T) {
 }
 
 // TestNotificationBehind tells of the track that starts, and of a like or
-// a dislike, while no window of MixMusic's has the keyboard, open or not.
+// a dislike, while no window of MixYun's has the keyboard, open or not.
 func TestNotificationBehind(t *testing.T) {
 	n := newNotes(t)
 	n.start()
@@ -145,7 +145,7 @@ func TestNotchInFront(t *testing.T) {
 }
 
 // TestNoTrackNotificationOnPhone tells nothing of the track that starts on
-// a phone, whose media notification shows it already, with MixMusic
+// a phone, whose media notification shows it already, with MixYun
 // behind.
 func TestNoTrackNotificationOnPhone(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/internal/cast/casttest"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/internal/cast/casttest"
 )
 
 func browse(t *testing.T, r *casttest.Responder) []cast.Device {

@@ -2,9 +2,9 @@ package app
 
 // The music on a phone (#902). A phone has one folder of music, which the
 // user doesn't choose: on Android, the shared Music folder, which other
-// apps and a computer over USB fill, and which MixMusic reads once the
-// user lets it (internal/phonemedia); on iPhone and iPad, MixMusic's own
-// folder, which the Files app shows under On My iPhone › MixMusic and
+// apps and a computer over USB fill, and which MixYun reads once the
+// user lets it (internal/phonemedia); on iPhone and iPad, MixYun's own
+// folder, which the Files app shows under On My iPhone › MixYun and
 // opens in place, and where Add songs copies the songs the user picks.
 // The index scans it as a computer's folders, and Android's inotify
 // watches it, as Linux's does.
@@ -23,8 +23,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/phonemedia"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/phonemedia"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // MediaAccess is Android's permission to read the songs on the phone.
@@ -92,7 +92,7 @@ func (a *App) mediaAccess() MediaAccess {
 		}
 		acc, err := phonemedia.NewAccess()
 		if err != nil {
-			log.Printf("mixmusic: the permission to read the phone's songs: %v", err)
+			log.Printf("mixyun: the permission to read the phone's songs: %v", err)
 			return
 		}
 		m.access = acc
@@ -111,7 +111,7 @@ func (a *App) phoneFolder() string {
 	}
 	dir, err := phoneMusicDir()
 	if err != nil {
-		log.Printf("mixmusic: the phone's folder of music: %v", err)
+		log.Printf("mixyun: the phone's folder of music: %v", err)
 		return ""
 	}
 	return dir
@@ -119,7 +119,7 @@ func (a *App) phoneFolder() string {
 
 // musicFolders are the folders whose music the library holds: the
 // settings' on a computer, and on a phone its own folder, once the user
-// lets MixMusic read it.
+// lets MixYun read it.
 func (a *App) musicFolders(s settings.Settings) []string {
 	if !s.SourceOn(settings.SourceFiles) {
 		return nil
@@ -140,7 +140,7 @@ func (a *App) musicFolders(s settings.Settings) []string {
 // PhoneFolder is the phone's folder of music, "" on a computer.
 func (l *LocalFiles) PhoneFolder() string { return l.a.phoneFolder() }
 
-// PhoneAllowed reports whether MixMusic may read the phone's songs:
+// PhoneAllowed reports whether MixYun may read the phone's songs:
 // Android asks the user first, and iOS and computers never.
 func (l *LocalFiles) PhoneAllowed() bool {
 	if !l.a.readsPhone() {
@@ -150,7 +150,7 @@ func (l *LocalFiles) PhoneAllowed() bool {
 	return acc == nil || acc.Granted()
 }
 
-// AllowPhone asks Android to let MixMusic read the phone's songs, with the
+// AllowPhone asks Android to let MixYun read the phone's songs, with the
 // system's prompt, and reads them once the user does. It reports whether
 // the user did.
 func (l *LocalFiles) AllowPhone(ctx context.Context) (bool, error) {

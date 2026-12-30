@@ -11,22 +11,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/core/secrets"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/romanize"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/tui"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/core/secrets"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/romanize"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/tui"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // RemoteBackend implements tui.Backend as a lightweight remote controller of a
-// running Mixyun desktop instance over internal/remote using the desktop session's
+// running MixYun desktop instance over internal/remote using the desktop session's
 // ephemeral Ed25519 identity (no pairing step, no second player or library copy).
 type RemoteBackend struct {
 	dirs    paths.Dirs
@@ -175,7 +175,7 @@ func (r *RemoteBackend) reloadSettings(version uint64) {
 	r.set, r.setData = set, data
 }
 
-// NewRemoteBackend connects to a running desktop Mixyun's local remote server
+// NewRemoteBackend connects to a running desktop MixYun's local remote server
 // at addr using the identity of the active desktop session.
 func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*RemoteBackend, error) {
 	id, err := control.LocalIdentity(dirs.Data)
@@ -185,9 +185,9 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 	if err != nil {
 		return nil, fmt.Errorf("loading local remote identity: %w", err)
 	}
-	name := "Mixyun"
+	name := "MixYun"
 	if host, _ := os.Hostname(); host != "" {
-		name = host + " (Mixyun)"
+		name = host + " (MixYun)"
 	}
 	dialer := remote.Dialer{
 		Identity: id,
@@ -197,7 +197,7 @@ func NewRemoteBackend(ctx context.Context, dirs paths.Dirs, addr string) (*Remot
 	defer cancel()
 	sess, err := dialer.Connect(dialCtx, addr, id.Fingerprint())
 	if err != nil {
-		return nil, fmt.Errorf("connecting to desktop Mixyun at %s: %w", addr, err)
+		return nil, fmt.Errorf("connecting to desktop MixYun at %s: %w", addr, err)
 	}
 
 	set, data := readRemoteSettings(dirs)
@@ -405,7 +405,7 @@ func (r *RemoteBackend) ToggleLike(context.Context, media.Track) (bool, error) {
 	return false, errors.New("unsupported in remote mode")
 }
 func (r *RemoteBackend) LikedTracks() []media.Track        { return nil }
-func (r *RemoteBackend) MixyunPlaylists() []media.Playlist { return nil }
+func (r *RemoteBackend) MixYunPlaylists() []media.Playlist { return nil }
 func (r *RemoteBackend) ServicePlaylists(context.Context) ([]tui.ServicePlaylistGroup, error) {
 	return nil, nil
 }

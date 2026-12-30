@@ -22,7 +22,7 @@
       })();
       const text = (window.mmText = (key, english, vars = {}) =>
         (words[key] || english).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
-      const KEY = "mixmusic:theme";
+      const KEY = "mixyun:theme";
       const ORDER = ["system", "light", "dark"];
       const NAMES = { system: text("theme_system", "as the system"), light: text("theme_light", "light"), dark: text("theme_dark", "dark") };
       const NEXT = { system: text("theme_next_system", "the system's theme"), light: text("theme_next_light", "light"), dark: text("theme_next_dark", "dark") };

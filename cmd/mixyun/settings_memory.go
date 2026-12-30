@@ -7,12 +7,12 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings(advancedOf("about"), 10, (*shell).memorySettings) }
 
-// memorySettings record how MixMusic uses its memory, for a report of a
+// memorySettings record how MixYun uses its memory, for a report of a
 // problem: Settings › About › Advanced › Memory use.
 func (s *shell) memorySettings() {
 	sys := s.svc.System

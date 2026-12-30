@@ -89,7 +89,7 @@ func (g *github) askedFor(prefix string) bool {
 	})
 }
 
-// installed returns what MixMusic installed as its yt-dlp, or "".
+// installed returns what MixYun installed as its yt-dlp, or "".
 func installed(m *Manager) string {
 	data, _ := os.ReadFile(m.managedPath())
 	return string(data)

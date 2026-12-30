@@ -1,4 +1,4 @@
-// Package lastfm scrobbles what MixMusic plays to Last.fm.
+// Package lastfm scrobbles what MixYun plays to Last.fm.
 //
 // Client calls the Last.fm API 2.0: it connects the user's account with
 // desktop authentication, and sends now-playing updates and scrobbles. It
@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 const apiURL = "https://ws.audioscrobbler.com/2.0/"
@@ -35,7 +35,7 @@ const (
 )
 
 // ErrSessionExpired is returned when Last.fm no longer accepts a session key,
-// such as after the user revoked MixMusic's access. The user must connect
+// such as after the user revoked MixYun's access. The user must connect
 // again. It is scrobble.ErrKeyRefused.
 var ErrSessionExpired error = sessionExpired{}
 
@@ -118,8 +118,8 @@ type Client struct {
 	// BaseURL is the API's address, replaced in tests. When empty, it is
 	// https://ws.audioscrobbler.com/2.0/.
 	BaseURL string
-	// UserAgent introduces MixMusic to Last.fm; when empty, as
-	// "MixMusic".
+	// UserAgent introduces MixYun to Last.fm; when empty, as
+	// "MixYun".
 	UserAgent string
 }
 
@@ -148,7 +148,7 @@ func (c *Client) call(ctx context.Context, method string, params url.Values, out
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	agent := c.UserAgent
 	if agent == "" {
-		agent = "Mixyun"
+		agent = "MixYun"
 	}
 	req.Header.Set("User-Agent", agent)
 	hc := c.HTTP

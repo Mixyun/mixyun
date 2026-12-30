@@ -3,7 +3,7 @@ package player
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Retagged takes in what tracks are now, as after the tags of their files

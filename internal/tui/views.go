@@ -7,8 +7,8 @@ import (
 
 	"github.com/mattn/go-runewidth"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func (a *App) render() {
@@ -315,7 +315,7 @@ func (a *App) renderLibrary(w, top, h int) {
 		case LibHistory:
 			a.renderTrackList(a.backend.History(), a.libCursor, w, bodyTop, bodyH)
 		case LibMixes:
-			a.renderPlaylistList(a.backend.MixyunPlaylists(), a.libCursor, w, bodyTop, bodyH)
+			a.renderPlaylistList(a.backend.MixYunPlaylists(), a.libCursor, w, bodyTop, bodyH)
 		case LibServices:
 			pls := a.flatServicePlaylists()
 			if len(pls) == 0 && a.servicesErr != "" {

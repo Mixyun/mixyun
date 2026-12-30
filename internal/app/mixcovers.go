@@ -20,9 +20,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 const (
@@ -34,7 +34,7 @@ const (
 	maxCoverPixels = 80_000_000
 )
 
-// errNotCover is an image file MixMusic doesn't make covers of.
+// errNotCover is an image file MixYun doesn't make covers of.
 var errNotCover = errors.New("a cover is a PNG, JPEG, GIF or WebP image")
 
 // mixCovers is the folder of the covers chosen for mixes.

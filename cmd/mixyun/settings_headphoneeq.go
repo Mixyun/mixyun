@@ -13,8 +13,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // peqSignals are the signals of the headphone profile's rows, made on

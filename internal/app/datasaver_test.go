@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // TestSaverOnMetered streams at data saver's quality over a metered

@@ -3,7 +3,7 @@ package recommend
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 type moodAffinity map[string]float64

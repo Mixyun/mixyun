@@ -1,15 +1,15 @@
 package main
 
 import (
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 
 	"context"
 	"net/http"
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/browser"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/browser"
 )
 
 // browserShell is a test shell whose computer has the browsers found, and
@@ -62,7 +62,7 @@ func TestBrowserSignIn(t *testing.T) {
 	}
 	click(t, s, tt, "cancel")
 	until(t, s, tt, "the sign-in to end", func() bool { return s.signingIn == "" })
-	if tt.HasText("MixMusic didn't sign in to YouTube Music") || tt.HasText("waiting for Firefox…") {
+	if tt.HasText("MixYun didn't sign in to YouTube Music") || tt.HasText("waiting for Firefox…") {
 		t.Errorf("a cancelled sign-in shows %q", tt.Texts())
 	}
 
@@ -70,12 +70,12 @@ func TestBrowserSignIn(t *testing.T) {
 	click(t, s, tt, "sign in with Firefox")
 	<-started
 	waitText(t, s, tt, "Firefox closed before you signed in to YouTube Music")
-	if !tt.HasText("MixMusic didn't sign in to YouTube Music") || s.signingIn != "" {
+	if !tt.HasText("MixYun didn't sign in to YouTube Music") || s.signingIn != "" {
 		t.Errorf("the closed browser isn't told: %q", tt.Texts())
 	}
 }
 
-// TestBrowserSignInNone says which browsers MixMusic looked for, where it
+// TestBrowserSignInNone says which browsers MixYun looked for, where it
 // found none, and offers no button.
 func TestBrowserSignInNone(t *testing.T) {
 	t.Skip("YouTube Music is replaced in the UI")

@@ -1,13 +1,13 @@
 package plugins
 
 import (
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 	"os"
 	"testing"
 )
 
 func TestQQMusicLiveQRStart(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_QQMUSIC_PLUGIN_DIR")
+	dir := os.Getenv("MIXYUN_QQMUSIC_PLUGIN_DIR")
 	if dir == "" || os.Getenv("MIXYUN_LIVE_QR") != "1" {
 		t.Skip("requires QQ Music plugin and explicit live QR opt-in")
 	}

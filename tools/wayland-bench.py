@@ -29,14 +29,14 @@ def snapshot(pid):
 def sample(binary, display, root, mode, settle):
     state = root / mode
     state.mkdir(mode=0o700)
-    env = dict(os.environ, MIXMUSIC_PREVIEW='1', MIXMUSIC_SILENT='1',
-               MIXMUSIC_DATA_DIR=str(state / 'profile'), XDG_RUNTIME_DIR=str(state),
+    env = dict(os.environ, MIXYUN_PREVIEW='1', MIXYUN_SILENT='1',
+               MIXYUN_DATA_DIR=str(state / 'profile'), XDG_RUNTIME_DIR=str(state),
                XDG_CACHE_HOME=str(root / 'cache'), XDG_DATA_HOME=str(state / 'data'),
                XDG_CONFIG_HOME=str(state / 'config'), WAYLAND_DISPLAY=str(display),
                GSK_DEBUG='renderer', WAYLAND_DEBUG='client', GDK_BACKEND='wayland', MYGO_FRAME_STATS='all',
                DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(state / 'no-bus'))
     for name in list(env):
-        if name.startswith('MIXMUSIC_CAPTURE') or name in ('DISPLAY', 'WAYLAND_SOCKET'):
+        if name.startswith('MIXYUN_CAPTURE') or name in ('DISPLAY', 'WAYLAND_SOCKET'):
             del env[name]
     trace = state / 'trace'
     with trace.open('wb') as out, trace.open('rb') as log:

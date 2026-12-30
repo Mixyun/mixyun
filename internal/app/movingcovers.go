@@ -20,9 +20,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/fzn0x/mixmusic/internal/clips"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/clips"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 const (

@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
 )
 
 const (

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestStatsKeptUntilTheLogChanges keeps the stats, Your year and the play

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/mixyun/mixyun/internal/app"
 )
 
 // TestFailureReportLeavesOutListenBrainz leaves the ListenBrainz user name

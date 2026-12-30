@@ -10,17 +10,17 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestKugouPluginInIsolatedMock loads an externally provided Kugou plugin
-// only when MIXMUSIC_KUGOU_PLUGIN_DIR points at its folder, and replaces its
+// only when MIXYUN_KUGOU_PLUGIN_DIR points at its folder, and replaces its
 // two public endpoints with a local mock server. It never contacts Kugou or
 // uses an account.
 func TestKugouPluginInIsolatedMock(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_KUGOU_PLUGIN_DIR")
+	dir := os.Getenv("MIXYUN_KUGOU_PLUGIN_DIR")
 	if dir == "" {
-		t.Skip("MIXMUSIC_KUGOU_PLUGIN_DIR not set")
+		t.Skip("MIXYUN_KUGOU_PLUGIN_DIR not set")
 	}
 	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {

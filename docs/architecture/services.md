@@ -88,8 +88,8 @@
   moves any track, and takes out the tracks they added alone, whose menus
   offer it (`Removable` of `media.Track`). Its tests read hand-written
   answers of the shapes documented, and answers that
-  `MIXMUSIC_LIVE=1 MIXMUSIC_YT_WRITE=1 go test ./internal/youtube -run LiveCollaboration`
-  recorded, with a second account in `MIXMUSIC_YT_COOKIES2` that joins as
+  `MIXYUN_LIVE=1 MIXYUN_YT_WRITE=1 go test ./internal/youtube -run LiveCollaboration`
+  recorded, with a second account in `MIXYUN_YT_COOKIES2` that joins as
   a collaborator and tries each edit. It lists the
   Google accounts of the session and their brand channels, from YouTube's
   website, and uses a brand channel by its page ID: one whose page ID the
@@ -109,9 +109,9 @@
   YouTube's own website, asked signed out with a field mask
   (`MadeWithAI`): nothing of YouTube Music carries the label. Its parsers
   are tested against recorded responses in `testdata/`, and against the
-  live service with `MIXMUSIC_LIVE=1 go test ./internal/youtube -run Live`
-  (`MIXMUSIC_YT_COOKIES` adds a signed-in account, and
-  `MIXMUSIC_YT_WRITE=1` lets it make and delete a playlist there, and
+  live service with `MIXYUN_LIVE=1 go test ./internal/youtube -run Live`
+  (`MIXYUN_YT_COOKIES` adds a signed-in account, and
+  `MIXYUN_YT_WRITE=1` lets it make and delete a playlist there, and
   dislike a song and take the dislike back).
 - **`internal/spotify`** signs in with PKCE on a loopback callback, refreshes
   tokens, reads the Web API (search, albums, artists, playlists, the
@@ -140,13 +140,13 @@
   any service's list. Home reads one page of the playlists and of the
   albums, so as not to wait. It changes the
   playlists the user may: adds tracks, moves one by its place in the
-  playlist, which only a playlist whose items Mixyun all shows has, and
+  playlist, which only a playlist whose items MixYun all shows has, and
   makes one of the user's collaborative, off their profile, as Spotify
   asks. A playlist is `Mine` when its owner is the user signed in. A 403
   of such a change that isn't one of development mode's refusals is
   `ErrPlaylistRefused`, which says who may change what. An app in
   development mode may make all these changes: on 2026-11-11
-  `MIXMUSIC_LIVE=1 MIXMUSIC_SPOTIFY_WRITE=1 MIXMUSIC_SPOTIFY_TOKEN=… go test ./internal/spotify -run LiveCollaboration`
+  `MIXYUN_LIVE=1 MIXYUN_SPOTIFY_WRITE=1 MIXYUN_SPOTIFY_TOKEN=… go test ./internal/spotify -run LiveCollaboration`
   made a private playlist (`POST /me/playlists`), added to it, moved a
   track, made it collaborative and back, and took it out of the library
   with `DELETE /playlists/{id}/followers`. Spotify lists that route as
@@ -162,7 +162,7 @@
   page does) waits up to `media.MaxPageWait`, 60 seconds, once for each
   page, tells the time left, and stops with its context. `APIError.RetryAfter`
   keeps what Spotify asked. A 403 in plain text is a refusal, never a wait.
-- **`internal/sysproxy`** picks the proxy of every request Mixyun makes,
+- **`internal/sysproxy`** picks the proxy of every request MixYun makes,
   as the `Proxy` of `http.DefaultTransport`, which the clients use or
   clone: the environment's (`HTTPS_PROXY` and the like) when it names
   one; on Windows, failing that, the one of Windows' settings, which
@@ -172,7 +172,7 @@
   server, unless the bypass list names the address. Loopback addresses
   always connect directly. It reads the settings again when their
   registry key changes, as VPN and proxy apps turn them on and off,
-  logs what Mixyun connects through, without user names or passwords,
+  logs what MixYun connects through, without user names or passwords,
   and gives yt-dlp a `--proxy` where yt-dlp wouldn't find that proxy
   itself. A package that clones `http.DefaultTransport` as it
   initializes imports it, as `internal/online` does. macOS and Linux
@@ -241,7 +241,7 @@
   lengths' difference. `Plan.Shift` takes a shift when two windows or
   more match clearly and agree within 100 ms, at a speed within 1%.
   `internal/align/aligntest` makes audio from seeds, drums, a bass and a
-  tune, to test it on, and `MIXMUSIC_LIVE=1 go test ./internal/app -run
+  tune, to test it on, and `MIXYUN_LIVE=1 go test ./internal/app -run
   LiveLyricsTiming -v` measures music videos on YouTube.
 - **`internal/romaji`** writes Japanese lyrics in Hepburn romaji on the
   computer, as Unison gives none for Japanese: kana from a table, and kanji
@@ -307,7 +307,7 @@
   `submit-listens`, `playing_now` with `return_msid`, `single` for one
   listen and `import` for more, up to 1,000 a request; recording feedback,
   and the metadata lookup. Each listen tells, in `additional_info`,
-  Mixyun as its client and player, the service and the track's page,
+  MixYun as its client and player, the service and the track's page,
   its length, and Spotify's address and the ISRC where known. It makes a
   call a second at most (`Client.Gap`) and holds every call after a 429
   for its `X-RateLimit-Reset-In`; a 401 is `scrobble.ErrKeyRefused`, a 400

@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // TestActiveLyricIndexTimed follows parsed lyrics, timed line by

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 type jellyfinUIServer struct {
@@ -129,11 +129,11 @@ func TestJellyfinAccountUI(t *testing.T) {
 
 // TestJellyfinRender draws Jellyfin's Settings › Accounts entry before and
 // after connecting, selecting a library, restarting and disconnecting to
-// MIXMUSIC_RENDER, from a fake server and fake credentials alone.
+// MIXYUN_RENDER, from a fake server and fake credentials alone.
 func TestJellyfinRender(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	const token = "test-jellyfin-token"
 	server := newJellyfinUIServer(t, "srv-render", token)

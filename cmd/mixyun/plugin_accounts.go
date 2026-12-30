@@ -10,10 +10,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/qrcode"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/qrcode"
+	"github.com/mixyun/mixyun/locales"
 )
 
 const pluginAccountLoad = "plugin-account:"
@@ -269,7 +269,7 @@ func (s *shell) pluginSignInDialog() {
 			}, func() {
 				s.dialogButton("plugin-qr-save", locales.AccountSettingsPluginQRSave(), true).OnClick(func() {
 					matrix := q.matrixSig.Peek()
-					go s.savePhoneImage("Mixyun-login.png", func(path string) (string, error) { return writeImagePNG(path, pluginQRImage(matrix)) })
+					go s.savePhoneImage("MixYun-login.png", func(path string) (string, error) { return writeImagePNG(path, pluginQRImage(matrix)) })
 				})
 			})
 		}

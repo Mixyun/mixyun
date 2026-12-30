@@ -1,13 +1,13 @@
 # Playing music
 <!-- docs: group=using order=10 -->
 
-Mixyun plays YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins from one progressive search, one queue, and one built-in Roam page — with crossfade, an equalizer, speed control, and offline playback.
+MixYun plays YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins from one progressive search, one queue, and one built-in Roam page — with crossfade, an equalizer, speed control, and offline playback.
 
 This page covers finding music, recording groups, Roam, the queue, the sound settings and the ways Spotify tracks play. Most of what it names is in [Settings › Playback](settings.md#playback); the box at the top of the Settings page [finds any setting](settings.md#find-a-setting-by-typing) as you type its name.
 
 ## Search
 
-The search box at the top of the window searches every enabled playable source concurrently (YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins). Ctrl+F (⌘F on macOS) puts the cursor in it. As you type, it suggests searches, songs, albums, artists, and playlists; Enter, or a suggestion, opens the results. With nothing typed, the Search page lists your recent searches, which its clear link forgets.
+The search field above MixYun's pages in the sidebar searches every enabled playable source concurrently (YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins). Ctrl+F (⌘F on macOS) puts the cursor in it. As you type, it suggests searches, songs, albums, artists, and playlists; Enter, or a suggestion, opens the results. With nothing typed, the Search page lists your recent searches, which its clear link forgets.
 
 - **Progressive per-source results:** sources run in parallel and stream into the page as each finishes, so fast sources are playable right away without waiting for slower ones. A status strip shows each source's loading or error state with individual **Retry** buttons while keeping your current playback selection stable.
 - **Expandable recording groups (All scope):** high-confidence cross-platform matches for the same studio recording fold into a single expandable row showing available source badges, version tags (`Live`, `Remaster`, `Cover`, `Instrumental`, `Remix`, `Acoustic`, `Sped up`, `Mashup`, `Edit`, `DJ`), `Video` / `Official Video`, local format, and offline status. Click the sources pill to expand every platform variant and manually pick whichever source you want to play without altering original playlist or track IDs. Live takes, covers, and remixes stay distinct from studio originals.
@@ -36,12 +36,12 @@ A track that loads can't be paused or moved until you hear it: the play button s
 
 ## When another app plays audio
 
-Start a video or take a call and Mixyun pauses the music playing on this device. On desktop it waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
+Start a video or take a call and MixYun pauses the music playing on this device. On desktop it waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
 
 - **Pause** keeps the music paused, even if you send it during an automatic pause. **Play**, **Next**, **Previous** or choosing another track lets you listen again during the interruption, and the track you chose keeps playing until the other audio stops; it doesn't carry over to a later interruption. Turning the setting off cancels the pending resume.
 - **Settings › Playback › Sound › Pause when another app plays audio** is on by default. In the [terminal](terminal.md#cli-commands), use `mixyun auto-pause off` to turn it off.
-- Mixyun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.
-- Linux uses `pw-dump` for native PipeWire streams and falls back to PulseAudio (including PipeWire's PulseAudio server). Windows uses audio sessions. On Mac this needs macOS 14.2 or later. Android and iOS depend on the interruptions and playback activity the system reports. Some apps can mix audio without notifying Mixyun, and the system can prevent resuming after a call.
+- MixYun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.
+- Linux uses `pw-dump` for native PipeWire streams and falls back to PulseAudio (including PipeWire's PulseAudio server). Windows uses audio sessions. On Mac this needs macOS 14.2 or later. Android and iOS depend on the interruptions and playback activity the system reports. Some apps can mix audio without notifying MixYun, and the system can prevent resuming after a call.
 
 ## All of an artist's songs
 
@@ -61,10 +61,10 @@ Select several tracks of a list to act on them all at once:
 Share, in the menu of a song, an album, a playlist or a mix, has what to send to a friend. There is no server in it: the links go to the services' own pages, and the images are made on your computer.
 
 - **Copy,** in every song's menu, copies the song's **Copy link** (its page on its service), **Copy title**, **Copy artist** (all its artists, separated by commas) and **Copy "Artist - Title"**. A toast says what was copied. A file on this computer has no link to copy.
-- **Copy link** copies the page of the song, album or playlist on its service. A Spotify song that Mixyun has found on YouTube Music, as it does when the song plays or downloads, has both: Copy the link on Spotify and Copy the link on YouTube Music. A mix and a file on this computer have no page, so they have no link to copy.
-- **Save image…** saves a square card, for a chat or a feed, as a PNG. **Save image for a story…** saves a tall one, 1080 by 1920 pixels. The system's dialog asks where. The card has the cover, the kind (Song, Album, Single, EP, Playlist or Mix), the title and the artist, in the colours of the theme you use now, in its typeface where Mixyun has it. Titles that don't fit end with an ellipsis.
+- **Copy link** copies the page of the song, album or playlist on its service. A Spotify song that MixYun has found on YouTube Music, as it does when the song plays or downloads, has both: Copy the link on Spotify and Copy the link on YouTube Music. A mix and a file on this computer have no page, so they have no link to copy.
+- **Save image…** saves a square card, for a chat or a feed, as a PNG. **Save image for a story…** saves a tall one, 1080 by 1920 pixels. The system's dialog asks where. The card has the cover, the kind (Song, Album, Single, EP, Playlist or Mix), the title and the artist, in the colours of the theme you use now, in its typeface where MixYun has it. Titles that don't fit end with an ellipsis.
 
-Letters of Hebrew, Arabic, Chinese, Japanese and Korean come from the fonts your system has. Mixyun doesn't carry them, so a computer without one shows those letters blank.
+Letters of Hebrew, Arabic, Chinese, Japanese and Korean come from the fonts your system has. MixYun doesn't carry them, so a computer without one shows those letters blank.
 
 For lyrics, see [Share lines](lyrics.md#share-lines).
 
@@ -75,16 +75,16 @@ For lyrics, see [Share lines](lyrics.md#share-lines).
 - where it comes from: Spotify, YouTube Music, a download, or a file on this computer, and of a Spotify track, the recording on YouTube Music that plays for it;
 - its format, as Opus in WebM, AAC in MP4 or FLAC, its bitrate, sample rate, bit depth (of FLAC and WAV), channels and length;
 - the file it plays from, with its size: a file on this computer, with its tags, its download, or the offline cache's copy. Show in Explorer (Show in Finder on macOS) opens the folder of a file on this computer or of a download;
-- of the track playing, what Mixyun's audio engine plays: from where, its 5.1 surround audio when it plays it, and whether it converts it to 48 kHz;
-- of a YouTube Music track that plays from a stream: how Mixyun found the stream (YouTube's player API, or yt-dlp's quick or full run), the arguments yt-dlp ran with, with your session's file, tokens and home folder hidden, and whether it asked for the stream as your account ([Play audio as your account](#play-audio-as-your-account)) or signed out. **Copy stream URL** copies the address of the audio Mixyun plays: it stops working after a few hours and is tied to this network, and it may carry your IP address, so share it with care. It is there to put in a bug report, or to test a stream in a browser on the same network;
+- of the track playing, what MixYun's audio engine plays: from where, its 5.1 surround audio when it plays it, and whether it converts it to 48 kHz;
+- of a YouTube Music track that plays from a stream: how MixYun found the stream (YouTube's player API, or yt-dlp's quick or full run), the arguments yt-dlp ran with, with your session's file, tokens and home folder hidden, and whether it asked for the stream as your account ([Play audio as your account](#play-audio-as-your-account)) or signed out. **Copy stream URL** copies the address of the audio MixYun plays: it stops working after a few hours and is tied to this network, and it may carry your IP address, so share it with care. It is there to put in a bug report, or to test a stream in a browser on the same network;
 - how loud it plays: YouTube's measure of it, and how far [Even loudness](#even-loudness-volume-levelling-and-the-volume) turns it down;
 - of a song on this computer with [copies](local-music.md#copies-of-one-song), each copy, the one that plays marked.
 
-It tells what Mixyun knows without asking a service: play a track to see its format, bitrate and the rest, as Mixyun finds its stream once it plays, and Track info says so until then. A Spotify track that Spotify plays, in Mixyun or on a Connect device, plays at the quality your Spotify account and Spotify's settings choose, and Spotify tells Mixyun nothing of its audio.
+It tells what MixYun knows without asking a service: play a track to see its format, bitrate and the rest, as MixYun finds its stream once it plays, and Track info says so until then. A Spotify track that Spotify plays, in MixYun or on a Connect device, plays at the quality your Spotify account and Spotify's settings choose, and Spotify tells MixYun nothing of its audio.
 
 ## Audio analysis
 
-Choose **Audio analysis** from a track's menu or **Track info**. Mixyun reads a local file, download or complete offline copy at its original sample rate, before playback effects. For a track Mixyun doesn't hold as a complete file, such as YouTube Music, a plugin source, NAS or Jellyfin, it reads the audio as a stream over the network, block by block, without touching playback or the queue; while the track is playing from a plugin source, it reuses the same prepared address. Closing the dialog stops the scan, and **Check again** retries a stream that failed. A Spotify track played by Spotify's own player and a live stream have no complete audio to analyse; for a stream playing in the local engine, the live spectrum shows the output after effects and volume changes.
+Choose **Audio analysis** from a track's menu or **Track info**. MixYun reads a local file, download or complete offline copy at its original sample rate, before playback effects. For a track MixYun doesn't hold as a complete file, such as YouTube Music, a plugin source, NAS or Jellyfin, it reads the audio as a stream over the network, block by block, without touching playback or the queue; while the track is playing from a plugin source, it reuses the same prepared address. Closing the dialog stops the scan, and **Check again** retries a stream that failed. A Spotify track played by Spotify's own player and a live stream have no complete audio to analyse; for a stream playing in the local engine, the live spectrum shows the output after effects and volume changes.
 
 Time runs left to right across both charts. Click **1×** to cycle through 2× and 4× magnification and use the arrows to move between sections. The spectrogram goes from 0 Hz at the bottom to half the sample rate at the top. Brighter colors show stronger frequencies. The waveforms below show the minimum and maximum sample values in each channel. The meters always describe the entire track, including when the chart is zoomed.
 
@@ -92,7 +92,7 @@ Sample peak and RMS are in dBFS; crest factor is the difference between them. In
 
 ## Versions of an album
 
-Spotify and YouTube Music list an album that came out explicit and clean twice, and its editions, as a deluxe or a remastered one, beside it. On an artist's page, in the search and in the library, Mixyun shows one tile for the album, which says how many versions it has, as "2019 · 3 versions".
+Spotify and YouTube Music list an album that came out explicit and clean twice, and its editions, as a deluxe or a remastered one, beside it. On an artist's page, in the search and in the library, MixYun shows one tile for the album, which says how many versions it has, as "2019 · 3 versions".
 
 - **The tile** opens the album on its explicit version, and its play button plays that one. With **Prefer clean versions** on, in [Settings › Content](settings.md#content), it shows and opens the clean one.
 - **The album's page** has a switch of its versions under its head, named as the titles name them, as Explicit, Clean, Deluxe Edition or Remastered 2009, and Standard for the album as it first came out. The page keeps the version you chose until you open the album from its tile again.
@@ -102,7 +102,7 @@ Albums are versions of one when they're of the same service and the same artists
 
 ## Hiding explicit content
 
-**Hide explicit content**, in [Settings › Content](settings.md#content) › Explicit content and off by default, keeps the songs, albums and videos marked explicit out of Mixyun, as for a child's computer or a shared room. It's kept as `hideExplicit` in settings.json.
+**Hide explicit content**, in [Settings › Content](settings.md#content) › Explicit content and off by default, keeps the songs, albums and videos marked explicit out of MixYun, as for a child's computer or a shared room. It's kept as `hideExplicit` in settings.json.
 
 - **They don't show** in the search and what the search box suggests, on Home and its shelves, in Explore, on artists' pages, in the playlists and mixes of others, as the mixes YouTube Music makes for you, among the songs suggested for a playlist, among the new releases of the artists you follow, or in radios and autoplay.
 - **Your own lists keep them:** your mixes and playlists, your liked songs, the library, the songs on this computer, an album's page and the queue list them dimmed, with their "e" and "hidden by your settings".
@@ -131,7 +131,7 @@ On Android, swipe left on the cover or title in the player bar for Next, or righ
 
 ## Roam
 
-**Roam** (in the sidebar) is Mixyun's built-in multi-source discovery player — it works out of the box with no plugins required, and automatically pulls candidates from every enabled playable source: local files, your local library, WebDAV NAS, YouTube Music, Spotify, Navidrome, Jellyfin, and any enabled music-source plugin (which can also contribute extra **Plugin tags**).
+**Roam** (in the sidebar) is MixYun's built-in multi-source discovery player — it works out of the box with no plugins required, and automatically pulls candidates from every enabled playable source: local files, your local library, WebDAV NAS, YouTube Music, Spotify, Navidrome, Jellyfin, and any enabled music-source plugin (which can also contribute extra **Plugin tags**).
 
 - **Three modes:** switch between **Familiar** (favors replays and artists/genres you already love), **Balanced** (default, mixing ~2:1 discovery to familiar once your taste profile has data), and **Explore** (pushes new songs and new artists).
 - **Tags and styles:** pick built-in era, language, and genre tags, hierarchical styles, your liked-song roam, or plugin-supplied tags; the queue refills automatically as you listen.
@@ -154,10 +154,10 @@ A radio plays tracks like one you choose, from YouTube Music.
 - **Automix**, in the same group, aligns the incoming song to the beat. It is on by default. Choose a maximum of 4, 8, 16 or 32 bars for a beat-matched blend. The next song eases back to your playback speed. **Match keys** optionally shifts the outgoing pitch by up to two semitones.
 - When the tempos are far apart, Automix can loop instrumental bars as the tempo changes. It uses synced lyrics or an instrumental tag to find these passages. The seek marker, countdown and Track info show the upcoming transition. Seeking or skipping ends it.
 - Crossfades skip measured leading and trailing silence. If a song is short, the beat is uncertain or analysis is unavailable, Automix uses your crossfade length (6 seconds at zero). Analysis uses local files and buffered audio. For range-based sources such as plugins, Automix can request additional audio and lyrics. The desktop and phone skip extra audio requests on metered connections.
-- **With Crossfade and Automix off,** the next track starts as the one before ends: Mixyun finds the next track a second into the one playing and loads it ahead, so skipping ahead is quick too.
+- **With Crossfade and Automix off,** the next track starts as the one before ends: MixYun finds the next track a second into the one playing and loads it ahead, so skipping ahead is quick too.
 - **A pause in a song's last seconds** holds, with Crossfade on: the next song doesn't fade in a moment later.
 - **A next song that loads late** holds the fade: the song playing keeps its volume until the next one's audio comes, and the next fades in from silence then, or starts at full volume with under half a second of the one before left. A pause during the fade holds it too, however long.
-- **Spotify songs that play in Mixyun itself** follow one another without a gap, as Spotify goes on to the next by itself, and a YouTube Music song after them starts without a wait.
+- **Spotify songs that play in MixYun itself** follow one another without a gap, as Spotify goes on to the next by itself, and a YouTube Music song after them starts without a wait.
 - Podcast episodes never crossfade, and tracks don't crossfade on a [cast device](casting.md).
 
 ## Even loudness, volume levelling and the volume
@@ -165,11 +165,11 @@ A radio plays tracks like one you choose, from YouTube Music.
 - **Even loudness,** in Settings › Audio › Output and on by default, turns loud YouTube Music tracks down to one level (-14 LKFS) from their first note, using YouTube's own measure of each, so none jumps out. Quiet recordings keep their level. Loud masters play 4 to 7 dB quieter than without it: turn up your system's volume, or turn Even loudness off, if they sound too quiet. A track keeps its level offline too, once measured. Spotify tracks that Spotify plays keep Spotify's own loudness, and live streams play at their own level, as YouTube measures none. [The audio engine](audio-engine.md#even-loudness) tells how it's done.
 - **Volume levelling,** off by default, squeezes loud and quiet moments closer together as they play, and lifts quiet recordings.
 - **The volume slider** has even steps of loudness: each tenth of it is 6 dB, and ↑ or ↓ changes it by about 3 dB. The mouse wheel over it turns it up and down, M mutes, and the speaker button beside it mutes and unmutes.
-- **Volume curve,** in Settings › Playback › Advanced › Volume: **Natural**, the default, gives the slider those even steps of loudness. On **Linear**, the level grows evenly along the slider: its middle plays at half the level, 6 dB down rather than 30, and the steps near the top are small, those near the foot large. The slider stays where it is when you change the curve; how loud that is changes. Spotify tracks play on the same curve, in Mixyun and on Spotify Connect, and the volume keys, the mouse wheel and the mini player's volume follow it too.
+- **Volume curve,** in Settings › Playback › Advanced › Volume: **Natural**, the default, gives the slider those even steps of loudness. On **Linear**, the level grows evenly along the slider: its middle plays at half the level, 6 dB down rather than 30, and the steps near the top are small, those near the foot large. The slider stays where it is when you change the curve; how loud that is changes. Spotify tracks play on the same curve, in MixYun and on Spotify Connect, and the volume keys, the mouse wheel and the mini player's volume follow it too.
 
 ## The equalizer
 
-Settings › Audio › Equalizer shapes the sound of what Mixyun plays itself.
+Settings › Audio › Equalizer shapes the sound of what MixYun plays itself.
 
 ![Settings › Playback scrolled to the Equalizer group: the Equalizer switch turned on, the Preset menu set to Custom, and the sliders of the preamp and the ten bands from 32 Hz to 16 kHz, each with its gain above it](shots/equalizer.webp)
 
@@ -181,7 +181,7 @@ It works on YouTube Music, and on Spotify tracks played from their recording the
 
 ## Speed
 
-Mixyun plays songs faster or slower, from half their speed to three times it, at their own pitch.
+MixYun plays songs faster or slower, from half their speed to three times it, at their own pitch.
 
 - **The speed button,** beside the volume, shows the speed while it isn't 1×. It opens a menu of steps, 0.75×, 1× (normal), 1.1×, 1.25×, 1.5×, 1.75× and 2×, with a slider below them for every speed from 0.5× to 3×, by 0.05.
 - **Settings › Playback › Speed** has a slider for Songs and one for Podcasts, each with a normal link while it isn't 1×. Podcast episodes play at their own speed, apart from songs' (see [Podcasts](podcasts.md#speed)); the button, the commands and the media controls change the speed of the kind that plays.
@@ -190,19 +190,19 @@ Mixyun plays songs faster or slower, from half their speed to three times it, at
 
 The player bar shows the speed after the artists while it isn't 1×. The clock, the seek bar and synced lyrics keep the track's own time, a crossfade lasts the seconds you hear, and Last.fm counts how much of a song you heard. The system's media controls move on at the speed, and setting the rate over MPRIS on Linux sets it.
 
-Spotify plays its own tracks and episodes at their own speed, in Mixyun or on Spotify Connect, and live streams play as they're broadcast: for those, the speed button is dimmed, and its tip tells why. Spotify tracks played from YouTube Music take the speed.
+Spotify plays its own tracks and episodes at their own speed, in MixYun or on Spotify Connect, and live streams play as they're broadcast: for those, the speed button is dimmed, and its tip tells why. Spotify tracks played from YouTube Music take the speed.
 
 ## Dislikes and skipping
 
 Dislike a song you never want to hear again:
 
-- with the thumbs-down in the player bar or mini player, or at the top edge of Now Playing on desktop;
+- with the thumbs-down in the player bar or mini player, or in the top bar of Now Playing on desktop;
 - with Dislike in any track's menu;
 - with Ctrl+D (⌘D on macOS) for the song playing, or from any app with a [global shortcut](desktop.md#global-shortcuts) of your own.
 
 A disliked song that plays moves on at once, and a toast's undo takes the dislike back and goes back to the song where it was. From then on, the queue passes over the song as it moves on, forward and back, radios leave it out, and the play buttons of albums, playlists, mixes and artists start at their first song you don't dislike. A song you pick yourself still plays, and Up next shows the songs it skips.
 
-A song is liked or disliked, not both: disliking a liked song unlikes it, on Spotify too. Signed in to YouTube Music, your dislikes of its songs go there too; Spotify takes none from apps, so those of its tracks stay in Mixyun. Library › Disliked lists them all (see [Your library](library.md#disliked-songs)), and "Skip songs you dislike" in Settings › Content › Songs to skip turns the skipping off.
+A song is liked or disliked, not both: disliking a liked song unlikes it, on Spotify too. Signed in to YouTube Music, your dislikes of its songs go there too; Spotify takes none from apps, so those of its tracks stay in MixYun. Library › Disliked lists them all (see [Your library](library.md#disliked-songs)), and "Skip songs you dislike" in Settings › Content › Songs to skip turns the skipping off.
 
 ## Skipping songs made with AI
 
@@ -211,7 +211,7 @@ A song is liked or disliked, not both: disliking a liked song unlikes it, on Spo
 - YouTube labels only some of them, so others still play.
 - A song you pick by name plays anyway.
 - Skipped songs stay in the queue, dimmed and marked "made with AI", and one notice tells of them.
-- Mixyun asks YouTube about each song once, signed out, and keeps the answer for 30 days. That can add up to half a second before a song you skip to starts; a song YouTube doesn't answer for within 10 seconds plays.
+- MixYun asks YouTube about each song once, signed out, and keeps the answer for 30 days. That can add up to half a second before a song you skip to starts; a song YouTube doesn't answer for within 10 seconds plays.
 - Spotify songs are checked by their recording on YouTube Music, when they play from there.
 
 ## Skipping parts of videos
@@ -224,9 +224,9 @@ A song is liked or disliked, not both: disliking a liked song unlikes it, on Spo
 - The seek bar marks each part it skips, in a colour of the theme for its kind, in the player bar, on the now playing page, in the mini player and around the notch; the pointer over one tells its kind and times.
 - **Highlight**, ticked at first, marks the moment SponsorBlock calls a video's best with a dot; **Jump to the highlight**, on the now playing page and in the command palette, plays from there.
 - Skipped parts count for nothing: a play counts at 30 seconds, or half the track, of what played without them, Last.fm's and ListenBrainz's scrobbles take half of the track without them, and Previous's first 3 seconds leave them out.
-- Mixyun asks SponsorBlock of the YouTube recording that plays, a Spotify track's too, as its stream is found, the next track's before it plays, and playback never waits for the answer: one that comes late applies from then on. It never asks of songs on this computer, of tracks Spotify plays, or of live streams, and nothing while it's off. It sends only the first 4 characters of the hash of the video's ID ([what each feature sends](data-and-privacy.md#what-each-feature-sends-where)), and never sends parts or votes.
+- MixYun asks SponsorBlock of the YouTube recording that plays, a Spotify track's too, as its stream is found, the next track's before it plays, and playback never waits for the answer: one that comes late applies from then on. It never asks of songs on this computer, of tracks Spotify plays, or of live streams, and nothing while it's off. It sends only the first 4 characters of the hash of the video's ID ([what each feature sends](data-and-privacy.md#what-each-feature-sends-where)), and never sends parts or votes.
 - A part marked on a video since cut, whose length is more than 2 seconds off the audio's, is left out, as are parts under a second. Answers are kept, those of downloads first, so downloads skip their parts offline too. **Server** takes the https address of a mirror of SponsorBlock.
-- A cast device plays the parts: only Mixyun's own player skips them.
+- A cast device plays the parts: only MixYun's own player skips them.
 - SponsorBlock's data is under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): "Uses SponsorBlock data licensed under CC BY-NC-SA 4.0 from https://sponsor.ajay.app/" ([Credits](credits.md)).
 
 ## Live streams
@@ -243,12 +243,12 @@ YouTube's live streams play, such as its 24/7 radio channels, from about 15 seco
 
 Music videos can show their picture on the now playing page, in place of the cover. Turn on "Show the video of music videos" in Settings › Content › Music videos, press the video button beside the play and next buttons of the now playing page while a music video plays, or use the command "Show or hide the video of music videos".
 
-- The picture is muted and follows Mixyun's own sound, pausing and seeking with it.
+- The picture is muted and follows MixYun's own sound, pausing and seeking with it.
 - It shows only for official music videos and other uploads, never for songs or live streams.
 - It needs the system's web view, WebView2 on Windows and WebKitGTK on Linux: without one, the cover stays, and the setting says why. [Where the audio streams come from](streams.md#the-picture-of-music-videos) tells how the picture keeps in time.
 - It's fetched as it plays, about 3 MB a minute at 360p, and under 1 MB with data saver. Nothing is fetched while it's paused or not shown: on another page, with the window hidden or minimized, or with the mini player open.
 - While your system asks for less motion, a button on the cover plays the picture.
-- A web view runs beside Mixyun while pictures show, which takes memory until a minute after the last one.
+- A web view runs beside MixYun while pictures show, which takes memory until a minute after the last one.
 - On a phone, the picture shows in the now playing sheet, in place of its cover; on a tablet in two panes or wider, on the now playing page, as on a computer.
 
 ## Moving covers
@@ -265,12 +265,12 @@ Albums' own moving covers, the short clips that loop in place of their cover, wa
 
 ## The output device
 
-Mixyun plays on the system's default output device, and moves to the new one when you change it in your system's sound settings. To play music on headphones or a DAC while calls and the system's sounds stay on the speakers, choose the device Mixyun plays on: **Output device**, at the top of Settings › Audio › Output.
+MixYun plays on the system's default output device, and moves to the new one when you change it in your system's sound settings. To play music on headphones or a DAC while calls and the system's sounds stay on the speakers, choose the device MixYun plays on: **Output device**, at the top of Settings › Audio › Output.
 
 - **The choices** are **System default**, which names the device it is now, and each output device of your computer by the name your system gives it. Two of one name, as two monitors of one model, are told apart by a number. The refresh button beside it looks for devices again.
 - **The speaker button** beside the volume chooses too, where the window is wide enough for it beside the player bar's other buttons, and while there's a choice to make: more than one device, or one chosen. It turns to the accent while a device is chosen, and its tip names it.
-- **When the device goes away,** as headphones you unplug, Mixyun plays on the system's default device and says so, and goes back to the device a second after it's back, saying so too. A device that's there but can't play, as one another app holds, gives way to the default for 10 seconds before Mixyun tries it again. Settings and the menu still show the device chosen, as not connected.
-- **Where it doesn't apply:** a [cast device](casting.md) plays what you cast on itself, and Spotify tracks that Spotify plays, in Mixyun itself or on Spotify Connect, play where Spotify plays them: in Mixyun, on the system's default device. The menu says so while one plays.
+- **When the device goes away,** as headphones you unplug, MixYun plays on the system's default device and says so, and goes back to the device a second after it's back, saying so too. A device that's there but can't play, as one another app holds, gives way to the default for 10 seconds before MixYun tries it again. Settings and the menu still show the device chosen, as not connected.
+- **Where it doesn't apply:** a [cast device](casting.md) plays what you cast on itself, and Spotify tracks that Spotify plays, in MixYun itself or on Spotify Connect, play where Spotify plays them: in MixYun, on the system's default device. The menu says so while one plays.
 - **What each system lists:** on Windows, its playback devices that are enabled; on macOS, its devices with outputs, as Sound settings shows them; on Linux, PulseAudio's or PipeWire's sinks, or, without either, ALSA's devices. [The audio engine](audio-engine.md#the-output-on-each-system) tells more.
 
 5.1 surround, the visualizer and Even loudness work on any device.
@@ -280,7 +280,7 @@ Mixyun plays on the system's default output device, and moves to the new one whe
 Some YouTube Music tracks have a 5.1 surround mix beside their stereo one. While one plays, a 5.1 button shows by the player: pressing it plays the surround mix from where the stereo one was, and pressing it again goes back to stereo. The choice stays for later tracks, as "Play 5.1 surround when a track has it" in Settings › Audio › Output, which the button turns on and off. It's off by default.
 
 - A track doesn't wait to learn whether it has a 5.1 mix: it starts at once, and the 5.1 button may show a moment later, once YouTube has said so. With 5.1 on, the track then plays its surround mix from where it is.
-- Nor does it wait for its surround mix: with 5.1 on, or as you press 5.1, it plays in stereo while the mix is found and YouTube starts serving it, a few seconds the first time, and goes on in 5.1 from where it is then. A mix found before, or in the offline cache, plays at once. A mix that can't be had leaves the track in stereo, and Mixyun says why. Before 0.5.11, the track was silent meanwhile.
+- Nor does it wait for its surround mix: with 5.1 on, or as you press 5.1, it plays in stereo while the mix is found and YouTube starts serving it, a few seconds the first time, and goes on in 5.1 from where it is then. A mix found before, or in the offline cache, plays at once. A mix that can't be had leaves the track in stereo, and MixYun says why. Before 0.5.11, the track was silent meanwhile.
 - On a 5.1 output device, the six channels play as they are. On headphones or two speakers, they're mixed down to stereo, as the track's own downmix levels say.
 - While it's on, stereo tracks play on the front left and right speakers of a 5.1 system.
 - The surround mix [needs yt-dlp and a JavaScript runtime](streams.md#surround-mixes-and-what-they-need), which find it in a few seconds the first time the track plays.
@@ -290,19 +290,19 @@ Some YouTube Music tracks have a 5.1 surround mix beside their stereo one. While
 
 "How Spotify tracks play", in Settings › Content › Spotify tracks, has three choices. Signing in to Spotify comes first: see [Spotify](spotify.md). [How Spotify tracks play](spotify-playback.md), under How it works, tells what each way does inside.
 
-- **In Mixyun, from Spotify,** the default on Windows and macOS. Mixyun plays the track itself, at Spotify's own quality, with no Spotify app open, and shows among your Spotify devices while it plays. It needs Spotify Premium, and Windows or macOS, whose web views can play Spotify's protected audio; on Linux the choice is greyed out and says why. A sign-in made before Mixyun played Spotify itself doesn't allow it: Settings › Content then asks you to sign in again, and until you do, Spotify tracks play from YouTube Music.
+- **In MixYun, from Spotify,** the default on Windows and macOS. MixYun plays the track itself, at Spotify's own quality, with no Spotify app open, and shows among your Spotify devices while it plays. It needs Spotify Premium, and Windows or macOS, whose web views can play Spotify's protected audio; on Linux the choice is greyed out and says why. A sign-in made before MixYun played Spotify itself doesn't allow it: Settings › Content then asks you to sign in again, and until you do, Spotify tracks play from YouTube Music.
 - **On Spotify Connect,** the default on Linux. A Spotify device plays the track: your Spotify app on this computer, your phone or a speaker. It needs Spotify Premium and a device with Spotify open. The Device row under the choice, or the devices button by the player, picks the device; by default, the active one. The player bar says "on Spotify".
-- **In Mixyun, from YouTube Music.** Mixyun plays the track's recording on YouTube Music, with the equalizer, crossfade and the visualizer. It works without Premium. The player bar says "via YouTube Music", and Find another YouTube Music match in the track's menu looks again when the recording is wrong. In `settings.json`, this is `"spotifyPlayback": "match"`.
+- **In MixYun, from YouTube Music.** MixYun plays the track's recording on YouTube Music, with the equalizer, crossfade and the visualizer. It works without Premium. The player bar says "via YouTube Music", and Find another YouTube Music match in the track's menu looks again when the recording is wrong. In `settings.json`, this is `"spotifyPlayback": "match"`.
 
-When Spotify can't play a track the way you chose, Mixyun plays it from YouTube Music instead, and says why once. Spotify's [podcast episodes](podcasts.md) play only from Spotify, in the first two ways.
+When Spotify can't play a track the way you chose, MixYun plays it from YouTube Music instead, and says why once. Spotify's [podcast episodes](podcasts.md) play only from Spotify, in the first two ways.
 
-While Spotify plays a track, in Mixyun or on Spotify Connect, its sound is Spotify's: the equalizer, Even loudness, the speed and crossfade leave it as it is.
+While Spotify plays a track, in MixYun or on Spotify Connect, its sound is Spotify's: the equalizer, Even loudness, the speed and crossfade leave it as it is.
 
 ## Data saver
 
 Quality, in Settings › Playback › Sound, chooses between best and data saver.
 
-For YouTube Music and plugins that support quality selection, you can change this while listening. Mixyun keeps playing the original stream until the new audio is ready, then switches at the current position. A paused track stays paused. If the new stream fails to open, the original keeps playing. Offline, switching requires a cached copy at the requested quality. Downloads, live broadcasts, active 5.1 audio and cast playback keep their current stream.
+For YouTube Music and plugins that support quality selection, you can change this while listening. MixYun keeps playing the original stream until the new audio is ready, then switches at the current position. A paused track stays paused. If the new stream fails to open, the original keeps playing. Offline, switching requires a cached copy at the requested quality. Downloads, live broadcasts, active 5.1 audio and cast playback keep their current stream.
 
 - **Data saver** plays the smallest audio YouTube offers for each track, and a live stream's 22 kHz stream. For the few videos that also come in YouTube's stable-volume version, which is no smaller and squeezes the sound, it plays the original.
 - The picture of music videos takes its lowest quality.
@@ -311,23 +311,23 @@ For YouTube Music and plugins that support quality selection, you can change thi
 
 ## Play audio as your account
 
-YouTube serves YouTube Music Premium's audio of a higher bitrate, near 256 kbit/s rather than near 130, only to a request made as a Premium account. Mixyun asks for each track's audio signed out, so a Premium member hears what everyone hears, unless they turn on **Play audio as your account**, in Settings › Playback › Sound, beside Quality. It's off at first.
+YouTube serves YouTube Music Premium's audio of a higher bitrate, near 256 kbit/s rather than near 130, only to a request made as a Premium account. MixYun asks for each track's audio signed out, so a Premium member hears what everyone hears, unless they turn on **Play audio as your account**, in Settings › Playback › Sound, beside Quality. It's off at first.
 
 - **What it risks.** YouTube may flag an account used this way, as it's asked through [yt-dlp](streams.md#as-your-account), and tracks may start more slowly: yt-dlp takes a few seconds where YouTube's player API takes a moment.
-- **When it asks as your account.** While you're [signed in to YouTube Music](accounts.md#youtube-music), with the best quality: data saver gains nothing from Premium. yt-dlp needs a JavaScript runtime for it, which Settings › Storage › Tools shows. It asks as the first Google account of your session, so while Mixyun uses [another Google account](accounts.md#several-google-accounts-and-brand-channels) of it, tracks are asked for signed out.
+- **When it asks as your account.** While you're [signed in to YouTube Music](accounts.md#youtube-music), with the best quality: data saver gains nothing from Premium. yt-dlp needs a JavaScript runtime for it, which Settings › Storage › Tools shows. It asks as the first Google account of your session, so while MixYun uses [another Google account](accounts.md#several-google-accounts-and-brand-channels) of it, tracks are asked for signed out.
 - **A track never fails for it.** When YouTube gives nothing that plays as your account, or turns the request down, or refuses the audio it gave, the track is found signed out, as without the switch.
-- **The offer.** When Mixyun sees that your YouTube Music account has Premium, it offers once to turn the switch on, saying what it risks. It never turns it on by itself.
+- **The offer.** When MixYun sees that your YouTube Music account has Premium, it offers once to turn the switch on, saying what it risks. It never turns it on by itself.
 - Tracks played before, and kept in the [offline cache](library.md#the-offline-cache), play as they were kept. [Downloads](library.md#how-they-download) are asked for as your account too while it's on.
 
 ## Without the network
 
 - **The [offline cache](library.md#the-offline-cache)** keeps the tracks you played, as much as Settings › Storage › Offline cache allows, and they play again without the network. Downloads play without it too: see [Your library](library.md#downloads).
 - **While you're offline,** the queue skips the tracks that aren't downloaded or cached, without an error for each, and waits for the network only once none is left. A toast says that your downloads still play, and Home offers to open them.
-- **When the network drops** partway through a song, the song waits for it, and plays on from where it stopped once it's back. The player bar says that it waits for the network, and the play button chooses whether the song plays then. Songs whose audio Mixyun holds still play meanwhile.
-- **A downloaded song, or one on this computer, that can't be read,** as a damaged file or one on a drive unplugged, doesn't wait for the network, which wouldn't help: Mixyun tries it again at once, and then moves on, saying why, as File not found or Can't read the file.
-- **A song whose audio stops arriving,** as on a slow connection, loads again where it was, up to three times. When three songs in a row can't play, Mixyun stops, rather than step through the rest of the queue.
-- **When the computer goes to sleep,** Mixyun pauses, and stays paused when it wakes, ready where it was. A Spotify Connect device elsewhere plays on.
+- **When the network drops** partway through a song, the song waits for it, and plays on from where it stopped once it's back. The player bar says that it waits for the network, and the play button chooses whether the song plays then. Songs whose audio MixYun holds still play meanwhile.
+- **A downloaded song, or one on this computer, that can't be read,** as a damaged file or one on a drive unplugged, doesn't wait for the network, which wouldn't help: MixYun tries it again at once, and then moves on, saying why, as File not found or Can't read the file.
+- **A song whose audio stops arriving,** as on a slow connection, loads again where it was, up to three times. When three songs in a row can't play, MixYun stops, rather than step through the rest of the queue.
+- **When the computer goes to sleep,** MixYun pauses, and stays paused when it wakes, ready where it was. A Spotify Connect device elsewhere plays on.
 
 ## A sleep timer
 
-Mixyun has no sleep timer of its own. The community's Sleep Timer plugin, in the [marketplace](marketplace.md#install-and-enable-a-plugin) (the store icon in the sidebar), adds one: it fades the music out over 30 seconds and pauses it after 15, 30, 45, 60 or 90 minutes, or at the end of the track. It adds a sleep timer page to the sidebar and commands to the command palette, such as "Sleep timer: 30 minutes" and "Sleep timer: cancel".
+MixYun has no sleep timer of its own. The community's Sleep Timer plugin, in the [marketplace](marketplace.md#install-and-enable-a-plugin) (the store icon in the sidebar), adds one: it fades the music out over 30 seconds and pauses it after 15, 30, 45, 60 or 90 minutes, or at the end of the track. It adds a sleep timer page to the sidebar and commands to the command palette, such as "Sleep timer: 30 minutes" and "Sleep timer: cancel".

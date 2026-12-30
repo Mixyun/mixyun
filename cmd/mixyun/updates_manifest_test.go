@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // TestUpdateMissingManifest checks that when the updater is enabled on this
@@ -20,15 +20,15 @@ func TestUpdateMissingManifest(t *testing.T) {
 		Version:  "0.9.0",
 		Newer:    true,
 		Date:     "2026-12-09T12:57:00Z",
-		Page:     "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
-		Download: "https://github.com/Mixyun/mixyun/releases/download/v0.9.0/mixmusic-0.9.0-linux-amd64.tar.gz",
-		File:     "mixmusic-0.9.0-linux-amd64.tar.gz",
+		Page:     "https://github.com/mixyun/mixyun/releases/tag/v0.9.0",
+		Download: "https://github.com/mixyun/mixyun/releases/download/v0.9.0/mixyun-0.9.0-linux-amd64.tar.gz",
+		File:     "mixyun-0.9.0-linux-amd64.tar.gz",
 	}
 	noFile := app.Release{
 		Version: "0.9.0",
 		Newer:   true,
 		Date:    "2026-12-09T12:57:00Z",
-		Page:    "https://github.com/Mixyun/mixyun/releases/tag/v0.9.0",
+		Page:    "https://github.com/mixyun/mixyun/releases/tag/v0.9.0",
 	}
 	installable := withFile
 	installable.Installable = true

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // LyricsProvider is a source of lyrics that a plugin provides. ID names
@@ -139,7 +139,7 @@ func (a *App) LyricsProviderRevision() uint64 { return a.lyricsPluginRevision() 
 type nativeOnlyLyricsKey struct{}
 
 // WithNativeOnlyLyrics marks a lyrics lookup made from a plugin provider's
-// fallback. It asks only Mixyun's own sources, never another plugin's, so
+// fallback. It asks only MixYun's own sources, never another plugin's, so
 // one provider can't be re-entered by the lookup it started, directly or
 // through another plugin, and no in-flight state has to be shared between
 // the plugin's calls.

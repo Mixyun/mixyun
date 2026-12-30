@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // fakeLibraryList is a list of the user's library on YouTube Music, a grid

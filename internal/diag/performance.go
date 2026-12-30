@@ -34,7 +34,7 @@ func StartPerformance(dir, version string) (*Performance, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := fmt.Fprintf(l, "\nMixyun %s on %s/%s, recording started %s\n", version, runtime.GOOS, runtime.GOARCH, time.Now().Format(time.RFC3339)); err != nil {
+	if _, err := fmt.Fprintf(l, "\nMixYun %s on %s/%s, recording started %s\n", version, runtime.GOOS, runtime.GOARCH, time.Now().Format(time.RFC3339)); err != nil {
 		l.Close()
 		return nil, err
 	}

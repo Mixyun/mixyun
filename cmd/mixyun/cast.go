@@ -5,9 +5,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // roomCast is the width the cast button takes in the player bar, beside
@@ -15,7 +15,7 @@ import (
 const roomCast = 40
 
 // castShown reports whether the player bar shows the cast button: while a
-// cast device, or a computer with MixMusic's remote control on, is on the
+// cast device, or a computer with MixYun's remote control on, is on the
 // network, or the player plays on a cast device.
 func (s *shell) castShown() bool {
 	if onPhone {
@@ -31,9 +31,9 @@ func (s *shell) castShown() bool {
 // castButton chooses where the player's tracks play: on this computer, or
 // on a cast device on the network, listed by its name, which tells its
 // room, and its model. Choosing one moves what plays there, from where it
-// was. Spotify tracks that play on Spotify Connect, or in MixMusic as a
+// was. Spotify tracks that play on Spotify Connect, or in MixYun as a
 // Spotify device, stay where they play. Below the devices, the computers
-// with MixMusic's remote control on open their pages (remote.go).
+// with MixYun's remote control on open their pages (remote.go).
 func (s *shell) castButton() {
 	if !s.castShown() {
 		return

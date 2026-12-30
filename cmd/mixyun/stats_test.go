@@ -4,9 +4,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestStatsSources(t *testing.T) {
@@ -48,7 +48,7 @@ func TestStatsOverview(t *testing.T) {
 				t.Errorf("%d: %s outside viewport: %v", width, label, bounds)
 			}
 		}
-		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 			renderTo(t, shell, window, dir, "stats-overview-"+count(width))
 		}
 	}

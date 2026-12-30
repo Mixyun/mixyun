@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // clock writes a duration as 3:28 or 1:02:03.
@@ -150,7 +150,7 @@ func sourceName(s media.Source) string {
 	case media.SourceFile:
 		return locales.FormatThisComputer()
 	}
-	return "Mixyun"
+	return "MixYun"
 }
 
 // trackLine is "Title - Artist", for notices.

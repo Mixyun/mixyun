@@ -8,11 +8,11 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The shared dock floats over the scroll view and reserves enough space
@@ -454,7 +454,7 @@ func TestPhoneTabPageHasNoTopBar(t *testing.T) {
 	if _, back := tt.Find(locales.TopbarBack()); back || !tt.HasText(s.lk.words(locales.RailLibrary())) {
 		t.Errorf("Library's tab shows the way back %v, heading %v", back, tt.HasText(s.lk.words(locales.RailLibrary())))
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-library")
 	}
 	tapOn(t, s, tt, s.lk.words(locales.LibraryHistory()))

@@ -1,17 +1,17 @@
 ---
 name: mixyun
-description: Control the local Mixyun music player through its terminal CLI. Use for checking playback or the queue, editing upcoming queue entries, searching music services, choosing a recording, playing a song, pausing, resuming, skipping, seeking, or changing player volume. Applies to operating the player and verifying its state.
+description: Control the local MixYun music player through its terminal CLI. Use for checking playback or the queue, editing upcoming queue entries, searching music services, choosing a recording, playing a song, pausing, resuming, skipping, seeking, or changing player volume. Applies to operating the player and verifying its state.
 ---
 
-# Control Mixyun
+# Control MixYun
 
 Use the terminal client `mixyun` or `mixyun-tui` on PATH or in `~/.local/bin`. Substitute its actual path in the examples. Check `mixyun --help` for supported commands. Running the binary without arguments opens the interactive TUI.
 
 ## Identify the player
 
-Run `mixyun status --json` first. Check `ok`, `instance` (`desktop`, `tui`, or `daemon`) and `status`. Respect any `MIXMUSIC_DATA_DIR` selected by the user. If the user specified a different instance, resolve the mismatch before changing playback.
+Run `mixyun status --json` first. Check `ok`, `instance` (`desktop`, `tui`, or `daemon`) and `status`. Respect any `MIXYUN_DATA_DIR` selected by the user. If the user specified a different instance, resolve the mismatch before changing playback.
 
-If no endpoint responds, check whether the running desktop build supports CLI control. When the user wants to launch the player, use `open -a Mixyun` on macOS or run `mixyun daemon` in a dedicated session for headless playback. Wait for a successful status query. Creating a temporary profile would control a separate player. Let the CLI handle credentials and local authentication.
+If no endpoint responds, check whether the running desktop build supports CLI control. When the user wants to launch the player, use `open -a MixYun` on macOS or run `mixyun daemon` in a dedicated session for headless playback. Wait for a successful status query. Creating a temporary profile would control a separate player. Let the CLI handle credentials and local authentication.
 
 ## Inspect and select music
 

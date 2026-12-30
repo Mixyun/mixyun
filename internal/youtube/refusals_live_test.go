@@ -14,15 +14,15 @@ import (
 // TestLiveAddDuplicate makes a playlist of one song on a real account,
 // adds the song again, which YouTube refuses as a duplicate, then adds it
 // anyway, and deletes the playlist. It changes the account, so it runs
-// only with MIXMUSIC_YT_WRITE=1 too, best with an account kept for tests.
-// MIXMUSIC_YT_RECORD names a folder to keep YouTube's answer to the
+// only with MIXYUN_YT_WRITE=1 too, best with an account kept for tests.
+// MIXYUN_YT_RECORD names a folder to keep YouTube's answer to the
 // duplicate in, for testdata/edit-playlist-duplicate.json:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_WRITE=1 MIXMUSIC_YT_COOKIES='SAPISID=…; …' MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run LiveAddDuplicate -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_WRITE=1 MIXYUN_YT_COOKIES='SAPISID=…; …' MIXYUN_YT_RECORD=dir go test ./internal/youtube -run LiveAddDuplicate -v
 func TestLiveAddDuplicate(t *testing.T) {
-	header := os.Getenv("MIXMUSIC_YT_COOKIES")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || os.Getenv("MIXMUSIC_YT_WRITE") == "" || header == "" {
-		t.Skip("set MIXMUSIC_LIVE=1, MIXMUSIC_YT_WRITE=1 and MIXMUSIC_YT_COOKIES to add a song twice to a playlist of a signed-in account")
+	header := os.Getenv("MIXYUN_YT_COOKIES")
+	if os.Getenv("MIXYUN_LIVE") == "" || os.Getenv("MIXYUN_YT_WRITE") == "" || header == "" {
+		t.Skip("set MIXYUN_LIVE=1, MIXYUN_YT_WRITE=1 and MIXYUN_YT_COOKIES to add a song twice to a playlist of a signed-in account")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -33,7 +33,7 @@ func TestLiveAddDuplicate(t *testing.T) {
 	}
 	c.SetCookies(cookies)
 	const song = "BH-SnQ8J1VU" // the first song of testdata/playlist.json
-	id, err := c.CreatePlaylist(ctx, "Mixyun live test "+time.Now().Format("2006-01-02 15:04:05"), []string{song})
+	id, err := c.CreatePlaylist(ctx, "MixYun live test "+time.Now().Format("2006-01-02 15:04:05"), []string{song})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestLiveAddDuplicate(t *testing.T) {
 	}
 	data, _ := json.MarshalIndent(answer.v, "", " ")
 	t.Logf("the answer to the duplicate: %s", data)
-	if dir := os.Getenv("MIXMUSIC_YT_RECORD"); dir != "" {
+	if dir := os.Getenv("MIXYUN_YT_RECORD"); dir != "" {
 		if err := os.WriteFile(filepath.Join(dir, "edit-playlist-duplicate.json"), data, 0o644); err != nil {
 			t.Fatal(err)
 		}

@@ -10,19 +10,19 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // TestRenderMiniPanel draws the mini player with each of its panels, below
 // it in the window it opens in and above it in its narrowest at the
-// screen's foot, in Mix and Daylight, to MIXMUSIC_RENDER, for a look.
+// screen's foot, in Mix and Daylight, to MIXYUN_RENDER, for a look.
 func TestRenderMiniPanel(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	for _, theme := range []string{"mix", "daylight"} {
 		for _, place := range []struct {

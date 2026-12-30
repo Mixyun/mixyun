@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio"
 )
 
 const (

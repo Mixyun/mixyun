@@ -1,5 +1,5 @@
-// Adapted from fzn0x/mixmusic at c2fcd83c19a5.
-// Copyright (c) 2026 MixMusic contributors. See LICENSE-MIT.
+// Adapted from mixyun/mixyun at c2fcd83c19a5.
+// Copyright (c) 2026 MixYun contributors. See LICENSE-MIT.
 
 package main
 
@@ -20,9 +20,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/taste"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/taste"
+	"github.com/mixyun/mixyun/locales"
 )
 
 const (

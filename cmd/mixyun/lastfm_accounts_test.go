@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/mixyun/mixyun/internal/app"
 )
 
 // TestLastfmAccountTexts say how many scrobbles wait wherever the user

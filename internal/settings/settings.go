@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// NativeAudio reports whether MixMusic's audio engine plays on this
+// NativeAudio reports whether MixYun's audio engine plays on this
 // system: 64-bit Windows, macOS and Linux, iOS and iPadOS, and Android,
 // whose simulators and emulators on computers are amd64.
 const NativeAudio = (runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "linux" ||

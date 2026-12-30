@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // readHomePlaylist and readHomeArtist read the playlist and the artist of
@@ -205,7 +205,7 @@ type homePlace struct {
 // is told of once, at its first place; one that still loads ends them.
 func homePlaces(layout []settings.HomeShelf, groups []*homeGroup, source media.Source) []homePlace {
 	keeps := func(of media.Source) bool { return source == "" || of == "" || of == source }
-	// Each source keeps its original feed. Mixed shows only Mixyun Picks
+	// Each source keeps its original feed. Mixed shows only MixYun Picks
 	// in place of those feeds, and Yours shows neither.
 	visible := func(sh *homeShelf) bool {
 		if sh.key == homeFeatured {

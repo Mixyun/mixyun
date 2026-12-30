@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
 )
 
 // PlaylistStart returns a playlist with its first page of tracks, of any
-// service or made in MixMusic, as soon as it comes: while it has more,
+// service or made in MixYun, as soon as it comes: while it has more,
 // ReadOn reads them.
 func (c *Catalog) PlaylistStart(ctx context.Context, id string) (media.Playlist, error) {
 	return c.a.playlist(ctx, id)

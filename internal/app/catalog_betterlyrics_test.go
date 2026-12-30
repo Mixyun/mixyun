@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // betterLyricsWordSynced is made-up lyrics timed word by word, as Better

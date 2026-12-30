@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestFitSize checks that a text keeps its size where it fits, shrinks by
@@ -26,7 +26,7 @@ func TestFitSize(t *testing.T) {
 	}
 }
 
-// TestWordmarkFits checks that MixMusic's name in the unfolded rail fits
+// TestWordmarkFits checks that MixYun's name in the unfolded rail fits
 // whole in every built-in theme, layout design and density, as Sakura's
 // wide serif didn't, and keeps its size where it fitted.
 func TestWordmarkFits(t *testing.T) {

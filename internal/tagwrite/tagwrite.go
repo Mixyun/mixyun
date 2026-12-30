@@ -28,8 +28,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // Tags are what a file is to tell of itself. An empty field, or 0,
@@ -83,17 +83,17 @@ const All = Title | Artists | Album | AlbumArtists | Track | Disc | Year | Genre
 // Why a file's tags can't be written, in the words the windows tell them
 // in, after "Couldn't save the tags of <file>: ".
 var (
-	// ErrUnsupported is returned for a file of a kind whose tags MixMusic
+	// ErrUnsupported is returned for a file of a kind whose tags MixYun
 	// doesn't write, as WAV.
-	ErrUnsupported = errors.New("Mixyun doesn't change the tags of this kind of file")
-	// ErrFormat is wrapped by the errors of a file whose layout MixMusic
+	ErrUnsupported = errors.New("MixYun doesn't change the tags of this kind of file")
+	// ErrFormat is wrapped by the errors of a file whose layout MixYun
 	// can't change safely, as one that is damaged.
-	ErrFormat = errors.New("its layout isn't one Mixyun can change safely")
+	ErrFormat = errors.New("its layout isn't one MixYun can change safely")
 	// ErrReadOnly is returned for a file that is read-only, and
-	// ErrFolderReadOnly for one whose folder MixMusic can't write in,
+	// ErrFolderReadOnly for one whose folder MixYun can't write in,
 	// which a safe write writes the new file in.
 	ErrReadOnly       = errors.New("the file is read-only")
-	ErrFolderReadOnly = errors.New("Mixyun can't write in its folder")
+	ErrFolderReadOnly = errors.New("MixYun can't write in its folder")
 	// ErrCover is returned for a cover that isn't a JPEG or PNG image, or
 	// is larger than MaxCover.
 	ErrCover = errors.New("the cover must be a JPEG or PNG image of at most 10 MB")
@@ -247,7 +247,7 @@ func numeric(genre string) bool {
 }
 
 // Writable tells why the tags of the file at path can't be written, nil
-// when they can: a file read-only, a folder MixMusic can't write the new
+// when they can: a file read-only, a folder MixYun can't write the new
 // file in, or a file of a kind whose tags aren't written.
 func Writable(path string) error {
 	info, err := os.Stat(path)
@@ -282,7 +282,7 @@ func describe(err error) error {
 	case inUse(err):
 		return errors.New("another program has it open: close it there, and try again")
 	case errors.Is(err, fs.ErrPermission):
-		return errors.New("Mixyun isn't allowed to change it, or another program has it open")
+		return errors.New("MixYun isn't allowed to change it, or another program has it open")
 	case diskFull(err):
 		return errors.New("the disk is full")
 	}

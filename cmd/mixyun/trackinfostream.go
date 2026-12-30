@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // streamRows are the rows of Track info that tell how the stream st was
@@ -47,7 +47,7 @@ func routeLine(r stream.Route) string {
 	return string(r)
 }
 
-// streamCopy shows Copy stream URL, with its note beside it, when MixMusic
+// streamCopy shows Copy stream URL, with its note beside it, when MixYun
 // holds the stream of the track st, which the engine plays through its
 // proxy. Copying says so, and logs nothing of the address.
 func (s *shell) streamCopy(st *app.TrackStream) {

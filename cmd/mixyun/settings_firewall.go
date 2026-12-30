@@ -1,7 +1,7 @@
 package main
 
 // Settings › Desktop › Advanced › Windows Firewall (#496): whether other computers
-// and cast devices on the network the computer is on reach MixMusic, for
+// and cast devices on the network the computer is on reach MixYun, for
 // remote control and casting; why not when they don't; and Allow, which
 // lets them in on private networks with an administrator's approval.
 
@@ -11,9 +11,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/firewall"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/firewall"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings(advancedOf("desktop"), 10, (*shell).firewallSettings) }
@@ -93,7 +93,7 @@ func (v *firewallView) changed() {
 	}
 }
 
-// readFirewall reads what the firewall fw does to MixMusic beside the
+// readFirewall reads what the firewall fw does to MixYun beside the
 // main thread, when it wasn't read lately.
 func (s *shell) readFirewall(fw *app.Firewall) {
 	v := &s.firewall
@@ -111,8 +111,8 @@ func (s *shell) readFirewall(fw *app.Firewall) {
 	}()
 }
 
-// firewallSettings tell what Windows Firewall does to MixMusic, with
-// Allow when it keeps MixMusic out by the computer's own rules, and a link
+// firewallSettings tell what Windows Firewall does to MixYun, with
+// Allow when it keeps MixYun out by the computer's own rules, and a link
 // to Windows' network settings on a public network.
 func (s *shell) firewallSettings() {
 	fw := s.a.Firewall()
@@ -148,8 +148,8 @@ func (s *shell) firewallSettings() {
 	})
 }
 
-// firewallAbout tells what Windows Firewall does to MixMusic on the
-// network the computer is on, and why it keeps MixMusic out when it does.
+// firewallAbout tells what Windows Firewall does to MixYun on the
+// network the computer is on, and why it keeps MixYun out when it does.
 func firewallAbout(v *firewallView) string {
 	st := v.state
 	switch {
@@ -181,7 +181,7 @@ func (s *shell) firewallKeepsOut() bool {
 	return s.a.Firewall() != nil && s.firewall.known() && !s.firewall.state.LetsIn()
 }
 
-// allowFirewall lets MixMusic in, with the administrator's approval
+// allowFirewall lets MixYun in, with the administrator's approval
 // Windows asks for, beside the main thread, and reads the firewall again.
 func (s *shell) allowFirewall(fw *app.Firewall) {
 	v := &s.firewall

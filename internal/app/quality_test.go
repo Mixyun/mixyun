@@ -8,19 +8,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/online"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/online"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // Exercise the actual decoder and native output adapter with local fixtures.
 func qualityPlayer(t *testing.T, start audio.OutputStarter) (*App, *player.Player, *audio.Engine) {
 	t.Helper()
-	t.Setenv("MIXMUSIC_PREVIEW", "1")
+	t.Setenv("MIXYUN_PREVIEW", "1")
 	a := newQuietApp(t, nil)
 	a.loudness = nil
 	st := a.settings.Get()

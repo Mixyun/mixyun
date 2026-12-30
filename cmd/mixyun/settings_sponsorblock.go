@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The group of Settings › Playback that skips the parts of videos

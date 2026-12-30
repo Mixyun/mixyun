@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // editActions returns the actions of the edits of playlists the fake
@@ -152,7 +152,7 @@ func signedInSpotify(t *testing.T, status int) (*App, func() []spotifyChange) {
 }
 
 // TestSpotifyPlaylistChanges makes a Spotify playlist collaborative, moves
-// its tracks and adds Spotify's to it, by their MixMusic IDs; signed out,
+// its tracks and adds Spotify's to it, by their MixYun IDs; signed out,
 // or of another service, nothing is asked.
 func TestSpotifyPlaylistChanges(t *testing.T) {
 	a, got := signedInSpotify(t, http.StatusOK)

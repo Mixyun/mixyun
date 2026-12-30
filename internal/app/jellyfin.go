@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/jellyfin"
 )
 
 // jellyfinSecret is the key of the Jellyfin connection in the system's
@@ -123,7 +123,7 @@ func (s *Accounts) JellyfinConnect(ctx context.Context, server, token string) (J
 	}
 	old, generation := a.jellyfinCredentialWithGeneration()
 	if err := check.Ping(ctx); err != nil {
-		return JellyfinAccount{}, fmt.Errorf("Mixyun couldn't connect to Jellyfin, so nothing was kept: %w", err)
+		return JellyfinAccount{}, fmt.Errorf("MixYun couldn't connect to Jellyfin, so nothing was kept: %w", err)
 	}
 	info, err := check.ServerInfo(ctx)
 	if err != nil {

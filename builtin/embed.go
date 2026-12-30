@@ -1,4 +1,4 @@
-// Package builtin holds the add-ons MixMusic ships with, laid out as the
+// Package builtin holds the add-ons MixYun ships with, laid out as the
 // add-ons folder of the user: themes/<id>/theme.json and its files.
 package builtin
 

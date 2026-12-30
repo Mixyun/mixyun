@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
-// LocalLibrary writes only Mixyun's library. Desktop sync and third-party
+// LocalLibrary writes only MixYun's library. Desktop sync and third-party
 // playlist APIs are deliberately outside this interface.
 type LocalLibrary interface {
 	IsLiked(string) bool

@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // TestVolumeCurveRow chooses the volume's curve in Settings › Playback ›

@@ -8,13 +8,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/fzn0x/mixmusic/ogg"
-	"github.com/fzn0x/mixmusic/opus"
 	"github.com/jfreymuth/vorbis"
+	"github.com/mixyun/mixyun/ogg"
+	"github.com/mixyun/mixyun/opus"
 )
 
 // VorbisLicense is the license of jfreymuth/vorbis, the Vorbis decoder
-// of Johann Freymuth, which MixMusic is built with, and whose binary
+// of Johann Freymuth, which MixYun is built with, and whose binary
 // copies must give it.
 //
 //go:embed LICENSE.vorbis

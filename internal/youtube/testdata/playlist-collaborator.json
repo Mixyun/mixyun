@@ -1,5 +1,5 @@
 {
- "_fixture": "Recorded 2026-11-12 by collab_live_test.go (MIXMUSIC_YT_RECORD, collab-page-collaborator-added): the page of a playlist as one of its collaborators sees it, once they added a song, the second. Names, channel IDs, the playlist's ID and title, avatars and opaque tokens are replaced; tracking parameters are taken out.",
+ "_fixture": "Recorded 2026-11-12 by collab_live_test.go (MIXYUN_YT_RECORD, collab-page-collaborator-added): the page of a playlist as one of its collaborators sees it, once they added a song, the second. Names, channel IDs, the playlist's ID and title, avatars and opaque tokens are replaced; tracking parameters are taken out.",
  "background": {
   "musicThumbnailRenderer": {
    "thumbnail": {

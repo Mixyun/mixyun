@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles/localfilestest"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/localfiles/localfilestest"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // rescanned reads the folders of music again, and waits for the scan.

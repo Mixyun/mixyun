@@ -1,17 +1,17 @@
 # AI assistants
 
 Settings › AI assistants lets the AI assistants of this computer
-control Mixyun over MCP, the Model Context Protocol (#477). It is off at
+control MixYun over MCP, the Model Context Protocol (#477). It is off at
 first.
 
 ## How an assistant connects
 
-The assistant starts a command, `MixMusic --mcp`, and speaks MCP's stdio
+The assistant starts a command, `MixYun --mcp`, and speaks MCP's stdio
 transport with it: one JSON-RPC message per line on its standard input
-and output. The command passes those lines, as they are, to the Mixyun
+and output. The command passes those lines, as they are, to the MixYun
 that runs, over a TCP connection to `127.0.0.1`, and its answers back, and
 ends as either side closes. MCP's stdio framing works unchanged over a
-TCP connection, as the protocol says, so Mixyun serves the connection as
+TCP connection, as the protocol says, so MixYun serves the connection as
 it would the assistant's own pipes.
 
 Why a command, and not MCP's Streamable HTTP at an address with a key:
@@ -31,10 +31,10 @@ Why a command, and not MCP's Streamable HTTP at an address with a key:
   line, and gets refused.
 
 `main` runs the command before the single instance's lock, so that it
-doesn't hand over to the Mixyun that runs, as a second start does, and
+doesn't hand over to the MixYun that runs, as a second start does, and
 opens no window. The settings page shows the command for this copy:
-Mixyun's program, the AppImage rather than the folder it mounts, or
-`flatpak run` with the Flatpak's ID, with `MIXMUSIC_DATA_DIR` for a
+MixYun's program, the AppImage rather than the folder it mounts, or
+`flatpak run` with the Flatpak's ID, with `MIXYUN_DATA_DIR` for a
 portable copy; and the JSON of `mcpServers`, which most assistants take.
 
 ## The parts
@@ -82,7 +82,7 @@ The server speaks both eras of MCP:
   request without the client's capabilities gets `-32602`. Results carry
   `resultType` and the server's name in `_meta`, and the lists `ttlMs`
   and `cacheScope`. `subscriptions/listen` is acknowledged with nothing
-  to tell, as the tools don't change while Mixyun runs, and gets its
+  to tell, as the tools don't change while MixYun runs, and gets its
   last answer as the session ends.
 - **The revisions before, from 2024-11-05 to 2025-11-25**, whose sessions
   start with `initialize`: the server agrees on the version the assistant
@@ -106,9 +106,9 @@ prompts.
 
 None. MCP's official Go SDK (v1.8.0) is pure Go, under the Apache
 License 2.0 and the MIT License while it changes licence, but it would
-bring ten modules Mixyun doesn't have, for OAuth, JWTs, JSON Schema and
+bring ten modules MixYun doesn't have, for OAuth, JWTs, JSON Schema and
 HTTP transports, which a server of a dozen tools over a line protocol
-doesn't use. The JSON-RPC Mixyun needs is in `internal/mcp`.
+doesn't use. The JSON-RPC MixYun needs is in `internal/mcp`.
 
 ## Tests
 

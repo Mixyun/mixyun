@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
 // TestResolveOnPhone finds streams through YouTube's player API alone on a

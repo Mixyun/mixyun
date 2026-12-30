@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// errWAV is wrapped by the errors of a WAV file MixMusic can't read.
+// errWAV is wrapped by the errors of a WAV file MixYun can't read.
 var errWAV = errors.New("wav: invalid data")
 
 const (

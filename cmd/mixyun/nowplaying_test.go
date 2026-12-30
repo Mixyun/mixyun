@@ -8,13 +8,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
-// TestVisualizerOfSilence draws nothing while MixMusic hears nothing, as
+// TestVisualizerOfSilence draws nothing while MixYun hears nothing, as
 // of a Spotify device elsewhere: no flat line of bars, which would look
 // broken.
 func TestVisualizerOfSilence(t *testing.T) {
@@ -143,7 +143,7 @@ func TestLyricsRailPointerActivity(t *testing.T) {
 		}
 	}
 	check(true)
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		saveRenderFrame(t, tt, dir, "lyrics-tools")
 	}
 	tt.Advance(playbackIdle)
@@ -348,7 +348,7 @@ func checkSeekAfterScroll(t *testing.T, mode string) {
 	// Capture the actual interaction frames without advancing the test clock.
 	capture := func(name string) {
 		t.Helper()
-		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 			saveRenderFrame(t, tt, dir, "seek-"+mode+"-"+name)
 		}
 	}
@@ -424,7 +424,7 @@ func TestLyricsFillTallWindow(t *testing.T) {
 		if r, ok := tt.Find(lines[40].Text); !ok || stageAbs(r.Y+r.H/2-598) > 45 {
 			t.Errorf("stage=%v: current line off center: %v", stage, r)
 		}
-		if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+		if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 			name := "tall-page"
 			if stage {
 				name = "tall-stage"

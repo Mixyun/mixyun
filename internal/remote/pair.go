@@ -25,7 +25,7 @@ const nonceSize = 16
 
 // exportLabel is the label of the bytes a pairing's TLS connection
 // exports (RFC 8446, 7.5).
-const exportLabel = "EXPORTER-MixMusic-pairing"
+const exportLabel = "EXPORTER-MixYun-pairing"
 
 // The roles a commitment is of.
 const (
@@ -85,7 +85,7 @@ func transcriptOf(cs tls.ConnectionState, controller, host Fingerprint) (transcr
 // in round.
 func commitment(nonce []byte, role string, t transcript, round int, bit uint32) []byte {
 	m := hmac.New(sha256.New, nonce)
-	m.Write([]byte("MixMusic pairing v1 " + role))
+	m.Write([]byte("MixYun pairing v1 " + role))
 	m.Write([]byte{0})
 	m.Write(t.exported)
 	m.Write(t.controller[:])

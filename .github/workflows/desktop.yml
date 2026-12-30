@@ -48,7 +48,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.archive }}
-          path: build/${{ inputs.archive }}/mixmusic-*-${{ inputs.archive }}.tar.gz
+          path: build/${{ inputs.archive }}/mixyun-*-${{ inputs.archive }}.tar.gz
           if-no-files-found: error
           retention-days: 7
       - name: Upload preview installer

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/align"
-	"github.com/fzn0x/mixmusic/internal/align/aligntest"
+	"github.com/mixyun/mixyun/internal/align"
+	"github.com/mixyun/mixyun/internal/align/aligntest"
 )
 
 const rate = 8000

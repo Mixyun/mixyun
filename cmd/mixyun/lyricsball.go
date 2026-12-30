@@ -11,7 +11,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The ball of the full-screen lyrics hops from word to word over the line

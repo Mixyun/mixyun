@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // phoneAccess is Android's permission to read the songs, which Ask gives
@@ -71,7 +71,7 @@ func untilText(t *testing.T, s *shell, tt *ui.Tester, text string) {
 }
 
 // TestPhoneMusicAllow shows Library › On this device of an Android phone
-// that hasn't let MixMusic read its songs (#902): what Allow does, which
+// that hasn't let MixYun read its songs (#902): what Allow does, which
 // asks, then shows the song of its Music folder.
 func TestPhoneMusicAllow(t *testing.T) {
 	s, tt, _ := phoneMusicShell(t, &phoneAccess{answer: true})
@@ -99,13 +99,13 @@ func TestPhoneMusicTurnedDown(t *testing.T) {
 }
 
 // TestPhoneMusicFilesApp shows, as on iPhone and iPad, the song of
-// MixMusic's folder at once, and Settings › Storage shows that folder,
+// MixYun's folder at once, and Settings › Storage shows that folder,
 // with Add songs, and no way to add or remove a folder.
 func TestPhoneMusicFilesApp(t *testing.T) {
 	defer func(was bool) { phoneFilesApp = was }(phoneFilesApp)
 	phoneFilesApp = true
 	s, tt, dir := phoneMusicShell(t, nil)
-	// As MixMusic reads its folders as it starts, which test windows don't.
+	// As MixYun reads its folders as it starts, which test windows don't.
 	s.svc.LocalFiles.Rescan()
 	untilText(t, s, tt, "Slow Tide")
 	show(s, tt, "/settings/storage")

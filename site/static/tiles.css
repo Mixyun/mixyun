@@ -559,7 +559,7 @@
   .ta-remote .ta-rlink { display: none; }
 }
 
-/* AI assistants: a request typed, MixMusic's play called, and its toast. */
+/* AI assistants: a request typed, MixYun's play called, and its toast. */
 .ta-ai { align-content: center; gap: 10px; padding: 16px 18px; }
 .ta-ai .ta-ask { justify-self: end; max-width: 92%; min-height: 34px; margin: 0; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: var(--ta-panel-2); }
 .ta-ai .ta-call { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // playTracks plays tracks from i, as the player's PlayTracks does.

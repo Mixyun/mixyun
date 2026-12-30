@@ -1,7 +1,7 @@
 # Music on this computer
 <!-- docs: group=using order=25 -->
 
-Mixyun plays the music files on your computer beside Spotify and YouTube Music: in one library, one search and one queue. It plays them from their files, and uploads nothing.
+MixYun plays the music files on your computer beside Spotify and YouTube Music: in one library, one search and one queue. It plays them from their files, and uploads nothing.
 
 Your own recordings, the albums you bought, a folder of live sets: add the
 folders they're in, or open the files, and they play as any track does,
@@ -11,22 +11,22 @@ with the equalizer, crossfade, speed and the visualizer of
 ## Add a folder
 
 Settings › Storage › Music on this computer, or the add a folder button of
-Library › On this computer, opens your system's folder picker. Mixyun
+Library › On this computer, opens your system's folder picker. MixYun
 reads the folder and the folders in it, and keeps what it finds:
 
 - **Folders** lists each folder with how many tracks it holds, how many
   files it skipped, files of kinds it can't play or broken, and how many
-  folders in it can't be read, as one Mixyun isn't allowed to read.
+  folders in it can't be read, as one MixYun isn't allowed to read.
 - **Remove** takes a folder out of the library. Its files stay where they
   are, and its tracks stay in your mixes, greyed.
-- **Rescan** reads the folders again now. Mixyun also reads them as it
+- **Rescan** reads the folders again now. MixYun also reads them as it
   starts, quietly, and when you add or remove one.
 
 A scan reads only what changed: a file new to it, or one whose size or
 time of change differs from the last scan. A library of thousands of
 files is read whole once, then in moments.
 
-While Mixyun runs, it watches the folders: a file you add, change,
+While MixYun runs, it watches the folders: a file you add, change,
 rename or remove in them shows in the library within a few seconds,
 without a scan, and a folder you copy in is read once, as the copy
 settles. Where it can't watch a folder, Settings says why, under the
@@ -34,10 +34,10 @@ folders: one on a network drive, whose server may not tell of what other
 computers change; on Windows, one on a removable drive, which a watch
 would keep from being ejected; on Linux, one past the system's limit on
 watched folders, `fs.inotify.max_user_watches`. For such a folder,
-rescan, or start Mixyun again, to see what
+rescan, or start MixYun again, to see what
 you added. Hidden folders, whose names start with a dot, are passed
 over. Files and folders play whatever their names hold, even names that
-aren't valid UTF-8, as on some Linux drives: Mixyun keeps their paths
+aren't valid UTF-8, as on some Linux drives: MixYun keeps their paths
 in base64, so that they name the same files after a restart.
 
 ## Feiniu (fnOS) and other NAS shares
@@ -67,7 +67,7 @@ To use a mounted share instead:
    automatically. A sandboxed app also needs permission to read the mount.
 
 This is not a direct fnOS login. On mobile, if you run Navidrome on the
-NAS, point it at your music directory and sign in to Navidrome in Mixyun.
+NAS, point it at your music directory and sign in to Navidrome in MixYun.
 The NAS account itself is not a Navidrome account.
 
 ## On phones and tablets
@@ -76,11 +76,11 @@ A phone or a tablet has one folder of music, and Library › On this device
 shows its songs:
 
 - **Android**: the device's Music folder, which you fill from a computer
-  over USB or with another app. Mixyun asks first: Allow shows
+  over USB or with another app. MixYun asks first: Allow shows
   Android's prompt. If you turned it down, allow it in Android's Settings
-  › Apps › Mixyun › Permissions.
-- **iPhone and iPad**: Mixyun's folder in the Files app, under On My
-  iPhone or On My iPad. Put songs there, or use Add songs in Mixyun,
+  › Apps › MixYun › Permissions.
+- **iPhone and iPad**: MixYun's folder in the Files app, under On My
+  iPhone or On My iPad. Put songs there, or use Add songs in MixYun,
   which copies the songs you pick into it.
 
 Settings › Playback › Music on this device shows the folder, with the same
@@ -93,7 +93,7 @@ Open music files…, in the [command palette](settings.md#the-command-palette)
 or with Ctrl+O (⌘O on macOS), and open files in Library › On this
 computer, choose files to play now, as a queue. Drop files on the window,
 or a folder, and they play the same way, in the order of their names.
-Mixyun keeps none of them in the library: they play as long as their
+MixYun keeps none of them in the library: they play as long as their
 files are where they were, from the queue, your mixes or your liked
 songs.
 
@@ -136,12 +136,12 @@ of case and accents, and shows even without the network.
 | Vorbis | `.ogg`, `.oga` | in Ogg |
 
 Files of more than two channels play mixed down to stereo. Files of
-other kinds, as `.wma` or `.aac` alone, aren't read. A file Mixyun can't
+other kinds, as `.wma` or `.aac` alone, aren't read. A file MixYun can't
 play counts as skipped in Settings, and never stops a scan.
 
 ## Tags and covers
 
-Mixyun reads the title, artists, album, album artists, track and disc
+MixYun reads the title, artists, album, album artists, track and disc
 numbers, year and genre your files' tags tell: ID3v2 and ID3v1 of MP3,
 MP4's tags, the Vorbis comments of FLAC, Opus and Vorbis, and WAV's INFO
 list.
@@ -155,17 +155,17 @@ list.
   keeps those from playing.
 - **Covers:** the cover a file holds, the front cover when it holds
   several, else an image beside it named cover, folder, front or album
-  (`.jpg`, `.png` or `.webp`, else `.gif`). Mixyun keeps a copy of each
+  (`.jpg`, `.png` or `.webp`, else `.gif`). MixYun keeps a copy of each
   in its cache folder, never beside your music. A GIF, in the file or
   beside it, moves on the now playing page while
   [Show moving covers](playing-music.md#moving-covers) is on.
 
-Mixyun changes a file only when you edit its tags, as below.
+MixYun changes a file only when you edit its tags, as below.
 
 ## Edit tags
 
 A wrong title, artist, album or year, a missing cover, or a song filed
-under the wrong album can be put right in Mixyun:
+under the wrong album can be put right in MixYun:
 
 - **Edit info…**, in the menu of a song on this computer, opens its
   title, artists, album, album artist, track and disc numbers, year,
@@ -187,20 +187,20 @@ their dialogs. The library shows the new tags at once, and so do the queue and t
 player. Your mixes and liked songs keep the title they had until you add
 the song again.
 
-Mixyun writes ID3v2 tags to MP3 files (2.3 or 2.4, as the file had,
+MixYun writes ID3v2 tags to MP3 files (2.3 or 2.4, as the file had,
 else 2.4, and the ID3v1 tag too where the file has one), Vorbis comments
 and the cover's picture to FLAC files, and the comment header of Opus and
 Vorbis files, and the tags of M4A files. WAV files can't be edited.
 
 - **Only the tags change.** The audio stays as it was, byte for byte, as
   do the tags you didn't change, as a comment or ReplayGain.
-- **Safe writes.** Mixyun writes the new file beside the old one,
+- **Safe writes.** MixYun writes the new file beside the old one,
   reads its tags back, opens it as the player would, and only then
   renames it over the old one. Whatever fails, as a full disk, leaves the
   file as it was, and the dialog says why. A song can be edited while it
   plays.
 - **What can't be changed says so first:** a file that is read-only, a
-  folder Mixyun can't write in, or a WAV file, before any dialog
+  folder MixYun can't write in, or a WAV file, before any dialog
   opens. On Windows, a file another program holds open says so on
   Save; close it there, and save again.
 - **A new cover takes the place of the pictures** the file holds, as a
@@ -209,7 +209,7 @@ Vorbis files, and the tags of M4A files. WAV files can't be edited.
 ## Copies of one song
 
 A library often holds a song more than once: an MP3 and a FLAC of it, or
-a single and the album's copy. Mixyun takes files of the same title
+a single and the album's copy. MixYun takes files of the same title
 and the same artists, in any order and regardless of case and accents,
 whose lengths are three seconds apart at most, as copies of one song:
 
@@ -242,7 +242,7 @@ whose lengths are three seconds apart at most, as copies of one song:
   one that plays marked.
 
 Files without a title or an artist in their tags, as voice memos, are
-never taken as copies by themselves: link them by hand. Mixyun keeps
+never taken as copies by themselves: link them by hand. MixYun keeps
 the links in `local-copies.json` in your
 [data folder](data-and-privacy.md#the-data-folder), never in the files.
 
@@ -258,7 +258,7 @@ try at once, also while you're offline.
   folder that can't be read stay until a scan reads it again: those of a
   folder of music on a drive unplugged, even partway through the scan,
   greyed until it's back, and those of a folder in it that can't be
-  read, as one Mixyun isn't allowed to read, as they were, greyed only
+  read, as one MixYun isn't allowed to read, as they were, greyed only
   if their own files can't be reached.
 - **Your mixes and liked songs** keep the track, greyed, and it plays
   again once its file is back where it was.
@@ -288,15 +288,15 @@ a service doesn't apply to them:
 
 ## WebDAV NAS (fnOS / 飞牛 and other WebDAV shares)
 
-Besides mounting SMB or NFS folders into your operating system, Mixyun includes a dedicated **WebDAV NAS** music source (`Settings › Accounts › WebDAV NAS`), suited for fnOS (飞牛) and other WebDAV servers:
+Besides mounting SMB or NFS folders into your operating system, MixYun includes a dedicated **WebDAV NAS** music source (`Settings › Accounts › WebDAV NAS`), suited for fnOS (飞牛) and other WebDAV servers:
 
-- **Transport & LAN TLS pinning:** HTTPS is allowed on any host; plain HTTP is permitted only on private LAN IP addresses. For self-signed LAN HTTPS certificates, Mixyun shows the leaf certificate's SHA-256 fingerprint so you can pin it explicitly, and bypasses environment proxies for private LAN addresses.
-- **Indexing & playback:** Mixyun browses folders via WebDAV `PROPFIND`, caches scanned track metadata and artwork in `<CacheDir>/nas/`, and streams audio via HTTP range requests.
+- **Transport & LAN TLS pinning:** HTTPS is allowed on any host; plain HTTP is permitted only on private LAN IP addresses. For self-signed LAN HTTPS certificates, MixYun shows the leaf certificate's SHA-256 fingerprint so you can pin it explicitly, and bypasses environment proxies for private LAN addresses.
+- **Indexing & playback:** MixYun browses folders via WebDAV `PROPFIND`, caches scanned track metadata and artwork in `<CacheDir>/nas/`, and streams audio via HTTP range requests.
 - **Sidecar `.lrc` lyrics:** `.lrc` files stored beside audio files on the WebDAV share (UTF-8, UTF-16, or GB18030) are read automatically when playing those tracks.
 
 ## Privacy
 
-Nothing of your music files leaves your computer. Mixyun keeps an index
+Nothing of your music files leaves your computer. MixYun keeps an index
 of what your folders hold, their paths and tags, in `local-files.json` in
 your [data folder](data-and-privacy.md#the-data-folder), the copies of
 one song in `local-copies.json` beside it, and their covers in the cache

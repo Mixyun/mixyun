@@ -3,10 +3,10 @@ package main
 import (
 	"cmp"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// playCounter counts how many times each track was played in MixMusic,
+// playCounter counts how many times each track was played in MixYun,
 // by its ID, from the play log, which the library's version tells the
 // changes of: app.Collection.
 type playCounter interface {

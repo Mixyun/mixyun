@@ -14,8 +14,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/fzn0x/mixmusic/internal/tags"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/tags"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 func TestName(t *testing.T) {

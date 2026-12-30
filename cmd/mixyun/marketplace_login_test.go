@@ -13,11 +13,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // TestMarketplacePluginLoginButton signs in to a loaded music-source plugin
@@ -372,7 +372,7 @@ func TestMarketplaceInstallAndSignIn(t *testing.T) {
 		t.Fatal("saving a QR code interrupted sign-in")
 	}
 
-	// Android suspends Mixyun when the user switches to the scanner.
+	// Android suspends MixYun when the user switches to the scanner.
 	source := challenge.entry.Source
 	s.a.SavePending()
 	if entry, ok := s.a.PluginSources().Get(source); !ok || entry.Generation != challenge.entry.Generation {

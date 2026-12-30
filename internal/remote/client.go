@@ -20,7 +20,7 @@ type Dialer struct {
 	// Dial connects to an address, as net.Dialer does when nil.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 
-	// older, for tests, pairs as a MixMusic before FeatureKeep did: its
+	// older, for tests, pairs as a MixYun before FeatureKeep did: its
 	// hello to pair tells no features, and it waits a silence for paired.
 	older bool
 }
@@ -56,7 +56,7 @@ func (d *Dialer) connect(ctx context.Context, addr string, pinned *Fingerprint) 
 	}
 	if tc.ConnectionState().NegotiatedProtocol != alpn {
 		tc.Close()
-		return nil, peer, errors.New("remote: not MixMusic's protocol")
+		return nil, peer, errors.New("remote: not MixYun's protocol")
 	}
 	return tc, peer, nil
 }

@@ -1,5 +1,5 @@
 // Package match finds a Spotify track's recording on YouTube Music, so
-// that Spotify tracks play through MixMusic's own player, with its
+// that Spotify tracks play through MixYun's own player, with its
 // equalizer, crossfade and visualizer, and without Spotify Premium.
 package match
 
@@ -11,12 +11,12 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
-// Threshold is the lowest score of a match MixMusic plays.
+// Threshold is the lowest score of a match MixYun plays.
 const Threshold = 0.6
 
 // threshold keeps the package's older name for Threshold.
@@ -26,7 +26,7 @@ const threshold = Threshold
 var ErrNoMatch = errors.New("no matching recording found on YouTube Music")
 
 // ErrLocal is returned for a track on the user's computer, which is never
-// looked for on YouTube Music: MixMusic plays it from its file.
+// looked for on YouTube Music: MixYun plays it from its file.
 var ErrLocal = errors.New("a track on this computer isn't looked for on YouTube Music")
 
 // Searcher searches YouTube Music.

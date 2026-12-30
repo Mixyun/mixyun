@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // trackSorts are the orders a list of tracks shows in, the list's own

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // retries counts the loads that played the stream of id again.
@@ -206,7 +206,7 @@ func TestStreamRetryPaused(t *testing.T) {
 // stream failed before.
 func TestStreamRetryNotFound(t *testing.T) {
 	h := newHarness(t, Saved{}, func(f *fakeServices) {
-		f.failure = "Mixyun could not reach YouTube's audio servers"
+		f.failure = "MixYun could not reach YouTube's audio servers"
 		f.streamErr = errors.New("YouTube asks to confirm this is not a bot.")
 	})
 	h.p.PlayTracks(tracks("a", "b"), 0)

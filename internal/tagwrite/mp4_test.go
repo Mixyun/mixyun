@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/mp4"
+	"github.com/mixyun/mixyun/mp4"
 )
 
 // mp4Packet is a packet of an MP4 file's audio track.

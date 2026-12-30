@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 var ErrLikeConsent = errors.New("allow favorite changes for this signed-in account first")

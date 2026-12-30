@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 builds MixMusic for macOS, Windows, Linux
+# Pushing a tag such as v0.2.0 builds MixYun for macOS, Windows, Linux
 # and Android and publishes the release: the version's section of
 # CHANGELOG.md, the downloads of .github/release-notes.md, the installers
 # and SHA256SUMS.
@@ -69,7 +69,7 @@ jobs:
       # A pull request may add a message in English alone; a release ships
       # none a language lacks.
       - name: Every language translates every message
-        run: MIXMUSIC_RELEASE=1 go test ./locales -run TestEveryLanguageTranslatesEveryMessage
+        run: MIXYUN_RELEASE=1 go test ./locales -run TestEveryLanguageTranslatesEveryMessage
 
   build:
     needs: check
@@ -93,7 +93,7 @@ jobs:
       # The tools of flake.nix's shell, at the versions of flake.lock.
       # From main rather than the checkout: a tag rebuilt from before the
       # action came has none of its own.
-      - uses: Mixyun/mixyun/.github/actions/install-nix@main
+      - uses: mixyun/mixyun/.github/actions/install-nix@main
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       # The shell's tools, fetched once, again if a download breaks off. A
@@ -196,7 +196,7 @@ jobs:
           if [ "$notarize" = true ]; then
             # The profile that mygo build notarizes with, checked with Apple.
             printf '%s\n' "$APPLE_API_KEY" > "$RUNNER_TEMP/notary-key.p8"
-            xcrun notarytool store-credentials mixmusic-notary --keychain "$keychain" \
+            xcrun notarytool store-credentials mixyun-notary --keychain "$keychain" \
               --key "$RUNNER_TEMP/notary-key.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER"
             echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           else
@@ -243,7 +243,7 @@ jobs:
       - name: The app's signature
         if: matrix.name == 'macOS' && env.MACOS_SIGNING_IDENTITY != '' && env.NOTARY_KEYCHAIN == ''
         run: |
-          app=build/darwin-universal/Mixyun.app
+          app=build/darwin-universal/MixYun.app
           # A tag from before signing, built again, signs ad hoc.
           if codesign -dv "$app" 2>&1 | grep -q '^Signature=adhoc'; then
             echo "::warning::The mygo.config.ts of $TAG signs ad hoc"
@@ -265,7 +265,7 @@ jobs:
       - name: Gatekeeper accepts the app
         if: matrix.name == 'macOS' && env.NOTARY_KEYCHAIN != ''
         run: |
-          app=build/darwin-universal/Mixyun.app
+          app=build/darwin-universal/MixYun.app
           dmg="$(ls build/darwin-universal/*.dmg)"
           # A tag from before signing, built again, signs ad hoc.
           if codesign -dv "$app" 2>&1 | grep -q '^Signature=adhoc'; then
@@ -295,17 +295,17 @@ jobs:
             target="$(basename "$dir")" # darwin-universal, windows-arm64, linux-amd64
             arch="${target#*-}"
             # What installed apps update from, under the names their manifests use.
-            for f in "$dir"update-*.json "$dir"*.delta "$dir"mixmusic-"$v"-"$target".tar.g[z]; do cp "$f" release/; done
+            for f in "$dir"update-*.json "$dir"*.delta "$dir"mixyun-"$v"-"$target".tar.g[z]; do cp "$f" release/; done
             case "$target" in
               darwin-*)
-                for f in "$dir"*.dmg; do cp "$f" "release/mixmusic-$v-macos-$arch.dmg"; done ;;
+                for f in "$dir"*.dmg; do cp "$f" "release/mixyun-$v-macos-$arch.dmg"; done ;;
               windows-*)
-                # mygo build names it mixmusic-setup-<version>-<arch>.exe.
-                for f in "$dir"*-setup-*.exe; do cp "$f" "release/mixmusic-$v-windows-$arch-setup.exe"; done ;;
+                # mygo build names it mixyun-setup-<version>-<arch>.exe.
+                for f in "$dir"*-setup-*.exe; do cp "$f" "release/mixyun-$v-windows-$arch-setup.exe"; done ;;
               linux-*)
-                for f in "$dir"*.deb; do cp "$f" "release/mixmusic-$v-linux-$arch.deb"; done
+                for f in "$dir"*.deb; do cp "$f" "release/mixyun-$v-linux-$arch.deb"; done
                 # install.sh finds the archive next to it by this name.
-                cp "${dir}mixmusic-$v-linux-$arch.tar.gz" release/
+                cp "${dir}mixyun-$v-linux-$arch.tar.gz" release/
                 cp "${dir}install.sh" release/install.sh ;;
             esac
           done
@@ -374,7 +374,7 @@ jobs:
   # The Android app, as four APKs for phones and tablets (#1012): one of
   # every ABI, for whoever doesn't know their chip, and one of each ABI,
   # smaller, as Android names them: arm64-v8a, armeabi-v7a and x86_64.
-  # Each is signed with MixMusic's upload key: each release with the same
+  # Each is signed with MixYun's upload key: each release with the same
   # one, as Android installs an update signed otherwise only once the user
   # uninstalls the app, and their data with it. Without the ANDROID_KEYSTORE
   # secret it says so in a notice and makes no APK, rather than sign with
@@ -409,7 +409,7 @@ jobs:
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
             "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$ks" -storetype PKCS12 -alias upload \
-              -keyalg RSA -keysize 4096 -validity 10000 -storepass "$pass" -dname "CN=Mixyun dry run"
+              -keyalg RSA -keysize 4096 -validity 10000 -storepass "$pass" -dname "CN=MixYun dry run"
             echo "MYGO_ANDROID_KEYSTORE_PASSWORD=$pass" >> "$GITHUB_ENV"
           else
             echo "::notice::No ANDROID_KEYSTORE secret: the release has no APK"
@@ -446,7 +446,7 @@ jobs:
           MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || env.MYGO_ANDROID_KEYSTORE_PASSWORD }}
           # The key's own password, when it has one apart from the keystore's.
           MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        # Each build writes build/android/mixmusic-<version>.apk: -platform
+        # Each build writes build/android/mixyun-<version>.apk: -platform
         # android builds every ABI into it, android/<arch> one.
         run: |
           set -euo pipefail
@@ -458,8 +458,8 @@ jobs:
             # mygo.config.ts's extractNativeLibs.
             compressed=0
             [ "${build%%:*}" = android ] && compressed=1
-            MIXMUSIC_ANDROID_COMPRESSED_LIBS=$compressed bash .github/scripts/android-build.sh -platform "${build%%:*}"
-            mv "build/android/mixmusic-$v.apk" "release/mixyun-$v-${build#*:}.apk"
+            MIXYUN_ANDROID_COMPRESSED_LIBS=$compressed bash .github/scripts/android-build.sh -platform "${build%%:*}"
+            mv "build/android/mixyun-$v.apk" "release/mixyun-$v-${build#*:}.apk"
           done
       # Each APK is signed with the upload key, never the debug key, and
       # its certificate goes in the log, to compare with the one before. It
@@ -540,16 +540,16 @@ jobs:
           v="${TAG#v}"
           echo "version=$v" >> "$GITHUB_OUTPUT"
           mkdir -p packaging/flatpak/dist
-          cp "linux/mixmusic-$v-linux-${{ matrix.arch }}.tar.gz" packaging/flatpak/dist/mixmusic-linux-${{ matrix.arch }}.tar.gz
-          go run ./tools/metainfo -o packaging/flatpak/dist/io.github.fzn0x.mixmusic.metainfo.xml
-          appstreamcli validate --no-net --explain packaging/flatpak/dist/io.github.fzn0x.mixmusic.metainfo.xml
-      - run: bash .github/scripts/flatpak-build.sh "${{ matrix.flatpak }}" "mixmusic-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak"
+          cp "linux/mixyun-$v-linux-${{ matrix.arch }}.tar.gz" packaging/flatpak/dist/mixyun-linux-${{ matrix.arch }}.tar.gz
+          go run ./tools/metainfo -o packaging/flatpak/dist/io.github.mixyun.mixyun.metainfo.xml
+          appstreamcli validate --no-net --explain packaging/flatpak/dist/io.github.mixyun.mixyun.metainfo.xml
+      - run: bash .github/scripts/flatpak-build.sh "${{ matrix.flatpak }}" "mixyun-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak"
       - name: Install it
-        run: bash packaging/flatpak/check.sh "mixmusic-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak"
+        run: bash packaging/flatpak/check.sh "mixyun-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak"
       - uses: actions/upload-artifact@v7
         with:
           name: Flatpak-${{ matrix.arch }}
-          path: mixmusic-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak
+          path: mixyun-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}.flatpak
           if-no-files-found: error
 
   # The release waits for the Flatpaks and the APK, but goes out without one
@@ -594,8 +594,8 @@ jobs:
           fi
           # The target of each archive, as darwin-universal, has a manifest
           # of this version, which names files of this release.
-          for archive in mixmusic-"$v"-*.tar.gz; do
-            target="${archive#mixmusic-"$v"-}"
+          for archive in mixyun-"$v"-*.tar.gz; do
+            target="${archive#mixyun-"$v"-}"
             if [ ! -f "update-${target%.tar.gz}.json" ]; then
               echo "$archive has no update-${target%.tar.gz}.json" >&2
               exit 1
@@ -634,7 +634,7 @@ jobs:
           downloads="$RUNNER_TEMP/downloads.md"
           cp .github/release-notes.md "$downloads"
           for arch in amd64 arm64; do
-            if [ ! -f "release/mixmusic-$v-linux-$arch.flatpak" ]; then
+            if [ ! -f "release/mixyun-$v-linux-$arch.flatpak" ]; then
               echo "::warning::The release has no $arch Flatpak: its job failed"
               sed -i "/-linux-$arch\.flatpak/d" "$downloads"
             fi
@@ -680,7 +680,7 @@ jobs:
       # The tools of flake.nix's shell, at the versions of flake.lock.
       # From main rather than the checkout: a tag rebuilt from before the
       # action came has none of its own.
-      - uses: Mixyun/mixyun/.github/actions/install-nix@main
+      - uses: mixyun/mixyun/.github/actions/install-nix@main
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       # The shell's tools, fetched once, again if a download breaks off. A
@@ -706,8 +706,8 @@ jobs:
             exit 1
           fi
           nix develop --command goreleaser release --clean --release-notes "$RUNNER_TEMP/notes.md"
-      # The Homebrew cask, Casks/mixmusic.rb of fzn0x/homebrew-tap, for
-      # `brew install --cask fzn0x/tap/mixmusic`: tools/cask writes it for
+      # The Homebrew cask, Casks/mixyun.rb of mixyun/homebrew-tap, for
+      # `brew install --cask mixyun/tap/mixyun`: tools/cask writes it for
       # the disk image of the release, now out, and the token of the
       # HOMEBREW_TAP_TOKEN secret puts it in the tap. Without the secret or
       # the tap, the release goes out without it. (GoReleaser's
@@ -716,7 +716,7 @@ jobs:
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          TAP: fzn0x/homebrew-tap
+          TAP: mixyun/homebrew-tap
           # With this secret, the macOS build notarizes or fails: without
           # it, a certificate of our own signs, if any, which Gatekeeper
           # doesn't know.
@@ -739,22 +739,22 @@ jobs:
             echo "::warning::$TAP doesn't exist, or HOMEBREW_TAP_TOKEN can't reach it: the Homebrew cask stays as it is"
             exit 0
           fi
-          cask="$RUNNER_TEMP/mixmusic.rb"
+          cask="$RUNNER_TEMP/mixyun.rb"
           nix develop --command go run ./tools/cask -version "$v" \
-            -dmg "release/mixmusic-$v-macos-universal.dmg" -notarized="$NOTARIZED" -o "$cask"
+            -dmg "release/mixyun-$v-macos-universal.dmg" -notarized="$NOTARIZED" -o "$cask"
           cat "$cask"
           # Replacing the cask takes the SHA of the file it replaces.
-          path=Casks/mixmusic.rb
+          path=Casks/mixyun.rb
           sha=""
           if found="$(gh api "repos/$TAP/contents/$path" --jq .sha 2>/dev/null)"; then
             sha="$found"
           fi
           gh api --method PUT "repos/$TAP/contents/$path" --silent \
-            -f message="mixmusic $v" \
+            -f message="mixyun $v" \
             -f content="$(base64 -w0 "$cask")" \
             ${sha:+-f "sha=$sha"}
-          echo "$TAP's $path is of MixMusic $v"
-      # The AUR's mixmusic-bin, for `yay -S mixmusic-bin` on Arch Linux and
+          echo "$TAP's $path is of MixYun $v"
+      # The AUR's mixyun-bin, for `yay -S mixyun-bin` on Arch Linux and
       # its derivatives: tools/aur writes its PKGBUILD and .SRCINFO for the
       # .deb files of the release, now out, and the key of the
       # AUR_SSH_PRIVATE_KEY secret pushes them to the AUR, which makes the
@@ -800,17 +800,17 @@ jobs:
           ssh-keygen -lf ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           aur="$RUNNER_TEMP/aur"
-          retry git clone ssh://aur@aur.archlinux.org/mixmusic-bin.git "$aur"
+          retry git clone ssh://aur@aur.archlinux.org/mixyun-bin.git "$aur"
           nix develop --command go run ./tools/aur -version "$v" -release release -o "$aur"
           cat "$aur/PKGBUILD"
           cd "$aur"
           git add PKGBUILD .SRCINFO
           if git diff --cached --quiet; then
-            echo "The AUR's mixmusic-bin is of MixMusic $v already"
+            echo "The AUR's mixyun-bin is of MixYun $v already"
             exit 0
           fi
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "mixmusic-bin $v"
+            commit -q -m "mixyun-bin $v"
           git push origin HEAD:master
-          echo "The AUR's mixmusic-bin is of MixMusic $v"
+          echo "The AUR's mixyun-bin is of MixYun $v"

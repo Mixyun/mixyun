@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The yt-dlp MixMusic installs on Linux, and how long it takes to start
+  # The yt-dlp MixYun installs on Linux, and how long it takes to start
   # (#245). yt-dlp_linux, the single file, unpacks Python into a new folder
   # at each start, as yt-dlp_macos did in 8 s, which made macOS install the
   # unpacked build (#250). On Linux it starts in under a second, about 0.4 s
@@ -42,10 +42,10 @@ jobs:
         run: bash .github/scripts/retry.sh 45 go mod download
       # It downloads yt-dlp: tools/gotest runs it again when it fails, up to
       # 3 more times.
-      - name: MixMusic installs yt-dlp, checks it, and runs it
+      - name: MixYun installs yt-dlp, checks it, and runs it
         timeout-minutes: 45
         env:
-          MIXMUSIC_LIVE: "1"
+          MIXYUN_LIVE: "1"
         run: go run ./tools/gotest ./internal/tools/ -run '^TestLiveInstall$' -count=1 -v
       - name: Time yt-dlp_linux and yt-dlp_linux.zip
         # Each download tries again for up to 30 minutes.

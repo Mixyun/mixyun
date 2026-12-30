@@ -3,11 +3,11 @@ package app
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// TestFreeMemory forgets the results MixMusic keeps of what it asked for,
+// TestFreeMemory forgets the results MixYun keeps of what it asked for,
 // as the system runs short of memory (#907).
 func TestFreeMemory(t *testing.T) {
 	a := &App{related: newMemo[[]media.Shelf](100), episodeDetails: newMemo[media.EpisodeDetails](100), colors: newMemo[string](500), palettes: newMemo[artwork.Palette](500)}

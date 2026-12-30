@@ -24,7 +24,7 @@ const servicesName = "_services._dns-sd._udp.local."
 // directly, and those that ask from mDNS's port in mDNS's group, or
 // directly where they ask so.
 type Responder struct {
-	// Service is the service's type, as "_mixmusic._tcp.local.", and
+	// Service is the service's type, as "_mixyun._tcp.local.", and
 	// Instance the instance's name, as "Desktop".
 	Service, Instance string
 	// Host is the name of the instance's host, as "desktop.local.": one
@@ -168,7 +168,7 @@ func (r *Responder) answer(msg []byte, from *net.UDPAddr) ([]byte, net.Addr) {
 }
 
 // instanceName is the full name of the instance, as
-// "Desktop._mixmusic._tcp.local.".
+// "Desktop._mixyun._tcp.local.".
 func (r *Responder) instanceName() string { return escapeLabel(r.Instance) + "." + r.Service }
 
 // hostName is the name of the instance's host.
@@ -234,7 +234,7 @@ func HostLabel(name string) string {
 		}
 	}
 	if sb.Len() == 0 {
-		return "mixmusic"
+		return "mixyun"
 	}
 	return sb.String()
 }

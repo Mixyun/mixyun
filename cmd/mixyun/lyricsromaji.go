@@ -7,10 +7,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // romajiView is what the lyrics views know of romaji: whether the lyrics
@@ -26,9 +26,9 @@ type romajiView struct {
 	again   string
 }
 
-// japanese tells whether lyrics are in Japanese, whose romaji MixMusic
+// japanese tells whether lyrics are in Japanese, whose romaji MixYun
 // makes: lines in kana or kanji, of lyrics in Japanese, or of a language
-// MixMusic couldn't tell, with kana among them. It looks at their lines
+// MixYun couldn't tell, with kana among them. It looks at their lines
 // once, while the views show the same lyrics.
 func (s *shell) japanese(ly lyrics.Lyrics) bool {
 	if ly.Language != "ja" && ly.Language != "" || len(ly.Lines) == 0 {

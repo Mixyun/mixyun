@@ -6,19 +6,19 @@ import (
 	"strings"
 )
 
-// DefaultDiscordAppID is MixMusic's own Discord application, whose name
+// DefaultDiscordAppID is MixYun's own Discord application, whose name
 // Discord shows beside what plays when the user set no other.
 const DefaultDiscordAppID = "1562074343691788378"
 
 // discordIDRe matches a Discord application ID, a number.
 var discordIDRe = regexp.MustCompile(`^[0-9]{15,22}$`)
 
-// Desktop is how MixMusic fits in the desktop: Settings › Desktop.
+// Desktop is how MixYun fits in the desktop: Settings › Desktop.
 type Desktop struct {
 	// CloseToTray keeps the music playing as the window closes, from the
 	// tray icon. It is off at first.
 	CloseToTray bool `json:"closeToTray"`
-	// Notifications tell what starts playing while MixMusic is in the
+	// Notifications tell what starts playing while MixYun is in the
 	// background.
 	Notifications bool `json:"notifications"`
 	// ShowInTitle names what plays in the main window's title.
@@ -37,7 +37,7 @@ type Desktop struct {
 	// words alone, and let the pointer through but to their unlock button.
 	FloatLocked bool `json:"floatLocked"`
 	// MediaKeys has the keyboard's play, next and previous keys control
-	// MixMusic.
+	// MixYun.
 	MediaKeys bool `json:"mediaKeys"`
 	// AdvancedSettings opens the fold of each section of the settings that
 	// holds what few change. It is closed at first.
@@ -46,7 +46,7 @@ type Desktop struct {
 	// the first launch, which opens only when there was no settings.json.
 	FirstRunDone bool `json:"firstRunDone"`
 	// AssistantControl lets the AI assistants of this computer control
-	// MixMusic over MCP (#477), through the command they start. It is off
+	// MixYun over MCP (#477), through the command they start. It is off
 	// at first.
 	AssistantControl bool `json:"assistantControl"`
 	// Optional MCP grants start off, including when loading older settings.
@@ -54,11 +54,11 @@ type Desktop struct {
 	AssistantQueue     bool `json:"assistantQueue"`
 	AssistantPlaylists bool `json:"assistantPlaylists"`
 	// DiscordPresence shows what plays on the user's Discord profile, as
-	// the Discord application of DiscordAppID, or MixMusic's own when it
+	// the Discord application of DiscordAppID, or MixYun's own when it
 	// is empty.
 	DiscordPresence bool `json:"showOnDiscord"`
 	// DiscordAppID is the ID of the user's own Discord application, which
-	// DiscordPresence shows as; "" is MixMusic's.
+	// DiscordPresence shows as; "" is MixYun's.
 	DiscordAppID string `json:"discordAppId"`
 	// DiscordFirstLine is the first line of the Discord status, a template
 	// whose placeholders, as {title}, name the track's (#352). Empty, the
@@ -120,5 +120,5 @@ func (d Desktop) clean() Desktop {
 }
 
 // DiscordApp returns the ID of the Discord application that shows what
-// plays: the user's, or MixMusic's own.
+// plays: the user's, or MixYun's own.
 func (d Desktop) DiscordApp() string { return cmp.Or(d.DiscordAppID, DefaultDiscordAppID) }

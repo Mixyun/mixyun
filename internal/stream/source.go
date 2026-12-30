@@ -31,7 +31,7 @@ var (
 	errLoad = errors.New("the network failed while loading the audio")
 )
 
-// Source is the audio of a video as MixMusic's own player reads it: what
+// Source is the audio of a video as MixYun's own player reads it: what
 // the proxy serves at the video's path, from the cache or YouTube, which it
 // downloads from the start in the background and buffers, so reading again
 // and seeking back need no network. A read far beyond the download has it

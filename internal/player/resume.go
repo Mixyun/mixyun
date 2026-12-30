@@ -3,7 +3,7 @@ package player
 import (
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Resumer is what the player asks of the app of where a podcast's episode

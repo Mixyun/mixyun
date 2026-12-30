@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // The songs here are made up, as are their tags. The audio of the files
@@ -298,7 +298,7 @@ func TestReadOnlyFile(t *testing.T) {
 	unchanged(t, path, data)
 }
 
-// TestReadOnlyFolder refuses a file in a folder MixMusic can't write in,
+// TestReadOnlyFolder refuses a file in a folder MixYun can't write in,
 // where the new file would go.
 func TestReadOnlyFolder(t *testing.T) {
 	data := mp3File(nil, 4, false)

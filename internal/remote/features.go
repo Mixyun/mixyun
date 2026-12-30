@@ -3,7 +3,7 @@ package remote
 import "slices"
 
 // What a computer can do beyond version 1 of the protocol, which it tells
-// in its hello and its welcome. An older MixMusic, which doesn't know the
+// in its hello and its welcome. An older MixYun, which doesn't know the
 // field, tells none, and ignores the others': it runs no command it
 // doesn't know, and skips a message of a type it doesn't know. So the
 // version changes only when the two can no longer understand each other,
@@ -18,7 +18,7 @@ const (
 	FeatureHandOver = "handover"
 )
 
-// features are those of this MixMusic.
+// features are those of this MixYun.
 var features = []string{FeatureQueue, FeatureHandOver}
 
 // FeatureKeep: the computer that pairs, which tells it in its hello to
@@ -26,11 +26,11 @@ var features = []string{FeatureQueue, FeatureHandOver}
 // the pairing (Keep), and a silence more. An older one waits a silence.
 const FeatureKeep = "keep"
 
-// pairFeatures are what this MixMusic tells as it pairs.
+// pairFeatures are what this MixYun tells as it pairs.
 var pairFeatures = []string{FeatureKeep}
 
 // cleanFeatures are the names of the features a computer told, at most 32
-// of them, each of at most 32 bytes: those this MixMusic doesn't know are
+// of them, each of at most 32 bytes: those this MixYun doesn't know are
 // no use, but harmless.
 func cleanFeatures(fs []string) []string {
 	var out []string

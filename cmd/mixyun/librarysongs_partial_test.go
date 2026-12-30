@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // savedFor has YouTube Music tell of the songs whether they are in the

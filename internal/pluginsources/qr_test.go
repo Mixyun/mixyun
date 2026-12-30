@@ -8,7 +8,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestProviderQRImage(t *testing.T) {

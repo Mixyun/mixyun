@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // TestSetSongSaved saves a YouTube Music song to the library, by its
-// MixMusic ID, with the token of its menu, and nothing of another service,
+// MixYun ID, with the token of its menu, and nothing of another service,
 // an episode, or signed out.
 func TestSetSongSaved(t *testing.T) {
 	ctx := context.Background()

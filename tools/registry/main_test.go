@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/mixyun/mixyun/internal/addons"
 )
 
 func TestPluginEntryKeepsSource(t *testing.T) {

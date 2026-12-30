@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // maxBatch is the most plays one track.scrobble call takes.

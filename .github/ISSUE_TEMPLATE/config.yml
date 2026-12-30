@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: A security problem
-    url: https://github.com/Mixyun/mixyun/security/advisories/new
+    url: https://github.com/mixyun/mixyun/security/advisories/new
     about: Report it privately, please.
   - name: Share a theme or a plugin
-    url: https://github.com/Mixyun/plugins
+    url: https://github.com/mixyun/plugins
     about: Submit community themes, music-source plugins, or lyrics plugins to the marketplace.

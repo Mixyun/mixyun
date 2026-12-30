@@ -15,11 +15,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // computerViews are the sections of Library › On this computer.
@@ -243,7 +243,7 @@ func init() { addSettings("storage", 30, (*shell).computerSettings) }
 
 // computerSettings are Settings › Storage › Music on this computer: the
 // folders of music the library holds, with how many tracks each holds, how
-// many files MixMusic skipped and how many of the folders in it can't be
+// many files MixYun skipped and how many of the folders in it can't be
 // read, a way to add one, to remove one, and to read them again.
 func (s *shell) computerSettings() {
 	if !s.sourceOn(media.SourceFile) {

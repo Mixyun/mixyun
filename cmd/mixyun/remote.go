@@ -1,6 +1,6 @@
 package main
 
-// Remote control (#353), in the main window: the computers with MixMusic's
+// Remote control (#353), in the main window: the computers with MixYun's
 // remote control on, in the devices menu of the cast button; the page of
 // each (remotepage.go); the dialog of the code this computer shows while
 // another pairs with it (remotecode.go); and Settings › Desktop › Remote
@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // remoteView is what the window keeps of remote control from frame to
@@ -65,7 +65,7 @@ func (r *remoteView) ensureSignals() {
 // remotePath is the page of the computer id.
 func remotePath(id string) string { return "/remote/" + url.PathEscape(id) }
 
-// remoteItems lists the computers with MixMusic's remote control on in the
+// remoteItems lists the computers with MixYun's remote control on in the
 // devices menu, after the cast devices, by their names: choosing one opens
 // its page, which pairs with it, then controls it.
 func (s *shell) remoteItems(m *ui.Menu) {

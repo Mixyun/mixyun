@@ -1,5 +1,5 @@
 {
- "_fixture": "Written by hand from the shapes of YouTube Music's recorded answers (search-albums.json, with the explicit badge of a list item's badges), with made-up names, not recorded: a search of albums that finds an album explicit and clean, its deluxe edition, another artist's album of the same title, and a single named as the album. MIXMUSIC_LIVE=1 MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v records such a search as search-album-versions.json.",
+ "_fixture": "Written by hand from the shapes of YouTube Music's recorded answers (search-albums.json, with the explicit badge of a list item's badges), with made-up names, not recorded: a search of albums that finds an album explicit and clean, its deluxe edition, another artist's album of the same title, and a single named as the album. MIXYUN_LIVE=1 MIXYUN_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v records such a search as search-album-versions.json.",
  "contents": {
   "tabbedSearchResultsRenderer": {
    "tabs": [

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/datalock"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/datalock"
 )
 
 // TestCLIScriptExitCodes keeps the exit codes scripts already depend on:
@@ -19,7 +19,7 @@ import (
 // output for a command the running process handles. No server here: every
 // well-formed command must fail fast instead of hanging.
 func TestCLIScriptExitCodes(t *testing.T) {
-	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
+	t.Setenv("MIXYUN_DATA_DIR", t.TempDir())
 	start := time.Now()
 	bad := [][]string{
 		{"status", "extra"},
@@ -78,7 +78,7 @@ func TestCLIScriptExitCodes(t *testing.T) {
 // listener on the same data directory must replace it and rotate the token.
 func TestCLIEndpointRecovery(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	t.Setenv("MIXYUN_DATA_DIR", dir)
 	file := filepath.Join(dir, "cli-instance.json")
 	call := func() (control.Response, string, time.Duration) {
 		t.Helper()
