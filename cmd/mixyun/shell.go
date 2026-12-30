@@ -352,6 +352,7 @@ func (s *shell) dialogs() {
 	s.coverDialog()
 	s.updateOffer()
 	s.audioAsAccountOffer()
+	s.providerAccountDialog()
 	s.questionDialog()
 	s.trackInfoDialog()
 	s.commentsDialog()
